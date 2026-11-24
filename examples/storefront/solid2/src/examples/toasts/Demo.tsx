@@ -30,9 +30,9 @@ const AT_MOST = 3
  * A stack of toasts' motion and state, with no markup: `show(kind, text)` adds one, which stays `stays`
  * ms unless `dismiss(id)` takes it first, and at most `atMost` show at once. `rows()` is what to
  * render: a ward for each toast, a leaving one kept until it has gone. Each is a layout element, and
- * one that goes is popped out of the stack (`mode: "popLayout"`), so the others slide into its place
- * while it fades. The stack sits in its corner, so a leaving one is pinned by its bottom right: if the
- * stack resizes as it goes, it stays in the corner.
+ * one that goes is popped out of the stack (`pop`), so the others slide into its place while it fades.
+ * The stack sits in its corner, so a leaving one is pinned by its bottom right: if the stack resizes
+ * as it goes, it stays in the corner.
  */
 export function createToasts(options: { readonly stays?: number; readonly atMost?: number } = {}) {
   const stays = options.stays ?? STAYS_MS
@@ -52,7 +52,7 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
     }, stays)
     timers.add(timer)
   }
-  const rows = wards({ each: toasts, mode: "popLayout", anchorX: "right", anchorY: "bottom" }, { layout: true }, toastMotion)
+  const rows = wards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })
   return { rows, show, dismiss }
 }
 

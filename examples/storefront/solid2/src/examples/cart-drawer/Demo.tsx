@@ -44,16 +44,16 @@ export function createDrawer() {
  * A cart's lists, as motion with no markup, made as its drawer opens: the lines and suggestions there
  * then don't animate in, and what comes later does. `lines()` and `offers()` are a ward for each line
  * and each suggestion, one that goes kept until it has gone and popped out of the flow at once
- * (`mode: "popLayout"`), so what's below slides into its place. `empty` shows while there are no lines,
+ * (`pop`), so what's below slides into its place. `empty` shows while there are no lines,
  * and `section` is the suggestions' block, which only travels as lines come and go.
  */
 export function createCartLists(options: { readonly lines: ReadonlyArray<DraftLine>; readonly suggestions: Accessor<ReadonlyArray<string>> }) {
   return {
     // Each line is a layout element.
-    lines: wards({ each: () => options.lines, key: (one) => one.productId, mode: "popLayout", initial: false }, { layout: true }, line),
+    lines: wards({ each: () => options.lines, key: (one) => one.productId, initial: false }, { ...line, layout: true, pop: true }),
     empty: ward({ show: () => options.lines.length === 0, enter: false }, fade),
     section: ward({ layout: "position" }),
-    offers: wards({ each: options.suggestions, mode: "popLayout", initial: false }, { layout: "position" }, fade),
+    offers: wards({ each: options.suggestions, initial: false }, { ...fade, layout: "position", pop: true }),
   }
 }
 

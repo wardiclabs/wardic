@@ -16,13 +16,13 @@ const reveal = {
  * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
  * its button and `lines` on its pieces. The row is a layout element: it grows as its pieces show, and
  * moves when the list is sorted again. Its pieces are shown while it's open; closing, they leave the
- * flow at once (`mode: "popLayout"`), so the row shrinks while they fade, and then they hide.
+ * flow at once (`pop`), so the row shrinks while they fade, and then they hide.
  */
 export function createOrderRow(open: Accessor<boolean>) {
   return {
     row: ward({ layout: true }),
     summary: ward({ layout: "position" }),
-    lines: ward({ show: open, enter: false, mode: "popLayout", layout: "position" }, reveal),
+    lines: ward({ show: open, pop: true, enter: false, layout: "position" }, reveal),
   }
 }
 

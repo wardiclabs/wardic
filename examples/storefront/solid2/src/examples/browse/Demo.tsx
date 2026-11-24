@@ -19,12 +19,12 @@ const item = {
 /**
  * A shop's shelf of products, as motion with no markup: `rows()` is a ward for each product shown, one
  * a filter takes out kept until it has gone. Each is a layout element, popped out of the flow as it
- * leaves (`mode: "popLayout"`), so the ones after it slide into its space. The products already there
+ * leaves (`pop`), so the ones after it slide into its space. The products already there
  * when the page opens don't grow in (`initial: false`). `inside()` is the wards of what a card holds,
  * made once in each card: its photo resizes with the view, and its words only travel.
  */
 export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
-  const rows = wards({ each: shown, key: (product) => product.id, mode: "popLayout", initial: false }, { layout: true }, item)
+  const rows = wards({ each: shown, key: (product) => product.id, initial: false }, { ...item, layout: true, pop: true })
   const inside = () => ({
     // The photo changes size between the views: plain layout, its corners kept round as it scales.
     photo: ward({ layout: true }),

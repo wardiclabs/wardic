@@ -5,4 +5,4 @@
 import { domAnimation, layout } from "@wardic/solid"
 import { createWardic } from "@wardic/solid/hooks"
 
-export const { w, ward, wards, useAnimateLayout } = createWardic([domAnimation, layout])
+export const { w, ward, wards, swap, useAnimateLayout } = createWardic([domAnimation, layout])

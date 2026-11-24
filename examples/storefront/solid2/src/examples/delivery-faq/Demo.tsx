@@ -39,7 +39,7 @@ const chevron = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
  *
  * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
  *   as they are while it scales, and the cards below slide down to make room.
- * - The answer is shown while it's open. A closing one leaves the flow at once (`mode: "popLayout"`),
+ * - The answer is shown while it's open. A closing one leaves the flow at once (`pop`),
  *   so its card shrinks while it fades, and then it hides.
  * - `enter: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
  */
@@ -52,7 +52,7 @@ export function createFaqItem(open: Accessor<boolean>) {
     item: ward({ layout: true }),
     question: ward({ layout: "position" }),
     chevron: ward({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
-    answer: ward({ show: open, enter: false, mode: "popLayout", layout: "position" }, answer),
+    answer: ward({ show: open, pop: true, enter: false, layout: "position" }, answer),
   }
 }
 

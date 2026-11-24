@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { ward, wards } from "~/lib/wardic-layout.ts"
+import { swap, ward } from "~/lib/wardic-layout.ts"
 import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
@@ -17,15 +17,15 @@ const panel = {
 } as const
 
 /**
- * A set of tabs' motion, with no markup, for whichever tab `selected` gives. `panels()` is a ward for
- * the panel showing: a list of one, in `mode: "wait"`, so the last panel leaves before the next
- * enters, and the one there as the page opens doesn't fade in. `indicator()` is the mark under a tab,
- * made once in each tab: one `layoutId` for them all, which carries it from tab to tab.
+ * A set of tabs' motion, with no markup, for whichever tab `selected` gives. `panel()` is the ward of
+ * the panel showing, one at a time (`swap`): the last panel leaves before the next enters, and the one
+ * there as the page opens doesn't fade in. `indicator()` is the mark under a tab, made once in each
+ * tab: one `layoutId` for them all, which carries it from tab to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
-  const panels = wards({ each: () => [selected()], mode: "wait", initial: false }, panel)
+  const shown = swap({ value: selected, initial: false }, panel)
   const indicator = () => ward({ layoutId: options.indicator ?? "tab-indicator" })
-  return { panels, indicator }
+  return { panel: shown, indicator }
 }
 
 export default function ProductTabs() {
@@ -59,13 +59,13 @@ export default function ProductTabs() {
             </For>
           </div>
           <div class="tab-panel" id="piece-panel" role="tabpanel" aria-label={tab()}>
-            <For each={tabs.panels()}>
+            <Show when={tabs.panel()} keyed>
               {(row) => (
                 <div {...row}>
                   <PanelFor tab={row.item} piece={piece()} />
                 </div>
               )}
-            </For>
+            </Show>
           </div>
         </div>
       </article>

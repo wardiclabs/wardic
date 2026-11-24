@@ -1,6 +1,6 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { ward, wards } from "~/lib/wardic.ts"
-import { createSignal, For } from "solid-js"
+import { swap, ward } from "~/lib/wardic.ts"
+import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [
   "Free delivery on orders over £60",
@@ -22,8 +22,8 @@ const message = {
 
 /**
  * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
- * ms of being seen, then the next. `rows()` is a ward for the message showing (a list of one, in
- * `mode: "wait"`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
+ * ms of being seen, then the next. `message()` is the ward of the message showing, one at a time
+ * (`swap`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
  * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
  * button's, and `step()` the next button's.
  */
@@ -55,9 +55,9 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
     else setProgress(shown / hold)
   })
 
-  const rows = wards({ each: () => [current()], mode: "wait" }, message)
+  const showing = swap(current, message)
   const bar = ward({ style: { scaleX: progress } })
-  return { rows, bar, hovered, held, toggle: () => setHeld(!held()), step }
+  return { message: showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
 }
 
 export default function Announcements() {
@@ -66,13 +66,13 @@ export default function Announcements() {
   return (
     <div class="announcements" ref={news.hovered}>
       <div class="announcement">
-        <For each={news.rows()}>
+        <Show when={news.message()} keyed>
           {(row) => (
             <p class="announcement-message" {...row}>
               {row.item}
             </p>
           )}
-        </For>
+        </Show>
       </div>
       <div class="announcement-bar" {...news.bar} />
       <div class="announcement-controls">

@@ -37,6 +37,9 @@ export interface Followers {
   readonly order?: "together" | "leader-first" | "followers-first" | undefined
 }
 
+/** The corner a popped ward is pinned by. */
+export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
+
 /** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
 export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
@@ -50,13 +53,12 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
   /** Its followers' timing, for every variant that sets none of its own. */
   readonly followers?: Followers | undefined
   /**
-   * How a `show` ward leaves: `"popLayout"` takes it out of the flow where it is as it starts to leave
-   * (`position: absolute`, its size kept), so what's after it takes its place at once.
+   * A `show` ward popped as it leaves: taken out of the flow where it is as it starts to go
+   * (`position: absolute`, its size kept), so what's after it takes its place at once. `true` pins it
+   * by its top left; a corner's name pins it by that corner, for a container that resizes as it goes
+   * and keeps another corner still, as a stack in the bottom right does.
    */
-  readonly mode?: "popLayout" | undefined
-  /** Which edges a popped ward is pinned by: its inline start or end, and its top or bottom (Motion's `anchorX`, `anchorY`). */
-  readonly anchorX?: "left" | "right" | undefined
-  readonly anchorY?: "top" | "bottom" | undefined
+  readonly pop?: boolean | PopCorner | undefined
   /**
    * `false` starts it at its `animate`, with no entrance, while its `initial` is still where it enters
    * from later and where it leaves to. What `wards` gives the rows of its first list, with `initial: false`.
@@ -111,7 +113,7 @@ const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", 
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
 const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox"])
 /** The keys the hooks read themselves, which the ward's config never carries. */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "mode", "anchorX", "anchorY", "enter", "popBox"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -230,8 +232,8 @@ export interface Joined {
   readonly show: Accessor<boolean> | undefined
   /** A key's joined value, as the ward would read it now. */
   readonly value: (key: string) => unknown
-  /** One of the hooks' own keys (`mode`, `anchorX`, `anchorY`), read once. */
-  readonly own: (key: "mode" | "anchorX" | "anchorY" | "popBox") => unknown
+  /** One of the hooks' own keys (`pop`, `popBox`), read once. */
+  readonly own: (key: "pop" | "popBox") => unknown
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */

@@ -24,11 +24,11 @@ const UNDO_MS = 4000
 
 /**
  * A list of notices' rows, as motion with no markup: `rows()` is a ward for each notice, one that's
- * gone kept until it has faded. A row that goes leaves the list at once (`mode: "popLayout"`), and the
+ * gone kept until it has faded. A row that goes leaves the list at once (`pop`), and the
  * rows below close the gap, each a layout element. The notices there as the page opens don't fade in.
  */
 export function createNoticeRows(list: Accessor<ReadonlyArray<Notice>>) {
-  const rows = wards({ each: list, key: (notice) => notice.id, mode: "popLayout", initial: false }, { layout: true }, fade)
+  const rows = wards({ each: list, key: (notice) => notice.id, initial: false }, { ...fade, layout: true, pop: true })
   return { rows }
 }
 

@@ -12,9 +12,9 @@
  *   its `exit` (its `initial`, with none; `exit: false` leaves at once), then sets `display: none`.
  *   `mounted()` stays true until that exit has landed, and its followers', for a `<Show>` that removes
  *   it instead. It's the ward's own Retarget, run while it lives: no `<AnimatePresence>`.
- * - **`mode: "popLayout"`** takes a `show` ward out of the flow as it starts to leave, pinned where it
- *   was with the presence's own measure (dom's `popBoxOf` and `pin`), and puts it back when it's shown
- *   again. Whatever its mode, the layout projection is told as it comes, pops and goes, so a `layout`
+ * - **`pop`** takes a `show` ward out of the flow as it starts to leave, pinned where it was with the
+ *   presence's own measure (dom's `popBoxOf` and `pin`), by its top left or the corner it names, and
+ *   puts it back when it's shown again. Whatever its mode, the layout projection is told as it comes, pops and goes, so a `layout`
  *   element beside it animates into or out of the space.
  *
  * Throwaway code: `show` is wired through the config (`animate` and `style` read through it), where a
@@ -141,6 +141,21 @@ const unpin = (el: HTMLElement): void => {
   for (const property of PINNED) el.style.removeProperty(property)
 }
 
+/** The edges a ward's `pop` pins it by: its top left for `true`, the corner it names, and none without one. */
+const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
+  if (pop === true || pop === "top-left") return { x: "left", y: "top" }
+  if (pop === "top-right") return { x: "right", y: "top" }
+  if (pop === "bottom-left") return { x: "left", y: "bottom" }
+  if (pop === "bottom-right") return { x: "right", y: "bottom" }
+  return undefined
+}
+
+// Module state (#460, Q7): each popping ward's anchors, held weakly by the ward, for a list to measure it by.
+const POPS = new WeakMap<object, PopAnchors>()
+
+/** The edges `ward` is pinned by as it leaves, when it pops: what `wards` measures a leaving row with. */
+export const popAnchorsFor = (ward: object): PopAnchors | undefined => POPS.get(ward)
+
 /** One ward to pop: its element, its anchors, and what pins it and tells the projection once it's measured. */
 interface Pop {
   readonly el: HTMLElement
@@ -173,7 +188,7 @@ const popTogether = (pop: Pop): void => {
 }
 
 /**
- * A `show` ward's place in the layout: popped out of the flow as it starts to leave, when its `mode`
+ * A `show` ward's place in the layout: popped out of the flow as it starts to leave, when its `pop`
  * says so, and the layout projection told as it comes, pops and goes (a presence tells it the same,
  * `PresenceController`'s `projection.notify()`). Nothing with no `layout` Feature built, or on a server.
  */
@@ -185,8 +200,8 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
   const told = (): void => {
     projection()?.notify()
   }
-  const pops = made.own("mode") === "popLayout"
-  const anchors: PopAnchors = { x: (made.own("anchorX") as PopAnchors["x"] | undefined) ?? "left", y: (made.own("anchorY") as PopAnchors["y"] | undefined) ?? "top" }
+  const anchors = popAnchorsOf(made.own("pop"))
+  if (Predicate.isNotUndefined(anchors)) POPS.set(ward, anchors)
   let pinned: HTMLElement | undefined
   const back = (): void => {
     if (Predicate.isUndefined(pinned)) return
@@ -201,7 +216,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
       return
     }
     if (shown) back()
-    else if (pops && untrack(state.leaves)) {
+    else if (Predicate.isNotUndefined(anchors) && untrack(state.leaves)) {
       // Read where it's used, not followed: an effect's callback doesn't track.
       const el = untrack(() => sensed?.element())
       if (Predicate.isNotUndefined(el)) {
