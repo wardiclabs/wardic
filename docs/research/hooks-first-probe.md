@@ -168,7 +168,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | Wave 1 converted | 81 | The same two |
 | Wave 2 converted | 81 | The same two |
 
-The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. `main` was run once, so whether it flakes the same isn't known. One run of the wave 1 build also failed `/gestures/wishlist`, an example not converted: a type-check measurement was running beside it, and the same build passed it once the machine was quiet.
+The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. `main` was run once, so whether it flakes the same isn't known.
 
 ### Size (`bun run size`, gzip KB, Solid 2, `domAnimation`)
 
