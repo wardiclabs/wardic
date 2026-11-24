@@ -19,6 +19,7 @@ export {
   formatColor as format,
   parseColor as parse,
   COLOR_TOKEN as TOKEN,
-  registerSpaces,
   spacesRegistered,
 } from "./internal/colors.ts"
+// In a module of its own (probe: hooks-first), so the spaces ship with the `colors` Feature alone.
+export { registerSpaces } from "./internal/colorSpaces.ts"

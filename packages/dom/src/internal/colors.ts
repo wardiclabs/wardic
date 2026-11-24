@@ -14,27 +14,7 @@
  * @module
  */
 /// <reference path="./culori.d.ts" />
-import {
-  formatRgb,
-  getMode,
-  interpolate as culoriInterpolate,
-  modeA98,
-  modeHsl,
-  modeHwb,
-  modeLab,
-  modeLch,
-  modeLrgb,
-  modeOklab,
-  modeOklch,
-  modeP3,
-  modeProphoto,
-  modeRec2020,
-  modeRgb,
-  modeXyz50,
-  modeXyz65,
-  parse as culoriParse,
-  useMode,
-} from "culori/fn"
+import { formatRgb, getMode, interpolate as culoriInterpolate, modeHsl, modeRgb, parse as culoriParse, useMode } from "culori/fn"
 import type * as Interpolator from "@wardic/core/Interpolator"
 import * as Scalar from "@wardic/core/Scalar"
 import * as Arr from "effect/Array"
@@ -95,19 +75,8 @@ export const formatColor = (color: Color): string => formatRgb(color)
 const toRgb = useMode(modeRgb)
 useMode(modeHsl)
 
-/**
- * Registers every CSS colour space beyond sRGB's syntaxes: `lab()`, `lch()`, `oklab()`, `oklch()`,
- * `hwb()`, and `color()`'s `display-p3`, `rec2020`, `a98-rgb`, `prophoto-rgb`, `srgb-linear`, `xyz`,
- * `xyz-d50` and `xyz-d65`. From then on such a string is a colour everywhere on the page; before, it
- * isn't one, and a `lab()` value's numbers blend as written. Calling it again does nothing new.
- */
-// #511, ADR-0067 decision 5: the spaces culori's `culori/css` registers but for its non-CSS `hsv`, `lab65`
-// and `lch65`. The `colors` Feature's.
-export const registerSpaces = (): void => {
-  Arr.forEach(CSS_SPACES, (mode) => {
-    useMode(mode)
-  })
-}
+// `registerSpaces`, which registers every other CSS colour space, is `colorSpaces.ts`'s (probe:
+// hooks-first): the `colors` Feature's alone, in a module only it loads.
 
 /**
  * Whether the spaces `registerSpaces` registers are registered on the page: by it, or by culori's own
@@ -115,8 +84,6 @@ export const registerSpaces = (): void => {
  */
 // Asked of culori's registry, the page's.
 export const spacesRegistered = (): boolean => Predicate.isNotUndefined(getMode("oklch"))
-
-const CSS_SPACES = [modeA98, modeHwb, modeLab, modeLch, modeLrgb, modeOklab, modeOklch, modeP3, modeProphoto, modeRec2020, modeXyz50, modeXyz65]
 
 /** A colour's four channels, resolved once: what the frame lerps. */
 interface Channels {

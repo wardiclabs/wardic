@@ -13,14 +13,13 @@
  */
 import * as Drag from "@wardic/core/Drag"
 import type * as Point from "@wardic/core/Point"
-import type * as Probe from "@wardic/core/Probe"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constVoid } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Str from "effect/String"
-import { pending as appearRuns } from "./appear-slot.ts"
+import { measureLayoutBox } from "./layout-box.ts"
 
 /**
  * The document timeline's time, in ms. Inside a Refresh frame (its rAF callbacks, their microtasks,
@@ -38,51 +37,9 @@ export const frameTime = (): number => {
   return -1
 }
 
-/**
- * Read `el`'s box AS IT CURRENTLY RENDERS — a raw `getBoundingClientRect`, no
- * transform reset. The projection measure pass uses this because it resets the
- * whole tree's transforms in its own WRITE phase first, so by the time it reads,
- * nothing is transformed (see `runMeasurePass`). A lone caller wants
- * {@link measureLayoutBox} instead.
- */
-export const readLayoutBox = (el: HTMLElement): Probe.Bounds => {
-  const r = el.getBoundingClientRect()
-  return {
-    x: r.x,
-    y: r.y,
-    width: r.width,
-    height: r.height,
-    top: r.top,
-    right: r.right,
-    bottom: r.bottom,
-    left: r.left,
-  }
-}
-
-/**
- * Measures `el`'s box where the layout puts it: its own `transform` is cleared for the read and put
- * back, so an animation running on it doesn't move the reading. Its ancestors' transforms still
- * count. The box is in the viewport: `x`, `y`, `width`, `height`, and its edges.
- *
- * @example
- * const box = measureLayoutBox(card)
- * @see https://wardic.dev/reference/solid/layout/measure-layout-box
- */
-// The inline transform is blanked, the rect read, and the exact prior value restored in a `finally`, so
-// a throwing getBoundingClientRect can't leave the element reset. For one element only: inside a tree
-// pass an ancestor's transform pollutes the reading too, and the `finally` restores before the next
-// element is read, which is why the projection pass hoists the reset out to pass level instead.
-export const measureLayoutBox = (el: HTMLElement): Probe.Bounds => {
-  const saved = el.style.transform
-  el.style.transform = ""
-  // An Appear animation not yet handed off (#245): its CSS transform beats an inline one, not an important one.
-  if (appearRuns(el)) el.style.setProperty("transform", "none", "important")
-  try {
-    return readLayoutBox(el)
-  } finally {
-    el.style.transform = saved
-  }
-}
+// The two box readers are `layout-box.ts`'s (probe: hooks-first): what every app reads, in a module
+// apart from the rest here, which is the Projection system's alone.
+export { measureLayoutBox, readLayoutBox } from "./layout-box.ts"
 
 /**
  * The bounds on `element`'s x/y that keep it inside `container` (Motion's element `dragConstraints`):
