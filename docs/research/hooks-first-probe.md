@@ -218,6 +218,26 @@ What the hooks showed:
 - **`line(...parts)` takes more parts,** so one line of the banner adds a hover and a press to what the hook gives it. It's the one place a converted example joins parts.
 - **The smoke test reads the same** after the move: 81 of 83, the two scenes.
 
+### Gesture state goes through a sensor
+
+The rule for every converted example, from the owner on 2026-11-24: where an example needs a gesture as state, it reads a sensor given the ward (`createHover(card)`, `createPress(card)`, `createDrag(card)`), and never keeps a signal fed by a start and an end event. `when` stays for what needs the event itself: its point, its release, a tap to act on.
+
+Where the converted examples stand:
+
+| Example | What it reads | How |
+| --- | --- | --- |
+| `product-grid` | Whether a card is hovered | `createHover(card)`, in place of two effects and a signal |
+| `before-after` | Whether the handle is held | `createDrag(handle)`, as on `main` |
+| `magnifier` | The pointer's point at each move | `when("hover")`, `when("pressStart")`, `when("pan")`: events, kept |
+| `spotlight` | The pointer's point, and its leaving | `when("hover")`, `when("hoverEnd")`: events, kept |
+
+**Two places a sensor doesn't reach yet,** both in examples still on components:
+
+- `studio-year` keeps the hovered point of a Batch from its `hoverStart` and `hoverEnd`. No sensor takes a Batch and gives its hovered member.
+- `wishlist` keeps the held piece of a Reorder group from its `holdStart` and `holdEnd`. No sensor reads a group's hold.
+
+Animation state is the same shape, and stage 2's: `stock` reads `isPending(() => fill.settled())` for "filling", which `animating()` would say.
+
 ## Small decisions made along the way
 
 - **The hooks' `createWardic` is a separate function** in `hooks/create-wardic.ts`, beside today's. Putting `ward` and `wards` on the binding's own instance would add them to every app that makes one. Two more makers exist for the size apps alone: `createWardOnly` and `createHooksOnly`, with no `w`.
