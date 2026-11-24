@@ -135,10 +135,16 @@ describe("the hooks-first probe on a server: no provider (probe: hooks-first)", 
       const card = ward({ initial: "rest", animate: "rest", whileHover: "hover", variants: { rest: { opacity: 0.5 }, hover: { opacity: 1 } } })
       const cover = ward({ follow: card, variants: { rest: { scale: 0.8 }, hover: { scale: 1 }, pressed: { scale: 0.7 } }, whileTap: "pressed" })
       const panel = ward({ show: () => false, initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
+      // A leader that only names its variants, with none of its own: its follower joins it all the same.
+      const back = ward({ initial: "away", animate: "away", whileHover: "near" })
+      const arrow = ward({ follow: back, variants: { away: { x: 6 }, near: { x: 0 } } })
       return (
         <article data-k="card" {...card}>
           <img data-k="cover" {...cover} />
           <aside data-k="panel" {...panel} />
+          <a data-k="back" {...back}>
+            <span data-k="arrow" {...arrow} />
+          </a>
         </article>
       )
     }
@@ -149,5 +155,6 @@ describe("the hooks-first probe on a server: no provider (probe: hooks-first)", 
     expect(panel?.style.display, "a `show` ward not shown is hidden").toBe("none")
     expect(panel?.style.opacity, "at its `initial`").toBe("0")
     expect(panel?.style.animation ?? "", "with no entrance to play").toBe("")
+    expect(tag(html, "arrow")?.style.transform, "a follower of a leader that only names").toBe("translateX(6px)")
   })
 })

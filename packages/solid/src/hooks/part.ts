@@ -177,10 +177,24 @@ const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, cus
   return target
 }
 
+/**
+ * Whether `config` names a variant with no `variants` of its own: a leader that only names, as Motion
+ * allows. A ward given as a parent has to carry its variants (#398), so the hooks give it an empty set.
+ * Its names as they're written: one behind an accessor isn't seen here.
+ */
+const namesWithoutVariants = (config: Loose): boolean => {
+  if ("variants" in config) return false
+  for (const key of TARGET_KEYS) if (isLabels(config[key])) return true
+  return false
+}
+
+const NO_VARIANTS: Loose = {}
+
 /** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
 export const isPlainConfig = (config: PartConfig): boolean => {
   const loose = config as Loose
   for (const key of OWN_KEYS) if (key in loose) return false
+  if (namesWithoutVariants(loose)) return false
   // A getter's variants are read where the ward reads them; a plain object is checked here.
   const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
   if (Predicate.isUndefined(descriptor)) return true
@@ -234,7 +248,13 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
   const show = across("show") as Accessor<boolean> | undefined
   const following = Predicate.isNotUndefined(follow)
 
-  const variants = (): unknown => variantsWithTiming(across("variants"))
+  // A leader that names variants and has none carries an empty set, so a follower can join it (#398).
+  const named = !keys.has("variants") && loose.some(namesWithoutVariants)
+  if (named) keys.add("variants")
+  const variants = (): unknown => {
+    if (named) return NO_VARIANTS
+    return variantsWithTiming(across("variants"))
+  }
   /** A target key's value: a follower's own names resolved against its variants. */
   const target = (key: string): unknown => {
     const value = across(key)
