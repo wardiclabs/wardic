@@ -25,7 +25,7 @@ What wave 2 added:
 - **Eight more examples are converted,** 20 of the 36 in all, each behind its own `createX` hook: lists that pop their leaving rows, one thing switched for another, and a drawer that leaves the page.
 - **One additive change in dom,** as the plan allowed: `PresenceController` exports its own `popBoxOf` and `pin`, with their types. Nothing else outside the Solid 2 layers changed.
 - **`show` and `wards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
-- **Four bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, rows leaving together were all pinned where the first one was, and a reactive read in an effect's callback.
+- **Five bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, rows leaving together were all pinned where the first one was, a hidden layout element slid in from the page's corner, and a reactive read in an effect's callback.
 
 ## The API as prototyped
 
@@ -129,6 +129,7 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 - **A row's owner.** `wards` made each row's root under the owner it was called in, the component's. Each row then took one of the component's hydration ids, at whatever moment the list was first read, and a server reads it at a different moment from a hydrating client: every key after it missed, and `browse` rendered detached. The rows now have a root of their own, made where `wards` is called.
 - **`show` re-running with the same answer.** `show: () => open().has(id)` runs again whenever the set changes, mostly with the answer it had. Each run counted as a change, which un-hid and pinned answers that had never been opened. `show` is now read through a memo. Solid 2's effects never compare, so anything that reacts to a change of state has to compare itself.
 - **Leaving rows all pinned where the first one was.** Each ward measured itself and was pinned, one after another. A pin takes its ward out of the flow, so the next one was measured after it had slid into the first one's place, and so on down the list: in `browse`, nine products leaving together were pinned up to 135 px from where they had been. The owner saw it. A presence measures its leavers before its change; `wards` now does the same, in the memo that reads the list, while the page is still as it was, and hands each row its place. Wards that pop outside a list are measured together, then pinned together. After the fix every leaving product is pinned 0 px from where it was, also when others come in beside it.
+- **A hidden layout element slides in from the page's corner.** The FAQ's answers and the orders' pieces were `show` wards, hidden when closed, and layout elements (`layout: "position"`), so they don't stretch while their card grows. A hidden element measures as an empty box at the page's top left, the projection keeps that as where it was, and has no way to forget one node. Shown again, each travelled from the corner: 712 px in the FAQ, 594 px in the orders. The owner saw it. On `main` each opening is a new element with no past. They are now `swap(open, …)`: a new ward on a new element at each opening, which travels 0 px and fades in where it is. `swap`'s `initial: false` also gives what `enter: false` on one reused ward can't: no entrance the first time only, since a ward reads its `initial` once.
 - **A row's item, read at a callback's top,** is a reactive read outside tracking, which Solid 2 reports. The examples read `row.item` where it's used.
 
 **A drawer and its lists.** A hook's wards outlive a `<Show>`: made where the hook is called, they'd see the drawer open and close as remounts, and a list's "first list" would be the first ever. So the cart's lists are made by a second hook, called in a component inside the `<Show>`: each opening starts them afresh, as a presence under a `<Show>` does today.
@@ -167,7 +168,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | Wave 1 converted | 81 | The same two |
 | Wave 2 converted | 81 | The same two |
 
-The two scenes fail on `main` on this machine, before any change. One run of the wave 1 build also failed `/gestures/wishlist`, an example not converted: a type-check measurement was running beside it, and the same build passed it once the machine was quiet.
+The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. `main` was run once, so whether it flakes the same isn't known. One run of the wave 1 build also failed `/gestures/wishlist`, an example not converted: a type-check measurement was running beside it, and the same build passed it once the machine was quiet.
 
 ### Size (`bun run size`, gzip KB, Solid 2, `domAnimation`)
 
@@ -231,12 +232,17 @@ Already hook-based on `main`, so only running without a provider: `glaze-library
 | `browse` | `createShelf` | `wards` with `pop`, `key` and `initial: false`, layout keys |
 | `product-tabs` | `createTabs` | `swap`, a shared `layoutId` |
 | `announcements` | `createAnnouncements` | `swap`, `createHover()` as a sensor |
-| `delivery-faq` | `createFaqItem` | `show` with `pop` and `enter: false`, hidden, not removed |
+| `delivery-faq` | `createFaqItem` | `swap` on whether it's open, with `pop` and `initial: false`, layout keys |
 | `order-history` | `createOrderRow` | The same |
 | `notifications` | `createNoticeRows`, `createNotice` | `wards` with `pop`, `shown()`, `next("settled")` in an action |
 | `cart-drawer` | `createDrawer`, `createCartLists` | Two `show` wards under one `<Show>`, two `wards`, an optimistic store |
 
-Hidden or removed, as the plan asked to record: the FAQ's answers, the orders' lines, the notices' "Undo" and the cart's empty note are hidden. The cart's drawer and backdrop are removed, as a dialog, with `<Show when={drawer.mounted()}>`. Every `wards` row is removed once it has gone.
+Hidden or removed, as the plan asked to record:
+
+- **Hidden:** the notices' "Undo", the cart's empty note and the "View cart" link. None is a layout element.
+- **Removed:** the cart's drawer and backdrop, as a dialog, with `<Show when={drawer.mounted()}>`; every `wards` row and every `swap` ward, once it has gone; and the FAQ's answers and the orders' pieces, which were hidden first.
+
+**The rule that came of it:** `show` hides, and suits what isn't a layout element. A layout element that comes and goes needs a new element each time, which `swap` and `wards` give. A real version could have a hidden ward let go of its layout node, which would lift the rule; that's a change in the binding's ward, or in dom's projection.
 
 **Not converted, against the plan:** `product-detail` (above).
 

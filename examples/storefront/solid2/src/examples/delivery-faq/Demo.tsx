@@ -1,6 +1,6 @@
 import { createInstantTransition } from "@wardic/solid"
-import { ward } from "~/lib/wardic-layout.ts"
-import { type Accessor, createSignal, For } from "solid-js"
+import { swap, ward } from "~/lib/wardic-layout.ts"
+import { type Accessor, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
   {
@@ -35,13 +35,15 @@ const chevron = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
 
 /**
  * One question's motion, with no markup, for whether it's `open`. Spread `item` on the card,
- * `question` on its button, `chevron` on its mark and `answer` on the answer.
+ * `question` on its button and `chevron` on its mark; `answer()` is the answer's ward while there is
+ * one, for a keyed `<Show>`.
  *
  * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
  *   as they are while it scales, and the cards below slide down to make room.
- * - The answer is shown while it's open. A closing one leaves the flow at once (`pop`),
- *   so its card shrinks while it fades, and then it hides.
- * - `enter: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
+ * - The answer is there while it's open (`swap`): each opening is a new ward on a new element, which
+ *   fades in where it is. A closing one leaves the flow at once (`pop`), so its card shrinks while it
+ *   fades, and then it's taken off the page.
+ * - `initial: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
  */
 export function createFaqItem(open: Accessor<boolean>) {
   const state = () => {
@@ -52,7 +54,7 @@ export function createFaqItem(open: Accessor<boolean>) {
     item: ward({ layout: true }),
     question: ward({ layout: "position" }),
     chevron: ward({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
-    answer: ward({ show: open, pop: true, enter: false, layout: "position" }, answer),
+    answer: swap({ value: open, initial: false }, { ...answer, pop: true, layout: "position" }),
   }
 }
 
@@ -94,9 +96,13 @@ export default function DeliveryFaq() {
                     ⌄
                   </span>
                 </button>
-                <div class="faq-answer" {...faq.answer}>
-                  <p>{item.answer}</p>
-                </div>
+                <Show when={faq.answer()} keyed>
+                  {(row) => (
+                    <div class="faq-answer" {...row}>
+                      <p>{item.answer}</p>
+                    </div>
+                  )}
+                </Show>
               </li>
             )
           }}
