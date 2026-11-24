@@ -5,11 +5,11 @@
 // - EX1: it renders on a server: a card for each product at its Starting style, three parts' `initial`
 //   joined into it, its entrance played from the server's CSS, and no details while nothing is picked.
 // - EX2: a filter's products alone are rendered.
-import { createHover, type Ward } from "@wardic/solid"
+import { createHover, createSpring, type Ward } from "@wardic/solid"
 import { type JSX, renderToString } from "@solidjs/web"
-import { type Accessor, createSignal, For, Show } from "solid-js"
+import { type Accessor, createEffect, createSignal, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPresence, createWard, createWards } from "../src/hooks/index.ts"
+import { createPresence, createWard, createWards, part } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -32,6 +32,21 @@ const press = { whileTap: { scale: 0.97 } }
 // A part with a setting is a function that returns one.
 const spring = (stiffness: number) => ({ transition: { type: "spring", stiffness, damping: 28 } }) as const
 
+// A part that needs its ward is a function of it, like a plugin: it's handed the ward, listens to it,
+// and what it returns joins the ward's config. This one turns its element toward the pointer over it.
+const tilt = (degrees: number) =>
+  part((ward) => {
+    const [turn, setTurn] = createSignal(0)
+    createEffect(ward.when("hover"), ({ point, element }) => {
+      const box = element.getBoundingClientRect()
+      setTurn(((point.x - box.left) / box.width - 0.5) * 2 * degrees)
+    })
+    createEffect(ward.when("hoverEnd"), () => {
+      setTurn(0)
+    })
+    return { style: { rotateY: createSpring(turn, { stiffness: 260, damping: 22 }) } }
+  })
+
 // Another element gets a ward of its own: a photo that zooms while some other ward is hovered. It works with any ward.
 function createZoom(over: Ward) {
   const hovered = createHover(over)
@@ -42,7 +57,7 @@ function createZoom(over: Ward) {
 // A bigger hook, made of hooks: a shop's motion and its state, with no markup.
 function createShop(products: Accessor<ReadonlyArray<Product>>) {
   const [picked, pick] = createSignal<Product>()
-  // A card for each product: seven parts, joined into each card's one ward.
+  // A card for each product: eight parts, joined into each card's one ward.
   const cards = createWards(
     { each: products, key: (product) => product.id },
     // How it enters: each adds its own keys to `initial` and `animate`. With no `exit`, it leaves the way it came.
@@ -52,6 +67,7 @@ function createShop(products: Accessor<ReadonlyArray<Product>>) {
     // How it answers the pointer.
     lift,
     press,
+    tilt(6),
     spring(400),
     // How it moves when the list changes: it slides to its new place, and one taken out leaves the flow at once.
     { layout: true, pop: true },

@@ -283,7 +283,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | The splits in dom and core | 81 | The same two |
 | `createPresence`'s ward spread, and the value returned | 81 | The same two |
 
-The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. A third time, after the hooks were put over a Stage, two failed in one run, `/library/size-guide` again and a scene, `/scenes/kintsugi`, with the owner's own dev server running beside it; the same build passed 81 when checked again. `main` was run once, so whether it flakes the same isn't known.
+The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. A third time, after the hooks were put over a Stage, two failed in one run, `/library/size-guide` again and a scene, `/scenes/kintsugi`, with the owner's own dev server running beside it; the same build passed 81 when checked again. A fourth time, after the spotlight's function part, `/scenes/kintsugi` and `/gestures/wishlist` failed in one run and the same build passed 81 again. Each of these is a route waiting on a click, a drag or a canvas, and none is a converted example. `main` was run once, so whether it flakes the same isn't known.
 
 ### Size (`bun run size`, gzip KB, Solid 2, `domAnimation`)
 
@@ -365,7 +365,14 @@ Hidden or removed, as the plan asked to record:
 
 **Not converted, against the plan:** `product-detail` (above).
 
-**Still never run:** `part(fn)`. A size app builds it, and nothing executes it: no converted example needed one, since each example's hook holds what a function part would. `createWards` is now in four examples, and `createPresence` in four.
+**A function part, run at last** (2026-11-24, at the owner's question: can a part be handed its ward and add to it, as a plugin would?). Until then `part(fn)` was built and executed by nothing. Two runs:
+
+- **`spotlight`:** its turn toward the pointer is now a function part, `towardThePointer(degrees)`. It listens to its ward's `hover` and `hoverEnd`, keeps its own springs, and returns a `style`; `createSpotlight` joins it to the part that turns the light on. A check of the built page reads the same before and after: the light on, at 85% and 20% under a pointer at the card's top right, the card turned, and all of it back at rest once the pointer has left. The dev smoke passes it with no diagnostic.
+- **In a list's rows,** tried on `browse` and taken out again: a `tilt` part beside `show`, `layout` and `pop`. A row turned under the pointer and went flat after it, and nine rows leaving together were still pinned 0 px from where they were.
+
+What a function part can do: be handed the ward it's part of, listen to it, read it, give it to a sensor, and add to its config. What it can't: add members to the ward, or hand a value back to the code that made the ward. A `createX` hook does that.
+
+`createWards` is now in four examples, and `createPresence` in four.
 
 ### Each example's own hook
 
