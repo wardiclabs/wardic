@@ -70,6 +70,7 @@ interface Page {
 
 // Module state (#460, Q7): a page's loads, held weakly by its provider's registry.
 const PAGES = new WeakMap<Feature.FeatureRegistry, Page>()
+// Module state (#460, Q7): a server render's every Feature, held weakly by its render's registry.
 const SERVER = new WeakMap<Feature.FeatureRegistry, Feature.Own>()
 
 const pageOf = (registry: Feature.FeatureRegistry): Page => {

@@ -226,14 +226,15 @@ const ON_DEMAND = "h2-hover"
  */
 const MADE = {
   auto: { imported: "createWard, createWards, part", made: () => "", named: "void part\nvoid createWards\n" },
+  // Its `env` said, as a `makeWard` had to before the DOM's was the default: the app builds on those commits too.
   made: {
     imported: "makeWard, part",
-    made: (features: string) => `const { createWard, createWards } = makeWard({ features: [${features}] })\n`,
+    made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards } = makeWard({ env: DomLive, features: [${features}] })\n`,
     named: "void part\nvoid createWards\n",
   },
   elements: {
     imported: "elements, makeWard, part",
-    made: (features: string) => `const { createWard, createWards, w } = makeWard({ features: [${features}], elements })\n`,
+    made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards, w } = makeWard({ env: DomLive, features: [${features}], elements })\n`,
     named: "void part\nvoid createWards\nvoid w\n",
   },
 } as const
@@ -423,7 +424,7 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
-const APPS: ReadonlyArray<App> = [
+const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
   { name: "s1-presence", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", true) },
@@ -472,6 +473,12 @@ const APPS: ReadonlyArray<App> = [
   { name: "t2-stage", binding: "three-solid2", source: threeStage() },
   { name: "t2-features", binding: "three-solid2", source: threeFeatures() },
 ]
+
+// `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.
+const ONLY = arg("only", "")
+const APPS: ReadonlyArray<App> = ONLY === "" ? EVERY_APP : EVERY_APP.filter((app) => ONLY.split(",").includes(app.name))
+// `--modules a,b` (probe: hooks-first): write what each of those apps' first page loads, module by module, on each side.
+const MODULES = arg("modules", "")
 
 /** What a source map's sources are counted under: the packages, then the frameworks (`foldkit-lib` is the Foldkit framework, `foldkit` the binding; `three-lib` three.js, `three` Wardic's). */
 const GROUPS = ["core", "dom", "solid", "foldkit", "object", "three", "effect", "solid-js", "foldkit-lib", "three-lib", "culori", "other"] as const
@@ -555,6 +562,7 @@ interface Chunk {
   readonly isDynamicEntry?: boolean
   readonly facadeModuleId?: string | null
   readonly imports?: ReadonlyArray<string>
+  readonly modules?: Readonly<Record<string, { readonly renderedLength: number }>>
   readonly code?: string
   readonly map?: { readonly sources: ReadonlyArray<string>; readonly mappings: string } | null
 }
@@ -621,6 +629,14 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
       const per = bytesByGroup(chunk.code!, chunk.map)
       for (const g of GROUPS) groups[g] += per[g]
     }
+  }
+  // `--modules`: each module the first page loads, by the bytes it renders, for what a change moved in or out.
+  if (MODULES.split(",").includes(app.name)) {
+    const rendered: Record<string, number> = {}
+    for (const file of loaded) {
+      for (const [id, module] of Object.entries(byName.get(file)!.modules ?? {})) rendered[id.replace(`${root}/`, "").replace(/^.*\/node_modules\//, "node_modules/")] = module.renderedLength
+    }
+    writeFileSync(join(OUT, `modules-${side}-${app.name}.json`), JSON.stringify(rendered, null, 1))
   }
   // What a dynamic import fetches later: the chunk, and its static imports the first page hasn't loaded.
   const later = chunks
@@ -710,7 +726,8 @@ if (onDemand.length > 0) {
 
 console.log("\nbudgets: gzip KB, the head at most")
 for (const [name, budget] of Object.entries(BUDGETS)) {
-  const h = headSizes.get(name)!
+  const h = headSizes.get(name)
+  if (h === undefined) continue
   const over = h.gz > budget * 1024
   if (over) failed = true
   console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${Bool.match(over, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
