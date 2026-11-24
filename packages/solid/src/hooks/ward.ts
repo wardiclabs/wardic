@@ -60,7 +60,7 @@ const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => 
 const PARTS = Symbol("wardic.hooks.parts")
 
 /** `ward` with `mounted`, `shown` and the parts it was made of: not enumerable, so a spread never sees them. */
-const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
+export const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
   Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, [PARTS]: { value: parts } }) as HookWard
 
 /**
@@ -70,7 +70,7 @@ const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<b
 export const partsOf = (ward: object): ReadonlyArray<Part> | undefined => (ward as { readonly [PARTS]?: ReadonlyArray<Part> })[PARTS]
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
-interface ShowState {
+export interface ShowState {
   /** Whether it's shown, as a memo of its `show`: what changes only when the answer does. */
   shown: Accessor<boolean>
   mounted: Accessor<boolean>
@@ -82,8 +82,11 @@ interface ShowState {
   landed: () => void
 }
 
+/** A ward's state before any `show` is wired: always shown, always there. */
+export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} })
+
 /** The wiring of `show` over `parts`, and its state in `state`; none without a `show`. */
-const showing =
+export const showing =
   (state: ShowState) =>
   (parts: Joined): Shown | undefined => {
     const given = parts.show
@@ -393,7 +396,7 @@ export const rawWardOf =
       if (Predicate.isUndefined(handle)) handle = begun.made(wardWith(NO_CONFIG, internalsOf(options, kind)))
       return functionOf(each)(handle)
     })
-    const state: ShowState = { shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
+    const state = showState()
     const made = joined(configs, showing(state))
     begun.config(made.config)
     let internal = internalsOf(options, kind)

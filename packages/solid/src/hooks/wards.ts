@@ -233,6 +233,22 @@ export const hookWardsOf =
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
 
+/**
+ * `source`'s value as a list of one, over the wards `ward` makes of `parts`: each new value's row waits
+ * for the last one's to go. What a presence is underneath, whatever its wards are on: the page's
+ * elements, or a Stage's Subjects (`stage.ts`).
+ */
+export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | PresenceSource<T>, parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
+  const options: Partial<PresenceSource<T>> = Predicate.isFunction(source) ? {} : source
+  const value = Predicate.isFunction(source) ? source : source.value
+  const one = (): ReadonlyArray<NonNullable<T>> => {
+    const now = value()
+    if (isShown(now)) return [now]
+    return []
+  }
+  return rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, parts)
+}
+
 const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, and not a row's or another presence's."
 
 /**
@@ -245,14 +261,7 @@ export const hookPresenceOf =
   <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> => {
     const parts = partsOf(given)
     if (Predicate.isUndefined(parts)) throw new Error(NOT_MADE)
-    const options: Partial<PresenceSource<T>> = Predicate.isFunction(source) ? {} : source
-    const value = Predicate.isFunction(source) ? source : source.value
-    const one = (): ReadonlyArray<NonNullable<T>> => {
-      const now = value()
-      if (isShown(now)) return [now]
-      return []
-    }
-    const rows = rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, parts)
+    const rows = oneAtATime(ward, source, parts)
     // The ward given is what's spread: it forwards to the ward of the value on the page, read as each
     // element is made, and untracked, so a spread already on the page never moves to the next one's.
     if (!redirect(given, () => untrack(rows)[0])) throw new Error(NOT_MADE)

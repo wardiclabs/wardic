@@ -69,6 +69,11 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
    * `createWards` gives each row one, as a presence measures its leavers ahead. Not for an app to give.
    */
   readonly popBox?: (() => PopBox | undefined) | undefined
+  /**
+   * On a Stage, the Subject it moves, or an accessor of it (probe: hooks-first): a mesh, an object,
+   * what its Environment draws. A ward on the page has none, since its element comes by its `ref`.
+   */
+  readonly subject?: unknown
 }
 
 /** The ward a function part is handed: what it listens to and reads. */
@@ -111,9 +116,9 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox"])
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject"])
 /** The keys the hooks read themselves, which the ward's config never carries. */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -232,23 +237,27 @@ export interface Joined {
   readonly show: Accessor<boolean> | undefined
   /** A key's joined value, as the ward would read it now. */
   readonly value: (key: string) => unknown
-  /** One of the hooks' own keys (`pop`, `popBox`), read once. */
-  readonly own: (key: "pop" | "popBox") => unknown
+  /** One of the hooks' own keys (`pop`, `popBox`, `subject`), read once. */
+  readonly own: (key: "pop" | "popBox" | "subject") => unknown
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */
 export interface Shown {
   /** `animate`, given what the parts say it is while shown. */
   readonly animate: (shown: unknown) => unknown
-  /** `style`, given the parts'. */
-  readonly style: (style: unknown) => unknown
+  /** `style`, given the parts': how the page hides it. None where there's no style to hide by, on a Stage. */
+  readonly style?: ((style: unknown) => unknown) | undefined
 }
+
+/** No key left out of a joined config: the page's wards. */
+const NONE_OMITTED: ReadonlySet<string> = new Set()
 
 /**
  * `configs` as one ward's config. Each key is a getter that reads the parts' as the ward reads it, so
- * a part's accessor or getter is tracked there, and nothing is read before the ward asks.
+ * a part's accessor or getter is tracked there, and nothing is read before the ward asks. `omitted`
+ * are keys its ward doesn't take, though the hooks still read them: a Stage ward's `exit`.
  */
-export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined) => Shown | undefined): Joined => {
+export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined) => Shown | undefined, omitted: ReadonlySet<string> = NONE_OMITTED): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const keys = new Set<string>()
   for (const config of loose) for (const key of Object.keys(config)) keys.add(key)
@@ -297,18 +306,18 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
   const unentered = across("enter") === false
   if (unentered) keys.add("initial")
-  if (Predicate.isNotUndefined(wiring)) {
-    keys.add("animate")
-    keys.add("style")
-  }
+  const styled = wiring?.style
+  if (Predicate.isNotUndefined(wiring)) keys.add("animate")
+  if (Predicate.isNotUndefined(styled)) keys.add("style")
   const config: Record<string, unknown> = {}
   for (const key of keys) {
     if (OWN_KEYS.has(key)) continue
+    if (omitted.has(key)) continue
     let get = (): unknown => value(key)
     if (unentered && key === "initial") get = () => false
     if (Predicate.isNotUndefined(wiring)) {
       if (key === "animate") get = () => wiring.animate(value("animate"))
-      if (key === "style") get = () => wiring.style(value("style"))
+      if (key === "style" && Predicate.isNotUndefined(styled)) get = () => styled(value("style"))
     }
     Object.defineProperty(config, key, { get, enumerable: true })
   }
