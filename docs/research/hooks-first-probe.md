@@ -1,6 +1,6 @@
 # A hooks-first API for Solid 2: the probe
 
-> **Read at:** 2026-11-24 · **Status:** wave 1's checkpoint. Throwaway: nothing here is merged, pushed to GitHub or published.
+> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint. Throwaway: nothing here is merged, pushed to GitHub or published.
 >
 > - **Branch:** `probe/hooks-first`, off `main` at `bdc70005`.
 > - **Host:** the local WSL machine (`kooki-kodes`), Bun 1.3.14, Node 24.22.3 through fnm for the storefront, Playwright's Chromium 1217. No timing run has been made yet: those go to the bench box, and each waits for a go.
@@ -19,6 +19,13 @@ What wave 1 found:
 - **Nothing outside the Solid 2 layers changed.** The following rule needed no function in core after all, and `popLayout`'s helpers aren't needed until wave 2.
 - **12 examples and the shell are converted.** Two pieces the plan put in wave 1 are not: `product-detail` needs `show` to tell the layout projection that its element is leaving, and no wave 1 example uses `wards`.
 - **Both harder type checks can be written,** and cost the checker about what today's typed `ward` does.
+
+What wave 2 added:
+
+- **Eight more examples are converted,** 20 of the 36 in all, each behind its own `createX` hook: lists that pop their leaving rows, one thing switched for another, and a drawer that leaves the page.
+- **One additive change in dom,** as the plan allowed: `PresenceController` exports its own `popBoxOf` and `pin`, with their types. Nothing else outside the Solid 2 layers changed.
+- **`show` and `wards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
+- **Three bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, and a reactive read in an effect's callback.
 
 ## The API as prototyped
 
@@ -39,7 +46,10 @@ export const { ward, wards } = createWardic(domAnimation)
 | `followers: { stagger, delay, from, order }` | A leader's timing of its followers, on the ward or inside one variant. |
 | `show: accessor` | Shown, it animates from `initial` to `animate`. Not shown, it animates to `exit` (its `initial`, with none), then sets `display: none`. |
 | `ward.mounted()` | True until that exit has landed, for a `<Show>` that removes the element instead. |
-| `wards(list \| { each, key }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. |
+| `ward.shown()` | Its `show`, false from the moment it starts to leave. |
+| `mode: "popLayout"` | On a `show` ward: it's taken out of the flow as it starts to leave, pinned where it was. `anchorX` and `anchorY` say by which edges. |
+| `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
+| `wards(list \| { each, key, mode, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `mode: "popLayout"` pops each leaving row; `"wait"` keeps a new item out until the leaving ones have gone; `initial: false` gives the first list's rows no entrance. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
@@ -103,6 +113,26 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 - **It doesn't tell the layout projection.** `product-detail` flies `layoutId` twins between a card and a dialog as the dialog leaves. `<AnimatePresence>` tells the projection that a child is leaving; `show` doesn't yet, so the twins would fly only after the exit had landed. That example stays on components until `show` does.
 - **A leaving element's data.** `product-detail` also reads its open product while it leaves. A hook can't keep a `<Show>`'s last value; `wards` does keep a row's last item, so a list of one is the shape for it.
 
+### Wave 2: layout, lists and switching
+
+**Popping.** A `show` ward with `mode: "popLayout"` measures and pins itself with the presence's own `popBoxOf` and `pin`, as it starts to leave, and takes the pin off when it's shown again or has gone. A presence never unpins, since a child that comes back is a new element; a `show` ward's element stays, so it has to.
+
+**Telling the projection.** A ward reaches the layout projection through `useBuiltProjection()` and calls its `notify()` when it's shown, when it pops, and when it has gone. That schedules one Measure pass for the task, which is what `<AnimatePresence>` does. It is nothing with no `layout` Feature built.
+
+**Switching is a list of one.** `wards({ each: () => [tab()], mode: "wait" })` holds the new panel out until the old one has gone. Two examples use it and read well. A boolean `show` has no `wait`, as it has nothing to wait for.
+
+**What the examples found:**
+
+- **A row's owner.** `wards` made each row's root under the owner it was called in, the component's. Each row then took one of the component's hydration ids, at whatever moment the list was first read, and a server reads it at a different moment from a hydrating client: every key after it missed, and `browse` rendered detached. The rows now have a root of their own, made where `wards` is called.
+- **`show` re-running with the same answer.** `show: () => open().has(id)` runs again whenever the set changes, mostly with the answer it had. Each run counted as a change, which un-hid and pinned answers that had never been opened. `show` is now read through a memo. Solid 2's effects never compare, so anything that reacts to a change of state has to compare itself.
+- **A row's item, read at a callback's top,** is a reactive read outside tracking, which Solid 2 reports. The examples read `row.item` where it's used.
+
+**A drawer and its lists.** A hook's wards outlive a `<Show>`: made where the hook is called, they'd see the drawer open and close as remounts, and a list's "first list" would be the first ever. So the cart's lists are made by a second hook, called in a component inside the `<Show>`: each opening starts them afresh, as a presence under a `<Show>` does today.
+
+**A leaving row's own content.** A notice's card flies off, then its row leaves. On `main` the presence holds the row's node, and the card's own `exit` keeps it off. Here the row stays alive, so the card's state would bring it back: it reads `row.shown()` and stays off the side it left by.
+
+**Still on components:** `product-detail`. Its `layoutId` twins fly back as the dialog starts to leave, which the presence arranges with the projection (a leaver's node kept, its twin handed back). A ward popping itself doesn't do that yet.
+
 ### Types
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
@@ -131,6 +161,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | `main` | 81 | `/scenes/the-shelf`, `/scenes/fire-the-kiln` |
 | No provider, nothing converted | 81 | The same two |
 | Wave 1 converted | 81 | The same two |
+| Wave 2 converted | 81 | The same two |
 
 The two scenes fail on `main` on this machine, before any change. One run of the wave 1 build also failed `/gestures/wishlist`, an example not converted: a type-check measurement was running beside it, and the same build passed it once the machine was quiet.
 
@@ -138,20 +169,20 @@ The two scenes fail on `main` on this machine, before any change. One run of the
 
 **Apps that don't use the hooks:** every one of the 35 existing apps reads the same gzip size on the branch as on `main`, to 0.1 KB (`s2-slim` 118.0 and 118.0, at its budget of 118.0). The fallback in `provider.tsx` doesn't show at that resolution.
 
-**The same fade, five ways:**
+**The same fade, five ways,** after wave 1 and after wave 2's popping and modes:
 
-| App | What it is | min | gzip |
+| App | What it is | gzip, wave 1 | gzip, wave 2 |
 | --- | --- | --- | --- |
-| `s2-instance` | Today: `w.div` from an instance, under a provider | 339.0 | 125.5 |
-| `s2-instance-ward` | Today: a kept ward, `w.ward(config)`, spread, under a provider | 339.3 | 125.6 |
-| `h2-ward` | The hooks' `ward`, no provider, from an instance that still builds `w` | 343.6 | 127.2 |
-| `h2-ward-alone` | The same, from an instance with no `w` and no `wards` | 326.2 | 121.3 |
-| `h2-hooks-alone` | The same, with `wards` too | 327.2 | 121.8 |
+| `s2-instance` | Today: `w.div` from an instance, under a provider | 125.5 | 125.5 |
+| `s2-instance-ward` | Today: a kept ward, `w.ward(config)`, spread, under a provider | 125.6 | 125.6 |
+| `h2-ward` | The hooks' `ward`, no provider, from an instance that still builds `w` | 127.2 | 128.6 |
+| `h2-ward-alone` | The same, from an instance with no `w` and no `wards` | 121.3 | 122.6 |
+| `h2-hooks-alone` | The same, with `wards` too | 121.8 | 123.2 |
 
-- **A hooks-only app is 4.3 KB smaller than today's kept ward** (121.3 against 125.6, 3.4%), when its instance carries no `w`.
-- **It is 1.6 KB larger** when the instance builds `w` as well, as the storefront's does while some examples still use it. The saving is the elements' code, and it comes only once nothing asks for it.
-- **`wards` adds 0.5 KB.** The `h2-wards` app reads 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
-- **Parts, `follow` and `show` are in every hooks app:** `h2-parts`, `h2-follow` and `h2-show` read 127.2, 127.3 and 127.2. The hooks' `ward` carries all three whatever an app uses.
+- **A hooks-only app is 3.0 KB smaller than today's kept ward** (122.6 against 125.6), when its instance carries no `w`. It was 4.3 KB smaller before wave 2: popping and the modes cost every hooks app 1.3 to 1.4 KB, whether it pops or not.
+- **It is 3.0 KB larger** when the instance builds `w` as well, as the storefront's does while some examples still use it. The saving is the elements' code, and it comes only once nothing asks for it.
+- **`wards` adds 0.6 KB.** The `h2-wards` app reads 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
+- **Parts, `follow`, `show` and popping are in every hooks app:** `h2-parts`, `h2-follow` and `h2-show` read 128.6, 128.7 and 128.6. The hooks' `ward` carries them all whatever an app uses. Splitting popping out, as a part an app names, would give its 1.4 KB back to apps that don't pop.
 
 ### The storefront's client bundle
 
@@ -161,8 +192,9 @@ From each build's own output, every client chunk summed.
 | --- | --- | --- | --- |
 | `main` | 1,942.7 | 662.4 | 120 |
 | Wave 1 | 1,944.6 | 663.5 | 120 |
+| Wave 2 | 1,948.9 | 665.6 | 121 |
 
-Wave 1 adds 1.1 KB gzip to the whole app. The hooks land in the shared `create-wardic` chunk (66.3 to 68.1), and no route's own chunk changes by more than 0.05 KB. The 21 examples still on components keep the elements' code in the bundle, so the saving above can't show until they're converted too.
+Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared `create-wardic` chunk (66.3 to 68.5), and no route's own chunk changes by more than 0.2 KB. The 13 examples still on components, and the scenes' own elements, keep the elements' and the presence's code in the bundle, so the saving above can't show until they're converted too.
 
 ### Timing
 
@@ -187,9 +219,24 @@ Wave 1: 12 examples and the shell. Each keeps the class names and attributes the
 
 Already hook-based on `main`, so only running without a provider: `glaze-library`, `wall`, `checkout`.
 
-**Not converted in wave 1, against the plan:** `product-detail` (above).
+**Wave 2,** eight more:
 
-**Not exercised by any wave 1 example:** `wards`, and `part(fn)`. Neither is in the server test. `wards` has run once, in the bench page's trial here, where 100 rows entered and left. `part(fn)` has never run: a size app builds it, and nothing executes it.
+| Example | Hook | Pieces it uses |
+| --- | --- | --- |
+| `toasts` | `createToasts` | `wards` with `popLayout` and anchors, `layout` |
+| `browse` | `createShelf` | `wards` with `popLayout`, `key` and `initial: false`, layout keys |
+| `product-tabs` | `createTabs` | `wards` of one in `wait` mode, a shared `layoutId` |
+| `announcements` | `createAnnouncements` | `wards` of one in `wait` mode, `createHover()` as a sensor |
+| `delivery-faq` | `createFaqItem` | `show` with `popLayout` and `enter: false`, hidden, not removed |
+| `order-history` | `createOrderRow` | The same |
+| `notifications` | `createNoticeRows`, `createNotice` | `wards` with `popLayout`, `shown()`, `next("settled")` in an action |
+| `cart-drawer` | `createDrawer`, `createCartLists` | Two `show` wards under one `<Show>`, two `wards`, an optimistic store |
+
+Hidden or removed, as the plan asked to record: the FAQ's answers, the orders' lines, the notices' "Undo" and the cart's empty note are hidden. The cart's drawer and backdrop are removed, as a dialog, with `<Show when={drawer.mounted()}>`. Every `wards` row is removed once it has gone.
+
+**Not converted, against the plan:** `product-detail` (above).
+
+**Still never run:** `part(fn)`. A size app builds it, and nothing executes it: no converted example needed one, since each example's hook holds what a function part would. `wards` is now in six examples.
 
 ### Each example's own hook
 
@@ -311,6 +358,7 @@ To see an example before and after side by side, serve `main` from a second work
 
 ## What's next
 
-1. **The timing run,** on the bench box, once it's asked for and agreed: `bun run bench:solid --hooks`, which this branch adds.
-2. **Wave 2:** the `wards` modes and `mode: "popLayout"` on one shown ward, for eight more examples.
-3. **`show` and the layout projection,** which `product-detail` and most of wave 2 wait on.
+1. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
+2. **`product-detail`:** a leaving ward handing its `layoutId` twin back, as a presence's leaver does.
+3. **Stage 2, on the storefront:** the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
+4. **The gaps,** last: the three Kobalte examples, Reorder, a presence over Batch members, the `custom` and `propagate` options, lazy Features, and the two examples whose presence wraps the router's outlet.
