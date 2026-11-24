@@ -189,7 +189,7 @@ Already hook-based on `main`, so only running without a provider: `glaze-library
 
 **Not converted in wave 1, against the plan:** `product-detail` (above).
 
-**Not exercised by any wave 1 example:** `wards`, and `part(fn)`. Both are built, and covered by the server test and the size apps only.
+**Not exercised by any wave 1 example:** `wards`, and `part(fn)`. Neither is in the server test. `wards` has run once, in the bench page's trial here, where 100 rows entered and left. `part(fn)` has never run: a size app builds it, and nothing executes it.
 
 ### Each example's own hook
 
