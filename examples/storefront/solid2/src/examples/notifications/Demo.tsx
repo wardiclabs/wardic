@@ -1,8 +1,8 @@
 import type { Notice } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-drag-layout.ts"
+import type { RowWard } from "@wardic/solid/hooks"
+import { ward, wards } from "~/lib/wardic-drag-layout.ts"
 import { revalidate } from "@solidjs/router"
-import { action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
+import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
 import { notices } from "~/lib/store.ts"
 import { dismissNotice, restoreNotices } from "~/server/store.ts"
 
@@ -22,9 +22,72 @@ const FLING_VELOCITY = 600
 /** How long "Undo" is offered, once the card has flown off. */
 const UNDO_MS = 4000
 
+/**
+ * A list of notices' rows, as motion with no markup: `rows()` is a ward for each notice, one that's
+ * gone kept until it has faded. A row that goes leaves the list at once (`mode: "popLayout"`), and the
+ * rows below close the gap, each a layout element. The notices there as the page opens don't fade in.
+ */
+export function createNoticeRows(list: Accessor<ReadonlyArray<Notice>>) {
+  const rows = wards({ each: list, key: (notice) => notice.id, mode: "popLayout", initial: false }, { layout: true }, fade)
+  return { rows }
+}
+
+/**
+ * One notice's swipe, as motion and state with no markup. Its card drags sideways and snaps back,
+ * unless it's let go far enough or fast enough: then `dismiss(side)` throws it that way, offers "Undo"
+ * once it has landed out of sight, and after `undoFor` ms waits for `request()`, the store's own
+ * dismissal, then calls `done()` inside the same action, where the list is read again, so the row goes
+ * as the action ends. An undo, or a request that fails, ends it, and the card flies back.
+ *
+ * Spread `card` on the card and `undo` on the "Undo" line; `out()` says which side it's off to, and
+ * `undoNow()` is the "Undo" button's. `leaving` is whether its row is going: the card then stays off
+ * the side it left by, where its own state would bring it back.
+ */
+export function createNotice(options: { readonly leaving: Accessor<boolean>; readonly request: () => Promise<unknown>; readonly done: () => void; readonly failed: () => void; readonly undoFor?: number }) {
+  // Optimistic: shown at once, and back to nothing when the action ends, whichever way it ends.
+  // Where the card is thrown, and "Undo".
+  const [out, setOut] = createOptimistic<Side | undefined>(undefined)
+  const [undoable, setUndoable] = createOptimistic(false)
+  // The side it leaves by, once the store has it: its row then goes, and the card stays off.
+  const [left, setLeft] = createSignal<Side>("right")
+  const side = (): keyof typeof sides => {
+    if (options.leaving()) return left()
+    return variantOf(out())
+  }
+  const card = ward({ drag: "x", dragSnapToOrigin: true, variants: sides, initial: "shown", animate: side })
+  const undo = ward({ show: undoable }, fade)
+
+  // A gesture, its animation and a request, as one sequence: the request goes only once the card
+  // has landed off to the side and the undo window has passed.
+  let undoNow = () => {}
+  const dismiss = action(function* (to: Side) {
+    setOut(to)
+    yield card.next("settled")
+    setUndoable(true)
+    const undone: boolean = yield new Promise<boolean>((resolve) => {
+      undoNow = () => resolve(true)
+      setTimeout(() => resolve(false), options.undoFor ?? UNDO_MS)
+    })
+    if (undone) return
+    yield options.request()
+    setLeft(to)
+    options.done()
+  })
+
+  // Each release, through `when` (#355): an effect that throws the card on a fling, from the first
+  // release on, on any page.
+  createEffect(card.when("dragEnd"), (release) => {
+    const flung = Math.abs(release.offset.x) >= FLING_OFFSET || Math.abs(release.velocity.x) >= FLING_VELOCITY
+    if (flung) dismiss(sideOf(release.offset.x)).catch(options.failed)
+  })
+
+  return { card, undo, out, undoNow: () => undoNow() }
+}
+
 export default function Notifications() {
   const list = createMemo(() => notices())
   const [problem, setProblem] = createSignal<string>()
+  const noticeRows = createNoticeRows(list)
 
   const restore = action(function* () {
     setProblem(undefined)
@@ -41,14 +104,9 @@ export default function Notifications() {
         </button>
       </header>
       <Loading fallback={<p class="muted">Loading your notifications…</p>}>
-        {/* A row that goes leaves the list at once, and the rows below close the gap. */}
         <ul class="notice-list">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <For each={list()} keyed={(notice) => notice.id}>
-              {/* The notice as a value (#618, S4); the list as itself, which the row refreshes. */}
-              {(notice) => <NoticeRow notice={notice()} list={list} onProblem={setProblem} />}
-            </For>
-          </AnimatePresence>
+          {/* Each row with the list as itself, which the row refreshes. */}
+          <For each={noticeRows.rows()}>{(row) => <NoticeRow row={row} list={list} onProblem={setProblem} />}</For>
         </ul>
         <Show when={list().length === 0}>
           <p class="muted notices-empty">You're all caught up.</p>
@@ -65,69 +123,33 @@ export default function Notifications() {
   )
 }
 
-function NoticeRow(props: { readonly notice: Notice; readonly list: SourceAccessor<ReadonlyArray<Notice>>; readonly onProblem: (message: string) => void }) {
-  // Optimistic: shown at once, and back to nothing when the action ends, whichever way it ends.
-  // Where the card is thrown, and "Undo".
-  const [out, setOut] = createOptimistic<Side | undefined>(undefined)
-  const [undoable, setUndoable] = createOptimistic(false)
-  // The side it leaves by, once the store has it: its row then goes, and the card stays off.
-  const [gone, setGone] = createSignal<Side>("right")
-  // The card's ward, made here with what reads it (`next`, `when`), and given to its element (#349).
-  // It holds what it hears, the drag; the card's own props say where it flies (#398).
-  const card = w.ward({ drag: "x", dragSnapToOrigin: true })
-
-  // A gesture, its animation and a request, as one sequence: the request goes only once the card
-  // has landed off to the side and the undo window has passed. An undo, or a store that refuses,
-  // ends the action, and the card flies back.
-  let undoNow = () => {}
-  const dismiss = action(function* (side: Side) {
-    setOut(side)
-    yield card.next("settled")
-    setUndoable(true)
-    const undone: boolean = yield new Promise<boolean>((resolve) => {
-      undoNow = () => resolve(true)
-      setTimeout(() => resolve(false), UNDO_MS)
-    })
-    if (undone) return
-    yield dismissNotice(props.notice.id)
-    setGone(side)
-    // The list without it, read in this action: the row goes as the action ends.
-    revalidate(notices.key)
-    refresh(props.list)
-  })
-
-  // Each release, through `when` (#355): an effect that throws the card on a fling, from the first
-  // release on, on any page.
-  createEffect(card.when("dragEnd"), (release) => {
-    const flung = Math.abs(release.offset.x) >= FLING_OFFSET || Math.abs(release.velocity.x) >= FLING_VELOCITY
-    if (flung) dismiss(sideOf(release.offset.x)).catch(() => props.onProblem("Couldn't dismiss it. It's back."))
+function NoticeRow(props: { readonly row: RowWard<Notice>; readonly list: SourceAccessor<ReadonlyArray<Notice>>; readonly onProblem: (message: string) => void }) {
+  const row = props.row
+  const notice = createNotice({
+    // Its row going: the list no longer has it.
+    leaving: () => !row.shown(),
+    request: () => dismissNotice(row.item.id),
+    // The list without it, read in the swipe's action: the row goes as the action ends.
+    done: () => {
+      revalidate(notices.key)
+      refresh(props.list)
+    },
+    failed: () => props.onProblem("Couldn't dismiss it. It's back."),
   })
 
   return (
-    <w.li class="notice-row" data-id={props.notice.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <AnimatePresence>
-        <Show when={undoable()}>
-          <w.p class="notice-undo" {...fade}>
-            Dismissed ·{" "}
-            <button class="link-button" onClick={() => undoNow()}>
-              Undo
-            </button>
-          </w.p>
-        </Show>
-      </AnimatePresence>
-      <w.article
-        class={["notice", { out: out() !== undefined }]}
-        data-kind={props.notice.kind}
-        wardRef={card}
-        variants={sides}
-        initial="shown"
-        animate={variantOf(out())}
-        exit={gone()}
-      >
-        <strong>{props.notice.title}</strong>
-        <span class="muted">{props.notice.body}</span>
-      </w.article>
-    </w.li>
+    <li class="notice-row" data-id={row.item.id} {...row}>
+      <p class="notice-undo" {...notice.undo}>
+        Dismissed ·{" "}
+        <button class="link-button" onClick={notice.undoNow}>
+          Undo
+        </button>
+      </p>
+      <article class={["notice", { out: notice.out() !== undefined }]} data-kind={row.item.kind} {...notice.card}>
+        <strong>{row.item.title}</strong>
+        <span class="muted">{row.item.body}</span>
+      </article>
+    </li>
   )
 }
 

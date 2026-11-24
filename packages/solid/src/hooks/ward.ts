@@ -36,6 +36,11 @@ export type HookWard = Ward & {
    * Always true for a ward with no `show`. For a `<Show when={card.mounted()}>` around its element.
    */
   readonly mounted: Accessor<boolean>
+  /**
+   * Whether it's shown: its `show`, false from the moment it starts to leave (Motion's `useIsPresent`).
+   * Always true for a ward with no `show`. For what a leaving ward's own content should do meanwhile.
+   */
+  readonly shown: Accessor<boolean>
 }
 
 /** `ward(...parts)`. */
@@ -49,7 +54,8 @@ const SHOWN_SIGNAL = { ownedWrite: true } as const
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
 /** `ward` with `mounted`: not enumerable, so a spread never sees it. */
-const withMounted = (ward: Ward, mounted: Accessor<boolean>): HookWard => Object.defineProperty(ward, "mounted", { value: mounted }) as HookWard
+const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
+  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown } }) as HookWard
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 interface ShowState {
@@ -227,5 +233,5 @@ export const hookWardOf =
       createEffect(ward.when("settled"), state.landed)
       popping(ward, made, state)
     }
-    return withMounted(ward, state.mounted)
+    return withMounted(ward, state.mounted, state.shown)
   }

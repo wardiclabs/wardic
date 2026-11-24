@@ -1,16 +1,15 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
-import { action, createMemo, createOptimisticStore, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js"
+import { ward, wards } from "~/lib/wardic-layout.ts"
+import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js"
 import { cart, products } from "~/lib/store.ts"
 import { addToCart, setCartQuantity } from "~/server/store.ts"
 
 const SUGGESTED = ["white-bowl", "celadon-bowl", "slip-dish", "painted-jug"]
 
 // The drawer slides in from the right edge; a line arrives from the right and leaves the same way.
-const drawer = { initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } } as const
+const slide = { initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } } as const
 const line = { initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } } as const
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } as const
 
@@ -20,8 +19,46 @@ type DraftLine = { -readonly [K in keyof CartLine]: CartLine[K] }
 /** The most of one piece a line holds. */
 const MAX_QUANTITY = 99
 
-export default function CartDrawer() {
+/**
+ * A drawer's motion and state, with no markup: `show()` and `close()` open and shut it, and Escape
+ * shuts it too. Its backdrop fades and the drawer slides, each shown while it's open; `mounted()` stays
+ * true until both have left, for the `<Show>` that takes them off the page. Spread `backdrop` and
+ * `drawer` on their elements.
+ */
+export function createDrawer() {
   const [open, setOpen] = createSignal(false)
+  const close = () => setOpen(false)
+  const backdrop = ward({ show: open }, fade)
+  const drawer = ward({ show: open }, slide)
+  onSettled(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
+  return { open, show: () => setOpen(true), close, mounted: () => backdrop.mounted() || drawer.mounted(), backdrop, drawer }
+}
+
+/**
+ * A cart's lists, as motion with no markup, made as its drawer opens: the lines and suggestions there
+ * then don't animate in, and what comes later does. `lines()` and `offers()` are a ward for each line
+ * and each suggestion, one that goes kept until it has gone and popped out of the flow at once
+ * (`mode: "popLayout"`), so what's below slides into its place. `empty` shows while there are no lines,
+ * and `section` is the suggestions' block, which only travels as lines come and go.
+ */
+export function createCartLists(options: { readonly lines: ReadonlyArray<DraftLine>; readonly suggestions: Accessor<ReadonlyArray<string>> }) {
+  return {
+    // Each line is a layout element.
+    lines: wards({ each: () => options.lines, key: (one) => one.productId, mode: "popLayout", initial: false }, { layout: true }, line),
+    empty: ward({ show: () => options.lines.length === 0, enter: false }, fade),
+    section: ward({ layout: "position" }),
+    offers: wards({ each: options.suggestions, mode: "popLayout", initial: false }, { layout: "position" }, fade),
+  }
+}
+
+export default function CartDrawer() {
+  const cartDrawer = createDrawer()
   const [problem, setProblem] = createSignal<string>()
   const all = createMemo(() => products())
 
@@ -75,29 +112,16 @@ export default function CartDrawer() {
   const subtotal = () => lines.reduce((sum, one) => sum + one.quantity * priceOf(one.productId), 0)
   const suggestions = () => SUGGESTED.filter((id) => !lines.some((one) => one.productId === id))
 
-  onSettled(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false)
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  })
-
-  return (
-    <div class="cart-demo">
-      <p class="muted">Your cart lives on the store: what you add here is in the header's cart too.</p>
-      <Loading fallback={<button class="button accent open-cart">Open the cart</button>}>
-        <button class="button accent open-cart" onClick={() => setOpen(true)}>
-          Open the cart · {count()}
-        </button>
-      </Loading>
-      <AnimatePresence>
-        <Show when={open()}>
-          <w.div class="backdrop" {...fade} onClick={() => setOpen(false)} />
-          <w.aside class="drawer" role="dialog" aria-modal="true" aria-label="Your cart" {...drawer}>
+  // What's on the page while the drawer is: made as it opens, so its lists start from what's there then.
+  const Open = () => {
+    const lists = createCartLists({ lines, suggestions })
+    return (
+      <>
+          <div class="backdrop" {...cartDrawer.backdrop} onClick={cartDrawer.close} />
+          <aside class="drawer" role="dialog" aria-modal="true" aria-label="Your cart" {...cartDrawer.drawer}>
             <header class="drawer-head">
               <h2>Your cart</h2>
-              <button class="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
+              <button class="icon-button" aria-label="Close" onClick={cartDrawer.close}>
                 ✕
               </button>
             </header>
@@ -110,62 +134,59 @@ export default function CartDrawer() {
                     </p>
                   )}
                 </Show>
-                {/* Each line is a layout element: when one goes, popLayout takes it out of the flow
-                    at once, and the lines below slide up into its place while it fades. */}
                 <ul class="cart-lines">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <For each={lines}>
-                      {(one) => (
-                        <w.li class="cart-line" layout {...line}>
-                          <Show when={productOf(one.productId)}>
+                    <For each={lists.lines()}>
+                      {(row) => {
+                        // The row's line, read where it's used: the callback's own top doesn't track.
+                        const one = () => row.item
+                        return (
+                        <li class="cart-line" {...row}>
+                          <Show when={productOf(one().productId)}>
                             {(product) => (
                               <>
-                                <img src={photoOf(one.productId).thumb} width="56" height="56" alt="" />
+                                <img src={photoOf(one().productId).thumb} width="56" height="56" alt="" />
                                 <div class="cart-line-text">
                                   <strong>{product().name}</strong>
                                   <span class="muted">{formatPrice(product().price)}</span>
                                 </div>
                                 <div class="stepper" role="group" aria-label={`${product().name} quantity`}>
-                                  <button aria-label="One fewer" onClick={() => change(one.productId, one.quantity - 1)}>
+                                  <button aria-label="One fewer" onClick={() => change(one().productId, one().quantity - 1)}>
                                     −
                                   </button>
-                                  <span>{one.quantity}</span>
-                                  <button aria-label="One more" onClick={() => change(one.productId, one.quantity + 1)}>
+                                  <span>{one().quantity}</span>
+                                  <button aria-label="One more" onClick={() => change(one().productId, one().quantity + 1)}>
                                     +
                                   </button>
                                 </div>
-                                <button class="link-button" onClick={() => change(one.productId, 0)}>
+                                <button class="link-button" onClick={() => change(one().productId, 0)}>
                                   Remove
                                 </button>
                               </>
                             )}
                           </Show>
-                        </w.li>
-                      )}
+                        </li>
+                        )
+                      }}
                     </For>
-                  </AnimatePresence>
                 </ul>
-                <AnimatePresence initial={false}>
-                  <Show when={lines.length === 0}>
-                    <w.p class="cart-empty" {...fade}>
-                      Your cart is empty.
-                    </w.p>
-                  </Show>
-                </AnimatePresence>
+                <p class="cart-empty" {...lists.empty}>
+                  Your cart is empty.
+                </p>
                 {/* The suggestions sit under the lines and slide down as lines arrive: layout="position",
                     as their block only travels. One added to the cart leaves, and the rest close up. */}
                 <Show when={suggestions().length > 0}>
-                  <w.section class="suggestions" layout="position">
+                  <section class="suggestions" {...lists.section}>
                     <h3>You might also like</h3>
                     <ul>
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <For each={suggestions()}>
-                          {(id) => (
-                            <w.li layout="position" {...fade}>
-                              <Show when={productOf(id)}>
+                        <For each={lists.offers()}>
+                          {(offer) => {
+                            const id = () => offer.item
+                            return (
+                            <li {...offer}>
+                              <Show when={productOf(id())}>
                                 {(product) => (
-                                  <button class="suggestion" onClick={() => add(id)}>
-                                    <img src={photoOf(id).thumb} width="44" height="44" alt="" />
+                                  <button class="suggestion" onClick={() => add(id())}>
+                                    <img src={photoOf(id()).thumb} width="44" height="44" alt="" />
                                     <span>{product().name}</span>
                                     <span class="add" aria-hidden="true">
                                       +
@@ -173,12 +194,12 @@ export default function CartDrawer() {
                                   </button>
                                 )}
                               </Show>
-                            </w.li>
-                          )}
+                            </li>
+                            )
+                          }}
                         </For>
-                      </AnimatePresence>
                     </ul>
-                  </w.section>
+                  </section>
                 </Show>
               </div>
               <footer class="drawer-foot">
@@ -189,9 +210,23 @@ export default function CartDrawer() {
                 </button>
               </footer>
             </Loading>
-          </w.aside>
-        </Show>
-      </AnimatePresence>
+          </aside>
+      </>
+    )
+  }
+
+  return (
+    <div class="cart-demo">
+      <p class="muted">Your cart lives on the store: what you add here is in the header's cart too.</p>
+      <Loading fallback={<button class="button accent open-cart">Open the cart</button>}>
+        <button class="button accent open-cart" onClick={cartDrawer.show}>
+          Open the cart · {count()}
+        </button>
+      </Loading>
+      {/* On the page until the backdrop and the drawer have both left. */}
+      <Show when={cartDrawer.mounted()}>
+        <Open />
+      </Show>
     </div>
   )
 }
