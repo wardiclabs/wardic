@@ -2,8 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
+import { ward, wards } from "~/lib/wardic-layout.ts"
 import { action, createSignal, For, onSettled } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -13,10 +12,7 @@ interface Toast {
   readonly text: string
 }
 
-// A toast rises in at the bottom of the stack and shrinks away as it goes. Each is a layout
-// element: when one goes, the presence pops it out of the stack (mode="popLayout"), and the others
-// slide into its place while it fades. The stack sits in its corner, so one that goes is pinned by
-// its bottom right (anchorX, anchorY): if the stack resizes as it goes, it stays in the corner.
+// A toast rises in at the bottom of the stack and shrinks away as it goes.
 const toastMotion = {
   initial: { opacity: 0, y: 24, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
@@ -30,7 +26,17 @@ const SHELF = PRODUCTS.filter((product) => ["moon-vase", "celadon-bowl", "poppy-
 const STAYS_MS = 4000
 const AT_MOST = 3
 
-export default function Toasts() {
+/**
+ * A stack of toasts' motion and state, with no markup: `show(kind, text)` adds one, which stays `stays`
+ * ms unless `dismiss(id)` takes it first, and at most `atMost` show at once. `rows()` is what to
+ * render: a ward for each toast, a leaving one kept until it has gone. Each is a layout element, and
+ * one that goes is popped out of the stack (`mode: "popLayout"`), so the others slide into its place
+ * while it fades. The stack sits in its corner, so a leaving one is pinned by its bottom right: if the
+ * stack resizes as it goes, it stays in the corner.
+ */
+export function createToasts(options: { readonly stays?: number; readonly atMost?: number } = {}) {
+  const stays = options.stays ?? STAYS_MS
+  const atMost = options.atMost ?? AT_MOST
   const [toasts, setToasts] = createSignal<ReadonlyArray<Toast>>([])
   let nextId = 0
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -39,13 +45,23 @@ export default function Toasts() {
   const dismiss = (id: number) => setToasts((all) => all.filter((toast) => toast.id !== id))
   const show = (kind: Toast["kind"], text: string) => {
     const id = nextId++
-    setToasts((all) => [...all, { id, kind, text }].slice(-AT_MOST))
+    setToasts((all) => [...all, { id, kind, text }].slice(-atMost))
     const timer = setTimeout(() => {
       timers.delete(timer)
       dismiss(id)
-    }, STAYS_MS)
+    }, stays)
     timers.add(timer)
   }
+  const rows = wards({ each: toasts, mode: "popLayout", anchorX: "right", anchorY: "bottom" }, { layout: true }, toastMotion)
+  return { rows, show, dismiss }
+}
+
+// An "Add to cart" button rises a little under the pointer and gives under a press.
+const nudge = { whileHover: { y: -1 }, whileTap: { scale: 0.96 } } as const
+
+export default function Toasts() {
+  const toasts = createToasts()
+  const show = toasts.show
 
   const buy = action(function* (product: Product) {
     try {
@@ -62,6 +78,7 @@ export default function Toasts() {
         <For each={SHELF}>
           {(product) => {
             const photo = photoOf(product.id)
+            const add = ward(nudge)
             return (
               <li class="shelf-item">
                 <div class="photo">
@@ -71,27 +88,25 @@ export default function Toasts() {
                   <span class="name">{product.name}</span>
                   <span class="price">{formatPrice(product.price)}</span>
                 </div>
-                <w.button class="button quiet" whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={() => buy(product)}>
+                <button class="button quiet" {...add} onClick={() => buy(product)}>
                   Add to cart
-                </w.button>
+                </button>
               </li>
             )
           }}
         </For>
       </ul>
       <ol class="toasts" aria-live="polite" aria-label="Notifications">
-        <AnimatePresence mode="popLayout" anchorX="right" anchorY="bottom">
-          <For each={toasts()}>
-            {(toast) => (
-              <w.li class="toast" data-kind={toast.kind} layout {...toastMotion}>
-                <span>{toast.text}</span>
-                <button class="icon-button" aria-label="Dismiss" onClick={() => dismiss(toast.id)}>
-                  ✕
-                </button>
-              </w.li>
-            )}
-          </For>
-        </AnimatePresence>
+        <For each={toasts.rows()}>
+          {(row) => (
+            <li class="toast" data-kind={row.item.kind} {...row}>
+              <span>{row.item.text}</span>
+              <button class="icon-button" aria-label="Dismiss" onClick={() => toasts.dismiss(row.item.id)}>
+                ✕
+              </button>
+            </li>
+          )}
+        </For>
       </ol>
     </div>
   )

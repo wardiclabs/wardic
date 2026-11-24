@@ -88,7 +88,11 @@ export const hookWardsOf =
     }
     // The first list's rows: made before anything has been rendered.
     let started = false
-    const owner = getOwner()
+    // The rows' owner: a root made here, where `wards` is called, so each row's own root is its child
+    // and none is the component's. A row made under the component's owner would take one of its
+    // hydration ids, at whatever moment the list is first read, and a server and a client read it at
+    // different moments: every key after it would miss.
+    const owner = createRoot(() => getOwner())
     /** The list's items by key, as it is now. */
     const present = createMemo(() => {
       const byKey = new Map<unknown, T>()

@@ -1,28 +1,47 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
-import { createMemo, createSignal, For, Loading } from "solid-js"
+import { ward, wards } from "~/lib/wardic-layout.ts"
+import { type Accessor, createMemo, createSignal, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
 const FILTERS = ["All", ...CATEGORIES] as const
 type Filter = (typeof FILTERS)[number]
 type View = "grid" | "list"
 
-// A product a filter brings in grows into place; one it takes out shrinks and fades where it was,
-// out of the flow (popLayout), while the ones after it slide into its space.
+// A product a filter brings in grows into place; one it takes out shrinks and fades where it was.
 const item = {
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.9 },
 } as const
 
+/**
+ * A shop's shelf of products, as motion with no markup: `rows()` is a ward for each product shown, one
+ * a filter takes out kept until it has gone. Each is a layout element, popped out of the flow as it
+ * leaves (`mode: "popLayout"`), so the ones after it slide into its space. The products already there
+ * when the page opens don't grow in (`initial: false`). `inside()` is the wards of what a card holds,
+ * made once in each card: its photo resizes with the view, and its words only travel.
+ */
+export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
+  const rows = wards({ each: shown, key: (product) => product.id, mode: "popLayout", initial: false }, { layout: true }, item)
+  const inside = () => ({
+    // The photo changes size between the views: plain layout, its corners kept round as it scales.
+    photo: ward({ layout: true }),
+    // Text only travels: `layout: "position"` moves it to its new place without stretching it.
+    name: ward({ layout: "position" }),
+    price: ward({ layout: "position" }),
+    tagline: ward({ layout: "position" }),
+  })
+  return { rows, inside }
+}
+
 export default function Browse() {
   const all = createMemo(() => products())
   const [filter, setFilter] = createSignal<Filter>("All")
   const [view, setView] = createSignal<View>("grid")
   const shown = createMemo(() => all().filter((product) => filter() === "All" || product.category === filter()))
+  const shelf = createShelf(shown)
 
   return (
     <div class="shop">
@@ -48,34 +67,33 @@ export default function Browse() {
       </div>
       <Loading fallback={<p class="muted">Loading the shop…</p>}>
         <ul class="shop-items" data-view={view()}>
-          {/* initial={false}: the products already there when the page opens don't grow in. */}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <For each={shown()}>{(product) => <Item product={product} />}</For>
-          </AnimatePresence>
+          <For each={shelf.rows()}>{(row) => <Item row={row} shelf={shelf} />}</For>
         </ul>
       </Loading>
     </div>
   )
 }
 
-function Item(props: { readonly product: Product }) {
-  const photo = photoOf(props.product.id)
+type Shelf = ReturnType<typeof createShelf>
+
+function Item(props: { readonly row: ReturnType<Shelf["rows"]>[number]; readonly shelf: Shelf }) {
+  const row = props.row
+  const inside = props.shelf.inside()
+  const photo = () => photoOf(row.item.id)
   return (
-    <w.li class="shop-item" layout {...item}>
-      {/* The photo changes size between the views: plain layout, its corners kept round as it scales. */}
-      <w.div class="photo" layout>
-        <img src={photo.small} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 50vw, 240px" width={photo.width} height={photo.height} alt={props.product.name} />
-      </w.div>
-      {/* Text only travels: layout="position" moves it to its new place without stretching it. */}
-      <w.span class="name" layout="position">
-        {props.product.name}
-      </w.span>
-      <w.span class="price" layout="position">
-        {formatPrice(props.product.price)}
-      </w.span>
-      <w.span class="tagline" layout="position">
-        {props.product.tagline}
-      </w.span>
-    </w.li>
+    <li class="shop-item" {...row}>
+      <div class="photo" {...inside.photo}>
+        <img src={photo().small} srcset={srcsetOf(photo())} sizes="(max-width: 640px) 50vw, 240px" width={photo().width} height={photo().height} alt={row.item.name} />
+      </div>
+      <span class="name" {...inside.name}>
+        {row.item.name}
+      </span>
+      <span class="price" {...inside.price}>
+        {formatPrice(row.item.price)}
+      </span>
+      <span class="tagline" {...inside.tagline}>
+        {row.item.tagline}
+      </span>
+    </li>
   )
 }

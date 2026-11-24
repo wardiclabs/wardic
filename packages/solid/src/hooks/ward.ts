@@ -159,7 +159,8 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     }
     if (shown) back()
     else if (pops && untrack(state.leaves)) {
-      const el = sensed?.element()
+      // Read where it's used, not followed: an effect's callback doesn't track.
+      const el = untrack(() => sensed?.element())
       if (Predicate.isNotUndefined(el)) {
         const box = popBoxOf(el, anchors, undefined)
         if (Predicate.isNotUndefined(box)) {
