@@ -20,6 +20,7 @@
  * @module
  */
 import type * as Config from "@wardic/core/unstable/Config"
+import type { PopBox } from "@wardic/dom/unstable/PresenceController"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
@@ -61,6 +62,11 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
    * from later and where it leaves to. What `wards` gives the rows of its first list, with `initial: false`.
    */
   readonly enter?: false | undefined
+  /**
+   * Where a popped ward was before the change that made it leave, when its list measured it then: `wards`
+   * gives each row one, as a presence measures its leavers ahead. Not for an app to give.
+   */
+  readonly popBox?: (() => PopBox | undefined) | undefined
 }
 
 /** The ward a function part is handed: what it listens to and reads. */
@@ -103,9 +109,9 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show"])
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox"])
 /** The keys the hooks read themselves, which the ward's config never carries. */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "mode", "anchorX", "anchorY", "enter"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "mode", "anchorX", "anchorY", "enter", "popBox"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -225,7 +231,7 @@ export interface Joined {
   /** A key's joined value, as the ward would read it now. */
   readonly value: (key: string) => unknown
   /** One of the hooks' own keys (`mode`, `anchorX`, `anchorY`), read once. */
-  readonly own: (key: "mode" | "anchorX" | "anchorY") => unknown
+  readonly own: (key: "mode" | "anchorX" | "anchorY" | "popBox") => unknown
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */

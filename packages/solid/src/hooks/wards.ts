@@ -23,9 +23,11 @@
  *
  * @module
  */
+import { type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
+import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
 import type { HookWard, HookWardOf } from "./ward.ts"
 
@@ -67,6 +69,8 @@ interface Kept<T> {
   readonly key: unknown
   readonly ward: RowWard<T>
   readonly dispose: () => void
+  /** Where it was as it started to leave, measured before the list's change reached the page: its pop's place. */
+  readonly popped: { box: PopBox | undefined; leaving: boolean }
 }
 
 /** `wards` over `ward`: each row's ward is that function's. */
@@ -78,9 +82,14 @@ export const hookWardsOf =
     const keyOf: (item: T) => unknown = options.key ?? identity
     const waits = options.mode === "wait"
     /** What every row's ward takes of the list's own: its pop, its anchors, and no entrance for the first list's. */
-    const listPart = (first: boolean): Part => {
-      const own: { mode?: "popLayout"; anchorX?: "left" | "right"; anchorY?: "top" | "bottom"; enter?: false } = {}
-      if (options.mode === "popLayout") own.mode = "popLayout"
+    const pops = options.mode === "popLayout"
+    const anchors: PopAnchors = { x: options.anchorX ?? "left", y: options.anchorY ?? "top" }
+    const listPart = (first: boolean, popped: Kept<T>["popped"]): Part => {
+      const own: { mode?: "popLayout"; anchorX?: "left" | "right"; anchorY?: "top" | "bottom"; enter?: false; popBox?: () => PopBox | undefined } = {}
+      if (pops) {
+        own.mode = "popLayout"
+        own.popBox = () => popped.box
+      }
       if (Predicate.isNotUndefined(options.anchorX)) own.anchorX = options.anchorX
       if (Predicate.isNotUndefined(options.anchorY)) own.anchorY = options.anchorY
       if (first && options.initial === false) own.enter = false
@@ -122,10 +131,11 @@ export const hookWardsOf =
             },
             index,
           }
-          const made = ward({ show: () => present().has(key) }, ...parts.map((each) => (Predicate.isFunction(each) ? each(row) : each)), listPart(inFirstList))
+          const popped: Kept<T>["popped"] = { box: undefined, leaving: false }
+          const made = ward({ show: () => present().has(key) }, ...parts.map((each) => (Predicate.isFunction(each) ? each(row) : each)), listPart(inFirstList, popped))
           Object.defineProperty(made, "item", { get: item })
           Object.defineProperty(made, "index", { value: index })
-          const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose }
+          const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped }
           // Its exit landed: it leaves what's rendered, and its ward goes with it.
           createEffect(
             () => made.mounted(),
@@ -145,6 +155,20 @@ export const hookWardsOf =
     const rows = createMemo<ReadonlyArray<Kept<T>>>(() => {
       dropped()
       const now = present()
+      // The rows this change takes out, measured now, while the page is still as it was and every one
+      // of them is in the flow: each is then pinned where it was, however many leave together and
+      // whatever comes in beside them (a presence measures its leavers ahead the same way).
+      if (pops) {
+        for (const entry of order) {
+          const leaving = !now.has(entry.key) && kept.has(entry.key)
+          if (leaving && !entry.popped.leaving) {
+            const el = untrack(() => sensedOf(entry.ward)?.element())
+            entry.popped.box = Predicate.isUndefined(el) ? undefined : popBoxOf(el, anchors, undefined)
+          }
+          if (!leaving) entry.popped.box = undefined
+          entry.popped.leaving = leaving
+        }
+      }
       const next: Array<Kept<T>> = []
       // Waiting: while a row is still leaving, a new item stays out, and comes once the last has gone.
       const held = waits && order.some((entry) => !now.has(entry.key) && kept.has(entry.key))

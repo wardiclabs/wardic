@@ -24,7 +24,7 @@
  */
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js"
-import { pin, type PopAnchors, popBoxOf } from "@wardic/dom/unstable/PresenceController"
+import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import { useBuiltProjection } from "../provider.tsx"
 import { internalsOf, sensedOf, shareOf, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
@@ -141,6 +141,37 @@ const unpin = (el: HTMLElement): void => {
   for (const property of PINNED) el.style.removeProperty(property)
 }
 
+/** One ward to pop: its element, its anchors, and what pins it and tells the projection once it's measured. */
+interface Pop {
+  readonly el: HTMLElement
+  readonly anchors: PopAnchors
+  readonly pinAt: (box: PopBox | undefined) => void
+  readonly told: () => void
+}
+
+// Module state (#460, Q7): the wards leaving in this flush, popped together once its effects have run.
+const leavingNow: Array<Pop> = []
+
+/**
+ * Pops every ward that asked in this flush, in two passes: each one measured where it is, then each
+ * one pinned. One at a time, a pin takes its ward out of the flow before the next is measured, which
+ * then reads as having moved into its place: several leaving together all ended where the first was.
+ */
+const popAll = (): void => {
+  const pops = leavingNow.splice(0)
+  const boxes = pops.map((pop) => popBoxOf(pop.el, pop.anchors, undefined))
+  pops.forEach((pop, at) => {
+    pop.pinAt(boxes[at])
+    pop.told()
+  })
+}
+
+/** `pop`, with whatever else leaves in this flush: after its effects, before the browser paints. */
+const popTogether = (pop: Pop): void => {
+  if (leavingNow.length === 0) queueMicrotask(popAll)
+  leavingNow.push(pop)
+}
+
 /**
  * A `show` ward's place in the layout: popped out of the flow as it starts to leave, when its `mode`
  * says so, and the layout projection told as it comes, pops and goes (a presence tells it the same,
@@ -174,11 +205,18 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
       // Read where it's used, not followed: an effect's callback doesn't track.
       const el = untrack(() => sensed?.element())
       if (Predicate.isNotUndefined(el)) {
-        const box = popBoxOf(el, anchors, undefined)
-        if (Predicate.isNotUndefined(box)) {
+        // Where it was before the change, when a list measured it then (`wards`); else where it is,
+        // measured with every other ward leaving in this flush, before any of them is pinned.
+        const ahead = (made.own("popBox") as (() => PopBox | undefined) | undefined)?.()
+        const pinAt = (box: PopBox | undefined): void => {
+          if (Predicate.isUndefined(box)) return
+          if (untrack(show)) return
           pin(box)
           pinned = el
         }
+        if (Predicate.isNotUndefined(ahead)) pinAt(ahead)
+        else popTogether({ el, anchors, pinAt, told })
+        return told()
       }
     }
     told()

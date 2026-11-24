@@ -25,7 +25,7 @@ What wave 2 added:
 - **Eight more examples are converted,** 20 of the 36 in all, each behind its own `createX` hook: lists that pop their leaving rows, one thing switched for another, and a drawer that leaves the page.
 - **One additive change in dom,** as the plan allowed: `PresenceController` exports its own `popBoxOf` and `pin`, with their types. Nothing else outside the Solid 2 layers changed.
 - **`show` and `wards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
-- **Three bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, and a reactive read in an effect's callback.
+- **Four bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, rows leaving together were all pinned where the first one was, and a reactive read in an effect's callback.
 
 ## The API as prototyped
 
@@ -125,6 +125,7 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 - **A row's owner.** `wards` made each row's root under the owner it was called in, the component's. Each row then took one of the component's hydration ids, at whatever moment the list was first read, and a server reads it at a different moment from a hydrating client: every key after it missed, and `browse` rendered detached. The rows now have a root of their own, made where `wards` is called.
 - **`show` re-running with the same answer.** `show: () => open().has(id)` runs again whenever the set changes, mostly with the answer it had. Each run counted as a change, which un-hid and pinned answers that had never been opened. `show` is now read through a memo. Solid 2's effects never compare, so anything that reacts to a change of state has to compare itself.
+- **Leaving rows all pinned where the first one was.** Each ward measured itself and was pinned, one after another. A pin takes its ward out of the flow, so the next one was measured after it had slid into the first one's place, and so on down the list: in `browse`, nine products leaving together were pinned up to 135 px from where they had been. The owner saw it. A presence measures its leavers before its change; `wards` now does the same, in the memo that reads the list, while the page is still as it was, and hands each row its place. Wards that pop outside a list are measured together, then pinned together. After the fix every leaving product is pinned 0 px from where it was, also when others come in beside it.
 - **A row's item, read at a callback's top,** is a reactive read outside tracking, which Solid 2 reports. The examples read `row.item` where it's used.
 
 **A drawer and its lists.** A hook's wards outlive a `<Show>`: made where the hook is called, they'd see the drawer open and close as remounts, and a list's "first list" would be the first ever. So the cart's lists are made by a second hook, called in a component inside the `<Show>`: each opening starts them afresh, as a presence under a `<Show>` does today.
