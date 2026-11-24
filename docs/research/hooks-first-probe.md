@@ -1,6 +1,6 @@
 # A hooks-first API for Solid 2: the probe
 
-> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createSwap`). Throwaway: nothing here is merged, pushed to GitHub or published.
+> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createSwap`), the hooks needing nothing set up, and `createSwap` taking the ward. Throwaway: nothing here is merged, pushed to GitHub or published.
 >
 > - **Branch:** `probe/hooks-first`, off `main` at `bdc70005`.
 > - **Host:** the local WSL machine (`kooki-kodes`), Bun 1.3.14, Node 24.22.3 through fnm for the storefront, Playwright's Chromium 1217. No timing run has been made yet: those go to the bench box, and each waits for a go.
@@ -31,18 +31,22 @@ What wave 2 added:
 
 **The names are the owner's, from 2026-11-24.** The probe first had two calls, `setupWardic({ env })` at the app's entry and a hooks' `createWardic(features)`, whose hooks were `ward`, `wards` and `swap`. The owner asked for one call, `makeWard`, and for the hooks to be named as Solid's own primitives are: `createWard` and `createWards`. `swap` became `createSwap` with them. This note uses the new names throughout, also where it tells of what was written before them. The other names (`follow`, `followers`, `show`, `pop`, `part`) still wait for a naming round.
 
-```ts
-// src/lib/wardic.ts: once, in a module, in the provider's place.
-export const wardic = makeWard({ env: DomLive, features: domAnimation, strict: true })
-export const { createWard, createWards, createSwap } = wardic
+**Since then the hooks need nothing set up** (the owner's idea, the same day): they're imported by name, and each ward brings the Features its own config uses. `makeWard` is left for a page that says more.
 
-// src/lib/wardic-layout.ts: the same again with more Features, for the pages that lay out.
-export const { createWard, createWards, createSwap, useAnimateLayout } = wardic.with(layout)
+```ts
+// Nothing to set up: no provider, no makeWard, no list of Features.
+import { createWard, createWards, createSwap } from "@wardic/solid/hooks"
+
+// Only for a page that says more: its own Environment or a provider's setting, or its Features given
+// at once, in its own bundle.
+export const wardic = makeWard({ features: domAnimation, strict: true })
+export const { createWard, createWards, createSwap } = wardic
 ```
 
 | Piece | What it does |
 | --- | --- |
-| `makeWard({ env, features, … })` | Wardic for the page, called once in a module. It takes a provider's settings (`env`, `strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`) and the Features its wards bring, and returns the hooks below, with the layout hooks when `features` has `layout`. |
+| `createWard`, `createWards`, `createSwap`, imported by name | The hooks with nothing set up. The page's Environment is the DOM's, and each ward brings what its config uses: `whileHover` brings `hover`, `drag` brings `drag`, a layout prop brings `layout`. Each Feature is loaded the first time a ward asks for it. |
+| `makeWard({ features, … })` | The same hooks for a page that says more, called once in a module. It takes a provider's settings (`env`, `strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`) and, when given, the Features its wards bring at once, and returns the hooks below, with the layout hooks when `features` has `layout`. |
 | `elements` | A value to give it, `makeWard({ env, features, elements })`, which then returns `w` too: today's elements, bringing the same Features. Left out, the page ships none of their code. |
 | `wardic.with(features)` | The same hooks with more Features beside its own, on the same page: for a module only some pages import. |
 | `createWard(...parts)` | One element's motion. A part is a config object, or `part((ward) => config)`. A later part wins a key; targets, `transition`, `style` and each variant merge their keys. |
@@ -54,7 +58,7 @@ export const { createWard, createWards, createSwap, useAnimateLayout } = wardic.
 | `pop` | On a `show` ward, or in a row's part: it's taken out of the flow as it starts to leave, pinned where it was. `true` pins it by its top left; `"bottom-right"` or another corner's name pins it by that corner, for a container that resizes as it goes. |
 | `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
 | `createWards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
-| `createSwap(value \| { value, key, initial }, ...parts)` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. |
+| `createSwap(ward, value \| { value, key, initial })` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. Its motion is a ward's, made by `createWard` as any other (the owner's change, 2026-11-24); it was `createSwap(value, ...parts)`. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
@@ -73,13 +77,14 @@ const heading = createWard({ follow: season, variants: line })
 
 | File | What it holds |
 | --- | --- |
-| `hooks/make-ward.ts` | `makeWard`, what it returns, and `elements`. |
+| `hooks/make-ward.ts` | The hooks imported by name, `makeWard`, what it returns, and `elements`. |
+| `hooks/auto.ts` | Features with no list: what a config asks for, each Feature's load, and a ward's own services. |
 | `hooks/setup.ts` | The page's half of `makeWard`: the page's context, one a page in the browser and one a render on a server. |
 | `hooks/part.ts` | `part`, and the join of several parts into the one config a ward reads. |
 | `hooks/ward.ts` | `createWard(...parts)`, with `follow`, `show` and `pop`. |
 | `hooks/wards.ts` | `createWards` and `createSwap`. |
 | `provider.tsx` | **The one existing source file edited.** Its context read falls back to the page's own, and it exports the two functions `makeWard` builds a page's context with. |
-| `packages/solid/bench/size.ts`, `run.ts`, `page-v2.tsx` | The measuring scripts: six hooks apps and a baseline, and the `--hooks` pages. |
+| `packages/solid/bench/size.ts`, `run.ts`, `page-v2.tsx` | The measuring scripts: nine hooks apps and a baseline, what each Feature costs when it's fetched, and the `--hooks` pages. |
 | `packages/solid/tsconfig.test.json` | One path, so `tsc` finds the hooks' entry from the bench page. |
 
 Not edited: `@wardic/core`, `@wardic/dom`, the files Solid 1 imports from the binding, `sf:../../shared`, the Solid 1 and Foldkit storefronts.
@@ -142,6 +147,49 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 **Still on components:** `product-detail`. Its `layoutId` twins fly back as the dialog starts to leave, which the presence arranges with the projection (a leaver's node kept, its twin handed back). A ward popping itself doesn't do that yet.
 
+### Features with no list, and no `makeWard`
+
+The owner's idea, on 2026-11-24: bring each Feature by what's used, so nothing is set up, and the component API can be phased out for hooks a developer uses without knowing about Features, providers or instances.
+
+**It works, with no change outside the hooks' own folder.** The 20 converted examples and the shell import `createWard` by name. Two of the storefront's five Feature modules are gone, and the other three stay only for the 13 examples still on `w.*`.
+
+- **Everything it needs was there.** A Feature that arrives late is already built as it arrives (#511, decision 8), and a ward mounted before it starts its hover, its drag and its layout node from then on (#551, #582). `auto.ts` reads what a ward's config uses, loads each Feature with a dynamic `import()`, and gives the ward its own services. A ward that only listens (`photo.when("pan")`) asks as the listener is made.
+- **A server render has every Feature at once.** It loads nothing, and its size is no one's download. The client's build drops that half, and `All` with it.
+- **The page's Environment is the DOM's by default.** `DomLive` was the one thing every `makeWard` call said.
+- **A real version is five lines in the ward.** It already knows what it wants and says so in development, at five places, when a Feature is missing: each would ask for the Feature instead. The prototype reads the config's keys from outside, so a wide-gamut colour that only an accessor gives, later, isn't seen.
+
+**What it costs at first load, measured.** Listing nothing is not yet free:
+
+| The same fade | gzip KB |
+| --- | --- |
+| Today: a kept ward from an instance given `domAnimation` | 125.6 |
+| Hooks, from a `makeWard` given `domAnimation` (before this change) | 124.4 |
+| Hooks, nothing set up | 132.1 |
+| Today's Complete element, every Feature | 157.8 |
+
+And what a ward fetches when it first uses one, each counted with what it imports that the first chunk doesn't hold, so what two of them share is counted in both: `hover`, `press` and `focus` 3.8 each, `pan` 6.4, `drag` 10.6, `layout` 22.1.
+
+- **7.7 KB more than listing `domAnimation`,** though `hover`, `press` and `focus` have left the first chunk. A bundler splits by module, not by function. Code that only a Feature uses, in a module the base also imports, stays with the base once any chunk in the build needs it. That is 21 KB minified here, most of it culori's wide-gamut spaces (13.3), with parts of core (3.5) and Effect (2.5). The hooks' own loading code is 3 KB minified.
+- **25.7 KB less than every Feature,** which is the only other way to list nothing today.
+- **The fix is outside the probe's limits:** the colour spaces, and what else only Features use, in modules of their own in dom and core. The first chunk should then be about what listing `domAnimation` costs, with `drag` and `layout` paid for by the pages that use them. That is an expectation, not a measurement.
+- **A `makeWard` given its Features pays for the loads too** (135.8, from 124.4), since a `makeWard` given none falls back to them. One that couldn't fall back should read as it did.
+
+**What isn't measured:** how long after a page opens a gesture's Feature is there. Until it arrives its gesture does nothing; an entrance needs no Feature, and a server-rendered one plays from CSS.
+
+**The bug it found: a signal written as a ward is made.** The first version held a ward's Feature names in a signal and wrote it as the ward was made. With the ward's own computations reading it, every page then rendered its route twice: the server's markup under the shell's `<Loading>` was left unclaimed, and the client's copy sat beside it. A write there ends hydration early for a boundary still waiting. The names are now a plain list told before the ward is made; only a listener added later writes, after the task's own code. A Feature arriving while the page hydrates is fine, and was never the cause.
+
+**Checked:** both server test files (5 tests; HF4 and HF5 are the page with nothing set up), each gesture in a browser with nothing listed (a hover, two drags, layout rows in flight, a pan only listened to), the smoke test on a build (81 of 83, as `main`), and the smoke test's dev mode, which fails on every coded diagnostic from the browser and the server render: 79 of 82, the three that fail being scenes, whose canvas or detail never moved or settled here. The dev mode wasn't run on `main`.
+
+**A server error the owner saw, not reproduced.** While this was being built the owner's own dev server logged `SSR_RENDER_ERROR_CONTAINED` in a `<Demo>`: "Context can only be accessed under a reactive root", a read of a context with no owner, which Solid throws in development alone. With the tree as committed, a fresh dev server renders each of the gallery's 41 routes with nothing logged, also after hot updates of a hooks file and of an example; the owner's server gives the same markup for all 41; and the dev smoke logs none. It was logged while files were changing under that server, and a second dev server of the probe's, started beside it, rewrote the dependency cache the two share. Which of those it was isn't known.
+
+### `createSwap` takes the ward
+
+The owner's change, the same day: a ward is always made by `createWard`, and `createSwap` is given it, `createSwap(panel, tab)`, as a sensor is.
+
+- **The ward given isn't the one on the page.** Each value shown gets a ward of its own, made of the parts that one was made of (a ward keeps them), since each needs its own element and its own entrance. What `shown()` gives is spread, as before, and the ward given is never mounted.
+- **That's the prototype's shortcut.** The form that reads best has the ward given leave and come back itself, with `shown()` giving the value: `<div {...panel}>`. It needs a ward that can be told to leave from outside it, and `initial: false` known as the ward is made, since a ward reads its `initial` once.
+- **`createWards` still takes parts.** Its rows can each have a part of their own (a function of the row), which one ward given can't say.
+
 ### Types
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
@@ -172,6 +220,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | Wave 1 converted | 81 | The same two |
 | Wave 2 converted | 81 | The same two |
 | `makeWard`, `createWard`, `createWards`, `createSwap` | 81 | The same two |
+| The hooks with nothing set up; `createSwap(ward, value)` | 81 | The same two |
 
 The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. `main` was run once, so whether it flakes the same isn't known.
 
@@ -179,7 +228,7 @@ The two scenes fail on `main` on this machine, before any change. Twice in about
 
 **Apps that don't use the hooks:** every one of the 35 existing apps reads the same gzip size on the branch as on `main`, to 0.1 KB (`s2-slim` 118.0 and 118.0, at its budget of 118.0). The fallback in `provider.tsx` doesn't show at that resolution.
 
-**The same fade, four ways,** measured again after `makeWard` took the two calls' place:
+**The same fade, four ways,** measured after `makeWard` took the two calls' place, and before the hooks needed nothing set up. The numbers since are under *Features with no list*, where `h2-ward` is the app with nothing set up and `h2-ward-made` the one below:
 
 | App | What it is | gzip |
 | --- | --- | --- |
@@ -206,8 +255,9 @@ From each build's own output, every client chunk summed.
 | Wave 2 | 1,948.9 | 665.6 | 121 |
 | Wave 2, after the FAQ's and the orders' move to `createSwap` | 1,950.0 | 665.9 | 121 |
 | `makeWard` | 1,948.5 | 664.8 | 118 |
+| The hooks with nothing set up | 1,981.5 | 677.6 | 141 |
 
-Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared `create-wardic` chunk (66.3 to 68.5), and no route's own chunk changes by more than 0.2 KB. With `makeWard`, the storefront's five instances are one call and four `with`s: three chunks fewer, and 1.1 KB gzip less than the build before it, 2.4 KB over `main`. The 13 examples still on components, and the scenes' own elements, keep the elements' and the presence's code in the bundle, so the saving above can't show until they're converted too.
+Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared `create-wardic` chunk (66.3 to 68.5), and no route's own chunk changes by more than 0.2 KB. With `makeWard`, the storefront's five instances are one call and four `with`s: three chunks fewer, and 1.1 KB gzip less than the build before it, 2.4 KB over `main`. With nothing set up, the build has 23 more chunks and 12.8 KB gzip more in all. A sum of every chunk says less once Features load when they're used: what one page loads first wasn't measured in the storefront. The 13 examples still on components, and the scenes' own elements, keep the elements' and the presence's code in the bundle, so the saving above can't show until they're converted too.
 
 ### Timing
 
