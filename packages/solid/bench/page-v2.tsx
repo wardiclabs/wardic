@@ -14,7 +14,9 @@
  *   which asks for its press, so it's read against `ward`.
  */
 import { DomLive } from "@wardic/dom"
-import { type AnimateLayout, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
+// The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`, so by its file.
+import { createWardic as createHooks, setupWardic } from "../src/hooks/index.ts"
 import { render } from "@solidjs/web"
 import { createSignal, flush, For, isPending, Show } from "solid-js"
 
@@ -272,7 +274,69 @@ const Layout = () => (
     </Show>
   </WardicProvider>
 )
+// `--hooks` (probe: hooks-first): the hooks' wards against today's, on one Wardic instance's Features.
+// `setupWardic` is the page's, for the pages with no provider; a provider above still wins on the rest.
+setupWardic({ env: DomLive })
+const today = createWardic([domAnimation, colors])
+const hooks = createHooks([domAnimation, colors])
+const boxConfig = () => ({
+  initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" },
+  animate: () => ({ opacity: target().o, "background-color": target().c }),
+})
+/** `?kind=instance-ward`: today's kept ward, a Wardic instance's, under a provider: the hooks' baseline. */
+const InstanceWardBox = () => {
+  const card = today.w.ward(boxConfig())
+  return <div class="b" {...card()} />
+}
+const InstanceWards = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <For each={items}>{() => <InstanceWardBox />}</For>
+    </Show>
+  </WardicProvider>
+)
+/** `?kind=hook-ward`: the hooks' `ward` of one plain part, with no provider. */
+const HookWardBox = () => {
+  const card = hooks.ward(boxConfig())
+  return <div class="b" {...card()} />
+}
+const HookWards = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookWardBox />}</For>
+  </Show>
+)
+/** `?kind=hook-parts`: the same ward of two parts, joined. */
+const HookPartsBox = () => {
+  const card = hooks.ward({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }, { animate: () => ({ opacity: target().o, "background-color": target().c }) })
+  return <div class="b" {...card()} />
+}
+const HookParts = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookPartsBox />}</For>
+  </Show>
+)
+// The rows that enter and leave: all `n`, then none.
+const [rows, setRows] = createSignal<ReadonlyArray<number>>([])
+const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } } as const
+/** `?kind=presence`: `n` children under an `<AnimatePresence>`, each entering and exiting. */
+const Presence = () => (
+  <WardicProvider env={DomLive}>
+    <AnimatePresence>
+      <For each={rows()}>{() => <today.w.div class="b" {...FADE} />}</For>
+    </AnimatePresence>
+  </WardicProvider>
+)
+/** `?kind=hook-rows`: the same rows as the hooks' `wards`, each kept until its exit lands. */
+const HookRows = () => {
+  const list = hooks.wards(rows, FADE)
+  return <For each={list()}>{(row) => <div class="b" {...row()} />}</For>
+}
 const pages = {
+  "instance-ward": InstanceWards,
+  "hook-ward": HookWards,
+  "hook-parts": HookParts,
+  presence: Presence,
+  "hook-rows": HookRows,
   wardic: Wardic,
   keyframes: Keyframes,
   auto: Auto,
@@ -364,6 +428,28 @@ const round = async () => {
   if (boxes().length !== 0) throw new Error("bench:solid: still mounted")
   await frames(6)
   return { mount, firstFrame, retarget, restRetarget, unmount }
+}
+
+/**
+ * `?kind=presence`'s and `?kind=hook-rows`'s round (probe: hooks-first): every row enters, lands, then
+ * leaves. In a round's shape, so the runner reads it as one: `retarget` is the task that starts every
+ * exit, and `restRetarget` how long until the last row is gone.
+ */
+const rowsRound = async () => {
+  await afterPaint()
+  const first = nextFrame()
+  const mount = timed(() => setRows(items))
+  if (boxes().length !== n) throw new Error(`bench:solid: mounted ${boxes().length} of ${n}`)
+  const firstFrame = await first
+  await until(() => boxes().every((el) => el.style.opacity === "1" || el.style.opacity === ""))
+  await frames(5)
+  await afterPaint()
+  const leave = timed(() => setRows([]))
+  const from = performance.now()
+  await until(() => boxes().length === 0)
+  const gone = performance.now() - from
+  await frames(6)
+  return { mount, firstFrame, retarget: leave, restRetarget: gone, unmount: 0 }
 }
 
 /** The layout page's scenes (#385), in each round's order: `page.tsx`'s. */
@@ -468,6 +554,10 @@ const layoutRound = async (): Promise<LayoutRound> => {
     return layout
   }
   const out: Array<Awaited<ReturnType<typeof round>>> = []
+  if (kind === "presence" || kind === "hook-rows") {
+    for (let i = 0; i < rounds; i++) out.push(await rowsRound())
+    return out
+  }
   for (let i = 0; i < rounds; i++) out.push(await round())
   return out
 }

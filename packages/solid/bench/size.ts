@@ -159,6 +159,84 @@ render(() => <WardicProvider env={DomLive}><w.div initial={{ opacity: 0 }} anima
 }
 
 /**
+ * A kept ward's app (probe: hooks-first): today's spread ward, `w.ward(config)` from a Wardic instance,
+ * under a `WardicProvider` given no Features. The baseline the hooks' apps are read against: the same
+ * fade, with a provider and no hooks.
+ */
+const instanceWard = (render: string, entry: string, features: ReadonlyArray<string>): string => {
+  const imports = ["createWardic", "WardicProvider", ...features].join(", ")
+  return `import { render } from "${render}"
+import { DomLive } from "@wardic/dom"
+import { ${imports} } from "${entry}"
+const { w } = createWardic([${features.join(", ")}])
+const Card = () => {
+  const card = w.ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })
+  return <div {...card}>hi</div>
+}
+render(() => <WardicProvider env={DomLive}><Card /></WardicProvider>, document.body)
+`
+}
+
+/** What each of the hooks' apps renders (probe: hooks-first): its component's body, and its markup. */
+const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: string; readonly solid?: string }>> = {
+  // One plain part: the hooks' `ward` straight onto today's.
+  ward: {
+    body: `const card = ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+    markup: `<div {...card}>hi</div>`,
+  },
+  // Two parts, one a `part(fn)`: the joined config and the ward it's handed.
+  parts: {
+    body: `const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } }
+  const card = ward(fade, part((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
+    markup: `<div {...card}>hi</div>`,
+  },
+  // A leader and a follower, timed by `followers`.
+  follow: {
+    body: `const list = ward({ initial: "hidden", animate: "shown", variants: { hidden: {}, shown: { followers: { stagger: 0.05 } } } })
+  const item = ward({ follow: list, variants: { hidden: { opacity: 0 }, shown: { opacity: 1 } } })`,
+    markup: `<ul {...list}><li {...item}>hi</li></ul>`,
+  },
+  // A `show` ward: its exit and its hiding, with no AnimatePresence.
+  show: {
+    body: `const [shown] = createSignal(true)
+  const card = ward({ show: shown, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+    markup: `<div {...card}>hi</div>`,
+    solid: "createSignal",
+  },
+  // A list's wards, each kept until its exit lands.
+  wards: {
+    body: `const [items] = createSignal([1, 2, 3])
+  const rows = wards(items, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+    markup: `<For each={rows()}>{(row) => <div {...row}>{row.item}</div>}</For>`,
+    solid: "createSignal, For",
+  },
+}
+
+/**
+ * A hooks-first app (probe: hooks-first): `setupWardic` in a provider's place, and `ward` or `wards` from
+ * the hooks' `createWardic(features)`. What an app that never renders a Wardic component pays, piece by
+ * piece: `kind` is one of {@link HOOKS}.
+ */
+const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS): string => {
+  const app = HOOKS[kind]!
+  const solid = app.solid === undefined ? "" : `import { ${app.solid} } from "solid-js"\n`
+  return `${solid}import { render } from "${render}"
+import { DomLive } from "@wardic/dom"
+import { ${features.join(", ")} } from "${entry}"
+import { createWardic, part, setupWardic } from "${entry}/hooks/index"
+setupWardic({ env: DomLive })
+const { ward, wards } = createWardic([${features.join(", ")}])
+void part
+void wards
+const Card = () => {
+  ${app.body}
+  return ${app.markup}
+}
+render(() => <Card />, document.body)
+`
+}
+
+/**
  * A scroll's app (#240): a Slim element whose `scaleX` is a box's scroll progress and whose `opacity` a
  * `createTransform` of it through ranges, under a `WardicProvider` with no Features: what an app that
  * reads a scroll pays, the `scroll` Feature (which `createScroll` brings) and its Timeline values with it.
@@ -350,6 +428,13 @@ const APPS: ReadonlyArray<App> = [
   { name: "s2-dom-animation", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   { name: "s2-dom-max", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domMax"]) },
   { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
+  // The hooks-first probe's apps: today's kept ward as their baseline, then each piece of the hooks.
+  { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
+  { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
+  { name: "h2-parts", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "parts") },
+  { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
+  { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
+  { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
   { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid") },

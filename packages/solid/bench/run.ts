@@ -140,6 +140,8 @@ const batchMode = process.argv.includes("--batch")
 const batchFramesMode = process.argv.includes("--batch-frames")
 const reorderBatchMode = process.argv.includes("--reorder-batch")
 const v2Mode = process.argv.includes("--v2")
+// `--hooks` (probe: hooks-first): the hooks' pages against today's, on the head's Solid 2 page alone.
+const hooksMode = process.argv.includes("--hooks")
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
@@ -157,6 +159,11 @@ type FeatureKind = (typeof FEATURE_KINDS)[number]
 const TEXT_KINDS = ["reorder-text-group", "reorder-text-one", "reorder-text-given", "reorder-text-read"] as const
 type TextKind = (typeof TEXT_KINDS)[number]
 type Kind =
+  | "instance-ward"
+  | "hook-ward"
+  | "hook-parts"
+  | "presence"
+  | "hook-rows"
   | "wardic"
   | "plain"
   | "live"
@@ -232,9 +239,9 @@ const headLabel = UndefinedOr.match(headCommit, {
   onDefined: (commit) => `${headRef} (${commit.slice(0, 7)})`,
 })
 // `--live`, `--batch`, `--reorder-batch` and `--v2` run the head alone: their pages can't run on a base before them.
-const headAlone = Bool.some([liveMode, batchMode, reorderBatchMode, v2Mode])
+const headAlone = Bool.some([liveMode, batchMode, reorderBatchMode, v2Mode, hooksMode])
 const runSolid1 = Bool.or(headAlone, bindingArg !== "2")
-const wantSolid2 = Bool.and(Bool.not(Bool.some([liveMode, batchMode, batchFramesMode, reorderBatchMode])), Bool.or(v2Mode, bindingArg !== "1"))
+const wantSolid2 = Bool.and(Bool.not(Bool.some([liveMode, batchMode, batchFramesMode, reorderBatchMode])), Bool.or(Bool.or(v2Mode, hooksMode), bindingArg !== "1"))
 // The Solid 2 page, head against base (#259), when both have the binding; `--v2`'s head alone.
 const runSolid2 = Bool.and(wantSolid2, Bool.and(hasV2(headCommit), Bool.or(headAlone, hasV2(baseCommit))))
 const headScript = await bundle("head", headCommit, headDeps)
@@ -493,6 +500,46 @@ if (reorderBatchMode) {
   console.log("")
   await browser.close()
   process.exit(Bool.match(failed, { onTrue: () => 1, onFalse: () => 0 }))
+}
+
+if (hooksMode) {
+  // Head alone (probe: hooks-first): each hooks page against today's, on the Solid 2 page, paired per rep.
+  console.log(`bench:solid --hooks: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
+  if (Bool.not(runSolid2)) throw new Error("bench:solid --hooks: the head has no Solid 2 binding")
+  type HookKind = "instance-ward" | "hook-ward" | "hook-parts" | "presence" | "hook-rows"
+  const WARD_TASKS = ["mount", "firstFrame", "retarget", "restRetarget", "unmount"] as const
+  // A rows page's round in a round's shape (`page-v2.tsx`'s `rowsRound`): its tasks, as they're named here.
+  const ROW_TASKS = ["mount", "firstFrame", "retarget", "restRetarget"] as const
+  const ROW_LABELS: Record<(typeof ROW_TASKS)[number], string> = { mount: "enter", firstFrame: "firstFrame", retarget: "leave", restRetarget: "until gone" }
+  const PAIRS: ReadonlyArray<{ readonly title: string; readonly base: HookKind; readonly head: HookKind; readonly tasks: ReadonlyArray<(typeof WARD_TASKS)[number]>; readonly label: (task: string) => string }> = [
+    { title: "ward(config) of the hooks, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
+    { title: "ward(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
+    { title: "wards(rows) / <AnimatePresence> over a <For>", base: "presence", head: "hook-rows", tasks: ROW_TASKS, label: (task) => ROW_LABELS[task as (typeof ROW_TASKS)[number]] },
+  ]
+  const kinds: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "presence", "hook-rows"]
+  const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = { "instance-ward": [], "hook-ward": [], "hook-parts": [], presence: [], "hook-rows": [] }
+  for (let r = 0; r < reps; r++) {
+    // Today's pages first on even reps, the hooks' first on odd ones.
+    const order = Bool.match(r % 2 === 0, { onTrue: () => kinds, onFalse: () => [...kinds].reverse() })
+    for (const kind of order) pagesOf[kind].push(await runPage("v2Head", kind))
+    process.stderr.write(`rep ${r + 1}/${reps}\r`)
+  }
+  await browser.close()
+  const warmOf = (page: ReadonlyArray<Round>, task: (typeof WARD_TASKS)[number]): number => median(page.slice(1).map((round) => round[task]))
+  for (const pair of PAIRS) {
+    console.log(`${pair.title}\n  warm (ms, median across reps; hooks / today paired per rep: median [p25 – p75])`)
+    console.log(`  ${"task".padEnd(14)}${"today".padEnd(10)}${"hooks".padEnd(10)}ratio`)
+    for (const task of pair.tasks) {
+      const ratios = pagesOf[pair.head].map((page, r) => warmOf(page, task) / warmOf(pagesOf[pair.base][r]!, task))
+      console.log(
+        `  ${pair.label(task).padEnd(14)}${median(pagesOf[pair.base].map((page) => warmOf(page, task))).toFixed(2).padEnd(10)}` +
+          `${median(pagesOf[pair.head].map((page) => warmOf(page, task))).toFixed(2).padEnd(10)}` +
+          `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]`,
+      )
+    }
+    console.log("")
+  }
+  process.exit(0)
 }
 
 if (v2Mode) {

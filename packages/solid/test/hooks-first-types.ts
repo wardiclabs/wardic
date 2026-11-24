@@ -1,0 +1,102 @@
+// The hooks-first probe's types-only experiment (probe: hooks-first): the two type checks the
+// prototype's loose types leave out, declared here with no implementation, to see whether each can
+// be written and what it costs the checker. Not a test file: `tsc -p tsconfig.test.json` checks it.
+//
+// - T1: `read`'s keys and values typed across several parts, a `part(fn)`'s config among them.
+// - T2: a follower's variant names checked against the names its leader hands down.
+//
+// Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
+// check. What they cost is measured apart, on a file of many wards (the findings' types section).
+import type { Accessor } from "solid-js"
+import type { Followers } from "../src/hooks/part.ts"
+import type { Ward, WardConfig } from "../src/ward.tsx"
+import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
+
+/** A part's config: a ward's, with the hooks' keys. `follow` is typed loosely here and checked below. */
+type TypedPartConfig = Omit<WardConfig, "variants"> & {
+  readonly variants?: Readonly<Record<string, object>>
+  readonly follow?: TypedWard<any>
+  readonly show?: Accessor<boolean>
+  readonly followers?: Followers
+}
+
+/** A `part(fn)` that keeps its config's type. */
+interface TypedFunctionPart<C> {
+  readonly config?: C
+}
+
+/** `P`'s config: a `part(fn)`'s, or the part itself. */
+type ConfigOf<P> = P extends TypedFunctionPart<infer C> ? C : P
+
+type Intersect<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void ? I : never
+
+/** Every part's config as one: a key in several parts has every part's values. */
+type Joined<P extends ReadonlyArray<unknown>> = Intersect<ConfigOf<P[number]>>
+
+/** A ward made of parts `P`: its `read` typed by them all, and its config kept for a follower to read. */
+type TypedWard<J> = Omit<Ward, "read"> & {
+  readonly read: <K extends WardKey<J>>(key: K) => Accessor<WardValueOf<J, K & string>>
+  readonly mounted: Accessor<boolean>
+  readonly joined?: J
+}
+
+/** The names a variant prop names. */
+type LabelsOf<V> = V extends string ? V : V extends ReadonlyArray<infer N> ? (N extends string ? N : never) : never
+
+/** The names a leader hands down: its variants', and every name its own props name. */
+type NamesOf<C> =
+  | (C extends { readonly variants?: infer V } ? keyof V & string : never)
+  | LabelsOf<C extends { readonly initial?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly animate?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly exit?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly whileHover?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly whileTap?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly whileFocus?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly whileInView?: infer V } ? V : never>
+  | LabelsOf<C extends { readonly whileDrag?: infer V } ? V : never>
+
+/** The config of the ward `P` follows; `never` when it follows none. */
+type LeaderOf<P extends ReadonlyArray<unknown>> = Joined<P> extends { readonly follow: TypedWard<infer L> } ? L : never
+
+/** A name its leader doesn't hand down, as the error reads. */
+type NotALeaderName<N> = `"${N & string}" is not a name this ward's leader hands down`
+
+/** `V`'s names checked against `Names`: a name outside them is the error's words, where its target was. */
+type CheckedVariants<V, Names> = { readonly [N in keyof V]: N extends Names ? V[N] : NotALeaderName<N> }
+
+/** One part, its variants' names checked: the part itself when every name is its leader's. */
+type CheckedPart<Part, Names> = Part extends { readonly variants: infer V } ? Omit<Part, "variants"> & { readonly variants: CheckedVariants<V, Names> } : Part
+
+/** `P` with each variant's name checked against its leader's names; itself, with no leader. */
+type Following<P extends ReadonlyArray<unknown>> = [LeaderOf<P>] extends [never] ? P : { readonly [I in keyof P]: CheckedPart<P[I], NamesOf<LeaderOf<P>>> }
+
+export declare const typedPart: <const C extends TypedPartConfig>(make: (ward: Ward) => C) => TypedFunctionPart<C>
+export declare const typedWard: <const P extends ReadonlyArray<TypedPartConfig | TypedFunctionPart<TypedPartConfig>>>(...parts: P & Following<P>) => TypedWard<Joined<P>>
+
+// T1: `read` across parts.
+const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } } as const
+const card = typedWard(
+  fade,
+  { whileHover: { y: -4 } },
+  typedPart(() => ({ drag: "x", whileTap: { scale: 0.97 } })),
+)
+export const opacity: Accessor<number | undefined> = card.read("opacity")
+export const y: Accessor<number | undefined> = card.read("y")
+export const scale: Accessor<number | undefined> = card.read("scale")
+// A key no part animates is still accepted, as on a ward today: its value is a number or a string.
+export const other: Accessor<number | string | undefined> = card.read("--glow")
+// @ts-expect-error `opacity` is a number across the parts, not a string.
+export const wrong: Accessor<string> = card.read("opacity")
+
+// T2: a follower's names against its leader's.
+const leader = typedWard({ initial: "rest", animate: "rest", whileHover: "hover", variants: { rest: { y: 0 }, press: { scale: 0.98 } } })
+// Its leader's variants' names, and a name its leader's props name with no variant of its own.
+export const follower = typedWard({ follow: leader, variants: { rest: { x: 0 }, hover: { x: 4 }, press: { x: 1 } } })
+// @ts-expect-error "hovr" is not a name this ward's leader hands down.
+export const misspelt = typedWard({ follow: leader, variants: { rest: { x: 0 }, hovr: { x: 4 } } })
+// A ward that follows none takes any names.
+export const alone = typedWard({ variants: { anything: { x: 0 } } })
+// A follower's own name, for its own gesture, needs its leader to name it too: the check can't tell a
+// gesture's own name from a misspelt one. A real version would let a follower's own props name theirs.
+// @ts-expect-error "pressed" is the follower's own, which this check doesn't allow for.
+export const own = typedWard({ follow: leader, whileTap: "pressed", variants: { rest: { x: 0 }, pressed: { x: 1 } } })
