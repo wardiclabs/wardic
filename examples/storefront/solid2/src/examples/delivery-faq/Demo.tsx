@@ -50,11 +50,12 @@ export function createFaqItem(open: Accessor<boolean>) {
     if (open()) return "open"
     return "shut"
   }
+  const body = createWard({ ...answer, pop: true, layout: "position" })
   return {
     item: createWard({ layout: true }),
     question: createWard({ layout: "position" }),
     chevron: createWard({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
-    answer: createSwap({ value: open, initial: false }, { ...answer, pop: true, layout: "position" }),
+    answer: createSwap(body, { value: open, initial: false }),
   }
 }
 

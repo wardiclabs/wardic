@@ -1,5 +1,5 @@
 /**
- * `createWards(list, ...parts)` and `createSwap(value, ...parts)` (probe: hooks-first): wards made by a
+ * `createWards(list, ...parts)` and `createSwap(ward, value)` (probe: hooks-first): wards made by a
  * hook for what comes and goes, and not by the `<For>` or `<Show>` that renders them, so a ward
  * outlives its item's place on the page. No `<AnimatePresence>`.
  *
@@ -12,19 +12,25 @@
  * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
  * ```
  *
- * **`createSwap`**: one ward at a time, for a value that changes. The ward of the value that was
- * leaves, and only once it has gone does the new value's ward enter. A value of `undefined`, `null` or
- * `false` shows nothing.
+ * **`createSwap`**: one ward at a time, for a value that changes. Its motion is a ward's, made by
+ * `createWard` as any other, and given first. The ward of the value that was leaves, and only once it
+ * has gone does the new value's ward enter. A value of `undefined`, `null` or `false` shows nothing.
  *
  * ```tsx
- * const panel = createSwap(tab, { initial: { opacity: 0 }, animate: { opacity: 1 } })
- * <Show when={panel()} keyed>{(row) => <div {...row}><Panel tab={row.item} /></div>}</Show>
+ * const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+ * const shown = createSwap(panel, tab)
+ * <Show when={shown()} keyed>{(row) => <div {...row}><Panel tab={row.item} /></div>}</Show>
  * ```
  *
- * - **The first argument** is the list's, or the value's, accessor; or `{ each, key, initial }`
- *   (`{ value, key, initial }` for `createSwap`). Items match by identity, as `<For>`'s, or by `key` for
- *   items made again (a refetch). `initial: false`: what's there at first has no entrance, and what
- *   comes later enters from its `initial`.
+ * The ward given isn't the one on the page: each value shown gets a ward of its own, made of the parts
+ * that one was made of, since each needs its own element and its own entrance. It's what `shown()`
+ * gives that's spread. Throwaway code: a real one would have the ward given leave and come back itself,
+ * which needs a ward that can be told to leave from outside it.
+ *
+ * - **The list or the value** is an accessor; or `{ each, key, initial }` (`{ value, key, initial }`
+ *   for `createSwap`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
+ *   refetch). `initial: false`: what's there at first has no entrance, and what comes later enters from
+ *   its `initial`.
  * - **Each ward** is `createWard({ show }, ...parts)`, its `show` whether its item is there, with `item`
  *   (reactive: the latest under its key, and the last once it has gone) and `index()` (its place among
  *   what's rendered).
@@ -41,7 +47,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
-import { type HookWard, type HookWardOf, popAnchorsFor } from "./ward.ts"
+import { type HookWard, type HookWardOf, partsOf, popAnchorsFor } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -80,8 +86,8 @@ export type RowPart<T> = Part | ((row: Row<T>) => Part)
 /** `createWards(list, ...parts)`. */
 export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
 
-/** `createSwap(value, ...parts)`. */
-export type HookSwapOf = <T>(source: Accessor<T> | SwapSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => Accessor<RowWard<NonNullable<T>> | undefined>
+/** `createSwap(ward, value)`. */
+export type HookSwapOf = <T>(ward: HookWard, source: Accessor<T> | SwapSource<T>) => Accessor<RowWard<NonNullable<T>> | undefined>
 
 const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
 
@@ -226,10 +232,17 @@ export const hookWardsOf =
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
 
-/** `createSwap` over a `createWard`: a list of the one value, each new one waiting for the last to go. */
+const NOT_MADE = "createSwap(ward, value): its ward is one `createWard` made. It makes a ward like it for each value shown, from the parts that one was made of."
+
+/**
+ * `createSwap` over a `createWard`: a list of the one value, each new one waiting for the last to go,
+ * and each one's ward made of the parts `given` was made of.
+ */
 export const hookSwapOf =
   (ward: HookWardOf): HookSwapOf =>
-  <T>(source: Accessor<T> | SwapSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => {
+  <T>(given: HookWard, source: Accessor<T> | SwapSource<T>) => {
+    const parts = partsOf(given)
+    if (Predicate.isUndefined(parts)) throw new Error(NOT_MADE)
     const options: Partial<SwapSource<T>> = Predicate.isFunction(source) ? {} : source
     const value = Predicate.isFunction(source) ? source : source.value
     const one = (): ReadonlyArray<NonNullable<T>> => {

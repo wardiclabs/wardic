@@ -21,10 +21,11 @@ const reveal = {
  * they're taken off the page.
  */
 export function createOrderRow(open: Accessor<boolean>) {
+  const pieces = createWard({ ...reveal, pop: true, layout: "position" })
   return {
     row: createWard({ layout: true }),
     summary: createWard({ layout: "position" }),
-    lines: createSwap({ value: open, initial: false }, { ...reveal, pop: true, layout: "position" }),
+    lines: createSwap(pieces, { value: open, initial: false }),
   }
 }
 

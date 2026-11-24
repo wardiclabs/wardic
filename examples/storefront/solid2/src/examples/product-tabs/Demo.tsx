@@ -9,7 +9,7 @@ const TABS = ["Description", "Details", "Delivery"] as const
 type Tab = (typeof TABS)[number]
 
 // The panel that's going fades up and out, then the next fades up in.
-const panel = {
+const fadeUp = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
@@ -23,7 +23,8 @@ const panel = {
  * tab: one `layoutId` for them all, which carries it from tab to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
-  const shown = createSwap({ value: selected, initial: false }, panel)
+  const panel = createWard(fadeUp)
+  const shown = createSwap(panel, { value: selected, initial: false })
   const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
   return { panel: shown, indicator }
 }

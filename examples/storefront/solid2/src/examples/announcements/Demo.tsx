@@ -13,7 +13,7 @@ const MESSAGES = [
 const HOLD = 4000
 
 // The message going fades up and out, then the next fades up in.
-const message = {
+const fadeUp = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
@@ -55,7 +55,8 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
     else setProgress(shown / hold)
   })
 
-  const showing = createSwap(current, message)
+  const message = createWard(fadeUp)
+  const showing = createSwap(message, current)
   const bar = createWard({ style: { scaleX: progress } })
   return { message: showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
 }

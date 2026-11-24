@@ -56,9 +56,18 @@ const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** `ward` with `mounted`: not enumerable, so a spread never sees it. */
-const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
-  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown } }) as HookWard
+/** Where a ward keeps the parts it was made of. */
+const PARTS = Symbol("wardic.hooks.parts")
+
+/** `ward` with `mounted`, `shown` and the parts it was made of: not enumerable, so a spread never sees them. */
+const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
+  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, [PARTS]: { value: parts } }) as HookWard
+
+/**
+ * The parts a `createWard` made `ward` of, `undefined` for a ward it didn't make: what a `createSwap`
+ * makes each of its own wards from, so the motion is said once, where the ward is.
+ */
+export const partsOf = (ward: object): ReadonlyArray<Part> | undefined => (ward as { readonly [PARTS]?: ReadonlyArray<Part> })[PARTS]
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 interface ShowState {
@@ -311,12 +320,12 @@ export const hookWardOf =
   (...parts) => {
     const begun = begin()
     const kind = begun.kind
-    if (parts.length === 0) return withMounted(begun.made(wardWith(NO_CONFIG, kind)), ALWAYS)
+    if (parts.length === 0) return withMounted(begun.made(wardWith(NO_CONFIG, kind)), parts, ALWAYS)
     if (parts.length === 1) {
       const only = parts[0] as Part
       if (!isFunctionPart(only) && isPlainConfig(only)) {
         begun.config(only as WardConfig)
-        return withMounted(begun.made(wardWith(only as WardConfig, kind)), ALWAYS)
+        return withMounted(begun.made(wardWith(only as WardConfig, kind)), parts, ALWAYS)
       }
     }
     const follow = followOf(parts)
@@ -340,5 +349,5 @@ export const hookWardOf =
       createEffect(ward.when("settled"), state.landed)
       popping(ward, made, state)
     }
-    return withMounted(ward, state.mounted, state.shown)
+    return withMounted(ward, parts, state.mounted, state.shown)
   }
