@@ -1,6 +1,6 @@
 /**
  * The hooks-first API for Solid 2 (probe: hooks-first), in one entry: `createWard`, `createWards` and
- * `createSwap`, which need nothing set up; the layout hooks; `part`; and `makeWard`, for a page that
+ * `createPresence`, which need nothing set up; the layout hooks; `part`; and `makeWard`, for a page that
  * gives its own settings or Features, with `elements` for one that returns `w` too. Not in the
  * package's `exports`: an app in this repo reaches it by an alias to this file.
  *
@@ -9,8 +9,8 @@
 export type { AutoFeature } from "./auto.ts"
 export {
   createInstantLayoutTransition,
+  createPresence,
   createResetProjection,
-  createSwap,
   createWard,
   createWards,
   type Elements,
@@ -24,4 +24,4 @@ export {
 export { type Followers, type FunctionPart, part, type Part, type PartConfig, type PartVariant, type PartWard, type PopCorner } from "./part.ts"
 export type { PageOptions } from "./setup.ts"
 export type { HookWard, HookWardOf } from "./ward.ts"
-export type { HookSwapOf, HookWardsOf, Row, RowPart, RowWard, SwapSource, WardsSource } from "./wards.ts"
+export type { HookPresenceOf, HookWardsOf, PresenceSource, Row, RowPart, RowWard, WardsSource } from "./wards.ts"

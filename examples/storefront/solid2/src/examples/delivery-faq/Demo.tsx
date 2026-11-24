@@ -1,5 +1,5 @@
 import { createInstantTransition } from "@wardic/solid"
-import { createSwap, createWard } from "@wardic/solid/hooks"
+import { createPresence, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
@@ -40,7 +40,7 @@ const turnOver = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
  *
  * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
  *   as they are while it scales, and the cards below slide down to make room.
- * - The answer is there while it's open (`createSwap`): each opening is a new ward on a new element, which
+ * - The answer is there while it's open (`createPresence`): each opening is a new ward on a new element, which
  *   fades in where it is. A closing one leaves the flow at once (`pop`), so its card shrinks while it
  *   fades, and then it's taken off the page.
  * - `initial: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
@@ -56,7 +56,7 @@ export function createFaqItem(open: Accessor<boolean>) {
     question: createWard({ layout: "position" }),
     chevron: createWard({ variants: turnOver, initial: false, animate: state, transition: { duration: 0.2 } }),
     answer: body,
-    answering: createSwap(body, { value: open, initial: false }),
+    answering: createPresence(body, { value: open, initial: false }),
   }
 }
 

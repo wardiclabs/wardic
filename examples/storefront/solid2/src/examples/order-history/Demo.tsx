@@ -1,7 +1,7 @@
 import { formatDay, formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
-import { createSwap, createWard, useAnimateLayout } from "@wardic/solid/hooks"
+import { createPresence, createWard, useAnimateLayout } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { orders, products } from "~/lib/store.ts"
 
@@ -16,7 +16,7 @@ const reveal = {
  * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
  * its button and `lines` on its pieces, rendered while `showing()` says so, in a `<Show>`. The row is a
  * layout element: it grows as its pieces show, and moves when the list is sorted again. Its pieces are
- * there while it's open (`createSwap`): each opening is a new ward on a new element, which fades in where it
+ * there while it's open (`createPresence`): each opening is a new ward on a new element, which fades in where it
  * is. Closing, they leave the flow at once (`pop`), so the row shrinks while they fade, and then
  * they're taken off the page.
  */
@@ -26,7 +26,7 @@ export function createOrderRow(open: Accessor<boolean>) {
     row: createWard({ layout: true }),
     summary: createWard({ layout: "position" }),
     lines: pieces,
-    showing: createSwap(pieces, { value: open, initial: false }),
+    showing: createPresence(pieces, { value: open, initial: false }),
   }
 }
 

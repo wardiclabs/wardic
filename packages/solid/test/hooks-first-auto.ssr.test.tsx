@@ -10,7 +10,7 @@
 import { type JSX, renderToString } from "@solidjs/web"
 import { For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createSwap, createWard, createWards } from "../src/hooks/index.ts"
+import { createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -49,11 +49,11 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
   it("HF6: a swap is given a ward, the ward is what's spread, and it renders as the ward of the value showing", () => {
     const Tabs = () => {
       const panel = createWard({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
-      const shown = createSwap(panel, () => "one")
+      const shown = createPresence(panel, () => "one")
       const quiet = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-      const still = createSwap(quiet, { value: () => "one", initial: false })
+      const still = createPresence(quiet, { value: () => "one", initial: false })
       const none = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-      const absent = createSwap(none, () => undefined as string | undefined)
+      const absent = createPresence(none, () => undefined as string | undefined)
       return (
         <>
           <Show when={shown()} keyed>

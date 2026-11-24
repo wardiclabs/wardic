@@ -1,5 +1,5 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { createSwap, createWard } from "@wardic/solid/hooks"
+import { createPresence, createWard } from "@wardic/solid/hooks"
 import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [
@@ -23,7 +23,7 @@ const fadeUp = {
 /**
  * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
  * ms of being seen, then the next. Spread `message` on the message, and render it for `showing()`, the
- * one on the page (`createSwap`, so one leaves before the next enters); `bar` is its time as a bar. Give `hovered` to
+ * one on the page (`createPresence`, so one leaves before the next enters); `bar` is its time as a bar. Give `hovered` to
  * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
  * button's, and `step()` the next button's.
  */
@@ -56,7 +56,7 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
   })
 
   const message = createWard(fadeUp)
-  const showing = createSwap(message, current)
+  const showing = createPresence(message, current)
   const bar = createWard({ style: { scaleX: progress } })
   return { message, showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
 }

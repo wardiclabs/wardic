@@ -1,7 +1,7 @@
 /**
  * The hooks, and `makeWard` (probe: hooks-first).
  *
- * **The hooks need nothing set up.** `createWard`, `createWards` and `createSwap` are imported and
+ * **The hooks need nothing set up.** `createWard`, `createWards` and `createPresence` are imported and
  * called: the page's Environment is the DOM's, and each ward brings the Features its own config uses,
  * loaded the first time one is asked for (`auto.ts`). No provider, no list of Features.
  *
@@ -30,7 +30,7 @@ import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
 import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
-import { type HookSwapOf, hookSwapOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
+import { type HookPresenceOf, hookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
 export type Elements = (kind: WardInternals) => W
@@ -66,7 +66,7 @@ export type MadeWard<F, E extends boolean = false> = Omit<WardicInstance<F>, "w"
   /** A ward for each item of a list, kept until its exit has landed. */
   readonly createWards: HookWardsOf
   /** One ward at a time, for a value that changes: the last one leaves, then the new one enters. */
-  readonly createSwap: HookSwapOf
+  readonly createPresence: HookPresenceOf
   /**
    * The same hooks with `features` beside its own, on the same page: for a module only the pages that
    * lay out or drag import, so the rest ship neither.
@@ -105,13 +105,13 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
       useInstanceBrought(instance)
       return hook()
     }
-  // A list's rows and a swap's values are made by `raw`: only a ward an app is handed forwards.
+  // A list's rows and a presence's values are made by `raw`: only a ward an app is handed forwards.
   const raw = rawWardOf(fixed({ ...SLIM, instance }))
   // The layout hooks are there at runtime whatever its Features: its type shows them only with `layout`.
   const hooks = {
     createWard: hookWardOf(raw),
     createWards: hookWardsOf(raw),
-    createSwap: hookSwapOf(raw),
+    createPresence: hookPresenceOf(raw),
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -136,7 +136,7 @@ const madeAuto = (): MadeWard<All.EveryFeature> => {
   const hooks = {
     createWard: hookWardOf(raw),
     createWards: hookWardsOf(raw),
-    createSwap: hookSwapOf(raw),
+    createPresence: hookPresenceOf(raw),
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -152,7 +152,7 @@ const madeAuto = (): MadeWard<All.EveryFeature> => {
  *
  *     // src/lib/wardic.ts
  *     export const wardic = makeWard({ features: domAnimation, strict: true })
- *     export const { createWard, createWards, createSwap } = wardic
+ *     export const { createWard, createWards, createPresence } = wardic
  *
  * With no `features`, its wards bring what their own configs use, as the hooks imported by name do.
  */
@@ -177,4 +177,4 @@ setupDefaultPage()
  *     const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, whileHover: { y: -4 } })
  *     return <article {...card} />
  */
-export const { createWard, createWards, createSwap, useAnimateLayout, createInstantLayoutTransition, createResetProjection } = /*#__PURE__*/ madeAuto()
+export const { createWard, createWards, createPresence, useAnimateLayout, createInstantLayoutTransition, createResetProjection } = /*#__PURE__*/ madeAuto()

@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createSwap, createWard } from "@wardic/solid/hooks"
+import { createPresence, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
@@ -18,14 +18,14 @@ const fadeUp = {
 
 /**
  * A set of tabs' motion, with no markup, for whichever tab `selected` gives. Spread `panel` on the
- * panel, and render it for `shown()`, the tab on the page, one at a time (`createSwap`): the last panel
+ * panel, and render it for `shown()`, the tab on the page, one at a time (`createPresence`): the last panel
  * leaves before the next enters, and the one there as the page opens doesn't fade in. `indicator()` is
  * the mark under a tab, made once in each tab: one `layoutId` for them all, which carries it from tab
  * to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
   const panel = createWard(fadeUp)
-  const shown = createSwap(panel, { value: selected, initial: false })
+  const shown = createPresence(panel, { value: selected, initial: false })
   const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
   return { panel, shown, indicator }
 }

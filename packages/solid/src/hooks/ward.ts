@@ -64,7 +64,7 @@ const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<b
   Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, [PARTS]: { value: parts } }) as HookWard
 
 /**
- * The parts a `createWard` made `ward` of, `undefined` for a ward it didn't make: what a `createSwap`
+ * The parts a `createWard` made `ward` of, `undefined` for a ward it didn't make: what a `createPresence`
  * makes each of its own wards from, so the motion is said once, where the ward is.
  */
 export const partsOf = (ward: object): ReadonlyArray<Part> | undefined => (ward as { readonly [PARTS]?: ReadonlyArray<Part> })[PARTS]
@@ -314,7 +314,7 @@ export const auto = (): Begun => {
   }
 }
 
-/** What a ward `createWard` hands out forwards to: the ward it made, until a `createSwap` says another. */
+/** What a ward `createWard` hands out forwards to: the ward it made, until a `createPresence` says another. */
 type Forward = (() => void) & { to: () => Ward }
 
 // Module state (#460, Q7): each handed-out ward's forward, held weakly by the ward handed out.
@@ -342,7 +342,7 @@ const FORWARDING: ProxyHandler<Forward> = {
 
 /**
  * `ward` as `createWard` hands it out: a ward that forwards to it, and can be told to forward to
- * another. What lets `createSwap(panel, tab)` be given a ward already made: `panel` is spread, and
+ * another. What lets `createPresence(panel, tab)` be given a ward already made: `panel` is spread, and
  * what's on the page is the ward of the value showing.
  */
 const handedOut = (ward: HookWard): HookWard => {
@@ -364,7 +364,7 @@ export const redirect = (ward: object, current: () => Ward | undefined): boolean
   return true
 }
 
-/** `createWard(...parts)` as an app calls it: `raw`'s wards, handed out so a `createSwap` can be given one. */
+/** `createWard(...parts)` as an app calls it: `raw`'s wards, handed out so a `createPresence` can be given one. */
 export const hookWardOf =
   (raw: HookWardOf): HookWardOf =>
   (...parts) =>

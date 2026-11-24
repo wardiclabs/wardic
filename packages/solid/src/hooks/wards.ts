@@ -1,5 +1,5 @@
 /**
- * `createWards(list, ...parts)` and `createSwap(ward, value)` (probe: hooks-first): wards made by a
+ * `createWards(list, ...parts)` and `createPresence(ward, value)` (probe: hooks-first): wards made by a
  * hook for what comes and goes, and not by the `<For>` or `<Show>` that renders them, so a ward
  * outlives its item's place on the page. No `<AnimatePresence>`.
  *
@@ -12,13 +12,13 @@
  * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
  * ```
  *
- * **`createSwap`**: one ward at a time, for a value that changes. Its motion is a ward's, made by
+ * **`createPresence`**: one ward at a time, for a value that changes. Its motion is a ward's, made by
  * `createWard` as any other, and given first. The ward of the value that was leaves, and only once it
  * has gone does the new value's ward enter. A value of `undefined`, `null` or `false` shows nothing.
  *
  * ```tsx
  * const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
- * const shown = createSwap(panel, tab)
+ * const shown = createPresence(panel, tab)
  * <Show when={shown()} keyed>{(tab) => <div {...panel}><Panel tab={tab} /></div>}</Show>
  * ```
  *
@@ -29,7 +29,7 @@
  * forwarded to as it was made, and doesn't follow the next value's.
  *
  * - **The list or the value** is an accessor; or `{ each, key, initial }` (`{ value, key, initial }`
- *   for `createSwap`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
+ *   for `createPresence`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
  *   refetch). `initial: false`: what's there at first has no entrance, and what comes later enters from
  *   its `initial`.
  * - **Each ward** is `createWard({ show }, ...parts)`, its `show` whether its item is there, with `item`
@@ -60,8 +60,8 @@ export interface WardsSource<T> {
   readonly initial?: false | undefined
 }
 
-/** A value for `createSwap`, with how it's matched. */
-export interface SwapSource<T> {
+/** A value for `createPresence`, with how it's matched. */
+export interface PresenceSource<T> {
   /** The value: `undefined`, `null` or `false` shows nothing. */
   readonly value: Accessor<T>
   /** What a value is matched by, when it's made again; left out, the value itself. */
@@ -87,8 +87,8 @@ export type RowPart<T> = Part | ((row: Row<T>) => Part)
 /** `createWards(list, ...parts)`. */
 export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
 
-/** `createSwap(ward, value)`: the value on the page, the one leaving until it has gone. */
-export type HookSwapOf = <T>(ward: HookWard, source: Accessor<T> | SwapSource<T>) => Accessor<NonNullable<T> | undefined>
+/** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
+export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
 
 const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
 
@@ -104,7 +104,7 @@ interface Kept<T> {
 interface Keeping<T> {
   readonly key: (item: T) => unknown
   readonly initial: false | undefined
-  /** A new item stays out while a row is still leaving: one thing at a time, `createSwap`'s. */
+  /** A new item stays out while a row is still leaving: one thing at a time, `createPresence`'s. */
   readonly waits: boolean
 }
 
@@ -233,19 +233,19 @@ export const hookWardsOf =
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
 
-const NOT_MADE = "createSwap(ward, value): its ward is one `createWard` made, and not a row's or another swap's."
+const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, and not a row's or another presence's."
 
 /**
- * `createSwap` over the wards `ward` makes: a list of the one value, each new one waiting for the last
+ * `createPresence` over the wards `ward` makes: a list of the one value, each new one waiting for the last
  * to go. Each value's ward is made of the parts `given` was made of, and `given` forwards to it while
  * its value is on the page.
  */
-export const hookSwapOf =
-  (ward: HookWardOf): HookSwapOf =>
-  <T>(given: HookWard, source: Accessor<T> | SwapSource<T>): Accessor<NonNullable<T> | undefined> => {
+export const hookPresenceOf =
+  (ward: HookWardOf): HookPresenceOf =>
+  <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> => {
     const parts = partsOf(given)
     if (Predicate.isUndefined(parts)) throw new Error(NOT_MADE)
-    const options: Partial<SwapSource<T>> = Predicate.isFunction(source) ? {} : source
+    const options: Partial<PresenceSource<T>> = Predicate.isFunction(source) ? {} : source
     const value = Predicate.isFunction(source) ? source : source.value
     const one = (): ReadonlyArray<NonNullable<T>> => {
       const now = value()
