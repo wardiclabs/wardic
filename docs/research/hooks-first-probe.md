@@ -14,10 +14,10 @@ The goal is a way to write Wardic on Solid 2 with no `w.*` component, no require
 
 What wave 1 found:
 
-- **The provider can go.** With one fallback in `provider.tsx` and a `setupWardic` call, every route of the storefront runs with no `<WardicProvider>`, the 20 examples still on components included: their `w.*` elements, `<AnimatePresence>`, `Reorder`, Batches and `<LazyWardic>` find the page's runtime through the fallback. The smoke test's result is the same as `main`'s on this machine.
+- **The provider can go.** With one fallback in `provider.tsx` and a `setupWardic` call, every route of the storefront runs with no `<WardicProvider>`, the 21 examples still on components included: their `w.*` elements, `<AnimatePresence>`, `Reorder`, Batches and `<LazyWardic>` find the page's runtime through the fallback. The smoke test's result is the same as `main`'s on this machine.
 - **The server works, with one fix.** Two renders at once keep their entrance rules apart. A first ward under a `<Loading>` still waiting did hold the shell's rules back; it no longer does, through public API alone.
 - **Nothing outside the Solid 2 layers changed.** The following rule needed no function in core after all, and `popLayout`'s helpers aren't needed until wave 2.
-- **13 examples and the shell are converted.** Two pieces the plan put in wave 1 are not: `product-detail` needs `show` to tell the layout projection that its element is leaving, and no wave 1 example uses `wards`.
+- **12 examples and the shell are converted.** Two pieces the plan put in wave 1 are not: `product-detail` needs `show` to tell the layout projection that its element is leaving, and no wave 1 example uses `wards`.
 - **Both harder type checks can be written,** and cost the checker about what today's typed `ward` does.
 
 ## The API as prototyped
@@ -162,7 +162,7 @@ From each build's own output, every client chunk summed.
 | `main` | 1,942.7 | 662.4 | 120 |
 | Wave 1 | 1,944.6 | 663.5 | 120 |
 
-Wave 1 adds 1.1 KB gzip to the whole app. The hooks land in the shared `create-wardic` chunk (66.3 to 68.1), and no route's own chunk changes by more than 0.05 KB. The 20 examples still on components keep the elements' code in the bundle, so the saving above can't show until they're converted too.
+Wave 1 adds 1.1 KB gzip to the whole app. The hooks land in the shared `create-wardic` chunk (66.3 to 68.1), and no route's own chunk changes by more than 0.05 KB. The 21 examples still on components keep the elements' code in the bundle, so the saving above can't show until they're converted too.
 
 ### Timing
 
@@ -170,7 +170,7 @@ Not run. `bun run bench:solid --hooks` is ready on this branch, and was tried on
 
 ## What was converted
 
-Wave 1: 13 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
+Wave 1: 12 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
 
 | Example | Pieces it uses | Note |
 | --- | --- | --- |
