@@ -1,8 +1,7 @@
 import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import type { Part } from "@wardic/solid/hooks"
-import { createWard } from "~/lib/wardic.ts"
+import { createWard, type Part } from "@wardic/solid/hooks"
 import { createSignal, onSettled, Show } from "solid-js"
 
 const zoomOut = {

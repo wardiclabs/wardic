@@ -1,9 +1,10 @@
 /**
- * The page's half of `makeWard` (probe: hooks-first): Wardic for a page with no `<WardicProvider>`.
- * `makeWard` calls it once, with what the provider took: its `env`, and `strict`, `reducedMotion`,
- * `appear`, `nonce` or `scaleCorrectors`. Every hook, `w.*` element and `<AnimatePresence>` with no
- * provider above it then runs on the page's one runtime, built the first time one of them asks and
- * kept for the page's life. A provider above still wins, so a test or a second Environment keeps its own.
+ * The page's context (probe: hooks-first): Wardic for a page with no `<WardicProvider>`. With nothing
+ * set up it is the DOM's Environment, `DomLive`, and every setting at its default; `makeWard` gives
+ * its own, with what the provider took: its `env`, and `strict`, `reducedMotion`, `appear`, `nonce` or
+ * `scaleCorrectors`. Every hook, `w.*` element and `<AnimatePresence>` with no provider above it then
+ * runs on the page's one runtime, built the first time one of them asks and kept for the page's life.
+ * A provider above still wins, so a test or a second Environment keeps its own.
  *
  * On a server:
  *
@@ -19,6 +20,7 @@
  * @module
  */
 import { getHydrationWriter, type HeadTag, isServer, useHead } from "@solidjs/web"
+import { DomLive } from "@wardic/dom"
 import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { getOwner } from "solid-js"
@@ -65,8 +67,26 @@ const renderOf = (options: PageOptions): Render => {
   }
 }
 
+// Module state (#460, Q7): whether the page has a context to fall back to, a `makeWard`'s or the default.
+let set = false
+
 /** Sets Wardic up for the page: its Environment and settings, with no provider to render. */
 export const setupPage = (options: PageOptions): void => {
+  set = true
+  install(options)
+}
+
+/**
+ * The page's context when no `makeWard` gave one: the DOM's Environment, and every setting at its
+ * default. Called as the hooks' module loads, so a page that only imports `createWard` has nothing to
+ * set up; a `makeWard` after it gives its own.
+ */
+export const setupDefaultPage = (): void => {
+  if (set) return
+  setupPage({ env: DomLive })
+}
+
+const install = (options: PageOptions): void => {
   // A build-time flag in a plain `if`: a client build drops the server's half.
   if (isServer) {
     // Module state (#460, Q7): each render's context, held weakly by the render's writer.

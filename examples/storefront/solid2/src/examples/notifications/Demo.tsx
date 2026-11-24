@@ -1,6 +1,5 @@
 import type { Notice } from "@wardic/example-storefront-shared/server"
-import type { RowWard } from "@wardic/solid/hooks"
-import { createWard, createWards } from "~/lib/wardic-drag-layout.ts"
+import { createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { revalidate } from "@solidjs/router"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
 import { notices } from "~/lib/store.ts"

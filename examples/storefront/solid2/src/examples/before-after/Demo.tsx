@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { createAnimate, createDrag, createTransform } from "@wardic/solid"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { createWard } from "~/lib/wardic-drag.ts"
+import { createWard } from "@wardic/solid/hooks"
 
 /** The pieces to compare, before and after their glaze. */
 const PIECES = ["celadon-bowl", "moon-vase", "painted-jug"].map((id) => PRODUCTS.find((product) => product.id === id)!)

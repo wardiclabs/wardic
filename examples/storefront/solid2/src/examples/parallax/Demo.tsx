@@ -1,7 +1,7 @@
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { type Collection, LOOKBOOK } from "@wardic/example-storefront-shared/stories"
 import { createScroll, createTransform } from "@wardic/solid"
-import { createWard } from "~/lib/wardic.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { For } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 

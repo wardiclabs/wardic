@@ -1,5 +1,5 @@
 import { createInstantTransition } from "@wardic/solid"
-import { createSwap, createWard } from "~/lib/wardic-layout.ts"
+import { createSwap, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [

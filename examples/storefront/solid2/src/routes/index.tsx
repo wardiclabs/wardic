@@ -1,7 +1,7 @@
 /** The showcase's gallery (#296 Q3): each area, with its examples. */
 import { AREAS, examplesIn, routeOf } from "@wardic/example-storefront-shared/examples"
 import { CARD, TAG } from "@wardic/example-storefront-shared/micro"
-import { createWard } from "~/lib/wardic.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { For, Show } from "solid-js"
 
 export default function Home() {

@@ -1,0 +1,61 @@
+// The hooks with nothing set up, on a server (probe: hooks-first): no `<WardicProvider>`, no `makeWard`
+// and no list of Features. In a file of its own, since what a page has set up is its module's state:
+// `hooks-first.ssr.test.tsx` calls `makeWard`, and this one must not.
+//
+// - HF4: a ward whose config uses a gesture, a drag and a layout prop renders its Starting style and its
+//   entrance's rule, with the head's `<style>`: the page's context is the default one, and a server
+//   render has every Feature at once, loading none.
+// - HF5: a colour only the `colors` Feature reads is rendered as a colour: a server render has that
+//   Feature too, though no ward or page names it.
+import { type JSX, renderToString } from "@solidjs/web"
+import { For } from "solid-js"
+import { describe, expect, it } from "vitest"
+import { createWard, createWards } from "../src/hooks/index.ts"
+import { headCss, propertyOf, timing } from "./appear-markup.ts"
+import { tagsOf } from "./ssr.ts"
+
+const page = (ui: () => JSX.Element): string =>
+  renderToString(() => (
+    <html>
+      <head>
+        <title>t</title>
+      </head>
+      <body>{ui()}</body>
+    </html>
+  ))
+
+const tag = (html: string, k: string) => tagsOf(html).find((t) => t.attrs["data-k"] === k)
+
+describe("the hooks with nothing set up, on a server (probe: hooks-first)", () => {
+  it("HF4: a ward that hovers, drags and lays out renders with no provider, no makeWard and no Features listed", () => {
+    const Card = () => {
+      const card = createWard({ initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, whileHover: { scale: 1.05 }, whileTap: { scale: 0.95 }, drag: "x", layout: true })
+      const rows = createWards(() => [1, 2], { initial: { opacity: 0 }, animate: { opacity: 1 }, whileInView: { scale: 1 } })
+      return (
+        <article data-k="card" {...card}>
+          <For each={rows()}>{(row) => <i data-k={`row-${row.item}`} {...row} />}</For>
+        </article>
+      )
+    }
+    const html = page(() => <Card />)
+    const card = tag(html, "card")
+    expect(card?.style.opacity, "the ward's Starting style").toBe("0")
+    const slot = propertyOf(card?.style.animation)
+    expect(slot, "its entrance plays from the server's CSS").not.toBe("")
+    expect(timing(headCss(html), slot).normal, "whose rule is in the head's <style>").not.toBe("")
+    expect(tag(html, "row-1")?.style.opacity, "a row's ward renders too").toBe("0")
+  })
+
+  it("HF5: a wide-gamut colour is read on a server, with the colors Feature named nowhere", () => {
+    const Swatch = () => {
+      const swatch = createWard({ initial: { "background-color": "oklch(0.7 0.15 30)" }, animate: { "background-color": "oklch(0.7 0.15 250)" } })
+      return <b data-k="swatch" {...swatch} />
+    }
+    const html = page(() => <Swatch />)
+    const swatch = tag(html, "swatch")
+    expect(swatch?.style["background-color"] ?? "", "its Starting style holds the colour").not.toBe("")
+    const slot = propertyOf(swatch?.style.animation)
+    expect(slot, "and the colour's entrance plays from the server's CSS").not.toBe("")
+    expect(timing(headCss(html), slot).normal).not.toBe("")
+  })
+})

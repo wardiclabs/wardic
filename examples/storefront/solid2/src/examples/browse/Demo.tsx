@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
-import { createWard, createWards } from "~/lib/wardic-layout.ts"
+import { createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 

@@ -1,6 +1,6 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createWard } from "~/lib/wardic-layout.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { action, createEffect, createMemo, createOptimistic, createSignal, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"

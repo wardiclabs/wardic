@@ -184,6 +184,11 @@ const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: s
     body: `const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
   },
+  // A ward that hovers: with nothing set up, its `hover` Feature is a chunk it fetches, not its first page's.
+  hover: {
+    body: `const card = createWard({ animate: { opacity: 1 }, whileHover: { scale: 1.1 }, transition: { duration: 0.3 } })`,
+    markup: `<div {...card}>hi</div>`,
+  },
   // Two parts, one a `part(fn)`: the joined config and the ward it's handed.
   parts: {
     body: `const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } }
@@ -212,27 +217,40 @@ const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: s
   },
 }
 
-/** What a hooks app's `makeWard` is given and returns: the hooks alone, or `elements` and its `w` too. */
+/** The hooks app whose on-demand chunks the report lists. */
+const ON_DEMAND = "h2-hover"
+
+/**
+ * Where a hooks app's hooks come from: imported by name, with nothing set up (`auto`); from a
+ * `makeWard` given its Features at once (`made`); or from one given `elements` too, for its `w`.
+ */
 const MADE = {
-  hooks: { imported: "makeWard, part", given: "", made: "{ createWard, createWards }", named: "void part\nvoid createWards\n" },
-  elements: { imported: "elements, makeWard, part", given: ", elements", made: "{ createWard, createWards, w }", named: "void part\nvoid createWards\nvoid w\n" },
+  auto: { imported: "createWard, createWards, part", made: () => "", named: "void part\nvoid createWards\n" },
+  made: {
+    imported: "makeWard, part",
+    made: (features: string) => `const { createWard, createWards } = makeWard({ features: [${features}] })\n`,
+    named: "void part\nvoid createWards\n",
+  },
+  elements: {
+    imported: "elements, makeWard, part",
+    made: (features: string) => `const { createWard, createWards, w } = makeWard({ features: [${features}], elements })\n`,
+    named: "void part\nvoid createWards\nvoid w\n",
+  },
 } as const
 
 /**
- * A hooks-first app (probe: hooks-first): one `makeWard` in a provider's place, and its `createWard` or
- * `createWards`. What an app that never renders a Wardic component pays, piece by piece: `kind` is one
- * of {@link HOOKS}. `having` `"elements"` gives its `makeWard` the elements too, for what `w` adds.
+ * A hooks-first app (probe: hooks-first): `createWard` or `createWards`, with no provider. What an app
+ * that never renders a Wardic component pays, piece by piece: `kind` is one of {@link HOOKS}, and
+ * `having` one of {@link MADE}. With nothing set up, it names no Feature: `features` is a `makeWard`'s.
  */
-const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, having: keyof typeof MADE = "hooks"): string => {
+const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, having: keyof typeof MADE = "auto"): string => {
   const app = HOOKS[kind]!
   const solid = app.solid === undefined ? "" : `import { ${app.solid} } from "solid-js"\n`
-  const { imported, given, made, named } = MADE[having]
+  const { imported, made, named } = MADE[having]
+  const featureImport = having === "auto" ? "" : `import { ${features.join(", ")} } from "${entry}"\n`
   return `${solid}import { render } from "${render}"
-import { DomLive } from "@wardic/dom"
-import { ${features.join(", ")} } from "${entry}"
-import { ${imported} } from "${entry}/hooks/index"
-const ${made} = makeWard({ env: DomLive, features: [${features.join(", ")}]${given} })
-${named}const Card = () => {
+${featureImport}import { ${imported} } from "${entry}/hooks/index"
+${made(features.join(", "))}${named}const Card = () => {
   ${app.body}
   return ${app.markup}
 }
@@ -439,7 +457,10 @@ const APPS: ReadonlyArray<App> = [
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
   { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
   { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
-  // The same fade from a `makeWard` given `elements`: what its `w` adds.
+  { name: "h2-hover", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover") },
+  // The same fade and the same hover from a `makeWard` given `domAnimation` at once, then with `elements`: what its `w` adds.
+  { name: "h2-ward-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "made") },
+  { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made") },
   { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
@@ -518,13 +539,20 @@ interface Size {
   readonly gz: number
   readonly br: number
   readonly groups: Record<Group, number>
+  /**
+   * The chunks its first page doesn't load (probe: hooks-first): each one a dynamic `import()` gives,
+   * gzipped with what it imports that the first page hasn't loaded. A Feature a ward loads when it's first used.
+   */
+  readonly later: ReadonlyArray<{ readonly name: string; readonly gz: number }>
 }
 
 /** One output chunk as `appSizeOf` reads it. */
 interface Chunk {
   readonly type: "chunk" | "asset"
   readonly fileName: string
+  readonly name?: string
   readonly isEntry?: boolean
+  readonly isDynamicEntry?: boolean
   readonly facadeModuleId?: string | null
   readonly imports?: ReadonlyArray<string>
   readonly code?: string
@@ -594,7 +622,21 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
       for (const g of GROUPS) groups[g] += per[g]
     }
   }
-  return { min, gz, br, groups }
+  // What a dynamic import fetches later: the chunk, and its static imports the first page hasn't loaded.
+  const later = chunks
+    .filter((chunk) => chunk.isDynamicEntry === true && !loaded.has(chunk.fileName))
+    .map((chunk) => {
+      const fetched = new Set<string>()
+      const fetch = (each: Chunk): void => {
+        if (loaded.has(each.fileName) || fetched.has(each.fileName)) return
+        fetched.add(each.fileName)
+        for (const imported of each.imports ?? []) fetch(byName.get(imported)!)
+      }
+      fetch(chunk)
+      const bytes = [...fetched].reduce((sum, file) => sum + gzipSync(Buffer.from(byName.get(file)!.code!), { level: 9 }).length, 0)
+      return { name: chunk.name ?? chunk.fileName, gz: bytes }
+    })
+  return { min, gz, br, groups, later }
 }
 
 /** Build every app on one side: its sources from `commit` (the working tree when undefined). */
@@ -656,6 +698,14 @@ for (const app of APPS) {
       Bool.match(fails, { onTrue: () => "FAIL", onFalse: () => "ok" })
     }`,
   )
+}
+
+// The hooks' Features, each fetched when a ward first uses it (probe: hooks-first): one app's, as every
+// hooks app with nothing set up builds the same chunks.
+const onDemand = headSizes.get(ON_DEMAND)?.later ?? []
+if (onDemand.length > 0) {
+  console.log(`\n${ON_DEMAND}: what a ward fetches when it first uses a Feature, gzip KB`)
+  for (const chunk of [...onDemand].sort((a, b) => a.gz - b.gz)) console.log(`${chunk.name.padEnd(14)}${pad(kb(chunk.gz), 9)}`)
 }
 
 console.log("\nbudgets: gzip KB, the head at most")

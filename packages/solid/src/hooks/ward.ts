@@ -22,11 +22,14 @@
  *
  * @module
  */
+import { isServer } from "@solidjs/web"
+import { constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import { useBuiltProjection } from "../provider.tsx"
-import { internalsOf, sensedOf, shareOf, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
 
 /** A ward made of parts: a ward, with `mounted`. */
@@ -257,14 +260,64 @@ const followOf = (parts: ReadonlyArray<Part>): PartConfig["follow"] => {
   return follow
 }
 
-/** `createWard(...parts)` for elements of `kind` (a Wardic instance's Slim elements, say). */
+/**
+ * Where one ward's Features come from: its internals, what's told its config before it's made, and
+ * what's done to each ward made with them.
+ */
+export interface Begun {
+  readonly kind: WardInternals
+  readonly config: (config: WardConfig) => void
+  readonly made: (ward: Ward) => Ward
+}
+
+/** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
+export const fixed = (kind: WardInternals): (() => Begun) => {
+  const begun: Begun = { kind, config: constVoid, made: identity }
+  return () => begun
+}
+
+/** A ward that asks for a gesture's Feature as one of its events is first listened to. */
+const askingOnListen = (ward: Ward, ask: (name: AutoFeature) => void): Ward => {
+  // The members every ward shares (#525), read at each call: a ward that never listens makes none of them.
+  const shared = Object.getPrototypeOf(ward) as object
+  const listening = (member: "when" | "next" | "each") => ({
+    value: (event: string): unknown => {
+      const feature = featureOfEvent(event)
+      if (Predicate.isNotUndefined(feature)) ask(feature)
+      return (Reflect.get(shared, member, ward) as (event: string) => unknown)(event)
+    },
+  })
+  // Its own, over the shared ones: not enumerable, so a spread never sees them.
+  return Object.defineProperties(ward, { when: listening("when"), next: listening("next"), each: listening("each") })
+}
+
+/** A ward's Features read from its own config (`auto.ts`): each loaded the first time one is asked for. */
+export const auto = (): Begun => {
+  const features = asking()
+  return {
+    kind: { ...SLIM, instance: features.instance },
+    config: (config) => features.want(wantedBy(config as Readonly<Record<string, unknown>>)),
+    // A server's ward hears nothing: its `when` is left as it is.
+    made: (ward) => {
+      if (isServer) return ward
+      return askingOnListen(ward, features.ask)
+    },
+  }
+}
+
+/** `createWard(...parts)`, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
 export const hookWardOf =
-  (kind: WardInternals): HookWardOf =>
+  (begin: () => Begun): HookWardOf =>
   (...parts) => {
-    if (parts.length === 0) return withMounted(wardWith(NO_CONFIG, kind), ALWAYS)
+    const begun = begin()
+    const kind = begun.kind
+    if (parts.length === 0) return withMounted(begun.made(wardWith(NO_CONFIG, kind)), ALWAYS)
     if (parts.length === 1) {
       const only = parts[0] as Part
-      if (!isFunctionPart(only) && isPlainConfig(only)) return withMounted(wardWith(only as WardConfig, kind), ALWAYS)
+      if (!isFunctionPart(only) && isPlainConfig(only)) {
+        begun.config(only as WardConfig)
+        return withMounted(begun.made(wardWith(only as WardConfig, kind)), ALWAYS)
+      }
     }
     const follow = followOf(parts)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
@@ -272,14 +325,15 @@ export const hookWardOf =
     let handle: Ward | undefined
     const configs = parts.map((each) => {
       if (!isFunctionPart(each)) return each
-      if (Predicate.isUndefined(handle)) handle = wardWith(NO_CONFIG, internalsOf(options, kind))
+      if (Predicate.isUndefined(handle)) handle = begun.made(wardWith(NO_CONFIG, internalsOf(options, kind)))
       return functionOf(each)(handle)
     })
     const state: ShowState = { shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
     const made = joined(configs, showing(state))
+    begun.config(made.config)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
-    const ward = wardWith(made.config, internal)
+    const ward = begun.made(wardWith(made.config, internal))
     if (Predicate.isNotUndefined(made.show)) {
       const provided = shareOf(ward)?.provided
       if (Predicate.isNotUndefined(provided)) state.followersLanded = provided.allChildrenSettled

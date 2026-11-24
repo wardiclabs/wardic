@@ -1,5 +1,5 @@
 import { correctParentTransform, WardicConfig } from "@wardic/solid"
-import { createWard } from "~/lib/wardic-drag.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { createSignal, For } from "solid-js"
 
 const PIECES = [

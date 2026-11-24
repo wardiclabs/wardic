@@ -1,5 +1,5 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { createSwap, createWard } from "~/lib/wardic.ts"
+import { createSwap, createWard } from "@wardic/solid/hooks"
 import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [

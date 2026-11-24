@@ -1,9 +1,14 @@
 /**
- * `makeWard(options)` (probe: hooks-first): Wardic for a page, in one call. It takes what a
- * `<WardicProvider>` took (its `env`, and `strict`, `reducedMotion`, `appear`, `nonce`,
- * `scaleCorrectors`) and the Features its wards bring, and returns the hooks a component calls:
- * `createWard`, `createWards` and `createSwap`, and the layout hooks with `layout`. Given
- * {@link elements}, it returns `w` too, today's elements bringing the same Features.
+ * The hooks, and `makeWard` (probe: hooks-first).
+ *
+ * **The hooks need nothing set up.** `createWard`, `createWards` and `createSwap` are imported and
+ * called: the page's Environment is the DOM's, and each ward brings the Features its own config uses,
+ * loaded the first time one is asked for (`auto.ts`). No provider, no list of Features.
+ *
+ * **`makeWard(options)` is for a page that wants to say more:** its own Environment or a setting a
+ * `<WardicProvider>` took (`strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`), or its
+ * Features given at once, in its own bundle, with nothing loaded later. It returns the same hooks, the
+ * layout hooks with `layout`, and `w` when it's given {@link elements}.
  *
  * `make*` is called once, in a module, as `Wardic.make` is; `create*` in a component, where Solid's own
  * primitives are. Beside the binding's own `createWardic`, which it leaves as it is: an app that
@@ -11,31 +16,40 @@
  *
  * @module
  */
+import { DomLive } from "@wardic/dom"
 import type * as Feature from "@wardic/dom/unstable/Feature"
+import type * as All from "@wardic/dom/unstable/features/All"
 import { instanceFeaturesOf } from "@wardic/dom/unstable/InstanceFeatures"
+import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
-import { createInstantLayoutTransition, createResetProjection, useAnimateLayout, useInstanceBrought } from "../provider.tsx"
+import * as UndefinedOr from "effect/UndefinedOr"
+import { createInstantLayoutTransition as instantLayoutTransition, createResetProjection as resetProjection, useAnimateLayout as animateLayout, useInstanceBrought } from "../provider.tsx"
 import { type W, wOf } from "../w.tsx"
 import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
-import { type PageOptions, setupPage } from "./setup.ts"
-import { type HookWardOf, hookWardOf } from "./ward.ts"
+import { bringing } from "./auto.ts"
+import { type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
+import { auto, fixed, type HookWardOf, hookWardOf } from "./ward.ts"
 import { type HookSwapOf, hookSwapOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
 export type Elements = (kind: WardInternals) => W
 
 /**
- * Today's elements, for a `makeWard` that returns `w` as well: `makeWard({ env, features, elements })`.
+ * Today's elements, for a `makeWard` that returns `w` as well: `makeWard({ features, elements })`.
  * A value to import, not a flag, so a page that renders no `w.*` element ships none of their code.
  */
 export const elements: Elements = wOf
 
-/** What `makeWard` takes: a provider's settings, the Features its wards bring, and `elements` for a `w`. */
-export type MakeWardOptions<F> = PageOptions & {
+/** A page's settings as `makeWard` takes them: a provider's, its `env` the DOM's unless given. */
+export type MakeWardSettings = Omit<PageOptions, "env"> & { readonly env?: PageOptions["env"] | undefined }
+
+/** What `makeWard` takes: a page's settings, the Features its wards bring, and `elements` for a `w`. */
+export type MakeWardOptions<F> = MakeWardSettings & {
   /**
    * The Features every ward, row and element it makes brings, wherever it's made: one, or a list, a
-   * load among them (`() => import("./drag.ts").then((m) => m.drag)`).
+   * load among them (`() => import("./drag.ts").then((m) => m.drag)`). Given at once, they're in the
+   * module's own bundle. Left out, each ward brings what its own config uses.
    */
   readonly features: F
   /** {@link elements}, for a `w` whose elements bring the same Features. */
@@ -70,8 +84,8 @@ type ElementsFor<F, E extends boolean> = E extends true ? { readonly w: W<F> } :
  * The page's settings out of `options`: its Features are its wards' to bring, not the page's section's.
  * `reducedMotion` stays a read, as a provider's prop is, so a getter given for it is still followed.
  */
-const pageOf = <F>(options: MakeWardOptions<F>): PageOptions => ({
-  env: options.env,
+const pageOf = (options: MakeWardSettings): PageOptions => ({
+  env: UndefinedOr.match(options.env, { onUndefined: () => DomLive, onDefined: identity }),
   appear: options.appear,
   nonce: options.nonce,
   scaleCorrectors: options.scaleCorrectors,
@@ -85,43 +99,81 @@ const pageOf = <F>(options: MakeWardOptions<F>): PageOptions => ({
 const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefined): object => {
   const instance = instanceFeaturesOf(features)
   /** `hook`, its instance's Features brought first. */
-  const bringing =
+  const brought =
     <A>(hook: () => A) =>
     (): A => {
       useInstanceBrought(instance)
       return hook()
     }
-  const createWard = hookWardOf({ ...SLIM, instance })
+  const createWard = hookWardOf(fixed({ ...SLIM, instance }))
   // The layout hooks are there at runtime whatever its Features: its type shows them only with `layout`.
   const hooks = {
     createWard,
     createWards: hookWardsOf(createWard),
     createSwap: hookSwapOf(createWard),
-    useAnimateLayout: bringing(useAnimateLayout),
-    createInstantLayoutTransition: bringing(createInstantLayoutTransition),
-    createResetProjection: bringing(createResetProjection),
+    useAnimateLayout: brought(animateLayout),
+    createInstantLayoutTransition: brought(instantLayoutTransition),
+    createResetProjection: brought(resetProjection),
     with: (more: Feature.InstanceFeaturesProp) => madeOf([features, more], given),
   }
   if (Predicate.isUndefined(given)) return hooks
   return { ...hooks, w: given({ instance }) }
 }
 
+/** What a layout hook brings when nothing lists a page's Features: `layout`, loaded at its first call. */
+const LAYOUT = /*#__PURE__*/ bringing(["layout"])
+
+/** The hooks whose wards bring what their own configs use: nothing to give, and nothing more to ask for. */
+const madeAuto = (): MadeWard<All.EveryFeature> => {
+  const brought =
+    <A>(hook: () => A) =>
+    (): A => {
+      useInstanceBrought(LAYOUT)
+      return hook()
+    }
+  const createWard = hookWardOf(auto)
+  const hooks = {
+    createWard,
+    createWards: hookWardsOf(createWard),
+    createSwap: hookSwapOf(createWard),
+    useAnimateLayout: brought(animateLayout),
+    createInstantLayoutTransition: brought(instantLayoutTransition),
+    createResetProjection: brought(resetProjection),
+    with: () => hooks,
+  }
+  return hooks as unknown as MadeWard<All.EveryFeature>
+}
+
 /**
- * Makes Wardic for the page: its Environment and settings, with no provider to render, and the hooks
- * whose wards bring `features`. Call it once, in a module of its own; a module that needs more Features
- * asks the one it made, `wardic.with(layout)`.
+ * Makes the hooks for a page that says more than the hooks' own defaults: its Environment, a
+ * provider's settings, or its Features given at once. Call it once, in a module of its own; a module
+ * that needs more Features asks the one it made, `wardic.with(layout)`.
  *
  *     // src/lib/wardic.ts
- *     export const wardic = makeWard({ env: DomLive, features: domAnimation })
+ *     export const wardic = makeWard({ features: domAnimation, strict: true })
  *     export const { createWard, createWards, createSwap } = wardic
  *
- *     // a component, or a hook of your own
- *     const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
- *     return <article {...card} />
+ * With no `features`, its wards bring what their own configs use, as the hooks imported by name do.
  */
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F> & { readonly elements: Elements }): MadeWard<F, true>
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F>): MadeWard<F>
-export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F>): MadeWard<F, boolean> {
+export function makeWard(options?: MakeWardSettings): MadeWard<All.EveryFeature>
+export function makeWard(options: MakeWardSettings & { readonly features?: Feature.InstanceFeaturesProp; readonly elements?: Elements | undefined } = {}): unknown {
   setupPage(pageOf(options))
-  return madeOf(options.features, options.elements) as MadeWard<F, boolean>
+  if (Predicate.isUndefined(options.features)) return madeAuto()
+  return madeOf(options.features, options.elements)
 }
+
+// As this module loads: a page that only imports the hooks below has its context, the DOM's
+// Environment. A `makeWard` called after it gives the page's own.
+setupDefaultPage()
+
+/**
+ * The hooks, with nothing to set up: each ward brings the Features its own config uses.
+ *
+ *     import { createWard } from "@wardic/solid/hooks"
+ *
+ *     const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, whileHover: { y: -4 } })
+ *     return <article {...card} />
+ */
+export const { createWard, createWards, createSwap, useAnimateLayout, createInstantLayoutTransition, createResetProjection } = /*#__PURE__*/ madeAuto()

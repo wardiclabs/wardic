@@ -1,6 +1,6 @@
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import { STUDIO_CHAPTERS } from "@wardic/example-storefront-shared/stories"
-import { createWard } from "~/lib/wardic.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { For } from "solid-js"
 
 const rise = {

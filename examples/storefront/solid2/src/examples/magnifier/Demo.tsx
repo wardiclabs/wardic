@@ -1,6 +1,6 @@
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import { createSpring, createTransform, type WardPointInfo } from "@wardic/solid"
-import { createWard } from "~/lib/wardic-pan.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { createEffect, createSignal, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 

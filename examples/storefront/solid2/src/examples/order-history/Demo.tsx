@@ -1,7 +1,7 @@
 import { formatDay, formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
-import { createSwap, createWard, useAnimateLayout } from "~/lib/wardic-layout.ts"
+import { createSwap, createWard, useAnimateLayout } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { orders, products } from "~/lib/store.ts"
 

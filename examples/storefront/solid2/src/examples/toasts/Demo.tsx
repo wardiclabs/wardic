@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createWard, createWards } from "~/lib/wardic-layout.ts"
+import { createWard, createWards } from "@wardic/solid/hooks"
 import { action, createSignal, For, onSettled } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 

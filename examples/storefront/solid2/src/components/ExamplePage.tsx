@@ -6,7 +6,7 @@ import { dynamic } from "@solidjs/web"
 import { AREAS, DOCS_ORIGIN, DOCS_PAGES, exampleById } from "@wardic/example-storefront-shared/examples"
 import { codeParts } from "@wardic/example-storefront-shared/format"
 import { BACK } from "@wardic/example-storefront-shared/micro"
-import { createWard } from "~/lib/wardic.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { type Component, createSignal, For, Loading, Show } from "solid-js"
 import { codeFiles } from "~/server/code.tsx"
 

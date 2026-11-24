@@ -1,10 +1,11 @@
 /**
  * The storefront showcase on Solid 2 (#296): the router over the file routes, every page inside the
- * shop's frame. No `<WardicProvider>` (probe: hooks-first): `lib/wardic.ts`'s `makeWard` gives the page
- * its Environment, and one `<WardicConfig>` follows the header's reduced-motion switch.
+ * shop's frame. No `<WardicProvider>` (probe: hooks-first): the hooks need nothing set up, and one
+ * `<WardicConfig>` follows the header's reduced-motion switch.
  */
 import "@wardic/example-storefront-shared/styles.css"
-// Wardic for the page: made as this module loads, before anything renders.
+// The one setting the page gives, `strict`, with the elements of the examples still on `w.*`: given as
+// this module loads, before anything renders.
 import "~/lib/wardic.ts"
 import { WardicConfig } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
