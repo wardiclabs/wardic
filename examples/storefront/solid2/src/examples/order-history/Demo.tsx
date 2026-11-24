@@ -13,8 +13,8 @@ const reveal = {
 } as const
 
 /**
- * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order and `summary`
- * on its button; `lines()` is its pieces' ward while they show, for a keyed `<Show>`. The row is a
+ * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
+ * its button and `lines` on its pieces, rendered while `showing()` says so, in a `<Show>`. The row is a
  * layout element: it grows as its pieces show, and moves when the list is sorted again. Its pieces are
  * there while it's open (`createSwap`): each opening is a new ward on a new element, which fades in where it
  * is. Closing, they leave the flow at once (`pop`), so the row shrinks while they fade, and then
@@ -25,7 +25,8 @@ export function createOrderRow(open: Accessor<boolean>) {
   return {
     row: createWard({ layout: true }),
     summary: createWard({ layout: "position" }),
-    lines: createSwap(pieces, { value: open, initial: false }),
+    lines: pieces,
+    showing: createSwap(pieces, { value: open, initial: false }),
   }
 }
 
@@ -90,12 +91,10 @@ export default function OrderHistory() {
                   </span>
                   <span class="order-total">{formatPrice(order.total)}</span>
                 </button>
-                <Show when={motion.lines()} keyed>
-                  {(lines) => (
-                    <ul class="order-lines" {...lines}>
-                      <For each={order.lines}>{(line) => <OrderLine line={line} product={productOf(line.productId)} />}</For>
-                    </ul>
-                  )}
+                <Show when={motion.showing()}>
+                  <ul class="order-lines" {...motion.lines}>
+                    <For each={order.lines}>{(line) => <OrderLine line={line} product={productOf(line.productId)} />}</For>
+                  </ul>
                 </Show>
               </li>
               )

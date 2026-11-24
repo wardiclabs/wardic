@@ -314,8 +314,64 @@ export const auto = (): Begun => {
   }
 }
 
-/** `createWard(...parts)`, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
+/** What a ward `createWard` hands out forwards to: the ward it made, until a `createSwap` says another. */
+type Forward = (() => void) & { to: () => Ward }
+
+// Module state (#460, Q7): each handed-out ward's forward, held weakly by the ward handed out.
+const FORWARDS = new WeakMap<object, Forward>()
+
+/**
+ * A handed-out ward's every read, passed to the ward it forwards to now, as that ward would answer it:
+ * its spread's keys, its members, and a call of it as a ref.
+ */
+const FORWARDING: ProxyHandler<Forward> = {
+  get: (target, key) => {
+    const ward = target.to()
+    return Reflect.get(ward, key, ward)
+  },
+  has: (target, key) => Reflect.has(target.to(), key),
+  ownKeys: (target) => Reflect.ownKeys(target.to()),
+  // Each key as the ward has it, and configurable: a proxy can't say otherwise of a key its target lacks.
+  getOwnPropertyDescriptor: (target, key) => {
+    const descriptor = Reflect.getOwnPropertyDescriptor(target.to(), key)
+    if (Predicate.isUndefined(descriptor)) return undefined
+    return { ...descriptor, configurable: true }
+  },
+  apply: (target, _self, given) => Reflect.apply(target.to() as unknown as (...given: ReadonlyArray<unknown>) => unknown, undefined, given),
+}
+
+/**
+ * `ward` as `createWard` hands it out: a ward that forwards to it, and can be told to forward to
+ * another. What lets `createSwap(panel, tab)` be given a ward already made: `panel` is spread, and
+ * what's on the page is the ward of the value showing.
+ */
+const handedOut = (ward: HookWard): HookWard => {
+  const forward: Forward = Object.assign(() => {}, { to: () => ward })
+  const out = new Proxy(forward, FORWARDING) as unknown as HookWard
+  FORWARDS.set(out, forward)
+  return out
+}
+
+/**
+ * Points a ward `createWard` handed out at `current`'s ward, the one it made when there's none: false
+ * for a ward it didn't hand out.
+ */
+export const redirect = (ward: object, current: () => Ward | undefined): boolean => {
+  const forward = FORWARDS.get(ward)
+  if (Predicate.isUndefined(forward)) return false
+  const made = forward.to()
+  forward.to = () => current() ?? made
+  return true
+}
+
+/** `createWard(...parts)` as an app calls it: `raw`'s wards, handed out so a `createSwap` can be given one. */
 export const hookWardOf =
+  (raw: HookWardOf): HookWardOf =>
+  (...parts) =>
+    handedOut(raw(...parts))
+
+/** `createWard(...parts)`, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
+export const rawWardOf =
   (begin: () => Begun): HookWardOf =>
   (...parts) => {
     const begun = begin()

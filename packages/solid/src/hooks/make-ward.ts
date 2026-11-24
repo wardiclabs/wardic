@@ -29,7 +29,7 @@ import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
-import { auto, fixed, type HookWardOf, hookWardOf } from "./ward.ts"
+import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
 import { type HookSwapOf, hookSwapOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
@@ -105,12 +105,13 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
       useInstanceBrought(instance)
       return hook()
     }
-  const createWard = hookWardOf(fixed({ ...SLIM, instance }))
+  // A list's rows and a swap's values are made by `raw`: only a ward an app is handed forwards.
+  const raw = rawWardOf(fixed({ ...SLIM, instance }))
   // The layout hooks are there at runtime whatever its Features: its type shows them only with `layout`.
   const hooks = {
-    createWard,
-    createWards: hookWardsOf(createWard),
-    createSwap: hookSwapOf(createWard),
+    createWard: hookWardOf(raw),
+    createWards: hookWardsOf(raw),
+    createSwap: hookSwapOf(raw),
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -131,11 +132,11 @@ const madeAuto = (): MadeWard<All.EveryFeature> => {
       useInstanceBrought(LAYOUT)
       return hook()
     }
-  const createWard = hookWardOf(auto)
+  const raw = rawWardOf(auto)
   const hooks = {
-    createWard,
-    createWards: hookWardsOf(createWard),
-    createSwap: hookSwapOf(createWard),
+    createWard: hookWardOf(raw),
+    createWards: hookWardsOf(raw),
+    createSwap: hookSwapOf(raw),
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),

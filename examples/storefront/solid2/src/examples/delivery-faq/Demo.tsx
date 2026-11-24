@@ -35,8 +35,8 @@ const chevron = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
 
 /**
  * One question's motion, with no markup, for whether it's `open`. Spread `item` on the card,
- * `question` on its button and `chevron` on its mark; `answer()` is the answer's ward while there is
- * one, for a keyed `<Show>`.
+ * `question` on its button, `chevron` on its mark and `answer` on its answer, rendered while
+ * `answering()` says there is one, in a `<Show>`.
  *
  * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
  *   as they are while it scales, and the cards below slide down to make room.
@@ -55,7 +55,8 @@ export function createFaqItem(open: Accessor<boolean>) {
     item: createWard({ layout: true }),
     question: createWard({ layout: "position" }),
     chevron: createWard({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
-    answer: createSwap(body, { value: open, initial: false }),
+    answer: body,
+    answering: createSwap(body, { value: open, initial: false }),
   }
 }
 
@@ -97,12 +98,10 @@ export default function DeliveryFaq() {
                     ⌄
                   </span>
                 </button>
-                <Show when={faq.answer()} keyed>
-                  {(row) => (
-                    <div class="faq-answer" {...row}>
-                      <p>{item.answer}</p>
-                    </div>
-                  )}
+                <Show when={faq.answering()}>
+                  <div class="faq-answer" {...faq.answer}>
+                    <p>{item.answer}</p>
+                  </div>
                 </Show>
               </li>
             )

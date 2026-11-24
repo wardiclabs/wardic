@@ -8,9 +8,9 @@
 // - HF5: a colour only the `colors` Feature reads is rendered as a colour: a server render has that
 //   Feature too, though no ward or page names it.
 import { type JSX, renderToString } from "@solidjs/web"
-import { For } from "solid-js"
+import { For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createWard, createWards } from "../src/hooks/index.ts"
+import { createSwap, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -44,6 +44,51 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(slot, "its entrance plays from the server's CSS").not.toBe("")
     expect(timing(headCss(html), slot).normal, "whose rule is in the head's <style>").not.toBe("")
     expect(tag(html, "row-1")?.style.opacity, "a row's ward renders too").toBe("0")
+  })
+
+  it("HF6: a swap is given a ward, the ward is what's spread, and it renders as the ward of the value showing", () => {
+    const Tabs = () => {
+      const panel = createWard({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
+      const shown = createSwap(panel, () => "one")
+      const quiet = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+      const still = createSwap(quiet, { value: () => "one", initial: false })
+      const none = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+      const absent = createSwap(none, () => undefined as string | undefined)
+      return (
+        <>
+          <Show when={shown()} keyed>
+            {(tab) => (
+              <div data-k="panel" {...panel}>
+                {tab}
+              </div>
+            )}
+          </Show>
+          <Show when={still()} keyed>
+            {(tab) => (
+              <div data-k="still" {...quiet}>
+                {tab}
+              </div>
+            )}
+          </Show>
+          <Show when={absent()} keyed>
+            {(tab) => (
+              <div data-k="absent" {...none}>
+                {tab}
+              </div>
+            )}
+          </Show>
+        </>
+      )
+    }
+    const html = page(() => <Tabs />)
+    const panel = tag(html, "panel")
+    expect(panel?.style.opacity, "the value there at first enters: its ward's Starting style").toBe("0")
+    expect(propertyOf(panel?.style.animation), "from the server's CSS").not.toBe("")
+    const still = tag(html, "still")
+    expect(still, "with `initial: false` it's rendered").toBeDefined()
+    expect(still?.style.opacity ?? "1", "at its `animate`").toBe("1")
+    expect(propertyOf(still?.style.animation), "with no entrance").toBe("")
+    expect(tag(html, "absent"), "and no value renders nothing").toBeUndefined()
   })
 
   it("HF5: a wide-gamut colour is read on a server, with the colors Feature named nowhere", () => {

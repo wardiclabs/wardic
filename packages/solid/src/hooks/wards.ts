@@ -19,13 +19,14 @@
  * ```tsx
  * const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
  * const shown = createSwap(panel, tab)
- * <Show when={shown()} keyed>{(row) => <div {...row}><Panel tab={row.item} /></div>}</Show>
+ * <Show when={shown()} keyed>{(tab) => <div {...panel}><Panel tab={tab} /></div>}</Show>
  * ```
  *
- * The ward given isn't the one on the page: each value shown gets a ward of its own, made of the parts
- * that one was made of, since each needs its own element and its own entrance. It's what `shown()`
- * gives that's spread. Throwaway code: a real one would have the ward given leave and come back itself,
- * which needs a ward that can be told to leave from outside it.
+ * The ward given is what's spread, and `shown()` is the value on the page. Underneath, each value
+ * shown has a ward of its own, made of the parts the given one was made of, since each needs its own
+ * element and its own entrance; the given ward forwards to the one whose value is showing (`ward.ts`'s
+ * `redirect`). Throwaway code: a sensor or a listener made on the given ward reads the ward it
+ * forwarded to as it was made, and doesn't follow the next value's.
  *
  * - **The list or the value** is an accessor; or `{ each, key, initial }` (`{ value, key, initial }`
  *   for `createSwap`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
@@ -47,7 +48,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
-import { type HookWard, type HookWardOf, partsOf, popAnchorsFor } from "./ward.ts"
+import { type HookWard, type HookWardOf, partsOf, popAnchorsFor, redirect } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -86,8 +87,8 @@ export type RowPart<T> = Part | ((row: Row<T>) => Part)
 /** `createWards(list, ...parts)`. */
 export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
 
-/** `createSwap(ward, value)`. */
-export type HookSwapOf = <T>(ward: HookWard, source: Accessor<T> | SwapSource<T>) => Accessor<RowWard<NonNullable<T>> | undefined>
+/** `createSwap(ward, value)`: the value on the page, the one leaving until it has gone. */
+export type HookSwapOf = <T>(ward: HookWard, source: Accessor<T> | SwapSource<T>) => Accessor<NonNullable<T> | undefined>
 
 const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
 
@@ -232,15 +233,16 @@ export const hookWardsOf =
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
 
-const NOT_MADE = "createSwap(ward, value): its ward is one `createWard` made. It makes a ward like it for each value shown, from the parts that one was made of."
+const NOT_MADE = "createSwap(ward, value): its ward is one `createWard` made, and not a row's or another swap's."
 
 /**
- * `createSwap` over a `createWard`: a list of the one value, each new one waiting for the last to go,
- * and each one's ward made of the parts `given` was made of.
+ * `createSwap` over the wards `ward` makes: a list of the one value, each new one waiting for the last
+ * to go. Each value's ward is made of the parts `given` was made of, and `given` forwards to it while
+ * its value is on the page.
  */
 export const hookSwapOf =
   (ward: HookWardOf): HookSwapOf =>
-  <T>(given: HookWard, source: Accessor<T> | SwapSource<T>) => {
+  <T>(given: HookWard, source: Accessor<T> | SwapSource<T>): Accessor<NonNullable<T> | undefined> => {
     const parts = partsOf(given)
     if (Predicate.isUndefined(parts)) throw new Error(NOT_MADE)
     const options: Partial<SwapSource<T>> = Predicate.isFunction(source) ? {} : source
@@ -251,6 +253,9 @@ export const hookSwapOf =
       return []
     }
     const rows = rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, parts)
-    // One at a time: the one leaving, then the one that came.
-    return () => rows()[0]
+    // The ward given is what's spread: it forwards to the ward of the value on the page, read as each
+    // element is made, and untracked, so a spread already on the page never moves to the next one's.
+    if (!redirect(given, () => untrack(rows)[0])) throw new Error(NOT_MADE)
+    // One at a time: the value leaving, then the one that came.
+    return () => rows()[0]?.item
   }

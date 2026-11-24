@@ -22,8 +22,8 @@ const fadeUp = {
 
 /**
  * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
- * ms of being seen, then the next. `message()` is the ward of the message showing, one at a time
- * (`createSwap`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
+ * ms of being seen, then the next. Spread `message` on the message, and render it for `showing()`, the
+ * one on the page (`createSwap`, so one leaves before the next enters); `bar` is its time as a bar. Give `hovered` to
  * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
  * button's, and `step()` the next button's.
  */
@@ -58,7 +58,7 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
   const message = createWard(fadeUp)
   const showing = createSwap(message, current)
   const bar = createWard({ style: { scaleX: progress } })
-  return { message: showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
+  return { message, showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
 }
 
 export default function Announcements() {
@@ -67,10 +67,10 @@ export default function Announcements() {
   return (
     <div class="announcements" ref={news.hovered}>
       <div class="announcement">
-        <Show when={news.message()} keyed>
-          {(row) => (
-            <p class="announcement-message" {...row}>
-              {row.item}
+        <Show when={news.showing()} keyed>
+          {(text) => (
+            <p class="announcement-message" {...news.message}>
+              {text}
             </p>
           )}
         </Show>

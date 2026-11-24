@@ -17,16 +17,17 @@ const fadeUp = {
 } as const
 
 /**
- * A set of tabs' motion, with no markup, for whichever tab `selected` gives. `panel()` is the ward of
- * the panel showing, one at a time (`createSwap`): the last panel leaves before the next enters, and the one
- * there as the page opens doesn't fade in. `indicator()` is the mark under a tab, made once in each
- * tab: one `layoutId` for them all, which carries it from tab to tab.
+ * A set of tabs' motion, with no markup, for whichever tab `selected` gives. Spread `panel` on the
+ * panel, and render it for `shown()`, the tab on the page, one at a time (`createSwap`): the last panel
+ * leaves before the next enters, and the one there as the page opens doesn't fade in. `indicator()` is
+ * the mark under a tab, made once in each tab: one `layoutId` for them all, which carries it from tab
+ * to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
   const panel = createWard(fadeUp)
   const shown = createSwap(panel, { value: selected, initial: false })
   const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
-  return { panel: shown, indicator }
+  return { panel, shown, indicator }
 }
 
 export default function ProductTabs() {
@@ -60,10 +61,10 @@ export default function ProductTabs() {
             </For>
           </div>
           <div class="tab-panel" id="piece-panel" role="tabpanel" aria-label={tab()}>
-            <Show when={tabs.panel()} keyed>
-              {(row) => (
-                <div {...row}>
-                  <PanelFor tab={row.item} piece={piece()} />
+            <Show when={tabs.shown()} keyed>
+              {(shown) => (
+                <div {...tabs.panel}>
+                  <PanelFor tab={shown} piece={piece()} />
                 </div>
               )}
             </Show>
