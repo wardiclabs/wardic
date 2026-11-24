@@ -7,7 +7,8 @@
     "jsxImportSource": "@solidjs/web",
     "noEmit": true,
     "composite": false,
-    "rootDir": "."
+    "rootDir": ".",
+    "paths": { "@wardic/solid/hooks/index": ["./src/hooks/index.ts"] }
   },
   "include": ["src", "test", "bench/page-v2.tsx", "bench/motion/wardic-v2-page.tsx", "vite.solid2.ts", "vite.source-names.ts", "babel-modules.d.ts"],
   "exclude": ["src/v1", "test/v1"]

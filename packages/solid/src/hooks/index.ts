@@ -5,7 +5,7 @@
  *
  * @module
  */
-export { createWardic, type HookInstance } from "./create-wardic.ts"
+export { createHooksOnly, createWardic, createWardOnly, type HookInstance } from "./create-wardic.ts"
 export { type Followers, type FunctionPart, part, type Part, type PartConfig, type PartVariant, type PartWard } from "./part.ts"
 export { setupWardic, type SetupOptions } from "./setup.ts"
 export type { HookWard, HookWardOf } from "./ward.ts"

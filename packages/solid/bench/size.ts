@@ -217,18 +217,20 @@ const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: s
  * the hooks' `createWardic(features)`. What an app that never renders a Wardic component pays, piece by
  * piece: `kind` is one of {@link HOOKS}.
  */
-const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS): string => {
+const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, maker: "createWardic" | "createHooksOnly" | "createWardOnly" = "createWardic"): string => {
   const app = HOOKS[kind]!
   const solid = app.solid === undefined ? "" : `import { ${app.solid} } from "solid-js"\n`
+  // `createWardOnly` gives no `wards`, and its app names no `part`: the least a hooks app can carry.
+  const made = maker === "createWardOnly" ? "{ ward }" : "{ ward, wards }"
+  const named = maker === "createWardOnly" ? "" : "void part\nvoid wards\n"
+  const imported = maker === "createWardOnly" ? `${maker}, setupWardic` : `${maker}, part, setupWardic`
   return `${solid}import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
 import { ${features.join(", ")} } from "${entry}"
-import { createWardic, part, setupWardic } from "${entry}/hooks/index"
+import { ${imported} } from "${entry}/hooks/index"
 setupWardic({ env: DomLive })
-const { ward, wards } = createWardic([${features.join(", ")}])
-void part
-void wards
-const Card = () => {
+const ${made} = ${maker}([${features.join(", ")}])
+${named}const Card = () => {
   ${app.body}
   return ${app.markup}
 }
@@ -435,6 +437,9 @@ const APPS: ReadonlyArray<App> = [
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
   { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
   { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
+  // The same fade from an instance with no `w`: `ward` alone, then `ward` and `wards`.
+  { name: "h2-ward-alone", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "createWardOnly") },
+  { name: "h2-hooks-alone", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "createHooksOnly") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
   { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid") },

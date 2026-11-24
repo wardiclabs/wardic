@@ -67,14 +67,13 @@ export type Part = PartConfig | FunctionPart
  * A part that listens to the ward it's part of: `make` is called once, as the ward is made, with a ward
  * whose events and reads are the finished ward's.
  *
- * @example
- * const dragToClose = (close: () => void) =>
- *   part((sheet) => {
- *     createEffect(sheet.when("dragEnd"), (release) => {
- *       if (release.offset.y > 120) close()
- *     })
- *     return { drag: "y", dragSnapToOrigin: true }
- *   })
+ *     const dragToClose = (close: () => void) =>
+ *       part((sheet) => {
+ *         createEffect(sheet.when("dragEnd"), (release) => {
+ *           if (release.offset.y > 120) close()
+ *         })
+ *         return { drag: "y", dragSnapToOrigin: true }
+ *       })
  */
 export const part = (make: (ward: PartWard) => PartConfig): FunctionPart => ({ [PART]: make })
 

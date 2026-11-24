@@ -65,9 +65,8 @@ const renderOf = (options: SetupOptions): Render => {
 /**
  * Sets Wardic up for the page: its Environment and settings, with no provider to render.
  *
- * @example
- * // src/entry.tsx
- * setupWardic({ env: DomLive, strict: true })
+ *     // src/entry.tsx
+ *     setupWardic({ env: DomLive, strict: true })
  */
 export const setupWardic = (options: SetupOptions): void => {
   // A build-time flag in a plain `if`: a client build drops the server's half.

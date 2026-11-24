@@ -15,8 +15,9 @@
  */
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
-// The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`, so by its file.
-import { createWardic as createHooks, setupWardic } from "../src/hooks/index.ts"
+// The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
+// reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
+import { createWardic as createHooks, setupWardic } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import { createSignal, flush, For, isPending, Show } from "solid-js"
 
