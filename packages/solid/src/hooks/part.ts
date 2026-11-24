@@ -1,0 +1,270 @@
+/**
+ * Parts (probe: hooks-first): the pieces `ward(...parts)` is made of, and how they join into the one
+ * config a ward reads.
+ *
+ * - **A part** is a config object, or `part((ward) => config)` for one that listens to the ward it's
+ *   part of. A bare function isn't a part: the ward's own error for a whole config given as an
+ *   accessor still catches it (ADR-0045 *Amendment (#259)*).
+ * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
+ *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
+ *   name, then key by key; anything else is the later part's.
+ * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is its
+ *   followers' timing: read into `transition`'s `staggerChildren`, `delayChildren`,
+ *   `staggerDirection` and `when`.
+ * - **A follower's own names are resolved here** (`follow` given): `whileTap: "pressed"` becomes its
+ *   `variants.pressed`, so it stays a Variant child, following its leader for every prop it doesn't
+ *   set itself and keeping its stagger slot. Its own name no longer passes to followers of its own.
+ *
+ * Throwaway code: quick where it isn't on a frame's path. Nothing here runs per frame.
+ *
+ * @module
+ */
+import type * as Config from "@wardic/core/unstable/Config"
+import * as Predicate from "effect/Predicate"
+import type { Accessor } from "solid-js"
+import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
+
+/** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
+export interface Followers {
+  /** Seconds between one follower's start and the next's (`staggerChildren`). */
+  readonly stagger?: number | undefined
+  /** Seconds before the first follower starts, or a `stagger()` function for each one's whole delay (`delayChildren`). */
+  readonly delay?: Config.WardicVariantTransition["delayChildren"] | undefined
+  /** Which follower starts first: `"last"` runs them back to front (`staggerDirection: -1`). */
+  readonly from?: "first" | "last" | undefined
+  /** Who goes first (`when`): the leader, its followers, or all together (the default). */
+  readonly order?: "together" | "leader-first" | "followers-first" | undefined
+}
+
+/** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
+export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
+
+/** A part's config: a ward's, with what the hooks add. */
+export type PartConfig = Omit<WardConfig, "variants"> & {
+  readonly variants?: Readonly<Record<string, PartVariant>> | undefined
+  /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
+  readonly follow?: AnyWard | undefined
+  /** Whether it's shown: it enters from `initial` when true; when false it leaves by `exit`, then hides. */
+  readonly show?: Accessor<boolean> | undefined
+  /** Its followers' timing, for every variant that sets none of its own. */
+  readonly followers?: Followers | undefined
+}
+
+/** The ward a function part is handed: what it listens to and reads. */
+export type PartWard = Ward
+
+const PART: unique symbol = Symbol("wardic.part")
+
+/** A part made of a function of its ward. */
+export interface FunctionPart {
+  readonly [PART]: (ward: PartWard) => PartConfig
+}
+
+/** A part of a ward: a config, or `part(fn)`. */
+export type Part = PartConfig | FunctionPart
+
+/**
+ * A part that listens to the ward it's part of: `make` is called once, as the ward is made, with a ward
+ * whose events and reads are the finished ward's.
+ *
+ * @example
+ * const dragToClose = (close: () => void) =>
+ *   part((sheet) => {
+ *     createEffect(sheet.when("dragEnd"), (release) => {
+ *       if (release.offset.y > 120) close()
+ *     })
+ *     return { drag: "y", dragSnapToOrigin: true }
+ *   })
+ */
+export const part = (make: (ward: PartWard) => PartConfig): FunctionPart => ({ [PART]: make })
+
+/** Whether `value` is a `part(fn)`. */
+export const isFunctionPart = (value: unknown): value is FunctionPart => Predicate.hasProperty(value, PART)
+
+/** `value`'s function: what `part(fn)` holds. */
+export const functionOf = (value: FunctionPart): ((ward: PartWard) => PartConfig) => value[PART]
+
+type Loose = Readonly<Record<string, unknown>>
+
+/** The keys whose values are targets: two objects merge their keys. */
+const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"])
+/** The keys whose objects merge their keys. */
+const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
+/** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show"])
+/** The keys the hooks read themselves, which the ward's config never carries. */
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers"])
+
+const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
+
+/** A part's value for `key`: an accessor called, as the ward itself reads one. */
+const read = (config: Loose, key: string): unknown => {
+  const value = config[key]
+  if (AS_GIVEN.has(key)) return value
+  if (Predicate.isFunction(value)) return (value as () => unknown)()
+  return value
+}
+
+const mergeObjects = (earlier: unknown, later: unknown): unknown => {
+  if (Predicate.isUndefined(later)) return earlier
+  if (isPlain(earlier) && isPlain(later)) return { ...earlier, ...later }
+  return later
+}
+
+const mergeVariants = (earlier: unknown, later: unknown): unknown => {
+  if (Predicate.isUndefined(later)) return earlier
+  if (!isPlain(earlier) || !isPlain(later)) return later
+  const merged: Record<string, unknown> = { ...earlier }
+  for (const name of Object.keys(later)) merged[name] = mergeObjects(earlier[name], later[name])
+  return merged
+}
+
+/** `followers`' timing as the transition keys core reads. */
+const timingOf = (followers: Followers): Loose => {
+  const timing: Record<string, unknown> = {}
+  if (Predicate.isNotUndefined(followers.stagger)) timing.staggerChildren = followers.stagger
+  if (Predicate.isNotUndefined(followers.delay)) timing.delayChildren = followers.delay
+  if (followers.from === "last") timing.staggerDirection = -1
+  if (followers.order === "leader-first") timing.when = "beforeChildren"
+  if (followers.order === "followers-first") timing.when = "afterChildren"
+  return timing
+}
+
+/** `transition` with `followers`' timing under its own keys. */
+const withTiming = (transition: unknown, followers: unknown): unknown => {
+  if (!isPlain(followers)) return transition
+  if (isPlain(transition)) return { ...timingOf(followers as Followers), ...transition }
+  return timingOf(followers as Followers)
+}
+
+/** A variant without its `followers`, its timing in its `transition`. */
+const variantWithTiming = (variant: unknown): unknown => {
+  if (!isPlain(variant)) return variant
+  if (!("followers" in variant)) return variant
+  const { followers, transition, ...target } = variant
+  return { ...target, transition: withTiming(transition, followers) }
+}
+
+/** Whether any variant in `variants` carries `followers`. */
+const anyTiming = (variants: unknown): boolean => {
+  if (!isPlain(variants)) return false
+  for (const name of Object.keys(variants)) {
+    const variant = variants[name]
+    if (isPlain(variant) && "followers" in variant) return true
+  }
+  return false
+}
+
+const variantsWithTiming = (variants: unknown): unknown => {
+  if (!anyTiming(variants)) return variants
+  const out: Record<string, unknown> = {}
+  for (const name of Object.keys(variants as Loose)) out[name] = variantWithTiming((variants as Loose)[name])
+  return out
+}
+
+const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Predicate.isString(value) || Array.isArray(value)
+
+/** A follower's own names as targets: each name's variant, a function's called with `custom`, merged in order. */
+const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
+  if (!isPlain(variants)) return undefined
+  const names = Predicate.isString(labels) ? [labels] : labels
+  let target: unknown
+  for (const name of names) {
+    let variant = variants[name]
+    if (Predicate.isFunction(variant)) variant = (variant as (custom: unknown) => unknown)(custom)
+    target = mergeObjects(target, variant)
+  }
+  return target
+}
+
+/** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
+export const isPlainConfig = (config: PartConfig): boolean => {
+  const loose = config as Loose
+  for (const key of OWN_KEYS) if (key in loose) return false
+  // A getter's variants are read where the ward reads them; a plain object is checked here.
+  const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
+  if (Predicate.isUndefined(descriptor)) return true
+  if (Predicate.isNotUndefined(descriptor.get)) return false
+  return !anyTiming(descriptor.value)
+}
+
+/** What {@link joined} gives: the ward's config, and what the hooks read of the parts themselves. */
+export interface Joined {
+  /** The ward's config: each key a getter over the parts', read where the ward reads it. */
+  readonly config: WardConfig
+  /** Its `follow`, read once. */
+  readonly follow: AnyWard | undefined
+  /** Its `show`, read once. */
+  readonly show: Accessor<boolean> | undefined
+  /** A key's joined value, as the ward would read it now. */
+  readonly value: (key: string) => unknown
+}
+
+/** What a `show` ward's `animate` and `style` are read through. */
+export interface Shown {
+  /** `animate`, given what the parts say it is while shown. */
+  readonly animate: (shown: unknown) => unknown
+  /** `style`, given the parts'. */
+  readonly style: (style: unknown) => unknown
+}
+
+/**
+ * `configs` as one ward's config. Each key is a getter that reads the parts' as the ward reads it, so
+ * a part's accessor or getter is tracked there, and nothing is read before the ward asks.
+ */
+export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined) => Shown | undefined): Joined => {
+  const loose = configs as ReadonlyArray<Loose>
+  const keys = new Set<string>()
+  for (const config of loose) for (const key of Object.keys(config)) keys.add(key)
+
+  /** `key` across the parts, a later one winning, objects merged where the key takes them. */
+  const across = (key: string): unknown => {
+    let value: unknown
+    for (const config of loose) {
+      if (!(key in config)) continue
+      const next = read(config, key)
+      if (key === "variants") value = mergeVariants(value, next)
+      else if (OBJECT_KEYS.has(key)) value = mergeObjects(value, next)
+      else if (Predicate.isNotUndefined(next)) value = next
+    }
+    return value
+  }
+
+  const follow = across("follow") as AnyWard | undefined
+  const show = across("show") as Accessor<boolean> | undefined
+  const following = Predicate.isNotUndefined(follow)
+
+  const variants = (): unknown => variantsWithTiming(across("variants"))
+  /** A target key's value: a follower's own names resolved against its variants. */
+  const target = (key: string): unknown => {
+    const value = across(key)
+    if (following && isLabels(value)) return targetOf(value, variants(), across("custom"))
+    return value
+  }
+
+  const value = (key: string): unknown => {
+    if (key === "variants") return variants()
+    if (key === "transition") return withTiming(across("transition"), across("followers"))
+    if (TARGET_KEYS.has(key)) return target(key)
+    return across(key)
+  }
+
+  const self: Joined = { config: {} as WardConfig, follow, show, value }
+  const wiring = shown(self)
+  if (keys.has("followers")) keys.add("transition")
+  if (Predicate.isNotUndefined(wiring)) {
+    keys.add("animate")
+    keys.add("style")
+  }
+  const config: Record<string, unknown> = {}
+  for (const key of keys) {
+    if (OWN_KEYS.has(key)) continue
+    let get = (): unknown => value(key)
+    if (Predicate.isNotUndefined(wiring)) {
+      if (key === "animate") get = () => wiring.animate(value("animate"))
+      if (key === "style") get = () => wiring.style(value("style"))
+    }
+    Object.defineProperty(config, key, { get, enumerable: true })
+  }
+  return { ...self, config: config as WardConfig }
+}

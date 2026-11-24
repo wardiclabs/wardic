@@ -1,0 +1,99 @@
+/**
+ * `setupWardic(options)` (probe: hooks-first): Wardic for a page with no `<WardicProvider>`. Called
+ * once, at the app's entry, with what the provider took: its `env`, and `strict`, `reducedMotion`,
+ * `appear`, `scaleCorrectors` or `features`. Every hook, `w.*` element and `<AnimatePresence>` with no
+ * provider above it then runs on the page's one runtime, built the first time one of them asks and
+ * kept for the page's life. A provider above still wins, so a test or a second Environment keeps its own.
+ *
+ * On a server:
+ *
+ * - **Each render gets its own context**, keyed on the render's own hydration writer
+ *   (`@solidjs/web`'s `getHydrationWriter`, one a render), so two requests never share their Appear
+ *   animations' rules. A render with none (no hydration) plays no Appear animation.
+ * - **The head's `<style>` is registered where each ward is made.** A provider registers it once,
+ *   at the shell, where it renders; a page with none has no such place, and the render's first ward
+ *   may be under a `<Loading>` still waiting, whose head tags wait with it. So each owner that asks
+ *   registers the same style, in `useHead`'s function form, and the first one the server writes gets
+ *   it: the shell's own, when it has one, since the shell is written first.
+ *
+ * @module
+ */
+import { getHydrationWriter, type HeadTag, isServer, useHead } from "@solidjs/web"
+import { constVoid } from "effect/Function"
+import * as Predicate from "effect/Predicate"
+import { getOwner } from "solid-js"
+import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
+import type { WardicContextValue } from "../runtime.ts"
+
+/** What `setupWardic` takes: `<WardicProvider>`'s props, without its children. */
+export type SetupOptions = Parameters<typeof pageContextOf>[0]
+
+/** One server render's context, and what registers its Appear `<style>` where it's asked from. */
+interface Render {
+  readonly value: WardicContextValue
+  readonly register: () => void
+}
+
+const NO_TAGS: Array<HeadTag> = []
+
+/** A server render's context: its Appear `<style>` registered by each owner that reads it, written once. */
+const renderOf = (options: SetupOptions): Render => {
+  const value = pageContextOf(options)
+  const appear = value.appear
+  if (Predicate.isUndefined(appear)) return { value, register: constVoid }
+  const style = appearStyle(() => appear.css(), options.nonce)
+  // Written by the first registration the server commits; the rest give nothing.
+  let written = false
+  const once = (): Array<HeadTag> => {
+    if (written) return NO_TAGS
+    written = true
+    return style()
+  }
+  let last: unknown
+  return {
+    value,
+    register: () => {
+      if (written) return
+      const owner = getOwner()
+      if (owner === last) return
+      last = owner
+      useHead(once)
+    },
+  }
+}
+
+/**
+ * Sets Wardic up for the page: its Environment and settings, with no provider to render.
+ *
+ * @example
+ * // src/entry.tsx
+ * setupWardic({ env: DomLive, strict: true })
+ */
+export const setupWardic = (options: SetupOptions): void => {
+  // A build-time flag in a plain `if`: a client build drops the server's half.
+  if (isServer) {
+    // Module state (#460, Q7): each render's context, held weakly by the render's writer.
+    const renders = new WeakMap<object, Render>()
+    let plain: WardicContextValue | undefined
+    setPageContext(() => {
+      const writer = getHydrationWriter()
+      if (Predicate.isUndefined(writer)) {
+        if (Predicate.isUndefined(plain)) plain = pageContextOf({ ...options, appear: false })
+        return plain
+      }
+      let render = renders.get(writer)
+      if (Predicate.isUndefined(render)) {
+        render = renderOf(options)
+        renders.set(writer, render)
+      }
+      render.register()
+      return render.value
+    })
+    return
+  }
+  let page: WardicContextValue | undefined
+  setPageContext(() => {
+    if (Predicate.isUndefined(page)) page = pageContextOf(options)
+    return page
+  })
+}

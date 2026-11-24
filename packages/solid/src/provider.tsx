@@ -25,7 +25,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { constFalse, constUndefined, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
-import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DefaultTransition from "@wardic/core/DefaultTransition"
@@ -77,8 +76,24 @@ const applyAndFlush = (apply: () => void): void => {
  */
 const WardicContext = createContext<WardicContextValue | null>(null)
 
-/** The nearest provider's value, `undefined` outside one. */
-const contextValue = (): WardicContextValue | undefined => Option.getOrUndefined(Option.fromNullishOr(useContext(WardicContext)))
+/**
+ * The page's own context (probe: hooks-first): what `setupWardic` gives, read where no provider is
+ * above. `undefined` until an app calls it, so an app that doesn't keeps today's errors.
+ */
+// Module state (#460, Q7): the page's setup, one a page; a server's read gives each render its own.
+let pageContext: () => WardicContextValue | undefined = constUndefined
+
+/** Sets what a hook reads with no provider above it (probe: hooks-first, `hooks/setup.ts`). Internal. */
+export const setPageContext = (read: () => WardicContextValue | undefined): void => {
+  pageContext = read
+}
+
+/** The nearest provider's value, else the page's own (probe: hooks-first); `undefined` with neither. */
+const contextValue = (): WardicContextValue | undefined => {
+  const given = useContext(WardicContext)
+  if (Predicate.isNotNull(given)) return given
+  return pageContext()
+}
 
 /**
  * What a client provider fails with when its `env` waits as it builds (#746, ADR-0067 *Amendment
@@ -312,6 +327,26 @@ export function useBrought(features: ReadonlyArray<Feature.Feature>): () => Cont
 /** Each client provider's disposal (#257): a promise that rejects with an `AbortError` then. */
 // Module state (#460, Q7): each provider's disposal, held weakly by its context value.
 const disposals = new WeakMap<WardicContextValue, Promise<never>>()
+
+/**
+ * A page's context for `setupWardic` (probe: hooks-first): what a provider builds from the same
+ * props, with its root section, and a disposal that never comes, since it lives as long as the page.
+ * A server render's has its Appear animations with no `<style>` registered for them: a provider
+ * registers its own where it renders, at the shell, and a page with none has no such place, so
+ * `setupWardic` registers it itself (`hooks/setup.ts`). Internal.
+ */
+export const pageContextOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
+  const value = pageValueOf(props)
+  disposals.set(value, new Promise<never>(constUndefined))
+  sections.set(value, sectionOf(value, Feature.ROOT, props))
+  return value
+}
+
+/** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
+const pageValueOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
+  if (isServer) return serverContext(props.env, WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
+  return contextOf(props)
+}
 
 /**
  * A server render's Appear animations (#48, ADR-0044), with the head's `<style>` registered for

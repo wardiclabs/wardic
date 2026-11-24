@@ -1,0 +1,146 @@
+/**
+ * `wards(source, ...parts)` (probe: hooks-first): a ward for each item of a list, made by the hook and
+ * not by the `<For>` that renders them, so a ward outlives its item's place in the list. An item that
+ * leaves the list stays in what `wards` returns, at its index, until its ward's exit has landed; one
+ * that comes back first carries on from where it is. No `<AnimatePresence>`.
+ *
+ * ```tsx
+ * const rows = wards(() => props.posts, { initial: { opacity: 0 }, animate: { opacity: 1 } })
+ * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
+ * ```
+ *
+ * - **`source`** is the list's accessor, or `{ each, key }`: items match by identity, as `<For>`'s,
+ *   or by `key` for items made again (a refetch).
+ * - **Each ward** is `ward({ show }, ...parts)`, its `show` whether its item is in the list, with
+ *   `item` (reactive: the latest item under its key) and `index()` (its place among what's rendered).
+ * - **A function among the parts** is called for each row, with its `item` and `index`, and gives that
+ *   row's part.
+ *
+ * @module
+ */
+import { identity } from "effect/Function"
+import * as Predicate from "effect/Predicate"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
+import type { Part } from "./part.ts"
+import type { HookWard, HookWardOf } from "./ward.ts"
+
+/** A list for `wards`, with how its items match. */
+export interface WardsSource<T> {
+  /** The list. */
+  readonly each: Accessor<ReadonlyArray<T>>
+  /** What an item is matched by, when the list's items are made again; left out, the item itself. */
+  readonly key?: ((item: T) => unknown) | undefined
+}
+
+/** What a row's function is handed: its item, and its place. */
+export interface Row<T> {
+  /** The row's item: the latest under its key, and its last once it has left the list. */
+  readonly item: T
+  /** Its place among the rows rendered, leaving ones counted. */
+  readonly index: Accessor<number>
+}
+
+/** One row's ward. */
+export type RowWard<T> = HookWard & Row<T>
+
+/** A part for every row, or a function of each row that gives its part. */
+export type RowPart<T> = Part | ((row: Row<T>) => Part)
+
+/** `wards(source, ...parts)`. */
+export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
+
+const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
+
+interface Kept<T> {
+  readonly key: unknown
+  readonly ward: RowWard<T>
+  readonly dispose: () => void
+}
+
+/** `wards` over `ward`: each row's ward is that function's. */
+export const hookWardsOf =
+  (ward: HookWardOf): HookWardsOf =>
+  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => {
+    const each = Predicate.isFunction(source) ? source : source.each
+    const keyOf: (item: T) => unknown = (Predicate.isFunction(source) ? undefined : source.key) ?? identity
+    const owner = getOwner()
+    /** The list's items by key, as it is now. */
+    const present = createMemo(() => {
+      const byKey = new Map<unknown, T>()
+      for (const item of each()) byKey.set(keyOf(item), item)
+      return byKey
+    })
+    const kept = new Map<unknown, Kept<T>>()
+    let order: ReadonlyArray<Kept<T>> = []
+    // Written as a row's exit lands, from an effect's apply: the list is read again without it.
+    const [dropped, drop] = createSignal(0, VERSION_SIGNAL)
+
+    /** A row for `key`: its ward under a root of its own, owned where `wards` was called. */
+    const rowFor = (key: unknown, first: T): Kept<T> =>
+      runWithOwner(owner, () =>
+        createRoot((dispose) => {
+          // Its item: the list's under its key, and the last one it had once it has left.
+          let last = first
+          const item = createMemo<T>(() => {
+            const now = present()
+            if (now.has(key)) last = now.get(key) as T
+            return last
+          })
+          const index = (): number => positions().get(key) ?? -1
+          const row: Row<T> = {
+            get item() {
+              return item()
+            },
+            index,
+          }
+          const made = ward({ show: () => present().has(key) }, ...parts.map((each) => (Predicate.isFunction(each) ? each(row) : each)))
+          Object.defineProperty(made, "item", { get: item })
+          Object.defineProperty(made, "index", { value: index })
+          const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose }
+          // Its exit landed: it leaves what's rendered, and its ward goes with it.
+          createEffect(
+            () => made.mounted(),
+            (mounted) => {
+              if (mounted) return
+              if (untrack(present).has(key)) return
+              kept.delete(key)
+              order = order.filter((other) => other !== entry)
+              dispose()
+              drop(1)
+            },
+          )
+          return entry
+        }),
+      ) as Kept<T>
+
+    const rows = createMemo<ReadonlyArray<Kept<T>>>(() => {
+      dropped()
+      const now = present()
+      const next: Array<Kept<T>> = []
+      for (const [key, item] of now) {
+        let entry = kept.get(key)
+        if (Predicate.isUndefined(entry)) {
+          entry = untrack(() => rowFor(key, item))
+          kept.set(key, entry)
+        }
+        next.push(entry)
+      }
+      // The rows still leaving go back where they were, among the rows that stay.
+      for (let at = 0; at < order.length; at++) {
+        const entry = order[at] as Kept<T>
+        if (now.has(entry.key)) continue
+        if (!kept.has(entry.key)) continue
+        next.splice(Math.min(at, next.length), 0, entry)
+      }
+      order = next
+      return next
+    })
+    const positions = createMemo(() => {
+      const places = new Map<unknown, number>()
+      const list = rows()
+      for (let at = 0; at < list.length; at++) places.set((list[at] as Kept<T>).key, at)
+      return places
+    })
+    const list = createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
+    return list
+  }
