@@ -189,10 +189,10 @@ const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: s
     body: `const card = createWard({ animate: { opacity: 1 }, whileHover: { scale: 1.1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
   },
-  // Two parts, one a `part(fn)`: the joined config and the ward it's handed.
+  // Two parts, one a `createPart(fn)`: the joined config and the ward it's handed.
   parts: {
     body: `const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-  const card = createWard(fade, part((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
+  const card = createWard(fade, createPart((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
     markup: `<div {...card}>hi</div>`,
   },
   // A leader and a follower, timed by `followers`.
@@ -225,17 +225,17 @@ const ON_DEMAND = "h2-hover"
  * `makeWard` given its Features at once (`made`); or from one given `elements` too, for its `w`.
  */
 const MADE = {
-  auto: { imported: "createWard, createWards, part", made: () => "", named: "void part\nvoid createWards\n" },
+  auto: { imported: "createPart, createWard, createWards", made: () => "", named: "void createPart\nvoid createWards\n" },
   // Its `env` said, as a `makeWard` had to before the DOM's was the default: the app builds on those commits too.
   made: {
-    imported: "makeWard, part",
+    imported: "createPart, makeWard",
     made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards } = makeWard({ env: DomLive, features: [${features}] })\n`,
-    named: "void part\nvoid createWards\n",
+    named: "void createPart\nvoid createWards\n",
   },
   elements: {
-    imported: "elements, makeWard, part",
+    imported: "createPart, elements, makeWard",
     made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards, w } = makeWard({ env: DomLive, features: [${features}], elements })\n`,
-    named: "void part\nvoid createWards\nvoid w\n",
+    named: "void createPart\nvoid createWards\nvoid w\n",
   },
 } as const
 

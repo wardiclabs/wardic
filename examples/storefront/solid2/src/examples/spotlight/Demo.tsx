@@ -3,7 +3,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createSpring, createTransform } from "@wardic/solid"
-import { createWard, part } from "@wardic/solid/hooks"
+import { createPart, createWard } from "@wardic/solid/hooks"
 import { createEffect, createSignal, For, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -22,7 +22,7 @@ const lighting = {
  * other part does.
  */
 const towardThePointer = (degrees: number) =>
-  part((ward) => {
+  createPart((ward) => {
     const reduced = useReducedMotion()
     // Where the pointer is over the element, from -1 to 1 across and down: 0, 0 at its centre.
     const [across, setAcross] = createSignal(0)

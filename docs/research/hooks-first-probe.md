@@ -29,7 +29,7 @@ What wave 2 added:
 
 ## The API as prototyped
 
-**The names are the owner's, from 2026-11-24.** The probe first had two calls, `setupWardic({ env })` at the app's entry and a hooks' `createWardic(features)`, whose hooks were `ward`, `wards` and `swap`. The owner asked for one call, `makeWard`, and for the hooks to be named as Solid's own primitives are: `createWard` and `createWards`. `swap` became `createSwap` with them, and then `createPresence`, the owner's name again: half its uses are one thing that comes and goes, which a swap doesn't describe, and it's the word Motion's and Solid Primitives' users have for it. The binding has a `createPresence` already, a handle that hears an `<AnimatePresence>`'s exits; the two can't share an entry, and the hook could take that handle's job over (`exiting()`, `next("exitComplete")`). This note uses the new names throughout, also where it tells of what was written before them. The other names (`follow`, `followers`, `show`, `pop`, `part`) still wait for a naming round.
+**The names are the owner's, from 2026-11-24.** The probe first had two calls, `setupWardic({ env })` at the app's entry and a hooks' `createWardic(features)`, whose hooks were `ward`, `wards` and `swap`. The owner asked for one call, `makeWard`, and for the hooks to be named as Solid's own primitives are: `createWard` and `createWards`. `swap` became `createSwap` with them, and then `createPresence`, the owner's name again: half its uses are one thing that comes and goes, which a swap doesn't describe, and it's the word Motion's and Solid Primitives' users have for it. The binding has a `createPresence` already, a handle that hears an `<AnimatePresence>`'s exits; the two can't share an entry, and the hook could take that handle's job over (`exiting()`, `next("exitComplete")`). This note uses the new names throughout, also where it tells of what was written before them. `part` became `createPart` the same day, the owner's name again (below). The other names (`follow`, `followers`, `show`, `pop`) still wait for a naming round.
 
 **Since then the hooks need nothing set up** (the owner's idea, the same day): they're imported by name, and each ward brings the Features its own config uses. `makeWard` is left for a page that says more.
 
@@ -49,7 +49,7 @@ export const { createWard, createWards, createPresence } = wardic
 | `makeWard({ features, … })` | The same hooks for a page that says more, called once in a module. It takes a provider's settings (`env`, `strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`) and, when given, the Features its wards bring at once, and returns the hooks below, with the layout hooks when `features` has `layout`. |
 | `elements` | A value to give it, `makeWard({ env, features, elements })`, which then returns `w` too: today's elements, bringing the same Features. Left out, the page ships none of their code. |
 | `wardic.with(features)` | The same hooks with more Features beside its own, on the same page: for a module only some pages import. |
-| `createWard(...parts)` | One element's motion. A part is a config object, or `part((ward) => config)`. A later part wins a key; targets, `transition`, `style` and each variant merge their keys. |
+| `createWard(...parts)` | One element's motion. A part is a config object, or `createPart((ward) => config)`. A later part wins a key; targets, `transition`, `style` and each variant merge their keys. |
 | `follow: leader` | The ward's variant parent. It takes its leader's names for every prop it doesn't set itself. |
 | `followers: { stagger, delay, from, order }` | A leader's timing of its followers, on the ward or inside one variant. |
 | `show: accessor` | Shown, it animates from `initial` to `animate`. Not shown, it animates to `exit` (its `initial`, with none), then sets `display: none`. |
@@ -81,7 +81,7 @@ const heading = createWard({ follow: season, variants: line })
 | `hooks/auto.ts` | Features with no list: what a config asks for, each Feature's load, and a ward's own services. |
 | `hooks/stage.ts` | The same hooks over a Stage's ward: another Environment's, tried on plain objects. |
 | `hooks/setup.ts` | The page's half of `makeWard`: the page's context, one a page in the browser and one a render on a server. |
-| `hooks/part.ts` | `part`, and the join of several parts into the one config a ward reads. |
+| `hooks/part.ts` | `createPart`, and the join of several parts into the one config a ward reads. |
 | `hooks/ward.ts` | `createWard(...parts)`, with `follow`, `show` and `pop`. |
 | `hooks/wards.ts` | `createWards` and `createPresence`. |
 | `provider.tsx` | **The one existing source file edited.** Its context read falls back to the page's own, and it exports the two functions `makeWard` builds a page's context with. |
@@ -253,7 +253,7 @@ The owner's question, 2026-11-24: the hooks imported by name have nowhere to say
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
 
-- **T1:** `read`'s keys and values typed across several parts, a `part(fn)`'s among them.
+- **T1:** `read`'s keys and values typed across several parts, a `createPart(fn)`'s among them.
 - **T2:** a follower's variant names checked against the names its leader hands down. A misspelt name is an error that says so. It can't yet tell a follower's own gesture name from a misspelt one.
 
 What they cost, on a file of 300 wards each calling `read` (typescript-7's `tsc`, three runs, check time):
@@ -365,12 +365,20 @@ Hidden or removed, as the plan asked to record:
 
 **Not converted, against the plan:** `product-detail` (above).
 
-**A function part, run at last** (2026-11-24, at the owner's question: can a part be handed its ward and add to it, as a plugin would?). Until then `part(fn)` was built and executed by nothing. Two runs:
+**A function part, run at last** (2026-11-24, at the owner's question: can a part be handed its ward and add to it, as a plugin would?). Until then `createPart(fn)` (then `part(fn)`) was built and executed by nothing. Two runs:
 
 - **`spotlight`:** its turn toward the pointer is now a function part, `towardThePointer(degrees)`. It listens to its ward's `hover` and `hoverEnd`, keeps its own springs, and returns a `style`; `createSpotlight` joins it to the part that turns the light on. A check of the built page reads the same before and after: the light on, at 85% and 20% under a pointer at the card's top right, the card turned, and all of it back at rest once the pointer has left. The dev smoke passes it with no diagnostic.
 - **In a list's rows,** tried on `browse` and taken out again: a `tilt` part beside `show`, `layout` and `pop`. A row turned under the pointer and went flat after it, and nine rows leaving together were still pinned 0 px from where they were.
 
 What a function part can do: be handed the ward it's part of, listen to it, read it, give it to a sensor, and add to its config. What it can't: add members to the ward, or hand a value back to the code that made the ward. A `createX` hook does that.
+
+**`part` is `createPart`** (2026-11-24, the owner's name). Three reasons it holds:
+
+- **Its function is a hook's body.** It runs once for each ward the part is given to, as that ward is made and under its owner, and it's where a part calls `createSignal`, `createEffect` and `createSpring`. `create` says so, as it does on every hook beside it.
+- **One prefix.** Everything a component imports is `create*`, so the whole API comes up under one word.
+- **`part` is a local's name.** The hooks' own code has `parts.map((part) => …)`, which shadowed the import; an app's would too.
+
+What the name costs: every other `create*` here gives something live, for one element, and `createPart(fn)` gives a description any number of wards can take. Solid's `createContext` is the same kind of `create`, called once in a module for something made use of later.
 
 `createWards` is now in four examples, and `createPresence` in four.
 
@@ -428,8 +436,8 @@ Animation state is the same shape, and stage 2's: `stock` reads `isPending(() =>
 - **`w` is asked for, with `elements`.** The owner wants `makeWard` to set the components up too. A flag (`elements: true`) would put the elements' code in every page; a value the app imports lets a bundler leave it out of a page that names none. The size table gives what it's worth. The alternative is a `makeWard` that always returns `w`, at that price to every hooks-only page.
 - **`wardic.with(features)`** is how a module asks for more Features on the same page. The storefront has five such modules (`sf:lib/wardic.ts` and four beside it), so only the pages that lay out, drag or pan ship that code. Calling `makeWard` again would also work and would set the page's settings a second time, the last call winning.
 - **The module that calls `makeWard` has to load before anything renders.** The storefront's `App.tsx` imports `sf:lib/wardic.ts` by name for that. Under a dev server, an edit to that module makes a second runtime for the wards made after it: the first is never disposed, as the page's is kept for the page's life.
-- **`follow` is read from the plain parts only.** A `part(fn)`'s ward is made before that part's config is known.
-- **A `part(fn)`'s ward is a Listening ward the finished ward drives,** the mechanism a `wardRef` uses (#349), so its `when`, `next` and `read` are the finished ward's.
+- **`follow` is read from the plain parts only.** A `createPart(fn)`'s ward is made before that part's config is known.
+- **A `createPart(fn)`'s ward is a Listening ward the finished ward drives,** the mechanism a `wardRef` uses (#349), so its `when`, `next` and `read` are the finished ward's.
 - **A leader that only names its variants** gets an empty set of them (above).
 - **A hidden ward rests at its `initial`,** set at once, when its `exit` went somewhere else, so it enters from `initial` each time.
 - **`createWards` rows** are made under a root of their own, owned where `createWards` was called. A function among its parts is called for each row.
@@ -472,7 +480,7 @@ Each was made for a reason. This table is for whoever proposes the idea: nothing
 | A ward on a new element while its old one still exits | ADR-0046 (#349): one element at a time. | Not reached in wave 1. |
 | `createWards` | ADR-0048 rejected a presence keyed by a `<For>`'s items, and a presence-owned render function. | Built; four examples use it. |
 | `show` and `createWards` on a Stage | ADR-0073 rejected a join option on `ward`, and a keyed list of scene objects. | Left as they are, by the plan. |
-| A function as a part | ADR-0045 (#259) refuses a whole config given as a function. | `part(fn)` marks one; a bare function is still refused. |
+| A function as a part | ADR-0045 (#259) refuses a whole config given as a function. | `createPart(fn)` marks one; a bare function is still refused. |
 | A `frame` value against `animate` | ADR-0043: "the entry wins." | The plan follows it. |
 | The names `follow` and `followers` | `CONTEXT.md` uses Lead and Follower for the two `layoutId` twins. | For the naming round. |
 

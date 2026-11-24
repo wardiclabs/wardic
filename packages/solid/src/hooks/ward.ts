@@ -4,7 +4,7 @@
  *
  * - **One plain part** with none of the hooks' keys is today's ward on that config, with nothing
  *   between: what `ward(config)` costs.
- * - **Parts join** into one config (`part.ts`). A `part(fn)` is handed a ward before the finished one
+ * - **Parts join** into one config (`part.ts`). A `createPart(fn)` is handed a ward before the finished one
  *   exists: a Listening ward (#398), which the finished ward then drives, as a component given a
  *   `wardRef` does (#349), so the part's `when`, `next` and `read` are the finished ward's.
  * - **`follow`** is the ward's variant parent (`ward(config, { parent })`).
@@ -262,7 +262,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
   })
 }
 
-/** The first `follow` among the plain parts: a `part(fn)`'s ward is made before its config is known. */
+/** The first `follow` among the plain parts: a `createPart(fn)`'s ward is made before its config is known. */
 const followOf = (parts: ReadonlyArray<Part>): PartConfig["follow"] => {
   let follow: PartConfig["follow"]
   for (const each of parts) {
@@ -389,7 +389,7 @@ export const rawWardOf =
     }
     const follow = followOf(parts)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
-    // A part(fn)'s ward: one that listens, which the finished ward drives.
+    // A createPart(fn)'s ward: one that listens, which the finished ward drives.
     let handle: Ward | undefined
     const configs = parts.map((each) => {
       if (!isFunctionPart(each)) return each

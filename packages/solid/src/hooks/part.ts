@@ -2,8 +2,8 @@
  * Parts (probe: hooks-first): the pieces `createWard(...parts)` is made of, and how they join into the one
  * config a ward reads.
  *
- * - **A part** is a config object, or `part((ward) => config)` for one that listens to the ward it's
- *   part of. A bare function isn't a part: the ward's own error for a whole config given as an
+ * - **A part** is a config object, or `createPart((ward) => config)` for one that listens to the ward
+ *   it's part of. A bare function isn't a part: the ward's own error for a whole config given as an
  *   accessor still catches it (ADR-0045 *Amendment (#259)*).
  * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
@@ -86,27 +86,28 @@ export interface FunctionPart {
   readonly [PART]: (ward: PartWard) => PartConfig
 }
 
-/** A part of a ward: a config, or `part(fn)`. */
+/** A part of a ward: a config, or `createPart(fn)`. */
 export type Part = PartConfig | FunctionPart
 
 /**
- * A part that listens to the ward it's part of: `make` is called once, as the ward is made, with a ward
- * whose events and reads are the finished ward's.
+ * A part that listens to the ward it's part of. `make` is a hook's body: it's called once for each ward
+ * the part is given to, as that ward is made and under its owner, with a ward whose events and reads
+ * are the finished ward's. So the part is written once and every ward that takes it has its own run.
  *
  *     const dragToClose = (close: () => void) =>
- *       part((sheet) => {
+ *       createPart((sheet) => {
  *         createEffect(sheet.when("dragEnd"), (release) => {
  *           if (release.offset.y > 120) close()
  *         })
  *         return { drag: "y", dragSnapToOrigin: true }
  *       })
  */
-export const part = (make: (ward: PartWard) => PartConfig): FunctionPart => ({ [PART]: make })
+export const createPart = (make: (ward: PartWard) => PartConfig): FunctionPart => ({ [PART]: make })
 
-/** Whether `value` is a `part(fn)`. */
+/** Whether `value` is a `createPart(fn)`. */
 export const isFunctionPart = (value: unknown): value is FunctionPart => Predicate.hasProperty(value, PART)
 
-/** `value`'s function: what `part(fn)` holds. */
+/** `value`'s function: what `createPart(fn)` holds. */
 export const functionOf = (value: FunctionPart): ((ward: PartWard) => PartConfig) => value[PART]
 
 type Loose = Readonly<Record<string, unknown>>

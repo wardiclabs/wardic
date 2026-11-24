@@ -9,7 +9,7 @@ import { createHover, createSpring, type Ward } from "@wardic/solid"
 import { type JSX, renderToString } from "@solidjs/web"
 import { type Accessor, createEffect, createSignal, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPresence, createWard, createWards, part } from "../src/hooks/index.ts"
+import { createPart, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -35,7 +35,7 @@ const spring = (stiffness: number) => ({ transition: { type: "spring", stiffness
 // A part that needs its ward is a function of it, like a plugin: it's handed the ward, listens to it,
 // and what it returns joins the ward's config. This one turns its element toward the pointer over it.
 const tilt = (degrees: number) =>
-  part((ward) => {
+  createPart((ward) => {
     const [turn, setTurn] = createSignal(0)
     createEffect(ward.when("hover"), ({ point, element }) => {
       const box = element.getBoundingClientRect()

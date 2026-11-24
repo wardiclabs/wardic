@@ -2,7 +2,7 @@
 // prototype's loose types leave out, declared here with no implementation, to see whether each can
 // be written and what it costs the checker. Not a test file: `tsc -p tsconfig.test.json` checks it.
 //
-// - T1: `read`'s keys and values typed across several parts, a `part(fn)`'s config among them.
+// - T1: `read`'s keys and values typed across several parts, a `createPart(fn)`'s config among them.
 // - T2: a follower's variant names checked against the names its leader hands down.
 //
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
@@ -20,12 +20,12 @@ type TypedPartConfig = Omit<WardConfig, "variants"> & {
   readonly followers?: Followers
 }
 
-/** A `part(fn)` that keeps its config's type. */
+/** A `createPart(fn)` that keeps its config's type. */
 interface TypedFunctionPart<C> {
   readonly config?: C
 }
 
-/** `P`'s config: a `part(fn)`'s, or the part itself. */
+/** `P`'s config: a `createPart(fn)`'s, or the part itself. */
 type ConfigOf<P> = P extends TypedFunctionPart<infer C> ? C : P
 
 type Intersect<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void ? I : never

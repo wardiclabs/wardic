@@ -12,7 +12,7 @@
  * - **A Subject is a part's `subject`,** or given first. A row's is a function of the row, since each
  *   item has its own: `createWards(list, (row) => ({ subject: row.item.mesh }), config)`.
  * - **What doesn't:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no
- *   parent), `pop` and hiding (the page's CSS), and a function part (`part(fn)`).
+ *   parent), `pop` and hiding (the page's CSS), and a function part (`createPart(fn)`).
  * - **A presence takes parts here, not a ward.** A Stage's ward moves its Subject from the moment it's
  *   made, with no `ref` to wait for, so one made only to be a pattern would move it too.
  *
@@ -40,7 +40,7 @@ const OMITTED: ReadonlySet<string> = new Set(["exit"])
 
 const NO_SUBJECT = "createWard on a Stage: give it its Subject, first (`createWard(mesh, …)`) or as a part's `subject`."
 const NO_FOLLOW = "createWard on a Stage: `follow` isn't carried there. A Stage's variants pass down its scene's graph, to the ward nearest above a Subject."
-const NO_FUNCTION_PART = "createWard on a Stage: a function part (`part(fn)`) isn't carried there in this probe."
+const NO_FUNCTION_PART = "createWard on a Stage: a function part (`createPart(fn)`) isn't carried there in this probe."
 
 /** `createWard(...parts)` over `stage`'s own ward, a part's `subject` its Subject. */
 const stageWardOf =
