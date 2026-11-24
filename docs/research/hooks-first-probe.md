@@ -1,6 +1,6 @@
 # A hooks-first API for Solid 2: the probe
 
-> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createPresence`), the hooks needing nothing set up, `createPresence` taking the ward that's spread, and three module splits in dom and core. Throwaway: nothing here is merged, pushed to GitHub or published.
+> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createPresence`), the hooks needing nothing set up, `createPresence` taking the ward that's spread, three module splits in dom and core, and the hooks tried over a Stage for another Environment. Throwaway: nothing here is merged, pushed to GitHub or published.
 >
 > - **Branch:** `probe/hooks-first`, off `main` at `bdc70005`.
 > - **Host:** the local WSL machine (`kooki-kodes`), Bun 1.3.14, Node 24.22.3 through fnm for the storefront, Playwright's Chromium 1217. No timing run has been made yet: those go to the bench box, and each waits for a go.
@@ -79,6 +79,7 @@ const heading = createWard({ follow: season, variants: line })
 | --- | --- |
 | `hooks/make-ward.ts` | The hooks imported by name, `makeWard`, what it returns, and `elements`. |
 | `hooks/auto.ts` | Features with no list: what a config asks for, each Feature's load, and a ward's own services. |
+| `hooks/stage.ts` | The same hooks over a Stage's ward: another Environment's, tried on plain objects. |
 | `hooks/setup.ts` | The page's half of `makeWard`: the page's context, one a page in the browser and one a render on a server. |
 | `hooks/part.ts` | `part`, and the join of several parts into the one config a ward reads. |
 | `hooks/ward.ts` | `createWard(...parts)`, with `follow`, `show` and `pop`. |
@@ -224,6 +225,30 @@ const shown = createPresence(panel, tab)
 - **`createWards` still takes parts.** Its rows can each have a part of their own (a function of the row), which one ward given can't say. No example uses one.
 - **Checked:** a server test (HF6: the ward spread renders as the ward of the value showing, with and without `initial: false`, and nothing with no value), the four examples in a browser on a build (one leaves before the next enters; an answer open at load has no entrance; a closing one pops and travels 0 px), the smoke test (81 of 83) and its dev mode (79 of 82, the scenes).
 
+### Another Environment: the hooks over a Stage
+
+The owner's question, 2026-11-24: the hooks imported by name have nowhere to say another Environment, so what of one that isn't the DOM, OpenTUI on Solid for one?
+
+**What's the DOM's in the hooks:** the Environment they default to (`DomLive`), the Features a ward loads (dom's modules), how `show` hides and `pop` pins (CSS), and the server render. `makeWard({ env })` takes another Environment of the DOM's kind, a test's or `DomLive` with more Layers beside it; that wasn't exercised. A ward on an element was the DOM's before the hooks too: its Starting style, hydration, layout, drag and `style`.
+
+**How another Environment comes today:** as an entry of its own, with its own hooks. `@wardic/three/solid` has its own `createStage`, `ward` and sensors, over the binding's second, smaller ward (`stage-ward.tsx`'s `stageWard(environment)`), which `@wardic/object` runs on plain objects.
+
+**The probe:** `hooks/stage.ts`'s `stageHooksOf(stage)` gives `createWard`, `createWards` and `createPresence` over a Stage's ward. Five tests run them on `@wardic/object`, in Node with no DOM, on frames the test pumps (`hooks-first.stage.test.tsx`):
+
+| | What runs with nothing of the page's |
+| --- | --- |
+| HS1 | Parts join over a Stage's ward, its Subject given first. |
+| HS2 | `show`: not shown, it leaves to its `initial`; `shown()` is false at once and `mounted()` once it has landed. |
+| HS3 | A list's rows, each its item's Subject: an item taken out stays a row until its exit has landed. |
+| HS4 | One value at a time on one Subject: the value that was leaves before the next one enters. |
+| HS5 | What isn't carried is an error that says so: a ward with no Subject, and `follow`. |
+
+- **Most of the hooks carried over as they were.** The join of parts, `show`'s state, the rows and their waiting are the same code for both. Three seams were needed, each small: a part's `subject` key; `joined` leaving out a key its ward doesn't take (a Stage ward's `exit`), with `show`'s wiring free to give no `style`; and a presence's "one at a time" split from what the page's adds to it.
+- **What doesn't carry:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no parent), `pop` and hiding (CSS), and the Features loaded from dom. A function part wasn't tried.
+- **A presence takes parts there, not a ward.** A Stage's ward moves its Subject from the moment it's made, with no `ref` to wait for, so a ward made only to be a pattern would move it too. On the page the pattern is never mounted, which is what `createPresence(ward, value)` rests on. The two Environments' presences don't share a signature in this prototype.
+- **So the Environment is chosen by the entry the hooks are imported from,** with the same names in each, as `@wardic/three/solid`'s `ward` is today, and not by a provider's prop. The item still unbuilt, `const { createWard } = stage`, is this seam's public form.
+- **OpenTUI itself is further off.** Its docs pin `@opentui/solid` to solid-js 1.9.12 exactly (read 2026-11-24), and these hooks are Solid 2 only. It renders through Solid's universal mode, so it would be a Stage over its renderables, with its own frames, input and Key rules for whole cells.
+
 ### Types
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
@@ -258,7 +283,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | The splits in dom and core | 81 | The same two |
 | `createPresence`'s ward spread, and the value returned | 81 | The same two |
 
-The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. `main` was run once, so whether it flakes the same isn't known.
+The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. A third time, after the hooks were put over a Stage, two failed in one run, `/library/size-guide` again and a scene, `/scenes/kintsugi`, with the owner's own dev server running beside it; the same build passed 81 when checked again. `main` was run once, so whether it flakes the same isn't known.
 
 ### Size (`bun run size`, gzip KB, Solid 2, `domAnimation`)
 
