@@ -8,6 +8,24 @@ const PIECES = [
   { id: "lamp", name: "Lamp", x: 236, y: 32, width: 44, height: 44 },
 ] as const
 
+/**
+ * A room piece's drag, with no markup: it drags anywhere inside `within`, gives a little at its edges,
+ * stays where it's let go, and grows while it's held. `at` is where it starts, in `within`'s own
+ * pixels. Spread `piece` on the element.
+ */
+export function createRoomPiece(options: { readonly within: () => HTMLElement | undefined; readonly at: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } }) {
+  const at = options.at
+  const piece = ward({
+    drag: true,
+    dragConstraints: options.within,
+    dragElastic: 0.1,
+    dragMomentum: false,
+    whileDrag: { scale: 1.05 },
+    style: { left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` },
+  })
+  return { piece }
+}
+
 export default function ArrangeRoom() {
   // The plan is zoomed with a CSS transform, so the pointer moves in the page's pixels while a
   // piece moves in the plan's: at 140% a piece would run ahead of the pointer, at 60% lag behind.
@@ -28,16 +46,10 @@ export default function ArrangeRoom() {
           <WardicConfig transformPagePoint={correctParentTransform(() => plan)}>
             <For each={PIECES}>
               {(piece) => {
-                const item = ward({
-                  drag: true,
-                  dragConstraints: () => plan,
-                  dragElastic: 0.1,
-                  dragMomentum: false,
-                  whileDrag: { scale: 1.05 },
-                  style: { left: `${piece.x}px`, top: `${piece.y}px`, width: `${piece.width}px`, height: `${piece.height}px` },
-                })
+                // One drag a piece, each inside the plan.
+                const item = createRoomPiece({ within: () => plan, at: piece })
                 return (
-                  <div class="room-piece" data-id={piece.id} {...item}>
+                  <div class="room-piece" data-id={piece.id} {...item.piece}>
                     {piece.name}
                   </div>
                 )

@@ -191,6 +191,33 @@ Already hook-based on `main`, so only running without a provider: `glaze-library
 
 **Not exercised by any wave 1 example:** `wards`, and `part(fn)`. Both are built, and covered by the server test and the size apps only.
 
+### Each example's own hook
+
+Each converted example keeps its motion and state in a `createX` hook, in its own `Demo.tsx`, so the page's code panel shows it; the component under it is markup that spreads what the hook returns. Each hook is exported.
+
+| Hook | Example | What it returns | Made |
+| --- | --- | --- | --- |
+| `createMagnifier({ image, zoom, size })` | `magnifier` | `photo`, `lens` | Once |
+| `createSpotlight({ tilt })` | `spotlight` | `card` | Once a card, three cards |
+| `createMeter(level)` | `stock` | `fill`, `filling()` | Once a row, four rows |
+| `createProductGrid({ stagger, delay })` | `product-grid` | `grid`, `card()` giving `card`, `photo`, `hovered()` | `card()` once a product |
+| `createCompare()` | `before-after` | `frame()`, `handle()`, `before`, `after`, `percent()`, `onKeyDown` | Once |
+| `createReveal({ root, amount, stagger })` | `reveals` | `section`, `piece()` | Once a chapter, `piece()` three times in each |
+| `createBanner({ stagger, delay })` | `before-hydration` | `banner`, `photo`, `line(...parts)` | Once, `line()` four times |
+| `createAddedNotice(ms)` | `add-to-cart` | `added()`, `show()`, `clear()`, `button`, `label`, `link` | Once |
+| `createRoomPiece({ within, at })` | `arrange-room` | `piece` | Once a piece, three pieces |
+| `createLeaningBar({ pace })` | `leaning-bar` | `bar`, `track`, `measure(el)` | Once |
+| `createReadingProgress({ container, minutes })` | `reading-progress` | `bar`, `minutesLeft()`, `progress` | Once |
+| `createParallax({ container, target })` | `parallax` | `layer(travel)`, `progress` | Once a banner, `layer()` twice in each |
+| `createIconButton()` | The shell | `button`, `glyph(variants)` | Three buttons, on every page |
+
+What the hooks showed:
+
+- **A hook that hands out wards returns a function,** `card()`, `piece()`, `line()`, `layer()`, called once where each element is made. A ward is made once an element, so the call can't sit inside the spread.
+- **An element that needs its own `ref`** takes its props from a function, `frame()` and `handle()`, which is the ward's `.with({ ref })`.
+- **`line(...parts)` takes more parts,** so one line of the banner adds a hover and a press to what the hook gives it. It's the one place a converted example joins parts.
+- **The smoke test reads the same** after the move: 81 of 83, the two scenes.
+
 ## Small decisions made along the way
 
 - **The hooks' `createWardic` is a separate function** in `hooks/create-wardic.ts`, beside today's. Putting `ward` and `wards` on the binding's own instance would add them to every app that makes one. Two more makers exist for the size apps alone: `createWardOnly` and `createHooksOnly`, with no `w`.

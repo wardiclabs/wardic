@@ -14,19 +14,29 @@ export default function Parallax() {
   )
 }
 
-function Banner(props: { readonly collection: Collection; readonly panel: () => HTMLElement | undefined }) {
-  let banner!: HTMLElement
+/**
+ * A parallax's motion, with no markup: how far `target` has come through `container`, and a `layer`
+ * for each thing that moves with it. A layer travels `travel` pixels over the whole way, a negative
+ * one against the scroll, so layers of different travel give depth. Under reduced motion, none moves.
+ */
+export function createParallax(options: { readonly container: () => HTMLElement | undefined; readonly target: () => HTMLElement | undefined }) {
   const reduced = useReducedMotion()
-  // How far the banner has come through the panel: 0 as its top comes in at the bottom, 1 as its
-  // bottom leaves at the top.
-  const { scrollYProgress } = createScroll({ container: props.panel, target: () => banner, offset: ["start end", "end start"] })
-  // The photo moves less than the banner, the words more: depth. Under reduced motion, neither.
+  // 0 as the target's top comes in at the bottom, 1 as its bottom leaves at the top.
+  const { scrollYProgress } = createScroll({ container: options.container, target: options.target, offset: ["start end", "end start"] })
   const depth = (travel: number) => (progress: number) => {
     if (reduced()) return 0
     return (progress - 0.5) * travel
   }
-  const picture = ward({ style: { y: createTransform(scrollYProgress, depth(90)) } })
-  const words = ward({ style: { y: createTransform(scrollYProgress, depth(-70)) } })
+  const layer = (travel: number) => ward({ style: { y: createTransform(scrollYProgress, depth(travel)) } })
+  return { layer, progress: scrollYProgress }
+}
+
+function Banner(props: { readonly collection: Collection; readonly panel: () => HTMLElement | undefined }) {
+  let banner!: HTMLElement
+  // The photo moves less than the banner, the words more: depth.
+  const parallax = createParallax({ container: props.panel, target: () => banner })
+  const picture = parallax.layer(90)
+  const words = parallax.layer(-70)
   const photo = photoOf(props.collection.photo)
   return (
     <section class="lookbook-banner" ref={banner}>

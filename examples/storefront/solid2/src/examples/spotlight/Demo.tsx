@@ -9,24 +9,19 @@ import { useReducedMotion } from "~/lib/preferences.tsx"
 
 const SHELF = PRODUCTS.filter((product) => ["poppy-plate", "blossom-jar", "slip-dish"].includes(product.id))
 
-/** How far a card tilts toward the pointer at its edge, in degrees. */
-const TILT = 8
-
 // Under the pointer the card's light comes on: a custom property the stylesheet's glow reads.
 const lighting = {
   rest: { "--light": 0 },
   lit: { "--light": 1 },
 } as const
 
-export default function Spotlight() {
-  return (
-    <ul class="spot-grid">
-      <For each={SHELF}>{(product) => <SpotCard product={product} />}</For>
-    </ul>
-  )
-}
-
-function SpotCard(props: { readonly product: Product }) {
+/**
+ * A spotlight card's motion and state, with no markup: under the pointer its light comes on, sits
+ * where the pointer is, and the card turns toward it, up to `tilt` degrees at its edge. Spread `card`
+ * on the element; the stylesheet reads `--light`, `--light-x` and `--light-y`.
+ */
+export function createSpotlight(options: { readonly tilt?: number } = {}) {
+  const degrees = options.tilt ?? 8
   const reduced = useReducedMotion()
   // Where the pointer is over the card, from -1 to 1 across and down: 0, 0 at its centre.
   const [across, setAcross] = createSignal(0)
@@ -35,17 +30,16 @@ function SpotCard(props: { readonly product: Product }) {
   const springDown = createSpring(down, { stiffness: 260, damping: 22 })
   // The card turns toward the pointer; the light sits under it. Under reduced motion, no tilt: read
   // at each step of the spring, which runs outside Solid's tracking.
-  const tilt = (degrees: number) => (at: number) => {
+  const turn = (by: number) => (at: number) => {
     if (untrack(reduced)) return 0
-    return at * degrees
+    return at * by
   }
-  const rotateY = createTransform(springAcross, tilt(TILT))
-  const rotateX = createTransform(springDown, tilt(-TILT))
+  const rotateY = createTransform(springAcross, turn(degrees))
+  const rotateX = createTransform(springDown, turn(-degrees))
   const lightX = createTransform(springAcross, [-1, 1], ["0%", "100%"])
   const lightY = createTransform(springDown, [-1, 1], ["0%", "100%"])
 
-  // The card's ward, made here beside the effects that read it: its light comes on under the
-  // pointer, and its `style` tilts it and places the light.
+  // Its light comes on under the pointer, and its `style` tilts it and places the light.
   const card = ward({
     variants: lighting,
     initial: "rest",
@@ -75,10 +69,24 @@ function SpotCard(props: { readonly product: Product }) {
     setDown(0)
   })
 
+  return { card }
+}
+
+export default function Spotlight() {
+  return (
+    <ul class="spot-grid">
+      <For each={SHELF}>{(product) => <SpotCard product={product} />}</For>
+    </ul>
+  )
+}
+
+function SpotCard(props: { readonly product: Product }) {
+  // One spotlight a card: each has its own pointer, light and tilt.
+  const spotlight = createSpotlight()
   const photo = photoOf(props.product.id)
   return (
     <li>
-      <article class="spot-card" {...card}>
+      <article class="spot-card" {...spotlight.card}>
         <div class="photo">
           <img src={photo.small} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 100vw, 240px" width={photo.width} height={photo.height} alt={props.product.name} />
         </div>

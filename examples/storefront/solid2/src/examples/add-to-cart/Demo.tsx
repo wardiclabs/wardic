@@ -12,38 +12,49 @@ const viewCart = {
   exit: { opacity: 0, x: -12, transition: { type: "tween", duration: 0.12 } },
 } as const
 
+/**
+ * An "added" notice's motion and state, with no markup: `show()` says a piece went in, and `added()`
+ * stays true for `ms` from then. The button's width follows its label as the label changes, and the
+ * way to the cart slides out while the notice shows, then back in before it hides. Spread `button`,
+ * `label` and `link` on their elements.
+ */
+export function createAddedNotice(ms = 3000) {
+  // The last add that went through: a new one each time, so each shows for its own time.
+  const [shown, setShown] = createSignal<object>()
+  const added = () => shown() !== undefined
+  // It stays `ms` from when it shows, then the button offers to add again (#618, S4).
+  createEffect(shown, (last) => {
+    if (last === undefined) return
+    const reset = setTimeout(() => setShown(undefined), ms)
+    return () => clearTimeout(reset)
+  })
+  // The button's width follows its label: `layout` animates the change, and the label,
+  // `layout: "position"`, travels with it instead of stretching.
+  const button = ward({ layout: true })
+  const label = ward({ layout: "position" })
+  // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
+  const link = ward({ show: added }, viewCart)
+  return { added, show: () => setShown({}), clear: () => setShown(undefined), button, label, link }
+}
+
 export default function AddToCart() {
   const piece = createMemo(() => product("poppy-plate"))
   const photo = photoOf("poppy-plate")
   const [quantity, setQuantity] = createSignal(1)
-  // The last add that went through, while "Added ✓" shows: a new one each time, so each shows for its own three seconds.
-  const [added, setAdded] = createSignal<object>()
+  // "Added ✓", and the way to the cart beside it, for three seconds after each add that goes through.
+  const notice = createAddedNotice()
   const [failure, setFailure] = createSignal<string>()
   // "Adding…" is an optimistic value: set inside the action, it shows at once, and goes back by
   // itself when the action settles, whether the store answered or refused.
   const [adding, setAdding] = createOptimistic(false)
 
-  // "Added ✓" stays three seconds from when it shows, then the button offers to add again (#618, S4).
-  createEffect(added, (shown) => {
-    if (shown === undefined) return
-    const reset = setTimeout(() => setAdded(undefined), 3000)
-    return () => clearTimeout(reset)
-  })
-
-  // The button's width follows its label: `layout` animates the change, and the label,
-  // `layout: "position"`, travels with it instead of stretching.
-  const button = ward({ layout: true })
-  const label = ward({ layout: "position" })
-  // "View cart" is shown while "Added ✓" is: it slides in, and slides back out before it hides.
-  const cart = ward({ show: () => added() !== undefined }, viewCart)
-
   const buy = action(function* (id: string, howMany: number) {
     setAdding(true)
-    setAdded(undefined)
+    notice.clear()
     setFailure(undefined)
     try {
       yield addToCart(id, howMany)
-      setAdded({})
+      notice.show()
     } catch (error) {
       setFailure(messageOf(error))
     }
@@ -69,15 +80,15 @@ export default function AddToCart() {
                 +
               </button>
             </div>
-            <button class="button accent buy" {...button} disabled={adding()} onClick={() => buy(piece().id, quantity())}>
-              <span {...label}>
+            <button class="button accent buy" {...notice.button} disabled={adding()} onClick={() => buy(piece().id, quantity())}>
+              <span {...notice.label}>
                 <Switch fallback="Add to cart">
                   <Match when={adding()}>Adding…</Match>
-                  <Match when={added() !== undefined}>Added ✓</Match>
+                  <Match when={notice.added()}>Added ✓</Match>
                 </Switch>
               </span>
             </button>
-            <a class="view-cart" href="/layout/cart-drawer" {...cart}>
+            <a class="view-cart" href="/layout/cart-drawer" {...notice.link}>
               View cart →
             </a>
           </div>

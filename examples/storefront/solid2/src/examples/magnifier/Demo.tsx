@@ -4,46 +4,50 @@ import { ward } from "~/lib/wardic-pan.ts"
 import { createEffect, createSignal, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
-const ZOOM = 2.5
-const LENS = 160
-
 // Hover or press names a variant on the photo; the lens follows it, and grows in.
 const frame = { rest: {}, looking: {} }
-const lens = {
+const glass = {
   rest: { opacity: 0, scale: 0.6 },
   looking: { opacity: 1, scale: 1, transition: { type: "spring", stiffness: 400, damping: 28 } },
 } as const
 
-export default function Magnifier() {
-  const photo = photoOf("lagoon-vase")
+/**
+ * A magnifier's motion and state, with no markup: give it any image, spread `photo` on the element the
+ * image sits in, and `lens` on the lens. `zoom` is how much larger the lens shows it, and `size` the
+ * lens's width, as the stylesheet draws it.
+ */
+export function createMagnifier(options: { readonly image: string; readonly zoom?: number; readonly size?: number }) {
+  const zoom = options.zoom ?? 2.5
+  const size = options.size ?? 160
   const reduced = useReducedMotion()
   // Where the pointer is over the photo, from its corner, and how wide the photo is drawn.
-  const [pointerX, setPointerX] = createSignal(LENS)
-  const [pointerY, setPointerY] = createSignal(LENS)
+  const [pointerX, setPointerX] = createSignal(size)
+  const [pointerY, setPointerY] = createSignal(size)
   const [width, setWidth] = createSignal(0)
   // The lens follows the pointer on a spring: it glides after it, and settles where it stops.
   const x = createSpring(pointerX, { stiffness: 380, damping: 32 })
   const y = createSpring(pointerY, { stiffness: 380, damping: 32 })
-  // The photo inside the lens, placed so its centre shows what's under the lens, ZOOM times larger:
+  // The photo inside the lens, placed so its centre shows what's under the lens, `zoom` times larger:
   // a custom property each, which the stylesheet's `background-position` reads.
-  const insideX = createTransform(x, (at: number) => `${LENS / 2 - at * ZOOM}px`)
-  const insideY = createTransform(y, (at: number) => `${LENS / 2 - at * ZOOM}px`)
+  const insideX = createTransform(x, (at: number) => `${size / 2 - at * zoom}px`)
+  const insideY = createTransform(y, (at: number) => `${size / 2 - at * zoom}px`)
 
-  // The photo's ward, made here beside the effects that hear it: a hover or a press names "looking".
-  const look = ward({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
+  // The photo: a hover or a press names "looking".
+  const photo = ward({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
   // The lens follows the photo's name, and its `style` puts it under the pointer.
-  const glass = ward({
-    follow: look,
-    variants: lens,
+  const lens = ward({
+    follow: photo,
+    variants: glass,
     style: () => ({
       x,
       y,
       "--inside-x": insideX,
       "--inside-y": insideY,
-      "--inside-size": `${width() * ZOOM}px`,
-      "background-image": `url(${photo.large})`,
+      "--inside-size": `${width() * zoom}px`,
+      "background-image": `url(${options.image})`,
     }),
   })
+
   // The lens, put over a point in the viewport, on the photo it's over (#397: no `ref`).
   const follow = ({ point, element }: WardPointInfo) => {
     const box = element.getBoundingClientRect()
@@ -60,17 +64,23 @@ export default function Magnifier() {
     }
   }
   // A mouse over the photo, through `when` (#355): from where it came in, and at each move (#397).
-  createEffect(look.when("hover"), follow)
+  createEffect(photo.when("hover"), follow)
   // A finger, which never hovers: where it pressed, then each move of its pan. The photo's
   // `touch-action: none` keeps the page from scrolling under it.
-  createEffect(look.when("pressStart"), follow)
-  createEffect(look.when("pan"), follow)
+  createEffect(photo.when("pressStart"), follow)
+  createEffect(photo.when("pan"), follow)
 
+  return { photo, lens }
+}
+
+export default function Magnifier() {
+  const vase = photoOf("lagoon-vase")
+  const magnifier = createMagnifier({ image: vase.large })
   return (
     <div class="magnifier">
-      <div class="magnifier-photo" {...look}>
-        <img src={photo.large} width={photo.width} height={photo.height} alt="The Lagoon Vase, up close" draggable={false} />
-        <div class="lens" aria-hidden="true" {...glass} />
+      <div class="magnifier-photo" {...magnifier.photo}>
+        <img src={vase.large} width={vase.width} height={vase.height} alt="The Lagoon Vase, up close" draggable={false} />
+        <div class="lens" aria-hidden="true" {...magnifier.lens} />
       </div>
       <p class="muted">Hover over the vase to look closer, or press and drag on a phone.</p>
     </div>

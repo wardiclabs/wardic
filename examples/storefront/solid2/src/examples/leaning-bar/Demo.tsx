@@ -7,9 +7,15 @@ const NEWS = ["Free delivery on orders over $60", "The Lagoon glaze is back, in 
 /** Its own pace, in pixels a second. */
 const PACE = 50
 
-/** The studio's news running across the page: scroll, and it leans with you and runs faster, backwards as you scroll up. */
-export default function LeaningBar() {
-  let copy!: HTMLDivElement
+/**
+ * A leaning ticker's motion and state, with no markup: a bar that leans into the page's scroll, and a
+ * track that runs at `pace` pixels a second, faster with the scroll and backwards as it scrolls up.
+ * The track holds its content twice, and wraps at one copy's width: give the first copy to `measure`.
+ * Spread `bar` and `track` on their elements.
+ */
+export function createLeaningBar(options: { readonly pace?: number } = {}) {
+  const pace = options.pace ?? PACE
+  let copy: HTMLElement | undefined
   const { scrollY } = createScroll()
   // How fast the page scrolls, through a spring: a flick eases off rather than stopping dead.
   const velocity = createSpring(createVelocity(scrollY), { stiffness: 400, damping: 50 })
@@ -22,8 +28,10 @@ export default function LeaningBar() {
   const [x, setX] = createSignal(0)
   let width = 1
   onSettled(() => {
-    const observer = new ResizeObserver(() => (width = Math.max(1, copy.offsetWidth)))
-    observer.observe(copy)
+    const measured = copy
+    if (measured === undefined) return
+    const observer = new ResizeObserver(() => (width = Math.max(1, measured.offsetWidth)))
+    observer.observe(measured)
     return () => observer.disconnect()
   })
   // The bar leans by the scroll's speed; the track runs by its own count of the frames.
@@ -36,20 +44,33 @@ export default function LeaningBar() {
     // Scrolling down runs it on, scrolling up turns it round, and it keeps the way it last went.
     if (factor > 0) direction = -1
     if (factor < 0) direction = 1
-    const next = x() + direction * PACE * (delta / 1000) * (1 + Math.abs(factor))
+    const next = x() + direction * pace * (delta / 1000) * (1 + Math.abs(factor))
     setX(((next % width) - width) % width)
   })
+  return {
+    bar,
+    track,
+    /** The first copy of the track's content: the width the track wraps at. */
+    measure: (el: HTMLElement) => {
+      copy = el
+    },
+  }
+}
+
+/** The studio's news running across the page: scroll, and it leans with you and runs faster, backwards as you scroll up. */
+export default function LeaningBar() {
+  const ticker = createLeaningBar()
 
   return (
     <div class="leaning">
-      <div class="leaning-bar" {...bar}>
-        <div class="leaning-track" {...track}>
+      <div class="leaning-bar" {...ticker.bar}>
+        <div class="leaning-track" {...ticker.track}>
           <For each={[0, 1]}>
             {(n) => (
               <div
                 class="leaning-copy"
                 ref={(el: HTMLDivElement) => {
-                  if (n === 0) copy = el
+                  if (n === 0) ticker.measure(el)
                 }}
                 aria-hidden={n === 1 ? "true" : undefined}
               >

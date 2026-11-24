@@ -7,11 +7,15 @@ import { ward } from "~/lib/wardic-drag.ts"
 /** The pieces to compare, before and after their glaze. */
 const PIECES = ["celadon-bowl", "moon-vase", "painted-jug"].map((id) => PRODUCTS.find((product) => product.id === id)!)
 
-/** A piece before its glaze and after the kiln: drag the handle, or move it with the arrow keys. */
-export default function BeforeAfter() {
+/**
+ * A before-and-after slider's motion and state, with no markup: a handle that drags across a frame,
+ * the frame's `--split` where the handle is, two labels that show while it's held, and the keyboard's
+ * steps. Spread `frame()` and `handle()` on their elements, and `before` and `after` on the labels;
+ * `percent()` and `onKeyDown` are for the handle's slider role.
+ */
+export function createCompare() {
   let frame!: HTMLDivElement
   let knob!: HTMLDivElement
-  const [piece, setPiece] = createSignal(PIECES[0]!)
   const [width, setWidth] = createSignal(480)
   onSettled(() => {
     const observer = new ResizeObserver(() => setWidth(frame.clientWidth))
@@ -23,8 +27,7 @@ export default function BeforeAfter() {
   const handle = ward({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } })
   // Where Wardic draws the handle, as it moves: the photo splits there, through a custom property.
   const x = handle.read("x")
-  const split = createTransform(x, (offset: number) => `calc(50% + ${offset}px)`)
-  const compare = ward({ style: { "--split": split } })
+  const compare = ward({ style: { "--split": createTransform(x, (offset: number) => `calc(50% + ${offset}px)`) } })
   // The handle's own drag, as state: the labels show while it's held.
   const drag = createDrag(handle)
   const held = () => {
@@ -57,6 +60,23 @@ export default function BeforeAfter() {
     })
   }
 
+  return {
+    /** The frame's props: its ward, and the element it measures. */
+    frame: () => compare.with({ ref: (el) => (frame = el as HTMLDivElement) }),
+    /** The handle's props: its ward, and the element the keyboard moves. */
+    handle: () => handle.with({ ref: (el) => (knob = el as HTMLDivElement) }),
+    before,
+    after,
+    percent,
+    onKeyDown,
+  }
+}
+
+/** A piece before its glaze and after the kiln: drag the handle, or move it with the arrow keys. */
+export default function BeforeAfter() {
+  const [piece, setPiece] = createSignal(PIECES[0]!)
+  const slider = createCompare()
+
   return (
     <div class="compare-demo">
       <div class="chips" role="group" aria-label="Piece">
@@ -68,26 +88,26 @@ export default function BeforeAfter() {
           )}
         </For>
       </div>
-      <div class="compare" {...compare.with({ ref: (el) => (frame = el as HTMLDivElement) })}>
+      <div class="compare" {...slider.frame()}>
         <img class="compare-after" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt={`${piece().name}, glazed`} />
         <img class="compare-before" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt="" />
-        <span class="compare-label before" {...before}>
+        <span class="compare-label before" {...slider.before}>
           Before the glaze
         </span>
-        <span class="compare-label after" {...after}>
+        <span class="compare-label after" {...slider.after}>
           After the kiln
         </span>
         <div
           class="compare-handle"
-          {...handle.with({ ref: (el) => (knob = el as HTMLDivElement) })}
+          {...slider.handle()}
           role="slider"
           tabindex="0"
           aria-label="Before the glaze, and after the kiln"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={percent()}
-          aria-valuetext={`${percent()}% before the glaze`}
-          onKeyDown={onKeyDown}
+          aria-valuenow={slider.percent()}
+          aria-valuetext={`${slider.percent()}% before the glaze`}
+          onKeyDown={slider.onKeyDown}
         >
           <span class="compare-knob" aria-hidden="true">
             ◂ ▸

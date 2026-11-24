@@ -1,25 +1,36 @@
 import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
+import type { Part } from "@wardic/solid/hooks"
 import { ward } from "~/lib/wardic.ts"
 import { createSignal, onSettled, Show } from "solid-js"
 
-// The banner names a variant; its photo and lines follow, one after another. Nothing here asks for
-// the server: Wardic writes this entrance into the page's CSS, so it plays from the first paint.
-const banner = {
-  hidden: {},
-  shown: { followers: { stagger: 0.12, delay: 0.1 } },
-}
-
-const photo = {
+const zoomOut = {
   hidden: { opacity: 0, scale: 1.12 },
   shown: { opacity: 1, scale: 1, transition: { duration: 1.6, ease: "easeOut" } },
 } as const
 
-const line = {
+const rise = {
   hidden: { opacity: 0, y: 18 },
   shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 140, damping: 20 } },
 } as const
+
+/**
+ * A banner's entrance, with no markup: the banner names a variant, its `photo` follows first, and each
+ * `line()` after it, `stagger` seconds apart, in the order they're made. Nothing here asks for the
+ * server: Wardic writes this entrance into the page's CSS, so it plays from the first paint. A line
+ * takes more parts, such as a button's hover and press.
+ */
+export function createBanner(options: { readonly stagger?: number; readonly delay?: number } = {}) {
+  const banner = ward({
+    variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.12, delay: options.delay ?? 0.1 } } },
+    initial: "hidden",
+    animate: "shown",
+  })
+  const photo = ward({ follow: banner, variants: zoomOut })
+  const line = (...more: ReadonlyArray<Part>) => ward({ follow: banner, variants: rise }, ...more)
+  return { banner, photo, line }
+}
 
 const vase = photoOf("lagoon-vase")
 
@@ -52,17 +63,16 @@ function HydrationStatus() {
 
 export default function BeforeHydration() {
   // The banner leads; its photo and lines follow it, in the order they're made here.
-  const season = ward({ variants: banner, initial: "hidden", animate: "shown" })
-  const picture = ward({ follow: season, variants: photo })
-  const eyebrow = ward({ follow: season, variants: line })
-  const heading = ward({ follow: season, variants: line })
-  const blurb = ward({ follow: season, variants: line })
-  const more = ward({ follow: season, variants: line, whileHover: { y: -2 }, whileTap: { scale: 0.97 } })
+  const season = createBanner()
+  const eyebrow = season.line()
+  const heading = season.line()
+  const blurb = season.line()
+  const more = season.line({ whileHover: { y: -2 }, whileTap: { scale: 0.97 } })
   return (
     <>
-      <section class="season" {...season}>
+      <section class="season" {...season.banner}>
         <div class="season-photo">
-          <img {...picture} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
+          <img {...season.photo} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
         </div>
         <div class="season-copy">
           <p class="eyebrow" {...eyebrow}>

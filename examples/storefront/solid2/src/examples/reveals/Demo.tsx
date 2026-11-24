@@ -3,16 +3,27 @@ import { STUDIO_CHAPTERS } from "@wardic/example-storefront-shared/stories"
 import { ward } from "~/lib/wardic.ts"
 import { For } from "solid-js"
 
-// Each chapter names a variant as it comes into view; its photo and words follow, one after another.
-const chapter = {
-  hidden: {},
-  shown: { followers: { stagger: 0.1 } },
-}
-
-const piece = {
+const rise = {
   hidden: { opacity: 0, y: 28 },
   shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 160, damping: 22 } },
 } as const
+
+/**
+ * A reveal's motion, with no markup: a section that names "shown" once `amount` of it is in view inside
+ * `root`, and stays shown; each `piece()` follows it, `stagger` seconds after the one before. Spread
+ * `section` on the section, and call `piece()` once for each element that rises in.
+ */
+export function createReveal(options: { readonly root: () => Element | undefined; readonly amount?: number; readonly stagger?: number }) {
+  const section = ward({
+    variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.1 } } },
+    initial: "hidden",
+    whileInView: "shown",
+    // Once, so scrolling back up doesn't hide it.
+    viewport: { root: options.root, once: true, amount: options.amount ?? 0.35 },
+  })
+  const piece = () => ward({ follow: section, variants: rise })
+  return { section, piece }
+}
 
 export default function Reveals() {
   let panel!: HTMLDivElement
@@ -21,13 +32,13 @@ export default function Reveals() {
       <For each={STUDIO_CHAPTERS}>
         {(story) => {
           const photo = photoOf(story.photo)
-          // In view once a third of it shows in the panel; once, so scrolling back up doesn't hide it.
-          const section = ward({ variants: chapter, initial: "hidden", whileInView: "shown", viewport: { root: () => panel, once: true, amount: 0.35 } })
-          const picture = ward({ follow: section, variants: piece })
-          const title = ward({ follow: section, variants: piece })
-          const text = ward({ follow: section, variants: piece })
+          // One reveal a chapter: its photo, then its title, then its words.
+          const reveal = createReveal({ root: () => panel })
+          const picture = reveal.piece()
+          const title = reveal.piece()
+          const text = reveal.piece()
           return (
-            <section class="chapter" {...section}>
+            <section class="chapter" {...reveal.section}>
               <img {...picture} src={photo.small} width={photo.width} height={photo.height} alt="" />
               <div>
                 <h3 {...title}>{story.title}</h3>
