@@ -1,7 +1,7 @@
 /**
- * The Wardic instance of a page that pans (#516): `pan` beside `domAnimation`.
+ * The hooks of a page that pans (#516): `pan` beside the storefront's own Features.
  */
-import { domAnimation, pan } from "@wardic/solid"
-import { createWardic } from "@wardic/solid/hooks"
+import { pan } from "@wardic/solid"
+import { wardic } from "~/lib/wardic.ts"
 
-export const { w, ward, wards, swap } = createWardic([domAnimation, pan])
+export const { w, createWard, createWards, createSwap } = wardic.with(pan)

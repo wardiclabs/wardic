@@ -6,7 +6,7 @@ import { dynamic } from "@solidjs/web"
 import { AREAS, DOCS_ORIGIN, DOCS_PAGES, exampleById } from "@wardic/example-storefront-shared/examples"
 import { codeParts } from "@wardic/example-storefront-shared/format"
 import { BACK } from "@wardic/example-storefront-shared/micro"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { type Component, createSignal, For, Loading, Show } from "solid-js"
 import { codeFiles } from "~/server/code.tsx"
 
@@ -78,8 +78,8 @@ export function ExamplePage(props: { readonly id: string; readonly demo: Compone
   const [run, setRun] = createSignal(1)
   const Demo = dynamic(() => props.demo)
   // The back link names a variant under the pointer or the focus; its arrow follows it.
-  const back = ward({ initial: "rest", animate: "rest", whileHover: "hover", whileFocus: "hover" })
-  const arrow = ward({ follow: back, variants: BACK })
+  const back = createWard({ initial: "rest", animate: "rest", whileHover: "hover", whileFocus: "hover" })
+  const arrow = createWard({ follow: back, variants: BACK })
   return (
     <main class="page example">
       <nav class="crumbs" aria-label="Breadcrumb">

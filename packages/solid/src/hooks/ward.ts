@@ -1,6 +1,6 @@
 /**
- * `ward(...parts)` (probe: hooks-first): one element's motion, made of parts, with `follow` and `show`
- * as keys of its config. A new function beside `ward(config, options)`, which it leaves as it is.
+ * `createWard(...parts)` (probe: hooks-first): one element's motion, made of parts, with `follow` and
+ * `show` as keys of its config. A new function beside `ward(config, options)`, which it leaves as it is.
  *
  * - **One plain part** with none of the hooks' keys is today's ward on that config, with nothing
  *   between: what `ward(config)` costs.
@@ -43,12 +43,12 @@ export type HookWard = Ward & {
   readonly shown: Accessor<boolean>
 }
 
-/** `ward(...parts)`. */
+/** `createWard(...parts)`. */
 export type HookWardOf = (...parts: ReadonlyArray<Part>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true
-const NAME = "ward(...parts)"
+const NAME = "createWard(...parts)"
 const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
@@ -153,7 +153,7 @@ const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
 // Module state (#460, Q7): each popping ward's anchors, held weakly by the ward, for a list to measure it by.
 const POPS = new WeakMap<object, PopAnchors>()
 
-/** The edges `ward` is pinned by as it leaves, when it pops: what `wards` measures a leaving row with. */
+/** The edges `ward` is pinned by as it leaves, when it pops: what `createWards` measures a leaving row with. */
 export const popAnchorsFor = (ward: object): PopAnchors | undefined => POPS.get(ward)
 
 /** One ward to pop: its element, its anchors, and what pins it and tells the projection once it's measured. */
@@ -220,7 +220,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
       // Read where it's used, not followed: an effect's callback doesn't track.
       const el = untrack(() => sensed?.element())
       if (Predicate.isNotUndefined(el)) {
-        // Where it was before the change, when a list measured it then (`wards`); else where it is,
+        // Where it was before the change, when a list measured it then (`createWards`); else where it is,
         // measured with every other ward leaving in this flush, before any of them is pinned.
         const ahead = (made.own("popBox") as (() => PopBox | undefined) | undefined)?.()
         const pinAt = (box: PopBox | undefined): void => {
@@ -257,7 +257,7 @@ const followOf = (parts: ReadonlyArray<Part>): PartConfig["follow"] => {
   return follow
 }
 
-/** `ward(...parts)` for elements of `kind` (a Wardic instance's Slim elements, say). */
+/** `createWard(...parts)` for elements of `kind` (a Wardic instance's Slim elements, say). */
 export const hookWardOf =
   (kind: WardInternals): HookWardOf =>
   (...parts) => {

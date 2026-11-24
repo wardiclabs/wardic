@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { ward, wards } from "~/lib/wardic-layout.ts"
+import { createWard, createWards } from "~/lib/wardic-layout.ts"
 import { action, createSignal, For, onSettled } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -52,7 +52,7 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
     }, stays)
     timers.add(timer)
   }
-  const rows = wards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })
+  const rows = createWards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })
   return { rows, show, dismiss }
 }
 
@@ -78,7 +78,7 @@ export default function Toasts() {
         <For each={SHELF}>
           {(product) => {
             const photo = photoOf(product.id)
-            const add = ward(nudge)
+            const add = createWard(nudge)
             return (
               <li class="shelf-item">
                 <div class="photo">

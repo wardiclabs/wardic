@@ -1,5 +1,5 @@
 // The hooks-first probe on a server (probe: hooks-first): a page with no `<WardicProvider>`, set up by
-// `setupWardic`, its wards made of parts. The two risks removing the provider brings, which a demo
+// `makeWard`, its wards made of parts. The two risks removing the provider brings, which a demo
 // alone wouldn't catch:
 //
 // - HF1: two renders in flight at once keep their Appear animations apart: each one's head holds its
@@ -15,12 +15,11 @@ import { domAnimation } from "@wardic/solid"
 import { type JSX, renderToStream, renderToString } from "@solidjs/web"
 import { type Accessor, createMemo, Loading } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createWardic, setupWardic } from "../src/hooks/index.ts"
+import { makeWard } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
-setupWardic({ env: DomLive })
-const { ward } = createWardic(domAnimation)
+const { createWard } = makeWard({ env: DomLive, features: domAnimation })
 
 /** A whole document with a head, as a start-mode app renders it: no provider. */
 const document = (ui: () => JSX.Element): JSX.Element => (
@@ -49,7 +48,7 @@ const after = <A,>(ms: number, value: A) =>
   })
 
 const Rise = (props: { readonly k: string; readonly text?: Accessor<string> }) => {
-  const card = ward({ initial: { opacity: 0 }, animate: { opacity: 1 } }, { initial: { y: 20 }, animate: { y: 0 } })
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, { initial: { y: 20 }, animate: { y: 0 } })
   return (
     <div data-k={props.k} {...card}>
       {props.text?.()}
@@ -58,7 +57,7 @@ const Rise = (props: { readonly k: string; readonly text?: Accessor<string> }) =
 }
 
 const Slide = (props: { readonly k: string; readonly text?: Accessor<string> }) => {
-  const card = ward({ initial: { opacity: 0, x: -40 }, animate: { opacity: 1, x: 0 } })
+  const card = createWard({ initial: { opacity: 0, x: -40 }, animate: { opacity: 1, x: 0 } })
   return (
     <p data-k={props.k} {...card}>
       {props.text?.()}
@@ -132,12 +131,12 @@ describe("the hooks-first probe on a server: no provider (probe: hooks-first)", 
 
   it("HF3: a ward made of parts renders its joined Starting style, a hidden `show`, and a follower's", () => {
     const Card = () => {
-      const card = ward({ initial: "rest", animate: "rest", whileHover: "hover", variants: { rest: { opacity: 0.5 }, hover: { opacity: 1 } } })
-      const cover = ward({ follow: card, variants: { rest: { scale: 0.8 }, hover: { scale: 1 }, pressed: { scale: 0.7 } }, whileTap: "pressed" })
-      const panel = ward({ show: () => false, initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
+      const card = createWard({ initial: "rest", animate: "rest", whileHover: "hover", variants: { rest: { opacity: 0.5 }, hover: { opacity: 1 } } })
+      const cover = createWard({ follow: card, variants: { rest: { scale: 0.8 }, hover: { scale: 1 }, pressed: { scale: 0.7 } }, whileTap: "pressed" })
+      const panel = createWard({ show: () => false, initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
       // A leader that only names its variants, with none of its own: its follower joins it all the same.
-      const back = ward({ initial: "away", animate: "away", whileHover: "near" })
-      const arrow = ward({ follow: back, variants: { away: { x: 6 }, near: { x: 0 } } })
+      const back = createWard({ initial: "away", animate: "away", whileHover: "near" })
+      const arrow = createWard({ follow: back, variants: { away: { x: 6 }, near: { x: 0 } } })
       return (
         <article data-k="card" {...card}>
           <img data-k="cover" {...cover} />

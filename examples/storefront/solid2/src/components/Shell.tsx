@@ -4,7 +4,7 @@ import type { JSX } from "@solidjs/web"
 import type { Settings } from "@wardic/example-storefront-shared/server"
 import { COG, ICON, turnOf } from "@wardic/example-storefront-shared/micro"
 import { CartFlight } from "~/components/CartFlight.tsx"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { action, createMemo, createSignal, Loading, Show } from "solid-js"
 import { ArrivalsProvider } from "~/lib/arrivals.tsx"
 import { type Theme, usePreferences } from "~/lib/preferences.tsx"
@@ -17,8 +17,8 @@ import { setSettings } from "~/server/store.ts"
  * theme and the cart buttons each make one.
  */
 function createIconButton() {
-  const button = ward({ variants: ICON, initial: "rest", animate: "rest", whileHover: "hover", whileTap: "press" })
-  const glyph = (variants: Readonly<Record<string, object>>) => ward({ follow: button, variants })
+  const button = createWard({ variants: ICON, initial: "rest", animate: "rest", whileHover: "hover", whileTap: "press" })
+  const glyph = (variants: Readonly<Record<string, object>>) => createWard({ follow: button, variants })
   return { button, glyph }
 }
 
@@ -94,7 +94,7 @@ function CartButton() {
       <Loading>
         <Show when={count()} keyed>
           {(n) => {
-            const pop = ward({ initial: { scale: 1.5 }, animate: { scale: 1 }, transition: { type: "spring", stiffness: 500, damping: 18 } })
+            const pop = createWard({ initial: { scale: 1.5 }, animate: { scale: 1 }, transition: { type: "spring", stiffness: 500, damping: 18 } })
             return (
               <span class="cart-count" {...pop}>
                 {n}
@@ -114,7 +114,7 @@ export function Shell(props: { readonly children: JSX.Element }) {
   // Each theme switch turns its icon half a turn on (#365).
   const [switches, setSwitches] = createSignal(0)
   const theme = createIconButton()
-  const glyph = ward({ animate: () => turnOf(switches()) })
+  const glyph = createWard({ animate: () => turnOf(switches()) })
   return (
     <ArrivalsProvider>
       <header class="site-header">

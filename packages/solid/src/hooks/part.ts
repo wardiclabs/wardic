@@ -1,5 +1,5 @@
 /**
- * Parts (probe: hooks-first): the pieces `ward(...parts)` is made of, and how they join into the one
+ * Parts (probe: hooks-first): the pieces `createWard(...parts)` is made of, and how they join into the one
  * config a ward reads.
  *
  * - **A part** is a config object, or `part((ward) => config)` for one that listens to the ward it's
@@ -61,12 +61,12 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
   readonly pop?: boolean | PopCorner | undefined
   /**
    * `false` starts it at its `animate`, with no entrance, while its `initial` is still where it enters
-   * from later and where it leaves to. What `wards` gives the rows of its first list, with `initial: false`.
+   * from later and where it leaves to. What `createWards` gives the rows of its first list, with `initial: false`.
    */
   readonly enter?: false | undefined
   /**
-   * Where a popped ward was before the change that made it leave, when its list measured it then: `wards`
-   * gives each row one, as a presence measures its leavers ahead. Not for an app to give.
+   * Where a popped ward was before the change that made it leave, when its list measured it then:
+   * `createWards` gives each row one, as a presence measures its leavers ahead. Not for an app to give.
    */
   readonly popBox?: (() => PopBox | undefined) | undefined
 }

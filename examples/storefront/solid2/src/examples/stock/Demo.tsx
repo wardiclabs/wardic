@@ -1,7 +1,7 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { type Accessor, createMemo, createSignal, For, isPending, Loading } from "solid-js"
 import { stock } from "~/lib/store.ts"
 
@@ -20,7 +20,7 @@ const FILL = { type: "spring", stiffness: 140, damping: 22 } as const
  * and `filling()` says whether it's still on its way. Spread `fill` on the bar.
  */
 export function createMeter(level: Accessor<number>) {
-  const fill = ward({ initial: { scaleX: 0 }, animate: () => ({ scaleX: level() }), transition: FILL })
+  const fill = createWard({ initial: { scaleX: 0 }, animate: () => ({ scaleX: level() }), transition: FILL })
   // While its animation runs, its last landing is pending.
   const filling = () => isPending(() => fill.settled())
   return { fill, filling }

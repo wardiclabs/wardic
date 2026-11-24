@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
-import { ward, wards } from "~/lib/wardic-layout.ts"
+import { createWard, createWards } from "~/lib/wardic-layout.ts"
 import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js"
 import { cart, products } from "~/lib/store.ts"
 import { addToCart, setCartQuantity } from "~/server/store.ts"
@@ -28,8 +28,8 @@ const MAX_QUANTITY = 99
 export function createDrawer() {
   const [open, setOpen] = createSignal(false)
   const close = () => setOpen(false)
-  const backdrop = ward({ show: open }, fade)
-  const drawer = ward({ show: open }, slide)
+  const backdrop = createWard({ show: open }, fade)
+  const drawer = createWard({ show: open }, slide)
   onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close()
@@ -50,10 +50,10 @@ export function createDrawer() {
 export function createCartLists(options: { readonly lines: ReadonlyArray<DraftLine>; readonly suggestions: Accessor<ReadonlyArray<string>> }) {
   return {
     // Each line is a layout element.
-    lines: wards({ each: () => options.lines, key: (one) => one.productId, initial: false }, { ...line, layout: true, pop: true }),
-    empty: ward({ show: () => options.lines.length === 0, enter: false }, fade),
-    section: ward({ layout: "position" }),
-    offers: wards({ each: options.suggestions, initial: false }, { ...fade, layout: "position", pop: true }),
+    lines: createWards({ each: () => options.lines, key: (one) => one.productId, initial: false }, { ...line, layout: true, pop: true }),
+    empty: createWard({ show: () => options.lines.length === 0, enter: false }, fade),
+    section: createWard({ layout: "position" }),
+    offers: createWards({ each: options.suggestions, initial: false }, { ...fade, layout: "position", pop: true }),
   }
 }
 

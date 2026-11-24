@@ -1,6 +1,6 @@
 import { LAGOON_ARTICLE } from "@wardic/example-storefront-shared/stories"
 import { createScroll, createTransform } from "@wardic/solid"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { For } from "solid-js"
 
 /**
@@ -14,7 +14,7 @@ export function createReadingProgress(options: { readonly container?: () => HTML
   // The minutes left, read from the same progress.
   const minutesLeft = createTransform(scrollYProgress, [0, 1], [options.minutes, 0])
   // The bar is the scroll itself: no animation of its own.
-  const bar = ward({ style: { scaleX: scrollYProgress } })
+  const bar = createWard({ style: { scaleX: scrollYProgress } })
   return { bar, minutesLeft, progress: scrollYProgress }
 }
 

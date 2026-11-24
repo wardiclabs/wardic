@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { swap, ward } from "~/lib/wardic-layout.ts"
+import { createSwap, createWard } from "~/lib/wardic-layout.ts"
 import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
@@ -18,13 +18,13 @@ const panel = {
 
 /**
  * A set of tabs' motion, with no markup, for whichever tab `selected` gives. `panel()` is the ward of
- * the panel showing, one at a time (`swap`): the last panel leaves before the next enters, and the one
+ * the panel showing, one at a time (`createSwap`): the last panel leaves before the next enters, and the one
  * there as the page opens doesn't fade in. `indicator()` is the mark under a tab, made once in each
  * tab: one `layoutId` for them all, which carries it from tab to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
-  const shown = swap({ value: selected, initial: false }, panel)
-  const indicator = () => ward({ layoutId: options.indicator ?? "tab-indicator" })
+  const shown = createSwap({ value: selected, initial: false }, panel)
+  const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
   return { panel: shown, indicator }
 }
 

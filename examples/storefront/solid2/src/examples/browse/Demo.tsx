@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
-import { ward, wards } from "~/lib/wardic-layout.ts"
+import { createWard, createWards } from "~/lib/wardic-layout.ts"
 import { type Accessor, createMemo, createSignal, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
@@ -24,14 +24,14 @@ const item = {
  * made once in each card: its photo resizes with the view, and its words only travel.
  */
 export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
-  const rows = wards({ each: shown, key: (product) => product.id, initial: false }, { ...item, layout: true, pop: true })
+  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, { ...item, layout: true, pop: true })
   const inside = () => ({
     // The photo changes size between the views: plain layout, its corners kept round as it scales.
-    photo: ward({ layout: true }),
+    photo: createWard({ layout: true }),
     // Text only travels: `layout: "position"` moves it to its new place without stretching it.
-    name: ward({ layout: "position" }),
-    price: ward({ layout: "position" }),
-    tagline: ward({ layout: "position" }),
+    name: createWard({ layout: "position" }),
+    price: createWard({ layout: "position" }),
+    tagline: createWard({ layout: "position" }),
   })
   return { rows, inside }
 }

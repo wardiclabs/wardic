@@ -1,5 +1,5 @@
 import { correctParentTransform, WardicConfig } from "@wardic/solid"
-import { ward } from "~/lib/wardic-drag.ts"
+import { createWard } from "~/lib/wardic-drag.ts"
 import { createSignal, For } from "solid-js"
 
 const PIECES = [
@@ -15,7 +15,7 @@ const PIECES = [
  */
 export function createRoomPiece(options: { readonly within: () => HTMLElement | undefined; readonly at: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } }) {
   const at = options.at
-  const piece = ward({
+  const piece = createWard({
     drag: true,
     dragConstraints: options.within,
     dragElastic: 0.1,

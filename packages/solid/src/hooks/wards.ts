@@ -1,31 +1,31 @@
 /**
- * `wards(list, ...parts)` and `swap(value, ...parts)` (probe: hooks-first): wards made by a hook for
- * what comes and goes, and not by the `<For>` or `<Show>` that renders them, so a ward outlives its
- * item's place on the page. No `<AnimatePresence>`.
+ * `createWards(list, ...parts)` and `createSwap(value, ...parts)` (probe: hooks-first): wards made by a
+ * hook for what comes and goes, and not by the `<For>` or `<Show>` that renders them, so a ward
+ * outlives its item's place on the page. No `<AnimatePresence>`.
  *
- * **`wards`**: a ward for each item of a list. An item that leaves the list stays in what `wards`
+ * **`createWards`**: a ward for each item of a list. An item that leaves the list stays in what it
  * returns, at its index, until its ward's exit has landed; one that comes back first carries on from
  * where it is.
  *
  * ```tsx
- * const rows = wards(() => props.posts, { initial: { opacity: 0 }, animate: { opacity: 1 } })
+ * const rows = createWards(() => props.posts, { initial: { opacity: 0 }, animate: { opacity: 1 } })
  * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
  * ```
  *
- * **`swap`**: one ward at a time, for a value that changes. The ward of the value that was leaves, and
- * only once it has gone does the new value's ward enter. A value of `undefined`, `null` or `false`
- * shows nothing.
+ * **`createSwap`**: one ward at a time, for a value that changes. The ward of the value that was
+ * leaves, and only once it has gone does the new value's ward enter. A value of `undefined`, `null` or
+ * `false` shows nothing.
  *
  * ```tsx
- * const panel = swap(tab, { initial: { opacity: 0 }, animate: { opacity: 1 } })
+ * const panel = createSwap(tab, { initial: { opacity: 0 }, animate: { opacity: 1 } })
  * <Show when={panel()} keyed>{(row) => <div {...row}><Panel tab={row.item} /></div>}</Show>
  * ```
  *
  * - **The first argument** is the list's, or the value's, accessor; or `{ each, key, initial }`
- *   (`{ value, key, initial }` for `swap`). Items match by identity, as `<For>`'s, or by `key` for items
- *   made again (a refetch). `initial: false`: what's there at first has no entrance, and what comes
- *   later enters from its `initial`.
- * - **Each ward** is `ward({ show }, ...parts)`, its `show` whether its item is there, with `item`
+ *   (`{ value, key, initial }` for `createSwap`). Items match by identity, as `<For>`'s, or by `key` for
+ *   items made again (a refetch). `initial: false`: what's there at first has no entrance, and what
+ *   comes later enters from its `initial`.
+ * - **Each ward** is `createWard({ show }, ...parts)`, its `show` whether its item is there, with `item`
  *   (reactive: the latest under its key, and the last once it has gone) and `index()` (its place among
  *   what's rendered).
  * - **A row that pops** (`pop` in its parts) is measured before the change that takes it out reaches
@@ -43,7 +43,7 @@ import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
 import { type HookWard, type HookWardOf, popAnchorsFor } from "./ward.ts"
 
-/** A list for `wards`, with how its items match. */
+/** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
   /** The list. */
   readonly each: Accessor<ReadonlyArray<T>>
@@ -53,7 +53,7 @@ export interface WardsSource<T> {
   readonly initial?: false | undefined
 }
 
-/** A value for `swap`, with how it's matched. */
+/** A value for `createSwap`, with how it's matched. */
 export interface SwapSource<T> {
   /** The value: `undefined`, `null` or `false` shows nothing. */
   readonly value: Accessor<T>
@@ -77,10 +77,10 @@ export type RowWard<T> = HookWard & Row<T>
 /** A part for every row, or a function of each row that gives its part. */
 export type RowPart<T> = Part | ((row: Row<T>) => Part)
 
-/** `wards(list, ...parts)`. */
+/** `createWards(list, ...parts)`. */
 export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
 
-/** `swap(value, ...parts)`. */
+/** `createSwap(value, ...parts)`. */
 export type HookSwapOf = <T>(source: Accessor<T> | SwapSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => Accessor<RowWard<NonNullable<T>> | undefined>
 
 const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
@@ -97,7 +97,7 @@ interface Kept<T> {
 interface Keeping<T> {
   readonly key: (item: T) => unknown
   readonly initial: false | undefined
-  /** A new item stays out while a row is still leaving: one thing at a time, `swap`'s. */
+  /** A new item stays out while a row is still leaving: one thing at a time, `createSwap`'s. */
   readonly waits: boolean
 }
 
@@ -215,7 +215,7 @@ const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: 
   return createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
 }
 
-/** `wards` over `ward`: each row's ward is that function's. */
+/** `createWards` over a `createWard`: each row's ward is that function's. */
 export const hookWardsOf =
   (ward: HookWardOf): HookWardsOf =>
   <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => {
@@ -226,7 +226,7 @@ export const hookWardsOf =
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
 
-/** `swap` over `ward`: a list of the one value, each new one waiting for the last to go. */
+/** `createSwap` over a `createWard`: a list of the one value, each new one waiting for the last to go. */
 export const hookSwapOf =
   (ward: HookWardOf): HookSwapOf =>
   <T>(source: Accessor<T> | SwapSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => {

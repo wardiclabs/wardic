@@ -3,7 +3,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createSpring, createTransform } from "@wardic/solid"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { createEffect, createSignal, For, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -40,7 +40,7 @@ export function createSpotlight(options: { readonly tilt?: number } = {}) {
   const lightY = createTransform(springDown, [-1, 1], ["0%", "100%"])
 
   // Its light comes on under the pointer, and its `style` tilts it and places the light.
-  const card = ward({
+  const card = createWard({
     variants: lighting,
     initial: "rest",
     animate: "rest",

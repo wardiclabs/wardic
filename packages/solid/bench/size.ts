@@ -179,57 +179,59 @@ render(() => <WardicProvider env={DomLive}><Card /></WardicProvider>, document.b
 
 /** What each of the hooks' apps renders (probe: hooks-first): its component's body, and its markup. */
 const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: string; readonly solid?: string }>> = {
-  // One plain part: the hooks' `ward` straight onto today's.
+  // One plain part: the hooks' `createWard` straight onto today's ward.
   ward: {
-    body: `const card = ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+    body: `const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
   },
   // Two parts, one a `part(fn)`: the joined config and the ward it's handed.
   parts: {
     body: `const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-  const card = ward(fade, part((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
+  const card = createWard(fade, part((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
     markup: `<div {...card}>hi</div>`,
   },
   // A leader and a follower, timed by `followers`.
   follow: {
-    body: `const list = ward({ initial: "hidden", animate: "shown", variants: { hidden: {}, shown: { followers: { stagger: 0.05 } } } })
-  const item = ward({ follow: list, variants: { hidden: { opacity: 0 }, shown: { opacity: 1 } } })`,
+    body: `const list = createWard({ initial: "hidden", animate: "shown", variants: { hidden: {}, shown: { followers: { stagger: 0.05 } } } })
+  const item = createWard({ follow: list, variants: { hidden: { opacity: 0 }, shown: { opacity: 1 } } })`,
     markup: `<ul {...list}><li {...item}>hi</li></ul>`,
   },
   // A `show` ward: its exit and its hiding, with no AnimatePresence.
   show: {
     body: `const [shown] = createSignal(true)
-  const card = ward({ show: shown, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+  const card = createWard({ show: shown, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
     solid: "createSignal",
   },
   // A list's wards, each kept until its exit lands.
   wards: {
     body: `const [items] = createSignal([1, 2, 3])
-  const rows = wards(items, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
+  const rows = createWards(items, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
     markup: `<For each={rows()}>{(row) => <div {...row}>{row.item}</div>}</For>`,
     solid: "createSignal, For",
   },
 }
 
+/** What a hooks app's `makeWard` is given and returns: the hooks alone, or `elements` and its `w` too. */
+const MADE = {
+  hooks: { imported: "makeWard, part", given: "", made: "{ createWard, createWards }", named: "void part\nvoid createWards\n" },
+  elements: { imported: "elements, makeWard, part", given: ", elements", made: "{ createWard, createWards, w }", named: "void part\nvoid createWards\nvoid w\n" },
+} as const
+
 /**
- * A hooks-first app (probe: hooks-first): `setupWardic` in a provider's place, and `ward` or `wards` from
- * the hooks' `createWardic(features)`. What an app that never renders a Wardic component pays, piece by
- * piece: `kind` is one of {@link HOOKS}.
+ * A hooks-first app (probe: hooks-first): one `makeWard` in a provider's place, and its `createWard` or
+ * `createWards`. What an app that never renders a Wardic component pays, piece by piece: `kind` is one
+ * of {@link HOOKS}. `having` `"elements"` gives its `makeWard` the elements too, for what `w` adds.
  */
-const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, maker: "createWardic" | "createHooksOnly" | "createWardOnly" = "createWardic"): string => {
+const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, having: keyof typeof MADE = "hooks"): string => {
   const app = HOOKS[kind]!
   const solid = app.solid === undefined ? "" : `import { ${app.solid} } from "solid-js"\n`
-  // `createWardOnly` gives no `wards`, and its app names no `part`: the least a hooks app can carry.
-  const made = maker === "createWardOnly" ? "{ ward }" : "{ ward, wards }"
-  const named = maker === "createWardOnly" ? "" : "void part\nvoid wards\n"
-  const imported = maker === "createWardOnly" ? `${maker}, setupWardic` : `${maker}, part, setupWardic`
+  const { imported, given, made, named } = MADE[having]
   return `${solid}import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
 import { ${features.join(", ")} } from "${entry}"
 import { ${imported} } from "${entry}/hooks/index"
-setupWardic({ env: DomLive })
-const ${made} = ${maker}([${features.join(", ")}])
+const ${made} = makeWard({ env: DomLive, features: [${features.join(", ")}]${given} })
 ${named}const Card = () => {
   ${app.body}
   return ${app.markup}
@@ -437,9 +439,8 @@ const APPS: ReadonlyArray<App> = [
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
   { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
   { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
-  // The same fade from an instance with no `w`: `ward` alone, then `ward` and `wards`.
-  { name: "h2-ward-alone", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "createWardOnly") },
-  { name: "h2-hooks-alone", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "createHooksOnly") },
+  // The same fade from a `makeWard` given `elements`: what its `w` adds.
+  { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
   { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid") },

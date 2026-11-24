@@ -1,6 +1,6 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { ward } from "~/lib/wardic-layout.ts"
+import { createWard } from "~/lib/wardic-layout.ts"
 import { action, createEffect, createMemo, createOptimistic, createSignal, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
@@ -30,10 +30,10 @@ export function createAddedNotice(ms = 3000) {
   })
   // The button's width follows its label: `layout` animates the change, and the label,
   // `layout: "position"`, travels with it instead of stretching.
-  const button = ward({ layout: true })
-  const label = ward({ layout: "position" })
+  const button = createWard({ layout: true })
+  const label = createWard({ layout: "position" })
   // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
-  const link = ward({ show: added }, viewCart)
+  const link = createWard({ show: added }, viewCart)
   return { added, show: () => setShown({}), clear: () => setShown(undefined), button, label, link }
 }
 

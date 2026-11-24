@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { createAnimate, createDrag, createTransform } from "@wardic/solid"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { ward } from "~/lib/wardic-drag.ts"
+import { createWard } from "~/lib/wardic-drag.ts"
 
 /** The pieces to compare, before and after their glaze. */
 const PIECES = ["celadon-bowl", "moon-vase", "painted-jug"].map((id) => PRODUCTS.find((product) => product.id === id)!)
@@ -24,10 +24,10 @@ export function createCompare() {
   })
 
   // The handle drags across the photo, and stays where it's let go.
-  const handle = ward({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } })
+  const handle = createWard({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } })
   // Where Wardic draws the handle, as it moves: the photo splits there, through a custom property.
   const x = handle.read("x")
-  const compare = ward({ style: { "--split": createTransform(x, (offset: number) => `calc(50% + ${offset}px)`) } })
+  const compare = createWard({ style: { "--split": createTransform(x, (offset: number) => `calc(50% + ${offset}px)`) } })
   // The handle's own drag, as state: the labels show while it's held.
   const drag = createDrag(handle)
   const held = () => {
@@ -35,8 +35,8 @@ export function createCompare() {
     return sample !== null && sample.phase !== "end"
   }
   const shown = () => ({ opacity: held() ? 1 : 0, y: held() ? 0 : -6 })
-  const before = ward({ animate: shown })
-  const after = ward({ animate: shown })
+  const before = createWard({ animate: shown })
+  const after = createWard({ animate: shown })
 
   // The keyboard moves the handle a tenth of the photo, Home and End to either side. Each press steps
   // on from where the last one was sending it, until it gets there; a drag takes over from them.

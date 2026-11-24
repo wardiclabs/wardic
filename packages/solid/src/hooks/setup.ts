@@ -1,7 +1,7 @@
 /**
- * `setupWardic(options)` (probe: hooks-first): Wardic for a page with no `<WardicProvider>`. Called
- * once, at the app's entry, with what the provider took: its `env`, and `strict`, `reducedMotion`,
- * `appear`, `scaleCorrectors` or `features`. Every hook, `w.*` element and `<AnimatePresence>` with no
+ * The page's half of `makeWard` (probe: hooks-first): Wardic for a page with no `<WardicProvider>`.
+ * `makeWard` calls it once, with what the provider took: its `env`, and `strict`, `reducedMotion`,
+ * `appear`, `nonce` or `scaleCorrectors`. Every hook, `w.*` element and `<AnimatePresence>` with no
  * provider above it then runs on the page's one runtime, built the first time one of them asks and
  * kept for the page's life. A provider above still wins, so a test or a second Environment keeps its own.
  *
@@ -25,8 +25,11 @@ import { getOwner } from "solid-js"
 import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
 import type { WardicContextValue } from "../runtime.ts"
 
-/** What `setupWardic` takes: `<WardicProvider>`'s props, without its children. */
-export type SetupOptions = Parameters<typeof pageContextOf>[0]
+/**
+ * A page's settings: `<WardicProvider>`'s props, without its children and its `features`, which a
+ * `makeWard`'s wards bring themselves.
+ */
+export type PageOptions = Omit<Parameters<typeof pageContextOf>[0], "features">
 
 /** One server render's context, and what registers its Appear `<style>` where it's asked from. */
 interface Render {
@@ -37,7 +40,7 @@ interface Render {
 const NO_TAGS: Array<HeadTag> = []
 
 /** A server render's context: its Appear `<style>` registered by each owner that reads it, written once. */
-const renderOf = (options: SetupOptions): Render => {
+const renderOf = (options: PageOptions): Render => {
   const value = pageContextOf(options)
   const appear = value.appear
   if (Predicate.isUndefined(appear)) return { value, register: constVoid }
@@ -62,13 +65,8 @@ const renderOf = (options: SetupOptions): Render => {
   }
 }
 
-/**
- * Sets Wardic up for the page: its Environment and settings, with no provider to render.
- *
- *     // src/entry.tsx
- *     setupWardic({ env: DomLive, strict: true })
- */
-export const setupWardic = (options: SetupOptions): void => {
+/** Sets Wardic up for the page: its Environment and settings, with no provider to render. */
+export const setupPage = (options: PageOptions): void => {
   // A build-time flag in a plain `if`: a client build drops the server's half.
   if (isServer) {
     // Module state (#460, Q7): each render's context, held weakly by the render's writer.

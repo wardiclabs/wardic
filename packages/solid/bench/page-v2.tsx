@@ -17,7 +17,7 @@ import { DomLive } from "@wardic/dom"
 import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
-import { createWardic as createHooks, setupWardic } from "@wardic/solid/hooks/index"
+import { makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import { createSignal, flush, For, isPending, Show } from "solid-js"
 
@@ -276,10 +276,9 @@ const Layout = () => (
   </WardicProvider>
 )
 // `--hooks` (probe: hooks-first): the hooks' wards against today's, on one Wardic instance's Features.
-// `setupWardic` is the page's, for the pages with no provider; a provider above still wins on the rest.
-setupWardic({ env: DomLive })
+// `makeWard` is the page's, for the pages with no provider; a provider above still wins on the rest.
 const today = createWardic([domAnimation, colors])
-const hooks = createHooks([domAnimation, colors])
+const hooks = makeWard({ env: DomLive, features: [domAnimation, colors] })
 const boxConfig = () => ({
   initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" },
   animate: () => ({ opacity: target().o, "background-color": target().c }),
@@ -296,9 +295,9 @@ const InstanceWards = () => (
     </Show>
   </WardicProvider>
 )
-/** `?kind=hook-ward`: the hooks' `ward` of one plain part, with no provider. */
+/** `?kind=hook-ward`: the hooks' `createWard` of one plain part, with no provider. */
 const HookWardBox = () => {
-  const card = hooks.ward(boxConfig())
+  const card = hooks.createWard(boxConfig())
   return <div class="b" {...card()} />
 }
 const HookWards = () => (
@@ -308,7 +307,7 @@ const HookWards = () => (
 )
 /** `?kind=hook-parts`: the same ward of two parts, joined. */
 const HookPartsBox = () => {
-  const card = hooks.ward({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }, { animate: () => ({ opacity: target().o, "background-color": target().c }) })
+  const card = hooks.createWard({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }, { animate: () => ({ opacity: target().o, "background-color": target().c }) })
   return <div class="b" {...card()} />
 }
 const HookParts = () => (
@@ -327,9 +326,9 @@ const Presence = () => (
     </AnimatePresence>
   </WardicProvider>
 )
-/** `?kind=hook-rows`: the same rows as the hooks' `wards`, each kept until its exit lands. */
+/** `?kind=hook-rows`: the same rows as the hooks' `createWards`, each kept until its exit lands. */
 const HookRows = () => {
-  const list = hooks.wards(rows, FADE)
+  const list = hooks.createWards(rows, FADE)
   return <For each={list()}>{(row) => <div class="b" {...row()} />}</For>
 }
 const pages = {

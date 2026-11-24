@@ -1,8 +1,8 @@
 /**
- * The Wardic instance of a page that drags and lays out (#516): `drag` and `layout` beside
- * `domAnimation`.
+ * The hooks of a page that drags and lays out (#516): `drag` and `layout` beside the storefront's own
+ * Features.
  */
-import { domAnimation, drag, layout } from "@wardic/solid"
-import { createWardic } from "@wardic/solid/hooks"
+import { drag, layout } from "@wardic/solid"
+import { wardic } from "~/lib/wardic.ts"
 
-export const { w, ward, wards, swap } = createWardic([domAnimation, drag, layout])
+export const { w, createWard, createWards, createSwap } = wardic.with([drag, layout])

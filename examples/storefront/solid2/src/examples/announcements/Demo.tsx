@@ -1,5 +1,5 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { swap, ward } from "~/lib/wardic.ts"
+import { createSwap, createWard } from "~/lib/wardic.ts"
 import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [
@@ -23,7 +23,7 @@ const message = {
 /**
  * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
  * ms of being seen, then the next. `message()` is the ward of the message showing, one at a time
- * (`swap`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
+ * (`createSwap`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
  * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
  * button's, and `step()` the next button's.
  */
@@ -55,8 +55,8 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
     else setProgress(shown / hold)
   })
 
-  const showing = swap(current, message)
-  const bar = ward({ style: { scaleX: progress } })
+  const showing = createSwap(current, message)
+  const bar = createWard({ style: { scaleX: progress } })
   return { message: showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
 }
 

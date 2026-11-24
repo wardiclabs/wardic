@@ -1,7 +1,7 @@
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { type Collection, LOOKBOOK } from "@wardic/example-storefront-shared/stories"
 import { createScroll, createTransform } from "@wardic/solid"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { For } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -27,7 +27,7 @@ export function createParallax(options: { readonly container: () => HTMLElement 
     if (reduced()) return 0
     return (progress - 0.5) * travel
   }
-  const layer = (travel: number) => ward({ style: { y: createTransform(scrollYProgress, depth(travel)) } })
+  const layer = (travel: number) => createWard({ style: { y: createTransform(scrollYProgress, depth(travel)) } })
   return { layer, progress: scrollYProgress }
 }
 

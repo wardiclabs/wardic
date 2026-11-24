@@ -512,9 +512,9 @@ if (hooksMode) {
   const ROW_TASKS = ["mount", "firstFrame", "retarget", "restRetarget"] as const
   const ROW_LABELS: Record<(typeof ROW_TASKS)[number], string> = { mount: "enter", firstFrame: "firstFrame", retarget: "leave", restRetarget: "until gone" }
   const PAIRS: ReadonlyArray<{ readonly title: string; readonly base: HookKind; readonly head: HookKind; readonly tasks: ReadonlyArray<(typeof WARD_TASKS)[number]>; readonly label: (task: string) => string }> = [
-    { title: "ward(config) of the hooks, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
-    { title: "ward(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
-    { title: "wards(rows) / <AnimatePresence> over a <For>", base: "presence", head: "hook-rows", tasks: ROW_TASKS, label: (task) => ROW_LABELS[task as (typeof ROW_TASKS)[number]] },
+    { title: "createWard(config), no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
+    { title: "createWard(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
+    { title: "createWards(rows) / <AnimatePresence> over a <For>", base: "presence", head: "hook-rows", tasks: ROW_TASKS, label: (task) => ROW_LABELS[task as (typeof ROW_TASKS)[number]] },
   ]
   const kinds: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "presence", "hook-rows"]
   const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = { "instance-ward": [], "hook-ward": [], "hook-parts": [], presence: [], "hook-rows": [] }

@@ -1,6 +1,6 @@
 import type { Notice } from "@wardic/example-storefront-shared/server"
 import type { RowWard } from "@wardic/solid/hooks"
-import { ward, wards } from "~/lib/wardic-drag-layout.ts"
+import { createWard, createWards } from "~/lib/wardic-drag-layout.ts"
 import { revalidate } from "@solidjs/router"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
 import { notices } from "~/lib/store.ts"
@@ -28,7 +28,7 @@ const UNDO_MS = 4000
  * rows below close the gap, each a layout element. The notices there as the page opens don't fade in.
  */
 export function createNoticeRows(list: Accessor<ReadonlyArray<Notice>>) {
-  const rows = wards({ each: list, key: (notice) => notice.id, initial: false }, { ...fade, layout: true, pop: true })
+  const rows = createWards({ each: list, key: (notice) => notice.id, initial: false }, { ...fade, layout: true, pop: true })
   return { rows }
 }
 
@@ -54,8 +54,8 @@ export function createNotice(options: { readonly leaving: Accessor<boolean>; rea
     if (options.leaving()) return left()
     return variantOf(out())
   }
-  const card = ward({ drag: "x", dragSnapToOrigin: true, variants: sides, initial: "shown", animate: side })
-  const undo = ward({ show: undoable }, fade)
+  const card = createWard({ drag: "x", dragSnapToOrigin: true, variants: sides, initial: "shown", animate: side })
+  const undo = createWard({ show: undoable }, fade)
 
   // A gesture, its animation and a request, as one sequence: the request goes only once the card
   // has landed off to the side and the undo window has passed.

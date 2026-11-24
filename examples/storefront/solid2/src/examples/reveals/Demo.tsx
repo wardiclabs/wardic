@@ -1,6 +1,6 @@
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import { STUDIO_CHAPTERS } from "@wardic/example-storefront-shared/stories"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { For } from "solid-js"
 
 const rise = {
@@ -14,14 +14,14 @@ const rise = {
  * `section` on the section, and call `piece()` once for each element that rises in.
  */
 export function createReveal(options: { readonly root: () => Element | undefined; readonly amount?: number; readonly stagger?: number }) {
-  const section = ward({
+  const section = createWard({
     variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.1 } } },
     initial: "hidden",
     whileInView: "shown",
     // Once, so scrolling back up doesn't hide it.
     viewport: { root: options.root, once: true, amount: options.amount ?? 0.35 },
   })
-  const piece = () => ward({ follow: section, variants: rise })
+  const piece = () => createWard({ follow: section, variants: rise })
   return { section, piece }
 }
 

@@ -2,7 +2,7 @@ import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Part } from "@wardic/solid/hooks"
-import { ward } from "~/lib/wardic.ts"
+import { createWard } from "~/lib/wardic.ts"
 import { createSignal, onSettled, Show } from "solid-js"
 
 const zoomOut = {
@@ -22,13 +22,13 @@ const rise = {
  * takes more parts, such as a button's hover and press.
  */
 export function createBanner(options: { readonly stagger?: number; readonly delay?: number } = {}) {
-  const banner = ward({
+  const banner = createWard({
     variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.12, delay: options.delay ?? 0.1 } } },
     initial: "hidden",
     animate: "shown",
   })
-  const photo = ward({ follow: banner, variants: zoomOut })
-  const line = (...more: ReadonlyArray<Part>) => ward({ follow: banner, variants: rise }, ...more)
+  const photo = createWard({ follow: banner, variants: zoomOut })
+  const line = (...more: ReadonlyArray<Part>) => createWard({ follow: banner, variants: rise }, ...more)
   return { banner, photo, line }
 }
 

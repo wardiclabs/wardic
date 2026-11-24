@@ -1,6 +1,6 @@
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import { createSpring, createTransform, type WardPointInfo } from "@wardic/solid"
-import { ward } from "~/lib/wardic-pan.ts"
+import { createWard } from "~/lib/wardic-pan.ts"
 import { createEffect, createSignal, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -33,9 +33,9 @@ export function createMagnifier(options: { readonly image: string; readonly zoom
   const insideY = createTransform(y, (at: number) => `${size / 2 - at * zoom}px`)
 
   // The photo: a hover or a press names "looking".
-  const photo = ward({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
+  const photo = createWard({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
   // The lens follows the photo's name, and its `style` puts it under the pointer.
-  const lens = ward({
+  const lens = createWard({
     follow: photo,
     variants: glass,
     style: () => ({
