@@ -1,9 +1,8 @@
 import { formatDay, formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { useAnimateLayout, w } from "~/lib/wardic-layout.ts"
-import { createMemo, createSignal, For, Loading, Show } from "solid-js"
+import { useAnimateLayout, ward } from "~/lib/wardic-layout.ts"
+import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { orders, products } from "~/lib/store.ts"
 
 // An order's pieces fade in once its row has started to open, and out quickly as it closes.
@@ -12,6 +11,20 @@ const reveal = {
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
 } as const
+
+/**
+ * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
+ * its button and `lines` on its pieces. The row is a layout element: it grows as its pieces show, and
+ * moves when the list is sorted again. Its pieces are shown while it's open; closing, they leave the
+ * flow at once (`mode: "popLayout"`), so the row shrinks while they fade, and then they hide.
+ */
+export function createOrderRow(open: Accessor<boolean>) {
+  return {
+    row: ward({ layout: true }),
+    summary: ward({ layout: "position" }),
+    lines: ward({ show: open, enter: false, mode: "popLayout", layout: "position" }, reveal),
+  }
+}
 
 const SORTS = { newest: "Newest first", oldest: "Oldest first", total: "Highest total" } as const
 type Sort = keyof typeof SORTS
@@ -62,25 +75,24 @@ export default function OrderHistory() {
             scrolled, so opening one lower down moves the rows below it, and nothing else. */}
         <ul class="orders" aria-busy={String(sorting()) as "true" | "false"}>
           <For each={sortedBy(history(), sort())}>
-            {(order) => (
-              <w.li class="order" layout>
-                <w.button class="order-summary" layout="position" aria-expanded={String(open() === order.id) as "true" | "false"} onClick={() => toggle(order.id)}>
+            {(order) => {
+              const motion = createOrderRow(() => open() === order.id)
+              return (
+              <li class="order" {...motion.row}>
+                <button class="order-summary" {...motion.summary} aria-expanded={String(open() === order.id) as "true" | "false"} onClick={() => toggle(order.id)}>
                   <span class="order-id">{order.id}</span>
                   <span class="order-day">{formatDay(order.placedOn)}</span>
                   <span class="status" data-status={order.status}>
                     {order.status}
                   </span>
                   <span class="order-total">{formatPrice(order.total)}</span>
-                </w.button>
-                <AnimatePresence initial={false} mode="popLayout">
-                  <Show when={open() === order.id}>
-                    <w.ul class="order-lines" layout="position" {...reveal}>
-                      <For each={order.lines}>{(line) => <OrderLine line={line} product={productOf(line.productId)} />}</For>
-                    </w.ul>
-                  </Show>
-                </AnimatePresence>
-              </w.li>
-            )}
+                </button>
+                <ul class="order-lines" {...motion.lines}>
+                  <For each={order.lines}>{(line) => <OrderLine line={line} product={productOf(line.productId)} />}</For>
+                </ul>
+              </li>
+              )
+            }}
           </For>
         </ul>
       </Loading>

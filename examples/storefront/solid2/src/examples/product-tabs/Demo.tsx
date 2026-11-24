@@ -1,15 +1,14 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
-import { createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
+import { ward, wards } from "~/lib/wardic-layout.ts"
+import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
 const TABS = ["Description", "Details", "Delivery"] as const
 type Tab = (typeof TABS)[number]
 
-// The panel that's going fades up and out, then the next fades up in (mode="wait").
+// The panel that's going fades up and out, then the next fades up in.
 const panel = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
@@ -17,10 +16,23 @@ const panel = {
   transition: { type: "tween", duration: 0.18 },
 } as const
 
+/**
+ * A set of tabs' motion, with no markup, for whichever tab `selected` gives. `panels()` is a ward for
+ * the panel showing: a list of one, in `mode: "wait"`, so the last panel leaves before the next
+ * enters, and the one there as the page opens doesn't fade in. `indicator()` is the mark under a tab,
+ * made once in each tab: one `layoutId` for them all, which carries it from tab to tab.
+ */
+export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
+  const panels = wards({ each: () => [selected()], mode: "wait", initial: false }, panel)
+  const indicator = () => ward({ layoutId: options.indicator ?? "tab-indicator" })
+  return { panels, indicator }
+}
+
 export default function ProductTabs() {
   const piece = createMemo(() => product("lagoon-vase"))
   const [tab, setTab] = createSignal<Tab>("Description")
   const photo = photoOf("lagoon-vase")
+  const tabs = createTabs(tab)
   return (
     <Loading fallback={<p class="muted">Loading the piece…</p>}>
       <article class="product-page">
@@ -32,28 +44,28 @@ export default function ProductTabs() {
           <p class="price">{formatPrice(piece().price)}</p>
           <div class="tabs" role="tablist" aria-label="About this piece">
             <For each={TABS}>
-              {(name) => (
-                <button class="tab" role="tab" aria-selected={String(tab() === name) as "true" | "false"} aria-controls="piece-panel" onClick={() => setTab(name)}>
-                  {name}
-                  {/* One indicator, under whichever tab is selected: its layoutId carries it from tab to tab. */}
-                  <Show when={tab() === name}>
-                    <w.span class="tab-indicator" layoutId="tab-indicator" />
-                  </Show>
-                </button>
-              )}
+              {(name) => {
+                // One indicator, under whichever tab is selected.
+                const indicator = tabs.indicator()
+                return (
+                  <button class="tab" role="tab" aria-selected={String(tab() === name) as "true" | "false"} aria-controls="piece-panel" onClick={() => setTab(name)}>
+                    {name}
+                    <Show when={tab() === name}>
+                      <span class="tab-indicator" {...indicator} />
+                    </Show>
+                  </button>
+                )
+              }}
             </For>
           </div>
           <div class="tab-panel" id="piece-panel" role="tabpanel" aria-label={tab()}>
-            <AnimatePresence mode="wait" initial={false}>
-              {/* keyed: each tab is a new child, so the last one leaves before it enters. */}
-              <Show when={tab()} keyed>
-                {(name) => (
-                  <w.div {...panel}>
-                    <PanelFor tab={name} piece={piece()} />
-                  </w.div>
-                )}
-              </Show>
-            </AnimatePresence>
+            <For each={tabs.panels()}>
+              {(row) => (
+                <div {...row}>
+                  <PanelFor tab={row.item} piece={piece()} />
+                </div>
+              )}
+            </For>
           </div>
         </div>
       </article>

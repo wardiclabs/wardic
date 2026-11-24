@@ -1,6 +1,6 @@
-import { AnimatePresence, createAnimationFrame, createCycle, createPageInView } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
-import { createSignal, Show } from "solid-js"
+import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
+import { ward, wards } from "~/lib/wardic.ts"
+import { createSignal, For } from "solid-js"
 
 const MESSAGES = [
   "Free delivery on orders over £60",
@@ -12,7 +12,7 @@ const MESSAGES = [
 // How long each message stays, in milliseconds of the page being seen.
 const HOLD = 4000
 
-// The message going fades up and out, then the next fades up in (mode="wait").
+// The message going fades up and out, then the next fades up in.
 const message = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
@@ -20,12 +20,21 @@ const message = {
   transition: { type: "tween", duration: 0.2 },
 } as const
 
-export default function Announcements() {
+/**
+ * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
+ * ms of being seen, then the next. `rows()` is a ward for the message showing (a list of one, in
+ * `mode: "wait"`, so one leaves before the next enters), and `bar` its time as a bar. Give `hovered` to
+ * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
+ * button's, and `step()` the next button's.
+ */
+export function createAnnouncements(messages: ReadonlyArray<string>, options: { readonly hold?: number } = {}) {
+  const hold = options.hold ?? HOLD
   // One message at a time: `next()` steps to the following one, the first after the last.
-  const [current, next] = createCycle(...MESSAGES)
+  const [current, next] = createCycle(...messages)
   // Whether the page is shown: a tab in the background spends no time on messages nobody sees.
   const visible = createPageInView()
-  const [hovered, setHovered] = createSignal(false)
+  // The pointer resting on it, as state: a sensor, given to the element as its `ref`.
+  const hovered = createHover()
   const [held, setHeld] = createSignal(false)
   // How far the message is through its time, 0 to 1: the bar under it, as a live value.
   const [progress, setProgress] = createSignal(0)
@@ -42,30 +51,35 @@ export default function Announcements() {
   createAnimationFrame((_, delta) => {
     if (!visible() || hovered() || held()) return
     shown += delta
-    if (shown >= HOLD) step()
-    else setProgress(shown / HOLD)
+    if (shown >= hold) step()
+    else setProgress(shown / hold)
   })
 
+  const rows = wards({ each: () => [current()], mode: "wait" }, message)
+  const bar = ward({ style: { scaleX: progress } })
+  return { rows, bar, hovered, held, toggle: () => setHeld(!held()), step }
+}
+
+export default function Announcements() {
+  const news = createAnnouncements(MESSAGES)
+
   return (
-    <div class="announcements" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+    <div class="announcements" ref={news.hovered}>
       <div class="announcement">
-        <AnimatePresence mode="wait">
-          {/* keyed: each message is a new child, so the last one leaves before the next enters. */}
-          <Show when={current()} keyed>
-            {(text) => (
-              <w.p class="announcement-message" {...message}>
-                {text}
-              </w.p>
-            )}
-          </Show>
-        </AnimatePresence>
+        <For each={news.rows()}>
+          {(row) => (
+            <p class="announcement-message" {...row}>
+              {row.item}
+            </p>
+          )}
+        </For>
       </div>
-      <w.div class="announcement-bar" style={{ scaleX: progress }} />
+      <div class="announcement-bar" {...news.bar} />
       <div class="announcement-controls">
-        <button type="button" class="button quiet" aria-pressed={String(held()) as "true" | "false"} onClick={() => setHeld(!held())}>
-          {held() ? "Play" : "Pause"}
+        <button type="button" class="button quiet" aria-pressed={String(news.held()) as "true" | "false"} onClick={news.toggle}>
+          {news.held() ? "Play" : "Pause"}
         </button>
-        <button type="button" class="button quiet" onClick={step}>
+        <button type="button" class="button quiet" onClick={news.step}>
           Next
         </button>
       </div>

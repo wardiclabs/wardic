@@ -53,6 +53,8 @@ const withMounted = (ward: Ward, mounted: Accessor<boolean>): HookWard => Object
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 interface ShowState {
+  /** Whether it's shown, as a memo of its `show`: what changes only when the answer does. */
+  shown: Accessor<boolean>
   mounted: Accessor<boolean>
   /** Whether it has somewhere to leave to: with none, it's gone at once, and nothing is popped. */
   leaves: Accessor<boolean>
@@ -66,8 +68,12 @@ interface ShowState {
 const showing =
   (state: ShowState) =>
   (parts: Joined): Shown | undefined => {
-    const show = parts.show
-    if (Predicate.isUndefined(show)) return undefined
+    const given = parts.show
+    if (Predicate.isUndefined(given)) return undefined
+    // Its value, through a memo: an accessor such as `() => open().has(id)` runs again whenever what
+    // it reads changes, with the same answer most times, and only a new answer is a change here.
+    const show = createMemo<boolean>(() => given() === true)
+    state.shown = show
     // Counts `show`'s changes, and each exit records the count it landed in: a later change of `show`
     // makes an earlier landing stale with nothing to reset (as @solid-primitives/presence does).
     const generation = createMemo<number>((previous) => {
@@ -77,9 +83,9 @@ const showing =
     const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0, SHOWN_SIGNAL)
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
     const exit = (): unknown => {
-      const given = parts.value("exit")
-      if (given === false) return undefined
-      if (Predicate.isNotUndefined(given)) return given
+      const own = parts.value("exit")
+      if (own === false) return undefined
+      if (Predicate.isNotUndefined(own)) return own
       const initial = parts.value("initial")
       if (initial === false) return undefined
       return initial
@@ -135,8 +141,8 @@ const unpin = (el: HTMLElement): void => {
  * `PresenceController`'s `projection.notify()`). Nothing with no `layout` Feature built, or on a server.
  */
 const popping = (ward: Ward, made: Joined, state: ShowState): void => {
-  const show = made.show
-  if (Predicate.isUndefined(show)) return
+  if (Predicate.isUndefined(made.show)) return
+  const show = state.shown
   const sensed = sensedOf(ward)
   const projection = useBuiltProjection()
   const told = (): void => {
@@ -210,7 +216,7 @@ export const hookWardOf =
       if (Predicate.isUndefined(handle)) handle = wardWith(NO_CONFIG, internalsOf(options, kind))
       return functionOf(each)(handle)
     })
-    const state: ShowState = { mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
+    const state: ShowState = { shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
     const made = joined(configs, showing(state))
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }

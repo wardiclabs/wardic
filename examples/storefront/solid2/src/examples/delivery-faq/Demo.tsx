@@ -1,6 +1,6 @@
-import { AnimatePresence, createInstantTransition } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
-import { createSignal, For, Show } from "solid-js"
+import { createInstantTransition } from "@wardic/solid"
+import { ward } from "~/lib/wardic-layout.ts"
+import { type Accessor, createSignal, For } from "solid-js"
 
 const QUESTIONS = [
   {
@@ -33,6 +33,29 @@ const answer = {
 // `duration` makes a tween, eased out.
 const chevron = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
 
+/**
+ * One question's motion, with no markup, for whether it's `open`. Spread `item` on the card,
+ * `question` on its button, `chevron` on its mark and `answer` on the answer.
+ *
+ * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
+ *   as they are while it scales, and the cards below slide down to make room.
+ * - The answer is shown while it's open. A closing one leaves the flow at once (`mode: "popLayout"`),
+ *   so its card shrinks while it fades, and then it hides.
+ * - `enter: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
+ */
+export function createFaqItem(open: Accessor<boolean>) {
+  const state = () => {
+    if (open()) return "open"
+    return "shut"
+  }
+  return {
+    item: ward({ layout: true }),
+    question: ward({ layout: "position" }),
+    chevron: ward({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
+    answer: ward({ show: open, enter: false, mode: "popLayout", layout: "position" }, answer),
+  }
+}
+
 export default function DeliveryFaq() {
   // Each answer opens on its own; the first is open as the page loads.
   const [open, setOpen] = createSignal<ReadonlySet<number>>(new Set([0]))
@@ -42,10 +65,6 @@ export default function DeliveryFaq() {
     if (next.has(index)) next.delete(index)
     else next.add(index)
     setOpen(next)
-  }
-  const stateOf = (index: number) => {
-    if (isOpen(index)) return "open"
-    return "shut"
   }
   // Open all and Close all land at once: an Instant change, so every card takes its new size, and
   // every answer and chevron its end, with no animation. Four cards growing together, and the rest
@@ -65,27 +84,22 @@ export default function DeliveryFaq() {
       </div>
       <ul class="faq">
         <For each={QUESTIONS}>
-          {(item, index) => (
-            // Each item grows as its answer opens: layout animates its size, its rounded corners and
-            // shadow kept as they are while it scales, and the items below slide down to make room.
-            <w.li class="faq-item" layout>
-              <w.button class="faq-question" layout="position" aria-expanded={String(isOpen(index())) as "true" | "false"} onClick={() => toggle(index())}>
-                <span>{item.question}</span>
-                {/* initial={false}: the answer open when the page loads has its chevron turned already. */}
-                <w.span class="chevron" variants={chevron} initial={false} animate={stateOf(index())} transition={{ duration: 0.2 }} aria-hidden="true">
-                  ⌄
-                </w.span>
-              </w.button>
-              {/* popLayout: a closing answer leaves the flow at once, so its card shrinks while it fades. */}
-              <AnimatePresence initial={false} mode="popLayout">
-                <Show when={isOpen(index())}>
-                  <w.div class="faq-answer" layout="position" {...answer}>
-                    <p>{item.answer}</p>
-                  </w.div>
-                </Show>
-              </AnimatePresence>
-            </w.li>
-          )}
+          {(item, index) => {
+            const faq = createFaqItem(() => isOpen(index()))
+            return (
+              <li class="faq-item" {...faq.item}>
+                <button class="faq-question" {...faq.question} aria-expanded={String(isOpen(index())) as "true" | "false"} onClick={() => toggle(index())}>
+                  <span>{item.question}</span>
+                  <span class="chevron" {...faq.chevron} aria-hidden="true">
+                    ⌄
+                  </span>
+                </button>
+                <div class="faq-answer" {...faq.answer}>
+                  <p>{item.answer}</p>
+                </div>
+              </li>
+            )
+          }}
         </For>
       </ul>
     </div>
