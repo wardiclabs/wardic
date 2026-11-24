@@ -1,6 +1,6 @@
 # A hooks-first API for Solid 2: the probe
 
-> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createSwap`), the hooks needing nothing set up, and `createSwap` taking the ward. Throwaway: nothing here is merged, pushed to GitHub or published.
+> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createSwap`), the hooks needing nothing set up, `createSwap` taking the ward that's spread, and three module splits in dom and core. Throwaway: nothing here is merged, pushed to GitHub or published.
 >
 > - **Branch:** `probe/hooks-first`, off `main` at `bdc70005`.
 > - **Host:** the local WSL machine (`kooki-kodes`), Bun 1.3.14, Node 24.22.3 through fnm for the storefront, Playwright's Chromium 1217. No timing run has been made yet: those go to the bench box, and each waits for a go.
@@ -58,7 +58,7 @@ export const { createWard, createWards, createSwap } = wardic
 | `pop` | On a `show` ward, or in a row's part: it's taken out of the flow as it starts to leave, pinned where it was. `true` pins it by its top left; `"bottom-right"` or another corner's name pins it by that corner, for a container that resizes as it goes. |
 | `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
 | `createWards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
-| `createSwap(ward, value \| { value, key, initial })` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. Its motion is a ward's, made by `createWard` as any other (the owner's change, 2026-11-24); it was `createSwap(value, ...parts)`. |
+| `createSwap(ward, value \| { value, key, initial })` | One thing at a time, for a value that changes: the last one leaves, then the new one enters. It returns the value on the page, and the ward given is what's spread. A value of `undefined`, `null` or `false` shows nothing. Its motion is a ward's, made by `createWard` as any other (the owner's change, 2026-11-24); it was `createSwap(value, ...parts)`. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
@@ -87,7 +87,7 @@ const heading = createWard({ follow: season, variants: line })
 | `packages/solid/bench/size.ts`, `run.ts`, `page-v2.tsx` | The measuring scripts: nine hooks apps and a baseline, what each Feature costs when it's fetched, and the `--hooks` pages. |
 | `packages/solid/tsconfig.test.json` | One path, so `tsc` finds the hooks' entry from the bench page. |
 
-Not edited: `@wardic/core`, `@wardic/dom`, the files Solid 1 imports from the binding, `sf:../../shared`, the Solid 1 and Foldkit storefronts.
+Not edited: the files Solid 1 imports from the binding, `sf:../../shared`, the Solid 1 and Foldkit storefronts. `@wardic/core` and `@wardic/dom` weren't either, until the owner asked for the three module splits (*The splits, probed*), which move code between their internal modules and change nothing either exports; before that, dom's one change was the export of `popBoxOf` and `pin`.
 
 The hooks are not in the package's `exports`. The storefront reaches them through an alias in its own `vite.config.ts` and `tsconfig.json` (`@wardic/solid/hooks`).
 
@@ -171,8 +171,28 @@ And what a ward fetches when it first uses one, each counted with what it import
 
 - **7.7 KB more than listing `domAnimation`,** though `hover`, `press` and `focus` have left the first chunk. A bundler splits by module, not by function. Code that only a Feature uses, in a module the base also imports, stays with the base once any chunk in the build needs it. That is 21 KB minified here, most of it culori's wide-gamut spaces (13.3), with parts of core (3.5) and Effect (2.5). The hooks' own loading code is 3 KB minified.
 - **25.7 KB less than every Feature,** which is the only other way to list nothing today.
-- **The fix is outside the probe's limits:** the colour spaces, and what else only Features use, in modules of their own in dom and core. The first chunk should then be about what listing `domAnimation` costs, with `drag` and `layout` paid for by the pages that use them. That is an expectation, not a measurement.
 - **A `makeWard` given its Features pays for the loads too** (135.8, from 124.4), since a `makeWard` given none falls back to them. One that couldn't fall back should read as it did.
+
+**The splits, probed** (the owner's go, 2026-11-24, past the probe's own limit on dom and core). Three moves, each of what every app reads out of a module whose rest only a Feature uses, with no change to what any module exports:
+
+| Moved | To | Out of |
+| --- | --- | --- |
+| `registerSpaces` and the twelve wide-gamut spaces | `dom/src/internal/colorSpaces.ts` | `internal/colors.ts` |
+| `readLayoutBox`, `measureLayoutBox` | `dom/src/internal/layout-box.ts` | `internal/measure.ts` |
+| `KEY`, `AT_REST` | `core/src/internal/projectionRest.ts` | `Projection.ts` |
+
+| The same fade, first chunk | gzip KB |
+| --- | --- |
+| Hooks, nothing set up, before the splits | 132.1 |
+| After the colour spaces' | 127.8 |
+| After all three | 125.7 |
+| Today: a kept ward, `domAnimation` listed | 125.6 |
+
+- **Listing nothing now costs what listing `domAnimation` does today,** to 0.1 KB, and 1.3 KB more than the hooks with it listed (124.4).
+- **The code went where it's used:** `colors` is 4.7 KB when fetched (from 0.2), `drag` 12.4 (from 10.6), `layout` 24.4 (from 22.1).
+- **What's left in the first chunk** is the hooks' own loading code, the helper Vite adds for a dynamic import, and functions of Effect's modules that only Features call (2.5 KB minified), which aren't ours to split.
+- **Today's apps gain too.** Of the 35 existing apps, 32 read the same. The two with lazy routes are 0.6 KB smaller (`s1-routes` 115.1 to 114.5, `s2-routes` 130.8 to 130.2): a Feature only a later page uses had the same code in the first page's chunk. `s1-dom-max` reads 0.1 KB more.
+- **Checked:** core's, dom's node and the site's tests (949), the Solid 2 server suite (165), the size gate over every app with no failure, and the storefront's smoke test (81 of 83, as `main`). dom's browser tests weren't run.
 
 **What isn't measured:** how long after a page opens a gesture's Feature is there. Until it arrives its gesture does nothing; an entrance needs no Feature, and a server-rendered one plays from CSS.
 
@@ -184,11 +204,25 @@ And what a ward fetches when it first uses one, each counted with what it import
 
 ### `createSwap` takes the ward
 
-The owner's change, the same day: a ward is always made by `createWard`, and `createSwap` is given it, `createSwap(panel, tab)`, as a sensor is.
+The owner's change, the same day: a ward is always made by `createWard`, and `createSwap` is given it, as a sensor is.
 
-- **The ward given isn't the one on the page.** Each value shown gets a ward of its own, made of the parts that one was made of (a ward keeps them), since each needs its own element and its own entrance. What `shown()` gives is spread, as before, and the ward given is never mounted.
-- **That's the prototype's shortcut.** The form that reads best has the ward given leave and come back itself, with `shown()` giving the value: `<div {...panel}>`. It needs a ward that can be told to leave from outside it, and `initial: false` known as the ward is made, since a ward reads its `initial` once.
-- **`createWards` still takes parts.** Its rows can each have a part of their own (a function of the row), which one ward given can't say.
+```tsx
+const panel = createWard(fadeUp)
+const shown = createSwap(panel, tab)
+
+<Show when={shown()} keyed>
+  {(tab) => <div {...panel}><PanelFor tab={tab} /></div>}
+</Show>
+```
+
+- **The ward given is the one spread, and `shown()` is the value on the page:** the form the owner chose over a first one, where `shown()` gave a ward to spread and the ward given was only a pattern.
+- **Underneath, each value still has a ward of its own,** made of the parts the given ward was made of, since each needs its own element and its own entrance. That's what kept the FAQ's answers from sliding in, and what `initial: false` rests on. The given ward forwards to the ward of the value on the page.
+- **A ward `createWard` hands out is a forwarding one,** a `Proxy` over the ward it made, so a later `createSwap` can point it elsewhere. A ward decides how it enters as it's made, on the server and the client alike, so a swap given a ward already made can't change that ward: it can only stand another in its place. Rows and a swap's own wards aren't forwarding.
+- **Its limits.** A sensor or a listener made on the given ward (`createHover(panel)`, `panel.when(…)`) reads the ward it forwarded to as it was made, and doesn't follow the next value's. The ward first made is never mounted. And every handed-out ward now costs a `Proxy`, with each read of it going through one: not measured.
+- **A real version** wouldn't forward. It would let a ward be told from outside to leave and to come back, and be told before it's made whether its first showing enters; both are in the binding's ward, not the hooks.
+- **A boolean value** (`createSwap(answer, open)`) is rendered by a plain `<Show>`: Solid's types refuse a keyed one a boolean.
+- **`createWards` still takes parts.** Its rows can each have a part of their own (a function of the row), which one ward given can't say. No example uses one.
+- **Checked:** a server test (HF6: the ward spread renders as the ward of the value showing, with and without `initial: false`, and nothing with no value), the four examples in a browser on a build (one leaves before the next enters; an answer open at load has no entrance; a closing one pops and travels 0 px), the smoke test (81 of 83) and its dev mode (79 of 82, the scenes).
 
 ### Types
 
@@ -221,6 +255,8 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | Wave 2 converted | 81 | The same two |
 | `makeWard`, `createWard`, `createWards`, `createSwap` | 81 | The same two |
 | The hooks with nothing set up; `createSwap(ward, value)` | 81 | The same two |
+| The splits in dom and core | 81 | The same two |
+| `createSwap`'s ward spread, and the value returned | 81 | The same two |
 
 The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. `main` was run once, so whether it flakes the same isn't known.
 
