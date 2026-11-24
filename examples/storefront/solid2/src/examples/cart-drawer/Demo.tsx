@@ -10,7 +10,7 @@ const SUGGESTED = ["white-bowl", "celadon-bowl", "slip-dish", "painted-jug"]
 
 // The drawer slides in from the right edge; a line arrives from the right and leaves the same way.
 const slide = { initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } } as const
-const line = { initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } } as const
+const slideIn = { initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } } as const
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } as const
 
 /** A cart line as the drawer's draft writes it: its quantity changed in place. */
@@ -50,7 +50,7 @@ export function createDrawer() {
 export function createCartLists(options: { readonly lines: ReadonlyArray<DraftLine>; readonly suggestions: Accessor<ReadonlyArray<string>> }) {
   return {
     // Each line is a layout element.
-    lines: createWards({ each: () => options.lines, key: (one) => one.productId, initial: false }, { ...line, layout: true, pop: true }),
+    lines: createWards({ each: () => options.lines, key: (one) => one.productId, initial: false }, { ...slideIn, layout: true, pop: true }),
     empty: createWard({ show: () => options.lines.length === 0, enter: false }, fade),
     section: createWard({ layout: "position" }),
     offers: createWards({ each: options.suggestions, initial: false }, { ...fade, layout: "position", pop: true }),

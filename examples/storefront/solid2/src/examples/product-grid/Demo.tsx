@@ -6,7 +6,7 @@ import { createWard } from "@wardic/solid/hooks"
 import { createMemo, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
-const item = {
+const riseIn = {
   hidden: { opacity: 0, y: 24 },
   shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 240, damping: 24 } },
 } as const
@@ -30,7 +30,7 @@ export function createProductGrid(options: { readonly stagger?: number; readonly
   })
   /** One card: it follows the grid in and lifts under the pointer, and its photo eases in with the hover. */
   const card = () => {
-    const made = createWard({ follow: grid, variants: item, whileHover: lift })
+    const made = createWard({ follow: grid, variants: riseIn, whileHover: lift })
     // The card's own hover, as state.
     const hovered = createHover(made)
     const photo = createWard({ animate: () => ZOOM[String(hovered()) as "true" | "false"] })

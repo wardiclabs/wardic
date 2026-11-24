@@ -6,7 +6,7 @@ import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
 
 // "View cart" slides out from behind the button once the piece is in the cart.
-const viewCart = {
+const slideIn = {
   initial: { opacity: 0, x: -12 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -12, transition: { type: "tween", duration: 0.12 } },
@@ -33,7 +33,7 @@ export function createAddedNotice(ms = 3000) {
   const button = createWard({ layout: true })
   const label = createWard({ layout: "position" })
   // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
-  const link = createWard({ show: added }, viewCart)
+  const link = createWard({ show: added }, slideIn)
   return { added, show: () => setShown({}), clear: () => setShown(undefined), button, label, link }
 }
 

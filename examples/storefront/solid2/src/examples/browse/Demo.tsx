@@ -10,7 +10,7 @@ type Filter = (typeof FILTERS)[number]
 type View = "grid" | "list"
 
 // A product a filter brings in grows into place; one it takes out shrinks and fades where it was.
-const item = {
+const growIn = {
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.9 },
@@ -24,7 +24,7 @@ const item = {
  * made once in each card: its photo resizes with the view, and its words only travel.
  */
 export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
-  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, { ...item, layout: true, pop: true })
+  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, { ...growIn, layout: true, pop: true })
   const inside = () => ({
     // The photo changes size between the views: plain layout, its corners kept round as it scales.
     photo: createWard({ layout: true }),

@@ -22,7 +22,7 @@ const QUESTIONS = [
 ] as const
 
 // An answer fades in once its card has started to grow, and out quickly as it closes.
-const answer = {
+const fade = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
@@ -31,7 +31,7 @@ const answer = {
 // The chevron turns over as its answer opens, on a short tween: a rotate's default is a lively
 // spring that swings past and back, which a chevron shouldn't (ADR-0051). With no `type`, a
 // `duration` makes a tween, eased out.
-const chevron = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
+const turnOver = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
 
 /**
  * One question's motion, with no markup, for whether it's `open`. Spread `item` on the card,
@@ -50,11 +50,11 @@ export function createFaqItem(open: Accessor<boolean>) {
     if (open()) return "open"
     return "shut"
   }
-  const body = createWard({ ...answer, pop: true, layout: "position" })
+  const body = createWard({ ...fade, pop: true, layout: "position" })
   return {
     item: createWard({ layout: true }),
     question: createWard({ layout: "position" }),
-    chevron: createWard({ variants: chevron, initial: false, animate: state, transition: { duration: 0.2 } }),
+    chevron: createWard({ variants: turnOver, initial: false, animate: state, transition: { duration: 0.2 } }),
     answer: body,
     answering: createSwap(body, { value: open, initial: false }),
   }

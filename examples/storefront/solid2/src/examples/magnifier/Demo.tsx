@@ -5,8 +5,8 @@ import { createEffect, createSignal, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
 // Hover or press names a variant on the photo; the lens follows it, and grows in.
-const frame = { rest: {}, looking: {} }
-const glass = {
+const lookStates = { rest: {}, looking: {} }
+const growIn = {
   rest: { opacity: 0, scale: 0.6 },
   looking: { opacity: 1, scale: 1, transition: { type: "spring", stiffness: 400, damping: 28 } },
 } as const
@@ -33,11 +33,11 @@ export function createMagnifier(options: { readonly image: string; readonly zoom
   const insideY = createTransform(y, (at: number) => `${size / 2 - at * zoom}px`)
 
   // The photo: a hover or a press names "looking".
-  const photo = createWard({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
+  const photo = createWard({ variants: lookStates, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
   // The lens follows the photo's name, and its `style` puts it under the pointer.
   const lens = createWard({
     follow: photo,
-    variants: glass,
+    variants: growIn,
     style: () => ({
       x,
       y,
