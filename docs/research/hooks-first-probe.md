@@ -91,7 +91,7 @@ The hooks are not in the package's `exports`. The storefront reaches them throug
 
 The plan allowed one additive function in core, so a follower that names its own gesture could stay a Variant child on the server too. It wasn't needed. `part.ts` resolves a follower's own names against its own variants as it joins its parts, so `whileTap: "pressed"` reaches the ward as `variants.pressed`. The ward then names no variant of its own, and Motion's rule keeps it a Variant child, on the server and the client alike.
 
-**Its limit:** a follower's own name no longer passes to followers of its own. `sf:examples/product-grid/Demo.tsx` meets it at once: a card follows the grid and would have its photo follow its hover. The photo hears the hover as state instead, as it does on `main`. A flag in core's `isVariantChild` would lift the limit, at the price of that one change outside Solid.
+**Its limit:** a follower's own name no longer passes to followers of its own. `sf:examples/product-grid/Demo.tsx` meets it at once: a card follows the grid and would have its photo follow its hover. The photo reads the hover as state instead, through `createHover(card)`. On `main` it listens for `hoverStart` and `hoverEnd` by hand, as the example predates the sensor's ward form (#884). A flag in core's `isVariantChild` would lift the limit, at the price of that one change outside Solid.
 
 **Also found:** a ward given as a parent must carry `variants` (#398's Listening ward rule), and a leader that only names its variants has none. The hooks give such a leader an empty set. This broke every example page until it was fixed, since the example frame's back link is one.
 
@@ -180,7 +180,7 @@ Wave 1: 12 examples and the shell. Each keeps the class names and attributes the
 | `before-after` | `ward`, `read`, `createDrag(ward)`, `.with({ ref })` | Two elements need their own `ref` beside the ward's. |
 | `arrange-room` | `ward` with `drag` | Its `<WardicConfig>` stays. |
 | `reveals`, `before-hydration` | `follow`, `followers` | |
-| `product-grid` | `follow`, `followers`, `when("hoverStart")` | Meets the following rule's limit (above). |
+| `product-grid` | `follow`, `followers`, `createHover(card)` | Meets the following rule's limit (above). |
 | `magnifier` | `follow`, gesture names passing to the follower | |
 | `add-to-cart` | `show`, layout keys | Hides; no `<Show>`. |
 | The shell, the example frame, the gallery | `ward`, `follow`, one shared part | `iconButton` is a part used by three buttons. |

@@ -1,8 +1,9 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
+import { createHover } from "@wardic/solid"
 import { ward } from "~/lib/wardic.ts"
-import { createEffect, createMemo, createSignal, For, Loading } from "solid-js"
+import { createMemo, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
 const item = {
@@ -10,7 +11,7 @@ const item = {
   shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 240, damping: 24 } },
 } as const
 
-// Under the pointer the card lifts, and its photo eases in. The photo hears the hover as state.
+// Under the pointer the card lifts, and its photo eases in. The photo reads the hover as state.
 const lift = { y: -4, transition: { type: "spring", stiffness: 400, damping: 28 } } as const
 
 /** The photo's scale, by whether its card is under the pointer. */
@@ -30,13 +31,8 @@ export function createProductGrid(options: { readonly stagger?: number; readonly
   /** One card: it follows the grid in and lifts under the pointer, and its photo eases in with the hover. */
   const card = () => {
     const made = ward({ follow: grid, variants: item, whileHover: lift })
-    const [hovered, setHovered] = createSignal(false)
-    createEffect(made.when("hoverStart"), () => {
-      setHovered(true)
-    })
-    createEffect(made.when("hoverEnd"), () => {
-      setHovered(false)
-    })
+    // The card's own hover, as state.
+    const hovered = createHover(made)
     const photo = ward({ animate: () => ZOOM[String(hovered()) as "true" | "false"] })
     return { card: made, photo, hovered }
   }
