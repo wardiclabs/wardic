@@ -12,6 +12,10 @@
  *   its `exit` (its `initial`, with none; `exit: false` leaves at once), then sets `display: none`.
  *   `mounted()` stays true until that exit has landed, and its followers', for a `<Show>` that removes
  *   it instead. It's the ward's own Retarget, run while it lives: no `<AnimatePresence>`.
+ * - **`mode: "popLayout"`** takes a `show` ward out of the flow as it starts to leave, pinned where it
+ *   was with the presence's own measure (dom's `popBoxOf` and `pin`), and puts it back when it's shown
+ *   again. Whatever its mode, the layout projection is told as it comes, pops and goes, so a `layout`
+ *   element beside it animates into or out of the space.
  *
  * Throwaway code: `show` is wired through the config (`animate` and `style` read through it), where a
  * real one would Retarget its spine itself, as a Scene object's exit does (`stage-ward.tsx`).
@@ -20,7 +24,9 @@
  */
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js"
-import { internalsOf, shareOf, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { pin, type PopAnchors, popBoxOf } from "@wardic/dom/unstable/PresenceController"
+import { useBuiltProjection } from "../provider.tsx"
+import { internalsOf, sensedOf, shareOf, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
 
 /** A ward made of parts: a ward, with `mounted`. */
@@ -48,6 +54,8 @@ const withMounted = (ward: Ward, mounted: Accessor<boolean>): HookWard => Object
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 interface ShowState {
   mounted: Accessor<boolean>
+  /** Whether it has somewhere to leave to: with none, it's gone at once, and nothing is popped. */
+  leaves: Accessor<boolean>
   /** Whether its followers have all landed: the finished ward's, once it's made. */
   followersLanded: Accessor<boolean>
   /** Told at each of the ward's landings. */
@@ -91,6 +99,7 @@ const showing =
       return !state.followersLanded()
     })
     state.mounted = mounted
+    state.leaves = () => Predicate.isNotUndefined(exit())
     state.landed = () => {
       if (untrack(show)) return
       setExitedIn(untrack(generation))
@@ -111,6 +120,66 @@ const showing =
       },
     }
   }
+
+/** What `pin` sets on a popped element, taken off again when it comes back or has gone. */
+const PINNED = ["position", "width", "height", "top", "bottom", "left", "right", "pointer-events"] as const
+
+/** A popped element back in the flow: every property its pin set, removed. */
+const unpin = (el: HTMLElement): void => {
+  for (const property of PINNED) el.style.removeProperty(property)
+}
+
+/**
+ * A `show` ward's place in the layout: popped out of the flow as it starts to leave, when its `mode`
+ * says so, and the layout projection told as it comes, pops and goes (a presence tells it the same,
+ * `PresenceController`'s `projection.notify()`). Nothing with no `layout` Feature built, or on a server.
+ */
+const popping = (ward: Ward, made: Joined, state: ShowState): void => {
+  const show = made.show
+  if (Predicate.isUndefined(show)) return
+  const sensed = sensedOf(ward)
+  const projection = useBuiltProjection()
+  const told = (): void => {
+    projection()?.notify()
+  }
+  const pops = made.own("mode") === "popLayout"
+  const anchors: PopAnchors = { x: (made.own("anchorX") as PopAnchors["x"] | undefined) ?? "left", y: (made.own("anchorY") as PopAnchors["y"] | undefined) ?? "top" }
+  let pinned: HTMLElement | undefined
+  const back = (): void => {
+    if (Predicate.isUndefined(pinned)) return
+    unpin(pinned)
+    pinned = undefined
+  }
+  // Its first run is its mount, which the projection hears of itself.
+  let first = true
+  createEffect(show, (shown) => {
+    if (first) {
+      first = false
+      return
+    }
+    if (shown) back()
+    else if (pops && untrack(state.leaves)) {
+      const el = sensed?.element()
+      if (Predicate.isNotUndefined(el)) {
+        const box = popBoxOf(el, anchors, undefined)
+        if (Predicate.isNotUndefined(box)) {
+          pin(box)
+          pinned = el
+        }
+      }
+    }
+    told()
+  })
+  // Gone: hidden by its `style`, so its pin comes off, and what's beside it closes up if it wasn't popped.
+  let wasMounted = untrack(state.mounted)
+  createEffect(state.mounted, (mounted) => {
+    if (mounted === wasMounted) return
+    wasMounted = mounted
+    if (mounted) return
+    back()
+    told()
+  })
+}
 
 /** The first `follow` among the plain parts: a `part(fn)`'s ward is made before its config is known. */
 const followOf = (parts: ReadonlyArray<Part>): PartConfig["follow"] => {
@@ -140,7 +209,7 @@ export const hookWardOf =
       if (Predicate.isUndefined(handle)) handle = wardWith(NO_CONFIG, internalsOf(options, kind))
       return functionOf(each)(handle)
     })
-    const state: ShowState = { mounted: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
+    const state: ShowState = { mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} }
     const made = joined(configs, showing(state))
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
@@ -149,6 +218,7 @@ export const hookWardOf =
       const provided = shareOf(ward)?.provided
       if (Predicate.isNotUndefined(provided)) state.followersLanded = provided.allChildrenSettled
       createEffect(ward.when("settled"), state.landed)
+      popping(ward, made, state)
     }
     return withMounted(ward, state.mounted)
   }

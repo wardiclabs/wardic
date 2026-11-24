@@ -9,8 +9,13 @@
  * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
  * ```
  *
- * - **`source`** is the list's accessor, or `{ each, key }`: items match by identity, as `<For>`'s,
- *   or by `key` for items made again (a refetch).
+ * - **`source`** is the list's accessor, or `{ each, key, mode, initial }`: items match by identity, as
+ *   `<For>`'s, or by `key` for items made again (a refetch).
+ * - **`mode`**: `"popLayout"` takes each leaving row out of the flow as it starts to leave, so the rows
+ *   after it take its place at once (each row's ward's own `mode`); `"wait"` keeps a new item out of
+ *   the list until every leaving row has gone, so a list of one switches one thing for another.
+ * - **`initial: false`**: the rows of the first list start at their `animate`, with no entrance; a row
+ *   that comes later enters from its `initial`.
  * - **Each ward** is `ward({ show }, ...parts)`, its `show` whether its item is in the list, with
  *   `item` (reactive: the latest item under its key) and `index()` (its place among what's rendered).
  * - **A function among the parts** is called for each row, with its `item` and `index`, and gives that
@@ -30,6 +35,13 @@ export interface WardsSource<T> {
   readonly each: Accessor<ReadonlyArray<T>>
   /** What an item is matched by, when the list's items are made again; left out, the item itself. */
   readonly key?: ((item: T) => unknown) | undefined
+  /** How a row leaves beside the others: popped out of the flow, or waited for before a new one comes. */
+  readonly mode?: "popLayout" | "wait" | undefined
+  /** `false`: the rows of the first list have no entrance. */
+  readonly initial?: false | undefined
+  /** Which edges a popped row is pinned by (Motion's `anchorX`, `anchorY`). */
+  readonly anchorX?: "left" | "right" | undefined
+  readonly anchorY?: "top" | "bottom" | undefined
 }
 
 /** What a row's function is handed: its item, and its place. */
@@ -62,7 +74,20 @@ export const hookWardsOf =
   (ward: HookWardOf): HookWardsOf =>
   <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => {
     const each = Predicate.isFunction(source) ? source : source.each
-    const keyOf: (item: T) => unknown = (Predicate.isFunction(source) ? undefined : source.key) ?? identity
+    const options: Partial<WardsSource<T>> = Predicate.isFunction(source) ? {} : source
+    const keyOf: (item: T) => unknown = options.key ?? identity
+    const waits = options.mode === "wait"
+    /** What every row's ward takes of the list's own: its pop, its anchors, and no entrance for the first list's. */
+    const listPart = (first: boolean): Part => {
+      const own: { mode?: "popLayout"; anchorX?: "left" | "right"; anchorY?: "top" | "bottom"; enter?: false } = {}
+      if (options.mode === "popLayout") own.mode = "popLayout"
+      if (Predicate.isNotUndefined(options.anchorX)) own.anchorX = options.anchorX
+      if (Predicate.isNotUndefined(options.anchorY)) own.anchorY = options.anchorY
+      if (first && options.initial === false) own.enter = false
+      return own
+    }
+    // The first list's rows: made before anything has been rendered.
+    let started = false
     const owner = getOwner()
     /** The list's items by key, as it is now. */
     const present = createMemo(() => {
@@ -76,7 +101,7 @@ export const hookWardsOf =
     const [dropped, drop] = createSignal(0, VERSION_SIGNAL)
 
     /** A row for `key`: its ward under a root of its own, owned where `wards` was called. */
-    const rowFor = (key: unknown, first: T): Kept<T> =>
+    const rowFor = (key: unknown, first: T, inFirstList: boolean): Kept<T> =>
       runWithOwner(owner, () =>
         createRoot((dispose) => {
           // Its item: the list's under its key, and the last one it had once it has left.
@@ -93,7 +118,7 @@ export const hookWardsOf =
             },
             index,
           }
-          const made = ward({ show: () => present().has(key) }, ...parts.map((each) => (Predicate.isFunction(each) ? each(row) : each)))
+          const made = ward({ show: () => present().has(key) }, ...parts.map((each) => (Predicate.isFunction(each) ? each(row) : each)), listPart(inFirstList))
           Object.defineProperty(made, "item", { get: item })
           Object.defineProperty(made, "index", { value: index })
           const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose }
@@ -117,10 +142,15 @@ export const hookWardsOf =
       dropped()
       const now = present()
       const next: Array<Kept<T>> = []
+      // Waiting: while a row is still leaving, a new item stays out, and comes once the last has gone.
+      const held = waits && order.some((entry) => !now.has(entry.key) && kept.has(entry.key))
+      const inFirstList = !started
+      started = true
       for (const [key, item] of now) {
         let entry = kept.get(key)
         if (Predicate.isUndefined(entry)) {
-          entry = untrack(() => rowFor(key, item))
+          if (held) continue
+          entry = untrack(() => rowFor(key, item, inFirstList))
           kept.set(key, entry)
         }
         next.push(entry)

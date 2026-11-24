@@ -317,7 +317,9 @@ const placedOf = (el: Element): Placed => ({
  * a right-to-left one flips). An HTML one's offsets are whole pixels, the DOM's `offsetTop`; an
  * `<svg>` root's are fractional, from rects (#744).
  */
-interface PopBox {
+// Exported for the hooks-first probe's `show` and `wards` (probe: hooks-first): a ward that pops itself as it
+// leaves measures and pins as a presence's leaver does. The presence's own use is unchanged.
+export interface PopBox {
   /** The element it pins: an HTML one, or an outermost `<svg>` (#744). No other SVG element is popped (#702). */
   readonly el: HTMLElement | SVGSVGElement
   readonly width: number
@@ -338,7 +340,7 @@ export interface PopAnchors {
  * A leaver's border box's gap from its containing block's padding edge on each side, in the block's
  * own pixels (#744): what an HTML one reads from its offsets, and an `<svg>` root from rects.
  */
-interface EdgeGaps {
+export interface EdgeGaps {
   readonly left: number
   readonly top: number
   readonly right: number
@@ -374,7 +376,7 @@ const gapsNowOf = (el: Element): EdgeGaps | undefined => {
  * With `ahead`, its gaps as a binding's snapshot measured them before its framework's change (#840), the
  * box is at those, not at the gaps the change has left it with.
  */
-const popBoxOf = (el: Element, anchors: PopAnchors, ahead: EdgeGaps | undefined): PopBox | undefined => {
+export const popBoxOf = (el: Element, anchors: PopAnchors, ahead: EdgeGaps | undefined): PopBox | undefined => {
   if (isPopped(el)) return pinBoxOf(el, anchors, (measured) => UndefinedOr.match(ahead, { onUndefined: () => gapsNowOf(measured), onDefined: identity }))
   return undefined
 }
@@ -472,7 +474,7 @@ const svgGapsOf = (el: SVGSVGElement): EdgeGaps | undefined =>
   })
 
 /** Pin a leaver where `box` measured it, out of the flow, over any style of its own. */
-const pin = (box: PopBox): void => {
+export const pin = (box: PopBox): void => {
   const style = box.el.style
   style.setProperty("position", "absolute", "important")
   style.setProperty("width", `${box.width}px`, "important")

@@ -48,6 +48,19 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
   readonly show?: Accessor<boolean> | undefined
   /** Its followers' timing, for every variant that sets none of its own. */
   readonly followers?: Followers | undefined
+  /**
+   * How a `show` ward leaves: `"popLayout"` takes it out of the flow where it is as it starts to leave
+   * (`position: absolute`, its size kept), so what's after it takes its place at once.
+   */
+  readonly mode?: "popLayout" | undefined
+  /** Which edges a popped ward is pinned by: its inline start or end, and its top or bottom (Motion's `anchorX`, `anchorY`). */
+  readonly anchorX?: "left" | "right" | undefined
+  readonly anchorY?: "top" | "bottom" | undefined
+  /**
+   * `false` starts it at its `animate`, with no entrance, while its `initial` is still where it enters
+   * from later and where it leaves to. What `wards` gives the rows of its first list, with `initial: false`.
+   */
+  readonly enter?: false | undefined
 }
 
 /** The ward a function part is handed: what it listens to and reads. */
@@ -92,7 +105,7 @@ const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", 
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
 const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show"])
 /** The keys the hooks read themselves, which the ward's config never carries. */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "mode", "anchorX", "anchorY", "enter"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -211,6 +224,8 @@ export interface Joined {
   readonly show: Accessor<boolean> | undefined
   /** A key's joined value, as the ward would read it now. */
   readonly value: (key: string) => unknown
+  /** One of the hooks' own keys (`mode`, `anchorX`, `anchorY`), read once. */
+  readonly own: (key: "mode" | "anchorX" | "anchorY") => unknown
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */
@@ -268,9 +283,12 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
     return across(key)
   }
 
-  const self: Joined = { config: {} as WardConfig, follow, show, value }
+  const self: Joined = { config: {} as WardConfig, follow, show, value, own: across }
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
+  // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
+  const unentered = across("enter") === false
+  if (unentered) keys.add("initial")
   if (Predicate.isNotUndefined(wiring)) {
     keys.add("animate")
     keys.add("style")
@@ -279,6 +297,7 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
   for (const key of keys) {
     if (OWN_KEYS.has(key)) continue
     let get = (): unknown => value(key)
+    if (unentered && key === "initial") get = () => false
     if (Predicate.isNotUndefined(wiring)) {
       if (key === "animate") get = () => wiring.animate(value("animate"))
       if (key === "style") get = () => wiring.style(value("style"))
