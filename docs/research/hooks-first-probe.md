@@ -35,8 +35,8 @@ Names are frozen until a naming round.
 // Once, at the app's entry: in the provider's place.
 setupWardic({ env: DomLive, strict: true })
 
-// An instance: today's `createWardic(features)`, which also gives `ward` and `wards`.
-export const { ward, wards } = createWardic(domAnimation)
+// An instance: today's `createWardic(features)`, which also gives `ward`, `wards` and `swap`.
+export const { ward, wards, swap } = createWardic(domAnimation)
 ```
 
 | Piece | What it does |
@@ -47,9 +47,10 @@ export const { ward, wards } = createWardic(domAnimation)
 | `show: accessor` | Shown, it animates from `initial` to `animate`. Not shown, it animates to `exit` (its `initial`, with none), then sets `display: none`. |
 | `ward.mounted()` | True until that exit has landed, for a `<Show>` that removes the element instead. |
 | `ward.shown()` | Its `show`, false from the moment it starts to leave. |
-| `mode: "popLayout"` | On a `show` ward: it's taken out of the flow as it starts to leave, pinned where it was. `anchorX` and `anchorY` say by which edges. |
+| `pop` | On a `show` ward, or in a row's part: it's taken out of the flow as it starts to leave, pinned where it was. `true` pins it by its top left; `"bottom-right"` or another corner's name pins it by that corner, for a container that resizes as it goes. |
 | `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
-| `wards(list \| { each, key, mode, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `mode: "popLayout"` pops each leaving row; `"wait"` keeps a new item out until the leaving ones have gone; `initial: false` gives the first list's rows no entrance. |
+| `wards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
+| `swap(value \| { value, key, initial }, ...parts)` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
@@ -115,11 +116,13 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 ### Wave 2: layout, lists and switching
 
-**Popping.** A `show` ward with `mode: "popLayout"` measures and pins itself with the presence's own `popBoxOf` and `pin`, as it starts to leave, and takes the pin off when it's shown again or has gone. A presence never unpins, since a child that comes back is a new element; a `show` ward's element stays, so it has to.
+**Popping.** A `show` ward with `pop` measures and pins itself with the presence's own `popBoxOf` and `pin`, as it starts to leave, and takes the pin off when it's shown again or has gone. A presence never unpins, since a child that comes back is a new element; a `show` ward's element stays, so it has to.
 
 **Telling the projection.** A ward reaches the layout projection through `useBuiltProjection()` and calls its `notify()` when it's shown, when it pops, and when it has gone. That schedules one Measure pass for the task, which is what `<AnimatePresence>` does. It is nothing with no `layout` Feature built.
 
-**Switching is a list of one.** `wards({ each: () => [tab()], mode: "wait" })` holds the new panel out until the old one has gone. Two examples use it and read well. A boolean `show` has no `wait`, as it has nothing to wait for.
+**Switching is `swap`.** It was first written as a list of one, `wards({ each: () => [tab()], mode: "wait" })`, which worked and read as the trick it was. `swap(tab, ...parts)` says it: one ward at a time, the last one leaving before the new one enters, rendered by a keyed `<Show>`. It is the same rows underneath, with a new item held out while one is leaving.
+
+**The syntax, after the owner read it.** The first form put how a row leaves on the list, in three keys: `wards({ each: toasts, mode: "popLayout", anchorX: "right", anchorY: "bottom" }, { layout: true }, toastMotion)`. It is now one key in the row's own config, `wards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })`, and the same key on a single `show` ward. `wards` has no mode left.
 
 **What the examples found:**
 
@@ -170,20 +173,20 @@ The two scenes fail on `main` on this machine, before any change. One run of the
 
 **Apps that don't use the hooks:** every one of the 35 existing apps reads the same gzip size on the branch as on `main`, to 0.1 KB (`s2-slim` 118.0 and 118.0, at its budget of 118.0). The fallback in `provider.tsx` doesn't show at that resolution.
 
-**The same fade, five ways,** after wave 1 and after wave 2's popping and modes:
+**The same fade, five ways,** after wave 1 and after wave 2's popping and `swap`:
 
 | App | What it is | gzip, wave 1 | gzip, wave 2 |
 | --- | --- | --- | --- |
 | `s2-instance` | Today: `w.div` from an instance, under a provider | 125.5 | 125.5 |
 | `s2-instance-ward` | Today: a kept ward, `w.ward(config)`, spread, under a provider | 125.6 | 125.6 |
-| `h2-ward` | The hooks' `ward`, no provider, from an instance that still builds `w` | 127.2 | 128.6 |
-| `h2-ward-alone` | The same, from an instance with no `w` and no `wards` | 121.3 | 122.6 |
-| `h2-hooks-alone` | The same, with `wards` too | 121.8 | 123.2 |
+| `h2-ward` | The hooks' `ward`, no provider, from an instance that still builds `w` | 127.2 | 128.9 |
+| `h2-ward-alone` | The same, from an instance with no `w`, `wards` or `swap` | 121.3 | 122.7 |
+| `h2-hooks-alone` | The same, with `wards` and `swap` too | 121.8 | 123.5 |
 
-- **A hooks-only app is 3.0 KB smaller than today's kept ward** (122.6 against 125.6), when its instance carries no `w`. It was 4.3 KB smaller before wave 2: popping and the modes cost every hooks app 1.3 to 1.4 KB, whether it pops or not.
-- **It is 3.0 KB larger** when the instance builds `w` as well, as the storefront's does while some examples still use it. The saving is the elements' code, and it comes only once nothing asks for it.
-- **`wards` adds 0.6 KB.** The `h2-wards` app reads 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
-- **Parts, `follow`, `show` and popping are in every hooks app:** `h2-parts`, `h2-follow` and `h2-show` read 128.6, 128.7 and 128.6. The hooks' `ward` carries them all whatever an app uses. Splitting popping out, as a part an app names, would give its 1.4 KB back to apps that don't pop.
+- **A hooks-only app is 2.9 KB smaller than today's kept ward** (122.7 against 125.6), when its instance carries no `w`. It was 4.3 KB smaller before wave 2: popping costs every hooks app about 1.4 KB, whether it pops or not.
+- **It is 3.3 KB larger** when the instance builds `w` as well, as the storefront's does while some examples still use it. The saving is the elements' code, and it comes only once nothing asks for it.
+- **`wards` and `swap` add 0.8 KB.** The `h2-wards` app reads 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
+- **Parts, `follow`, `show` and popping are in every hooks app:** `h2-parts`, `h2-follow` and `h2-show` all read 128.9. The hooks' `ward` carries them all whatever an app uses. Splitting popping out, as a part an app names, would give its 1.4 KB back to apps that don't pop.
 
 ### The storefront's client bundle
 
@@ -224,13 +227,13 @@ Already hook-based on `main`, so only running without a provider: `glaze-library
 
 | Example | Hook | Pieces it uses |
 | --- | --- | --- |
-| `toasts` | `createToasts` | `wards` with `popLayout` and anchors, `layout` |
-| `browse` | `createShelf` | `wards` with `popLayout`, `key` and `initial: false`, layout keys |
-| `product-tabs` | `createTabs` | `wards` of one in `wait` mode, a shared `layoutId` |
-| `announcements` | `createAnnouncements` | `wards` of one in `wait` mode, `createHover()` as a sensor |
-| `delivery-faq` | `createFaqItem` | `show` with `popLayout` and `enter: false`, hidden, not removed |
+| `toasts` | `createToasts` | `wards` with `pop: "bottom-right"`, `layout` |
+| `browse` | `createShelf` | `wards` with `pop`, `key` and `initial: false`, layout keys |
+| `product-tabs` | `createTabs` | `swap`, a shared `layoutId` |
+| `announcements` | `createAnnouncements` | `swap`, `createHover()` as a sensor |
+| `delivery-faq` | `createFaqItem` | `show` with `pop` and `enter: false`, hidden, not removed |
 | `order-history` | `createOrderRow` | The same |
-| `notifications` | `createNoticeRows`, `createNotice` | `wards` with `popLayout`, `shown()`, `next("settled")` in an action |
+| `notifications` | `createNoticeRows`, `createNotice` | `wards` with `pop`, `shown()`, `next("settled")` in an action |
 | `cart-drawer` | `createDrawer`, `createCartLists` | Two `show` wards under one `<Show>`, two `wards`, an optimistic store |
 
 Hidden or removed, as the plan asked to record: the FAQ's answers, the orders' lines, the notices' "Undo" and the cart's empty note are hidden. The cart's drawer and backdrop are removed, as a dialog, with `<Show when={drawer.mounted()}>`. Every `wards` row is removed once it has gone.
