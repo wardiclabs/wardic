@@ -1,6 +1,6 @@
 # A hooks-first API for Solid 2: the probe
 
-> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint. Throwaway: nothing here is merged, pushed to GitHub or published.
+> **Read at:** 2026-11-24 · **Status:** wave 2's checkpoint, with the entry points renamed since (`makeWard`, `createWard`, `createWards`, `createSwap`). Throwaway: nothing here is merged, pushed to GitHub or published.
 >
 > - **Branch:** `probe/hooks-first`, off `main` at `bdc70005`.
 > - **Host:** the local WSL machine (`kooki-kodes`), Bun 1.3.14, Node 24.22.3 through fnm for the storefront, Playwright's Chromium 1217. No timing run has been made yet: those go to the bench box, and each waits for a go.
@@ -14,34 +14,38 @@ The goal is a way to write Wardic on Solid 2 with no `w.*` component, no require
 
 What wave 1 found:
 
-- **The provider can go.** With one fallback in `provider.tsx` and a `setupWardic` call, every route of the storefront runs with no `<WardicProvider>`, the 21 examples still on components included: their `w.*` elements, `<AnimatePresence>`, `Reorder`, Batches and `<LazyWardic>` find the page's runtime through the fallback. The smoke test's result is the same as `main`'s on this machine.
+- **The provider can go.** With one fallback in `provider.tsx` and one `makeWard` call, every route of the storefront runs with no `<WardicProvider>`, the 21 examples still on components included: their `w.*` elements, `<AnimatePresence>`, `Reorder`, Batches and `<LazyWardic>` find the page's runtime through the fallback. The smoke test's result is the same as `main`'s on this machine.
 - **The server works, with one fix.** Two renders at once keep their entrance rules apart. A first ward under a `<Loading>` still waiting did hold the shell's rules back; it no longer does, through public API alone.
 - **Nothing outside the Solid 2 layers changed.** The following rule needed no function in core after all, and `popLayout`'s helpers aren't needed until wave 2.
-- **12 examples and the shell are converted.** Two pieces the plan put in wave 1 are not: `product-detail` needs `show` to tell the layout projection that its element is leaving, and no wave 1 example uses `wards`.
+- **12 examples and the shell are converted.** Two pieces the plan put in wave 1 are not: `product-detail` needs `show` to tell the layout projection that its element is leaving, and no wave 1 example uses `createWards`.
 - **Both harder type checks can be written,** and cost the checker about what today's typed `ward` does.
 
 What wave 2 added:
 
 - **Eight more examples are converted,** 20 of the 36 in all, each behind its own `createX` hook: lists that pop their leaving rows, one thing switched for another, and a drawer that leaves the page.
 - **One additive change in dom,** as the plan allowed: `PresenceController` exports its own `popBoxOf` and `pin`, with their types. Nothing else outside the Solid 2 layers changed.
-- **`show` and `wards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
+- **`show` and `createWards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
 - **Five bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, rows leaving together were all pinned where the first one was, a hidden layout element slid in from the page's corner, and a reactive read in an effect's callback.
 
 ## The API as prototyped
 
-Names are frozen until a naming round.
+**The names are the owner's, from 2026-11-24.** The probe first had two calls, `setupWardic({ env })` at the app's entry and a hooks' `createWardic(features)`, whose hooks were `ward`, `wards` and `swap`. The owner asked for one call, `makeWard`, and for the hooks to be named as Solid's own primitives are: `createWard` and `createWards`. `swap` became `createSwap` with them. This note uses the new names throughout, also where it tells of what was written before them. The other names (`follow`, `followers`, `show`, `pop`, `part`) still wait for a naming round.
 
 ```ts
-// Once, at the app's entry: in the provider's place.
-setupWardic({ env: DomLive, strict: true })
+// src/lib/wardic.ts: once, in a module, in the provider's place.
+export const wardic = makeWard({ env: DomLive, features: domAnimation, strict: true })
+export const { createWard, createWards, createSwap } = wardic
 
-// An instance: today's `createWardic(features)`, which also gives `ward`, `wards` and `swap`.
-export const { ward, wards, swap } = createWardic(domAnimation)
+// src/lib/wardic-layout.ts: the same again with more Features, for the pages that lay out.
+export const { createWard, createWards, createSwap, useAnimateLayout } = wardic.with(layout)
 ```
 
 | Piece | What it does |
 | --- | --- |
-| `ward(...parts)` | One element's motion. A part is a config object, or `part((ward) => config)`. A later part wins a key; targets, `transition`, `style` and each variant merge their keys. |
+| `makeWard({ env, features, … })` | Wardic for the page, called once in a module. It takes a provider's settings (`env`, `strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`) and the Features its wards bring, and returns the hooks below, with the layout hooks when `features` has `layout`. |
+| `elements` | A value to give it, `makeWard({ env, features, elements })`, which then returns `w` too: today's elements, bringing the same Features. Left out, the page ships none of their code. |
+| `wardic.with(features)` | The same hooks with more Features beside its own, on the same page: for a module only some pages import. |
+| `createWard(...parts)` | One element's motion. A part is a config object, or `part((ward) => config)`. A later part wins a key; targets, `transition`, `style` and each variant merge their keys. |
 | `follow: leader` | The ward's variant parent. It takes its leader's names for every prop it doesn't set itself. |
 | `followers: { stagger, delay, from, order }` | A leader's timing of its followers, on the ward or inside one variant. |
 | `show: accessor` | Shown, it animates from `initial` to `animate`. Not shown, it animates to `exit` (its `initial`, with none), then sets `display: none`. |
@@ -49,15 +53,15 @@ export const { ward, wards, swap } = createWardic(domAnimation)
 | `ward.shown()` | Its `show`, false from the moment it starts to leave. |
 | `pop` | On a `show` ward, or in a row's part: it's taken out of the flow as it starts to leave, pinned where it was. `true` pins it by its top left; `"bottom-right"` or another corner's name pins it by that corner, for a container that resizes as it goes. |
 | `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
-| `wards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
-| `swap(value \| { value, key, initial }, ...parts)` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. |
+| `createWards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
+| `createSwap(value \| { value, key, initial }, ...parts)` | One ward at a time, for a value that changes: the last one leaves, then the new one enters. A value of `undefined`, `null` or `false` shows nothing. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
 ```tsx
-const season = ward({ variants: banner, initial: "hidden", animate: "shown" })
-const picture = ward({ follow: season, variants: photo })
-const heading = ward({ follow: season, variants: line })
+const season = createWard({ variants: banner, initial: "hidden", animate: "shown" })
+const picture = createWard({ follow: season, variants: photo })
+const heading = createWard({ follow: season, variants: line })
 
 <section class="season" {...season}>
   <img {...picture} src={vase.large} />
@@ -69,12 +73,12 @@ const heading = ward({ follow: season, variants: line })
 
 | File | What it holds |
 | --- | --- |
-| `hooks/setup.ts` | `setupWardic`: the page's context, one a page in the browser and one a render on a server. |
+| `hooks/make-ward.ts` | `makeWard`, what it returns, and `elements`. |
+| `hooks/setup.ts` | The page's half of `makeWard`: the page's context, one a page in the browser and one a render on a server. |
 | `hooks/part.ts` | `part`, and the join of several parts into the one config a ward reads. |
-| `hooks/ward.ts` | `ward(...parts)`, with `follow` and `show`. |
-| `hooks/wards.ts` | `wards`. |
-| `hooks/create-wardic.ts` | The instance: today's, with `ward` and `wards`. |
-| `provider.tsx` | **The one existing source file edited.** Its context read falls back to the page's own, and it exports the two functions `setupWardic` builds a page's context with. |
+| `hooks/ward.ts` | `createWard(...parts)`, with `follow`, `show` and `pop`. |
+| `hooks/wards.ts` | `createWards` and `createSwap`. |
+| `provider.tsx` | **The one existing source file edited.** Its context read falls back to the page's own, and it exports the two functions `makeWard` builds a page's context with. |
 | `packages/solid/bench/size.ts`, `run.ts`, `page-v2.tsx` | The measuring scripts: six hooks apps and a baseline, and the `--hooks` pages. |
 | `packages/solid/tsconfig.test.json` | One path, so `tsc` finds the hooks' entry from the bench page. |
 
@@ -93,7 +97,7 @@ The hooks are not in the package's `exports`. The storefront reaches them throug
 
 ### On a server
 
-- **One context a render.** `setupWardic` keys each render's context on `@solidjs/web`'s `getHydrationWriter()`, a public export that gives one writer a render. Test HF1 runs two streamed renders at once: each head holds its own rules alone, and each counts its slots from its own start.
+- **One context a render.** `makeWard` keys each render's context on `@solidjs/web`'s `getHydrationWriter()`, a public export that gives one writer a render. Test HF1 runs two streamed renders at once: each head holds its own rules alone, and each counts its slots from its own start.
 - **The shell's rules, behind a pending `<Loading>` (HF2).** A provider registers the head's `<style>` where it renders, at the shell. A page with none registers it where its first ward is made, and Solid files a head tag under the boundary it was registered in. So a first ward under a `<Loading>` still waiting held the whole shell's entrance rules until its data arrived. The test failed first.
 - **The fix uses public API alone.** Each owner that reads the page's context registers the same style in `useHead`'s function form, and the first registration the server commits writes it; the shell commits first. It costs one small registration per component that makes a ward, until the shell is written. The alternative is five lines that set Solid's internal `_currentBoundaryId` around one registration.
 - **Staggered entrances play from the first paint.** On `/server/before-hydration`, the banner's five followers carry `animation: var(--wardic-aN)` with delays of 0.1, 0.22, 0.34, 0.46 and 0.58 s: the leader's `followers: { stagger: 0.12, delay: 0.1 }`, read on the server.
@@ -112,7 +116,7 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 - **It works for a single element** that fades or slides (`sf:examples/add-to-cart/Demo.tsx`).
 - **It doesn't tell the layout projection.** `product-detail` flies `layoutId` twins between a card and a dialog as the dialog leaves. `<AnimatePresence>` tells the projection that a child is leaving; `show` doesn't yet, so the twins would fly only after the exit had landed. That example stays on components until `show` does.
-- **A leaving element's data.** `product-detail` also reads its open product while it leaves. A hook can't keep a `<Show>`'s last value; `wards` does keep a row's last item, so a list of one is the shape for it.
+- **A leaving element's data.** `product-detail` also reads its open product while it leaves. A hook can't keep a `<Show>`'s last value; `createWards` does keep a row's last item, so a list of one is the shape for it.
 
 ### Wave 2: layout, lists and switching
 
@@ -120,16 +124,16 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 **Telling the projection.** A ward reaches the layout projection through `useBuiltProjection()` and calls its `notify()` when it's shown, when it pops, and when it has gone. That schedules one Measure pass for the task, which is what `<AnimatePresence>` does. It is nothing with no `layout` Feature built.
 
-**Switching is `swap`.** It was first written as a list of one, `wards({ each: () => [tab()], mode: "wait" })`, which worked and read as the trick it was. `swap(tab, ...parts)` says it: one ward at a time, the last one leaving before the new one enters, rendered by a keyed `<Show>`. It is the same rows underneath, with a new item held out while one is leaving.
+**Switching is `createSwap`.** It was first written as a list of one, `createWards({ each: () => [tab()], mode: "wait" })`, which worked and read as the trick it was. `createSwap(tab, ...parts)` says it: one ward at a time, the last one leaving before the new one enters, rendered by a keyed `<Show>`. It is the same rows underneath, with a new item held out while one is leaving.
 
-**The syntax, after the owner read it.** The first form put how a row leaves on the list, in three keys: `wards({ each: toasts, mode: "popLayout", anchorX: "right", anchorY: "bottom" }, { layout: true }, toastMotion)`. It is now one key in the row's own config, `wards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })`, and the same key on a single `show` ward. `wards` has no mode left.
+**The syntax, after the owner read it.** The first form put how a row leaves on the list, in three keys: `createWards({ each: toasts, mode: "popLayout", anchorX: "right", anchorY: "bottom" }, { layout: true }, toastMotion)`. It is now one key in the row's own config, `createWards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })`, and the same key on a single `show` ward. `createWards` has no mode left.
 
 **What the examples found:**
 
-- **A row's owner.** `wards` made each row's root under the owner it was called in, the component's. Each row then took one of the component's hydration ids, at whatever moment the list was first read, and a server reads it at a different moment from a hydrating client: every key after it missed, and `browse` rendered detached. The rows now have a root of their own, made where `wards` is called.
+- **A row's owner.** `createWards` made each row's root under the owner it was called in, the component's. Each row then took one of the component's hydration ids, at whatever moment the list was first read, and a server reads it at a different moment from a hydrating client: every key after it missed, and `browse` rendered detached. The rows now have a root of their own, made where `createWards` is called.
 - **`show` re-running with the same answer.** `show: () => open().has(id)` runs again whenever the set changes, mostly with the answer it had. Each run counted as a change, which un-hid and pinned answers that had never been opened. `show` is now read through a memo. Solid 2's effects never compare, so anything that reacts to a change of state has to compare itself.
-- **Leaving rows all pinned where the first one was.** Each ward measured itself and was pinned, one after another. A pin takes its ward out of the flow, so the next one was measured after it had slid into the first one's place, and so on down the list: in `browse`, nine products leaving together were pinned up to 135 px from where they had been. The owner saw it. A presence measures its leavers before its change; `wards` now does the same, in the memo that reads the list, while the page is still as it was, and hands each row its place. Wards that pop outside a list are measured together, then pinned together. After the fix every leaving product is pinned 0 px from where it was, also when others come in beside it.
-- **A hidden layout element slides in from the page's corner.** The FAQ's answers and the orders' pieces were `show` wards, hidden when closed, and layout elements (`layout: "position"`), so they don't stretch while their card grows. A hidden element measures as an empty box at the page's top left, the projection keeps that as where it was, and has no way to forget one node. Shown again, each travelled from the corner: 712 px in the FAQ, 594 px in the orders. The owner saw it. On `main` each opening is a new element with no past. They are now `swap(open, …)`: a new ward on a new element at each opening, which travels 0 px and fades in where it is. `swap`'s `initial: false` also gives what `enter: false` on one reused ward can't: no entrance the first time only, since a ward reads its `initial` once.
+- **Leaving rows all pinned where the first one was.** Each ward measured itself and was pinned, one after another. A pin takes its ward out of the flow, so the next one was measured after it had slid into the first one's place, and so on down the list: in `browse`, nine products leaving together were pinned up to 135 px from where they had been. The owner saw it. A presence measures its leavers before its change; `createWards` now does the same, in the memo that reads the list, while the page is still as it was, and hands each row its place. Wards that pop outside a list are measured together, then pinned together. After the fix every leaving product is pinned 0 px from where it was, also when others come in beside it.
+- **A hidden layout element slides in from the page's corner.** The FAQ's answers and the orders' pieces were `show` wards, hidden when closed, and layout elements (`layout: "position"`), so they don't stretch while their card grows. A hidden element measures as an empty box at the page's top left, the projection keeps that as where it was, and has no way to forget one node. Shown again, each travelled from the corner: 712 px in the FAQ, 594 px in the orders. The owner saw it. On `main` each opening is a new element with no past. They are now `createSwap(open, …)`: a new ward on a new element at each opening, which travels 0 px and fades in where it is. `createSwap`'s `initial: false` also gives what `enter: false` on one reused ward can't: no entrance the first time only, since a ward reads its `initial` once.
 - **A row's item, read at a callback's top,** is a reactive read outside tracking, which Solid 2 reports. The examples read `row.item` where it's used.
 
 **A drawer and its lists.** A hook's wards outlive a `<Show>`: made where the hook is called, they'd see the drawer open and close as remounts, and a list's "first list" would be the first ever. So the cart's lists are made by a second hook, called in a component inside the `<Show>`: each opening starts them afresh, as a presence under a `<Show>` does today.
@@ -167,6 +171,7 @@ All on the local machine. Sizes are deterministic; nothing here is a timing.
 | No provider, nothing converted | 81 | The same two |
 | Wave 1 converted | 81 | The same two |
 | Wave 2 converted | 81 | The same two |
+| `makeWard`, `createWard`, `createWards`, `createSwap` | 81 | The same two |
 
 The two scenes fail on `main` on this machine, before any change. Twice in about a dozen runs a third route failed and passed when the same build was checked again: `/gestures/wishlist` once and `/library/size-guide` once, both examples not converted, both waiting on a click or a drag. A type-check measurement was running beside the first; nothing was beside the second. `main` was run once, so whether it flakes the same isn't known.
 
@@ -174,20 +179,21 @@ The two scenes fail on `main` on this machine, before any change. Twice in about
 
 **Apps that don't use the hooks:** every one of the 35 existing apps reads the same gzip size on the branch as on `main`, to 0.1 KB (`s2-slim` 118.0 and 118.0, at its budget of 118.0). The fallback in `provider.tsx` doesn't show at that resolution.
 
-**The same fade, five ways,** after wave 1 and after wave 2's popping and `swap`:
+**The same fade, four ways,** measured again after `makeWard` took the two calls' place:
 
-| App | What it is | gzip, wave 1 | gzip, wave 2 |
-| --- | --- | --- | --- |
-| `s2-instance` | Today: `w.div` from an instance, under a provider | 125.5 | 125.5 |
-| `s2-instance-ward` | Today: a kept ward, `w.ward(config)`, spread, under a provider | 125.6 | 125.6 |
-| `h2-ward` | The hooks' `ward`, no provider, from an instance that still builds `w` | 127.2 | 128.9 |
-| `h2-ward-alone` | The same, from an instance with no `w`, `wards` or `swap` | 121.3 | 122.7 |
-| `h2-hooks-alone` | The same, with `wards` and `swap` too | 121.8 | 123.5 |
+| App | What it is | gzip |
+| --- | --- | --- |
+| `s2-instance` | Today: `w.div` from an instance, under a provider | 125.5 |
+| `s2-instance-ward` | Today: a kept ward, `w.ward(config)`, spread, under a provider | 125.6 |
+| `h2-ward` | `createWard`, no provider, from a `makeWard` with no `elements` | 124.4 |
+| `h2-ward-elements` | The same, from a `makeWard` given `elements` | 129.0 |
 
-- **A hooks-only app is 2.9 KB smaller than today's kept ward** (122.7 against 125.6), when its instance carries no `w`. It was 4.3 KB smaller before wave 2: popping costs every hooks app about 1.4 KB, whether it pops or not.
-- **It is 3.3 KB larger** when the instance builds `w` as well, as the storefront's does while some examples still use it. The saving is the elements' code, and it comes only once nothing asks for it.
-- **`wards` and `swap` add 0.8 KB.** The `h2-wards` app reads 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
-- **Parts, `follow`, `show` and popping are in every hooks app:** `h2-parts`, `h2-follow` and `h2-show` all read 128.9. The hooks' `ward` carries them all whatever an app uses. Splitting popping out, as a part an app names, would give its 1.4 KB back to apps that don't pop.
+- **A hooks-only app is 1.2 KB smaller than today's kept ward** (124.4 against 125.6), from a `makeWard` with no `elements`.
+- **It is 3.4 KB larger given `elements`,** as the storefront's is while some examples still use `w.*`. `w` costs a hooks app 4.6 KB, which is why it's asked for and not always returned. The saving is the elements' code, and it comes only once nothing on a page asks for it.
+- **What `makeWard` returns costs 1.7 KB over `createWard` alone.** Before the rename, a maker written for measuring returned `createWard` and nothing else, and its app read 122.7. `createWards` and `createSwap` are 0.8 KB of the difference. The other 0.9 KB is the rest of what `makeWard` returns whatever an app uses: the three layout hooks, as today's instance has them, and `with`.
+- **Popping costs every hooks app about 1.4 KB,** whether it pops or not: that smallest app read 121.3 after wave 1 and 122.7 after wave 2.
+- **`h2-wards` reads 126.4,** 2.0 KB over `h2-ward`, most of it Solid's own `<For>`.
+- **Parts, `follow`, `show` and popping are in every hooks app:** `h2-parts` and `h2-show` read 124.4, and `h2-follow` 124.5. `createWard` carries them all whatever an app uses. Splitting popping out, as a part an app names, would give its 1.4 KB back to apps that don't pop.
 
 ### The storefront's client bundle
 
@@ -198,12 +204,14 @@ From each build's own output, every client chunk summed.
 | `main` | 1,942.7 | 662.4 | 120 |
 | Wave 1 | 1,944.6 | 663.5 | 120 |
 | Wave 2 | 1,948.9 | 665.6 | 121 |
+| Wave 2, after the FAQ's and the orders' move to `createSwap` | 1,950.0 | 665.9 | 121 |
+| `makeWard` | 1,948.5 | 664.8 | 118 |
 
-Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared `create-wardic` chunk (66.3 to 68.5), and no route's own chunk changes by more than 0.2 KB. The 13 examples still on components, and the scenes' own elements, keep the elements' and the presence's code in the bundle, so the saving above can't show until they're converted too.
+Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared `create-wardic` chunk (66.3 to 68.5), and no route's own chunk changes by more than 0.2 KB. With `makeWard`, the storefront's five instances are one call and four `with`s: three chunks fewer, and 1.1 KB gzip less than the build before it, 2.4 KB over `main`. The 13 examples still on components, and the scenes' own elements, keep the elements' and the presence's code in the bundle, so the saving above can't show until they're converted too.
 
 ### Timing
 
-Not run. `bun run bench:solid --hooks` is ready on this branch, and was tried once here at 100 elements and one rep to see that every page mounts, moves and leaves; that trial is no measurement. It compares: 1,000 hook wards against 1,000 of today's kept wards, the same with two parts joined, and 1,000 `wards` rows entering and leaving against 1,000 children under `<AnimatePresence>`. It needs the bench box.
+Not run. `bun run bench:solid --hooks` is ready on this branch, and was tried once here at 100 elements and one rep to see that every page mounts, moves and leaves; that trial is no measurement. It compares: 1,000 hook wards against 1,000 of today's kept wards, the same with two parts joined, and 1,000 `createWards` rows entering and leaving against 1,000 children under `<AnimatePresence>`. It needs the bench box.
 
 ## What was converted
 
@@ -211,16 +219,16 @@ Wave 1: 12 examples and the shell. Each keeps the class names and attributes the
 
 | Example | Pieces it uses | Note |
 | --- | --- | --- |
-| `reading-progress`, `parallax`, `leaning-bar` | `ward` with Live values in `style` | |
-| `stock` | `ward`, `settled()` | Its `wardRef` handle became the ward it spreads. |
-| `spotlight` | `ward`, `when("hover")` | The same. |
-| `before-after` | `ward`, `read`, `createDrag(ward)`, `.with({ ref })` | Two elements need their own `ref` beside the ward's. |
-| `arrange-room` | `ward` with `drag` | Its `<WardicConfig>` stays. |
+| `reading-progress`, `parallax`, `leaning-bar` | `createWard` with Live values in `style` | |
+| `stock` | `createWard`, `settled()` | Its `wardRef` handle became the ward it spreads. |
+| `spotlight` | `createWard`, `when("hover")` | The same. |
+| `before-after` | `createWard`, `read`, `createDrag(ward)`, `.with({ ref })` | Two elements need their own `ref` beside the ward's. |
+| `arrange-room` | `createWard` with `drag` | Its `<WardicConfig>` stays. |
 | `reveals`, `before-hydration` | `follow`, `followers` | |
 | `product-grid` | `follow`, `followers`, `createHover(card)` | Meets the following rule's limit (above). |
 | `magnifier` | `follow`, gesture names passing to the follower | |
 | `add-to-cart` | `show`, layout keys | Hides; no `<Show>`. |
-| The shell, the example frame, the gallery | `ward`, `follow`, one shared part | `iconButton` is a part used by three buttons. |
+| The shell, the example frame, the gallery | `createWard`, `follow`, one shared part | `iconButton` is a part used by three buttons. |
 
 Already hook-based on `main`, so only running without a provider: `glaze-library`, `wall`, `checkout`.
 
@@ -228,25 +236,25 @@ Already hook-based on `main`, so only running without a provider: `glaze-library
 
 | Example | Hook | Pieces it uses |
 | --- | --- | --- |
-| `toasts` | `createToasts` | `wards` with `pop: "bottom-right"`, `layout` |
-| `browse` | `createShelf` | `wards` with `pop`, `key` and `initial: false`, layout keys |
-| `product-tabs` | `createTabs` | `swap`, a shared `layoutId` |
-| `announcements` | `createAnnouncements` | `swap`, `createHover()` as a sensor |
-| `delivery-faq` | `createFaqItem` | `swap` on whether it's open, with `pop` and `initial: false`, layout keys |
+| `toasts` | `createToasts` | `createWards` with `pop: "bottom-right"`, `layout` |
+| `browse` | `createShelf` | `createWards` with `pop`, `key` and `initial: false`, layout keys |
+| `product-tabs` | `createTabs` | `createSwap`, a shared `layoutId` |
+| `announcements` | `createAnnouncements` | `createSwap`, `createHover()` as a sensor |
+| `delivery-faq` | `createFaqItem` | `createSwap` on whether it's open, with `pop` and `initial: false`, layout keys |
 | `order-history` | `createOrderRow` | The same |
-| `notifications` | `createNoticeRows`, `createNotice` | `wards` with `pop`, `shown()`, `next("settled")` in an action |
-| `cart-drawer` | `createDrawer`, `createCartLists` | Two `show` wards under one `<Show>`, two `wards`, an optimistic store |
+| `notifications` | `createNoticeRows`, `createNotice` | `createWards` with `pop`, `shown()`, `next("settled")` in an action |
+| `cart-drawer` | `createDrawer`, `createCartLists` | Two `show` wards under one `<Show>`, two `createWards`, an optimistic store |
 
 Hidden or removed, as the plan asked to record:
 
 - **Hidden:** the notices' "Undo", the cart's empty note and the "View cart" link. None is a layout element.
-- **Removed:** the cart's drawer and backdrop, as a dialog, with `<Show when={drawer.mounted()}>`; every `wards` row and every `swap` ward, once it has gone; and the FAQ's answers and the orders' pieces, which were hidden first.
+- **Removed:** the cart's drawer and backdrop, as a dialog, with `<Show when={drawer.mounted()}>`; every `createWards` row and every `createSwap` ward, once it has gone; and the FAQ's answers and the orders' pieces, which were hidden first.
 
-**The rule that came of it:** `show` hides, and suits what isn't a layout element. A layout element that comes and goes needs a new element each time, which `swap` and `wards` give. A real version could have a hidden ward let go of its layout node, which would lift the rule; that's a change in the binding's ward, or in dom's projection.
+**The rule that came of it:** `show` hides, and suits what isn't a layout element. A layout element that comes and goes needs a new element each time, which `createSwap` and `createWards` give. A real version could have a hidden ward let go of its layout node, which would lift the rule; that's a change in the binding's ward, or in dom's projection.
 
 **Not converted, against the plan:** `product-detail` (above).
 
-**Still never run:** `part(fn)`. A size app builds it, and nothing executes it: no converted example needed one, since each example's hook holds what a function part would. `wards` is now in six examples.
+**Still never run:** `part(fn)`. A size app builds it, and nothing executes it: no converted example needed one, since each example's hook holds what a function part would. `createWards` is now in four examples, and `createSwap` in four.
 
 ### Each example's own hook
 
@@ -297,12 +305,16 @@ Animation state is the same shape, and stage 2's: `stock` reads `isPending(() =>
 
 ## Small decisions made along the way
 
-- **The hooks' `createWardic` is a separate function** in `hooks/create-wardic.ts`, beside today's. Putting `ward` and `wards` on the binding's own instance would add them to every app that makes one. Two more makers exist for the size apps alone: `createWardOnly` and `createHooksOnly`, with no `w`.
+- **`makeWard` is a separate function** in `hooks/make-ward.ts`, beside today's `createWardic`. Putting the hooks on the binding's own instance would add them to every app that makes one.
+- **`makeWard` is one call for the page and its Features,** the owner's choice over a `setupWardic` at the entry and an instance beside it. `make*` is called once, in a module, as `Wardic.make` is; `create*` in a component, where Solid's own primitives are. Its `features` are its wards' to bring: the page's own section gets none.
+- **`w` is asked for, with `elements`.** The owner wants `makeWard` to set the components up too. A flag (`elements: true`) would put the elements' code in every page; a value the app imports lets a bundler leave it out of a page that names none. The size table gives what it's worth. The alternative is a `makeWard` that always returns `w`, at that price to every hooks-only page.
+- **`wardic.with(features)`** is how a module asks for more Features on the same page. The storefront has five such modules (`sf:lib/wardic.ts` and four beside it), so only the pages that lay out, drag or pan ship that code. Calling `makeWard` again would also work and would set the page's settings a second time, the last call winning.
+- **The module that calls `makeWard` has to load before anything renders.** The storefront's `App.tsx` imports `sf:lib/wardic.ts` by name for that. Under a dev server, an edit to that module makes a second runtime for the wards made after it: the first is never disposed, as the page's is kept for the page's life.
 - **`follow` is read from the plain parts only.** A `part(fn)`'s ward is made before that part's config is known.
 - **A `part(fn)`'s ward is a Listening ward the finished ward drives,** the mechanism a `wardRef` uses (#349), so its `when`, `next` and `read` are the finished ward's.
 - **A leader that only names its variants** gets an empty set of them (above).
 - **A hidden ward rests at its `initial`,** set at once, when its `exit` went somewhere else, so it enters from `initial` each time.
-- **`wards` rows** are made under a root of their own, owned where `wards` was called. A function among its parts is called for each row.
+- **`createWards` rows** are made under a root of their own, owned where `createWards` was called. A function among its parts is called for each row.
 - **The hooks' doc examples are indented text, not fences.** `site/test/solid-examples.test.ts` (EX6) compiles every fence and `@example` in the binding's doc comments against the package's public exports, which the hooks aren't among.
 - **An extra server check, HF3,** beyond the two agreed: what a ward made of parts renders. It was the fastest way to see the hooks work before the storefront did.
 
@@ -312,11 +324,11 @@ From reading the code before anything was built.
 
 | Piece | Inside the Solid 2 layers? | Note |
 | --- | --- | --- |
-| `setupWardic`, the instance owning the runtime | Yes | `runtime.ts` is shared with Solid 1: called, not edited. |
-| `ward(...parts)` | Yes | Its own function: the variadic form collides with `ward(config, { parent })` and the Stage's accessor Subject. |
+| `makeWard`, the page owning the runtime | Yes | `runtime.ts` is shared with Solid 1: called, not edited. |
+| `createWard(...parts)` | Yes | Its own function: the variadic form collides with `ward(config, { parent })` and the Stage's accessor Subject. Solid 1's binding has a `createWard` of its own, which a Solid 2 app never imports. |
 | `follow`, `followers` | Yes | As built. A flag in core would lift the limit above. |
 | `show` | Yes | A Scene object's exit is the precedent. |
-| `wards` | Yes for the default and `wait` | `popLayout` needs dom to export helpers that are private today. |
+| `createWards`, `createSwap` | Yes for the default and `wait` | `popLayout` needs dom to export helpers that are private today. |
 | State reads (`hovering()` and the rest) | Yes | Stage 2. |
 | The `frame` key | Yes, as Live values in `style` | Its value loses to an `animate` on the same key, which is the rule chosen. |
 | The Stage without `<WardicStage>` | Yes | `stage.ward` exists already. |
@@ -340,8 +352,8 @@ Each was made for a reason. This table is for whoever proposes the idea: nothing
 | `follow` as a config key | ADR-0046 (#349) and ADR-0073 kept `parent` an option: moving it was "a breaking change to `@wardic/solid` 2.x". | Not breaking in a new function. |
 | `show`: a presence where the ward is made | ADR-0046 (#349): "Presence is the element's … Rejected: the presence where the ward is made." | Works for one element; the layout projection isn't told yet. |
 | A ward on a new element while its old one still exits | ADR-0046 (#349): one element at a time. | Not reached in wave 1. |
-| `wards` | ADR-0048 rejected a presence keyed by a `<For>`'s items, and a presence-owned render function. | Built; no example uses it yet. |
-| `show` and `wards` on a Stage | ADR-0073 rejected a join option on `ward`, and a keyed list of scene objects. | Left as they are, by the plan. |
+| `createWards` | ADR-0048 rejected a presence keyed by a `<For>`'s items, and a presence-owned render function. | Built; four examples use it. |
+| `show` and `createWards` on a Stage | ADR-0073 rejected a join option on `ward`, and a keyed list of scene objects. | Left as they are, by the plan. |
 | A function as a part | ADR-0045 (#259) refuses a whole config given as a function. | `part(fn)` marks one; a bare function is still refused. |
 | A `frame` value against `animate` | ADR-0043: "the entry wins." | The plan follows it. |
 | The names `follow` and `followers` | `CONTEXT.md` uses Lead and Follower for the two `layoutId` twins. | For the naming round. |
