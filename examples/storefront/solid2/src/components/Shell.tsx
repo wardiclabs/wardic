@@ -4,12 +4,15 @@ import type { JSX } from "@solidjs/web"
 import type { Settings } from "@wardic/example-storefront-shared/server"
 import { COG, ICON, turnOf } from "@wardic/example-storefront-shared/micro"
 import { CartFlight } from "~/components/CartFlight.tsx"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { action, createMemo, createSignal, Loading, Show } from "solid-js"
 import { ArrivalsProvider } from "~/lib/arrivals.tsx"
 import { type Theme, usePreferences } from "~/lib/preferences.tsx"
 import { cart, settings } from "~/lib/store.ts"
 import { setSettings } from "~/server/store.ts"
+
+/** A header icon button, as a part: it grows under the pointer and gives under a press, by name, so what follows it hears both. */
+const iconButton = { variants: ICON, initial: "rest", animate: "rest", whileHover: "hover", whileTap: "press" } as const
 
 const THEME_LABEL: Record<Theme, string> = { system: "Theme: system", light: "Theme: light", dark: "Theme: dark" }
 const THEME_ICON: Record<Theme, string> = { system: "◐", light: "☀", dark: "☾" }
@@ -17,24 +20,16 @@ const THEME_ICON: Record<Theme, string> = { system: "◐", light: "☀", dark: "
 /** The store's switches: the delay on each request, and "fail the next one". */
 function StoreSettings() {
   const [open, setOpen] = createSignal(false)
+  const button = ward(iconButton)
+  // The cog follows its button: it turns as the button is hovered.
+  const cog = ward({ follow: button, variants: COG })
   return (
     <div class="settings">
-      <w.button
-        class="icon-button"
-        variants={ICON}
-        initial="rest"
-        animate="rest"
-        whileHover="hover"
-        whileTap="press"
-        aria-expanded={String(open()) as "true" | "false"}
-        aria-label="Store settings"
-        title="Store settings"
-        onClick={() => setOpen(!open())}
-      >
-        <w.span class="glyph" variants={COG}>
+      <button class="icon-button" {...button} aria-expanded={String(open()) as "true" | "false"} aria-label="Store settings" title="Store settings" onClick={() => setOpen(!open())}>
+        <span class="glyph" {...cog}>
           ⚙
-        </w.span>
-      </w.button>
+        </span>
+      </button>
       <Show when={open()}>
         <div class="settings-panel" role="dialog" aria-label="Store settings">
           <strong>The store</strong>
@@ -82,23 +77,27 @@ function SettingsForm() {
 function CartButton() {
   const current = createMemo(() => cart())
   const count = () => current().lines.reduce((sum, line) => sum + line.quantity, 0)
+  const button = ward(iconButton)
   return (
-    <w.a class="icon-button cart-button" href="/layout/cart-drawer" variants={ICON} initial="rest" animate="rest" whileHover="hover" whileTap="press" title="Cart" aria-label="Cart">
+    <a class="icon-button cart-button" href="/layout/cart-drawer" {...button} title="Cart" aria-label="Cart">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
         <path d="M6 7h12l-1 13H7L6 7Z M9 7a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
       </svg>
       <Loading>
         <Show when={count()} keyed>
-          {(n) => (
-            <w.span class="cart-count" initial={{ scale: 1.5 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
-              {n}
-            </w.span>
-          )}
+          {(n) => {
+            const pop = ward({ initial: { scale: 1.5 }, animate: { scale: 1 }, transition: { type: "spring", stiffness: 500, damping: 18 } })
+            return (
+              <span class="cart-count" {...pop}>
+                {n}
+              </span>
+            )
+          }}
         </Show>
       </Loading>
       {/* The fly-in, with the `layout` of the page that moved the first piece (#526). */}
       <CartFlight />
-    </w.a>
+    </a>
   )
 }
 
@@ -106,6 +105,8 @@ export function Shell(props: { readonly children: JSX.Element }) {
   const preferences = usePreferences()
   // Each theme switch turns its icon half a turn on (#365).
   const [switches, setSwitches] = createSignal(0)
+  const theme = ward(iconButton)
+  const glyph = ward({ animate: () => turnOf(switches()) })
   return (
     <ArrivalsProvider>
       <header class="site-header">
@@ -128,13 +129,9 @@ export function Shell(props: { readonly children: JSX.Element }) {
               <input type="checkbox" checked={preferences.reduceMotion()} onChange={(event) => preferences.setReduceMotion(event.currentTarget.checked)} />
               <span>Reduce motion</span>
             </label>
-            <w.button
+            <button
               class="icon-button"
-              variants={ICON}
-              initial="rest"
-              animate="rest"
-              whileHover="hover"
-              whileTap="press"
+              {...theme}
               aria-label={THEME_LABEL[preferences.theme()]}
               title={THEME_LABEL[preferences.theme()]}
               onClick={() => {
@@ -142,10 +139,10 @@ export function Shell(props: { readonly children: JSX.Element }) {
                 preferences.cycleTheme()
               }}
             >
-              <w.span class="glyph" animate={turnOf(switches())}>
+              <span class="glyph" {...glyph}>
                 {THEME_ICON[preferences.theme()]}
-              </w.span>
-            </w.button>
+              </span>
+            </button>
             <StoreSettings />
             <CartButton />
           </div>

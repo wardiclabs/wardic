@@ -1,13 +1,13 @@
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import { createSpring, createTransform, type WardPointInfo } from "@wardic/solid"
-import { w } from "~/lib/wardic-pan.ts"
+import { ward } from "~/lib/wardic-pan.ts"
 import { createEffect, createSignal, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
 const ZOOM = 2.5
 const LENS = 160
 
-// Hover or press names a variant on the photo; the lens, a Variant child, grows in under it.
+// Hover or press names a variant on the photo; the lens follows it, and grows in.
 const frame = { rest: {}, looking: {} }
 const lens = {
   rest: { opacity: 0, scale: 0.6 },
@@ -29,9 +29,21 @@ export default function Magnifier() {
   const insideX = createTransform(x, (at: number) => `${LENS / 2 - at * ZOOM}px`)
   const insideY = createTransform(y, (at: number) => `${LENS / 2 - at * ZOOM}px`)
 
-  // The photo's ward, made here beside the effects that hear it, and given to the photo (#349). It
-  // only listens: the photo's own props say when the lens shows (#398).
-  const look = w.ward()
+  // The photo's ward, made here beside the effects that hear it: a hover or a press names "looking".
+  const look = ward({ variants: frame, initial: "rest", animate: "rest", whileHover: "looking", whileTap: "looking" })
+  // The lens follows the photo's name, and its `style` puts it under the pointer.
+  const glass = ward({
+    follow: look,
+    variants: lens,
+    style: () => ({
+      x,
+      y,
+      "--inside-x": insideX,
+      "--inside-y": insideY,
+      "--inside-size": `${width() * ZOOM}px`,
+      "background-image": `url(${photo.large})`,
+    }),
+  })
   // The lens, put over a point in the viewport, on the photo it's over (#397: no `ref`).
   const follow = ({ point, element }: WardPointInfo) => {
     const box = element.getBoundingClientRect()
@@ -56,22 +68,10 @@ export default function Magnifier() {
 
   return (
     <div class="magnifier">
-      <w.div class="magnifier-photo" wardRef={look} variants={frame} initial="rest" animate="rest" whileHover="looking" whileTap="looking">
+      <div class="magnifier-photo" {...look}>
         <img src={photo.large} width={photo.width} height={photo.height} alt="The Lagoon Vase, up close" draggable={false} />
-        <w.div
-          class="lens"
-          aria-hidden="true"
-          variants={lens}
-          style={{
-            x,
-            y,
-            "--inside-x": insideX,
-            "--inside-y": insideY,
-            "--inside-size": `${width() * ZOOM}px`,
-            "background-image": `url(${photo.large})`,
-          }}
-        />
-      </w.div>
+        <div class="lens" aria-hidden="true" {...glass} />
+      </div>
       <p class="muted">Hover over the vase to look closer, or press and drag on a phone.</p>
     </div>
   )

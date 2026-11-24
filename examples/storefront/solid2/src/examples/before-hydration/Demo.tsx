@@ -1,14 +1,14 @@
 import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { createSignal, onSettled, Show } from "solid-js"
 
 // The banner names a variant; its photo and lines follow, one after another. Nothing here asks for
 // the server: Wardic writes this entrance into the page's CSS, so it plays from the first paint.
 const banner = {
   hidden: {},
-  shown: { transition: { staggerChildren: 0.12, delayChildren: 0.1 } },
+  shown: { followers: { stagger: 0.12, delay: 0.1 } },
 }
 
 const photo = {
@@ -51,23 +51,30 @@ function HydrationStatus() {
 }
 
 export default function BeforeHydration() {
+  // The banner leads; its photo and lines follow it, in the order they're made here.
+  const season = ward({ variants: banner, initial: "hidden", animate: "shown" })
+  const picture = ward({ follow: season, variants: photo })
+  const eyebrow = ward({ follow: season, variants: line })
+  const heading = ward({ follow: season, variants: line })
+  const blurb = ward({ follow: season, variants: line })
+  const more = ward({ follow: season, variants: line, whileHover: { y: -2 }, whileTap: { scale: 0.97 } })
   return (
     <>
-      <w.section class="season" variants={banner} initial="hidden" animate="shown">
+      <section class="season" {...season}>
         <div class="season-photo">
-          <w.img variants={photo} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
+          <img {...picture} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
         </div>
         <div class="season-copy">
-          <w.p class="eyebrow" variants={line}>
+          <p class="eyebrow" {...eyebrow}>
             New this season
-          </w.p>
-          <w.h2 variants={line}>Glazes that ran in the kiln</w.h2>
-          <w.p variants={line}>Two glazes poured over each other, left to find their own way in the heat. No two came out alike.</w.p>
-          <w.a class="button accent" href="/entrances/product-grid" variants={line} whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}>
+          </p>
+          <h2 {...heading}>Glazes that ran in the kiln</h2>
+          <p {...blurb}>Two glazes poured over each other, left to find their own way in the heat. No two came out alike.</p>
+          <a class="button accent" href="/entrances/product-grid" {...more}>
             See the pieces
-          </w.a>
+          </a>
         </div>
-      </w.section>
+      </section>
       <div class="hydration">
         <HydrationStatus />
         {/* Full page loads, not the router's: `rel="external"`. */}

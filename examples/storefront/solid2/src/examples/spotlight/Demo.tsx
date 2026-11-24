@@ -3,7 +3,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createSpring, createTransform } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { createEffect, createSignal, For, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -44,9 +44,15 @@ function SpotCard(props: { readonly product: Product }) {
   const lightX = createTransform(springAcross, [-1, 1], ["0%", "100%"])
   const lightY = createTransform(springDown, [-1, 1], ["0%", "100%"])
 
-  // The card's ward, made here beside the effects that read it, and given to its element (#349). It
-  // only listens: the card's own props light it and tilt it (#398).
-  const card = w.ward()
+  // The card's ward, made here beside the effects that read it: its light comes on under the
+  // pointer, and its `style` tilts it and places the light.
+  const card = ward({
+    variants: lighting,
+    initial: "rest",
+    animate: "rest",
+    whileHover: "lit",
+    style: { rotateX, rotateY, "--light-x": lightX, "--light-y": lightY },
+  })
   // Its hover, through `when` (#355): the pointer over the card, from where it came in and at each
   // move, with the card it's over (#397), places the light and the tilt; when it leaves, the card
   // eases back flat. Touch never hovers, so a finger moves nothing.
@@ -72,15 +78,7 @@ function SpotCard(props: { readonly product: Product }) {
   const photo = photoOf(props.product.id)
   return (
     <li>
-      <w.article
-        class="spot-card"
-        wardRef={card}
-        variants={lighting}
-        initial="rest"
-        animate="rest"
-        whileHover="lit"
-        style={{ rotateX, rotateY, "--light-x": lightX, "--light-y": lightY }}
-      >
+      <article class="spot-card" {...card}>
         <div class="photo">
           <img src={photo.small} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 100vw, 240px" width={photo.width} height={photo.height} alt={props.product.name} />
         </div>
@@ -88,7 +86,7 @@ function SpotCard(props: { readonly product: Product }) {
           <span class="name">{props.product.name}</span>
           <span class="price">{formatPrice(props.product.price)}</span>
         </div>
-      </w.article>
+      </article>
     </li>
   )
 }

@@ -1,10 +1,12 @@
 /**
  * The storefront showcase on Solid 2 (#296): the router over the file routes, every page inside the
- * shop's frame and one `<WardicProvider>`, whose `reducedMotion` follows the header's switch.
+ * shop's frame. No `<WardicProvider>` (probe: hooks-first): `setupWardic` gives the page its
+ * Environment, and one `<WardicConfig>` follows the header's reduced-motion switch.
  */
 import "@wardic/example-storefront-shared/styles.css"
 import { DomLive } from "@wardic/dom"
-import { WardicProvider } from "@wardic/solid"
+import { WardicConfig } from "@wardic/solid"
+import { setupWardic } from "@wardic/solid/hooks"
 import type { JSX } from "@solidjs/web"
 import { Loading } from "solid-js"
 import { Seo } from "~/components/Seo.tsx"
@@ -15,19 +17,20 @@ import { Router } from "~/router.ts"
 const REDUCED: Record<string, "always" | "user"> = { true: "always", false: "user" }
 
 /**
- * The provider every page animates under (#526, #516): it gives no Features. Every element is a Wardic
- * instance's (`lib/wardic.ts`, `domAnimation`), or a page's own (`lib/wardic-layout.ts`, …), so a page
- * that doesn't lay out or drag ships neither (#548); `strict` makes a Complete element an error in
- * development. Two sections remain: the cart's fly-in takes `layout` from the page that moves a piece
- * (`components/CartFlight.tsx`), and Rearrange loads `drag` at each press.
+ * Wardic for the page (probe: hooks-first), in the provider's place: its Environment, and `strict`, which
+ * makes a Complete element an error in development. It gives no Features (#526, #516): every ward and
+ * element is a Wardic instance's (`lib/wardic.ts`, `domAnimation`), or a page's own
+ * (`lib/wardic-layout.ts`, …), so a page that doesn't lay out or drag ships neither (#548).
+ */
+setupWardic({ env: DomLive, strict: true })
+
+/**
+ * The header's "Reduce motion" switch, for every page: a visitor's own setting, read at each request,
+ * which a module's setup can't hold on a server. The one Wardic component at the root, and an optional one.
  */
 function Motion(props: { readonly children: JSX.Element }) {
   const preferences = usePreferences()
-  return (
-    <WardicProvider env={DomLive} strict reducedMotion={REDUCED[String(preferences.reduceMotion())]}>
-      {props.children}
-    </WardicProvider>
-  )
+  return <WardicConfig reducedMotion={REDUCED[String(preferences.reduceMotion())]}>{props.children}</WardicConfig>
 }
 
 export default function App() {

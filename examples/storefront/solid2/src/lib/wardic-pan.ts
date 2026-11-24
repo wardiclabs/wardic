@@ -1,6 +1,7 @@
 /**
  * The Wardic instance of a page that pans (#516): `pan` beside `domAnimation`.
  */
-import { createWardic, domAnimation, pan } from "@wardic/solid"
+import { domAnimation, pan } from "@wardic/solid"
+import { createWardic } from "@wardic/solid/hooks"
 
-export const { w } = createWardic([domAnimation, pan])
+export const { w, ward, wards } = createWardic([domAnimation, pan])

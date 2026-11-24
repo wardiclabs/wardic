@@ -1,7 +1,6 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
+import { ward } from "~/lib/wardic-layout.ts"
 import { action, createEffect, createMemo, createOptimistic, createSignal, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
@@ -30,6 +29,13 @@ export default function AddToCart() {
     const reset = setTimeout(() => setAdded(undefined), 3000)
     return () => clearTimeout(reset)
   })
+
+  // The button's width follows its label: `layout` animates the change, and the label,
+  // `layout: "position"`, travels with it instead of stretching.
+  const button = ward({ layout: true })
+  const label = ward({ layout: "position" })
+  // "View cart" is shown while "Added ✓" is: it slides in, and slides back out before it hides.
+  const cart = ward({ show: () => added() !== undefined }, viewCart)
 
   const buy = action(function* (id: string, howMany: number) {
     setAdding(true)
@@ -63,23 +69,17 @@ export default function AddToCart() {
                 +
               </button>
             </div>
-            {/* The button's width follows its label: layout animates the change, and the label,
-                layout="position", travels with it instead of stretching. */}
-            <w.button class="button accent buy" layout disabled={adding()} onClick={() => buy(piece().id, quantity())}>
-              <w.span layout="position">
+            <button class="button accent buy" {...button} disabled={adding()} onClick={() => buy(piece().id, quantity())}>
+              <span {...label}>
                 <Switch fallback="Add to cart">
                   <Match when={adding()}>Adding…</Match>
                   <Match when={added() !== undefined}>Added ✓</Match>
                 </Switch>
-              </w.span>
-            </w.button>
-            <AnimatePresence>
-              <Show when={added() !== undefined}>
-                <w.a class="view-cart" href="/layout/cart-drawer" {...viewCart}>
-                  View cart →
-                </w.a>
-              </Show>
-            </AnimatePresence>
+              </span>
+            </button>
+            <a class="view-cart" href="/layout/cart-drawer" {...cart}>
+              View cart →
+            </a>
           </div>
           <Show when={failure()}>
             {(message) => (

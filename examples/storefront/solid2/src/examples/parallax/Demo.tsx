@@ -1,7 +1,7 @@
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { type Collection, LOOKBOOK } from "@wardic/example-storefront-shared/stories"
 import { createScroll, createTransform } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { For } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -25,16 +25,16 @@ function Banner(props: { readonly collection: Collection; readonly panel: () => 
     if (reduced()) return 0
     return (progress - 0.5) * travel
   }
-  const photoY = createTransform(scrollYProgress, depth(90))
-  const wordsY = createTransform(scrollYProgress, depth(-70))
+  const picture = ward({ style: { y: createTransform(scrollYProgress, depth(90)) } })
+  const words = ward({ style: { y: createTransform(scrollYProgress, depth(-70)) } })
   const photo = photoOf(props.collection.photo)
   return (
     <section class="lookbook-banner" ref={banner}>
-      <w.img class="lookbook-photo" style={{ y: photoY }} src={photo.large} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 100vw, 720px" alt="" />
-      <w.div class="lookbook-words" style={{ y: wordsY }}>
+      <img class="lookbook-photo" {...picture} src={photo.large} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 100vw, 720px" alt="" />
+      <div class="lookbook-words" {...words}>
         <h3>{props.collection.title}</h3>
         <p>{props.collection.blurb}</p>
-      </w.div>
+      </div>
     </section>
   )
 }

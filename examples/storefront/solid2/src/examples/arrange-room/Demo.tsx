@@ -1,5 +1,5 @@
 import { correctParentTransform, WardicConfig } from "@wardic/solid"
-import { w } from "~/lib/wardic-drag.ts"
+import { ward } from "~/lib/wardic-drag.ts"
 import { createSignal, For } from "solid-js"
 
 const PIECES = [
@@ -27,20 +27,21 @@ export default function ArrangeRoom() {
               stays under the pointer at any zoom, and its constraints are measured in the plan's pixels. */}
           <WardicConfig transformPagePoint={correctParentTransform(() => plan)}>
             <For each={PIECES}>
-              {(piece) => (
-                <w.div
-                  class="room-piece"
-                  data-id={piece.id}
-                  drag
-                  dragConstraints={() => plan}
-                  dragElastic={0.1}
-                  dragMomentum={false}
-                  whileDrag={{ scale: 1.05 }}
-                  style={{ left: `${piece.x}px`, top: `${piece.y}px`, width: `${piece.width}px`, height: `${piece.height}px` }}
-                >
-                  {piece.name}
-                </w.div>
-              )}
+              {(piece) => {
+                const item = ward({
+                  drag: true,
+                  dragConstraints: () => plan,
+                  dragElastic: 0.1,
+                  dragMomentum: false,
+                  whileDrag: { scale: 1.05 },
+                  style: { left: `${piece.x}px`, top: `${piece.y}px`, width: `${piece.width}px`, height: `${piece.height}px` },
+                })
+                return (
+                  <div class="room-piece" data-id={piece.id} {...item}>
+                    {piece.name}
+                  </div>
+                )
+              }}
             </For>
           </WardicConfig>
         </div>

@@ -6,7 +6,7 @@ import { dynamic } from "@solidjs/web"
 import { AREAS, DOCS_ORIGIN, DOCS_PAGES, exampleById } from "@wardic/example-storefront-shared/examples"
 import { codeParts } from "@wardic/example-storefront-shared/format"
 import { BACK } from "@wardic/example-storefront-shared/micro"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { type Component, createSignal, For, Loading, Show } from "solid-js"
 import { codeFiles } from "~/server/code.tsx"
 
@@ -77,15 +77,18 @@ export function ExamplePage(props: { readonly id: string; readonly demo: Compone
   // Replaying remounts the demo, so its entrance plays again.
   const [run, setRun] = createSignal(1)
   const Demo = dynamic(() => props.demo)
+  // The back link names a variant under the pointer or the focus; its arrow follows it.
+  const back = ward({ initial: "rest", animate: "rest", whileHover: "hover", whileFocus: "hover" })
+  const arrow = ward({ follow: back, variants: BACK })
   return (
     <main class="page example">
       <nav class="crumbs" aria-label="Breadcrumb">
-        <w.a href="/" initial="rest" animate="rest" whileHover="hover" whileFocus="hover">
-          <w.span class="glyph" variants={BACK}>
+        <a href="/" {...back}>
+          <span class="glyph" {...arrow}>
             ←
-          </w.span>{" "}
+          </span>{" "}
           Examples
-        </w.a>{" "}
+        </a>{" "}
         / {area.title}
       </nav>
       <header class="example-head">

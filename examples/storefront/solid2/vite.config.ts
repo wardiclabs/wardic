@@ -16,7 +16,11 @@ export default defineConfig({
     fileRoutes({ types: true }),
   ],
   resolve: {
-    alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "~": fileURLToPath(new URL("./src", import.meta.url)),
+      // The hooks-first probe's entry (probe: hooks-first): not in @wardic/solid's `exports`, so by its file.
+      "@wardic/solid/hooks": fileURLToPath(new URL("../../../packages/solid/src/hooks/index.ts", import.meta.url)),
+    },
     // @wardic/solid's source sits in packages/solid, where `solid-js` is Solid 1 (its own binding's
     // peer): resolve Solid from this app, so its Solid 2 binding runs on Solid 2. Not
     // `@solidjs/signals`, which the app doesn't declare: dedupe resolves from the app's root, and once

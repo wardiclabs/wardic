@@ -1,6 +1,6 @@
 import { createAnimationFrame, createReducedMotionConfig, createScroll, createSpring, createTransform, createVelocity } from "@wardic/solid"
 import { createSignal, For, onSettled } from "solid-js"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 
 const NEWS = ["Free delivery on orders over $60", "The Lagoon glaze is back, in small batches", "Every piece wrapped by hand", "The studio is open on Saturdays", "Free returns within 30 days"]
 
@@ -26,6 +26,9 @@ export default function LeaningBar() {
     observer.observe(copy)
     return () => observer.disconnect()
   })
+  // The bar leans by the scroll's speed; the track runs by its own count of the frames.
+  const bar = ward({ style: () => ({ skewX: reduced() ? 0 : skewX }) })
+  const track = ward({ style: { x } })
   let direction = -1
   createAnimationFrame((_, delta) => {
     if (reduced()) return
@@ -39,8 +42,8 @@ export default function LeaningBar() {
 
   return (
     <div class="leaning">
-      <w.div class="leaning-bar" style={{ skewX: reduced() ? 0 : skewX }}>
-        <w.div class="leaning-track" style={{ x }}>
+      <div class="leaning-bar" {...bar}>
+        <div class="leaning-track" {...track}>
           <For each={[0, 1]}>
             {(n) => (
               <div
@@ -54,8 +57,8 @@ export default function LeaningBar() {
               </div>
             )}
           </For>
-        </w.div>
-      </w.div>
+        </div>
+      </div>
       <p class="muted leaning-hint">Scroll the page, slowly or in a flick, either way.</p>
     </div>
   )

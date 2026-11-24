@@ -1,7 +1,7 @@
 /** The showcase's gallery (#296 Q3): each area, with its examples. */
 import { AREAS, examplesIn, routeOf } from "@wardic/example-storefront-shared/examples"
 import { CARD, TAG } from "@wardic/example-storefront-shared/micro"
-import { w } from "~/lib/wardic.ts"
+import { ward } from "~/lib/wardic.ts"
 import { For, Show } from "solid-js"
 
 export default function Home() {
@@ -26,15 +26,24 @@ export default function Home() {
             </div>
             <div class="example-cards">
               <For each={examplesIn(area.id, "solid2")}>
-                {(example) => (
-                  <w.a class="example-card" href={routeOf(example)} variants={CARD} initial="rest" animate="rest" whileHover="hover" whileFocus="hover" whileTap="press">
-                    <h3>{example.title}</h3>
-                    <p class="muted">{example.summary}</p>
-                    <ul class="tags">
-                      <For each={example.uses}>{(use) => <w.li variants={TAG}>{use}</w.li>}</For>
-                    </ul>
-                  </w.a>
-                )}
+                {(example) => {
+                  // The card names a variant under the pointer, the focus or a press; each tag follows it, in turn.
+                  const card = ward({ variants: CARD, initial: "rest", animate: "rest", whileHover: "hover", whileFocus: "hover", whileTap: "press" })
+                  return (
+                    <a class="example-card" href={routeOf(example)} {...card}>
+                      <h3>{example.title}</h3>
+                      <p class="muted">{example.summary}</p>
+                      <ul class="tags">
+                        <For each={example.uses}>
+                          {(use) => {
+                            const tag = ward({ follow: card, variants: TAG })
+                            return <li {...tag}>{use}</li>
+                          }}
+                        </For>
+                      </ul>
+                    </a>
+                  )
+                }}
               </For>
             </div>
           </section>

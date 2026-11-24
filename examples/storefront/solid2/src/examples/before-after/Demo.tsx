@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { createAnimate, createDrag, createTransform } from "@wardic/solid"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { w } from "~/lib/wardic-drag.ts"
+import { ward } from "~/lib/wardic-drag.ts"
 
 /** The pieces to compare, before and after their glaze. */
 const PIECES = ["celadon-bowl", "moon-vase", "painted-jug"].map((id) => PRODUCTS.find((product) => product.id === id)!)
@@ -20,16 +20,20 @@ export default function BeforeAfter() {
   })
 
   // The handle drags across the photo, and stays where it's let go.
-  const handle = w.ward({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false })
+  const handle = ward({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } })
   // Where Wardic draws the handle, as it moves: the photo splits there, through a custom property.
   const x = handle.read("x")
   const split = createTransform(x, (offset: number) => `calc(50% + ${offset}px)`)
+  const compare = ward({ style: { "--split": split } })
   // The handle's own drag, as state: the labels show while it's held.
   const drag = createDrag(handle)
   const held = () => {
     const sample = drag()
     return sample !== null && sample.phase !== "end"
   }
+  const shown = () => ({ opacity: held() ? 1 : 0, y: held() ? 0 : -6 })
+  const before = ward({ animate: shown })
+  const after = ward({ animate: shown })
 
   // The keyboard moves the handle a tenth of the photo, Home and End to either side. Each press steps
   // on from where the last one was sending it, until it gets there; a drag takes over from them.
@@ -64,20 +68,18 @@ export default function BeforeAfter() {
           )}
         </For>
       </div>
-      <w.div class="compare" ref={frame} style={{ "--split": split }}>
+      <div class="compare" {...compare.with({ ref: (el) => (frame = el as HTMLDivElement) })}>
         <img class="compare-after" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt={`${piece().name}, glazed`} />
         <img class="compare-before" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt="" />
-        <w.span class="compare-label before" animate={{ opacity: held() ? 1 : 0, y: held() ? 0 : -6 }}>
+        <span class="compare-label before" {...before}>
           Before the glaze
-        </w.span>
-        <w.span class="compare-label after" animate={{ opacity: held() ? 1 : 0, y: held() ? 0 : -6 }}>
+        </span>
+        <span class="compare-label after" {...after}>
           After the kiln
-        </w.span>
-        <w.div
+        </span>
+        <div
           class="compare-handle"
-          wardRef={handle}
-          ref={knob}
-          whileDrag={{ scale: 1.1 }}
+          {...handle.with({ ref: (el) => (knob = el as HTMLDivElement) })}
           role="slider"
           tabindex="0"
           aria-label="Before the glaze, and after the kiln"
@@ -90,8 +92,8 @@ export default function BeforeAfter() {
           <span class="compare-knob" aria-hidden="true">
             ◂ ▸
           </span>
-        </w.div>
-      </w.div>
+        </div>
+      </div>
     </div>
   )
 }
