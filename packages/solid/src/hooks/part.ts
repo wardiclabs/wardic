@@ -269,6 +269,12 @@ export interface Shown {
   readonly animate: (shown: unknown) => unknown
   /** `style`, given the parts': how the page hides it. None where there's no style to hide by, on a Stage. */
   readonly style?: ((style: unknown) => unknown) | undefined
+  /**
+   * Whether an element it's given now enters from its `initial`, whatever `enter: false` said of its
+   * first: a presence's ward, once its value came after the page opened or after another. Read where
+   * the ward reads its `initial`, as it's made and as an element enters afresh (#414).
+   */
+  readonly reenters?: (() => boolean) | undefined
 }
 
 /** No key left out of a joined config: the page's wards. */
@@ -331,12 +337,19 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
   const styled = wiring?.style
   if (Predicate.isNotUndefined(wiring)) keys.add("animate")
   if (Predicate.isNotUndefined(styled)) keys.add("style")
+  /** `initial` with no entrance: none, so it starts at its `animate`; its own for an element that enters afresh later. */
+  const unenteredInitial = (): unknown => {
+    if (Predicate.isUndefined(wiring)) return false
+    if (Predicate.isUndefined(wiring.reenters)) return false
+    if (wiring.reenters()) return value("initial")
+    return false
+  }
   const config: Record<string, unknown> = {}
   for (const key of keys) {
     if (OWN_KEYS.has(key)) continue
     if (omitted.has(key)) continue
     let get = (): unknown => value(key)
-    if (unentered && key === "initial") get = () => false
+    if (unentered && key === "initial") get = unenteredInitial
     if (Predicate.isNotUndefined(wiring)) {
       if (key === "animate") get = () => wiring.animate(value("animate"))
       if (key === "style" && Predicate.isNotUndefined(styled)) get = () => styled(value("style"))

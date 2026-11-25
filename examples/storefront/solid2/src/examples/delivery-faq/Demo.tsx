@@ -40,23 +40,24 @@ const turnOver = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
  *
  * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
  *   as they are while it scales, and the cards below slide down to make room.
- * - The answer is there while it's open (`createPresence`): each opening is a new ward on a new element, which
- *   fades in where it is. A closing one leaves the flow at once (`pop`), so its card shrinks while it
- *   fades, and then it's taken off the page.
- * - `initial: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already.
+ * - The answer is there while it's open (`createPresence`): each opening is a new element, which its
+ *   ward fades in where it is. A closing one leaves the flow at once (`pop`), so its card shrinks while
+ *   it fades, and then it's taken off the page.
+ * - `enter: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already
+ *   (`initial: false`). One opened later does.
  */
 export function createFaqItem(open: Accessor<boolean>) {
   const state = () => {
     if (open()) return "open"
     return "shut"
   }
-  const body = createWard(fade, { pop: true, layout: "position" })
+  const body = createWard(fade, { pop: true, layout: "position", enter: false })
   return {
     item: createWard({ layout: true }),
     question: createWard({ layout: "position" }),
     chevron: createWard({ variants: turnOver, initial: false, animate: state, transition: { duration: 0.2 } }),
     answer: body,
-    answering: createPresence(body, { value: open, initial: false }),
+    answering: createPresence(body, open),
   }
 }
 

@@ -17,17 +17,24 @@
  *   puts it back when it's shown again. Whatever its mode, the layout projection is told as it comes, pops and goes, so a `layout`
  *   element beside it animates into or out of the space.
  *
+ * - **A presence takes the ward itself** (`createPresence(ward, value)`, `wards.ts`): the one ward leaves
+ *   and comes back, on a new element for each value. A ward `createWard` hands out is made ready for
+ *   one: its `animate` is read through a wiring that does nothing until a presence takes it, and then
+ *   is `show`'s, the presence's word in `show`'s place. One with a `show` of its own, or a row's, isn't.
+ *
  * Throwaway code: `show` is wired through the config (`animate` and `style` read through it), where a
  * real one would Retarget its spine itself, as a Scene object's exit does (`stage-ward.tsx`).
  *
  * @module
  */
 import { isServer } from "@solidjs/web"
+import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import { useBuiltProjection } from "../provider.tsx"
+import { onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
@@ -51,23 +58,15 @@ export type HookWardOf = (...parts: ReadonlyArray<Part>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true
+const NEVER: Accessor<boolean> = () => false
 const NAME = "createWard(...parts)"
 const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** Where a ward keeps the parts it was made of. */
-const PARTS = Symbol("wardic.hooks.parts")
-
-/** `ward` with `mounted`, `shown` and the parts it was made of: not enumerable, so a spread never sees them. */
-export const withMounted = (ward: Ward, parts: ReadonlyArray<Part>, mounted: Accessor<boolean>, shown: Accessor<boolean> = ALWAYS): HookWard =>
-  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, [PARTS]: { value: parts } }) as HookWard
-
-/**
- * The parts a `createWard` made `ward` of, `undefined` for a ward it didn't make: what a `createPresence`
- * makes each of its own wards from, so the motion is said once, where the ward is.
- */
-export const partsOf = (ward: object): ReadonlyArray<Part> | undefined => (ward as { readonly [PARTS]?: ReadonlyArray<Part> })[PARTS]
+/** `ward` with `mounted` and `shown`: not enumerable, so a spread never sees them. */
+export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard =>
+  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown } }) as HookWard
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 export interface ShowState {
@@ -317,74 +316,131 @@ export const auto = (): Begun => {
   }
 }
 
-/** What a ward `createWard` hands out forwards to: the ward it made, until a `createPresence` says another. */
-type Forward = (() => void) & { to: () => Ward }
+/** A ward a presence may take: on the page until one says otherwise, and `show`'s wiring made when one does. */
+interface Latent {
+  /** Whether its presence has it on the page: true until it has heard one. */
+  readonly present: Accessor<boolean>
+  /** Gives it its presence's word: the one write, made once the page has settled. */
+  readonly hear: (shown: Accessor<boolean>) => void
+  /** `show`'s wiring over its parts, once a presence has taken it. */
+  built: Shown | undefined
+  /** Whether the next element it's given enters afresh, from its `initial`. */
+  fresh: boolean
+}
 
-// Module state (#460, Q7): each handed-out ward's forward, held weakly by the ward handed out.
-const FORWARDS = new WeakMap<object, Forward>()
+const HEARD_SIGNAL = { ownedWrite: true } as const
 
 /**
- * A handed-out ward's every read, passed to the ward it forwards to now, as that ward would answer it:
- * its spread's keys, its members, and a call of it as a ref.
+ * A ward a presence may take, as it's made. Its `animate` is read as it's made, by the ward's own
+ * target, before any presence exists: so it reads a signal of whose word it goes by, none at first,
+ * and what read it then hears the presence it's later given.
  */
-const FORWARDING: ProxyHandler<Forward> = {
-  get: (target, key) => {
-    const ward = target.to()
-    return Reflect.get(ward, key, ward)
+const latentOf = (): Latent => {
+  const [heard, setHeard] = createSignal<Accessor<boolean> | undefined>(undefined, HEARD_SIGNAL)
+  const present = (): boolean => {
+    const by = heard()
+    if (Predicate.isUndefined(by)) return true
+    return by()
+  }
+  return { present, hear: (shown) => void setHeard(() => shown), built: undefined, fresh: false }
+}
+
+/** A latent ward's wiring: its parts' own `animate` until a presence takes it, then `show`'s. */
+const latentWiring = (latent: Latent): Shown => ({
+  animate: (shown) => {
+    // Heard from the start: what read it before a presence took the ward hears that presence's word.
+    latent.present()
+    const built = latent.built
+    if (Predicate.isUndefined(built)) return shown
+    return built.animate(shown)
   },
-  has: (target, key) => Reflect.has(target.to(), key),
-  ownKeys: (target) => Reflect.ownKeys(target.to()),
-  // Each key as the ward has it, and configurable: a proxy can't say otherwise of a key its target lacks.
-  getOwnPropertyDescriptor: (target, key) => {
-    const descriptor = Reflect.getOwnPropertyDescriptor(target.to(), key)
-    if (Predicate.isUndefined(descriptor)) return undefined
-    return { ...descriptor, configurable: true }
-  },
-  apply: (target, _self, given) => Reflect.apply(target.to() as unknown as (...given: ReadonlyArray<unknown>) => unknown, undefined, given),
-}
+  reenters: () => latent.fresh,
+})
 
 /**
- * `ward` as `createWard` hands it out: a ward that forwards to it, and can be told to forward to
- * another. What lets `createPresence(panel, tab)` be given a ward already made: `panel` is spread, and
- * what's on the page is the ward of the value showing.
+ * What a presence takes a ward by (`createPresence(ward, value)`): how it gives the ward its word on
+ * whether its value is on the page, and the ward's state as a `show` ward's. The ward is the one
+ * `createWard` made, driven where it is: a sensor or a listener made on it hears every value's element.
  */
-const handedOut = (ward: HookWard): HookWard => {
-  const forward: Forward = Object.assign(() => {}, { to: () => ward })
-  const out = new Proxy(forward, FORWARDING) as unknown as HookWard
-  FORWARDS.set(out, forward)
-  return out
+export interface Taken {
+  /**
+   * Gives the ward its presence's word, an accessor: called once, as the presence is made. The word is
+   * derived, and nothing is written as it's made: a ward read before its presence was hears of it once
+   * the page has settled, by its one write.
+   */
+  readonly drive: (shown: Accessor<boolean>) => void
+  /** The ward's state: whether it's shown, whether it leaves by an exit, and what's told as that lands. */
+  readonly state: ShowState
+  /** Says that the next element it's given enters from its `initial`: its value came after the page opened. */
+  readonly fresh: () => void
 }
+
+/** Where a ward `createWard` made keeps how a presence takes it. */
+const TAKE = Symbol("wardic.hooks.take")
+
+const TAKEN_TWICE = "createPresence(ward, value): this ward already has a presence. Make a ward for each."
 
 /**
- * Points a ward `createWard` handed out at `current`'s ward, the one it made when there's none: false
- * for a ward it didn't hand out.
+ * Takes `ward` for a presence, once: `undefined` for a ward that isn't one `createWard` handed out (a
+ * row's, another library's), or that has a `show` of its own and comes and goes by that.
  */
-export const redirect = (ward: object, current: () => Ward | undefined): boolean => {
-  const forward = FORWARDS.get(ward)
-  if (Predicate.isUndefined(forward)) return false
-  const made = forward.to()
-  forward.to = () => current() ?? made
-  return true
+export const takenOf = (ward: object): Taken | undefined => {
+  const take = (ward as { readonly [TAKE]?: () => Taken })[TAKE]
+  if (Predicate.isUndefined(take)) return undefined
+  return take()
 }
 
-/** `createWard(...parts)` as an app calls it: `raw`'s wards, handed out so a `createPresence` can be given one. */
-export const hookWardOf =
-  (raw: HookWardOf): HookWardOf =>
-  (...parts) =>
-    handedOut(raw(...parts))
+/** `ward` with how a presence takes it: `take`, called once. Not enumerable, so a spread never sees it. */
+const takeable = (ward: HookWard, take: () => Taken): HookWard => {
+  let taken = false
+  const once = (): Taken => {
+    if (taken) throw new Error(TAKEN_TWICE)
+    taken = true
+    return take()
+  }
+  return Object.defineProperty(ward, TAKE, { value: once })
+}
 
-/** `createWard(...parts)`, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
-export const rawWardOf =
-  (begin: () => Begun): HookWardOf =>
+/** A ward with nowhere to leave to, taken: on the page while its presence says so, and gone at once. */
+const takenAtOnce = (state: ShowState) => (): Taken => {
+  state.leaves = NEVER
+  return {
+    // Nothing of its own reads its presence's word, so it's given at once, with nothing written.
+    drive: (shown) => {
+      state.shown = shown
+      state.mounted = shown
+    },
+    state,
+    fresh: constVoid,
+  }
+}
+
+/** The key a ward's exit is told through: with none in its parts, it leaves at once, and nothing is wired. */
+const animates = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
+
+/** `createWard(...parts)`, each ward's Features from `begin`; `open` for one a presence may take. */
+const wardOf =
+  (begin: () => Begun, open: boolean): HookWardOf =>
   (...parts) => {
     const begun = begin()
     const kind = begun.kind
-    if (parts.length === 0) return withMounted(begun.made(wardWith(NO_CONFIG, kind)), parts, ALWAYS)
+    const state = showState()
+    // Read late: a presence that takes the ward gives it a state of its own.
+    const mounted = (): boolean => state.mounted()
+    const shown = (): boolean => state.shown()
+    /** A ward with nothing wired, as it's handed out: taken, it leaves at once. */
+    const plain = (ward: Ward): HookWard => {
+      const made = withMounted(ward, mounted, shown)
+      if (open) return takeable(made, takenAtOnce(state))
+      return made
+    }
+    if (parts.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)))
     if (parts.length === 1) {
       const only = parts[0] as Part
-      if (!isFunctionPart(only) && isPlainConfig(only)) {
+      // One plain part is the ward's config as it is, unless a presence may have its `animate` to wire.
+      if (!isFunctionPart(only) && isPlainConfig(only) && !(open && animates([only]))) {
         begun.config(only as WardConfig)
-        return withMounted(begun.made(wardWith(only as WardConfig, kind)), parts, ALWAYS)
+        return plain(begun.made(wardWith(only as WardConfig, kind)))
       }
     }
     const follow = followOf(parts)
@@ -396,17 +452,61 @@ export const rawWardOf =
       if (Predicate.isUndefined(handle)) handle = begun.made(wardWith(NO_CONFIG, internalsOf(options, kind)))
       return functionOf(each)(handle)
     })
-    const state = showState()
-    const made = joined(configs, showing(state))
+    // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
+    let latent: Latent | undefined
+    const made = joined(configs, (all) => {
+      const own = showing(state)(all)
+      if (Predicate.isNotUndefined(own)) return own
+      if (!open) return undefined
+      if (!animates(configs)) return undefined
+      latent = latentOf()
+      return latentWiring(latent)
+    })
     begun.config(made.config)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
+    const waiting = latent as Latent | undefined
+    if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     const ward = begun.made(wardWith(made.config, internal))
-    if (Predicate.isNotUndefined(made.show)) {
+    /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
+    const wire = (parts: Joined): void => {
       const provided = shareOf(ward)?.provided
       if (Predicate.isNotUndefined(provided)) state.followersLanded = provided.allChildrenSettled
-      createEffect(ward.when("settled"), state.landed)
-      popping(ward, made, state)
+      // Read at each landing: a presence that takes the ward adds what it's told to.
+      createEffect(ward.when("settled"), () => {
+        state.landed()
+      })
+      popping(ward, parts, state)
     }
-    return withMounted(ward, parts, state.mounted, state.shown)
+    if (Predicate.isNotUndefined(made.show)) {
+      wire(made)
+      return withMounted(ward, mounted, shown)
+    }
+    if (!open) return withMounted(ward, mounted, shown)
+    if (Predicate.isUndefined(waiting)) return plain(ward)
+    // Taken: `show`'s wiring over its parts, its `show` the presence's word, made where the presence is.
+    return takeable(withMounted(ward, mounted, shown), () => {
+      const driven: Joined = { ...made, show: waiting.present }
+      waiting.built = showing(state)(driven)
+      wire(driven)
+      return {
+        // In a browser alone: a server's ward animates nothing, and the settled effect is client-only
+        // code's, which takes a hydration id on a server and none in a browser. Called on both, every
+        // element after a presence missed its key.
+        drive: (shown) => {
+          if (isServer) return
+          onSettledClientOnly(() => waiting.hear(shown))
+        },
+        state,
+        fresh: () => {
+          waiting.fresh = true
+        },
+      }
+    })
   }
+
+/** `createWard(...parts)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
+export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false)
+
+/** `createWard(...parts)` as an app calls it: a ward a `createPresence` may be given. */
+export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true)

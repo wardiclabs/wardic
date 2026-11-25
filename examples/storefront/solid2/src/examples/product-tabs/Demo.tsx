@@ -24,8 +24,9 @@ const fadeUp = createPart({
  * to tab.
  */
 export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
-  const panel = createWard(fadeUp)
-  const shown = createPresence(panel, { value: selected, initial: false })
+  // The panel there as the page opens doesn't fade in (`enter: false`); each one after it does.
+  const panel = createWard(fadeUp, { enter: false })
+  const shown = createPresence(panel, selected)
   const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
   return { panel, shown, indicator }
 }

@@ -641,6 +641,12 @@ export interface WardInternals {
   readonly instance?: Feature.InstanceFeatures | undefined
   /** Whether it's a **Complete element** (#511): an error in development under a `strict` section. */
   readonly complete?: boolean | undefined
+  /**
+   * Whether an element given to it now enters afresh, from its config's `initial` as it is then, as
+   * one given after the last left the page does (#414). The hooks' presence (probe: hooks-first), for
+   * a value that came after the page opened or after another: read as its ref is called.
+   */
+  readonly entersFresh?: (() => boolean) | undefined
 }
 
 
@@ -1877,6 +1883,12 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
           refdBefore = last
           if (Bool.not(last.isConnected)) fresh = value
         }
+      }
+      // A presence's next value (probe: hooks-first): its element enters afresh though the last may
+      // still be on the page, and so does the first one of a value that came after the page opened.
+      const enters = internal.entersFresh
+      if (Predicate.isNotUndefined(enters)) {
+        if (Bool.and(last !== value, enters())) fresh = value
       }
       refdLast = value
       setMade(value)

@@ -22,16 +22,16 @@
  * <Show when={shown()} keyed>{(tab) => <div {...panel}><Panel tab={tab} /></div>}</Show>
  * ```
  *
- * The ward given is what's spread, and `shown()` is the value on the page. Underneath, each value
- * shown has a ward of its own, made of the parts the given one was made of, since each needs its own
- * element and its own entrance; the given ward forwards to the one whose value is showing (`ward.ts`'s
- * `redirect`). Throwaway code: a sensor or a listener made on the given ward reads the ward it
- * forwarded to as it was made, and doesn't follow the next value's.
+ * The ward given is what's spread, and `shown()` is the value on the page. It's the one ward
+ * throughout: the presence takes it (`ward.ts`'s `takenOf`) and says when its value is on the page, so
+ * it leaves as a `show` ward does, and the next value's element, a new one, enters afresh from its
+ * `initial`. A sensor or a listener made on it hears every value's element.
  *
- * - **The list or the value** is an accessor; or `{ each, key, initial }` (`{ value, key, initial }`
- *   for `createPresence`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
- *   refetch). `initial: false`: what's there at first has no entrance, and what comes later enters from
- *   its `initial`.
+ * - **The list or the value** is an accessor; or `{ each, key, initial }` (`{ value, key }` for
+ *   `createPresence`). Items match by identity, as `<For>`'s, or by `key` for items made again (a
+ *   refetch). `initial: false`: the list's first rows have no entrance, and what comes later enters from
+ *   its `initial`. A presence's ward says the same of itself, with `enter: false`: it's made before its
+ *   presence is, and a ward decides how it starts as it's made.
  * - **Each ward** is `createWard({ show }, ...parts)`, its `show` whether its item is there, with `item`
  *   (reactive: the latest under its key, and the last once it has gone) and `index()` (its place among
  *   what's rendered).
@@ -48,7 +48,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
-import { type HookWard, type HookWardOf, partsOf, popAnchorsFor, redirect } from "./ward.ts"
+import { type HookWard, type HookWardOf, popAnchorsFor, takenOf } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -66,6 +66,10 @@ export interface PresenceSource<T> {
   readonly value: Accessor<T>
   /** What a value is matched by, when it's made again; left out, the value itself. */
   readonly key?: ((value: NonNullable<T>) => unknown) | undefined
+}
+
+/** A value for a Stage's `createPresence`, which makes a ward for each value and so can say how the first starts. */
+export interface StagePresenceSource<T> extends PresenceSource<T> {
   /** `false`: the value there at first has no entrance. */
   readonly initial?: false | undefined
 }
@@ -235,11 +239,12 @@ const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined &&
 
 /**
  * `source`'s value as a list of one, over the wards `ward` makes of `parts`: each new value's row waits
- * for the last one's to go. What a presence is underneath, whatever its wards are on: the page's
- * elements, or a Stage's Subjects (`stage.ts`).
+ * for the last one's to go. A Stage's presence (`stage.ts`), whose ward moves its Subject from the
+ * moment it's made, so each value has a ward of its own. The page's presence takes one ward instead
+ * ({@link hookPresence}).
  */
-export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | PresenceSource<T>, parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
-  const options: Partial<PresenceSource<T>> = Predicate.isFunction(source) ? {} : source
+export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
+  const options: Partial<StagePresenceSource<T>> = Predicate.isFunction(source) ? {} : source
   const value = Predicate.isFunction(source) ? source : source.value
   const one = (): ReadonlyArray<NonNullable<T>> => {
     const now = value()
@@ -249,22 +254,88 @@ export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | PresenceSo
   return rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, parts)
 }
 
-const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, and not a row's or another presence's."
+const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row."
+
+const LEFT_SIGNAL = { ownedWrite: true } as const
+
+/** What's on the page: what its value is matched by, and the latest value seen under that. */
+interface On<T> {
+  readonly key: unknown
+  last: T
+}
+
+/** A presence's source as its value, and what a value is matched by: itself, with no `key`. */
+const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value: Accessor<T>; readonly key: (value: NonNullable<T>) => unknown } => {
+  if (Predicate.isFunction(source)) return { value: source, key: identity }
+  if (Predicate.isUndefined(source.key)) return { value: source.value, key: identity }
+  return { value: source.value, key: source.key }
+}
 
 /**
- * `createPresence` over the wards `ward` makes: a list of the one value, each new one waiting for the last
- * to go. Each value's ward is made of the parts `given` was made of, and `given` forwards to it while
- * its value is on the page.
+ * `createPresence(ward, value)`: one value on the page at a time, on the one ward given. A new value
+ * waits for the last one's exit to land; then it takes its place, on an element of its own, which the
+ * ward enters afresh. A value that comes back before its exit has landed turns the ward round.
+ *
+ * All of it is derived, as Solid 2 would have it: what's on the page is a memo of the value and of the
+ * last exit to land, and the ward's word a memo of that. The one write is the landing itself, made
+ * where the ward's own is, as it settles. An effect that set these one from another re-ran on its own
+ * writes, and took two flushes for one landing.
  */
-export const hookPresenceOf =
-  (ward: HookWardOf): HookPresenceOf =>
-  <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> => {
-    const parts = partsOf(given)
-    if (Predicate.isUndefined(parts)) throw new Error(NOT_MADE)
-    const rows = oneAtATime(ward, source, parts)
-    // The ward given is what's spread: it forwards to the ward of the value on the page, read as each
-    // element is made, and untracked, so a spread already on the page never moves to the next one's.
-    if (!redirect(given, () => untrack(rows)[0])) throw new Error(NOT_MADE)
-    // One at a time: the value leaving, then the one that came.
-    return () => rows()[0]?.item
+export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> => {
+  const taken = takenOf(given)
+  if (Predicate.isUndefined(taken)) throw new Error(NOT_MADE)
+  const { value, key } = sourceOf(source)
+  const state = taken.state
+  /** The value now, as what would be on the page: none for `undefined`, `null` or `false`. */
+  const wanted = (): On<NonNullable<T>> | undefined => {
+    const now = value()
+    if (isShown(now)) return { key: key(now), last: now }
+    return undefined
   }
+  // A value that isn't there as the page opens enters when it comes, whatever `enter: false` says of the first.
+  if (Predicate.isUndefined(untrack(wanted))) taken.fresh()
+  // The one whose exit has landed: what lets the next take its place.
+  const [left, setLeft] = createSignal<On<NonNullable<T>> | undefined>(undefined, LEFT_SIGNAL)
+  /** What's on the page: the value there, until another's turn comes and its own exit has landed. */
+  const on = createMemo<On<NonNullable<T>> | undefined>((last) => {
+    const next = wanted()
+    if (Predicate.isUndefined(last)) return next
+    // The same value, made again or come back before its exit landed: it stays.
+    if (Predicate.isNotUndefined(next) && next.key === last.key) return last
+    // Another value, or none: what's on the page leaves, and whatever comes after it enters afresh.
+    taken.fresh()
+    if (!state.leaves()) return next
+    if (left() !== last) return last
+    if (!state.followersLanded()) return last
+    return next
+  })
+  /** The ward's word: whether the value on the page is the one wanted. False from the moment it starts to leave. */
+  const shown = createMemo<boolean>(() => {
+    const now = on()
+    if (Predicate.isUndefined(now)) return false
+    const next = wanted()
+    return Predicate.isNotUndefined(next) && next.key === now.key
+  })
+  // What the ward itself has heard of that word: whether it still takes itself to be shown.
+  const heard = state.shown
+  const landed = state.landed
+  state.landed = () => {
+    landed()
+    // A landing while it's shown is its entrance's, and one before the ward has heard its word is no exit's.
+    if (untrack(shown)) return
+    if (untrack(heard)) return
+    setLeft(untrack(on))
+  }
+  taken.drive(shown)
+  state.shown = shown
+  state.mounted = () => Predicate.isNotUndefined(on())
+  return createMemo(() => {
+    const now = on()
+    if (Predicate.isUndefined(now)) return undefined
+    // The latest value under its key: one made again (a refetch) is shown without leaving, and is
+    // what's shown still as it leaves.
+    const latest = wanted()
+    if (Predicate.isNotUndefined(latest) && latest.key === now.key) now.last = latest.last
+    return now.last
+  })
+}

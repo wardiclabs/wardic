@@ -24,7 +24,7 @@ import type { Stage, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
 import { isFunctionPart, joined, type Part, type PartConfig } from "./part.ts"
 import { type HookWard, type HookWardOf, showing, showState, withMounted } from "./ward.ts"
-import { type HookWardsOf, hookWardsOf, oneAtATime, type PresenceSource, type RowPart, type RowWard } from "./wards.ts"
+import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowWard, type StagePresenceSource } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a part. */
 export type HookStage = Pick<Stage, "ward" | "isSubject">
@@ -33,7 +33,7 @@ export type HookStage = Pick<Stage, "ward" | "isSubject">
 export type StageWardOf = (first: unknown, ...parts: ReadonlyArray<Part>) => HookWard
 
 /** `createPresence(value, ...parts)` on a Stage: the ward of the value there, the one leaving until it has gone. */
-export type StagePresenceOf = <T>(source: Accessor<T> | PresenceSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => Accessor<RowWard<NonNullable<T>> | undefined>
+export type StagePresenceOf = <T>(source: Accessor<T> | StagePresenceSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>) => Accessor<RowWard<NonNullable<T>> | undefined>
 
 /** The keys a Stage's ward doesn't take, which the hooks read for it: where a `show` ward leaves to. */
 const OMITTED: ReadonlySet<string> = new Set(["exit"])
@@ -63,7 +63,7 @@ const stageWardOf =
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
     if (Predicate.isNotUndefined(made.show)) createEffect(ward.when("settled"), state.landed)
-    return withMounted(ward, parts, state.mounted, state.shown)
+    return withMounted(ward, state.mounted, state.shown)
   }
 
 /** The hooks whose wards are `stage`'s. */

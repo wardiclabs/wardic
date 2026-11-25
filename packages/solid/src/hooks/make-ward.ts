@@ -30,7 +30,7 @@ import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
 import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
-import { type HookPresenceOf, hookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
+import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
 export type Elements = (kind: WardInternals) => W
@@ -105,13 +105,13 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
       useInstanceBrought(instance)
       return hook()
     }
-  // A list's rows and a presence's values are made by `raw`: only a ward an app is handed forwards.
-  const raw = rawWardOf(fixed({ ...SLIM, instance }))
+  // A list's rows are made by `rawWardOf`: only a ward an app is handed is one a presence may take.
+  const begin = fixed({ ...SLIM, instance })
   // The layout hooks are there at runtime whatever its Features: its type shows them only with `layout`.
   const hooks = {
-    createWard: hookWardOf(raw),
-    createWards: hookWardsOf(raw),
-    createPresence: hookPresenceOf(raw),
+    createWard: hookWardOf(begin),
+    createWards: hookWardsOf(rawWardOf(begin)),
+    createPresence: hookPresence,
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -132,11 +132,10 @@ const madeAuto = (): MadeWard<All.EveryFeature> => {
       useInstanceBrought(LAYOUT)
       return hook()
     }
-  const raw = rawWardOf(auto)
   const hooks = {
-    createWard: hookWardOf(raw),
-    createWards: hookWardsOf(raw),
-    createPresence: hookPresenceOf(raw),
+    createWard: hookWardOf(auto),
+    createWards: hookWardsOf(rawWardOf(auto)),
+    createPresence: hookPresence,
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),

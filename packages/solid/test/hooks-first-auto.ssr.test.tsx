@@ -52,8 +52,8 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     const Tabs = () => {
       const panel = createWard({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } })
       const shown = createPresence(panel, () => "one")
-      const quiet = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-      const still = createPresence(quiet, { value: () => "one", initial: false })
+      const quiet = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, enter: false })
+      const still = createPresence(quiet, () => "one")
       const none = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
       const absent = createPresence(none, () => undefined as string | undefined)
       return (

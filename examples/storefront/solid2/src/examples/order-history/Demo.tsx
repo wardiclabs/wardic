@@ -16,17 +16,17 @@ const reveal = createPart({
  * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
  * its button and `lines` on its pieces, rendered while `showing()` says so, in a `<Show>`. The row is a
  * layout element: it grows as its pieces show, and moves when the list is sorted again. Its pieces are
- * there while it's open (`createPresence`): each opening is a new ward on a new element, which fades in where it
- * is. Closing, they leave the flow at once (`pop`), so the row shrinks while they fade, and then
- * they're taken off the page.
+ * there while it's open (`createPresence`): each opening is a new element, which their ward fades in
+ * where it is. Closing, they leave the flow at once (`pop`), so the row shrinks while they fade, and
+ * then they're taken off the page. An order open as the page loads doesn't fade in (`enter: false`).
  */
 export function createOrderRow(open: Accessor<boolean>) {
-  const pieces = createWard(reveal, { pop: true, layout: "position" })
+  const pieces = createWard(reveal, { pop: true, layout: "position", enter: false })
   return {
     row: createWard({ layout: true }),
     summary: createWard({ layout: "position" }),
     lines: pieces,
-    showing: createPresence(pieces, { value: open, initial: false }),
+    showing: createPresence(pieces, open),
   }
 }
 
