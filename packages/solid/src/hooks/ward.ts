@@ -30,8 +30,9 @@
 import { isServer } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from "solid-js"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useWardicRuntime } from "../provider.tsx"
@@ -93,12 +94,18 @@ export interface ShowState {
   holds: number
   /** Told as one of those lets go. */
   released: () => void
+  /**
+   * Whether this leave can't be turned round: what it held as it left has ended, the wards of the
+   * twins it handed home. A presence then has its value wait and come back on a new element. Not
+   * reactive: read when its value comes back.
+   */
+  committed: boolean
   /** Told once it's gone: its exit has landed and nothing holds it. A presence's cue for its next value. */
   gone: () => void
 }
 
 /** A ward's state before any `show` is wired: always shown, always there. */
-export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, counted: AT_ONCE, landed: constVoid, holds: 0, released: constVoid, gone: constVoid })
+export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, counted: AT_ONCE, landed: constVoid, holds: 0, released: constVoid, committed: false, gone: constVoid })
 
 /** The wiring of `show` over `parts`, and its state in `state`; none without a `show`. */
 export const showing =
@@ -199,23 +206,69 @@ const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
 // Module state (#460, Q7): each popping ward's anchors, held weakly by the ward, for a list to measure it by.
 const POPS = new WeakMap<object, PopAnchors>()
 
-// Module state (#460, Q7): the element of each hook ward that has a `layoutId`, read as a ward leaves, which finds the twins inside its own element among them. Each is taken out as its ward's owner is disposed.
-const TWINS = new Set<() => HTMLElement | undefined>()
+/** A hook ward that has a `layoutId`: where its element is, and how to end it while that element stays. */
+interface Twin {
+  readonly element: () => HTMLElement | undefined
+  readonly end: () => void
+}
+
+// Module state (#460, Q7): each hook ward that has a `layoutId`, kept while its owner lives. A leaving ward finds the twins inside its own element among them.
+const TWINS = new Set<Twin>()
 
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
 const hasLayoutId = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
-/** `ward` kept among the twins while its owner lives. Nothing on a server, where nothing leaves. */
-const asTwin = (ward: Ward): void => {
-  if (isServer) return
+/** The element `ward` is on now, read once and not followed. */
+const elementOf = (ward: Ward): HTMLElement | undefined => {
   const sensed = sensedOf(ward)
-  if (Predicate.isUndefined(sensed)) return
-  const element = (): HTMLElement | undefined => untrack(() => sensed.element())
-  TWINS.add(element)
-  onCleanup(() => {
-    TWINS.delete(element)
-  })
+  if (Predicate.isUndefined(sensed)) return undefined
+  return untrack(() => sensed.element())
 }
+
+/**
+ * A twin's ward, made by `make` under a root of its own, so a leaving ward that holds it can end it
+ * while its element stays: what a framework does to a presence's leaving child, before the presence
+ * hands that child's twins back. Its root ends with the owner it's made under, if not sooner.
+ *
+ * The root is made on a server as in a browser, so both count the same hydration ids; only a browser
+ * keeps it among the twins, since nothing leaves on a server.
+ */
+const twinOf = (make: () => Ward): Ward => {
+  let dispose: () => void = constVoid
+  const ward = createRoot((end) => {
+    dispose = end
+    return make()
+  })
+  let ended = false
+  const twin: Twin = {
+    element: () => elementOf(ward),
+    end: () => {
+      if (ended) return
+      ended = true
+      TWINS.delete(twin)
+      dispose()
+    },
+  }
+  if (!isServer) TWINS.add(twin)
+  onCleanup(twin.end)
+  return ward
+}
+
+/** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`. */
+const wardFor = (configs: ReadonlyArray<PartConfig>, make: () => Ward): Ward => {
+  if (hasLayoutId(configs)) return twinOf(make)
+  return make()
+}
+
+/** Whether `twin`'s element is inside `el`, and not `el` itself. */
+const within =
+  (el: HTMLElement) =>
+  (twin: Twin): boolean => {
+    const other = twin.element()
+    if (Predicate.isUndefined(other)) return false
+    if (other === el) return false
+    return el.contains(other)
+  }
 
 /** The edges `ward` is pinned by as it leaves, when it pops: what `createWards` measures a leaving row with. */
 export const popAnchorsFor = (ward: object): PopAnchors | undefined => POPS.get(ward)
@@ -272,35 +325,43 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     unpin(pinned)
     pinned = undefined
   }
-  // The `layoutId` twins inside its element, handed to their other twins as it starts to leave: each
-  // is told to the projection as leaving while its node is live, which makes its twin the Lead and
-  // flies that one home (ADR-0010's `handleLeave`, its live branch). A presence's `handBackWithin` is
-  // for a child its framework has disposed already, its DOM kept; here the wards inside live until
-  // the element goes. It stays on the page until every handover ends, as until its own exit lands.
+  // The `layoutId` twins inside its element, handed to their other twins as it starts to leave, in a
+  // presence's own order (ADR-0010 *Amendment (#181)*): each twin's ward ends, its element kept, as a
+  // framework disposes a presence's leaving child; then the projection brings them back as leaving
+  // Followers of their Leads (`handBackWithin`), which fly home. It stays on the page until every
+  // handover has ended, as until its own exit lands.
+  //
+  // Telling the projection of each twin while its ward lived (`handleLeave`'s live branch) was tried
+  // first: a twin still flying to its place as the leave began kept that flight running underneath,
+  // and as it ended the element was drawn at rest for a frame, the view flashing open as it closed.
   let leaves = 0
   const handBack = (el: HTMLElement): void => {
     const system = projection()
     if (Predicate.isUndefined(system)) return
+    const inside = Arr.filter(Arr.fromIterable(TWINS), within(el))
+    if (Arr.isArrayEmpty(inside)) return
     leaves += 1
     const leave = leaves
-    const release = (): void => {
+    Arr.forEach(inside, (twin) => twin.end())
+    state.committed = true
+    const drop = system.handBackWithin(el, () => {
       // A handover from a leave it has since turned round from: nothing of this one to let go.
       if (leave !== leaves) return
       state.holds -= 1
       state.released()
-    }
-    TWINS.forEach((element) => {
-      const twin = element()
-      if (Predicate.isUndefined(twin)) return
-      if (twin === el) return
-      if (!el.contains(twin)) return
-      if (system.handleLeave(twin, release)) state.holds += 1
     })
+    if (Option.isNone(drop)) return
+    state.holds += 1
   }
-  /** It's shown again: what still held it lets go. The projection finishes each handover as it would. */
+  /**
+   * It's shown again: what still held it lets go. A presence's ward that handed twins home is shown
+   * again only on a new element, with twins of its own; a `show` ward's turns round where it is, its
+   * twins' wards ended and not coming back.
+   */
   const takeBack = (): void => {
     leaves += 1
     state.holds = 0
+    state.committed = false
   }
   /** The element it's on now, read where it's used and not followed: an effect's callback doesn't track. */
   const elementNow = (): HTMLElement | undefined => {
@@ -531,9 +592,7 @@ const wardOf =
       // One plain part is the ward's config as it is, unless a presence may have its `animate` to wire.
       if (!isFunctionPart(only) && isPlainConfig(only) && !(open && animates([only]))) {
         begun.config(only as WardConfig)
-        const lone = begun.made(wardWith(only as WardConfig, kind))
-        if (hasLayoutId([only])) asTwin(lone)
-        return plain(lone)
+        return plain(begun.made(wardFor([only], () => wardWith(only as WardConfig, kind))))
       }
     }
     const follow = followOf(parts)
@@ -560,8 +619,7 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
-    const ward = begun.made(wardWith(made.config, internal))
-    if (hasLayoutId(configs)) asTwin(ward)
+    const ward = begun.made(wardFor(configs, () => wardWith(made.config, internal)))
     /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
     const wire = (parts: Joined): void => {
       const provided = shareOf(ward)?.provided

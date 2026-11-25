@@ -14,8 +14,12 @@
 //   nothing of its own to animate, and the view still stays until its follower has left.
 // - HP8: a `layoutId` twin inside the leaving view is handed to its other as the view starts to leave:
 //   that one flies home while the view is still on the page, and the view goes once it has landed.
+// - HP9: a view closed while it's still opening never draws its twin at rest on the way out. HP9r is
+//   the same view on components, for what the layout engine itself does of it.
+// - HP10: a value that comes back while its view flies its twin home can't turn round, since that
+//   twin's ward has ended: it waits for the leave to land, and comes back on a new element.
 import { DomLive } from "@wardic/dom"
-import { createHover, domAnimation, layout } from "@wardic/solid"
+import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -304,4 +308,187 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     expect(Math.abs(left(card) - home), "and home, or all but, as the view went").toBeLessThan(4)
     unmount()
   })
+
+  it("HP9: a view closed while it's still opening never draws its twin at rest on the way out", async () => {
+    allowFreshEntry()
+    const [open, setOpen] = createSignal<string | undefined>(undefined)
+    const View = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      const shown = createPresence(frame, open)
+      const card = createWard({ layoutId: "piece" })
+      const cardPhoto = createWard({ layoutId: "photo" })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <div class="hp-home" data-card {...card}>
+            <div class="hp-photo" {...cardPhoto} />
+          </div>
+          <Show when={shown()} keyed>
+            {(name) => {
+              const big = createWard({ layoutId: "piece" })
+              const bigPhoto = createWard({ layoutId: "photo" })
+              return (
+                <div data-view={name} {...frame}>
+                  <div class="hp-big" data-big {...big}>
+                    <div class="hp-photo" data-big-photo {...bigPhoto} />
+                  </div>
+                </div>
+              )
+            }}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const seen = await closedMidFlight(
+      host,
+      () => setOpen("a"),
+      () => setOpen(undefined),
+    )
+    expect(seen.atRest, `the view's twin, frame by frame from the close: ${seen.trace}`).toBe(false)
+    unmount()
+  })
+
+  it("HP10: a value that comes back while its view flies its twin home waits, then comes back on a new element", async () => {
+    allowFreshEntry()
+    const [open, setOpen] = createSignal<string | undefined>(undefined)
+    const View = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      const text = createWard({ follow: frame, variants: { closed: { opacity: 0 }, open: { opacity: 1 } }, transition: { type: "tween", duration: 0.2 } })
+      const shown = createPresence(frame, open)
+      const card = createWard({ layoutId: "piece" })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <div class="hp-home" data-card {...card} />
+          <Show when={shown()} keyed>
+            {(name) => {
+              const big = createWard({ layoutId: "piece" })
+              return (
+                <div data-view={name} {...frame}>
+                  <div class="hp-big" data-big {...big} />
+                  <p data-text {...text}>
+                    {name}
+                  </p>
+                </div>
+              )
+            }}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const card = host.querySelector<HTMLElement>("[data-card]")!
+    const big = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-big]")
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const home = left(card)
+    /** Whether the view's twin is on the page at its own place, shown. */
+    const open1 = (el: HTMLElement | null): boolean => el !== null && Math.abs(left(el) - REST) < 2 && opacityOf(el) >= 0.99
+    setOpen("a")
+    flush()
+    // From the card's place first: as it's made it sits at its own, before its flight has begun, and a
+    // close then is no leave to speak of.
+    await until(() => big() !== null && left(big()!) < REST - 100, 2000, "the view's twin setting out from the card's place")
+    await until(() => open1(big()), 4000, "the view open")
+    const first = big()!
+    setOpen(undefined)
+    flush()
+    // Its twin handed home, and on its way there: the leave can't be turned round now.
+    await until(() => left(card) - home > 30 && left(card) - home < REST - home - 30, 3000, "the card's twin on its way home")
+    expect(first.isConnected, "the view still on the page as it leaves").toBe(true)
+    setOpen("a")
+    flush()
+    // The frame doesn't turn round to an empty view: the leave runs out, and the value comes back whole.
+    let emptyFrame = false
+    await until(
+      () => {
+        const text = host.querySelector<HTMLElement>("[data-text]")
+        // The first view's own text shown again while its twin is still handed away: the bug this pins.
+        if (first.isConnected && text !== null && opacityOf(text) >= 0.99) emptyFrame = true
+        const now = big()
+        return now !== first && open1(now)
+      },
+      6000,
+      "the view back on a new element, its twin at its place and shown",
+    )
+    expect(emptyFrame, "the first view's frame never came back with its twin handed away").toBe(false)
+    expect(first.isConnected, "the first view's element gone").toBe(false)
+    unmount()
+  })
+
+  it("HP9r: the same view on components, for what the layout engine itself does of it", async () => {
+    const [open, setOpen] = createSignal(false)
+    const { host, unmount } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <wardic.div class="hp-home" data-card layoutId="piece">
+            <wardic.div class="hp-photo" layoutId="photo" />
+          </wardic.div>
+          <AnimatePresence>
+            <Show when={open()}>
+              <div data-view>
+                <wardic.div class="hp-big" data-big layoutId="piece">
+                  <wardic.div class="hp-photo" data-big-photo layoutId="photo" />
+                </wardic.div>
+              </div>
+            </Show>
+          </AnimatePresence>
+        </section>
+      </WardicProvider>
+    ))
+    const seen = await closedMidFlight(
+      host,
+      () => setOpen(true),
+      () => setOpen(false),
+    )
+    expect(seen.atRest, `the view's twin, frame by frame from the close: ${seen.trace}`).toBe(false)
+    unmount()
+  })
 })
+
+const TWIN_CSS =
+  // The two differ in their look as well as their box, as a card and its view do: the projection
+  // blends a twin's radius and shadow across the flight, and that blend has an end of its own.
+  ".hp-home{position:absolute;left:20px;top:300px;width:60px;height:60px;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.2)}" +
+  ".hp-big{position:absolute;left:260px;top:20px;width:240px;height:240px;border-radius:28px;box-shadow:0 24px 60px rgba(0,0,0,.2)}" +
+  ".hp-photo{width:50%;height:50%;border-radius:14px}"
+/** Where the view's twin rests, from its section's left: `.hp-big`'s. */
+const REST = 260
+
+/**
+ * A view opened and then closed once its twin is well on its way from the card: each frame from the
+ * close until the view has gone, where the view's twin is drawn. `atRest` is whether it was ever drawn
+ * at its own resting place, which a twin that's leaving never should be: it follows its other home.
+ */
+const closedMidFlight = async (host: HTMLElement, open: () => void, close: () => void): Promise<{ readonly atRest: boolean; readonly trace: string }> => {
+  const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+  const card = host.querySelector<HTMLElement>("[data-card]")!
+  const home = left(card)
+  open()
+  flush()
+  await until(() => host.querySelector("[data-big]") !== null, 2000, "the view on the page")
+  const big = host.querySelector<HTMLElement>("[data-big]")!
+  // Most of the way there: its own flight then has its end still to come while the view leaves.
+  await until(() => left(big) - home > 150, 3000, "the twin most of the way to its place")
+  const at = Math.round(left(big))
+  close()
+  flush()
+  const photo = big.querySelector<HTMLElement>("[data-big-photo]")!
+  const trace: Array<string> = []
+  let atRest = false
+  await until(
+    () => {
+      if (!big.isConnected) return true
+      const now = left(big)
+      const inner = left(photo)
+      trace.push(`${Math.round(now)}/${Math.round(inner)}`)
+      // The twin inside it rests at the same left, the view's own.
+      if (Math.abs(now - REST) < 4 || Math.abs(inner - REST) < 4) atRest = true
+      return false
+    },
+    6000,
+    "the view gone",
+  )
+  return { atRest, trace: `closed at ${at}, then (the view's twin / the twin inside it) ${trace.join(" ")}` }
+}

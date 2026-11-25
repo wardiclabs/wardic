@@ -262,6 +262,8 @@ const LEFT_SIGNAL = { ownedWrite: true } as const
 interface On<T> {
   readonly key: unknown
   last: T
+  /** Whether it's leaving with no way back: its value came back after what it held had ended. */
+  over?: boolean
 }
 
 /** A presence's source as its value, and what a value is matched by: itself, with no `key`. */
@@ -296,23 +298,41 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   if (Predicate.isUndefined(untrack(wanted))) taken.fresh()
   // The one whose exit has landed: what lets the next take its place.
   const [left, setLeft] = createSignal<On<NonNullable<T>> | undefined>(undefined, LEFT_SIGNAL)
+  // Bumped a flush after a value that came back has been taken off the page: its turn to come on again.
+  const [again, setAgain] = createSignal(0, LEFT_SIGNAL)
   /** What's on the page: the value there, until another's turn comes and its own exit has landed. */
   const on = createMemo<On<NonNullable<T>> | undefined>((last) => {
+    again()
     const next = wanted()
     if (Predicate.isUndefined(last)) return next
-    // The same value, made again or come back before its exit landed: it stays.
-    if (Predicate.isNotUndefined(next) && next.key === last.key) return last
-    // Another value, or none: what's on the page leaves, and whatever comes after it enters afresh.
+    const same = Predicate.isNotUndefined(next) && next.key === last.key
+    // The same value, made again or come back before its exit landed: it stays, and the ward turns
+    // round on the element it's on. Unless what it held as it left has ended, the twins it handed
+    // home: those don't come back on these elements, and it turned round to a backdrop with no view
+    // in it. Decided once for this leave, whatever the ward says later.
+    if (same && !last.over && !state.committed) return last
+    if (same) last.over = true
+    // Another value, or none, or the same one with no way back: what's on the page leaves, and whatever
+    // comes after it enters afresh.
     taken.fresh()
-    if (!state.leaves()) return next
-    if (left() !== last) return last
-    if (!state.followersLanded()) return last
-    return next
+    if (state.leaves()) {
+      if (left() !== last) return last
+      if (!state.followersLanded()) return last
+    }
+    // Gone: what comes next, this value again included, can turn round as any other.
+    state.committed = false
+    if (!same) return next
+    // The same value again: off the page for a flush, so the `<Show>` it's rendered by, keyed by a value
+    // it has already, makes it a new element. It comes back on the bump.
+    queueMicrotask(() => setAgain((turn) => turn + 1))
+    return undefined
   })
   /** The ward's word: whether the value on the page is the one wanted. False from the moment it starts to leave. */
   const shown = createMemo<boolean>(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return false
+    // Leaving with no way back: it isn't shown again, though its value is wanted again.
+    if (now.over === true) return false
     const next = wanted()
     return Predicate.isNotUndefined(next) && next.key === now.key
   })
