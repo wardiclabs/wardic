@@ -1,7 +1,6 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createHover } from "@wardic/solid"
 import { createWard } from "@wardic/solid/hooks"
 import { createMemo, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
@@ -31,10 +30,9 @@ export function createProductGrid(options: { readonly stagger?: number; readonly
   /** One card: it follows the grid in and lifts under the pointer, and its photo eases in with the hover. */
   const card = () => {
     const made = createWard({ follow: grid, variants: riseIn, whileHover: lift })
-    // The card's own hover, as state.
-    const hovered = createHover(made)
-    const photo = createWard({ animate: () => ZOOM[String(hovered()) as "true" | "false"] })
-    return { card: made, photo, hovered }
+    // The card's own hover, as state: the ward's to say.
+    const photo = createWard({ animate: () => ZOOM[String(made.hovering()) as "true" | "false"] })
+    return { card: made, photo, hovered: made.hovering }
   }
   return { grid, card }
 }

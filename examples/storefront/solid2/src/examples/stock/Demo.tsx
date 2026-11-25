@@ -21,9 +21,8 @@ const FILL = { type: "spring", stiffness: 140, damping: 22 } as const
  */
 export function createMeter(level: Accessor<number>) {
   const fill = createWard({ initial: { scaleX: 0 }, animate: () => ({ scaleX: level() }), transition: FILL })
-  // While its animation runs, its last landing is pending.
-  const filling = () => isPending(() => fill.settled())
-  return { fill, filling }
+  // The bar's own word for it: true while an animation of its is on its way.
+  return { fill, filling: fill.animating }
 }
 
 export default function Stock() {
