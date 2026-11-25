@@ -37,6 +37,7 @@ What the leaving wave has added so far:
 - **The presence's `custom` and `propagate` need no presence,** so `gallery` and `quick-view` are converted, 25 of the 36, and the leaving wave is done: *`custom` and `propagate`, with no presence*.
 - **`subject` has three examples of its own,** new to the storefront and not conversions, none of them a router's: *`subject`, in three examples of its own*.
 - **A ward spreads on a component library's part as on an element,** so the three Kobalte examples are converted with no `w.create`, 28 of the 36: *Wave 3: a component library's parts*.
+- **`createReorder` is `createWards` with a drag,** over the binding's own `reorderGroup` and `reorderItem`, so `wishlist` is converted, 29 of the 36: *`createReorder`: a list its visitor reorders*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and nothing in dom or core.
 
 ## The API as prototyped
@@ -408,7 +409,32 @@ The three examples kept on components for `w.create(Component)`, Kobalte's dialo
 - **On the build, the tabs:** each panel in from 5 px down as its tab is chosen, by a click and by the arrow key, the underline across in 27 places, one underline. Two panels are on the page for one frame at each change: Kobalte's own swap, not looked at on `main`.
 - **What it leaves:** the three entries in `examples/storefront/shared` still say `w.create` and `<AnimatePresence>`; this branch edits no entry that was there. Nothing in the Solid 2 storefront calls `w.create` now. `~/lib/wardic-layout.ts` has one importer left, `saved`.
 - **Checked.** The storefront's smoke, 87 of 89, the two that fail on `main`: the three by their routes and from the gallery's link, `gift-note` by the button it now watches, and `kintsugi` passing.
-- **28 of the 36 are converted.** Left: `wishlist` (`Reorder`), `saved`, `checkout`, `rearrange`, and the four that are a Batch's (`glaze-library`, `archive-search`, `studio-year`, `wall`).
+- **28 of the 36 are converted,** 29 with `wishlist` below. Left: `saved`, `checkout`, `rearrange`, and the four that are a Batch's (`glaze-library`, `archive-search`, `studio-year`, `wall`).
+
+#### `createReorder`: a list its visitor reorders
+
+The hook form of `Reorder`, at the owner's word (2026-11-25). Most of it was there already.
+
+- **Solid 2's Reorder is two functions with no context between them,** `reorderGroup(config)` and `reorderItem(list, config)`: "refs that carry their props, as a ward is" (`reorder.tsx`), the group handed to each item. `Reorder.Group` and `Reorder.Item` are built on them, and `wishlist` already made its group with one. So what a hook form adds is what the other hooks have: rows, parts, and a name of the family's.
+- **`createReorder({ each, onReorder }, ...parts)`** gives the group, spread on the list's element, with `rows()`, a ward for each item as `createWards` gives: its `item`, its `index()`.
+
+  ```tsx
+  const list = createReorder({ each: items, onReorder: setItems }, { whileDrag: { scale: 1.03 } })
+  <ul {...list}>
+    <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>
+  </ul>
+  ```
+
+- **The group's own is unchanged:** `move(item, toIndex)`, `axis()`, and `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`. `wishlist`'s three effects over them are as they were.
+- **Considered and left:** the two calls under new names, `list.item(value, ...parts)` made in each `<For>` callback. It's the factories' own shape, and it leaves the list in two places, the app's `<For each={items()}>` and the group's `values`.
+- **A row that leaves the list leaves by its exit, kept until then** (HR6), which `createWards` gives and the components need an `<AnimatePresence>` round the `<For>` for. The rest reorder by a drag after it.
+- **Built on what was there, by two small seams.** A hook ward's maker (`Begun.make`) makes the binding's ward of the config its parts join into, a plain ward's unless it says otherwise: here `reorderItem(list, config)`. And a list's rows may each have a maker of their own item's (`Keeping.wardFor`). Nothing in `reorder.tsx` changed.
+- **It costs a page that doesn't reorder nothing.** It's an export of its own in the hooks' entry, not one of `makeWard`'s: the storefront's shared hooks chunk is 135.82 kB with it and was 135.89 without. `wishlist`'s own chunk went from 47.52 kB to 27.40 (18.13 to 11.18 gzip), the components gone from it.
+- **Not carried:** `key`, for a list whose items are made again (they match by identity, as the group's `values` do); a `createPart(fn)` among the parts; `follow`, passed on and not tried.
+- **`wishlist` is on it,** 29 of the 36: the list `createReorder({ each: order, onReorder: setMine })`, and the line that says who moved what a row over one value (`createWards({ value: last, initial: false }, fade)`), where it was a keyed `<Show>` under `<AnimatePresence initial={false}>`. No `Reorder`, no `<AnimatePresence>`, no `w.*` in it.
+- **On the build:** a `ul` of `li`s, each a tab stop; the first piece dragged past the second, under the pointer and raised, the second piece up 80 px in 28 places with no step over 9.6 px, the order kept after the drop and "You moved the Moon Vase." under it; the last piece lifted by Space, moved by the arrow and dropped, the focus still on it; a second move's line beside the first's as it fades, two at most; "Put it back" back to the order it opened with; nothing logged.
+- **Found, and not this branch's: a hydrated Reorder item is never told what describes it.** On the build each row has its `tabindex` and no `aria-describedby`, the instructions' element on the page beside it. Mounted in a browser alone it has both (HR2). The factories themselves do the same: `KReorderFactories` hydrated, `tabindex=0 describedby=null` at once and 600 ms on. A server renders no id, the client's is a browser-only memo, and nothing writes the attribute after hydration. The keyboard reorder works; a screen reader isn't read its instructions on a server-rendered page. `main`'s to fix.
+- **Checked.** Six tests in a real browser with a real mouse and real keys (HR1 to HR6): a slow drag of b past c, one `onReorder` with the swapped order, the rows and the DOM after it and b under the pointer; a part on every row; `move`; the keyboard; the group's events of one drag in order; a row leaving by its exit. Its types, in `hooks-first-types.ts` (T5). The whole Solid 2 browser project, 752; the hydration project, 54; the server's, 169; a Stage's, 13. The storefront's smoke, 87 of 89, the two that fail on `main`, `wishlist` by its route and from the gallery's link.
 
 ### Another Environment: the hooks over a Stage
 
@@ -612,6 +638,7 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createSizeGuide()` | `size-guide` | `open()`, `setOpen`, `showing()`, `guide`, `shade` | Once |
 | `createSort()` | `sort-by` | `order()`, `sortBy(next)`, `open()`, `setOpen`, `showing()`, `list`, `card()` | Once; `card()` once a card |
 | `createDetailsTabs()` | `details-tabs` | `tab()`, `setTab`, `panel()`, `underline()` | Once; `panel()` and `underline()` once a tab |
+| `createMoveLines(last)` | `wishlist` | A ward for each line on the page | Once, under the foot's `<Loading>` |
 | `createLift(subject, ...more)` | `lifted-tiles` | Nothing to spread: its ward is on the element it's given | Once a tile, in `Lift` |
 | `createFold(subject, open)` | `gift-note` | Nothing to spread | Once, in `Fold` |
 | `createOrderCard()` | `gift-note` | `open()`, `toggle()`, `card`, `lines`, `button` | Once |
@@ -751,6 +778,6 @@ To see an example before and after side by side, serve `main` from a second work
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
-2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part. Left: a hook form of `Reorder` (`wishlist`), a presence over Batch members, and `saved`, `checkout` and `rearrange`, which nothing here has looked at yet.
+2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, and `createReorder` (`wishlist`). Left: a presence over Batch members, and `saved`, `checkout` and `rearrange`, which nothing here has looked at yet.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.

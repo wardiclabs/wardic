@@ -123,15 +123,23 @@ interface Kept<T> {
 }
 
 /** How a list's rows are kept: how they match, whether the first have an entrance, and whether a new one waits. */
-interface Keeping<T> {
+export interface Keeping<T> {
   readonly key: (item: T) => unknown
   readonly initial: false | undefined
   /** A new item stays out while a row is still leaving: one thing at a time, `createPresence`'s. */
   readonly waits: boolean
+  /** What makes one item's ward, where a row's is made of its item: a Reorder group's item. Left out, `ward` for all. */
+  readonly wardFor?: ((item: T) => HookWardOf) | undefined
 }
 
 /** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed. */
-const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+  /** The function a row's ward is made by: the list's, or its item's own. */
+  const makerOf = (item: T): HookWardOf => {
+    const own = keeping.wardFor
+    if (Predicate.isUndefined(own)) return ward
+    return own(item)
+  }
   /** What every row's ward takes of the list's own: where it was, if it pops, and no entrance for the first list's. */
   const listPart = (first: boolean, popped: Kept<T>["popped"]): Part => {
     const own: { enter?: false; popBox: () => PopBox | undefined } = { popBox: () => popped.box }
@@ -175,7 +183,7 @@ const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: 
           index,
         }
         const popped: Kept<T>["popped"] = { box: undefined, leaving: false }
-        const made = ward({ show: () => present().has(key) }, ...parts.map((part) => (Predicate.isFunction(part) ? part(row) : part)), listPart(inFirstList, popped))
+        const made = makerOf(first)({ show: () => present().has(key) }, ...parts.map((part) => (Predicate.isFunction(part) ? part(row) : part)), listPart(inFirstList, popped))
         Object.defineProperty(made, "item", { get: item })
         Object.defineProperty(made, "index", { value: index })
         const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped }

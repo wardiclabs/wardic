@@ -1,0 +1,217 @@
+// `createReorder(list, ...parts)` (probe: hooks-first), with real Playwright mouse input and keys:
+// the list's group and a row for each item, with no `Reorder.Group`, no `Reorder.Item` and no provider.
+//
+// - HR1: a slow drag of b past c calls `onReorder` once with the swapped order; the rows and the DOM
+//   follow; b stays under the pointer.
+// - HR2: a part is every row's: `whileDrag` scales the row held. A row is a tab stop, described by the
+//   group's instructions.
+// - HR3: `list.move(item, toIndex)` reorders through `onReorder`, and the rows follow.
+// - HR4: the keyboard: Space lifts a row, ArrowDown moves it, Space drops it.
+// - HR5: the group's events of one drag, heard through `when`: its hold's start, its reorder's end, its
+//   hold's end.
+// - HR6: an item taken out of the list leaves by its row's exit, kept until then, and the rest still
+//   reorder by a drag.
+import type { JSX } from "@solidjs/web"
+import { DomLive } from "@wardic/dom"
+import { domAnimation, layout } from "@wardic/solid"
+import { createEffect, createSignal, flush, For } from "solid-js"
+import { afterEach, describe, expect, it } from "vitest"
+import { commands } from "vitest/browser"
+import { createReorder, makeWard, type ReorderList, type RowPart } from "../src/hooks/index.ts"
+import "./browser-commands.ts"
+import { until } from "./browser-helpers.ts"
+import { mount } from "./mount.tsx"
+import { add, centreOf, glide, grabOffsetOf, mouse, offPointer, resetScene, settle, wait } from "./reorder-scene.tsx"
+
+// The page: the DOM's Environment, as the other hooks' tests give it. `createReorder` is the hooks'
+// own export, and its rows bring what a Reorder item needs.
+makeWard({ env: DomLive, features: [domAnimation, layout] })
+
+afterEach(resetScene)
+
+// Rows 200 px wide and 50 px high, 10 px apart, at left 40 and top 40: inside the test iframe's 414 px.
+const CSS =
+  ".hr-list{position:absolute;left:40px;top:40px;display:flex;flex-direction:column;gap:10px;margin:0;padding:0;width:200px}" +
+  ".hr-row{width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}"
+
+interface Scene {
+  readonly list: ReorderList<string>
+  readonly reorders: ReadonlyArray<ReadonlyArray<string>>
+  readonly heard: ReadonlyArray<string>
+  readonly setOrder: (next: ReadonlyArray<string>) => void
+  readonly row: (value: string) => HTMLElement
+  /** The values of the rows on the page, in the document's order. */
+  readonly dom: () => string
+  /** The rows the hook gives, in its order. */
+  readonly rows: () => string
+}
+
+/** A list of four on `createReorder`, its reorders and its group's events recorded. */
+const mountList = async (...parts: ReadonlyArray<RowPart<string>>): Promise<Scene> => {
+  const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+  const reorders: Array<ReadonlyArray<string>> = []
+  const heard: Array<string> = []
+  let list!: ReorderList<string>
+  const List = (): JSX.Element => {
+    list = createReorder(
+      {
+        each: order,
+        onReorder: (next) => {
+          reorders.push(next)
+          setOrder(next)
+        },
+      },
+      ...parts,
+    )
+    createEffect(list.when("holdStart"), (start) => {
+      heard.push(`holdStart ${start.value}`)
+    })
+    createEffect(list.when("reorderEnd"), (end) => {
+      heard.push(`reorderEnd ${end.value} ${end.values.join("")}`)
+    })
+    createEffect(list.when("holdEnd"), () => {
+      heard.push("holdEnd")
+    })
+    return (
+      <div>
+        <style>{CSS}</style>
+        <ul class="hr-list" {...list}>
+          <For each={list.rows()}>
+            {(row) => (
+              <li class="hr-row" data-value={row.item} {...row}>
+                {row.item}
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+    )
+  }
+  const { host } = mount(() => <List />)
+  await settle()
+  const values = (): Array<string> => [...host.querySelectorAll<HTMLElement>("[data-value]")].map((el) => el.dataset.value as string)
+  return {
+    list,
+    reorders,
+    heard,
+    setOrder: (next) => {
+      setOrder(next)
+      flush()
+    },
+    row: (value) => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement,
+    dom: () => values().join(""),
+    rows: () => list.rows().map((row) => row.item).join(""),
+  }
+}
+
+const joined = (orders: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => orders.map((order) => order.join(""))
+
+describe("createReorder (probe: hooks-first)", () => {
+  it("HR1: a slow drag of b past c calls onReorder once with the swapped order; the rows and the DOM follow; b stays under the pointer", async () => {
+    const s = await mountList()
+    expect(s.dom(), "the list's order as it's made").toBe("abcd")
+    const b = s.row("b")
+    const g = centreOf(b)
+    const grabOffset = grabOffsetOf(b, g)
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await wait(400)
+    expect(joined(s.reorders)).toEqual(["acbd"])
+    expect(s.dom(), "the DOM follows").toBe("acbd")
+    expect(s.rows(), "and the rows the hook gives").toBe("acbd")
+    expect(offPointer(s.row("b"), to, grabOffset), "b under the pointer").toBeLessThan(1)
+    await mouse.up(to)
+    await settle()
+  })
+
+  it("HR2: a part is every row's: whileDrag scales the row held; a row is a tab stop, described by the group's instructions", async () => {
+    const s = await mountList({ whileDrag: { scale: 1.1 } })
+    const b = s.row("b")
+    expect(b.getAttribute("tabindex"), "a tab stop for the keyboard reorder").toBe("0")
+    const describedBy = b.getAttribute("aria-describedby")
+    expect(describedBy, "described by the group's instructions").not.toBe(null)
+    expect(document.getElementById(describedBy as string)?.textContent ?? "", "which are on the page").not.toBe("")
+    const g = centreOf(b)
+    await mouse.down(g)
+    await glide(g, add(g, 0, 10), 5, 20)
+    let previous = 0
+    await until(() => {
+      const width = b.getBoundingClientRect().width
+      const settled = width > 215 && Math.abs(width - previous) < 0.01
+      previous = width
+      return settled
+    })
+    expect(b.getBoundingClientRect().width).toBeCloseTo(220, 0)
+    await mouse.up(add(g, 0, 10))
+    await settle()
+  })
+
+  it("HR3: list.move reorders through onReorder, and the rows follow", async () => {
+    const s = await mountList()
+    s.list.move("a", 2)
+    flush()
+    await settle()
+    expect(joined(s.reorders)).toEqual(["bcad"])
+    expect(s.dom()).toBe("bcad")
+    expect(s.rows()).toBe("bcad")
+  })
+
+  it("HR4: the keyboard: Space lifts a row, ArrowDown moves it, Space drops it", async () => {
+    const s = await mountList()
+    s.row("b").focus()
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    expect(joined(s.reorders), "moved a place down").toEqual(["acbd"])
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(joined(s.reorders)).toEqual(["acbd", "acdb"])
+    expect(s.dom()).toBe("acdb")
+    expect(document.activeElement, "the focus still on the row moved").toBe(s.row("b"))
+  })
+
+  it("HR5: the group's events of one drag: its hold's start, its reorder's end, its hold's end", async () => {
+    const s = await mountList()
+    const g = centreOf(s.row("b"))
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await wait(300)
+    await mouse.up(to)
+    await until(() => s.heard.includes("holdEnd"), 3000, "the hold's end heard")
+    expect(s.heard).toEqual(["holdStart b", "reorderEnd b acbd", "holdEnd"])
+  })
+
+  it("HR6: an item taken out of the list leaves by its row's exit, kept until then, and the rest still reorder by a drag", async () => {
+    const s = await mountList({ exit: { opacity: 0 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
+    const b = s.row("b")
+    s.setOrder(["a", "c", "d"])
+    expect(b.isConnected, "kept on the page as it leaves").toBe(true)
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(b).opacity)
+        if (b.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !b.isConnected
+      },
+      3000,
+      "b gone",
+    )
+    expect(faded, "by its exit").toBe(true)
+    expect(s.dom()).toBe("acd")
+    await settle()
+    // The three left: a slow drag of a past c.
+    const g = centreOf(s.row("a"))
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await wait(400)
+    expect(joined(s.reorders)).toEqual(["cad"])
+    expect(s.dom()).toBe("cad")
+    await mouse.up(to)
+    await settle()
+  })
+})

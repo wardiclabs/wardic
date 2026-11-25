@@ -1,0 +1,98 @@
+/**
+ * `createReorder(list, ...parts)` (probe: hooks-first): a list its visitor drags into a new order, or
+ * reorders from the keyboard, as one hook. `createWards` with a drag: it gives the list's own ward,
+ * and a row for each item.
+ *
+ * ```tsx
+ * const list = createReorder({ each: items, onReorder: setItems }, { whileDrag: { scale: 1.03 } })
+ * <ul {...list}>
+ *   <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>
+ * </ul>
+ * ```
+ *
+ * - **The list** is the app's: `each` is its order, and `onReorder` is handed the new one as an item
+ *   is dragged past another or moved by the keys. Set the list from it.
+ * - **What it returns** is the group, spread on the list's element, with `rows()`: a ward for each
+ *   item, in the list's order, each with its `item` and its `index()`, as `createWards` gives. A row is
+ *   a layout element the group drags along its axis, raised while it's held, and a tab stop for the
+ *   keyboard reorder.
+ * - **The parts** are every row's, and a function among them is called for each row, as a list's are.
+ * - **The group's own** is what a Reorder group's is: `move(item, toIndex)`, its `axis()`, and
+ *   `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`.
+ *
+ * It's the binding's `reorderGroup` and `reorderItem` underneath, which are refs that carry their
+ * props already, as a ward is, with no context between them: the group is handed to each item. This
+ * adds the rows, the parts and the name.
+ *
+ * Not carried in this probe: `key`, for a list whose items are made again (they match by identity, as
+ * the group's `values` do); a `createPart(fn)` among the parts; and `follow`.
+ *
+ * @module
+ */
+import { constVoid, identity } from "effect/Function"
+import * as Predicate from "effect/Predicate"
+import type { Accessor } from "solid-js"
+import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, reorderItem, type ReorderItemConfig } from "../reorder.tsx"
+import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
+import { fixed, rawWardOf } from "./ward.ts"
+import { type RowPart, rowsOf, type RowWard } from "./wards.ts"
+
+/** A list for `createReorder`: its order, and what's told of a new one. */
+export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
+  /** The list, in its order. Its items match by identity. */
+  readonly each: Accessor<ReadonlyArray<T>>
+  /** Handed the new order as an item is dragged past another, or moved by the keys: set the list from it. */
+  readonly onReorder: (items: Array<T>) => void
+  /** `false`: the rows of the first list have no entrance. */
+  readonly initial?: false | undefined
+}
+
+/** What `createReorder` returns: the list's group, spread on its element, with a row for each item. */
+export type ReorderList<T> = ReorderGroup<T> & {
+  /** A ward for each item, in the list's order: spread each on its item's element. */
+  readonly rows: Accessor<ReadonlyArray<RowWard<T>>>
+}
+
+/** `createReorder(list, ...parts)`. */
+export type HookReorderOf = <T>(source: ReorderSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => ReorderList<T>
+
+/** `config` with `item` as its value in the group: the config is the hook's own, joined from the row's parts. */
+const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.defineProperty(config, "value", { value: item, enumerable: true }) as unknown as ReorderItemConfig<T>
+
+/**
+ * A list its visitor reorders, by a drag or from the keyboard: the list's group, to spread on its
+ * element, with `rows()`, a ward for each item to spread on that item's. See the module.
+ *
+ * @example
+ * const list = createReorder({ each: items, onReorder: setItems }, { whileDrag: { scale: 1.03 } })
+ * <ul {...list}>
+ *   <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>
+ * </ul>
+ */
+export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...parts: ReadonlyArray<RowPart<T>>): ReorderList<T> => {
+  const list = reorderGroup<T>({
+    values: source.each,
+    onReorder: source.onReorder,
+    axis: source.axis,
+    keyboard: source.keyboard,
+    announcements: source.announcements,
+    instructions: source.instructions,
+    style: source.style,
+  })
+  /** A row's ward: the group's item for `item`, of the config its parts join into. */
+  const itemOf = (item: T) =>
+    rawWardOf(() => ({
+      kind: SLIM,
+      config: constVoid,
+      made: identity,
+      make: (config, internal): Ward => {
+        const parent = internal.parent
+        if (Predicate.isUndefined(parent)) return reorderItem(list, valued(config, item))
+        return reorderItem(list, valued(config, item), { parent })
+      },
+    }))
+  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
+  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, parts)
+  // Not enumerable, so a spread of the group never sees it.
+  return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
+}

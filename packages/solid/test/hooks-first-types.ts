@@ -10,7 +10,7 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import type { HookWard, PresenceProps } from "../src/hooks/index.ts"
+import { createReorder, type HookWard, type PresenceProps } from "../src/hooks/index.ts"
 import { createPart, type Followers } from "../src/hooks/part.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
@@ -127,3 +127,13 @@ export const gone: Promise<undefined> = shown.next("exitComplete")
 export const landed = shown.next("settled")
 // @ts-expect-error "exitComplet" is neither an exit's name nor a ward's event.
 export const misspeltExit = shown.next("exitComplet")
+
+// T5: the built `createReorder`: its rows carry the list's items, and its group its own events.
+declare const pieces: Accessor<ReadonlyArray<{ readonly id: string }>>
+const reordered = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { whileDrag: { scale: 1.03 } })
+export const firstPiece: { readonly id: string } | undefined = reordered.rows()[0]?.item
+export const dropped = reordered.next("reorderEnd")
+// @ts-expect-error a list its visitor reorders has somewhere to tell the new order: `onReorder`.
+export const untold = createReorder({ each: pieces })
+// @ts-expect-error "reorderEnded" is no event of a Reorder group's.
+export const misspeltReorder = reordered.next("reorderEnded")

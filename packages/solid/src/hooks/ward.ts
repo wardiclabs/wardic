@@ -646,6 +646,18 @@ export interface Begun {
   readonly kind: WardInternals
   readonly config: (config: WardConfig) => void
   readonly made: (ward: Ward) => Ward
+  /**
+   * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
+   * (`reorder.ts`). Left out, `wardWith`.
+   */
+  readonly make?: ((config: WardConfig, internal: WardInternals) => Ward) | undefined
+}
+
+/** The binding's ward of `config`: `begun`'s own maker's, else a plain ward. */
+const bindingWardOf = (begun: Begun, config: WardConfig, internal: WardInternals): Ward => {
+  const make = begun.make
+  if (Predicate.isUndefined(make)) return wardWith(config, internal)
+  return make(config, internal)
 }
 
 /** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
@@ -849,7 +861,7 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
-    const ward = begun.made(wardFor(configs, () => wardWith(made.config, internal)))
+    const ward = begun.made(wardFor(configs, () => bindingWardOf(begun, made.config, internal)))
     // Given its Subject, it's put on that element here: nothing spreads it.
     const subject = made.own("subject")
     if (Predicate.isNotUndefined(subject)) putOn(ward, subject)

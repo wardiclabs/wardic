@@ -2,14 +2,25 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product, Wishlist } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence, Reorder, reorderGroup } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
-import { action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
+import { createPart, createReorder, createWards } from "@wardic/solid/hooks"
+import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
 import { visitorName } from "~/lib/store.ts"
 import { moveInSharedWishlist, resetSharedWishlist } from "~/server/store.ts"
 import { sharedWishlistFeed } from "~/server/wishlist.ts"
 
-const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } as const
+/** Who moved which piece last. */
+type Move = NonNullable<Wishlist["lastMove"]>
+
+// The line that says who moved what fades in, and the one it replaces fades out beside it.
+const fade = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+
+/**
+ * The last move's line, as motion with no markup: a ward for the move there now, and one for the move
+ * it replaced until that has faded. A move there as the page opens doesn't fade in.
+ */
+export function createMoveLines(last: Accessor<Move | undefined>) {
+  return createWards({ value: last, initial: false }, fade)
+}
 
 export default function SharedWishlist() {
   // The list as the store has it, live: its order now, then each move anyone makes, as it's made.
@@ -47,13 +58,13 @@ export default function SharedWishlist() {
     yield until(() => server().version >= saved.version)
   })
 
-  // The list: its Reorder group made here and given to `Reorder.Group` (#349), beside what hears it,
-  // under the page's `<Loading>`, as its order reads the store. The group's holds and reorders, each
-  // heard by an effect through `when` (#355): a hold's start puts the piece in my hand, a drag's or a
-  // keyboard lift's; a reorder that changed the order is a move to save, with the piece and the order
-  // it left; the hold's end, after it, lets the piece go.
+  // The list: `createReorder` gives its group, spread on the list, and a row for each piece. Made
+  // here, beside what hears it, under the page's `<Loading>`, as its order reads the store. The
+  // group's holds and reorders, each heard by an effect through `when` (#355): a hold's start puts
+  // the piece in my hand, a drag's or a keyboard lift's; a reorder that changed the order is a move
+  // to save, with the piece and the order it left; the hold's end, after it, lets the piece go.
   const List = () => {
-    const list = reorderGroup({ values: order, onReorder: setMine })
+    const list = createReorder({ each: order, onReorder: setMine })
     createEffect(list.when("holdStart"), (start) => {
       setMine(untrack(order))
       setHeld(start.value)
@@ -66,12 +77,12 @@ export default function SharedWishlist() {
       setHeld(undefined)
     })
     return (
-      <Reorder.Group class="wish-list" groupRef={list}>
-        <For each={order()}>
-          {(id) => (
-            <Reorder.Item class="wish" value={id} data-id={id}>
-              <img src={photoOf(id).thumb} width="56" height="56" alt="" draggable={false} />
-              <Show when={productOf(id)}>
+      <ul class="wish-list" {...list}>
+        <For each={list.rows()}>
+          {(row) => (
+            <li class="wish" data-id={row.item} {...row}>
+              <img src={photoOf(row.item).thumb} width="56" height="56" alt="" draggable={false} />
+              <Show when={productOf(row.item)}>
                 {(product) => (
                   <span class="wish-text">
                     <strong>{product().name}</strong>
@@ -82,10 +93,25 @@ export default function SharedWishlist() {
               <span class="grip" aria-hidden="true">
                 ⋮⋮
               </span>
-            </Reorder.Item>
+            </li>
           )}
         </For>
-      </Reorder.Group>
+      </ul>
+    )
+  }
+
+  // Who moved what last, under the foot's `<Loading>`, as it reads the store.
+  const Moved = () => {
+    const last = createMemo(() => server().lastMove)
+    const lines = createMoveLines(last)
+    return (
+      <For each={lines()}>
+        {(line) => (
+          <p class="moved-by muted" {...line}>
+            {who(line.item.by)} moved the {nameOf(line.item.productId)}.
+          </p>
+        )}
+      </For>
     )
   }
 
@@ -119,15 +145,7 @@ export default function SharedWishlist() {
       </Loading>
       <Loading>
         <div class="wishlist-foot">
-          <AnimatePresence initial={false}>
-            <Show when={server().lastMove} keyed>
-              {(last) => (
-                <w.p class="moved-by muted" {...fade}>
-                  {who(last.by)} moved the {nameOf(last.productId)}.
-                </w.p>
-              )}
-            </Show>
-          </AnimatePresence>
+          <Moved />
           <Show when={problem()}>
             {(message) => (
               <p class="error-line" role="alert">
