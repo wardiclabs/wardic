@@ -5,7 +5,7 @@
  * render can never read another's, as module-level signals could.
  */
 import type { JSX } from "@solidjs/web"
-import type { Feature } from "@wardic/solid"
+import { createPart } from "@wardic/solid/hooks"
 import { type Accessor, createContext, createSignal, useContext } from "solid-js"
 
 /** A piece arriving at the cart: its photo. */
@@ -19,17 +19,12 @@ export interface Arrivals {
   /** The pieces on their way to the cart's icon. */
   readonly arrivals: Accessor<ReadonlyArray<Arrival>>
   /**
-   * The `layout` Feature the cart button's fly-in section brings (#526), from the page that moved the
-   * first piece: the shell ships none, so a page that never flies a photo never loads the projection
-   * engine. It comes with that first arrival, so the section has it as it first renders: a Feature
-   * takes effect from its arrival on, and a flight begun before it would jump.
+   * A piece moved to the cart from a page that lays out: its twin appears in the cart button, in the
+   * update after its row leaves. The twin's ward asks for `layout` itself (#526): that page's rows
+   * have loaded it already, so the shell ships none, and a page that never flies a photo never loads
+   * the projection engine.
    */
-  readonly flightLayout: Accessor<Feature | undefined>
-  /**
-   * A piece moved to the cart from a page that lays out, with that page's `layout`: its twin appears in
-   * the cart button, in the same update as its row leaves.
-   */
-  readonly arrive: (piece: Arrival, layout: Feature) => void
+  readonly arrive: (piece: Arrival) => void
   /** A piece landed in the cart's icon: its twin goes. */
   readonly landed: (id: string) => void
   /**
@@ -44,15 +39,10 @@ const ArrivalsContext = createContext<Arrivals>()
 /** The shell's arrivals, for the cart button and the pages inside it. */
 export function ArrivalsProvider(props: { readonly children: JSX.Element }) {
   const [arrivals, setArrivals] = createSignal<ReadonlyArray<Arrival>>([])
-  const [flightLayout, setFlightLayout] = createSignal<Feature>()
   const landed = (id: string): void => void setArrivals((now) => now.filter((one) => one.id !== id))
   const value: Arrivals = {
     arrivals,
-    flightLayout,
-    arrive: (piece, layout) => {
-      setFlightLayout(layout)
-      setArrivals((now) => [...now.filter((one) => one.id !== piece.id), piece])
-    },
+    arrive: (piece) => void setArrivals((now) => [...now.filter((one) => one.id !== piece.id), piece]),
     landed,
     recall: landed,
   }
@@ -64,3 +54,11 @@ export const useArrivals = (): Arrivals => useContext(ArrivalsContext)
 
 /** The `layoutId` a saved piece's photo shares with its twin in the cart button. */
 export const arrivalId = (id: string): string => `saved-${id}`
+
+/**
+ * What makes a saved piece's photo and the photo in the cart button twins, one part for both. They
+ * share a `layoutId`, so whichever of the two comes takes over from the other and flies from where
+ * that one was. And one photo flies, not two crossfading (`layoutCrossfade: false`, #442): the one
+ * that takes over hides the other, out to the cart and back.
+ */
+export const arrivalTwin = (id: Accessor<string>) => createPart({ layoutId: () => arrivalId(id()), layoutCrossfade: false })

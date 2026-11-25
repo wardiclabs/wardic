@@ -1,52 +1,45 @@
 /**
- * The cart's fly-in (#526): a piece moved to the cart from Saved for later flies here, with the `layout`
- * of the page that moved it, handed over at runtime (`arrive(piece, layout)`). So its Features are a
- * section's, not a Wardic instance's (#516): the shell never imports `layout`, the page that moves a
- * piece does, and its elements are the binding's own `w`, which has the Features its section gives.
+ * The cart's fly-in (#526): a piece moved to the cart from Saved for later flies here. A ward brings the
+ * Features its own config uses, each loaded the first time a ward on the page asks for it: the twin's
+ * `layoutId` asks for `layout`, which the page whose rows lay out has loaded already. So the shell
+ * imports none, no page hands one over, and a page that never flies a photo never loads the projection
+ * engine.
  */
-import { AnimatePresence, arc, LazyWardic, w } from "@wardic/solid"
-import { createEffect, For, Show } from "solid-js"
-import { type Arrival, arrivalId, useArrivals } from "~/lib/arrivals.tsx"
-
-/** The fly-in's section, once a page has handed it `layout`, and the pieces on their way. */
-export function CartFlight() {
-  const { arrivals, flightLayout } = useArrivals()
-  return (
-    <Show when={flightLayout()}>
-      {(layout) => (
-        <LazyWardic features={layout()}>
-          <AnimatePresence>
-            <For each={arrivals()}>{(piece) => <CartArrival piece={piece} />}</For>
-          </AnimatePresence>
-        </LazyWardic>
-      )}
-    </Show>
-  )
-}
+import { arc } from "@wardic/solid"
+import { createPart, createWards, type Row } from "@wardic/solid/hooks"
+import { createEffect, For } from "solid-js"
+import { type Arrival, arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 
 // The flight into the cart bows along an arc (#438), one value for every flight, as its side is kept.
 const TOSS = arc()
 
+// An arrival's motion, in parts that each do one thing.
+
+// Tossed in: its flight from the row it left, along the arc.
+const tossed = createPart({ transition: { layout: { type: "tween", duration: 0.6, ease: [0.45, 0, 0.55, 1], path: TOSS } } })
+// Landed, it shrinks away into the icon.
+const shrinks = createPart({ exit: { scale: 0.3, opacity: 0, transition: { type: "tween", duration: 0.25 } } })
+
 /**
- * A piece moved to the cart from Saved for later: its photo's twin, sharing its row photo's
- * `layoutId`, so Wardic flies it here from the row it left. Landed, it shrinks into the icon. One photo
- * flies, not the row's and this one crossfading (`layoutCrossfade={false}`, #442): the row's is
- * hidden as this one takes over.
+ * The pieces on their way to the cart, as motion with no markup: a ward for each, kept until it has
+ * shrunk away. Each is made of four parts:
+ *
+ * - `arrivalTwin`, the page's own: it's its row photo's twin, so Wardic flies it here from that row.
+ * - `tossed` and `shrinks`, above.
+ * - `lands`, a part that listens to the ward it's part of: its flight's landing lets it go.
  */
-function CartArrival(props: { readonly piece: Arrival }) {
-  const { landed } = useArrivals()
-  // Its ward holds what it hears, its layout (#398): its landing lets it go.
-  const flight = w.ward({ layoutId: arrivalId(props.piece.id) })
-  createEffect(flight.when("layoutComplete"), () => landed(props.piece.id))
-  return (
-    <w.img
-      class="cart-arrival"
-      wardRef={flight}
-      layoutCrossfade={false}
-      src={props.piece.src}
-      alt=""
-      transition={{ layout: { type: "tween", duration: 0.6, ease: [0.45, 0, 0.55, 1], path: TOSS } }}
-      exit={{ scale: 0.3, opacity: 0, transition: { type: "tween", duration: 0.25 } }}
-    />
-  )
+export function createCartArrivals() {
+  const { arrivals, landed } = useArrivals()
+  const lands = (row: Row<Arrival>) =>
+    createPart((flight) => {
+      createEffect(flight.when("layoutComplete"), () => landed(row.item.id))
+      return {}
+    })
+  return createWards({ each: arrivals, key: (piece) => piece.id }, (row) => arrivalTwin(() => row.item.id), tossed, shrinks, lands)
+}
+
+/** The fly-in: the pieces on their way, in the cart button. */
+export function CartFlight() {
+  const arriving = createCartArrivals()
+  return <For each={arriving()}>{(piece) => <img class="cart-arrival" src={piece.item.src} alt="" {...piece} />}</For>
 }
