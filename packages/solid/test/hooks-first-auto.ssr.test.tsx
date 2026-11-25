@@ -164,7 +164,7 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
       const reads = () => [card.hovering(), card.pressing(), card.dragging(), card.viewing(), card.focusing(), card.animating()].join()
       return (
         <b data-k="card" data-reads={reads()} {...card}>
-          {card.hovering() ? "Over" : "Away"}
+          {["Away", "Over"][Number(card.hovering())]}
         </b>
       )
     }
@@ -173,5 +173,21 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(html, "every read, as a server has it").toContain('data-reads="false,false,false,false,false,false"')
     // None of them is written on the element.
     expect(html).not.toMatch(/ (hovering|pressing|dragging|viewing|focusing|animating)=/)
+  })
+
+  it("HF10: a function part reads the ward it's handed on a server, where each read is false", () => {
+    const read: Array<string> = []
+    const dims = createPart((ward) => {
+      read.push([ward.hovering(), ward.pressing(), ward.dragging(), ward.viewing(), ward.focusing(), ward.animating()].join())
+      return { animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }
+    })
+    const Card = () => {
+      const card = createWard(dims)
+      return <b data-k="card" {...card} />
+    }
+    const html = page(() => <Card />)
+    expect(read, "what the part read of its ward").toEqual(["false,false,false,false,false,false"])
+    expect(tag(html, "card"), "its element, rendered").toBeDefined()
+    expect(html, "not dimmed: nothing hovers on a server").not.toContain("0.5")
   })
 })

@@ -41,8 +41,8 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
-import { READS, readsOf, type WardReads } from "./reads.ts"
+import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type PartWard, type Shown } from "./part.ts"
+import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
 
 /**
  * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
@@ -1003,10 +1003,11 @@ const wardOf =
     const follow = followOf(parts)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
     // A createPart(fn)'s ward: one that listens, which the finished ward drives.
-    let handle: Ward | undefined
+    let handle: PartWard | undefined
     const configs = parts.map((each) => {
       if (!isFunctionPart(each)) return each
-      if (Predicate.isUndefined(handle)) handle = begun.made(wardWith(NO_CONFIG, internalsOf(options, kind)))
+      // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read.
+      if (Predicate.isUndefined(handle)) handle = Object.defineProperties(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), READS) as PartWard
       return functionOf(each)(handle)
     })
     // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
@@ -1025,6 +1026,8 @@ const wardOf =
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     const ward = begun.made(wardFor(configs, () => bindingWardOf(begun, made.config, internal)))
+    // A function part's ward reads this one's element for its focus (`reads.ts`).
+    if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
     // Given its Subject, it's put on that element here: nothing spreads it.
     const subject = made.own("subject")
     if (Predicate.isNotUndefined(subject)) putOn(ward, subject)

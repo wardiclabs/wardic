@@ -39,7 +39,7 @@ import type { Lifecycle } from "../lifecycle.ts"
 import { useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
 import type { Listener } from "../waiters.ts"
-import { type AnyWard, type Sensed, sensedOf, type Ward } from "../ward.tsx"
+import { type AnyWard, sensedOf, type Ward } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
 
 /** The reads a hook ward has, by name. */
@@ -75,9 +75,35 @@ const OF = new WeakMap<object, ReadsOf>()
 // Module state (#460, Q7): each ward's reads made so far, held weakly by the ward.
 const MADE = new WeakMap<object, Partial<Record<Read, Accessor<boolean>>>>()
 
+// Module state (#460, Q7): the finished ward each function part's ward is part of, held weakly by the part's.
+const DRIVEN = new WeakMap<object, AnyWard>()
+
 /** Says what `ward`'s reads go by: told as the hooks make it, in a browser. */
 export const readsOf = (ward: object, of: ReadsOf): void => {
   OF.set(ward, of)
+}
+
+/**
+ * Says which ward a function part's ward is part of. The two share a lifecycle, so the part's hears
+ * every event; what it isn't told is the element, which is the finished ward's alone, and `focusing`
+ * watches the element.
+ */
+export const drivenBy = (part: object, ward: AnyWard): void => {
+  DRIVEN.set(part, ward)
+}
+
+/** The ward whose element `ward` reads: the one it's part of, or itself. */
+const onOf = (ward: AnyWard): AnyWard => {
+  const by = DRIVEN.get(ward)
+  if (Predicate.isUndefined(by)) return ward
+  return by
+}
+
+/** The element `ward` is on: its own, or the one the ward it's part of is on. Read where it's tracked. */
+const elementOf = (ward: AnyWard): HTMLElement | undefined => {
+  const sensed = sensedOf(onOf(ward))
+  if (Predicate.isUndefined(sensed)) return undefined
+  return sensed.element()
 }
 
 /** A ward event's listener for a read: each told as `on` has it, the ward's end ending nothing more. */
@@ -117,7 +143,7 @@ const gesture = (ward: AnyWard, name: Read, feature: AutoFeature | undefined, li
  * `focusing`: a ward tells no focus events, so its element is watched by the Focus gesture of the ward's
  * own Features, once that Feature and the element are both there, and again on another element.
  */
-const focus = (sensed: Sensed, of: ReadsOf): Accessor<boolean> => {
+const focus = (ward: AnyWard, of: ReadsOf): Accessor<boolean> => {
   of.ask("focus")
   const [value, setValue] = createSignal(false)
   runWithOwner(of.owner, () => {
@@ -127,7 +153,9 @@ const focus = (sensed: Sensed, of: ReadsOf): Accessor<boolean> => {
       runtime.runFork(Report.failure("wardic.createWard: its focus read failed", cause))
     }
     createEffect(
-      () => ({ element: sensed.element(), watch: GestureFeatures.serviceIn(own.services(), Keys.FocusGesture) }),
+      // Its element is looked up as this runs, not as the read is made: a function part may take the
+      // read off its ward before the ward it's part of exists.
+      () => ({ element: elementOf(ward), watch: GestureFeatures.serviceIn(own.services(), Keys.FocusGesture) }),
       ({ element, watch }) => {
         if (Predicate.isUndefined(element)) return undefined
         if (Predicate.isUndefined(watch)) return undefined
@@ -182,12 +210,11 @@ function viewing(this: AnyWard): Accessor<boolean> {
 function focusing(this: AnyWard): Accessor<boolean> {
   if (isServer) return constFalse
   return kept(this, "focusing", () => {
-    const sensed = sensedOf(this)
     const of = OF.get(this)
-    if (Predicate.isUndefined(sensed)) return constFalse
+    if (Predicate.isUndefined(sensedOf(this))) return constFalse
     // A ward with no Features of its own to ask (a Reorder's row): not read in this probe.
     if (Predicate.isUndefined(of)) return constFalse
-    return focus(sensed, of)
+    return focus(this, of)
   })
 }
 

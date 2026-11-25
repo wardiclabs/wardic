@@ -154,3 +154,7 @@ export const reads: ReadonlyArray<boolean> = [shown.hovering(), shown.pressing()
 export const inView = shown.inView
 // @ts-expect-error and its focus read is `focusing`.
 export const focused = shown.focused
+// The ward a function part is handed has them too.
+export const dimsOnHover = createPart((ward) => ({ animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }))
+// @ts-expect-error by the same names.
+export const dimsInView = createPart((ward) => ({ animate: () => ({ opacity: Number(ward.inView()) }) }))

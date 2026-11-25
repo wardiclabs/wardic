@@ -25,6 +25,7 @@ import type { PopBox } from "@wardic/dom/unstable/PresenceController"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
+import type { WardReads } from "./reads.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -78,8 +79,11 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
   readonly subject?: unknown
 }
 
-/** The ward a function part is handed: what it listens to and reads. */
-export type PartWard = Ward
+/**
+ * The ward a function part is handed: what it listens to and reads, its gestures and its motion among
+ * them (`ward.hovering()`, `reads.ts`). They're the finished ward's own: the two share one lifecycle.
+ */
+export type PartWard = Ward & WardReads
 
 const PART: unique symbol = Symbol("wardic.part")
 
