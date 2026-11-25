@@ -38,7 +38,8 @@ What the leaving wave has added so far:
 - **`subject` has three examples of its own,** new to the storefront and not conversions, none of them a router's: *`subject`, in three examples of its own*.
 - **A ward spreads on a component library's part as on an element,** so the three Kobalte examples are converted with no `w.create`, 28 of the 36: *Wave 3: a component library's parts*.
 - **`createReorder` is `createWards` with a drag,** over the binding's own `reorderGroup` and `reorderItem`, so `wishlist` is converted, 29 of the 36: *`createReorder`: a list its visitor reorders*.
-- **One additive option in the Solid 2 ward and one method on its lifecycle,** and nothing in dom or core.
+- **`saved` and its fly-in into the cart are rows and two twins,** and `archive-search` and `studio-year` are under `<Presence>`, a Batch's leaving members being a presence's to keep. With the three that never had a component, 35 of the 36: *The last on components*. `rearrange` is left, and components are in it and the scenes alone.
+- **One additive option in the Solid 2 ward and one method on its lifecycle,** and in dom one optional argument: the projection hands back the twins inside a leaving element that's still a layout node, which a hook's row is.
 
 ## The API as prototyped
 
@@ -460,6 +461,45 @@ The hook form of `Reorder`, at the owner's word (2026-11-25). Most of it was the
 - **Found, and not this branch's: a hydrated Reorder item is never told what describes it.** On the build each row has its `tabindex` and no `aria-describedby`, the instructions' element on the page beside it. Mounted in a browser alone it has both (HR2). The factories themselves do the same: `KReorderFactories` hydrated, `tabindex=0 describedby=null` at once and 600 ms on. A server renders no id, the client's is a browser-only memo, and nothing writes the attribute after hydration. The keyboard reorder works; a screen reader isn't read its instructions on a server-rendered page. `main`'s to fix.
 - **Checked.** Six tests in a real browser with a real mouse and real keys (HR1 to HR6): a slow drag of b past c, one `onReorder` with the swapped order, the rows and the DOM after it and b under the pointer; a part on every row; `move`; the keyboard; the group's events of one drag in order; a row leaving by its exit. Its types, in `hooks-first-types.ts` (T5). The whole Solid 2 browser project, 752; the hydration project, 54; the server's, 169; a Stage's, 13. The storefront's smoke, 87 of 89, the two that fail on `main`, `wishlist` by its route and from the gallery's link.
 
+#### The last on components
+
+At the owner's "let's continue with the next wave" (2026-11-25). Of the seven listed as left, three had no component in them (`checkout`, `glaze-library` and `wall` are `createAnimate` and `createBatch` alone). Three more are done here, and `rearrange` is left with a recommendation.
+
+- **`saved` is a list's rows, two twins, and a part that listens.** State in `createSaved()`, motion in `createSavedRows(pieces)`, the component markup.
+  - **Seven parts on every row:** `named` says "away" and "here" for what follows it; `whole` is what "here" is for the row itself; `oneByOne` times its followers; `settles` (`layout`) and `closesUp` (its spring) close the gap; `stepsOut` (`pop`) and `fades` (`exit`) are how it goes.
+  - **A row's words and its buttons follow it in** (`createWard({ follow: row }, comesIn)`), one after the other. The row has no "away" of its own, so a row that comes back is there at once and never dims the photo flying home in it.
+  - **One part makes the two photos twins.** `arrivalTwin(id)` is `createPart({ layoutId, layoutCrossfade: false })`, exported beside the arrivals: the row's photo takes it with `homing`, and the cart's takes it with `tossed`, `shrinks` and `lands`.
+  - **The cart's fly-in is rows too** (`createCartArrivals()` in `components/CartFlight.tsx`), and `lands` is a `createPart(fn)` given by a function of the row: it hears its own ward's `layoutComplete` and lets the piece go. A function part among a list's parts had been left untried by `createReorder`; it works here.
+- **No Feature is handed over any more.** `arrive(piece, layout)` was the page handing the shell its `layout` at runtime (#526), with `<LazyWardic features={layout()}>` round the fly-in. The cart's ward asks for `layout` by its own `layoutId`, and the page's rows have loaded it by then: `arrive(piece)`. The docs' Features guide cites this example for exactly that hand-over ("Features handed over at runtime", `site/src/content/guides/features.mdx`), and isn't edited here.
+- **An item back in its list while its row leaves with a twin handed on has a row of its own** (HP26). The store refusing a move does it, inside the row's 220 ms fade. A row turned round on its element came back with a photo whose ward had ended at the handover: no twin, so nothing to fly home. A list now reads whether a row's leave can be turned round (`leaveCommitted`, the state `createPresence` already kept), and a row that can't goes on out while the item gets a new row, on a new element, with a live twin. A row with no twin handed on still turns round where it is.
+  - **The old row then lay unseen over the new one,** up to 1386 ms on the build: held for a handover that was the new row's photo's by then. It lets go as the item's new row is made (`letGo`), and is gone as its own exit lands: 354 to 432 ms.
+- **A leaving row that lays out didn't hand its twins back** (HP27). Moved to the cart, the row's own photo stayed drawn while its twin flew: two photos in 12 frames, 130 to 308 ms after the click, where the components draw one in every frame, and the row gone at 374 ms where theirs waits for the flight, 719.
+  - **The engine declined it.** `handBackWithin` starts by asking whether the leaving element is still a layout node, and returns if so. A presence's child never is: Solid has ended it, and the presence keeps the element. A hook's ward lives through its exit, so a row with `layout` is one as it leaves. Rows that don't lay out were fine, which is why HP8, HP12 and the quick view never showed it.
+  - **dom: `handBackWithin(el, onDone, live?)`.** One optional argument, the hooks' leave passing `true`. After it: no frame with two photos, the row there until 707 ms.
+  - **The wait before the ask was changed, and put back.** The first fix changed two things at once, the guard and when the leave asks (a microtask on, then `@wardic/core/Microtask`, then `Effect.yieldNow` at the owner's word that internals use Effect 4's own). Taken apart on a build, the guard alone fixes it, and the wait is as it was. Two things learnt on the way: Effect 4's `runFork` runs a fiber at once up to its first async step, so `runFork(Microtask.next…)` is one microtask; and `Effect.yieldNow` resumes through the scheduler, `setTimeout(0)` in a browser, a task later.
+- **On the build, each thing that moves read itself, beside the published shop on components:**
+
+  | | Components | Hooks |
+  | --- | --- | --- |
+  | Frames with two photos drawn, a move | 0 | 0 |
+  | Frames with none, until it lands | 0 | 0 |
+  | The leaving row there | 0 to 719 ms | 0 to 707 ms |
+  | The row below, 110 px up | 28 places, no step over 13.3 px | 31 places, no step over 9.8 px |
+  | The flight, 967 px | 52 places, no step over 52.3 px | 50 places, no step over 52.3 px |
+
+  - **Refused 300 ms on,** the photo mid flight: the new row's photo takes over at 714 px across and flies home in 53 places, one photo in every frame, its words in from 12 px and nothing, and the store's line under the list.
+  - **Refused at once,** the row still leaving: two rows of the piece until 354 ms, then one, one photo in every frame.
+  - **Refused after it landed:** the row is back with its photo in place, nothing to fly.
+  - **Reduced motion:** nothing flies, the row fades, and the rows below move up in one step.
+  - **All removed and saved again:** each row there at once, its words fading in. **Two moved 150 ms apart:** two photos in flight, none left.
+  - **As the page opens:** the server's markup has every row's words at opacity 1, and nothing moves in 708 frames. Mid flight, the photo in the cart carries `class`, `src`, `alt` and `style`.
+- **The two Batches are under the boundary.** `archive-search` and `studio-year` are `<Presence>` where they were `<AnimatePresence>`, each with its hook (`createArchiveSearch()`, `createStudioYear()`). A Batch plays its members' exits itself, and what keeps a leaving member's element on the page is a presence above it: the first use of the boundary that isn't a router's. A hook form, a Batch giving its rows as `createWards` does, is work in dom's `BatchMembers` and isn't tried.
+  - **On the build they read as the published shop does:** a search takes 488 of 600 cards out over 323 to 723 ms, each fading to 0 and 0.8 where it is; cleared 80 ms on, none is removed and the leaving ones turn round at 0.71; a family picked shrinks 240 of 288 points away; a point under the pointer is at 2 and the caption reads it.
+- **`rearrange` is left.** Its lesson is a section that loads `drag` when a button is pressed (`<LazyWardic features={() => import(…)}>`), holds the import back for "Slow connection", and says how long `drag` took. A hook's ward asks for `drag` as it's made, with nothing to hold back and nothing to time. Converted as it stands it would show less than it does. What it needs is a read the hooks don't have, whether a Feature a ward asked for has arrived (`auto.ts` keeps it, `Feature.Own.pending`): the owner's to decide.
+- **What it leaves:** `~/lib/wardic-layout.ts` has no importer now, as `~/lib/wardic-drag.ts` hasn't; both are still there. `saved`'s entry in `examples/storefront/shared` still says `AnimatePresence mode="popLayout"`. Components are in `rearrange` and the scenes (`fire-the-kiln`, `the-shelf`, `lib/scene-view.tsx`) and nowhere else in the Solid 2 storefront; the boundary is in `catalogue` and the two Batches.
+- **Checked.** Two tests in a real browser, twenty-eight in the file (HP26, HP27), each seen to fail with its fix out. The whole Solid 2 browser project, 756; the hydration projects, 253; the server's, 170; a Stage's, 13. dom's own browser tests pass with the new argument; three timing tests of other packages failed in the run of every project at once and pass alone. The storefront's smoke, 93 of 95, the two that fail on `main`, with the machine at 15 to 18%. No stray attribute on any of 46 routes.
+  - **Not this wave's, and red:** `site/test/solid-examples.test.ts` (EX6) reads the examples in the hooks' doc comments against the package's main entry, where `Presence` is a type and `createPresence` takes nothing: ten errors, from comments written in earlier waves. The checker would need to know the hooks' entry.
+
 ### Another Environment: the hooks over a Stage
 
 The owner's question, 2026-11-24: the hooks imported by name have nowhere to say another Environment, so what of one that isn't the DOM, OpenTUI on Solid for one?
@@ -807,6 +847,6 @@ To see an example before and after side by side, serve `main` from a second work
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
-2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, and `createReorder` (`wishlist`). Left: a presence over Batch members, and `saved`, `checkout` and `rearrange`, which nothing here has looked at yet.
+2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, and the two Batches under `<Presence>`. Left: `rearrange`, which needs a read of whether a ward's Feature has arrived, and a hook form of a Batch's leaving members.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
