@@ -31,9 +31,10 @@ import { isServer } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
-import { useBuiltProjection } from "../provider.tsx"
+import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
+import { useBuiltProjection, useWardicRuntime } from "../provider.tsx"
 import { onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
@@ -59,6 +60,7 @@ export type HookWardOf = (...parts: ReadonlyArray<Part>) => HookWard
 const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true
 const NEVER: Accessor<boolean> = () => false
+const AT_ONCE = (count: () => void): void => count()
 const NAME = "createWard(...parts)"
 const SHOWN_SIGNAL = { ownedWrite: true } as const
 
@@ -77,12 +79,26 @@ export interface ShowState {
   leaves: Accessor<boolean>
   /** Whether its followers have all landed: the finished ward's, once it's made. */
   followersLanded: Accessor<boolean>
+  /**
+   * How its landing is counted: at once, or a frame on for a ward that hands its variants' names down,
+   * whose followers are told to leave in the flush it lands in. The Environment's frame (ADR-0031).
+   */
+  counted: (count: () => void) => void
   /** Told at each of the ward's landings. */
   landed: () => void
+  /**
+   * How many things keep it on the page beside its own exit: the handover of the `layoutId` twins it
+   * gave back as it started to leave. Not reactive: it's read as a landing or a release is told.
+   */
+  holds: number
+  /** Told as one of those lets go. */
+  released: () => void
+  /** Told once it's gone: its exit has landed and nothing holds it. A presence's cue for its next value. */
+  gone: () => void
 }
 
 /** A ward's state before any `show` is wired: always shown, always there. */
-export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, landed: () => {} })
+export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, counted: AT_ONCE, landed: constVoid, holds: 0, released: constVoid, gone: constVoid })
 
 /** The wiring of `show` over `parts`, and its state in `state`; none without a `show`. */
 export const showing =
@@ -126,10 +142,26 @@ export const showing =
     })
     state.mounted = mounted
     state.leaves = () => Predicate.isNotUndefined(exit())
+    // The change of `show` its exit last landed in: it's gone once that's this one, and nothing holds it.
+    let landedIn = -1
+    const finish = (): void => {
+      if (untrack(show)) return
+      const now = untrack(generation)
+      if (landedIn !== now) return
+      if (state.holds > 0) return
+      setExitedIn(now)
+      // Read as it's told: a presence that took the ward says what follows, in this same write.
+      state.gone()
+    }
     state.landed = () => {
       if (untrack(show)) return
-      setExitedIn(untrack(generation))
+      landedIn = untrack(generation)
+      // A leader's landing counts a frame on. One with nothing of its own to animate lands as it's told
+      // to leave, in the flush its followers are told in, before any of them reads as moving: counted
+      // then, it was gone with its followers' exits not yet begun, some runs and not others.
+      state.counted(finish)
     }
+    state.released = finish
     return {
       animate: (shown) => {
         if (show()) return shown
@@ -166,6 +198,24 @@ const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
 
 // Module state (#460, Q7): each popping ward's anchors, held weakly by the ward, for a list to measure it by.
 const POPS = new WeakMap<object, PopAnchors>()
+
+// Module state (#460, Q7): the element of each hook ward that has a `layoutId`, read as a ward leaves, which finds the twins inside its own element among them. Each is taken out as its ward's owner is disposed.
+const TWINS = new Set<() => HTMLElement | undefined>()
+
+/** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
+const hasLayoutId = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
+
+/** `ward` kept among the twins while its owner lives. Nothing on a server, where nothing leaves. */
+const asTwin = (ward: Ward): void => {
+  if (isServer) return
+  const sensed = sensedOf(ward)
+  if (Predicate.isUndefined(sensed)) return
+  const element = (): HTMLElement | undefined => untrack(() => sensed.element())
+  TWINS.add(element)
+  onCleanup(() => {
+    TWINS.delete(element)
+  })
+}
 
 /** The edges `ward` is pinned by as it leaves, when it pops: what `createWards` measures a leaving row with. */
 export const popAnchorsFor = (ward: object): PopAnchors | undefined => POPS.get(ward)
@@ -222,12 +272,53 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     unpin(pinned)
     pinned = undefined
   }
+  // The `layoutId` twins inside its element, handed to their other twins as it starts to leave: each
+  // is told to the projection as leaving while its node is live, which makes its twin the Lead and
+  // flies that one home (ADR-0010's `handleLeave`, its live branch). A presence's `handBackWithin` is
+  // for a child its framework has disposed already, its DOM kept; here the wards inside live until
+  // the element goes. It stays on the page until every handover ends, as until its own exit lands.
+  let leaves = 0
+  const handBack = (el: HTMLElement): void => {
+    const system = projection()
+    if (Predicate.isUndefined(system)) return
+    leaves += 1
+    const leave = leaves
+    const release = (): void => {
+      // A handover from a leave it has since turned round from: nothing of this one to let go.
+      if (leave !== leaves) return
+      state.holds -= 1
+      state.released()
+    }
+    TWINS.forEach((element) => {
+      const twin = element()
+      if (Predicate.isUndefined(twin)) return
+      if (twin === el) return
+      if (!el.contains(twin)) return
+      if (system.handleLeave(twin, release)) state.holds += 1
+    })
+  }
+  /** It's shown again: what still held it lets go. The projection finishes each handover as it would. */
+  const takeBack = (): void => {
+    leaves += 1
+    state.holds = 0
+  }
+  /** The element it's on now, read where it's used and not followed: an effect's callback doesn't track. */
+  const elementNow = (): HTMLElement | undefined => {
+    if (Predicate.isUndefined(sensed)) return undefined
+    return untrack(() => sensed.element())
+  }
   // Its first run is its mount, which the projection hears of itself.
   let first = true
   createEffect(show, (shown) => {
     if (first) {
       first = false
       return
+    }
+    if (shown) takeBack()
+    if (!shown && untrack(state.leaves)) {
+      const leaving = elementNow()
+      // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
+      if (Predicate.isNotUndefined(leaving)) untrack(() => handBack(leaving))
     }
     if (shown) back()
     else if (Predicate.isNotUndefined(anchors) && untrack(state.leaves)) {
@@ -440,7 +531,9 @@ const wardOf =
       // One plain part is the ward's config as it is, unless a presence may have its `animate` to wire.
       if (!isFunctionPart(only) && isPlainConfig(only) && !(open && animates([only]))) {
         begun.config(only as WardConfig)
-        return plain(begun.made(wardWith(only as WardConfig, kind)))
+        const lone = begun.made(wardWith(only as WardConfig, kind))
+        if (hasLayoutId([only])) asTwin(lone)
+        return plain(lone)
       }
     }
     const follow = followOf(parts)
@@ -468,10 +561,22 @@ const wardOf =
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     const ward = begun.made(wardWith(made.config, internal))
+    if (hasLayoutId(configs)) asTwin(ward)
     /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
     const wire = (parts: Joined): void => {
       const provided = shareOf(ward)?.provided
-      if (Predicate.isNotUndefined(provided)) state.followersLanded = provided.allChildrenSettled
+      if (Predicate.isNotUndefined(provided)) {
+        state.followersLanded = provided.allChildrenSettled
+        // In a browser alone: nothing lands on a server.
+        if (!isServer) {
+          const runtime = useWardicRuntime()
+          state.counted = (count) => {
+            // Called detached, as core calls it: the web's is `requestAnimationFrame` itself.
+            const { requestFrame } = runtime.runSync(RefreshFrameSource.RefreshFrameSource)
+            requestFrame(count)
+          }
+        }
+      }
       // Read at each landing: a presence that takes the ward adds what it's told to.
       createEffect(ward.when("settled"), () => {
         state.landed()

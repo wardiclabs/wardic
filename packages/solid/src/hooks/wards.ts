@@ -316,14 +316,10 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
     const next = wanted()
     return Predicate.isNotUndefined(next) && next.key === now.key
   })
-  // What the ward itself has heard of that word: whether it still takes itself to be shown.
-  const heard = state.shown
-  const landed = state.landed
-  state.landed = () => {
-    landed()
-    // A landing while it's shown is its entrance's, and one before the ward has heard its word is no exit's.
+  // The ward tells when it's gone: its exit landed, and the twins it gave back flown home. The one
+  // write a value's leaving makes, in the same call as the ward's own.
+  state.gone = () => {
     if (untrack(shown)) return
-    if (untrack(heard)) return
     setLeft(untrack(on))
   }
   taken.drive(shown)

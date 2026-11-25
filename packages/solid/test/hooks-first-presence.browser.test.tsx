@@ -10,8 +10,12 @@
 // - HP5: a value that comes back before its exit has landed turns the ward round, on the same element.
 // - HP6: three values one after another: each leaves by the ward's own landing, which its presence
 //   hears on whichever element the ward is on.
+// - HP7: a view whose frame only names its states, with a follower that fades by them: the frame has
+//   nothing of its own to animate, and the view still stays until its follower has left.
+// - HP8: a `layoutId` twin inside the leaving view is handed to its other as the view starts to leave:
+//   that one flies home while the view is still on the page, and the view goes once it has landed.
 import { DomLive } from "@wardic/dom"
-import { createHover, domAnimation } from "@wardic/solid"
+import { createHover, domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -20,7 +24,7 @@ import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
-const { createWard, createPresence } = makeWard({ env: DomLive, features: domAnimation })
+const { createWard, createPresence } = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 const mouse = { pointerId: 1, pointerType: "mouse", isPrimary: true } as const
 
@@ -197,5 +201,107 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     await until(() => opacityOf(tabs.node("a")!) >= 0.99, 3000, "a landed again")
     expect(tabs.shownTabs(), "one value on the page").toEqual(["a"])
     tabs.unmount()
+  })
+
+  it("HP7: a frame that only names its states stays until the follower that fades by them has left", async () => {
+    const [open, setOpen] = createSignal<string | undefined>("a")
+    const View = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      const text = createWard({ follow: frame, variants: { closed: { opacity: 0 }, open: { opacity: 1 } }, transition: { type: "tween", duration: 0.2 } })
+      const shown = createPresence(frame, open)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <div data-view={name} {...frame}>
+                <p data-text {...text}>
+                  {name}
+                </p>
+              </div>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const text = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-text]")
+    await until(() => text() !== null && opacityOf(text()!) >= 0.99, 2000, "the text in")
+    const there = text()!
+    setOpen(undefined)
+    flush()
+    let sawMid = false
+    await until(
+      () => {
+        if (there.isConnected && opacityOf(there) > 0.05 && opacityOf(there) < 0.95) sawMid = true
+        return !there.isConnected
+      },
+      3000,
+      "the view gone",
+    )
+    expect(sawMid, "its follower faded out while the view was still on the page").toBe(true)
+    unmount()
+  })
+
+  it("HP8: a twin inside the leaving view is handed to its other, which flies home before the view goes", async () => {
+    allowFreshEntry()
+    const [open, setOpen] = createSignal<string | undefined>(undefined)
+    const View = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      const shown = createPresence(frame, open)
+      const card = createWard({ layoutId: "piece" })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{".hp-home{position:absolute;left:20px;top:300px;width:60px;height:60px}.hp-big{position:absolute;left:260px;top:20px;width:240px;height:240px}"}</style>
+          <div class="hp-home" data-card {...card} />
+          <Show when={shown()} keyed>
+            {(name) => {
+              const big = createWard({ layoutId: "piece" })
+              return (
+                <div data-view={name} {...frame}>
+                  <div class="hp-big" data-big {...big} />
+                </div>
+              )
+            }}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const card = host.querySelector<HTMLElement>("[data-card]")!
+    const big = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-big]")
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const home = left(card)
+    setOpen("a")
+    flush()
+    // The view's twin flies out from the card's place to its own, and settles there.
+    await until(() => big() !== null, 2000, "the view on the page")
+    const away = (): number => left(big()!) - home
+    let settledAt = Number.NaN
+    await until(
+      () => {
+        const now = away()
+        const still = Math.abs(now - settledAt) < 0.5 && now > 200
+        settledAt = now
+        return still
+      },
+      4000,
+      "the twin at its own place",
+    )
+    const view = big()!
+    setOpen(undefined)
+    flush()
+    let flewWhileThere = false
+    await until(
+      () => {
+        const from = left(card) - home
+        if (view.isConnected && from > 20 && from < settledAt - 20) flewWhileThere = true
+        return !view.isConnected
+      },
+      5000,
+      "the view gone",
+    )
+    expect(flewWhileThere, "the card's twin was on its way home while the view was still on the page").toBe(true)
+    expect(Math.abs(left(card) - home), "and home, or all but, as the view went").toBeLessThan(4)
+    unmount()
   })
 })

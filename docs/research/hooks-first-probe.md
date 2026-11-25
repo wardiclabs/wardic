@@ -27,6 +27,12 @@ What wave 2 added:
 - **`show` and `createWards` now work with layout.** A leaving ward can be popped out of the flow, and the layout projection is told as a ward comes, pops and goes, through the same `notify()` a presence calls.
 - **Five bugs the examples found,** each fixed: rows made under the component's owner broke hydration, a `show` accessor re-running with the same answer counted as a change, rows leaving together were all pinned where the first one was, a hidden layout element slid in from the page's corner, and a reactive read in an effect's callback.
 
+What the leaving wave has added so far:
+
+- **A presence drives the ward it's given.** One ward for every value, with no stand-in: *One ward, in place of a stand-in*.
+- **A leaving ward hands its twins back,** so `product-detail` is converted, 21 of the 36: *A leaving ward hands its twins back*.
+- **One additive option in the Solid 2 ward,** and nothing in dom or core.
+
 ## The API as prototyped
 
 **The names are the owner's, from 2026-11-24.** The probe first had two calls, `setupWardic({ env })` at the app's entry and a hooks' `createWardic(features)`, whose hooks were `ward`, `wards` and `swap`. The owner asked for one call, `makeWard`, and for the hooks to be named as Solid's own primitives are: `createWard` and `createWards`. `swap` became `createSwap` with them, and then `createPresence`, the owner's name again: half its uses are one thing that comes and goes, which a swap doesn't describe, and it's the word Motion's and Solid Primitives' users have for it. The binding has a `createPresence` already, a handle that hears an `<AnimatePresence>`'s exits; the two can't share an entry, and the hook could take that handle's job over (`exiting()`, `next("exitComplete")`). This note uses the new names throughout, also where it tells of what was written before them. `part` became `createPart` the same day, the owner's name again (below). The other names (`follow`, `followers`, `show`, `pop`) still wait for a naming round.
@@ -146,7 +152,7 @@ It is the ward's own Retarget, run while the ward lives. The prototype wires it 
 
 **A leaving row's own content.** A notice's card flies off, then its row leaves. On `main` the presence holds the row's node, and the card's own `exit` keeps it off. Here the row stays alive, so the card's state would bring it back: it reads `row.shown()` and stays off the side it left by.
 
-**Still on components:** `product-detail`. Its `layoutId` twins fly back as the dialog starts to leave, which the presence arranges with the projection (a leaver's node kept, its twin handed back). A ward popping itself doesn't do that yet.
+**Still on components then:** `product-detail`. Its `layoutId` twins fly back as the dialog starts to leave, which the presence arranges with the projection (a leaver's node kept, its twin handed back). A ward popping itself didn't do that until the leaving wave: *A leaving ward hands its twins back*.
 
 ### Features with no list, and no `makeWard`
 
@@ -238,6 +244,21 @@ The leaving wave's first piece (2026-11-24): `createPresence(panel, tab)` drives
 - **A hydration bug on the way, the probe's third.** The ward's hearing of its presence was registered with the binding's settled helper on a server as in a browser. That helper is client-only code's: it takes a hydration id on a server and none in a browser. Every element after a presence then missed its key, and the page stayed as the server sent it, deaf to a click. It's registered in a browser alone now. No unit test hydrates, so it was the storefront's smoke test that found it, on the FAQ and the orders; the tabs missed their keys too and passed.
 - **Checked.** Six tests in a real browser (`hooks-first-presence.browser.test.tsx`, under the diagnostics gate): a switch leaves first and enters on a new element from below, its `initial`, never from above, where the exit ended (HP1); a hover sensor made on the ward reads the second value's element (HP2); `enter: false` with a value there at first (HP3) and with none (HP4); a value come back mid-exit turns the ward round on the same element (HP5); three values in a row (HP6). The Solid 2 browser project whole, since the ward gained an option: 115 files, 726 tests. The server tests (169) and the Stage's (13). The smoke test: 81 of 83, the two scenes. And on the build, frame by frame: the tabs' panel at load never under opacity 1; a switch with one panel on the page at most, the new one first seen 6.8 px below its place and never above it; the announcements the same; an FAQ answer and an order's pieces opening 0 px from where they end, faded in, the second time as the first; nine rows leaving `browse` together still pinned 0 px from where they were.
 - **Not checked:** the smoke test's dev mode, which reads Solid's diagnostics and may now report the fresh-entry relay on a page that swaps; size and speed, with the `Proxy` gone and a signal added to each ward that animates.
+
+#### A leaving ward hands its twins back
+
+The wave's second piece (2026-11-24): `product-detail`, the one example wave 2 left on components.
+
+- **What it needed.** A card and its view share four `layoutId`s. As the view starts to leave, its twins should fly back into the card while its backdrop and its text fade. With no word to the projection they flew only once the view had gone, and the view went at once.
+- **A leaving ward tells the projection of each twin inside its element,** as it starts to leave, with `handleLeave`, the projection's own call, in its branch for a node that's still live. The twin's other becomes the Lead and flies home, and the leaving one follows it and fades.
+- **Not `handBackWithin`, a presence's call for the same job,** which was tried first. It's for a child the framework has disposed already while the presence keeps its DOM: it brings held nodes back. Under a hook, the wards inside a leaving element live until the element goes, so nothing is held, and it answered that it had none.
+- **The ward stays until every handover has ended,** as until its own exit lands and its followers'. Each is a hold on its state, a plain count read as a landing or a release is told, and its presence is told it's gone by the same write as before.
+- **How a ward finds the twins inside it.** The hooks keep the element of each hook ward that has a `layoutId`, in a module-level set, and a leaving ward asks which are inside its own element. A `w.*` element's twin inside a hook's leaving ward isn't found. A real version would ask the projection, which knows every node by its element: an addition to dom, which this probe left alone.
+- **The view's frame only names its states.** `createWard({ initial: "closed", animate: "open" })`, on the `position: fixed` frame, is the presence's ward. The backdrop and the text follow it (`follow: frame`) and fade by those names. One presence takes a group off the page this way.
+- **A leader's landing is counted a frame on.** A ward with nothing of its own to animate lands as it's told to leave, in the flush its followers are told in, before any of them reads as moving. Counted then, the view was gone with its followers' exits not begun: HP7 failed two runs in four, and `product-detail` was spared only by its twins' flight, which holds the view longer than its backdrop fades. Counted a frame on, the Environment's own (ADR-0031), ten runs in ten pass. Every ward that hands names down waits that frame at the end of its exit, a `show` ward's as a presence's.
+- **`createPresence` keeps the leaving piece,** the other thing the example needed: `showing()` is the open product, and still it while its view leaves.
+- **Limits.** A ward that turns round mid-leave lets its holds go and leaves each handover to finish as the projection would: not tried, since a view over a backdrop can't be reopened while it closes. A presence's ward that is itself a twin, with a `layoutId` and an `animate` of its own, isn't handed over. A twin that arrives in the same update as the leave isn't waited for, as a presence waits (#482).
+- **Checked.** Two more tests in a real browser: the label-only frame and its follower (HP7), and a twin inside a leaving view, which is on its way home while the view is still on the page and home as it goes (HP8). The server tests (169), the Stage's (13), the module-state rule. The smoke test: 81 of 83, the two scenes, on its second run of the build; its first failed `/scenes/kintsugi` and `/gestures/wishlist` as well, neither on hooks, both passing the second time, as each has done before. And on the build, frame by frame: an opening photo starts on the card's photo's box and grows to its own; closing, the view stays 15 frames, its photo at 415 px of its 430 by the fifth with the backdrop at 0.7 and the text at 0.16, at 247 px by the tenth with the backdrop gone, and the card's photo is home, to the pixel, as the view goes. The tabs, the announcements, the FAQ, the orders and `browse`'s nine rows read as before.
 
 ### Another Environment: the hooks over a Stage
 
@@ -377,7 +398,7 @@ Hidden or removed, as the plan asked to record:
 
 **The rule that came of it:** `show` hides, and suits what isn't a layout element. A layout element that comes and goes needs a new element each time, which `createPresence` and `createWards` give. A real version could have a hidden ward let go of its layout node, which would lift the rule; that's a change in the binding's ward, or in dom's projection.
 
-**Not converted, against the plan:** `product-detail` (above).
+**Not converted then, against the plan:** `product-detail` (above). It is now, in the leaving wave.
 
 **A function part, run at last** (2026-11-24, at the owner's question: can a part be handed its ward and add to it, as a plugin would?). Until then `createPart(fn)` (then `part(fn)`) was built and executed by nothing. Two runs:
 
@@ -432,6 +453,7 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createReadingProgress({ container, minutes })` | `reading-progress` | `bar`, `minutesLeft()`, `progress` | Once |
 | `createParallax({ container, target })` | `parallax` | `layer(travel)`, `progress` | Once a banner, `layer()` twice in each |
 | `createIconButton()` | The shell | `button`, `glyph(variants)` | Three buttons, on every page |
+| `createProductDetail()` | `product-detail` | `showing()`, `open(piece)`, `close()`, `frame`, `backdrop`, `text`, `twins(piece)` | Once; `twins()` once a card, and once in the view |
 
 What the hooks showed:
 
@@ -562,7 +584,7 @@ To see an example before and after side by side, serve `main` from a second work
 
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
-1. **The leaving wave.** Done: `createPresence` on one ward. Left: `product-detail` (a leaving ward handing its `layoutId` twin back, as a presence's leaver does), the two examples whose presence wraps the router's outlet, and the `custom` and `propagate` options.
+1. **The leaving wave.** Done: `createPresence` on one ward, and `product-detail` (a leaving ward handing back the `layoutId` twins inside it). Left: the two examples whose presence wraps the router's outlet, and the `custom` and `propagate` options.
 2. **Components an app doesn't own, and `Reorder`:** the three Kobalte examples, a hook form of `Reorder`, a presence over Batch members.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
