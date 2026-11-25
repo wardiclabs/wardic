@@ -157,4 +157,21 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(back?.style.transform, "whichever part comes first").toBe("translateX(-30px)")
     expect(back?.style.opacity).toBe("0")
   })
+
+  it("HF9: a ward's reads are false on a server, and its markup can read them", () => {
+    const Card = () => {
+      const card = createWard({ whileHover: { y: -4 }, drag: true })
+      const reads = () => [card.hovering(), card.pressing(), card.dragging(), card.viewing(), card.focusing(), card.animating()].join()
+      return (
+        <b data-k="card" data-reads={reads()} {...card}>
+          {card.hovering() ? "Over" : "Away"}
+        </b>
+      )
+    }
+    const html = page(() => <Card />)
+    expect(html, "its markup").toContain("Away")
+    expect(html, "every read, as a server has it").toContain('data-reads="false,false,false,false,false,false"')
+    // None of them is written on the element.
+    expect(html).not.toMatch(/ (hovering|pressing|dragging|viewing|focusing|animating)=/)
+  })
 })

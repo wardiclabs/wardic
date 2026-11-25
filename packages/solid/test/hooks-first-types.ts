@@ -146,3 +146,11 @@ export const whenArrived: Accessor<undefined> = shown.when("ready")
 export const eachArrival = shown.each("ready")
 // @ts-expect-error "redy" is no event of a ward's.
 export const misspeltReady = shown.when("redy")
+
+// T7: a hook ward's reads: its gestures and its motion as accessors, by the names the owner chose.
+export const over: Accessor<boolean> = shown.hovering
+export const reads: ReadonlyArray<boolean> = [shown.hovering(), shown.pressing(), shown.dragging(), shown.viewing(), shown.focusing(), shown.animating()]
+// @ts-expect-error a ward's in-view read is `viewing`.
+export const inView = shown.inView
+// @ts-expect-error and its focus read is `focusing`.
+export const focused = shown.focused

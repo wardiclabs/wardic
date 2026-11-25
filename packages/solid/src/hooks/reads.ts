@@ -1,0 +1,210 @@
+/**
+ * A hook ward's reads (probe: hooks-first): its gestures and its motion as state, on the ward itself.
+ *
+ * ```tsx
+ * const card = createWard({ whileHover: lift })
+ * <article {...card}>{card.hovering() ? "Over" : "Away"}</article>
+ * ```
+ *
+ * - `hovering()`, `pressing()`, `dragging()`, `viewing()` and `focusing()` are the gestures: each is
+ *   what the sensor of that gesture reads when it's given the ward (`createHover(card)` and the rest),
+ *   reached from the ward. The sensors stay, for an element with no ward and for a drag's samples.
+ * - `animating()` is whether an animation of its own is on its way: `isPending(() => card.settled())`.
+ *
+ * **Nothing is made until one is first read.** Each is a getter, the same function for every ward. At
+ * its first read it makes one signal and listens to the ward's own events, as a sensor given the ward
+ * does, so nothing listens to its element twice; and it asks for its gesture's Feature, as a first
+ * listener does, so a ward that brings what its config uses reads `hovering()` with no `whileHover`.
+ * The accessor is kept, so `const over = card.hovering` is the same one read anywhere.
+ *
+ * On a server each is `false`.
+ *
+ * Throwaway: the six getters are defined on each ward. A real one puts them on the prototype every
+ * ward shares, where `settled` and `tapped` are, and a ward carries nothing for them.
+ *
+ * @module
+ */
+import { isServer } from "@solidjs/web"
+import type * as Feature from "@wardic/dom/unstable/Feature"
+import * as Keys from "@wardic/dom/unstable/features/Keys"
+import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
+import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
+import * as Report from "@wardic/dom/Report"
+import type * as Cause from "effect/Cause"
+import { constFalse, constVoid } from "effect/Function"
+import * as Predicate from "effect/Predicate"
+import * as Scope from "effect/Scope"
+import { type Accessor, createEffect, createSignal, isPending, type Owner, runWithOwner } from "solid-js"
+import type { Lifecycle } from "../lifecycle.ts"
+import { useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { CLIENT_ONLY } from "../solid-reactivity.ts"
+import type { Listener } from "../waiters.ts"
+import { type AnyWard, type Sensed, sensedOf, type Ward } from "../ward.tsx"
+import type { AutoFeature } from "./auto.ts"
+
+/** The reads a hook ward has, by name. */
+export interface WardReads {
+  /** `true` while the pointer is over its element (`createHover(ward)`'s reading). A touch never hovers. */
+  readonly hovering: Accessor<boolean>
+  /**
+   * `true` while a press is held on its element, a pointer's or the keyboard's, until its tap, its
+   * cancel, or a drag taking it over (`createPress(ward)`'s reading).
+   */
+  readonly pressing: Accessor<boolean>
+  /** `true` from a drag's start to its release. Its samples are `createDrag(ward)`'s. */
+  readonly dragging: Accessor<boolean>
+  /** `true` while its element is in view, by its own `viewport`. */
+  readonly viewing: Accessor<boolean>
+  /** `true` while its element has the focus (`createFocus(ward)`'s reading). */
+  readonly focusing: Accessor<boolean>
+  /** `true` while an animation of its own is on its way: `isPending(() => ward.settled())`. */
+  readonly animating: Accessor<boolean>
+}
+
+type Read = keyof WardReads
+
+/** What a read needs of the ward the hooks made: how it asks for a Feature, its own Features, and its owner. */
+export interface ReadsOf {
+  readonly ask: (name: AutoFeature) => void
+  readonly instance: Feature.InstanceFeatures
+  readonly owner: Owner | null
+}
+
+// Module state (#460, Q7): what each hook ward's reads need of it, held weakly by the ward.
+const OF = new WeakMap<object, ReadsOf>()
+// Module state (#460, Q7): each ward's reads made so far, held weakly by the ward.
+const MADE = new WeakMap<object, Partial<Record<Read, Accessor<boolean>>>>()
+
+/** Says what `ward`'s reads go by: told as the hooks make it, in a browser. */
+export const readsOf = (ward: object, of: ReadsOf): void => {
+  OF.set(ward, of)
+}
+
+/** A ward event's listener for a read: each told as `on` has it, the ward's end ending nothing more. */
+const heard = <E>(on: (event: E) => void): Listener<E> => ({ next: on, error: constVoid })
+
+/** `ward`'s `name`, made by `make` the first time it's read and kept. */
+const kept = (ward: object, name: Read, make: () => Accessor<boolean>): Accessor<boolean> => {
+  const known = MADE.get(ward)
+  if (Predicate.isNotUndefined(known)) {
+    const read = known[name]
+    if (Predicate.isNotUndefined(read)) return read
+  }
+  const read = make()
+  MADE.set(ward, { ...known, [name]: read })
+  return read
+}
+
+/**
+ * A gesture's read over the ward's own events: `false` until `listen` says otherwise. Listening to the
+ * ward's lifecycle starts its recognizer, as `when` would, and `feature` is asked for as a listener asks.
+ */
+const gesture = (ward: AnyWard, name: Read, feature: AutoFeature | undefined, listen: (lifecycle: Lifecycle, set: (now: boolean) => void) => void): Accessor<boolean> => {
+  // A build-time flag: a server's ward has no lifecycle, and rests at `false`.
+  if (isServer) return constFalse
+  return kept(ward, name, () => {
+    const sensed = sensedOf(ward)
+    if (Predicate.isUndefined(sensed)) return constFalse
+    const of = OF.get(ward)
+    if (Predicate.isNotUndefined(of) && Predicate.isNotUndefined(feature)) of.ask(feature)
+    const [value, setValue] = createSignal(false)
+    listen(sensed.lifecycle, (now) => void setValue(now))
+    return value
+  })
+}
+
+/**
+ * `focusing`: a ward tells no focus events, so its element is watched by the Focus gesture of the ward's
+ * own Features, once that Feature and the element are both there, and again on another element.
+ */
+const focus = (sensed: Sensed, of: ReadsOf): Accessor<boolean> => {
+  of.ask("focus")
+  const [value, setValue] = createSignal(false)
+  runWithOwner(of.owner, () => {
+    const runtime = useWardicRuntime()
+    const own = useInstanceFeatures(of.instance)
+    const onDefect = (cause: Cause.Cause<never>): void => {
+      runtime.runFork(Report.failure("wardic.createWard: its focus read failed", cause))
+    }
+    createEffect(
+      () => ({ element: sensed.element(), watch: GestureFeatures.serviceIn(own.services(), Keys.FocusGesture) }),
+      ({ element, watch }) => {
+        if (Predicate.isUndefined(element)) return undefined
+        if (Predicate.isUndefined(watch)) return undefined
+        const scope = OwnerScope.open(runtime)
+        runtime.runSync(watch.watch(element, {}, { on: (now) => void setValue(now), onDefect }).pipe(Scope.provide(scope)))
+        // Its cleanup: before the next element's watch, and as the ward ends.
+        return () => {
+          OwnerScope.close(runtime, scope, "wardic.createWard: its focus read's finalizer failed")
+          setValue(false)
+        }
+      },
+      CLIENT_ONLY,
+    )
+  })
+  return value
+}
+
+// Each getter is one function for every ward: `this` is the ward it's read on.
+
+function hovering(this: AnyWard): Accessor<boolean> {
+  return gesture(this, "hovering", "hover", (lifecycle, set) => {
+    lifecycle.listen("hoverStart", heard(() => set(true)))
+    lifecycle.listen("hoverEnd", heard(() => set(false)))
+  })
+}
+
+function pressing(this: AnyWard): Accessor<boolean> {
+  return gesture(this, "pressing", "press", (lifecycle, set) => {
+    lifecycle.listen("pressStart", heard(() => set(true)))
+    lifecycle.listen("tap", heard(() => set(false)))
+    lifecycle.listen("tapCancel", heard(() => set(false)))
+    // A press a drag took over tells neither of the two above.
+    lifecycle.listen("dragStart", heard(() => set(false)))
+  })
+}
+
+function dragging(this: AnyWard): Accessor<boolean> {
+  // Nothing is asked for: a ward drags by its config's `drag`, which brought the Feature.
+  return gesture(this, "dragging", undefined, (lifecycle, set) => {
+    lifecycle.listen("dragStart", heard(() => set(true)))
+    lifecycle.listen("dragEnd", heard(() => set(false)))
+  })
+}
+
+function viewing(this: AnyWard): Accessor<boolean> {
+  return gesture(this, "viewing", "inView", (lifecycle, set) => {
+    lifecycle.listen("viewportEnter", heard(() => set(true)))
+    lifecycle.listen("viewportLeave", heard(() => set(false)))
+  })
+}
+
+function focusing(this: AnyWard): Accessor<boolean> {
+  if (isServer) return constFalse
+  return kept(this, "focusing", () => {
+    const sensed = sensedOf(this)
+    const of = OF.get(this)
+    if (Predicate.isUndefined(sensed)) return constFalse
+    // A ward with no Features of its own to ask (a Reorder's row): not read in this probe.
+    if (Predicate.isUndefined(of)) return constFalse
+    return focus(sensed, of)
+  })
+}
+
+function animating(this: AnyWard): Accessor<boolean> {
+  if (isServer) return constFalse
+  return kept(this, "animating", () => {
+    const ward = this as unknown as Ward
+    return () => isPending(() => ward.settled())
+  })
+}
+
+/** The six reads as a ward's own properties: getters, not enumerable, so a spread never sees them. */
+export const READS: { readonly [K in Read]: PropertyDescriptor } = {
+  hovering: { get: hovering },
+  pressing: { get: pressing },
+  dragging: { get: dragging },
+  viewing: { get: viewing },
+  focusing: { get: focusing },
+  animating: { get: animating },
+}

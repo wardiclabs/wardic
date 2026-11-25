@@ -42,6 +42,7 @@ import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
+import { READS, readsOf, type WardReads } from "./reads.ts"
 
 /**
  * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
@@ -52,8 +53,8 @@ export type ExitEvents = PresenceEvents
 /** The names of a ward's exits. */
 export type ExitEvent = PresenceEvent
 
-/** A ward made of parts: a ward, with `mounted`. */
-export type HookWard = Ward & {
+/** A ward made of parts: a ward, with `mounted`, its exits, `ready`, and its reads ({@link WardReads}). */
+export type HookWard = Ward & WardReads & {
   /**
    * Whether it's leaving: true from the moment it starts to leave until it has gone, or is shown
    * again. Always false for a ward no hook shows.
@@ -125,9 +126,9 @@ const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** `ward` with `mounted`, `shown` and `exiting`: not enumerable, so a spread never sees them. */
+/** `ward` with `mounted`, `shown` and `exiting`, and its reads (`reads.ts`): not enumerable, so a spread never sees them. */
 export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard =>
-  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() } }) as HookWard
+  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() }, ...READS }) as HookWard
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 export interface ShowState {
@@ -770,6 +771,8 @@ const withOwnEvents = (ward: Ward, ask: (name: AutoFeature) => void, instance: F
   // The members every ward shares (#525), read at each call: a ward that never listens makes none of them.
   const shared = Object.getPrototypeOf(ward) as object
   const owner = getOwner()
+  // What its reads go by, once one is read (`reads.ts`).
+  readsOf(ward, { ask, instance, owner })
   let ready: Ready | undefined
   const readiness = (): Ready => {
     if (Predicate.isNotUndefined(ready)) return ready
