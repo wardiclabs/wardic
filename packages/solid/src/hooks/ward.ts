@@ -314,8 +314,30 @@ export const showing =
       },
       // Its exit is this wiring's to run, through `animate` above: none is left in the ward's own config.
       exit: NO_EXIT,
+      custom: customAtLeave(parts, show),
     }
   }
+
+/**
+ * `custom` as a ward that leaves reads it: the parts' own while it's shown, and the one it started to
+ * leave with from then until it's shown again. None for a ward whose parts give no `custom`.
+ *
+ * A presence reads its `custom` as each child leaves, since a child that has left takes nothing new.
+ * A hook's ward is still there as it leaves, and went on reading: a photo sliding off to the left
+ * turned back across the stage when the next change went the other way.
+ */
+const customAtLeave = (parts: Joined, show: Accessor<boolean>): Shown["custom"] => {
+  if (!parts.has("custom")) return undefined
+  // Made again only as `show` changes: read once as it starts to leave, and not followed after.
+  const leftWith = createMemo<unknown>(() => {
+    if (show()) return undefined
+    return untrack(() => parts.value("custom"))
+  })
+  return (own) => {
+    if (show()) return own()
+    return leftWith()
+  }
+}
 
 /** What `pin` sets on a popped element, taken off again when it comes back or has gone. */
 const PINNED = ["position", "width", "height", "top", "bottom", "left", "right", "pointer-events"] as const
@@ -706,6 +728,15 @@ const latentWiring = (latent: Latent): Shown => ({
     if (Predicate.isUndefined(latent.built)) return own
     return undefined
   },
+  // Its own until a presence takes it, then `show`'s: the one it started to leave with, as it leaves.
+  custom: (own) => {
+    latent.present()
+    const built = latent.built
+    if (Predicate.isUndefined(built)) return own()
+    const kept = built.custom
+    if (Predicate.isUndefined(kept)) return own()
+    return kept(own)
+  },
 })
 
 /**
@@ -833,7 +864,10 @@ const wardOf =
           state.counted = (count) => {
             // Called detached, as core calls it: the web's is `requestAnimationFrame` itself.
             const { requestFrame } = runtime.runSync(RefreshFrameSource.RefreshFrameSource)
-            requestFrame(count)
+            // Two frames on. A follower says it's moving as its spine is stepped, the frame after it's
+            // told to leave, and this frame's own callback may come before that step: one frame on, a
+            // view closed from rest read its followers as landed and went before any had moved.
+            requestFrame(() => requestFrame(count))
           }
         }
       }

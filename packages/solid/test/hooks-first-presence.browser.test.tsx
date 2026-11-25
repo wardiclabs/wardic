@@ -135,6 +135,7 @@ const mountHeard = (start: string | undefined, ...parts: ReadonlyArray<Part>) =>
 }
 
 describe("createPresence on one ward (probe: hooks-first)", () => {
+
   it("HP1: the value on the page leaves first, and the next enters on a new element from the ward's initial", async () => {
     allowFreshEntry()
     const tabs = mountTabs("a")
@@ -296,6 +297,130 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
       "the view gone",
     )
     expect(sawMid, "its follower faded out while the view was still on the page").toBe(true)
+    unmount()
+  })
+
+  it("HP24: closed from rest, a frame that only names its states waits for followers that haven't yet moved: a list's rows, and one that waits before it leaves", async () => {
+    const [open, setOpen] = createSignal<string | undefined>("a")
+    const names: ReadonlyArray<string> = ["x", "y"]
+    const list = (): ReadonlyArray<string> => names
+    const View = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      // It waits before it leaves, so the rows visibly go first.
+      const panel = createWard({ follow: frame, variants: { closed: { opacity: 0, transition: { type: "tween", duration: 0.15, delay: 0.15 } }, open: { opacity: 1 } } })
+      const shown = createPresence(frame, open)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => {
+              const rows = createWards(list, { follow: frame, variants: { closed: { opacity: 0, transition: { type: "tween", duration: 0.15 } }, open: { opacity: 1 } }, exit: "closed" })
+              return (
+                <div data-view={name} {...frame}>
+                  <p data-panel {...panel}>
+                    {name}
+                  </p>
+                  <ul>
+                    <For each={rows()}>
+                      {(row) => (
+                        <li data-row={row.item} {...row}>
+                          {row.item}
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </div>
+              )
+            }}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const one = (selector: string): HTMLElement | null => host.querySelector<HTMLElement>(selector)
+    await until(() => one("[data-panel]") !== null && opacityOf(one("[data-panel]")!) >= 0.99 && opacityOf(one("[data-row]")!) >= 0.99, 2000, "the view in")
+    // At rest: every follower has landed and said so, long since. HP7 closes as its follower lands.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const view = one("[data-view]")!
+    const panel = one("[data-panel]")!
+    const row = one("[data-row]")!
+    setOpen(undefined)
+    flush()
+    let rowFaded = false
+    let panelFaded = false
+    let rowFirst = false
+    await until(
+      () => {
+        if (view.isConnected) {
+          if (opacityOf(row) > 0.05 && opacityOf(row) < 0.95) rowFaded = true
+          if (opacityOf(panel) > 0.05 && opacityOf(panel) < 0.95) panelFaded = true
+          if (opacityOf(row) < 0.5 && opacityOf(panel) > 0.9) rowFirst = true
+        }
+        return !view.isConnected
+      },
+      3000,
+      "the view gone",
+    )
+    expect(rowFaded, "a row faded out while the view was still on the page").toBe(true)
+    expect(panelFaded, "and the panel after its wait").toBe(true)
+    expect(rowFirst, "the rows first").toBe(true)
+    unmount()
+  })
+
+  it("HP25: a leaving row keeps the custom it left with, and one that changes after doesn't turn it round", async () => {
+    const [tab, setTab] = createSignal("a")
+    const [way, setWay] = createSignal(1)
+    const Slides = (): JSX.Element => {
+      const rows = createWards(
+        { value: tab },
+        {
+          variants: {
+            enter: (direction: number) => ({ x: direction * 80, opacity: 0 }),
+            center: { x: 0, opacity: 1 },
+            exit: (direction: number) => ({ x: direction * -80, opacity: 0 }),
+          },
+          initial: "enter",
+          animate: "center",
+          exit: "exit",
+          custom: way,
+          transition: { type: "tween", duration: 0.4, ease: "linear" },
+        },
+      )
+      return (
+        <section style={{ position: "relative" }}>
+          <For each={rows()}>
+            {(row) => (
+              <p data-tab={row.item} {...row}>
+                {row.item}
+              </p>
+            )}
+          </For>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Slides />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+    const acrossOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).e
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    // Forward: b comes in from the right, and a leaves to the left.
+    setTab("b")
+    flush()
+    await until(() => node("b") !== null, 1000, "b on the page")
+    expect(acrossOf(node("b")!), "b from the side it's headed from, its own custom read as it's made").toBeGreaterThan(40)
+    await until(() => acrossOf(a) < -15, 2000, "a on its way out to the left")
+    // The page's way changes while a is still leaving: a goes on the way it left.
+    setWay(-1)
+    flush()
+    let furthestRight = acrossOf(a)
+    await until(
+      () => {
+        if (a.isConnected) furthestRight = Math.max(furthestRight, acrossOf(a))
+        return !a.isConnected
+      },
+      3000,
+      "a gone",
+    )
+    expect(furthestRight, "never back toward the right").toBeLessThan(-14)
     unmount()
   })
 

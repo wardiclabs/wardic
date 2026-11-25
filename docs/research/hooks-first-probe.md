@@ -32,7 +32,10 @@ What the leaving wave has added so far:
 - **A presence drives the ward it's given.** One ward for every value, with no stand-in: *One ward, in place of a stand-in*.
 - **A leaving ward hands its twins back,** so `product-detail` is converted, 21 of the 36: *A leaving ward hands its twins back*.
 - **The router's outlet is a list of one value,** so `catalogue` and `waiting` are converted, 23 of the 36: *Pages round the router's outlet*.
-- **One additive option in the Solid 2 ward,** and nothing in dom or core.
+- **Hooks and one boundary, side by side,** the owner's direction from 2026-11-24: `<Presence pop>` for what its author doesn't take away themselves, with `catalogue` on it and `waiting` kept on its rows: *Hooks' wards under a component presence* and *`<Presence>`, the one boundary*.
+- **A ward a hook shows hears its own exit,** `exiting()` and `exitStart` and `exitComplete`: *A ward hears its own exit*.
+- **The presence's `custom` and `propagate` need no presence,** so `gallery` and `quick-view` are converted, 25 of the 36, and the leaving wave is done: *`custom` and `propagate`, with no presence*.
+- **One additive option in the Solid 2 ward and one method on its lifecycle,** and nothing in dom or core.
 
 ## The API as prototyped
 
@@ -322,7 +325,7 @@ return <ul class="catalogue-list" {...page}>…</ul>
 - **It's `<AnimatePresence>` underneath, and nothing else:** a component of some twenty lines that turns its props into that one's. Nothing in the main entry changed.
 - **`createPresenceRef()`** is the handle for its `ref`, in the hooks' entry: the main entry's `createPresence()` under the name that leaves `createPresence(ward, value)` its own. The main entry keeps its name while the hooks are an entry of their own; the rename is real the day they share one.
 - **`catalogue` is on it,** and reads as it did on `<AnimatePresence mode="popLayout">`: on the build, two pages for 28 frames each way, the old one `absolute` and fading; two heroes for 19 as the piece turns; the hero still on the way back; the first page fading in as the site opens, its lowest opacity 0; nothing logged.
-- **`waiting` is still on the `subject` rows.** Asked whether it should move, the owner hasn't said.
+- **`waiting` stays on the `subject` rows,** the owner's call (2026-11-25): the storefront keeps both, a page as its layout's Subject and a page as its own ward under a boundary.
 - **Checked.** Three more tests in a real browser, twenty-four in the file, each with a page made as a router makes one, its ward its own and its owner ended as another takes its place: popped by the corner named, both on the page at once (HP21); the next kept off until the last has gone (HP22); no entrance for what's there at first, an entrance for what comes later, and a `createPresenceRef()` that hears `exiting()` and `exitComplete` (HP23). The props' types, in `hooks-first-types.ts` (T4). The server's suite, 169, and a Stage's, 13. The storefront's smoke, 79 of 83 with the machine at 35 to 37% (a game and an audio workstation running): `catalogue` passed both ways in, and the four that failed are the two that fail on `main`, `kintsugi` and `wishlist`, the two that come and go with the machine's load and that nothing here reaches.
 
 #### A ward hears its own exit
@@ -348,6 +351,20 @@ return <ul class="catalogue-list" {...page}>…</ul>
 - **Where a ward still can't hear it:** made inside what a boundary takes away, a router page's `createWard(fade)`. Its owner ends as the page leaves. Those exits are the boundary's to tell, through its `ref`, and with the ward hearing its own the hooks' `createPresence` keeps its name: the one left to rename is the handle's maker, `createPresenceRef()` proposed, the owner's to change.
 - **Not on a Stage** in this probe: its wards have `exiting()`, and no events.
 - **Checked.** Six tests in a real browser, twenty-one in the file, under Solid's diagnostics with nothing allowed for them: a presence's ward (HP15), one it turned round (HP16), one value after another (HP17), nowhere to leave to (HP18), a `show` ward (HP19) and a row (HP20). The effects over `when` are made before the presence is, and hear it. The whole Solid 2 browser project, 741; the server's, 169; a Stage's, 13. The storefront's smoke, 81 of 83, the two that fail on `main`: `kintsugi`, which failed three runs of the last build with the machine busy, passed.
+
+#### `custom` and `propagate`, with no presence
+
+The last two of the leaving wave, `gallery` and `quick-view`, were kept on components for a presence's `custom` and its `propagate`. Their author takes away what leaves in both, so by the line above they're hooks' work, and neither prop has a counterpart: each exists for something a hook's ward doesn't have to work round.
+
+- **`custom` is the ward's own.** A presence has one because a child that has left takes no new props, so the presence hands the leaving photo the way it went. A photo's ward here is the hook's, still there as its photo leaves, and it reads the way itself: `createWards({ value: piece, initial: false }, slide, { custom: way }, swipe)`, the photo coming in and the one going out on the one accessor.
+- **A leaving ward keeps the `custom` it left with** (`show`'s wiring; HP25). The first build went on reading it: with next, next and back in quick succession, a photo already sliding off to the left turned and crossed the stage to the right, its x from -286 to 320. A presence reads its `custom` as each child leaves (Motion's), and a hook's ward now does the same: read as it starts to leave, kept until it's shown again. The same run after: -320 to 0.
+- **Each photo's swipe is heard on its own ward,** by a function part (`createPart((ward) => { createEffect(ward.when("dragEnd"), …) })`) made for each row. The component version had one kept ward handed to each photo in turn. A photo already leaving doesn't count: the part checks its row's item is the one showing.
+- **`propagate` is `follow`.** A nested presence needs it so its children run their exits as the dialog around them leaves, and so the dialog waits. The view's ward names its states, and its backdrop, its panel and each suggestion follow it: `createWards({ each: left, key }, { follow: view, layout: true }, slideIn)`. They leave under the view's name, each by its own variant, and the view's presence waits for them, as it did for `product-detail`'s text. A suggestion dismissed by itself leaves by the same variant (`exit: "closed"`, a follower's own name).
+- **A leader closed from rest went before its followers had moved** (HP24). The quick view closed 1.5 s after it opened was off the page 45 ms later, nothing having faded; closed 150 ms after it opened, it left as it should. A follower says it's moving as its spine is stepped, the frame after it's told to leave, and the leader's landing was counted one frame on, in a callback that could come before that step. HP7 never saw it: it closes as its follower lands, still moving. Counted two frames on now. Throwaway, as the one frame was: a real one has a follower count as moving from the moment it's told.
+- **On the build, the gallery:** no entrance as the page opens (lowest opacity 1 in 161 frames); next, the old photo out to -320 and the new one in from 320; previous, the other way; next then back at 120 ms, the first photo turned round at -214 and came home; three photos at once for next and next; a swipe thrown left steps on.
+- **On the build, the quick view:** closed from rest, its list under half 115 ms after the close, its panel at 313, the view gone at 524; closed 150 ms after it opened, the same order and no rise in the panel's opacity after the close; a suggestion dismissed leaves two and the view; closed and opened again 120 ms on, back whole with its three; closed and another piece opened, that piece's view and never two.
+- **Checked.** Two more tests in a real browser, twenty-six in the file (HP24, HP25), each seen to fail with its fix out. The whole Solid 2 browser project, 746; the server's, 169; a Stage's, 13. The storefront's smoke, 79 of 83 with the machine busy: `gallery`, `quick-view` and `catalogue` passed, and the four that failed are the two that fail on `main`, `kintsugi` and `wishlist`.
+- **What it leaves:** `examples/storefront/shared` still describes both by the component's props, which this branch doesn't edit. `~/lib/wardic-drag.ts` has no importer left, and is still there: the owner's to remove.
 
 ### Another Environment: the hooks over a Stage
 
@@ -543,8 +560,11 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createParallax({ container, target })` | `parallax` | `layer(travel)`, `progress` | Once a banner, `layer()` twice in each |
 | `createIconButton()` | The shell | `button`, `glyph(variants)` | Three buttons, on every page |
 | `createProductDetail()` | `product-detail` | `showing()`, `open(piece)`, `close()`, `frame`, `backdrop`, `text`, `twins(piece)` | Once; `twins()` once a card, and once in the view |
-| `createPages(outlet)` | `catalogue`, `waiting` | A ward for each page on the page | Once a layout |
+| `createPages(outlet)` | `waiting` | A ward for each page on the page | Once a layout |
 | `createPieceTurn(piece)` | `catalogue` | A ward for each piece on its page | Once a piece's page |
+| `createGallery(pieces)` | `gallery` | `photos()`, `piece()`, `at()`, `go(to)` | Once |
+| `createQuickView()` | `quick-view` | `showing()`, `open(piece)`, `close()`, `view`, `backdrop`, `panel`, `pairings(piece)` | Once |
+| `createPairings(piece, view)` | `quick-view` | `rows()`, `dismiss(other)` | Once a view, through `pairings(piece)` |
 
 What the hooks showed:
 
@@ -678,7 +698,7 @@ To see an example before and after side by side, serve `main` from a second work
 
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
-1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), and the two examples whose presence wraps the router's outlet (rows over one value). Left: the presence's `custom` (`gallery`) and `propagate` (`quick-view`), and what the rows cost: the element round each page, and the mode spread over two hooks.
+1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
 2. **Components an app doesn't own, and `Reorder`:** the three Kobalte examples, a hook form of `Reorder`, a presence over Batch members.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.

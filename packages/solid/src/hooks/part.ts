@@ -262,6 +262,8 @@ export interface Joined {
   readonly value: (key: string) => unknown
   /** One of the hooks' own keys (`pop`, `popBox`, `subject`), read once. */
   readonly own: (key: "pop" | "popBox" | "subject") => unknown
+  /** Whether any part gives `key`. */
+  readonly has: (key: string) => boolean
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */
@@ -282,6 +284,12 @@ export interface Shown {
    * it too as what's around it left, as a nested presence's child doesn't unless it's told to.
    */
   readonly exit?: ((exit: unknown) => unknown) | undefined
+  /**
+   * `custom` as the ward reads it, given the parts' own, read when it's called: the one it started to
+   * leave with, while it leaves. A presence reads its `custom` as each child leaves (Motion's); a ward
+   * that's still there as it leaves would go on reading it, and turn round when the page's changed.
+   */
+  readonly custom?: ((own: () => unknown) => unknown) | undefined
 }
 
 /** No key left out of a joined config: the page's wards. */
@@ -335,7 +343,7 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
     return across(key)
   }
 
-  const self: Joined = { config: {} as WardConfig, follow, show, value, own: across }
+  const self: Joined = { config: {} as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key) }
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
@@ -360,6 +368,8 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
     if (Predicate.isNotUndefined(wiring)) {
       const hidden = wiring.exit
       if (key === "exit" && Predicate.isNotUndefined(hidden)) get = () => hidden(value("exit"))
+      const kept = wiring.custom
+      if (key === "custom" && Predicate.isNotUndefined(kept)) get = () => kept(() => value("custom"))
       if (key === "animate") get = () => wiring.animate(value("animate"))
       if (key === "style" && Predicate.isNotUndefined(styled)) get = () => styled(value("style"))
     }
