@@ -560,9 +560,21 @@ const card = createWard({ whileHover: lift })
 - **`focusing()` watches the element,** a ward telling no focus events: the Focus gesture of the ward's own Features, once it and the element are there, and again on another element.
 - **False on a server, each of them,** and its markup can read them (HF9).
 - **Throwaway where they sit:** six getters defined on each ward, one function apiece for every ward. A real one has them on the prototype every ward shares, beside `settled` and `tapped`, and a ward carries nothing.
-- **Not carried:** a `createPart(fn)`'s ward; `focusing()` on a `createReorder`'s row, which has no Features of its own to ask.
+- **A function part reads the ward it's handed,** the owner asking for it once told it couldn't (HD8, HF10). It's where a behaviour written once wants them most:
+
+  ```ts
+  const dims = createPart((ward) => ({ animate: () => ({ opacity: ward.hovering() ? 0.5 : 1 }) }))
+  ```
+
+  with no listener and no signal of the part's own.
+  - **Five of the six came with the getters alone.** A part's ward is made first and the finished ward drives its element for it, the two sharing one lifecycle, so the part's hears every event the finished one tells.
+  - **`focusing()` didn't,** read false whatever had the focus. What a driven ward isn't told is the element: its driver hands it values and recognizers, and `focusing()` is the one read that watches the element itself. The hooks now say which ward a part's is part of (`drivenBy`), and the read looks its element up as its effect runs, since a part may take a read off its ward before the finished one exists.
+- **Not carried:** `focusing()` on a `createReorder`'s row, which has no Features of its own to ask.
+- **`animating()` trips Solid's own diagnostic when its ward is retargeted many times a second:** `WASTED_RECOMPUTE` on the lifecycle's memo of its landings, 28 runs in a second in the test that found it, all giving the same value. It's `isPending(() => ward.settled())` underneath, and so is today's. The test was at fault, a pointer sent on and off the element with no wait between; a real one would say `animating` from the lifecycle's own count of starts and landings, which changes only when the answer does.
 - **In two examples:** `product-grid`'s card says `card.hovering()` where it made `createHover(card)`, and `stock`'s meter `fill.animating` where it wrote `isPending(() => fill.settled())`. On the build beside the published shop: the card's photo at 1.05 under the pointer and the card 4 px up on both, the next card's still; the meter's label "filling…" for 600 ms and the same 36 frames of the bar's travel on both, after "When" changes.
 - **Checked.** Seven tests in a real browser with a real mouse (HD1 to HD7), one on a server (HF9), its types (T7: `inView` and `focused` are errors). The whole Solid 2 browser project, 767; the hydration project, 54; the server's, 171; a Stage's, 13. The smoke, 93 of 95, the two that fail on `main`, the machine at 24%. No stray attribute on any of 46 routes.
+  - **With a part's reads:** an eighth in the browser (HD8, its focus seen to fail before the part's ward was told its element) and a second on a server (HF10). The whole Solid 2 browser project, 768; the hydration project, 54; the server's, 172; a Stage's, 13. The smoke, 92 of 95: the two that fail on `main` and `wishlist`, with the machine at 19 to 36%; `wishlist` on the same build, by a real drag and the keys, reorders as it did and logs nothing.
+  - **The tests' own retries were wrong at first,** and passed: a move sent again at each poll with none waited for, so the pointer was in two places at once. Each is waited for now (`again`), and the eight pass three runs in three.
 
 ### Another Environment: the hooks over a Stage
 
