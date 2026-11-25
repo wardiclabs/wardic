@@ -409,6 +409,29 @@ What the hooks showed:
 - **`line(...parts)` takes more parts,** so one line of the banner adds a hover and a press to what the hook gives it. It's the one place a converted example joins parts.
 - **The smoke test reads the same** after the move: 81 of 83, the two scenes.
 
+### What a hook is given is a memo, where it's worked out
+
+From the owner on 2026-11-24, who asked for the proposal's `createShop(() => props.products.filter(…))` to be a `createMemo` and for the examples to follow Solid 2's conventions. The rule the examples now keep: a hook takes an accessor, and one that's worked out from other state is a memo, never a function written in the hook's call.
+
+Two reasons, both Solid's:
+
+- **A list written as a function is a new list each read.** `createWards` reads its `each` wherever it needs it; a memo works the list out once a change and hands every reader the same one.
+- **A memo compares, a function doesn't.** A row's `() => open() === order.id` re-runs every row's readers whenever `open` changes. As a memo, a row is told when its own answer flips, which is Solid 2's own example for a memo (`createMemo(() => status() === "active")`).
+
+Where it changed, five places in all:
+
+| Where | Was | Is |
+| --- | --- | --- |
+| The proposal's example | `createShop(() => props.products.filter(…))` | `const shown = createMemo(…)`, `createShop(shown)` |
+| `cart-drawer` | `suggestions`, a function over the lines, given to `createWards` | A memo |
+| `delivery-faq` | `createFaqItem(() => isOpen(index()))` | `const opened = createMemo(…)`, read by the hook and by `aria-expanded` |
+| `order-history` | `createOrderRow(() => open() === order.id)` | The same |
+| `stock` | `createMeter(() => props.left() / SHELF)` | `const share = createMemo(…)` |
+
+What stays a function: an accessor that only reads (`each: () => options.lines`, `root: () => panel`), and a key of a config (`animate: () => ({ scale: … })`, `show: () => …`), which the ward reads in a computation of its own.
+
+The converted examples were also read against the rest of Solid 2's rules, by search: no props destructured, no one-function `createEffect`, no Solid 1 name, and no accessor passed as a prop but `stock`'s `left`, which is `main`'s.
+
 ### Gesture state goes through a sensor
 
 The rule for every converted example, from the owner on 2026-11-24: where an example needs a gesture as state, it reads a sensor given the ward (`createHover(card)`, `createPress(card)`, `createDrag(card)`), and never keeps a signal fed by a start and an end event. `when` stays for what needs the event itself: its point, its release, a tap to act on.

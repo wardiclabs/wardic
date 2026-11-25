@@ -80,10 +80,12 @@ export default function OrderHistory() {
         <ul class="orders" aria-busy={String(sorting()) as "true" | "false"}>
           <For each={sortedBy(history(), sort())}>
             {(order) => {
-              const motion = createOrderRow(() => open() === order.id)
+              // Whether this order is the open one: a memo, so a row hears its own turn, not every other row's.
+              const opened = createMemo(() => open() === order.id)
+              const motion = createOrderRow(opened)
               return (
               <li class="order" {...motion.row}>
-                <button class="order-summary" {...motion.summary} aria-expanded={String(open() === order.id) as "true" | "false"} onClick={() => toggle(order.id)}>
+                <button class="order-summary" {...motion.summary} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(order.id)}>
                   <span class="order-id">{order.id}</span>
                   <span class="order-day">{formatDay(order.placedOn)}</span>
                   <span class="status" data-status={order.status}>

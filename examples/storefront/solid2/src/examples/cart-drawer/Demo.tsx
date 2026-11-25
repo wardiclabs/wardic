@@ -110,7 +110,8 @@ export default function CartDrawer() {
   }
   const count = () => lines.reduce((sum, one) => sum + one.quantity, 0)
   const subtotal = () => lines.reduce((sum, one) => sum + one.quantity * priceOf(one.productId), 0)
-  const suggestions = () => SUGGESTED.filter((id) => !lines.some((one) => one.productId === id))
+  // What's suggested: a memo, since a list's wards are made from it, and they should be handed the same list until it changes.
+  const suggestions = createMemo(() => SUGGESTED.filter((id) => !lines.some((one) => one.productId === id)))
 
   // What's on the page while the drawer is: made as it opens, so its lists start from what's there then.
   const Open = () => {

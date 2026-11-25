@@ -1,6 +1,6 @@
 import { createInstantTransition } from "@wardic/solid"
 import { createPresence, createWard } from "@wardic/solid/hooks"
-import { type Accessor, createSignal, For, Show } from "solid-js"
+import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
   {
@@ -89,10 +89,12 @@ export default function DeliveryFaq() {
       <ul class="faq">
         <For each={QUESTIONS}>
           {(item, index) => {
-            const faq = createFaqItem(() => isOpen(index()))
+            // Whether this one is open: a memo, so a question hears its own answer open and close, not every other's.
+            const opened = createMemo(() => isOpen(index()))
+            const faq = createFaqItem(opened)
             return (
               <li class="faq-item" {...faq.item}>
-                <button class="faq-question" {...faq.question} aria-expanded={String(isOpen(index())) as "true" | "false"} onClick={() => toggle(index())}>
+                <button class="faq-question" {...faq.question} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(index())}>
                   <span>{item.question}</span>
                   <span class="chevron" {...faq.chevron} aria-hidden="true">
                     ⌄

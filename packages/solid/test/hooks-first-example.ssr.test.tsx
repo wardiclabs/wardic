@@ -7,7 +7,7 @@
 // - EX2: a filter's products alone are rendered.
 import { createHover, createSpring, type Ward } from "@wardic/solid"
 import { type JSX, renderToString } from "@solidjs/web"
-import { type Accessor, createEffect, createSignal, For, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createPart, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
@@ -81,7 +81,9 @@ function createShop(products: Accessor<ReadonlyArray<Product>>) {
 // The component is markup.
 function Shop(props: { readonly products: ReadonlyArray<Product> }) {
   const [category, setCategory] = createSignal("All")
-  const shop = createShop(() => props.products.filter((product) => category() === "All" || product.category === category()))
+  // What the filter shows: a memo, so the list is worked out once a change, and whatever reads it gets the same one.
+  const shown = createMemo(() => props.products.filter((product) => category() === "All" || product.category === category()))
+  const shop = createShop(shown)
   return (
     <>
       <Filters value={category()} onChange={setCategory} />

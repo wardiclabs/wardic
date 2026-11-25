@@ -58,7 +58,8 @@ export default function Stock() {
 
 function StockRow(props: { readonly piece: Product; readonly left: () => number }) {
   // One meter a row: it fills to the piece's share of a shelf.
-  const meter = createMeter(() => props.left() / SHELF)
+  const share = createMemo(() => props.left() / SHELF)
+  const meter = createMeter(share)
   // "filling…" while it's on its way, then the count once it lands.
   const label = () => (meter.filling() ? "filling…" : `✓ ${props.left()} left`)
   return (
