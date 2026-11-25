@@ -24,6 +24,8 @@
 //   later is made at its own place, and doesn't fly in from where the other was.
 // - HP13: a row given its value as its Subject (`subject`) moves an element nothing spread it on: the
 //   one there at first has no entrance, and the next is at its Starting style the first time it's seen.
+// - HP14: the two APIs side by side: wards made by hooks, under a component presence. A page's root
+//   and a ward inside it both run their exits after the page's owner has ended, with nothing built for it.
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
@@ -566,6 +568,54 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     expect(firstSeen, "the new one at its Starting style the first time it's seen, with no spread to carry it").toBeLessThan(0.5)
     expect(together, "the two on the page at once").toBe(true)
     expect(popped, "the old one out of the flow, by its own element").toBe(true)
+    unmount()
+  })
+
+  it("HP14: hooks' wards under a component presence leave by their own exits, the root's and one inside it", async () => {
+    const [open, setOpen] = createSignal(true)
+    // A page as a router would make it: its own component, its wards its own, nothing handed to it.
+    const Page = (): JSX.Element => {
+      const page = createWard(fadeUp)
+      const inner = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0, transition: { type: "tween", duration: 0.3 } } })
+      return (
+        <article data-page {...page}>
+          <p data-inner {...inner}>
+            inside
+          </p>
+        </article>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <AnimatePresence>
+          <Show when={open()}>
+            <Page />
+          </Show>
+        </AnimatePresence>
+      </section>
+    ))
+    const page = host.querySelector<HTMLElement>("[data-page]")!
+    const inner = host.querySelector<HTMLElement>("[data-inner]")!
+    await until(() => opacityOf(page) >= 0.99 && opacityOf(inner) >= 0.99, 3000, "the page and what's inside it in")
+    // The page's owner ends here, as at a navigation: its wards are gone, and its elements kept.
+    setOpen(false)
+    flush()
+    expect(page.isConnected, "kept on the page as it leaves").toBe(true)
+    let pageFaded = false
+    let innerFaded = false
+    await until(
+      () => {
+        if (page.isConnected) {
+          if (opacityOf(page) > 0.05 && opacityOf(page) < 0.95) pageFaded = true
+          if (opacityOf(inner) > 0.05 && opacityOf(inner) < 0.95) innerFaded = true
+        }
+        return !page.isConnected
+      },
+      5000,
+      "the page gone",
+    )
+    expect(pageFaded, "the page's root ran its exit").toBe(true)
+    expect(innerFaded, "and the ward inside it ran its own, its owner already ended").toBe(true)
     unmount()
   })
 

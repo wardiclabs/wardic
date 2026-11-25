@@ -291,6 +291,15 @@ The element round each page, taken out the same day. The owner asked what the ro
 - **What it leaves open.** A page has one root, or it can't be a Subject. The layout's wards pin and fade an element of the page's own, so a `style` the page gives its root and the ward's meet on one element. And every page under a layout moves as the layout says: a page can't say how it comes and goes itself. A row's part can choose by the row, so the layout can tell its routes apart; what a page says of itself would have to reach the layout through the tree, the first of the two ways.
 - **Checked.** A test in a real browser, fourteen in all: rows given elements made elsewhere move them, the first with no entrance, the next at its Starting style when first seen, both on the page at once and the old one out of the flow by its own element (HP13). On the build, both examples as before: two pages for 27 or 28 frames, the photo on the card's box then the hero's, the hero and its own card together on the way back.
 
+#### Hooks' wards under a component presence
+
+Asked what a page can't do for itself (nothing inside it can run an exit of its own: a navigation ends its wards), the owner drew the line on 2026-11-24: "the component and context architecture is what allows the whole component system to work", and "we could have both apis next to each other".
+
+- **They already work together, with nothing built for it** (HP14). A page made as a router makes one, its own component, with its root's ward and a ward inside it both `createWard`'s, under an `<AnimatePresence>`. Its owner ended, the page stayed on the page, and both ran their exits before it went. `createWard` is the binding's ward underneath, and that registers with the presence above it as any ward does.
+- **What carries the component system is two things, neither of them a component:** context, by which a child finds what's above it and didn't make it; and a presence's engine, which moves an element whose ward has gone. The hooks needed neither wherever the code that makes a ward also says whether it stays: 23 of the 36 examples.
+- **So the line between the two is ownership.** Its author owns both sides: said outright, with a ward passed (`follow`, `createPresence(ward, value)`). Its author doesn't, a router's page, children handed in, another library's component: through the tree, at a boundary. Solid's own split is the same: its values are `create*` hooks and its boundaries are components (`<Show>`, `<Loading>`, `<Errored>`).
+- **Not tried:** `popLayout` and a shared `layoutId` this way, which is `catalogue` with its pages' wards made by hooks.
+
 ### Another Environment: the hooks over a Stage
 
 The owner's question, 2026-11-24: the hooks imported by name have nowhere to say another Environment, so what of one that isn't the DOM, OpenTUI on Solid for one?
