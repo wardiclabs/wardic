@@ -455,6 +455,16 @@ export class Lifecycle implements Spine.AnimationHooks {
     this.tell(Bool.match(edge.active, { onTrue: (): WardEvent => "viewportEnter", onFalse: () => "viewportLeave" }), constUndefined)
   }
 
+  /**
+   * An exit of the ward's own (probe: hooks-first): its start, or its end, told by the hook that shows
+   * the ward and takes it away. Heard by the `next`, `each` and `when` every ward has. The two names
+   * aren't among {@link WardEvents}: the hooks' own ward types them (`hooks/ward.ts`), so no other
+   * ward's type offers an event it never has.
+   */
+  exited(name: "exitStart" | "exitComplete"): void {
+    UndefinedOr.map(this.events, (events) => (events as unknown as Waiters<Record<string, undefined>>).tell(name, constUndefined))
+  }
+
   /** A drag's or a pan's sample past a pan's session's start: its start's or end's event (`named`), then `every` at its start and each move. */
   private moved(named: MovementEvent | undefined, every: "drag" | "pan", sample: Drag.Sample, element: WardElement): void {
     if (Predicate.isUndefined(this.events)) return

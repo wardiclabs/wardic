@@ -23,5 +23,5 @@ export {
 } from "./make-ward.ts"
 export { createPart, type Followers, type FunctionPart, type Part, type PartConfig, type PartVariant, type PartWard, type PopCorner } from "./part.ts"
 export type { PageOptions } from "./setup.ts"
-export type { HookWard, HookWardOf } from "./ward.ts"
+export type { ExitEvent, ExitEvents, HookWard, HookWardOf } from "./ward.ts"
 export type { HookPresenceOf, HookWardsOf, PresenceSource, Row, RowPart, RowWard, StagePresenceSource, WardsSource, WardsValue } from "./wards.ts"

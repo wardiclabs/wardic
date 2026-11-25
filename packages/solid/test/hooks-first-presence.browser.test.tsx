@@ -29,9 +29,9 @@
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createMemo, createSignal, flush, For, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPart, makeWard, type Part } from "../src/hooks/index.ts"
+import { createPart, type HookWard, makeWard, type Part, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -87,6 +87,41 @@ const mountTabs = (start: string | undefined, ...more: ReadonlyArray<Part>) => {
     flush()
   }
   return { set, node, shownTabs, unmount, hovered: () => hovered() }
+}
+
+/** {@link mountTabs}' tabs, with the ward handed out and its exits counted by effects made before its presence is. */
+const mountHeard = (start: string | undefined, ...parts: ReadonlyArray<Part>) => {
+  const [tab, setTab] = createSignal<string | undefined>(start)
+  const heard = { starts: 0, completes: 0 }
+  let panel!: HookWard
+  const Tabs = (): JSX.Element => {
+    panel = createWard(...parts)
+    createEffect(panel.when("exitStart"), () => {
+      heard.starts += 1
+    })
+    createEffect(panel.when("exitComplete"), () => {
+      heard.completes += 1
+    })
+    const shown = createPresence(panel, tab)
+    return (
+      <section>
+        <Show when={shown()} keyed>
+          {(name) => (
+            <p data-tab={name} {...panel}>
+              {name}
+            </p>
+          )}
+        </Show>
+      </section>
+    )
+  }
+  const { host, unmount } = mount(() => <Tabs />)
+  const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+  const set = (value: string | undefined): void => {
+    setTab(value)
+    flush()
+  }
+  return { set, node, unmount, heard, ward: () => panel }
 }
 
 describe("createPresence on one ward (probe: hooks-first)", () => {
@@ -616,6 +651,152 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     )
     expect(pageFaded, "the page's root ran its exit").toBe(true)
     expect(innerFaded, "and the ward inside it ran its own, its owner already ended").toBe(true)
+    unmount()
+  })
+
+  it("HP15: a ward a presence takes hears its own exit, leaving from its start and complete once it has gone", async () => {
+    const tabs = mountHeard("a", fadeUp)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const a = tabs.node("a")!
+    expect(tabs.ward().exiting(), "not leaving while it's shown").toBe(false)
+    const started = tabs.ward().next("exitStart")
+    const completed = tabs.ward().next("exitComplete")
+    let done = false
+    void completed.then(() => {
+      done = true
+    })
+    tabs.set(undefined)
+    await started
+    expect(a.isConnected, "on the page as its exit starts").toBe(true)
+    expect(tabs.ward().exiting(), "leaving").toBe(true)
+    expect(done, "not complete as it starts").toBe(false)
+    await completed
+    expect(opacityOf(a), "its exit landed first").toBeLessThan(0.05)
+    expect(tabs.ward().exiting(), "gone").toBe(false)
+    await until(() => !a.isConnected, 1000, "a off the page")
+    await until(() => tabs.heard.completes === 1, 1000, "an effect over its exits' ends ran")
+    expect(tabs.heard, "one of each, heard by listeners made before the presence was").toEqual({ starts: 1, completes: 1 })
+    tabs.unmount()
+  })
+
+  it("HP16: an exit the ward turned round from starts and doesn't complete, and the next one does", async () => {
+    const tabs = mountHeard("a", fadeUp)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const a = tabs.node("a")!
+    tabs.set(undefined)
+    await until(() => opacityOf(a) < 0.8, 2000, "a leaving")
+    expect(tabs.ward().exiting(), "leaving").toBe(true)
+    tabs.set("a")
+    expect(tabs.ward().exiting(), "shown again").toBe(false)
+    await until(() => a.isConnected && opacityOf(a) >= 0.99, 3000, "a back")
+    expect(tabs.heard, "its start, and no end").toEqual({ starts: 1, completes: 0 })
+    tabs.set(undefined)
+    await until(() => tabs.node("a") === null, 3000, "a gone")
+    await until(() => tabs.heard.completes === 1, 1000, "its end heard")
+    expect(tabs.heard, "a second start, and the one end").toEqual({ starts: 2, completes: 1 })
+    tabs.unmount()
+  })
+
+  it("HP17: one value after another, the first's exit completes as the next takes its place, whose entrance tells nothing", async () => {
+    allowFreshEntry()
+    const tabs = mountHeard("a", fadeUp)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const completed = tabs.ward().next("exitComplete")
+    tabs.set("b")
+    expect(tabs.ward().exiting(), "leaving, with b waiting").toBe(true)
+    await completed
+    expect(tabs.ward().exiting(), "b's turn").toBe(false)
+    await until(() => tabs.node("a") === null && tabs.node("b") !== null, 1000, "b in a's place")
+    await until(() => opacityOf(tabs.node("b")!) >= 0.99, 2000, "b landed")
+    expect(tabs.heard, "a's exit alone").toEqual({ starts: 1, completes: 1 })
+    tabs.unmount()
+  })
+
+  it("HP18: a ward with nowhere to leave to starts and completes its exit at once", async () => {
+    const tabs = mountHeard("a", { transition: { type: "tween", duration: 0.1 } })
+    await until(() => tabs.node("a") !== null, 2000, "a on the page")
+    const completed = tabs.ward().next("exitComplete")
+    tabs.set(undefined)
+    await completed
+    expect(tabs.ward().exiting(), "never leaving").toBe(false)
+    await until(() => tabs.node("a") === null, 1000, "a off the page")
+    await until(() => tabs.heard.starts === 1 && tabs.heard.completes === 1, 1000, "both heard")
+    tabs.unmount()
+  })
+
+  it("HP19: a show ward hears its own exit the same way", async () => {
+    const [open, setOpen] = createSignal(true)
+    const heard = { starts: 0, completes: 0 }
+    let card!: HookWard
+    const Card = (): JSX.Element => {
+      card = createWard({ show: open }, fadeUp)
+      createEffect(card.when("exitStart"), () => {
+        heard.starts += 1
+      })
+      createEffect(card.when("exitComplete"), () => {
+        heard.completes += 1
+      })
+      return (
+        <section>
+          <Show when={card.mounted()}>
+            <p data-card {...card}>
+              card
+            </p>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Card />)
+    const node = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-card]")
+    await until(() => node() !== null && opacityOf(node()!) >= 0.99, 2000, "the card landed")
+    const el = node()!
+    const completed = card.next("exitComplete")
+    setOpen(false)
+    flush()
+    expect(card.exiting(), "leaving").toBe(true)
+    expect(el.isConnected, "on the page as it leaves").toBe(true)
+    await completed
+    expect(card.exiting(), "gone").toBe(false)
+    await until(() => node() === null, 1000, "the card off the page")
+    await until(() => heard.completes === 1, 1000, "its end heard")
+    expect(heard, "one of each").toEqual({ starts: 1, completes: 1 })
+    unmount()
+  })
+
+  it("HP20: a list's row hears its own exit, its end told before the row's ward ends", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    let rowsNow!: Accessor<ReadonlyArray<RowWard<string>>>
+    const List = (): JSX.Element => {
+      const rows = createWards(list, fadeUp)
+      rowsNow = rows
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                {row.item}
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    await until(() => node("b") !== null && opacityOf(node("b")!) >= 0.99, 2000, "b landed")
+    const b = rowsNow().find((row) => row.item === "b")!
+    const el = node("b")!
+    const started = b.next("exitStart")
+    const completed = b.next("exitComplete")
+    setList(["a"])
+    flush()
+    await started
+    expect(b.exiting(), "leaving").toBe(true)
+    expect(el.isConnected, "on the page as it leaves").toBe(true)
+    await completed
+    expect(opacityOf(el), "its exit landed first").toBeLessThan(0.05)
+    await until(() => node("b") === null, 1000, "b off the page")
+    expect(node("a"), "the row that stayed").not.toBe(null)
     unmount()
   })
 

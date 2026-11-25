@@ -36,13 +36,50 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCl
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useWardicRuntime } from "../provider.tsx"
+import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
 
+/**
+ * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
+ * leave, and `exitComplete`, once it has gone. Both `undefined`.
+ */
+export type ExitEvents = PresenceEvents
+
+/** The names of a ward's exits. */
+export type ExitEvent = PresenceEvent
+
 /** A ward made of parts: a ward, with `mounted`. */
 export type HookWard = Ward & {
+  /**
+   * Whether it's leaving: true from the moment it starts to leave until it has gone, or is shown
+   * again. Always false for a ward no hook shows.
+   */
+  readonly exiting: Accessor<boolean>
+  /**
+   * Its own exits, beside a ward's other events, for a ward a hook shows (`show`, a list's row, a
+   * `createPresence`'s): the ward is made where its element's owner is, and outlives the element.
+   *
+   * - `"exitStart"`: it started to leave.
+   * - `"exitComplete"`: it has gone, its followers landed and the twins inside it flown home. An exit
+   *   it turned round from doesn't complete; one with nowhere to leave to starts and completes at once.
+   *
+   * ```tsx
+   * const frame = createWard({ initial: "closed", animate: "open" })
+   * const showing = createPresence(frame, open)
+   * createEffect(frame.when("exitComplete"), () => trigger.focus())
+   * ```
+   *
+   * A ward made inside what a presence component takes away never hears its own: it ends as its exit
+   * starts. Those are the boundary's to tell. Not told on a Stage in this probe.
+   */
+  next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
+  /** Every `name` of its exits from the call on, for a `for await`. */
+  each<E extends ExitEvent>(name: E): AsyncIterable<ExitEvents[E]>
+  /** Every `name` of its exits, as a memo for an effect. */
+  when<E extends ExitEvent>(name: E): Accessor<ExitEvents[E]>
   /**
    * Whether its element belongs on the page: true while it's shown, and until its exit has landed.
    * Always true for a ward with no `show`. For a `<Show when={card.mounted()}>` around its element.
@@ -68,9 +105,9 @@ const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** `ward` with `mounted` and `shown`: not enumerable, so a spread never sees them. */
+/** `ward` with `mounted`, `shown` and `exiting`: not enumerable, so a spread never sees them. */
 export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard =>
-  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown } }) as HookWard
+  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() } }) as HookWard
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 export interface ShowState {
@@ -103,10 +140,101 @@ export interface ShowState {
   committed: boolean
   /** Told once it's gone: its exit has landed and nothing holds it. A presence's cue for its next value. */
   gone: () => void
+  /**
+   * What's on the page, by identity: another once what was there has gone. Whether it's mounted, for a
+   * `show` ward; a presence's value, which one value takes over from another with nothing between.
+   * What its exits' ends are told by ({@link tellingExits}).
+   */
+  onPage: Accessor<unknown>
 }
 
 /** A ward's state before any `show` is wired: always shown, always there. */
-export const showState = (): ShowState => ({ shown: ALWAYS, mounted: ALWAYS, leaves: ALWAYS, followersLanded: ALWAYS, counted: AT_ONCE, landed: constVoid, holds: 0, released: constVoid, committed: false, gone: constVoid })
+export const showState = (): ShowState => {
+  const state: ShowState = {
+    shown: ALWAYS,
+    mounted: ALWAYS,
+    leaves: ALWAYS,
+    followersLanded: ALWAYS,
+    counted: AT_ONCE,
+    landed: constVoid,
+    holds: 0,
+    released: constVoid,
+    committed: false,
+    gone: constVoid,
+    // Read late: `show`'s wiring gives it its `mounted`.
+    onPage: () => state.mounted(),
+  }
+  return state
+}
+
+/** What a ward's exits are told by: whether it's shown, and what's on the page. */
+interface Seen {
+  readonly shown: boolean
+  readonly on: unknown
+}
+
+/** Whether `on` is something on the page: a presence's value, or a `show` ward that's mounted. */
+const isOn = (on: unknown): boolean => Predicate.isNotUndefined(on) && on !== false
+
+/** Where a ward a hook shows keeps what brings its exits up to date. */
+const EXITS = Symbol("wardic.hooks.exits")
+
+/**
+ * Tells `ward` of its own exits, as a hook shows it and takes it away: `exitStart` as it starts to
+ * leave, `exitComplete` once what was on the page has gone. They're told to the ward's lifecycle, so
+ * its own `next`, `each` and `when` hear them, a `createPart(fn)`'s ward among them, and they end as
+ * every other wait of the ward's does.
+ *
+ * - **It turned round:** shown again, with what was on the page still there. Nothing completes.
+ * - **Nowhere to leave to:** it's gone in the flush it left in, so its start and its end are told together.
+ * - **One value after another** (a presence): the first has gone as the next takes its place.
+ *
+ * One effect a ward, over `state` as it's read then: called once its `shown` and `onPage` are the ones
+ * it goes by, after a presence has given its own. Throwaway: a real one tells them from the leave it
+ * already tracks, with no effect of its own.
+ */
+export const tellingExits = (ward: Ward, state: ShowState): void => {
+  const sensed = sensedOf(ward)
+  let was: Seen | undefined
+  let leaving = false
+  const tell = (name: ExitEvent): void => {
+    // A server's ward has no lifecycle, and nothing leaves there.
+    if (Predicate.isUndefined(sensed)) return
+    sensed.lifecycle.exited(name)
+  }
+  const settle = (now: Seen): void => {
+    const before = was
+    was = now
+    const leavingNow = !now.shown && isOn(now.on)
+    // Its first run: where it starts from, with nothing to tell.
+    if (Predicate.isUndefined(before)) {
+      leaving = leavingNow
+      return
+    }
+    // What was on the page has gone: its exit is complete, begun just now if it had nowhere to leave to.
+    if (now.on !== before.on && isOn(before.on)) {
+      if (!leaving) tell("exitStart")
+      leaving = false
+      tell("exitComplete")
+    }
+    if (leavingNow && !leaving) tell("exitStart")
+    leaving = leavingNow
+  }
+  const seen = (): Seen => ({ shown: state.shown(), on: state.onPage() })
+  createEffect(seen, settle)
+  // Not enumerable, so a spread never sees it.
+  Object.defineProperty(ward, EXITS, { value: () => settle(untrack(seen)) })
+}
+
+/**
+ * Brings `ward`'s exits up to date now, where it's about to be ended: a list's row is disposed in the
+ * flush its exit lands in, and its end is told first. Nothing for a ward whose exits aren't told.
+ */
+export const exitsNow = (ward: object): void => {
+  const sync = (ward as { readonly [EXITS]?: () => void })[EXITS]
+  if (Predicate.isUndefined(sync)) return
+  sync()
+}
 
 /** The wiring of `show` over `parts`, and its state in `state`; none without a `show`. */
 export const showing =
@@ -717,6 +845,7 @@ const wardOf =
     }
     if (Predicate.isNotUndefined(made.show)) {
       wire(made)
+      tellingExits(ward, state)
       return withMounted(ward, mounted, shown)
     }
     if (!open) return withMounted(ward, mounted, shown)

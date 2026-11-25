@@ -48,7 +48,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
-import { type HookWard, type HookWardOf, popAnchorsFor, takenOf } from "./ward.ts"
+import { exitsNow, type HookWard, type HookWardOf, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -187,6 +187,8 @@ const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: 
             if (untrack(present).has(key)) return
             kept.delete(key)
             order = order.filter((other) => other !== entry)
+            // Its exit's end is told while it can still be heard: its ward ends with this root.
+            exitsNow(made)
             dispose()
             drop(1)
           },
@@ -380,6 +382,10 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   taken.drive(shown)
   state.shown = shown
   state.mounted = () => Predicate.isNotUndefined(on())
+  // What's on the page is the value itself: one that takes another's place leaves `mounted` as it was.
+  state.onPage = on
+  // Its exits, told by the presence's own word and value: after both are the state's.
+  tellingExits(given, state)
   return createMemo(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return undefined

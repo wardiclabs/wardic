@@ -301,7 +301,32 @@ Asked what a page can't do for itself (nothing inside it can run an exit of its 
 - **`catalogue` this way,** at the owner's "let's test this": its layout back on `<AnimatePresence mode="popLayout">` round the outlet, each page's root on a `createWard(fade)` of the page's own, the piece's content on its rows as before. On the build: two pages for 27 or 28 frames, the old one `absolute` and fading, the photo on the card's box then the hero's, the hero and its own card together on the way back, the other card still. And the first page fades in as the site opens again, its lowest opacity 0 where the `subject` rows read 1: its Starting style is in the server's markup, since the page spreads its own ward.
 - **A ward that comes and goes by a hook keeps its exit to itself.** The hero's ward is a row's, and it carried `exit` in its config: the presence above ran it as the page left, and the hero slid 32 px out while its page faded. `main`'s doesn't, its hero being a nested presence's child, which leaves with what's around it only when told to (`propagate`). `show`'s wiring now leaves no `exit` in the ward's own config: it's the hook's to run. A plain ward's `exit` is still the presence's above it (HP14), and a ward a `createPresence` takes gives it up as it's taken. What `propagate` would turn back on is this.
 - **`waiting` is left on the `subject` rows,** so the storefront has the two to compare: the page as the layout's Subject, and the page as its own ward under a boundary.
-- **To settle:** the boundary's own name and words. It's Motion's today, `<AnimatePresence mode="popLayout">`, and the hooks say `pop` and wait.
+- **The boundary's own name and words, agreed by the owner and not built yet:** `<Presence pop>` and `<Presence wait>`, the hooks' words, where it's Motion's today, `<AnimatePresence mode="popLayout">`. `enter={false}` for `initial={false}`, `pop={{ x: "right", y: "bottom" }}` for `anchorX` and `anchorY`; `custom`, `propagate`, `presenceAffectsLayout` and `ref` as they are.
+- **It isn't the router's alone.** It's for whatever its author doesn't take away themselves: a router's page, children handed to a component, another library's component. Everything else has a hook.
+
+#### A ward hears its own exit
+
+`@wardic/solid` has a `createPresence()` already, a handle that hears a presence component's exits (`exiting()`, `next("exitComplete")`), and the hooks' `createPresence(ward, value)` is another thing under the same name. Asked which to rename, the owner asked instead whether a ward could hear its exits itself.
+
+- **A ward a hook shows already outlives its element,** which is what a component's ward can't do ("it's disposed the moment its exit starts", `presence-handle.ts`). Checked before anything was built: on `createPresence(panel, tab)`, `await panel.next("settled")` after the value went resolved as the exit landed, with `{"opacity":0,"y":-8}`, the element still on the page; the next value's entrance resolved it again with `{"opacity":1,"y":0}`. What it lacked was names: nothing said that landing was the exit, that an exit had started, or that the element had gone.
+- **So the handle's words are the ward's:** `ward.exiting()`, and `"exitStart"` and `"exitComplete"` through the `next`, `each` and `when` every ward has. On a `show` ward, a list's row and a `createPresence`'s ward alike, since each is a ward.
+
+  ```ts
+  const frame = createWard({ initial: "closed", animate: "open" })
+  const showing = createPresence(frame, open)
+
+  frame.exiting()
+  await frame.next("exitComplete")
+  createEffect(frame.when("exitComplete"), () => trigger.focus())
+  ```
+
+- **`exitComplete` is gone, not landed:** its own exit landed, its followers', and the twins inside it flown home. An exit it turned round from starts and doesn't complete (HP16). One value after another: the first's completes as the next takes its place, and the entrance tells nothing (HP17). A ward with nowhere to leave to starts and completes at once (HP18), so an `await` after `setOpen(false)` never hangs on a ward with no exit.
+- **Told to the ward's own lifecycle,** by one method added to it (`exited(name)`), so nothing wraps a ward's `next`: a listener made before the presence is hears it (the tests make theirs first), a `createPart(fn)`'s ward hears it, and a wait ends with the ward as any other does. The two names stay out of `WardEvents`: the hooks' ward types them, so a component's ward isn't offered an event it never has.
+- **`exiting()` is derived,** not shown and still mounted, from what the ward had. The events come from one effect a ward that a hook shows, over whether it's shown and what's on the page: a presence's value by identity, since one value takes another's place with `mounted` true throughout. Throwaway: a real one tells them from the leave it already tracks, with no effect of its own.
+- **A row's end is told before its ward ends.** A row is disposed in the flush its exit lands in, so the list brings its exits up to date first (HP20). What listens has to outlive what leaves, as ever: a `next` awaited anywhere does, an effect made inside the row's own `<For>` callback doesn't.
+- **Where a ward still can't hear it:** made inside what a boundary takes away, a router page's `createWard(fade)`. Its owner ends as the page leaves. Those exits are the boundary's to tell, through its `ref`, and with the ward hearing its own the hooks' `createPresence` keeps its name: the one left to rename is the handle's maker, `createPresenceRef()` proposed, the owner's to change.
+- **Not on a Stage** in this probe: its wards have `exiting()`, and no events.
+- **Checked.** Six tests in a real browser, twenty-one in the file, under Solid's diagnostics with nothing allowed for them: a presence's ward (HP15), one it turned round (HP16), one value after another (HP17), nowhere to leave to (HP18), a `show` ward (HP19) and a row (HP20). The effects over `when` are made before the presence is, and hear it. The whole Solid 2 browser project, 741; the server's, 169; a Stage's, 13. The storefront's smoke, 81 of 83, the two that fail on `main`: `kintsugi`, which failed three runs of the last build with the machine busy, passed.
 
 ### Another Environment: the hooks over a Stage
 
