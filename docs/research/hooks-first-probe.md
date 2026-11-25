@@ -35,6 +35,7 @@ What the leaving wave has added so far:
 - **Hooks and one boundary, side by side,** the owner's direction from 2026-11-24: `<Presence pop>` for what its author doesn't take away themselves, with `catalogue` on it and `waiting` kept on its rows: *Hooks' wards under a component presence* and *`<Presence>`, the one boundary*.
 - **A ward a hook shows hears its own exit,** `exiting()` and `exitStart` and `exitComplete`: *A ward hears its own exit*.
 - **The presence's `custom` and `propagate` need no presence,** so `gallery` and `quick-view` are converted, 25 of the 36, and the leaving wave is done: *`custom` and `propagate`, with no presence*.
+- **`subject` has three examples of its own,** new to the storefront and not conversions, none of them a router's: *`subject`, in three examples of its own*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and nothing in dom or core.
 
 ## The API as prototyped
@@ -364,7 +365,23 @@ The last two of the leaving wave, `gallery` and `quick-view`, were kept on compo
 - **On the build, the gallery:** no entrance as the page opens (lowest opacity 1 in 161 frames); next, the old photo out to -320 and the new one in from 320; previous, the other way; next then back at 120 ms, the first photo turned round at -214 and came home; three photos at once for next and next; a swipe thrown left steps on.
 - **On the build, the quick view:** closed from rest, its list under half 115 ms after the close, its panel at 313, the view gone at 524; closed 150 ms after it opened, the same order and no rise in the panel's opacity after the close; a suggestion dismissed leaves two and the view; closed and opened again 120 ms on, back whole with its three; closed and another piece opened, that piece's view and never two.
 - **Checked.** Two more tests in a real browser, twenty-six in the file (HP24, HP25), each seen to fail with its fix out. The whole Solid 2 browser project, 746; the server's, 169; a Stage's, 13. The storefront's smoke, 79 of 83 with the machine busy: `gallery`, `quick-view` and `catalogue` passed, and the four that failed are the two that fail on `main`, `kintsugi` and `wishlist`.
-- **What it leaves:** `examples/storefront/shared` still describes both by the component's props, which this branch doesn't edit. `~/lib/wardic-drag.ts` has no importer left, and is still there: the owner's to remove.
+- **What it leaves:** `examples/storefront/shared` still describes both by the component's props: this branch edits no entry that was there. `~/lib/wardic-drag.ts` has no importer left, and is still there: the owner's to remove.
+
+#### `subject`, in three examples of its own
+
+Asked for `subject` outside a router's transition, the owner had three written into the storefront (2026-11-25). They're new, not conversions, so the count of those stays 25 of 36. Each is a small component that takes one child and moves it, with a `createX` hook under it.
+
+| Example | The hook | What it shows |
+| --- | --- | --- |
+| `/gestures/lifted-tiles` | `createLift(subject)`: `createWard({ subject }, lift)` | A link, a button and a figure, each lifted under the pointer and pressed, with no wrapper: the grid's children are `A`, `BUTTON`, `FIGURE`. |
+| `/presence/gift-note` | `createFold(subject, open)`: `createWard({ subject, show: open }, fold)` | An element the page wrote, shown and hidden by the component it's handed to: it leaves the way it came, then `display: none`. |
+| `/presence/delivery-estimate` | `createSwap(current)`: `createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), turn, { pop: true })` | A slot whose one element someone else swaps: `waiting`'s layout with no router in it. |
+
+- **A single ward given its `subject` had no test on the page,** only a row's (HP13) and a Stage's. Run before the examples were written, in a real browser: a child handed in was at opacity 0 and 8 px down on its first frame and landed; with `show`, it faded, was hidden by `display: none`, and came back.
+- **None has an entrance as the page opens,** which is the rule for a `subject` on a server's page and why none of the three is an entrance: the tiles have gestures alone, the note is `enter: false`, the estimate's rows `initial: false`. On the build each reads opacity 1 and no move in every frame from before its script.
+- **On the build, the rest:** each tile at -4 px under the pointer, 0.97 as it's pressed, back at rest after; the note out by -6 px to nothing and hidden, back the same way, and turned round when shown again 80 ms on; two estimates at once as the method changes, the old one `absolute`, three when two changes come 80 ms apart, the right one left each time; nothing logged.
+- **They're in the shared registry,** `apps: ["solid2"]` as twelve others are, their styles in the shared stylesheet: the owner's choice when asked, over a registry of the Solid 2 app's own. The first edits this branch makes under `examples/storefront/shared`, and additions only.
+- **Checked.** The storefront's smoke opens each of the three, by its route and from the gallery's link, 89 routes now: 86 passed, the three that didn't being the two that fail on `main` and `kintsugi`, with the machine busy. The docs site's check of the registry's links passes (SF1, SF2).
 
 ### Another Environment: the hooks over a Stage
 
@@ -565,6 +582,9 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createGallery(pieces)` | `gallery` | `photos()`, `piece()`, `at()`, `go(to)` | Once |
 | `createQuickView()` | `quick-view` | `showing()`, `open(piece)`, `close()`, `view`, `backdrop`, `panel`, `pairings(piece)` | Once |
 | `createPairings(piece, view)` | `quick-view` | `rows()`, `dismiss(other)` | Once a view, through `pairings(piece)` |
+| `createLift(subject)` | `lifted-tiles` | Nothing to spread: its ward is on the element it's given | Once a tile, in `Lift` |
+| `createFold(subject, open)` | `gift-note` | Nothing to spread | Once, in `Fold` |
+| `createSwap(current)` | `delivery-estimate` | A ward for each element in the slot | Once, in `Swap` |
 
 What the hooks showed:
 

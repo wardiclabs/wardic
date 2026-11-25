@@ -59,6 +59,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/gestures/lifted-tiles";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/lifted-tiles")>;
+      $$route?: undefined;
+    },
+    {
       path: "/gestures/notifications";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/gestures/notifications")>;
@@ -203,9 +209,21 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/presence/delivery-estimate";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/presence/delivery-estimate")>;
+      $$route?: undefined;
+    },
+    {
       path: "/presence/gallery";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/presence/gallery")>;
+      $$route?: undefined;
+    },
+    {
+      path: "/presence/gift-note";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/presence/gift-note")>;
       $$route?: undefined;
     },
     {
@@ -508,6 +526,14 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/presence/gift-note";
+      id: "/presence/gift-note";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/presence/gift-note")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/sequences/checkout";
       id: "/sequences/checkout";
       page: true;
@@ -621,6 +647,14 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/gestures/lifted-tiles";
+      id: "/gestures/lifted-tiles";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/lifted-tiles")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/layout/product-detail";
       id: "/layout/product-detail";
       page: true;
@@ -682,6 +716,14 @@ declare module "virtual:file-routes" {
       id: "/server/before-hydration";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/server/before-hydration")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/presence/delivery-estimate";
+      id: "/presence/delivery-estimate";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/presence/delivery-estimate")>;
       $$route?: undefined;
       children?: undefined;
     }

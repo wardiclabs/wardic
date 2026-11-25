@@ -3502,3 +3502,97 @@ button.product-card:hover .photo {
 .display-detail .price {
   font-weight: 600;
 }
+
+/* Lifted tiles (probe: hooks-first): three tiles, each a different element, with no wrapper on any. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+figure.tile {
+  cursor: default;
+}
+.tile img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}
+.tile figcaption {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+@media (max-width: 640px) {
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A gift note that folds away (probe: hooks-first): an order's lines, and the note under them. */
+.order-card {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 420px;
+  margin: 0 auto;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.order-card .button {
+  justify-self: start;
+}
+.order-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.order-line .name {
+  font-weight: 600;
+}
+.order-line .price {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gift-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: var(--tile);
+  font-style: italic;
+}
+
+/* A delivery estimate (probe: hooks-first): the slot is where a leaving estimate is pinned. */
+.delivery {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.estimate-slot {
+  position: relative;
+  width: 100%;
+  min-height: 1.6em;
+}
+.estimate {
+  margin: 0;
+}
