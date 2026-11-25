@@ -32,7 +32,7 @@ export default function ShelfGrid() {
           const photo = createMemo(() => photoOf(row.item.id))
           return (
             <li class="shelf-tile" data-id={row.item.id} {...row}>
-              <img src={photo().small} srcset={srcsetOf(photo())} sizes="160px" width={photo().width} height={photo().height} alt="" draggable={false} />
+              <img src={photo().small} srcset={srcsetOf(photo())} sizes="160px" width={photo().width} height={photo().height} alt="" draggable="false" />
               <span class="name">{row.item.name}</span>
             </li>
           )

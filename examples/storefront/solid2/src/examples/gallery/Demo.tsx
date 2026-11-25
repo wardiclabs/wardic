@@ -5,18 +5,28 @@ import { createPart, createWards, type Row } from "@wardic/solid/hooks"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
-// The photo coming in arrives from the side you're heading to, and the one leaving goes out the
-// other side. Both read which way you went from the one `custom`, each as it moves: a photo's ward
-// is the hook's, not the photo's, so it's still there to read the way while its photo leaves.
-const slide = createPart({
+// A photo's motion, in parts that each do one thing. The first names what a photo is as it comes,
+// shows and goes; the next two each say something of those names, and join by them.
+
+// What a photo is called: "enter" as it comes, "center" while it shows, "exit" as it goes.
+const stages = createPart({ initial: "enter", animate: "center", exit: "exit" })
+
+// Where each name puts it: in from the side you're heading to, and out by the other. Both photos read
+// which way you went from the one `custom`, each as it moves: a photo's ward is the hook's, not the
+// photo's, so it's still there to read the way while its photo leaves.
+const travels = createPart({
   variants: {
-    enter: (direction: number) => ({ x: direction * 320, opacity: 0 }),
-    center: { x: 0, opacity: 1 },
-    exit: (direction: number) => ({ x: direction * -320, opacity: 0 }),
+    enter: (way: number) => ({ x: way * 320 }),
+    center: { x: 0 },
+    exit: (way: number) => ({ x: way * -320 }),
   },
-  initial: "enter",
-  animate: "center",
-  exit: "exit",
+})
+
+// How each name shows it: faded out at either side.
+const fades = createPart({ variants: { enter: { opacity: 0 }, center: { opacity: 1 }, exit: { opacity: 0 } } })
+
+// It travels on a spring, and fades on a short tween.
+const glides = createPart({
   transition: {
     x: { type: "spring", stiffness: 300, damping: 32 },
     opacity: { type: "tween", duration: 0.2 },
@@ -25,6 +35,9 @@ const slide = createPart({
 
 // A photo drags across, held at the centre and followed all the way: let go, it springs back.
 const held = createPart({ drag: "x", dragConstraints: { left: 0, right: 0 }, dragElastic: 1 })
+
+// In the hand, it gives a little.
+const grabbed = createPart({ whileDrag: { scale: 0.97 } })
 
 // A swipe, as Motion's slideshow judges one: the release's distance times its speed, across. A
 // throw to the left goes forward, to the right back; anything softer springs back to the centre.
@@ -67,18 +80,19 @@ export function createGallery(pieces: ReadonlyArray<Product>) {
     setDirection(Math.sign(to - at()))
     setAt((to + pieces.length) % pieces.length)
   }
-  // Each photo's release, heard on its own ward: a swipe steps. Only the photo showing counts: one
-  // already on its way out has been swiped.
-  const swipe = (photo: Row<Product>) =>
+  // Each photo's release, heard on its own ward: a swipe steps. A part that only listens: it adds
+  // nothing to the photo's config. Only the photo showing counts: one already on its way out has
+  // been swiped.
+  const swipes = (photo: Row<Product>) =>
     createPart((ward) => {
       createEffect(ward.when("dragEnd"), ({ offset, velocity }) => {
         if (photo.item !== piece()) return
         const step = stepOf(offset.x, velocity.x)
         if (step !== 0) go(at() + step)
       })
-      return held
+      return {}
     })
-  const photos = createWards({ value: piece, key: (shown) => shown.id, initial: false }, slide, { custom: way }, swipe)
+  const photos = createWards({ value: piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, { custom: way }, held, grabbed, swipes)
   return { photos, piece, at, go }
 }
 
@@ -103,6 +117,9 @@ export default function Gallery() {
             // A row's item follows its key: read where it's followed.
             const photo = createMemo(() => photoOf(slide.item.id))
             return (
+              // No `draggable` here: a ward that drags sets `draggable="false"` itself, so the browser
+              // doesn't start a drag of the image and cancel the ward's. `draggable={false}` written
+              // after the spread takes that off again: Solid drops an attribute that's `false`.
               <img
                 class="gallery-photo"
                 {...slide}
@@ -112,7 +129,6 @@ export default function Gallery() {
                 width={photo().width}
                 height={photo().height}
                 alt={slide.item.name}
-                draggable={false}
               />
             )
           }}

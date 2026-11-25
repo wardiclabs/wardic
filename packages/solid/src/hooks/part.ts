@@ -159,11 +159,30 @@ const mergeObjects = (earlier: unknown, later: unknown): unknown => {
   return later
 }
 
+/** A variant as its target: a function of `custom` called with it. */
+const variantWith = (variant: unknown, custom: unknown): unknown => {
+  if (Predicate.isFunction(variant)) return (variant as (custom: unknown) => unknown)(custom)
+  return variant
+}
+
+/**
+ * One part's variant over another's, under one name. Two targets merge their keys. With a function of
+ * `custom` among them the two still join, as a function of it: each is resolved with the `custom` it's
+ * called with, and their targets merge. So a part that says where a name puts a ward by its `custom`
+ * and a part that says how the name fades it are one variant, where the later one replaced the other.
+ */
+const mergeVariant = (earlier: unknown, later: unknown): unknown => {
+  if (Predicate.isUndefined(later)) return earlier
+  if (Predicate.isUndefined(earlier)) return later
+  if (!Predicate.isFunction(earlier) && !Predicate.isFunction(later)) return mergeObjects(earlier, later)
+  return (custom: unknown): unknown => mergeObjects(variantWith(earlier, custom), variantWith(later, custom))
+}
+
 const mergeVariants = (earlier: unknown, later: unknown): unknown => {
   if (Predicate.isUndefined(later)) return earlier
   if (!isPlain(earlier) || !isPlain(later)) return later
   const merged: Record<string, unknown> = { ...earlier }
-  for (const name of Object.keys(later)) merged[name] = mergeObjects(earlier[name], later[name])
+  for (const name of Object.keys(later)) merged[name] = mergeVariant(earlier[name], later[name])
   return merged
 }
 

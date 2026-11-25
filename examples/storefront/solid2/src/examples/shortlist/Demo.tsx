@@ -33,7 +33,7 @@ export default function Shortlist() {
           <li class="shortlist-row" data-id={row.item.id} {...row}>
             {/* A row's place among the rows, as it is now. */}
             <span class="rank">{row.index() + 1}</span>
-            <img src={photoOf(row.item.id).thumb} width="44" height="44" alt="" draggable={false} />
+            <img src={photoOf(row.item.id).thumb} width="44" height="44" alt="" draggable="false" />
             <span class="name">{row.item.name}</span>
             <span class="price">{formatPrice(row.item.price)}</span>
           </li>

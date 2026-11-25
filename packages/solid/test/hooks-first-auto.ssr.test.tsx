@@ -133,4 +133,28 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(first?.style.transform, "joined with the function part's").toBe("translateY(12px)")
     expect(tag(html, "second")?.style.transform, "and the second ward has its own").toBe("translateY(12px)")
   })
+
+  it("HF8: parts that each add to one variant join by its name, a function of custom among them", () => {
+    // Where a name puts it, by its custom; how the name fades it; and what it's called as it starts.
+    const travels = createPart({ variants: { enter: (way: number) => ({ x: way * 30 }), center: { x: 0 } } })
+    const fades = createPart({ variants: { enter: { opacity: 0 }, center: { opacity: 1 } } })
+    const stages = createPart({ initial: "enter", animate: "center" })
+    const Slide = () => {
+      const forward = createWard(travels, fades, stages, { custom: 1 })
+      const back = createWard(fades, travels, stages, { custom: -1 })
+      return (
+        <>
+          <b data-k="forward" {...forward} />
+          <b data-k="back" {...back} />
+        </>
+      )
+    }
+    const html = page(() => <Slide />)
+    const forward = tag(html, "forward")
+    expect(forward?.style.transform, "the function's target, by its custom").toBe("translateX(30px)")
+    expect(forward?.style.opacity, "and the plain target under the same name").toBe("0")
+    const back = tag(html, "back")
+    expect(back?.style.transform, "whichever part comes first").toBe("translateX(-30px)")
+    expect(back?.style.opacity).toBe("0")
+  })
 })

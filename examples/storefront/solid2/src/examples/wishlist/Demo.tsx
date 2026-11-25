@@ -154,7 +154,7 @@ export default function SharedWishlist() {
             const grip = rows.grip(row)
             return (
               <li class="wish" data-id={row.item} {...row}>
-                <img src={photoOf(row.item).thumb} width="56" height="56" alt="" draggable={false} />
+                <img src={photoOf(row.item).thumb} width="56" height="56" alt="" draggable="false" />
                 <Show when={productOf(row.item)}>
                   {(product) => (
                     <span class="wish-text">

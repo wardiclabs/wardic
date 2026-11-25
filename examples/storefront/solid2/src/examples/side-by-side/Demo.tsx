@@ -33,7 +33,7 @@ export default function SideBySide() {
           const photo = createMemo(() => photoOf(row.item.id))
           return (
             <li class="side-card" data-id={row.item.id} {...row}>
-              <img src={photo().small} srcset={srcsetOf(photo())} sizes="200px" width={photo().width} height={photo().height} alt="" draggable={false} />
+              <img src={photo().small} srcset={srcsetOf(photo())} sizes="200px" width={photo().width} height={photo().height} alt="" draggable="false" />
               <span class="name">{row.item.name}</span>
               <span class="price">{formatPrice(row.item.price)}</span>
               <span class="muted">{row.item.details[0]}</span>
