@@ -29,15 +29,16 @@
  */
 import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
-import { constVoid, identity } from "effect/Function"
+import { constVoid } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
-import { useBuiltProjection, useWardicRuntime } from "../provider.tsx"
+import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
-import { onSettledClientOnly } from "../solid-reactivity.ts"
+import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type Shown } from "./part.ts"
@@ -80,6 +81,25 @@ export type HookWard = Ward & {
   each<E extends ExitEvent>(name: E): AsyncIterable<ExitEvents[E]>
   /** Every `name` of its exits, as a memo for an effect. */
   when<E extends ExitEvent>(name: E): Accessor<ExitEvents[E]>
+  /**
+   * `"ready"`: every Feature its own config uses is on the page, so its gestures, its drag and its
+   * layout work from here on. Each Feature is loaded the first time a ward asks for it, and a ward
+   * made before one has arrived does nothing of that Feature's until it has.
+   *
+   * ```tsx
+   * const piece = createWard({ drag: true })
+   * createEffect(piece.when("ready"), () => setHint("Drag a piece to move it."))
+   * ```
+   *
+   * It happens once, so it's kept, where a ward's other events are heard from the call on: asked for
+   * after it, `next("ready")` is resolved already, and an effect over `when("ready")` runs at once. A
+   * ward that asks for no Feature is ready as it's made. A load that fails is reported, and counts.
+   *
+   * Nothing is told on a server. Not told for a `createReorder`'s rows or on a Stage in this probe.
+   */
+  next(name: "ready"): Promise<undefined>
+  /** `"ready"`, as a memo for an effect: pending until it is, so the effect runs then and never before. */
+  when(name: "ready"): Accessor<undefined>
   /**
    * Whether its element belongs on the page: true while it's shown, and until its exit has landed.
    * Always true for a ward with no `show`. For a `<Show when={card.mounted()}>` around its element.
@@ -694,25 +714,107 @@ const bindingWardOf = (begun: Begun, config: WardConfig, internal: WardInternals
   return make(config, internal)
 }
 
-/** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
-export const fixed = (kind: WardInternals): (() => Begun) => {
-  const begun: Begun = { kind, config: constVoid, made: identity }
-  return () => begun
+/** A ward's readiness, as its `next` and its `when` give it. */
+interface Ready {
+  readonly next: () => Promise<undefined>
+  readonly when: () => Accessor<undefined>
 }
 
-/** A ward that asks for a gesture's Feature as one of its events is first listened to. */
-const askingOnListen = (ward: Ward, ask: (name: AutoFeature) => void): Ward => {
+/**
+ * `"ready"` for a ward whose Features are `instance`'s (probe: hooks-first): one promise, made the
+ * first time it's asked for and kept, resolved once none of them is still on its way. So it can't be
+ * missed: asked for after the last has arrived, it's resolved already.
+ *
+ * Nothing is made for a ward nobody asks: what follows its Features is one effect, under the owner the
+ * ward was made under, started at the first ask.
+ */
+const readyOf = (instance: Feature.InstanceFeatures, owner: Owner | null): Ready => {
+  let arrived: Promise<undefined> | undefined
+  const next = (): Promise<undefined> => {
+    if (Predicate.isNotUndefined(arrived)) return arrived
+    const landing = new Promise<undefined>((resolve) => {
+      runWithOwner(owner, () => {
+        // The ward's own Features on this page: the loads its elements started, or start now.
+        const own = useInstanceFeatures(instance)
+        createEffect(
+          () => own.pending(),
+          (pending) => {
+            if (!pending) resolve(undefined)
+          },
+          CLIENT_ONLY,
+        )
+      })
+    })
+    arrived = landing
+    return landing
+  }
+  return {
+    next,
+    // Its promise is made here, where it's asked for, and only read in the memo: a promise made
+    // inside a computation while the page hydrates is one that never settles.
+    when: () => {
+      const landing = next()
+      return createMemo<undefined>(() => landing, { equals: false })
+    },
+  }
+}
+
+const READY = "ready"
+
+/**
+ * A ward's own `when`, `next` and `each`, over the ones every ward shares. A gesture's event asks for
+ * its Feature as it's first listened to (`ask`), and `"ready"` is the hooks' to tell ({@link readyOf}),
+ * of the Features `instance` brings.
+ */
+const withOwnEvents = (ward: Ward, ask: (name: AutoFeature) => void, instance: Feature.InstanceFeatures): Ward => {
   // The members every ward shares (#525), read at each call: a ward that never listens makes none of them.
   const shared = Object.getPrototypeOf(ward) as object
-  const listening = (member: "when" | "next" | "each") => ({
-    value: (event: string): unknown => {
+  const owner = getOwner()
+  let ready: Ready | undefined
+  const readiness = (): Ready => {
+    if (Predicate.isNotUndefined(ready)) return ready
+    const made = readyOf(instance, owner)
+    ready = made
+    return made
+  }
+  const through =
+    (member: "when" | "next" | "each") =>
+    (event: string): unknown => {
       const feature = featureOfEvent(event)
       if (Predicate.isNotUndefined(feature)) ask(feature)
       return (Reflect.get(shared, member, ward) as (event: string) => unknown)(event)
-    },
-  })
+    }
+  const when = through("when")
+  const next = through("next")
   // Its own, over the shared ones: not enumerable, so a spread never sees them.
-  return Object.defineProperties(ward, { when: listening("when"), next: listening("next"), each: listening("each") })
+  return Object.defineProperties(ward, {
+    when: {
+      value: (event: string): unknown => {
+        if (event === READY) return readiness().when()
+        return when(event)
+      },
+    },
+    next: {
+      value: (event: string): unknown => {
+        if (event === READY) return readiness().next()
+        return next(event)
+      },
+    },
+    each: { value: through("each") },
+  })
+}
+
+/** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
+export const fixed = (kind: WardInternals): (() => Begun) => {
+  const instance = kind.instance
+  // A server's ward hears nothing, and one with no Features of its own (a Reorder's row) is left as it is.
+  const made = (ward: Ward): Ward => {
+    if (isServer) return ward
+    if (Predicate.isUndefined(instance)) return ward
+    return withOwnEvents(ward, constVoid, instance)
+  }
+  const begun: Begun = { kind, config: constVoid, made }
+  return () => begun
 }
 
 /** A ward's Features read from its own config (`auto.ts`): each loaded the first time one is asked for. */
@@ -724,7 +826,7 @@ export const auto = (): Begun => {
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
       if (isServer) return ward
-      return askingOnListen(ward, features.ask)
+      return withOwnEvents(ward, features.ask, features.instance)
     },
   }
 }

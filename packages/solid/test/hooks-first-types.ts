@@ -137,3 +137,12 @@ export const dropped = reordered.next("reorderEnd")
 export const untold = createReorder({ each: pieces })
 // @ts-expect-error "reorderEnded" is no event of a Reorder group's.
 export const misspeltReorder = reordered.next("reorderEnded")
+
+// T6: a hook ward's `ready`, beside its exits and a ward's own events: awaited, or a memo for an effect.
+export const arrived: Promise<undefined> = shown.next("ready")
+export const whenArrived: Accessor<undefined> = shown.when("ready")
+// It happens once, so there's nothing to loop over: `each` isn't offered it.
+// @ts-expect-error "ready" is `next`'s and `when`'s.
+export const eachArrival = shown.each("ready")
+// @ts-expect-error "redy" is no event of a ward's.
+export const misspeltReady = shown.when("redy")
