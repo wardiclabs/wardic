@@ -9,8 +9,8 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import type { JSX } from "@solidjs/web"
-import { AnimatePresence, arc } from "@wardic/solid"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { arc } from "@wardic/solid"
+import { createPart, createWard, createWards, Presence } from "@wardic/solid/hooks"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -48,19 +48,19 @@ export function createPieceTurn(piece: Accessor<Product | undefined>) {
 }
 
 /**
- * The layout: a presence around the router's outlet, the one boundary here that's a component. A
+ * The layout: a `<Presence>` around the router's outlet, the one boundary here that's a component. A
  * navigation hands the outlet the next page and ends everything the leaving page made, so what keeps
- * that page on the page while it leaves has to be above it, and not of its making. `popLayout` takes
- * it out of the flow where it was, so the next one is in place at once and a shared `layoutId` flies
- * between them.
+ * that page on the page while it leaves has to be above it, and not of its making. `pop` takes it out
+ * of the flow where it was, so the next one is in place at once and a shared `layoutId` flies between
+ * them.
  *
  * Each page's motion is the page's own, made by a hook on its own root (`createWard(fade)`, below): a
- * ward made under a presence leaves by it, whoever made the ward.
+ * ward made under a `<Presence>` leaves by it, whoever made the ward.
  */
 export default function Catalogue(props: { readonly children?: JSX.Element }) {
   return (
     <div class="catalogue">
-      <AnimatePresence mode="popLayout">{props.children}</AnimatePresence>
+      <Presence pop>{props.children}</Presence>
     </div>
   )
 }

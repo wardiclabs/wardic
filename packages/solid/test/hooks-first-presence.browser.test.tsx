@@ -31,7 +31,7 @@ import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvi
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPart, type HookWard, makeWard, type Part, type RowWard } from "../src/hooks/index.ts"
+import { createPart, createPresenceRef, type HookWard, makeWard, type Part, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -87,6 +87,16 @@ const mountTabs = (start: string | undefined, ...more: ReadonlyArray<Part>) => {
     flush()
   }
   return { set, node, shownTabs, unmount, hovered: () => hovered() }
+}
+
+/** A page as a router makes one: its own component, its root on a ward of its own making, ended as another takes its place. */
+const BoundaryPage = (props: { readonly name: string }): JSX.Element => {
+  const page = createWard(fadeUp)
+  return (
+    <p data-page={props.name} {...page}>
+      {props.name}
+    </p>
+  )
 }
 
 /** {@link mountTabs}' tabs, with the ward handed out and its exits counted by effects made before its presence is. */
@@ -797,6 +807,111 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     expect(opacityOf(el), "its exit landed first").toBeLessThan(0.05)
     await until(() => node("b") === null, 1000, "b off the page")
     expect(node("a"), "the row that stayed").not.toBe(null)
+    unmount()
+  })
+
+  it("HP21: <Presence pop> has the next page in at once, the leaving one out of the flow by the corner it names", async () => {
+    const [tab, setTab] = createSignal("a")
+    const { host, unmount } = mount(() => (
+      <section style={{ position: "relative" }}>
+        <Presence pop="bottom-right">
+          <Show when={tab()} keyed>
+            {(name) => <BoundaryPage name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    // The page's owner ends here, as at a navigation, and the boundary keeps its element.
+    setTab("b")
+    flush()
+    let together = false
+    let popped = false
+    let faded = false
+    await until(
+      () => {
+        if (a.isConnected && node("b") !== null) {
+          together = true
+          if (getComputedStyle(a).position === "absolute" && a.style.right !== "" && a.style.bottom !== "" && a.style.left === "" && a.style.top === "") popped = true
+          if (opacityOf(a) > 0.05 && opacityOf(a) < 0.95) faded = true
+        }
+        return !a.isConnected && node("b") !== null && opacityOf(node("b")!) >= 0.99
+      },
+      4000,
+      "b alone, landed",
+    )
+    expect(together, "the two on the page at once").toBe(true)
+    expect(popped, "the leaving one pinned by its bottom right").toBe(true)
+    expect(faded, "and running its own ward's exit, its owner ended").toBe(true)
+    unmount()
+  })
+
+  it("HP22: <Presence wait> keeps the next page off until the leaving one has gone", async () => {
+    const [tab, setTab] = createSignal("a")
+    const { host, unmount } = mount(() => (
+      <section>
+        <Presence wait>
+          <Show when={tab()} keyed>
+            {(name) => <BoundaryPage name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    setTab("b")
+    flush()
+    let together = false
+    let faded = false
+    await until(
+      () => {
+        if (a.isConnected && node("b") !== null) together = true
+        if (a.isConnected && opacityOf(a) > 0.05 && opacityOf(a) < 0.95) faded = true
+        return !a.isConnected && node("b") !== null && opacityOf(node("b")!) >= 0.99
+      },
+      4000,
+      "b alone, landed",
+    )
+    expect(faded, "a ran its exit").toBe(true)
+    expect(together, "b never on the page beside a").toBe(false)
+    unmount()
+  })
+
+  it("HP23: <Presence enter={false}> gives what's there at first no entrance, and its ref hears its exits", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    let pages!: PresenceRef
+    const Layout = (): JSX.Element => {
+      pages = createPresenceRef()
+      return (
+        <section>
+          <Presence ref={pages} enter={false}>
+            <Show when={tab()} keyed>
+              {(name) => <BoundaryPage name={name} />}
+            </Show>
+          </Presence>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Layout />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    const a = node("a")!
+    expect(opacityOf(a), "at its animate from the first, with no entrance").toBeGreaterThanOrEqual(0.99)
+    expect(pages.exiting(), "nothing leaving").toBe(false)
+    const completed = pages.next("exitComplete")
+    setTab(undefined)
+    flush()
+    await until(() => pages.exiting(), 1000, "the boundary says a page is leaving")
+    expect(a.isConnected, "on the page as it leaves").toBe(true)
+    await completed
+    expect(a.isConnected, "gone as its exits complete").toBe(false)
+    // A page that comes later enters, whatever `enter` said of the first.
+    setTab("b")
+    flush()
+    await until(() => node("b") !== null, 1000, "b on the page")
+    expect(opacityOf(node("b")!), "from its initial").toBeLessThan(0.5)
     unmount()
   })
 

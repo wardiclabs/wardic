@@ -301,8 +301,29 @@ Asked what a page can't do for itself (nothing inside it can run an exit of its 
 - **`catalogue` this way,** at the owner's "let's test this": its layout back on `<AnimatePresence mode="popLayout">` round the outlet, each page's root on a `createWard(fade)` of the page's own, the piece's content on its rows as before. On the build: two pages for 27 or 28 frames, the old one `absolute` and fading, the photo on the card's box then the hero's, the hero and its own card together on the way back, the other card still. And the first page fades in as the site opens again, its lowest opacity 0 where the `subject` rows read 1: its Starting style is in the server's markup, since the page spreads its own ward.
 - **A ward that comes and goes by a hook keeps its exit to itself.** The hero's ward is a row's, and it carried `exit` in its config: the presence above ran it as the page left, and the hero slid 32 px out while its page faded. `main`'s doesn't, its hero being a nested presence's child, which leaves with what's around it only when told to (`propagate`). `show`'s wiring now leaves no `exit` in the ward's own config: it's the hook's to run. A plain ward's `exit` is still the presence's above it (HP14), and a ward a `createPresence` takes gives it up as it's taken. What `propagate` would turn back on is this.
 - **`waiting` is left on the `subject` rows,** so the storefront has the two to compare: the page as the layout's Subject, and the page as its own ward under a boundary.
-- **The boundary's own name and words, agreed by the owner and not built yet:** `<Presence pop>` and `<Presence wait>`, the hooks' words, where it's Motion's today, `<AnimatePresence mode="popLayout">`. `enter={false}` for `initial={false}`, `pop={{ x: "right", y: "bottom" }}` for `anchorX` and `anchorY`; `custom`, `propagate`, `presenceAffectsLayout` and `ref` as they are.
 - **It isn't the router's alone.** It's for whatever its author doesn't take away themselves: a router's page, children handed to a component, another library's component. Everything else has a hook.
+
+#### `<Presence>`, the one boundary
+
+The shape the owner agreed to, built: the boundary in the hooks' words, in the hooks' entry.
+
+```tsx
+// The layout
+<Presence pop>{props.children}</Presence>
+
+// A page
+const page = createWard(fade)
+return <ul class="catalogue-list" {...page}>…</ul>
+```
+
+- **`pop` and `wait`,** where `<AnimatePresence>` has `mode="popLayout"` and `mode="wait"`; neither, and a child enters beside the one leaving. One or the other: both is a type error.
+- **`pop` takes the corner a ward's `pop` does,** `pop="bottom-right"`, where `<AnimatePresence>` has `anchorX` and `anchorY`. The sketch the owner agreed to had `pop={{ x: "right", y: "bottom" }}`; a ward's `pop` already named corners, and one word with two sets of values would be the worse of the two. The owner's to turn back.
+- **`enter={false}`,** a ward's own word, where it has `initial={false}`. `custom`, `propagate`, `presenceAffectsLayout` and `ref` as they are.
+- **It's `<AnimatePresence>` underneath, and nothing else:** a component of some twenty lines that turns its props into that one's. Nothing in the main entry changed.
+- **`createPresenceRef()`** is the handle for its `ref`, in the hooks' entry: the main entry's `createPresence()` under the name that leaves `createPresence(ward, value)` its own. The main entry keeps its name while the hooks are an entry of their own; the rename is real the day they share one.
+- **`catalogue` is on it,** and reads as it did on `<AnimatePresence mode="popLayout">`: on the build, two pages for 28 frames each way, the old one `absolute` and fading; two heroes for 19 as the piece turns; the hero still on the way back; the first page fading in as the site opens, its lowest opacity 0; nothing logged.
+- **`waiting` is still on the `subject` rows.** Asked whether it should move, the owner hasn't said.
+- **Checked.** Three more tests in a real browser, twenty-four in the file, each with a page made as a router makes one, its ward its own and its owner ended as another takes its place: popped by the corner named, both on the page at once (HP21); the next kept off until the last has gone (HP22); no entrance for what's there at first, an entrance for what comes later, and a `createPresenceRef()` that hears `exiting()` and `exitComplete` (HP23). The props' types, in `hooks-first-types.ts` (T4). The server's suite, 169, and a Stage's, 13. The storefront's smoke, 79 of 83 with the machine at 35 to 37% (a game and an audio workstation running): `catalogue` passed both ways in, and the four that failed are the two that fail on `main`, `kintsugi` and `wishlist`, the two that come and go with the machine's load and that nothing here reaches.
 
 #### A ward hears its own exit
 

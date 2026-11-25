@@ -325,8 +325,8 @@ const unpin = (el: HTMLElement): void => {
   for (const property of PINNED) el.style.removeProperty(property)
 }
 
-/** The edges a ward's `pop` pins it by: its top left for `true`, the corner it names, and none without one. */
-const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
+/** The edges a `pop` pins by, a ward's or a `<Presence>`'s: its top left for `true`, the corner it names, and none without one. */
+export const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
   if (pop === true || pop === "top-left") return { x: "left", y: "top" }
   if (pop === "top-right") return { x: "right", y: "top" }
   if (pop === "bottom-left") return { x: "left", y: "bottom" }

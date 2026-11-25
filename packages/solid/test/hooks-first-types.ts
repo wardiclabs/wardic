@@ -10,6 +10,7 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
+import type { HookWard, PresenceProps } from "../src/hooks/index.ts"
 import { createPart, type Followers } from "../src/hooks/part.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
@@ -112,3 +113,17 @@ export const misspeltType = createPart({ transition: { type: "sprong", stiffness
 // A function part's config is checked the same way.
 // @ts-expect-error `animte` again, in what a function part returns.
 export const misspeltReturn = createPart(() => ({ animte: { opacity: 1 } }))
+
+// T4: the built `<Presence>`'s props, and a hook ward's exits. As T3, the hooks' own types.
+export const pops: PresenceProps = { pop: "bottom-right", enter: false }
+export const waits: PresenceProps = { wait: true }
+// @ts-expect-error a boundary pops or waits, not both.
+export const both: PresenceProps = { pop: true, wait: true }
+// @ts-expect-error `enter` only says there's no entrance: with one, leave it out.
+export const enters: PresenceProps = { enter: true }
+declare const shown: HookWard
+export const gone: Promise<undefined> = shown.next("exitComplete")
+// A ward's other events are still its own.
+export const landed = shown.next("settled")
+// @ts-expect-error "exitComplet" is neither an exit's name nor a ward's event.
+export const misspeltExit = shown.next("exitComplet")
