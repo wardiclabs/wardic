@@ -3547,17 +3547,25 @@ figure.tile {
 
 /* A gift note that folds away (probe: hooks-first): an order's lines, and the note under them. */
 .order-card {
+  /* Positioned, so the note popped out of the flow as it leaves is placed against its card, and
+     clipped, so it fades inside the card while the card closes up. */
+  position: relative;
   display: grid;
   gap: var(--space-3);
   max-width: 420px;
   margin: 0 auto;
   padding: var(--space-5);
-  border: 1px solid var(--line);
   border-radius: var(--radius-l);
-  background: var(--surface);
+  background: var(--paper);
+  box-shadow: var(--shadow-s);
+  overflow: hidden;
 }
 .order-card .button {
   justify-self: start;
+}
+.order-lines {
+  display: grid;
+  gap: var(--space-3);
 }
 .order-line {
   display: flex;
@@ -3595,4 +3603,20 @@ figure.tile {
 }
 .estimate {
   margin: 0;
+}
+/* The chosen method's mark is an element of its own here, so it can glide from one to the next. */
+.delivery .segmented button {
+  position: relative;
+}
+.delivery .segmented button[aria-pressed="true"] {
+  background: none;
+}
+.segmented-mark {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--tile);
+}
+.segmented-label {
+  position: relative;
 }

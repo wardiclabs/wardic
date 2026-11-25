@@ -373,13 +373,18 @@ Asked for `subject` outside a router's transition, the owner had three written i
 
 | Example | The hook | What it shows |
 | --- | --- | --- |
-| `/gestures/lifted-tiles` | `createLift(subject)`: `createWard({ subject }, lift)` | A link, a button and a figure, each lifted under the pointer and pressed, with no wrapper: the grid's children are `A`, `BUTTON`, `FIGURE`. |
-| `/presence/gift-note` | `createFold(subject, open)`: `createWard({ subject, show: open }, fold)` | An element the page wrote, shown and hidden by the component it's handed to: it leaves the way it came, then `display: none`. |
-| `/presence/delivery-estimate` | `createSwap(current)`: `createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), turn, { pop: true })` | A slot whose one element someone else swaps: `waiting`'s layout with no router in it. |
+| `/gestures/lifted-tiles` | `createLift(subject, ...more)`: `createWard({ subject }, lift, shadow, springy, ...more)` | A link, a button and a figure, each lifted under the pointer or a keyboard's focus, with no wrapper: the grid's children are `A`, `BUTTON`, `FIGURE`. |
+| `/presence/gift-note` | `createFold(subject, open)`: `createWard({ subject, show: open }, fade, folds)` | An element the page wrote, shown and hidden by the component it's handed to, in a card that resizes around it. |
+| `/presence/delivery-estimate` | `createSwap(current, way)`: `createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), slide, soft, { custom: way, pop: true })` | A slot whose one element someone else swaps: `waiting`'s layout with no router in it. |
 
 - **A single ward given its `subject` had no test on the page,** only a row's (HP13) and a Stage's. Run before the examples were written, in a real browser: a child handed in was at opacity 0 and 8 px down on its first frame and landed; with `show`, it faded, was hidden by `display: none`, and came back.
 - **None has an entrance as the page opens,** which is the rule for a `subject` on a server's page and why none of the three is an entrance: the tiles have gestures alone, the note is `enter: false`, the estimate's rows `initial: false`. On the build each reads opacity 1 and no move in every frame from before its script.
-- **On the build, the rest:** each tile at -4 px under the pointer, 0.97 as it's pressed, back at rest after; the note out by -6 px to nothing and hidden, back the same way, and turned round when shown again 80 ms on; two estimates at once as the method changes, the old one `absolute`, three when two changes come 80 ms apart, the right one left each time; nothing logged.
+- **Refined the same day,** the owner asking for smoother motion and more of the composition shown. Each now reads as parts, one job apiece:
+  - **The tiles' motion is five parts.** `lift` rises, `shadow` casts one, `give` yields to a press, `lean` tips a photo, `springy` is their spring. Three name `whileHover`, and the join merges them key by key, so a tile under the pointer does all three. Every tile takes the first three and adds its own: `<Lift parts={[give, lean]}>`. A keyboard's focus lifts one as the pointer does (`whileFocus`).
+  - **The note's card resizes around it,** `delivery-faq`'s way: the note's ward is `fade` and `folds` (`pop`, `layout: "position"`, `enter: false`), the card a layout element, its lines and button moved with it. A ward on an element handed in and wards spread on the page's own, with nothing said between them. The first version faded the note and then the button jumped.
+  - **The estimate slides the way the choice moved,** `gallery`'s `custom` on rows with a `subject`, and the mark behind the method is one `layoutId` that glides across.
+- **A target's shadow is `"box-shadow"` to the types,** the DOM's keys being CSS's own hyphenated names; `boxShadow` runs and doesn't typecheck.
+- **On the build, the rest:** each tile at rest with no shadow, 6 px up with one under the pointer and under a Tab's focus, 0.97 as it's pressed, the figure turned -1.5°, and back at rest after. The card from 259.8 px to 174.2 in 27 different heights, no step over 10.4 px, its button with it, the note `absolute` meanwhile and then hidden; back the same way; hidden and shown again 90 ms on, the card back at 259.8 with no step over 3.1. On to Express, the old estimate out to -28 and the new in from 28, the mark across in 23 places; back, the other way; three estimates when two changes come 90 ms apart, one mark, the right one left; nothing logged.
 - **They're in the shared registry,** `apps: ["solid2"]` as twelve others are, their styles in the shared stylesheet: the owner's choice when asked, over a registry of the Solid 2 app's own. The first edits this branch makes under `examples/storefront/shared`, and additions only.
 - **Checked.** The storefront's smoke opens each of the three, by its route and from the gallery's link, 89 routes now: 86 passed, the three that didn't being the two that fail on `main` and `kintsugi`, with the machine busy. The docs site's check of the registry's links passes (SF1, SF2).
 
@@ -582,9 +587,11 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createGallery(pieces)` | `gallery` | `photos()`, `piece()`, `at()`, `go(to)` | Once |
 | `createQuickView()` | `quick-view` | `showing()`, `open(piece)`, `close()`, `view`, `backdrop`, `panel`, `pairings(piece)` | Once |
 | `createPairings(piece, view)` | `quick-view` | `rows()`, `dismiss(other)` | Once a view, through `pairings(piece)` |
-| `createLift(subject)` | `lifted-tiles` | Nothing to spread: its ward is on the element it's given | Once a tile, in `Lift` |
+| `createLift(subject, ...more)` | `lifted-tiles` | Nothing to spread: its ward is on the element it's given | Once a tile, in `Lift` |
 | `createFold(subject, open)` | `gift-note` | Nothing to spread | Once, in `Fold` |
-| `createSwap(current)` | `delivery-estimate` | A ward for each element in the slot | Once, in `Swap` |
+| `createOrderCard()` | `gift-note` | `open()`, `toggle()`, `card`, `lines`, `button` | Once |
+| `createSwap(current, way)` | `delivery-estimate` | A ward for each element in the slot | Once, in `Swap` |
+| `createDelivery()` | `delivery-estimate` | `chosen()`, `choose(method)`, `way()`, `mark()` | Once; `mark()` once a method |
 
 What the hooks showed:
 
