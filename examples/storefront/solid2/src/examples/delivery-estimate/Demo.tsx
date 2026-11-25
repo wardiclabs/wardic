@@ -75,7 +75,10 @@ export function createDelivery() {
     setDirection(Math.sign(METHODS.indexOf(method) - METHODS.indexOf(chosen())))
     setChosen(method)
   }
-  const mark = () => createWard({ layoutId: "delivery-method", transition: GLIDE })
+  // `layoutCrossfade: false`: the mark keeps its own opacity as it takes over. Left to crossfade, it
+  // faded in from nothing while it travelled, the last one being off the page already, and the
+  // methods flashed bare between two choices.
+  const mark = () => createWard({ layoutId: "delivery-method", layoutCrossfade: false, transition: GLIDE })
   return { chosen, choose, way, mark }
 }
 

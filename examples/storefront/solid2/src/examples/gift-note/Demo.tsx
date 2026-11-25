@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web"
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
-import { createPart, createWard } from "@wardic/solid/hooks"
-import { type Accessor, children, createMemo, createSignal, Show } from "solid-js"
+import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { type Accessor, children, createMemo, createSignal, For, Show } from "solid-js"
 
 const pieceOf = (id: string) => {
   const piece = PRODUCTS.find((product) => product.id === id)
@@ -24,16 +24,20 @@ const fade = createPart({
 
 // How it sits in a card that resizes around it. Out of the flow as it starts to leave, so the card
 // shrinks while it fades (`pop`). Moved with the card, never stretched by it (`layout: "position"`).
-// And there as the page opens, so with no entrance then (`enter: false`).
-const folds = createPart({ pop: true, layout: "position", enter: false })
+const folds = createPart({ pop: true, layout: "position" })
 
 /**
  * Whether one element is on the page, as motion with no markup. `subject` is an element someone else
- * rendered, and `open` says whether it shows: closed, it fades where it was while what's around it
- * closes up, then is hidden.
+ * rendered, and `open` says whether it's there: this gives a ward for it while it is, and until it has
+ * faded once it isn't. Closed, it's taken off the page, not hidden on it, so each opening is a new
+ * ward on it with no place it was before: a layout element kept hidden on the page is measured as an
+ * empty box at the page's corner, and travels in from there when it's shown. The one there as the page
+ * opens has no entrance.
  */
 export function createFold(subject: Accessor<JSX.Element>, open: Accessor<boolean>) {
-  return createWard({ subject, show: open }, fade, folds)
+  // What's on the page: the element while it's open, and nothing once it's closed.
+  const there = createMemo(() => open() && subject())
+  return createWards({ value: there, initial: false }, (row) => ({ subject: row.item }), fade, folds)
 }
 
 /** Folds away the one element it's handed, and brings it back. It renders that element, and none of its own. */
@@ -41,8 +45,9 @@ function Fold(props: { readonly open: boolean; readonly children?: JSX.Element }
   // Resolved once: reading it is what makes the element.
   const child = children(() => props.children)
   const open = createMemo(() => props.open)
-  createFold(child, open)
-  return <>{child()}</>
+  const rows = createFold(child, open)
+  // The element as it is, with nothing around it. In a fragment, so its item is read where it's followed.
+  return <For each={rows()}>{(row) => <>{row.item}</>}</For>
 }
 
 /**
