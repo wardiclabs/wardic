@@ -36,6 +36,7 @@ What the leaving wave has added so far:
 - **A ward a hook shows hears its own exit,** `exiting()` and `exitStart` and `exitComplete`: *A ward hears its own exit*.
 - **The presence's `custom` and `propagate` need no presence,** so `gallery` and `quick-view` are converted, 25 of the 36, and the leaving wave is done: *`custom` and `propagate`, with no presence*.
 - **`subject` has three examples of its own,** new to the storefront and not conversions, none of them a router's: *`subject`, in three examples of its own*.
+- **A ward spreads on a component library's part as on an element,** so the three Kobalte examples are converted with no `w.create`, 28 of the 36: *Wave 3: a component library's parts*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and nothing in dom or core.
 
 ## The API as prototyped
@@ -392,6 +393,23 @@ Asked for `subject` outside a router's transition, the owner had three written i
 - **They're in the shared registry,** `apps: ["solid2"]` as twelve others are, their styles in the shared stylesheet: the owner's choice when asked, over a registry of the Solid 2 app's own. The first edits this branch makes under `examples/storefront/shared`, and additions only.
 - **Checked.** The storefront's smoke opens each of the three, by its route and from the gallery's link, 89 routes now: 86 passed, the three that didn't being the two that fail on `main` and `kintsugi`, with the machine busy. The docs site's check of the registry's links passes (SF1, SF2).
 
+### Wave 3: a component library's parts
+
+The three examples kept on components for `w.create(Component)`, Kobalte's dialog, select and tabs, at the owner's "let's go with updating Kobalte" (2026-11-25). The cheapest thing was tried first, and it was all they needed: none uses `subject`, and none uses `<Presence>`.
+
+- **A ward is spread on a library's part as on an element.** `<Dialog.Content class="size-guide" {...guide}>`. A ward is a `ref` and a `style`, a library's part hands both on to the element it renders, and that's the whole of what `w.create(Dialog.Content)` relied on. So there's no wrapper to make: `const Shade = w.create(Dialog.Overlay)` and `const Guide = w.create(Dialog.Content)` are gone, and the parts in the markup are Kobalte's own by name. It typechecks as written.
+- **Its author still owns both sides,** which is why no boundary is needed: the page writes the part in its own markup and says when it's there. What a boundary is for is a part the page never writes.
+- **`forceMount` and `createPresence`,** where it was `forceMount` and `<AnimatePresence>`: the library keeps its parts mounted, and `<Show when={showing()}>` decides when they go.
+- **The dialog's shade follows its guide** (`follow`), the guide's ward the presence's, with the names "open" and "closed" between them: `quick-view`'s shape. The guide stays until the shade has gone.
+- **A part's own style is the part's** (`style` in `grow`): the select's list grows from the edge Kobalte opens it at, which Kobalte writes into a variable. It was a `style` prop beside the motion props; a spread ward's `style` would have replaced it.
+- **A panel Kobalte renders only while its tab is chosen enters afresh each time,** from its ward's `initial`, the ward made once for each panel and kept: what the wrapped component did.
+- **On the build, the dialog:** in from 24 px down and 0.98, its shade with it, the focus inside it and its role `dialog`. Closed by Escape, by its ✕ and by a click outside: gone in 198 to 217 ms, its shade at 0 to 0.01 in its last frame, the focus back on its button each time. Closed 120 ms after it opened: gone, never past 0.74. Closed and its button activated again 100 ms on, with no pointer, since the leaving shade covers it: turned round at 0.05 on the one element, open again with the focus inside, and closed once more leaves nothing.
+- **On the build, the select:** its list from 0.94, its origin `104px 0px`, the focus on an item; an order picked by the arrow key and Enter, the list gone in 150 ms, the focus back on its trigger, the shop re-sorted and each card drawn at 26 to 28 places on its way; closed by Escape the same.
+- **On the build, the tabs:** each panel in from 5 px down as its tab is chosen, by a click and by the arrow key, the underline across in 27 places, one underline. Two panels are on the page for one frame at each change: Kobalte's own swap, not looked at on `main`.
+- **What it leaves:** the three entries in `examples/storefront/shared` still say `w.create` and `<AnimatePresence>`; this branch edits no entry that was there. Nothing in the Solid 2 storefront calls `w.create` now. `~/lib/wardic-layout.ts` has one importer left, `saved`.
+- **Checked.** The storefront's smoke, 87 of 89, the two that fail on `main`: the three by their routes and from the gallery's link, `gift-note` by the button it now watches, and `kintsugi` passing.
+- **28 of the 36 are converted.** Left: `wishlist` (`Reorder`), `saved`, `checkout`, `rearrange`, and the four that are a Batch's (`glaze-library`, `archive-search`, `studio-year`, `wall`).
+
 ### Another Environment: the hooks over a Stage
 
 The owner's question, 2026-11-24: the hooks imported by name have nowhere to say another Environment, so what of one that isn't the DOM, OpenTUI on Solid for one?
@@ -591,6 +609,9 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createGallery(pieces)` | `gallery` | `photos()`, `piece()`, `at()`, `go(to)` | Once |
 | `createQuickView()` | `quick-view` | `showing()`, `open(piece)`, `close()`, `view`, `backdrop`, `panel`, `pairings(piece)` | Once |
 | `createPairings(piece, view)` | `quick-view` | `rows()`, `dismiss(other)` | Once a view, through `pairings(piece)` |
+| `createSizeGuide()` | `size-guide` | `open()`, `setOpen`, `showing()`, `guide`, `shade` | Once |
+| `createSort()` | `sort-by` | `order()`, `sortBy(next)`, `open()`, `setOpen`, `showing()`, `list`, `card()` | Once; `card()` once a card |
+| `createDetailsTabs()` | `details-tabs` | `tab()`, `setTab`, `panel()`, `underline()` | Once; `panel()` and `underline()` once a tab |
 | `createLift(subject, ...more)` | `lifted-tiles` | Nothing to spread: its ward is on the element it's given | Once a tile, in `Lift` |
 | `createFold(subject, open)` | `gift-note` | Nothing to spread | Once, in `Fold` |
 | `createOrderCard()` | `gift-note` | `open()`, `toggle()`, `card`, `lines`, `button` | Once |
@@ -730,6 +751,6 @@ To see an example before and after side by side, serve `main` from a second work
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
-2. **Components an app doesn't own, and `Reorder`:** the three Kobalte examples, a hook form of `Reorder`, a presence over Batch members.
+2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part. Left: a hook form of `Reorder` (`wishlist`), a presence over Batch members, and `saved`, `checkout` and `rearrange`, which nothing here has looked at yet.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
