@@ -27,7 +27,7 @@
  *
  * @module
  */
-import { isServer } from "@solidjs/web"
+import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
 import * as Option from "effect/Option"
@@ -252,6 +252,34 @@ const twinOf = (make: () => Ward): Ward => {
   if (!isServer) TWINS.add(twin)
   onCleanup(twin.end)
   return ward
+}
+
+const NOT_ONE_ELEMENT = "createWard(...parts): its `subject` on the page is one element, or what resolves to one. Give it an element of its own, or spread the ward on one."
+
+/** The one element `subject` is: itself, an accessor's, or the only one among a resolved child's nodes. */
+const elementIn = (subject: unknown): HTMLElement | undefined => {
+  if (subject instanceof HTMLElement) return subject
+  if (Predicate.isFunction(subject)) return elementIn(untrack(subject as () => unknown))
+  if (!Array.isArray(subject)) return undefined
+  const elements = Arr.filter(subject as ReadonlyArray<unknown>, (node): node is HTMLElement => node instanceof HTMLElement)
+  if (elements.length !== 1) return undefined
+  return elements[0]
+}
+
+/**
+ * `ward` put on the Subject it's given (a part's `subject`): an element the hooks' caller didn't spread
+ * it on, another's to render, as a router's page is its layout's to move. What a spread of the ward on
+ * that element does, its `ref`, its `style` and its attributes, is done here.
+ *
+ * In a browser alone. A server's markup is whoever rendered the element's, so a ward given its Subject
+ * has no Starting style there: what's on the page as it opens should have no entrance (`enter: false`,
+ * or a list's `initial: false`).
+ */
+const putOn = (ward: Ward, subject: unknown): void => {
+  if (isServer) return
+  const el = elementIn(subject)
+  if (Predicate.isUndefined(el)) throw new Error(NOT_ONE_ELEMENT)
+  spread(el, ward, true)
 }
 
 /** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`. */
@@ -654,6 +682,9 @@ const wardOf =
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     const ward = begun.made(wardFor(configs, () => wardWith(made.config, internal)))
+    // Given its Subject, it's put on that element here: nothing spreads it.
+    const subject = made.own("subject")
+    if (Predicate.isNotUndefined(subject)) putOn(ward, subject)
     /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
     const wire = (parts: Joined): void => {
       const provided = shareOf(ward)?.provided

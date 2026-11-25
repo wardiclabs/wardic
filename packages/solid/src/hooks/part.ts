@@ -71,8 +71,9 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
    */
   readonly popBox?: (() => PopBox | undefined) | undefined
   /**
-   * On a Stage, the Subject it moves, or an accessor of it (probe: hooks-first): a mesh, an object,
-   * what its Environment draws. A ward on the page has none, since its element comes by its `ref`.
+   * The Subject it moves, or an accessor of it (probe: hooks-first). On a Stage: a mesh, an object,
+   * what its Environment draws. On the page: an element another renders, a router's page for its
+   * layout, in place of a spread; with none, its element comes by its `ref`, as a spread gives it.
    */
   readonly subject?: unknown
 }

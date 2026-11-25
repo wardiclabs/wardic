@@ -45,11 +45,13 @@ const FLIGHT = { layout: { type: "tween", duration: 0.45, ease: [0.4, 0, 0.1, 1]
  * leaving one is popped out of the flow where it was (`pop`), so the next is in place at once, and a
  * `layoutId` the two share flies between them.
  *
- * The wards are the layout's, since a navigation ends everything the leaving page made: spread each on
- * an element of the layout's own, around the page.
+ * The wards are the layout's, since a navigation ends everything the leaving page made, and each
+ * page's root is its ward's Subject (`subject`): the layout moves an element it didn't render, with
+ * nothing around it. A server's markup is the page's own, so the page there as the site opens has no
+ * entrance (`initial: false`).
  */
 export function createPages(outlet: Accessor<JSX.Element>) {
-  return createWards({ value: outlet }, fade, { pop: true })
+  return createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fade, { pop: true })
 }
 
 /**
@@ -68,7 +70,8 @@ export default function Catalogue(props: { readonly children?: JSX.Element }) {
   const pages = createPages(outlet)
   return (
     <div class="catalogue">
-      <For each={pages()}>{(page) => <div {...page}>{page.item}</div>}</For>
+      {/* Each page as it is, with nothing around it. In a fragment, so its item is read where it's followed. */}
+      <For each={pages()}>{(page) => <>{page.item}</>}</For>
     </div>
   )
 }

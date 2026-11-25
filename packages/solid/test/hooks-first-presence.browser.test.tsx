@@ -22,10 +22,12 @@
 //   once, the old one popped out of the flow, where a presence has the new one wait.
 // - HP12: a twin a leaving row held, that nothing took, leaves no record behind: a twin of it made
 //   later is made at its own place, and doesn't fly in from where the other was.
+// - HP13: a row given its value as its Subject (`subject`) moves an element nothing spread it on: the
+//   one there at first has no entrance, and the next is at its Starting style the first time it's seen.
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createSignal, flush, For, Show } from "solid-js"
+import { type Accessor, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createPart, makeWard, type Part } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
@@ -513,6 +515,57 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
       await raf()
     }
     expect(farthest, "never drawn away from its place: nothing was left for it to fly from").toBeLessThan(4)
+    unmount()
+  })
+
+  it("HP13: a row given its value as its Subject moves an element nothing spread it on, from its first frame", async () => {
+    const [tab, setTab] = createSignal("a")
+    const Tabs = (): JSX.Element => {
+      // Elements made elsewhere, as a router makes a layout's pages: the rows only move them.
+      const made = createMemo(() => {
+        const el = document.createElement("p")
+        el.dataset.tab = tab()
+        el.textContent = tab()
+        return el
+      })
+      const rows = createWards({ value: made, initial: false }, (row) => ({ subject: row.item }), fadeUp, { pop: true })
+      return (
+        <section style={{ position: "relative" }}>
+          {/* In a fragment: a row's item is read where it's followed, and a flow's callback isn't such a place. */}
+          <For each={rows()}>{(row) => <>{row.item}</>}</For>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+    const a = node("a")!
+    let lowest = 1
+    for (let frame = 0; frame < 6; frame++) {
+      lowest = Math.min(lowest, opacityOf(a))
+      await raf()
+    }
+    expect(lowest, "the one there at first has no entrance").toBeGreaterThanOrEqual(0.99)
+    setTab("b")
+    flush()
+    let firstSeen = Number.NaN
+    let together = false
+    let popped = false
+    await until(
+      () => {
+        const b = node("b")
+        if (b !== null && Number.isNaN(firstSeen)) firstSeen = opacityOf(b)
+        if (a.isConnected && b !== null) {
+          together = true
+          if (getComputedStyle(a).position === "absolute") popped = true
+        }
+        return !a.isConnected && b !== null && opacityOf(b) >= 0.99
+      },
+      4000,
+      "b alone, landed",
+    )
+    expect(firstSeen, "the new one at its Starting style the first time it's seen, with no spread to carry it").toBeLessThan(0.5)
+    expect(together, "the two on the page at once").toBe(true)
+    expect(popped, "the old one out of the flow, by its own element").toBe(true)
     unmount()
   })
 
