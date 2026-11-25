@@ -11,6 +11,8 @@
 //   hold's end.
 // - HR6: an item taken out of the list leaves by its row's exit, kept until then, and the rest still
 //   reorder by a drag.
+// - HR7: a row made of parts: one names its state while it's held, two say what that state is, joined
+//   by its name; and a ward that follows the row takes the name, by a drag and by a keyboard lift.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout } from "@wardic/solid"
@@ -25,7 +27,7 @@ import { add, centreOf, glide, grabOffsetOf, mouse, offPointer, resetScene, sett
 
 // The page: the DOM's Environment, as the other hooks' tests give it. `createReorder` is the hooks'
 // own export, and its rows bring what a Reorder item needs.
-makeWard({ env: DomLive, features: [domAnimation, layout] })
+const { createWard } = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 afterEach(resetScene)
 
@@ -213,5 +215,65 @@ describe("createReorder (probe: hooks-first)", () => {
     expect(s.dom()).toBe("cad")
     await mouse.up(to)
     await settle()
+  })
+
+  it("HR7: a row made of parts joined by a state's name, and a ward that follows the row takes the name, by a drag and by a keyboard lift", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+    const List = (): JSX.Element => {
+      const list = createReorder(
+        { each: order, onReorder: setOrder },
+        // What a row calls being held; what that is, in two parts; and how it gets there.
+        { whileDrag: "held" },
+        { variants: { held: { scale: 1.1 } } },
+        { variants: { held: { opacity: 0.8 } } },
+        { transition: { type: "tween", duration: 0.1 } },
+      )
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={list.rows()}>
+              {(row) => {
+                // The row's grip: it names nothing itself, and says what the row's "held" means for it.
+                const grip = createWard({ follow: row, initial: false, animate: { opacity: 0.4 }, variants: { held: { opacity: 1 } }, transition: { type: "tween", duration: 0.1 } })
+                return (
+                  <li class="hr-row" data-value={row.item} {...row}>
+                    <span data-grip={row.item} {...grip}>
+                      {row.item}
+                    </span>
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <List />)
+    await settle()
+    const row = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    const grip = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-grip="${value}"]`) as HTMLElement
+    const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
+    expect(opacityOf(grip("b")), "the grip at rest, with no entrance").toBeCloseTo(0.4, 2)
+    expect(row("b").getBoundingClientRect().width).toBeCloseTo(200, 0)
+
+    // Held by a drag: both parts' "held", and the grip's.
+    const g = centreOf(row("b"))
+    await mouse.down(g)
+    await glide(g, add(g, 0, 8), 4, 20)
+    await until(() => row("b").getBoundingClientRect().width > 219 && opacityOf(row("b")) < 0.81 && opacityOf(grip("b")) > 0.99, 3000, "b held")
+    expect(row("b").getBoundingClientRect().width, "one part's scale").toBeCloseTo(220, 0)
+    expect(opacityOf(row("b")), "the other's opacity").toBeCloseTo(0.8, 2)
+    expect(opacityOf(grip("a")), "a row not held, and its grip").toBeCloseTo(0.4, 2)
+    await mouse.up(add(g, 0, 8))
+    await until(() => row("b").getBoundingClientRect().width < 201 && opacityOf(grip("b")) < 0.41, 3000, "b at rest again")
+    expect(opacityOf(row("b")), "and its own opacity back").toBeCloseTo(1, 2)
+
+    // Lifted by the keys: the same name.
+    row("c").focus()
+    await commands.realKey("press", "Space")
+    await until(() => row("c").getBoundingClientRect().width > 219 && opacityOf(grip("c")) > 0.99, 3000, "c lifted")
+    await commands.realKey("press", "Space")
+    await until(() => row("c").getBoundingClientRect().width < 201 && opacityOf(grip("c")) < 0.41, 3000, "c dropped")
   })
 })
