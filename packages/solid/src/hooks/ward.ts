@@ -339,20 +339,52 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     const system = projection()
     if (Predicate.isUndefined(system)) return
     const inside = Arr.filter(Arr.fromIterable(TWINS), within(el))
-    if (Arr.isArrayEmpty(inside)) return
     leaves += 1
     const leave = leaves
     Arr.forEach(inside, (twin) => twin.end())
-    state.committed = true
-    const drop = system.handBackWithin(el, () => {
-      // A handover from a leave it has since turned round from: nothing of this one to let go.
+    // With twins of its own ended, there's no turning round: a presence has its value come back afresh.
+    if (!Arr.isArrayEmpty(inside)) state.committed = true
+    // Asked whether it ended any or none: a page its router has just disposed holds twins the same
+    // way, their wards ended by the navigation and not by it.
+    const ask = (): void => {
       if (leave !== leaves) return
-      state.holds -= 1
-      state.released()
-    })
-    if (Option.isNone(drop)) return
-    state.holds += 1
+      const drop = system.handBackWithin(el, () => {
+        // A handover from a leave it has since turned round from: nothing of this one to let go.
+        if (leave !== leaves) return
+        state.holds -= 1
+        state.released()
+      })
+      if (Option.isSome(drop)) state.holds += 1
+      // What it still holds with no other to take it stays a later twin's to take while it's on the
+      // page (ADR-0010 *Amendment (#402)*), and one that does holds it for that handover. Kept this way
+      // so it can be ended as the element goes: left to a task's end, a twin nobody took kept its record
+      // for as long as nothing asked, and a card made much later flew in from where it had been.
+      forget = system.keepLeaving(el, () => {
+        state.holds += 1
+        return () => {
+          if (leave !== leaves) return
+          state.holds -= 1
+          state.released()
+        }
+      })
+    }
+    // A twin it holds with no other on the page yet: that one may come later in this update, a page
+    // the router is still mounting, so it's asked at the task's end, as a presence decides (#482).
+    if (system.awaitsTwin(el)) {
+      queueMicrotask(ask)
+      return
+    }
+    ask()
   }
+  // What the projection keeps of it while it leaves, ended as it goes or comes back.
+  let forget: (() => void) | undefined
+  const forgetKept = (): void => {
+    const end = forget
+    if (Predicate.isUndefined(end)) return
+    forget = undefined
+    end()
+  }
+  onCleanup(forgetKept)
   /**
    * It's shown again: what still held it lets go. A presence's ward that handed twins home is shown
    * again only on a new element, with twins of its own; a `show` ward's turns round where it is, its
@@ -362,6 +394,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     leaves += 1
     state.holds = 0
     state.committed = false
+    forgetKept()
   }
   /** The element it's on now, read where it's used and not followed: an effect's callback doesn't track. */
   const elementNow = (): HTMLElement | undefined => {
@@ -409,6 +442,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     wasMounted = mounted
     if (mounted) return
     back()
+    forgetKept()
     told()
   })
 }

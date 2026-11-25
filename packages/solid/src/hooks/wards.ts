@@ -60,6 +60,20 @@ export interface WardsSource<T> {
   readonly initial?: false | undefined
 }
 
+/**
+ * One value for `createWards`, as the list of what's on the page for it: the value now, and the one
+ * it took the place of until that one has gone. Both are there at once, as a list's rows are, where a
+ * `createPresence` has its value wait for the last to go.
+ */
+export interface WardsValue<T> {
+  /** The value: `undefined`, `null` or `false` is nothing on the page. */
+  readonly value: Accessor<T>
+  /** What a value is matched by, when it's made again; left out, the value itself. */
+  readonly key?: ((value: NonNullable<T>) => unknown) | undefined
+  /** `false`: the value there at first has no entrance. */
+  readonly initial?: false | undefined
+}
+
 /** A value for `createPresence`, with how it's matched. */
 export interface PresenceSource<T> {
   /** The value: `undefined`, `null` or `false` shows nothing. */
@@ -89,7 +103,11 @@ export type RowWard<T> = HookWard & Row<T>
 export type RowPart<T> = Part | ((row: Row<T>) => Part)
 
 /** `createWards(list, ...parts)`. */
-export type HookWardsOf = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => Accessor<ReadonlyArray<RowWard<T>>>
+export interface HookWardsOf {
+  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>>
+  /** Over one value (`{ value }`): a row for the value now, and one for the value it replaced until that has gone. */
+  <T>(source: WardsValue<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>>
+}
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
@@ -227,15 +245,32 @@ const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: 
 }
 
 /** `createWards` over a `createWard`: each row's ward is that function's. */
-export const hookWardsOf =
-  (ward: HookWardOf): HookWardsOf =>
-  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => {
-    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, parts)
-    return rowsOf(ward, source.each, { key: source.key ?? identity, initial: source.initial, waits: false }, parts)
+export const hookWardsOf = (ward: HookWardOf): HookWardsOf => {
+  /** How a source's items are matched: by its `key`, or each by itself. */
+  const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
+    if (Predicate.isUndefined(key)) return identity
+    return key
   }
+  const wards = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>, ...parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, parts)
+    // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
+    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key as ((item: T) => unknown) | undefined), initial: source.initial, waits: false }, parts)
+    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: false }, parts)
+  }
+  return wards as HookWardsOf
+}
 
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
 const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
+
+/** `value` as a list: itself alone, or nothing for `undefined`, `null` or `false`. */
+const listOfOne =
+  <T>(value: Accessor<T>): Accessor<ReadonlyArray<NonNullable<T>>> =>
+  () => {
+    const now = value()
+    if (isShown(now)) return [now]
+    return []
+  }
 
 /**
  * `source`'s value as a list of one, over the wards `ward` makes of `parts`: each new value's row waits

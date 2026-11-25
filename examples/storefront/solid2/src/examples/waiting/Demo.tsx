@@ -10,9 +10,8 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { AnimatePresence } from "@wardic/solid"
-import { w } from "~/lib/wardic-layout.ts"
-import { type Accessor, createContext, createMemo, createSignal, For, Loading, Show, useContext } from "solid-js"
+import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { type Accessor, children, createContext, createMemo, createSignal, For, Loading, Show, useContext } from "solid-js"
 import { getProduct } from "~/server/store.ts"
 
 const PIECES = PRODUCTS.slice(0, 6)
@@ -27,14 +26,24 @@ type Wait = "skeleton" | "hold"
 const WaitContext = createContext<Accessor<Wait>>()
 
 // Each page fades in and out; what the two share flies on top of that.
-const page = {
+const fade = createPart({
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },
   transition: { type: "tween", duration: 0.25 },
-} as const
+})
 
-/** The layout: the switch, what the router says while a page is held, and a presence around the outlet. */
+/**
+ * A layout's pages, as motion with no markup: `outlet` is what the router shows, and what this gives
+ * is a ward for each page on the page, the one that came and the one it took the place of until that
+ * has faded out, popped out of the flow where it was (`pop`). The wards are the layout's, since a
+ * navigation ends everything the leaving page made: spread each on an element of the layout's own.
+ */
+export function createPages(outlet: Accessor<JSX.Element>) {
+  return createWards({ value: outlet }, fade, { pop: true })
+}
+
+/** The layout: the switch, what the router says while a page is held, and its pages around the outlet. */
 export default function Waiting(props: { readonly children?: JSX.Element }) {
   const [wait, setWait] = createSignal<Wait>("skeleton")
   // True while a navigation waits for what its page reads.
@@ -55,27 +64,38 @@ export default function Waiting(props: { readonly children?: JSX.Element }) {
         </span>
       </div>
       <div class="catalogue">
-        <AnimatePresence mode="popLayout">{props.children}</AnimatePresence>
+        <Pages>{props.children}</Pages>
       </div>
     </WaitContext>
   )
 }
 
+/**
+ * The pages, under the layout's context: reading the outlet makes its page, and a page reads the
+ * switch's choice, so it's read here, inside what provides it, and not in the layout's own body.
+ */
+function Pages(props: { readonly children?: JSX.Element }) {
+  const outlet = children(() => props.children)
+  const pages = createPages(outlet)
+  return <For each={pages()}>{(page) => <div {...page}>{page.item}</div>}</For>
+}
+
 function Photo(props: { readonly piece: Product; readonly sizes: string }) {
   // The piece may be `<Show>`'s, so its photo is read where it's followed (#460).
   const photo = createMemo(() => photoOf(props.piece.id))
+  // The card's photo and the piece's hero: one `layoutId`, so it flies from one page to the other.
+  const twin = createWard({ layoutId: () => `waiting-${props.piece.id}` })
   return (
-    // The card's photo and the piece's hero: one `layoutId`, so it flies from one page to the other.
-    <w.div class="photo" layoutId={`waiting-${props.piece.id}`}>
+    <div class="photo" {...twin}>
       <img src={photo().small} srcset={srcsetOf(photo())} sizes={props.sizes} width={photo().width} height={photo().height} alt={props.piece.name} />
-    </w.div>
+    </div>
   )
 }
 
 /** The catalogue: `/transitions/waiting`. Its names and photos are the page's own; the store isn't asked. */
 export function WaitingList() {
   return (
-    <w.ul class="catalogue-list" {...page}>
+    <ul class="catalogue-list">
       <For each={PIECES}>
         {(piece) => (
           <li>
@@ -89,7 +109,7 @@ export function WaitingList() {
           </li>
         )}
       </For>
-    </w.ul>
+    </ul>
   )
 }
 
@@ -97,7 +117,7 @@ export function WaitingList() {
 export function WaitingPiece() {
   const params = useParams()
   return (
-    <w.article class="catalogue-piece" {...page}>
+    <article class="catalogue-piece">
       <nav class="catalogue-nav">
         <a href={HOME} noscroll>
           ← The catalogue
@@ -106,7 +126,7 @@ export function WaitingPiece() {
       <Show when={pieceOf(params.id)} fallback={<p class="muted">That piece isn't in the catalogue.</p>}>
         {(piece) => <PieceBody piece={piece()} />}
       </Show>
-    </w.article>
+    </article>
   )
 }
 

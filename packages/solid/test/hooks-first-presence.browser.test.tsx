@@ -18,17 +18,21 @@
 //   the same view on components, for what the layout engine itself does of it.
 // - HP10: a value that comes back while its view flies its twin home can't turn round, since that
 //   twin's ward has ended: it waits for the leave to land, and comes back on a new element.
+// - HP11: `createWards({ value })`, a list of the one value: the old and the new are on the page at
+//   once, the old one popped out of the flow, where a presence has the new one wait.
+// - HP12: a twin a leaving row held, that nothing took, leaves no record behind: a twin of it made
+//   later is made at its own place, and doesn't fly in from where the other was.
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createSignal, flush, Show } from "solid-js"
+import { type Accessor, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createPart, makeWard, type Part } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
-const { createWard, createPresence } = makeWard({ env: DomLive, features: [domAnimation, layout] })
+const { createWard, createPresence, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 const mouse = { pointerId: 1, pointerType: "mouse", isPrimary: true } as const
 
@@ -413,6 +417,102 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     )
     expect(emptyFrame, "the first view's frame never came back with its twin handed away").toBe(false)
     expect(first.isConnected, "the first view's element gone").toBe(false)
+    unmount()
+  })
+
+  it("HP11: createWards over one value has the old and the new on the page at once, the old one out of the flow", async () => {
+    const [tab, setTab] = createSignal("a")
+    const Tabs = (): JSX.Element => {
+      const rows = createWards({ value: tab }, fadeUp, { pop: true })
+      return (
+        <section style={{ position: "relative" }}>
+          <For each={rows()}>
+            {(row) => (
+              <p data-tab={row.item} {...row}>
+                {row.item}
+              </p>
+            )}
+          </For>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    setTab("b")
+    flush()
+    let together = false
+    let popped = false
+    let leftWhileBThere = false
+    await until(
+      () => {
+        const a = node("a")
+        const b = node("b")
+        if (a !== null && b !== null) {
+          together = true
+          if (getComputedStyle(a).position === "absolute") popped = true
+          if (opacityOf(a) > 0.05 && opacityOf(a) < 0.95) leftWhileBThere = true
+        }
+        return a === null && b !== null && opacityOf(b) >= 0.99
+      },
+      4000,
+      "b alone, landed",
+    )
+    expect(together, "the two were on the page at once, where a presence has one wait").toBe(true)
+    expect(popped, "the old one out of the flow").toBe(true)
+    expect(leftWhileBThere, "and fading as the new one came").toBe(true)
+    unmount()
+  })
+
+  it("HP12: a twin a leaving row held, that nothing took, leaves no record for a later twin to fly from", async () => {
+    const [tab, setTab] = createSignal("a")
+    const [card, setCard] = createSignal(false)
+    const Card = (): JSX.Element => {
+      const home = createWard({ layoutId: "piece-a" })
+      return <div class="hp-home" data-card {...home} />
+    }
+    const View = (): JSX.Element => {
+      const rows = createWards({ value: tab }, fadeUp, { pop: true })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <For each={rows()}>
+            {(row) => {
+              const twin = createWard({ layoutId: () => `piece-${row.item}` })
+              return (
+                <div data-row={row.item} {...row}>
+                  <div class="hp-big" {...twin} />
+                </div>
+              )
+            }}
+          </For>
+          <Show when={card()}>
+            <Card />
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const row = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    await until(() => row("a") !== null && opacityOf(row("a")!) >= 0.99, 2000, "a's row landed")
+    // Its row leaves with its twin, which has no other on the page to take it.
+    setTab("b")
+    flush()
+    await until(() => row("a") === null && row("b") !== null, 4000, "a's row gone")
+    for (let frame = 0; frame < 6; frame++) await raf()
+    // Much later, as the projection counts it, a twin of the one that left: it's made at its own place.
+    setCard(true)
+    flush()
+    await until(() => host.querySelector("[data-card]") !== null, 2000, "the card on the page")
+    const made = host.querySelector<HTMLElement>("[data-card]")!
+    const home = 20
+    let farthest = 0
+    for (let frame = 0; frame < 14; frame++) {
+      farthest = Math.max(farthest, Math.abs(left(made) - home))
+      await raf()
+    }
+    expect(farthest, "never drawn away from its place: nothing was left for it to fly from").toBeLessThan(4)
     unmount()
   })
 

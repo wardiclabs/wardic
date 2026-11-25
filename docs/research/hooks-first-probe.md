@@ -31,6 +31,7 @@ What the leaving wave has added so far:
 
 - **A presence drives the ward it's given.** One ward for every value, with no stand-in: *One ward, in place of a stand-in*.
 - **A leaving ward hands its twins back,** so `product-detail` is converted, 21 of the 36: *A leaving ward hands its twins back*.
+- **The router's outlet is a list of one value,** so `catalogue` and `waiting` are converted, 23 of the 36: *Pages round the router's outlet*.
 - **One additive option in the Solid 2 ward,** and nothing in dom or core.
 
 ## The API as prototyped
@@ -262,6 +263,21 @@ The wave's second piece (2026-11-24): `product-detail`, the one example wave 2 l
 - **Limits.** A reopened view waits out the close, up to its length, about half a second here: a presence on components enters the new view beside the leaving one, and a real version would have the new view's twins take over mid-flight. A `show` ward that holds twins, with no presence, still turns round where it is, its twins' wards ended. I'd written "can't be reopened while it closes" of this view and not tried it: it can, by the keyboard, or a quick enough pointer. A presence's ward that is itself a twin, with a `layoutId` and an `animate` of its own, isn't handed over. A twin that arrives in the same update as the leave isn't waited for, as a presence waits (#482).
 - **Checked.** Four more tests in a real browser: the label-only frame and its follower (HP7); a twin inside a leaving view, which is on its way home while the view is still on the page and home as it goes (HP8); and a view closed while it's still opening, on hooks (HP9) and on components for what the projection does of the same view (HP9r), neither ever drawing the view's twin at rest. A value that comes back mid-leave, back on a new element with its twin at its place (HP10). On the build, a view closed 120, 200, 300 and 380 ms into its opening: no write takes its transform or its photo's away, where the committed order made two each time. And a view opened, closed and opened again, 700 then 150 ms apart, 150 then 150, 300 then 60: each time one view on the page at most, the close run out, and the view open again with its photo, backdrop and text. The server tests (169), the Stage's (13), the module-state rule. The smoke test: 81 of 83, the two scenes, on its second run of the build; its first failed `/scenes/kintsugi` and `/gestures/wishlist` as well, neither on hooks, both passing the second time, as each has done before. And on the build, frame by frame: an opening photo starts on the card's photo's box and grows to its own; closing, the view stays 15 frames, its photo at 415 px of its 430 by the fifth with the backdrop at 0.7 and the text at 0.16, at 247 px by the tenth with the backdrop gone, and the card's photo is home, to the pixel, as the view goes. The tabs, the announcements, the FAQ, the orders and `browse`'s nine rows read as before.
 
+#### Pages round the router's outlet
+
+The wave's third piece (2026-11-24): `catalogue` and `waiting`, whose `<AnimatePresence mode="popLayout">` wraps a layout's outlet.
+
+- **What they need.** Both pages on the page at once, the old one popped out of the flow and fading as the new one fades in, and a photo the two share flying from one to the other. And a navigation ends everything the leaving page made, its wards with it: what animates its going has to be the layout's.
+- **Three ways were sketched for the owner,** who chose the second to try first. `createPresence(page, outlet)` as it is: the shortest, and one page after the other, so no photo can fly. Rows over the outlet: both there at once. And the component's own engine behind a hook: the page's own root keeps its motion and nothing wraps it, but the page's ward finds its presence through the tree again.
+- **`createWards({ value }, …parts)`:** the list of the one value. Its rows are the value now and the one it replaced, until that has gone. A `key` and `initial: false` as a list takes them; `undefined`, `null` or `false` is nothing on the page. With `pop` in its parts it's Motion's `popLayout`, without it `sync`, and `createPresence` is `wait`.
+- **The layout owns an element around each page,** and spreads the row's ward on it: `<For each={pages()}>{(page) => <div {...page}>{page.item}</div>}</For>`. The page's own root no longer fades: it's a plain `<ul>` or `<article>`.
+- **The outlet is resolved once** (`children(() => props.children)`), since reading it makes its page, and under whatever its pages read: `waiting`'s pages read a context its layout provides, so a small `Pages` component resolves it inside that provider, not in the layout's own body.
+- **The piece's own content is the same hook over data:** another id keeps the route, and `createWards({ value: piece, key, initial: false }, slide, { pop: true })` slides the last piece off as the next slides on.
+- **Two things the hooks lacked, each a presence's own step.** A leaving ward asked the projection to hand back only the twins it had ended itself; a page its router has just disposed holds twins the same way, so it's asked whichever, at the task's end when the twin's other may still be mounting (#482). And a twin nobody took kept its record: the projection drops one at a task's end only when something asks, and nothing did once the element had gone. Next piece, then back, and the first piece's card flew in from where its hero had been, a card nobody had opened. The leaving ward now tells the projection what it keeps (`keepLeaving`) and ends it as it goes. HP12 pins it, and reads 240 px with that off.
+- **`propagate: { tap: false }`** is a key of a ward's config as it was a prop: the card's "Add" keeps its press from the card around it. Carried over, and not checked by a test of its own.
+- **Checked.** Two more tests in a real browser, thirteen in all: the rows over one value, both on the page at once and the old one out of the flow (HP11), and the record (HP12). On the build, frame by frame: to a piece, two pages for 28 frames, the old one `absolute` and from 1 to 0 as the new one goes from 0 to 1, the hero's photo starting on the card's box, 149 px, and landing at 320, the card's photo drawn on it throughout; to the next piece, two heroes for 19 frames, one to −32 px and out, one in from 32; back, the hero and its own card together every frame, and the other card still. `waiting` the same, both ways. No hydration warning on either.
+- **What it costs, to settle next.** An element round each page, where a component presence has none. And the mode is spread over two hooks and a key: `wait` is `createPresence`, the other two are rows. `rowsOf` can wait already, as a Stage's presence does, so `createWards({ value, wait: true })` is small: not added, at the owner's word to test this first.
+
 ### Another Environment: the hooks over a Stage
 
 The owner's question, 2026-11-24: the hooks imported by name have nowhere to say another Environment, so what of one that isn't the DOM, OpenTUI on Solid for one?
@@ -456,6 +472,8 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createParallax({ container, target })` | `parallax` | `layer(travel)`, `progress` | Once a banner, `layer()` twice in each |
 | `createIconButton()` | The shell | `button`, `glyph(variants)` | Three buttons, on every page |
 | `createProductDetail()` | `product-detail` | `showing()`, `open(piece)`, `close()`, `frame`, `backdrop`, `text`, `twins(piece)` | Once; `twins()` once a card, and once in the view |
+| `createPages(outlet)` | `catalogue`, `waiting` | A ward for each page on the page | Once a layout |
+| `createPieceTurn(piece)` | `catalogue` | A ward for each piece on its page | Once a piece's page |
 
 What the hooks showed:
 
@@ -589,7 +607,7 @@ To see an example before and after side by side, serve `main` from a second work
 
 The order is the owner's from 2026-11-24, once the aim became hooks in the components' place: what leaves first, since it decides whether `<AnimatePresence>` can go. The `unstable/` entry waits until the whole API has settled on this branch.
 
-1. **The leaving wave.** Done: `createPresence` on one ward, and `product-detail` (a leaving ward handing back the `layoutId` twins inside it). Left: the two examples whose presence wraps the router's outlet, and the `custom` and `propagate` options.
+1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), and the two examples whose presence wraps the router's outlet (rows over one value). Left: the presence's `custom` (`gallery`) and `propagate` (`quick-view`), and what the rows cost: the element round each page, and the mode spread over two hooks.
 2. **Components an app doesn't own, and `Reorder`:** the three Kobalte examples, a hook form of `Reorder`, a presence over Batch members.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
