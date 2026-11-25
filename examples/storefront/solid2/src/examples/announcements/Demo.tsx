@@ -1,5 +1,5 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { createPresence, createWard } from "@wardic/solid/hooks"
+import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
 import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [
@@ -13,12 +13,12 @@ const MESSAGES = [
 const HOLD = 4000
 
 // The message going fades up and out, then the next fades up in.
-const fadeUp = {
+const fadeUp = createPart({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
   transition: { type: "tween", duration: 0.2 },
-} as const
+})
 
 /**
  * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`

@@ -1,5 +1,5 @@
 import { createInstantTransition } from "@wardic/solid"
-import { createPresence, createWard } from "@wardic/solid/hooks"
+import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
@@ -22,11 +22,11 @@ const QUESTIONS = [
 ] as const
 
 // An answer fades in once its card has started to grow, and out quickly as it closes.
-const fade = {
+const fade = createPart({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
-} as const
+})
 
 // The chevron turns over as its answer opens, on a short tween: a rotate's default is a lively
 // spring that swings past and back, which a chevron shouldn't (ADR-0051). With no `type`, a
@@ -50,7 +50,7 @@ export function createFaqItem(open: Accessor<boolean>) {
     if (open()) return "open"
     return "shut"
   }
-  const body = createWard({ ...fade, pop: true, layout: "position" })
+  const body = createWard(fade, { pop: true, layout: "position" })
   return {
     item: createWard({ layout: true }),
     question: createWard({ layout: "position" }),

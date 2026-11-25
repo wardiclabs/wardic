@@ -1,16 +1,16 @@
 import { formatDay, formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
-import { createPresence, createWard, useAnimateLayout } from "@wardic/solid/hooks"
+import { createPart, createPresence, createWard, useAnimateLayout } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { orders, products } from "~/lib/store.ts"
 
 // An order's pieces fade in once its row has started to open, and out quickly as it closes.
-const reveal = {
+const reveal = createPart({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
-} as const
+})
 
 /**
  * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
@@ -21,7 +21,7 @@ const reveal = {
  * they're taken off the page.
  */
 export function createOrderRow(open: Accessor<boolean>) {
-  const pieces = createWard({ ...reveal, pop: true, layout: "position" })
+  const pieces = createWard(reveal, { pop: true, layout: "position" })
   return {
     row: createWard({ layout: true }),
     summary: createWard({ layout: "position" }),

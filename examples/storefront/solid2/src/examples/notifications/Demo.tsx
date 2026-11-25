@@ -1,5 +1,5 @@
 import type { Notice } from "@wardic/example-storefront-shared/server"
-import { createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createPart, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { revalidate } from "@solidjs/router"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
 import { notices } from "~/lib/store.ts"
@@ -13,7 +13,7 @@ type Side = "left" | "right"
 // the release, against 650.
 const flyOut = { x: { type: "spring", stiffness: 300, damping: 35, restDelta: 1, restSpeed: 20 }, opacity: { type: "tween", duration: 0.2 } } as const
 const sides = { shown: { x: 0, opacity: 1 }, left: { x: -420, opacity: 0, transition: flyOut }, right: { x: 420, opacity: 0, transition: flyOut } } as const
-const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } as const
+const fade = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 /** Far enough, or fast enough: a release that throws the card away. */
 const FLING_OFFSET = 120
@@ -27,7 +27,7 @@ const UNDO_MS = 4000
  * rows below close the gap, each a layout element. The notices there as the page opens don't fade in.
  */
 export function createNoticeRows(list: Accessor<ReadonlyArray<Notice>>) {
-  const rows = createWards({ each: list, key: (notice) => notice.id, initial: false }, { ...fade, layout: true, pop: true })
+  const rows = createWards({ each: list, key: (notice) => notice.id, initial: false }, fade, { layout: true, pop: true })
   return { rows }
 }
 

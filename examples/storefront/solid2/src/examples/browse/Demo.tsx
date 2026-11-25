@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
-import { createWard, createWards } from "@wardic/solid/hooks"
+import { createPart, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
@@ -10,11 +10,11 @@ type Filter = (typeof FILTERS)[number]
 type View = "grid" | "list"
 
 // A product a filter brings in grows into place; one it takes out shrinks and fades where it was.
-const growIn = {
+const growIn = createPart({
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.9 },
-} as const
+})
 
 /**
  * A shop's shelf of products, as motion with no markup: `rows()` is a ward for each product shown, one
@@ -24,7 +24,7 @@ const growIn = {
  * made once in each card: its photo resizes with the view, and its words only travel.
  */
 export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
-  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, { ...growIn, layout: true, pop: true })
+  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, growIn, { layout: true, pop: true })
   const inside = () => ({
     // The photo changes size between the views: plain layout, its corners kept round as it scales.
     photo: createWard({ layout: true }),

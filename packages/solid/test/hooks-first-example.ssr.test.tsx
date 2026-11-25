@@ -23,13 +23,14 @@ interface Product {
 
 // --- the draft's example ---------------------------------------------------------------------------
 
-// Parts: motion as plain values. Each says one thing, and any number of them join into one ward, on one element.
-const fadeIn = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-const grow = { initial: { scale: 0.9 }, animate: { scale: 1 } }
-const rise = { initial: { y: 12 }, animate: { y: 0 } }
-const lift = { whileHover: { y: -4 } }
-const press = { whileTap: { scale: 0.97 } }
-// A part with a setting is a function that returns one. `createPart` checks it here, where it's written.
+// Parts: motion as values, each typed and checked here, where it's written. Each says one thing, and
+// any number of them join into one ward, on one element.
+const fadeIn = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+const grow = createPart({ initial: { scale: 0.9 }, animate: { scale: 1 } })
+const rise = createPart({ initial: { y: 12 }, animate: { y: 0 } })
+const lift = createPart({ whileHover: { y: -4 } })
+const press = createPart({ whileTap: { scale: 0.97 } })
+// A part with a setting is a function that returns one.
 const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
 
 // A part that needs its ward is a function of it, like a plugin: it's handed the ward, listens to it,

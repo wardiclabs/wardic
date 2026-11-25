@@ -1,16 +1,16 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createWard } from "@wardic/solid/hooks"
+import { createPart, createWard } from "@wardic/solid/hooks"
 import { action, createEffect, createMemo, createOptimistic, createSignal, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
 
 // "View cart" slides out from behind the button once the piece is in the cart.
-const slideIn = {
+const slideIn = createPart({
   initial: { opacity: 0, x: -12 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -12, transition: { type: "tween", duration: 0.12 } },
-} as const
+})
 
 /**
  * An "added" notice's motion and state, with no markup: `show()` says a piece went in, and `added()`

@@ -388,6 +388,15 @@ What the name costs: every other `create*` here gives something live, for one el
 
 Its type is the part's (`PartConfig`), not the literal's. A real version that types `read` across parts (T1) would keep the literal's, and would then have to check its keys another way.
 
+**Every part kept in a constant is now written with it** (2026-11-24, the owner: "that way they can get the typed config"). The rule the examples keep:
+
+- **A part in a constant is `createPart({ … })`.** Nothing else checks one there. Seventeen constants: five in the proposal's example (`fadeIn`, `grow`, `rise`, `lift`, `press`) and twelve across nine storefront examples (`add-to-cart`, `announcements`, `browse`, `cart-drawer`, `delivery-faq`, `notifications`, `order-history`, `product-tabs`, `toasts`). Each lost its `as const`.
+- **A part written in the ward's own call stays a plain object:** `{ layout: true, pop: true }`, `{ show: open }`. That call checks it.
+- **What isn't a part isn't wrapped:** a variants map given as `variants:` (`lighting`, `riseIn`, `turnOver`, `sides`), a target (`lift` in `product-grid`), a transition (`FILL`).
+- **Parts are listed, not spread.** Seven calls spread a constant into a new object, `{ ...growIn, layout: true, pop: true }`; they're now `growIn, { layout: true, pop: true }`. The join does what the spread did, and a spread is left meaning one thing in an example, a ward going on an element. The owner had once read a spread part as possibly a ward.
+
+The storefront typechecks with each constant typed as a part and not as its literal, so nothing there read a part's own keys.
+
 `createWards` is now in four examples, and `createPresence` in four.
 
 ### Each example's own hook

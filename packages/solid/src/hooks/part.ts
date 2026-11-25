@@ -111,9 +111,11 @@ const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction
  *       })
  *
  * **Given a config,** it's that config and nothing more, checked where it's written: its keys complete
- * there, a misspelt one is an error there, and a literal keeps its type with no `as const`. A plain
- * object is a part without it; this is for one a reader should see is a part.
+ * there, a misspelt one is an error there, and a literal keeps its type with no `as const`. It's how a
+ * part kept in a constant is written, since nothing else checks one there. A part written in a ward's
+ * own call is checked by that call, and a plain object is still a part.
  *
+ *     const lift = createPart({ whileHover: { y: -4 } })
  *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
  */
 export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart

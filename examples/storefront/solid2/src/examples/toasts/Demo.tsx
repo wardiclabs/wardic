@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createWard, createWards } from "@wardic/solid/hooks"
+import { createPart, createWard, createWards } from "@wardic/solid/hooks"
 import { action, createSignal, For, onSettled } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -13,12 +13,12 @@ interface Toast {
 }
 
 // A toast rises in at the bottom of the stack and shrinks away as it goes.
-const toastMotion = {
+const toastMotion = createPart({
   initial: { opacity: 0, y: 24, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, scale: 0.9, transition: { type: "tween", duration: 0.18 } },
   transition: { type: "spring", stiffness: 420, damping: 32 },
-} as const
+})
 
 const SHELF = PRODUCTS.filter((product) => ["moon-vase", "celadon-bowl", "poppy-plate"].includes(product.id))
 
@@ -52,12 +52,12 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
     }, stays)
     timers.add(timer)
   }
-  const rows = createWards(toasts, { ...toastMotion, layout: true, pop: "bottom-right" })
+  const rows = createWards(toasts, toastMotion, { layout: true, pop: "bottom-right" })
   return { rows, show, dismiss }
 }
 
 // An "Add to cart" button rises a little under the pointer and gives under a press.
-const nudge = { whileHover: { y: -1 }, whileTap: { scale: 0.96 } } as const
+const nudge = createPart({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 
 export default function Toasts() {
   const toasts = createToasts()
