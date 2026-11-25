@@ -276,6 +276,12 @@ export interface Shown {
    * the ward reads its `initial`, as it's made and as an element enters afresh (#414).
    */
   readonly reenters?: (() => boolean) | undefined
+  /**
+   * `exit` as the ward's own config gives it, given the parts': none, for a ward that comes and goes
+   * by a hook. Its exit is that hook's to run; left in its config, a component presence above it ran
+   * it too as what's around it left, as a nested presence's child doesn't unless it's told to.
+   */
+  readonly exit?: ((exit: unknown) => unknown) | undefined
 }
 
 /** No key left out of a joined config: the page's wards. */
@@ -352,6 +358,8 @@ export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined
     let get = (): unknown => value(key)
     if (unentered && key === "initial") get = unenteredInitial
     if (Predicate.isNotUndefined(wiring)) {
+      const hidden = wiring.exit
+      if (key === "exit" && Predicate.isNotUndefined(hidden)) get = () => hidden(value("exit"))
       if (key === "animate") get = () => wiring.animate(value("animate"))
       if (key === "style" && Predicate.isNotUndefined(styled)) get = () => styled(value("style"))
     }

@@ -9,9 +9,9 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import type { JSX } from "@solidjs/web"
-import { arc } from "@wardic/solid"
+import { AnimatePresence, arc } from "@wardic/solid"
 import { createPart, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, action, children, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
+import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
 const PIECES = PRODUCTS.slice(0, 6)
@@ -39,22 +39,6 @@ const slide = createPart({
 const FLIGHT = { layout: { type: "tween", duration: 0.45, ease: [0.4, 0, 0.1, 1], path: arc({ strength: 0.25 }) } } as const
 
 /**
- * A layout's pages, as motion with no markup: `outlet` is what the router shows, and what this gives
- * is a ward for each page on the page. A navigation hands the outlet the next page, so there are two
- * for a moment: the one that came, and the one it took the place of until that has faded out. The
- * leaving one is popped out of the flow where it was (`pop`), so the next is in place at once, and a
- * `layoutId` the two share flies between them.
- *
- * The wards are the layout's, since a navigation ends everything the leaving page made, and each
- * page's root is its ward's Subject (`subject`): the layout moves an element it didn't render, with
- * nothing around it. A server's markup is the page's own, so the page there as the site opens has no
- * entrance (`initial: false`).
- */
-export function createPages(outlet: Accessor<JSX.Element>) {
-  return createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fade, { pop: true })
-}
-
-/**
  * A piece's page, as motion with no markup: `heroes()` is a ward for each piece on it. Another id keeps
  * this route, and so this page: its content leaves and enters by its own wards, the last piece sliding
  * off as the next slides on. Not on the page's first render, where the photo flies (`initial: false`).
@@ -63,15 +47,20 @@ export function createPieceTurn(piece: Accessor<Product | undefined>) {
   return createWards({ value: piece, key: (shown) => shown.id, initial: false }, slide, { pop: true })
 }
 
-/** The layout: its pages around the router's outlet. */
+/**
+ * The layout: a presence around the router's outlet, the one boundary here that's a component. A
+ * navigation hands the outlet the next page and ends everything the leaving page made, so what keeps
+ * that page on the page while it leaves has to be above it, and not of its making. `popLayout` takes
+ * it out of the flow where it was, so the next one is in place at once and a shared `layoutId` flies
+ * between them.
+ *
+ * Each page's motion is the page's own, made by a hook on its own root (`createWard(fade)`, below): a
+ * ward made under a presence leaves by it, whoever made the ward.
+ */
 export default function Catalogue(props: { readonly children?: JSX.Element }) {
-  // Resolved once: reading the outlet makes its page.
-  const outlet = children(() => props.children)
-  const pages = createPages(outlet)
   return (
     <div class="catalogue">
-      {/* Each page as it is, with nothing around it. In a fragment, so its item is read where it's followed. */}
-      <For each={pages()}>{(page) => <>{page.item}</>}</For>
+      <AnimatePresence mode="popLayout">{props.children}</AnimatePresence>
     </div>
   )
 }
@@ -133,8 +122,10 @@ function AddButton(props: { readonly piece: Product }) {
 
 /** The catalogue: `/transitions/catalogue`. */
 export function CatalogueList() {
+  // The page's own ward, on its own root: it fades in, and out as the layout's presence lets it go.
+  const page = createWard(fade)
   return (
-    <ul class="catalogue-list">
+    <ul class="catalogue-list" {...page}>
       <For each={PIECES}>
         {(piece) => {
           // The card squeezes a little as it's pressed, though not as its "Add" is.
@@ -163,8 +154,10 @@ export function CataloguePiece() {
   const params = useParams()
   const piece = createMemo(() => pieceOf(params.id))
   const heroes = createPieceTurn(piece)
+  // The page's own ward, on its own root.
+  const page = createWard(fade)
   return (
-    <article class="catalogue-piece">
+    <article class="catalogue-piece" {...page}>
       <Show when={piece()} fallback={<p class="muted">That piece isn't in the catalogue.</p>}>
         {(shown) => (
           <nav class="catalogue-nav">

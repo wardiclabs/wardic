@@ -62,6 +62,7 @@ const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true
 const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
+const NO_EXIT = (): undefined => undefined
 const NAME = "createWard(...parts)"
 const SHOWN_SIGNAL = { ownedWrite: true } as const
 
@@ -183,6 +184,8 @@ export const showing =
         if (isPlain(style)) return { ...style, display: "none" }
         return { display: "none" }
       },
+      // Its exit is this wiring's to run, through `animate` above: none is left in the ward's own config.
+      exit: NO_EXIT,
     }
   }
 
@@ -569,6 +572,12 @@ const latentWiring = (latent: Latent): Shown => ({
     return built.animate(shown)
   },
   reenters: () => latent.fresh,
+  // Its own until a presence takes it: a plain ward's exit is the presence's above it, a component's.
+  exit: (own) => {
+    latent.present()
+    if (Predicate.isUndefined(latent.built)) return own
+    return undefined
+  },
 })
 
 /**
