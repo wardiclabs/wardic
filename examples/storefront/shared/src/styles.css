@@ -3503,6 +3503,112 @@ button.product-card:hover .photo {
   font-weight: 600;
 }
 
+/* Three lists a visitor reorders (probe: hooks-first): a list, a row and a grid. Each item is a card
+   that can be picked up: a grab cursor, and nothing in it selected or dragged by the browser. */
+.shortlist,
+.side-by-side,
+.shelf-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shortlist-row,
+.side-card,
+.shelf-tile {
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-s);
+  cursor: grab;
+  user-select: none;
+}
+.shortlist-row:active,
+.side-card:active,
+.shelf-tile:active {
+  cursor: grabbing;
+}
+.shortlist-row img,
+.side-card img,
+.shelf-tile img {
+  border-radius: var(--radius-s);
+  object-fit: cover;
+  pointer-events: none;
+}
+.shortlist {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 440px;
+  margin: 0 auto;
+}
+.shortlist-row {
+  display: grid;
+  grid-template-columns: 1.5em 44px 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+}
+.shortlist-row .rank {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.shortlist-row .name,
+.side-card .name,
+.shelf-tile .name {
+  font-weight: 600;
+}
+.shortlist-row .price,
+.side-card .price {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.side-by-side {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 660px;
+  margin: 0 auto;
+}
+.side-card {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-3);
+}
+.side-card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-2);
+}
+.side-card .muted {
+  font-size: var(--text-s);
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  /* Small enough that both rows are on the screen at once: a piece is dragged from one to the other. */
+  max-width: 600px;
+  margin: 0 auto;
+}
+.shelf-tile {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  font-size: var(--text-s);
+  text-align: center;
+}
+.shelf-tile img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 640px) {
+  .shelf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Lifted tiles (probe: hooks-first): three tiles, each a different element, with no wrapper on any. */
 .tiles {
   display: grid;

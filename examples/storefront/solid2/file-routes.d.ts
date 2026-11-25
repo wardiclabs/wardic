@@ -71,6 +71,24 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/gestures/shelf-grid";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/shelf-grid")>;
+      $$route?: undefined;
+    },
+    {
+      path: "/gestures/shortlist";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/shortlist")>;
+      $$route?: undefined;
+    },
+    {
+      path: "/gestures/side-by-side";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/side-by-side")>;
+      $$route?: undefined;
+    },
+    {
       path: "/gestures/wishlist";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/gestures/wishlist")>;
@@ -486,6 +504,14 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/gestures/shortlist";
+      id: "/gestures/shortlist";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/shortlist")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/layout/add-to-cart";
       id: "/layout/add-to-cart";
       page: true;
@@ -546,6 +572,14 @@ declare module "virtual:file-routes" {
       id: "/shipping/rearrange";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/shipping/rearrange")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/gestures/shelf-grid";
+      id: "/gestures/shelf-grid";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/shelf-grid")>;
       $$route?: undefined;
       children?: undefined;
     },
@@ -651,6 +685,14 @@ declare module "virtual:file-routes" {
       id: "/gestures/lifted-tiles";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/gestures/lifted-tiles")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/gestures/side-by-side";
+      id: "/gestures/side-by-side";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/side-by-side")>;
       $$route?: undefined;
       children?: undefined;
     },

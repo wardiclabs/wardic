@@ -15,7 +15,7 @@
 //   by its name; and a ward that follows the row takes the name, by a drag and by a keyboard lift.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { domAnimation, layout } from "@wardic/solid"
+import { domAnimation, layout, reorderGroup } from "@wardic/solid"
 import { createEffect, createSignal, flush, For } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
@@ -275,5 +275,43 @@ describe("createReorder (probe: hooks-first)", () => {
     await until(() => row("c").getBoundingClientRect().width > 219 && opacityOf(grip("c")) > 0.99, 3000, "c lifted")
     await commands.realKey("press", "Space")
     await until(() => row("c").getBoundingClientRect().width < 201 && opacityOf(grip("c")) < 0.41, 3000, "c dropped")
+  })
+
+  it("HR8: a list spread as a member of what a hook returns puts nothing of the group's own on its element, the hook's or the binding's", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    let moved!: ReorderList<string>
+    const Lists = (): JSX.Element => {
+      // As a custom hook hands them back: `{...made.list}`, which Solid reads as an object's keys,
+      // where `{...list}` calls the group for its spread's props alone.
+      const made = { list: createReorder({ each: order, onReorder: setOrder }), plain: reorderGroup({ values: order, onReorder: setOrder }) }
+      moved = made.list
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" data-list="hook" {...made.list}>
+            <For each={made.list.rows()}>
+              {(row) => (
+                <li class="hr-row" data-value={row.item} {...row}>
+                  {row.item}
+                </li>
+              )}
+            </For>
+          </ul>
+          <ul data-list="binding" {...made.plain} />
+        </div>
+      )
+    }
+    const { host } = mount(() => <Lists />)
+    await settle()
+    const hook = host.querySelector<HTMLElement>('[data-list="hook"]') as HTMLElement
+    const binding = host.querySelector<HTMLElement>('[data-list="binding"]') as HTMLElement
+    expect(hook.getAttributeNames().sort(), "the hook's list: its own attributes and the group's style").toEqual(["class", "data-list", "style"])
+    expect(binding.getAttributeNames().sort(), "the binding's own group, spread the same way").toEqual(["data-list", "style"])
+    expect(hook.style.getPropertyValue("overflow-anchor"), "the group's style, still").toBe("none")
+    // And it's still the group: a move reorders.
+    moved.move("a", 1)
+    flush()
+    await settle()
+    expect([...hook.querySelectorAll<HTMLElement>("[data-value]")].map((el) => el.dataset.value).join("")).toBe("ba")
   })
 })

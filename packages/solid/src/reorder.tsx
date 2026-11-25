@@ -49,6 +49,7 @@ import { constUndefined, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Rec from "effect/Record"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { isServer, type JSX } from "@solidjs/web"
@@ -305,7 +306,11 @@ const refCarrying = <G,>(attach: (element: HTMLElement) => void, props: Property
   const spreadProps: PropertyDescriptorMap = { ref: { value: self, enumerable: true }, ...props }
   const spread = spreadPropsOf<object>(spreadProps)
   Object.defineProperties(self, { [REORDER_GROUP]: { value: true }, ...spreadProps })
-  return Object.assign(self as object, reads) as G
+  // Its reads aren't enumerable. Solid calls a spread's function source for its props, `{...list}`; a
+  // group that's a member of another object, `{...made.list}`, it reads as an object, key by key, and
+  // each read was written to the element as an attribute: `group`, `axis`, `move`, `controller`.
+  const hidden = Rec.map(Object.getOwnPropertyDescriptors(reads) as Record<string, PropertyDescriptor>, (descriptor) => ({ ...descriptor, enumerable: false }))
+  return Object.defineProperties(self as object, hidden) as G
 }
 
 /**
