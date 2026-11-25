@@ -1,5 +1,6 @@
-import { LazyWardic, w } from "@wardic/solid"
-import { createSignal, For, Show } from "solid-js"
+import { createPart } from "@wardic/solid/hooks"
+import { createEffect, createSignal, For, Show } from "solid-js"
+import { wardic } from "~/lib/wardic.ts"
 
 const PIECES = [
   { id: "sofa", name: "Sofa", x: 24, y: 24, width: 120, height: 52 },
@@ -14,67 +15,110 @@ const HOLD_MS = 1500
 
 const placeOf = (piece: Piece) => ({ left: `${piece.x}px`, top: `${piece.y}px`, width: `${piece.width}px`, height: `${piece.height}px` })
 
-export default function Rearrange() {
+// A piece's motion, in parts that each do one thing.
+
+// It's dragged, and stays where it's let go.
+const dragged = createPart({ drag: true, dragMomentum: false })
+// It gives a little at the room's walls, and no further.
+const walled = (walls: () => HTMLElement | undefined) => createPart({ dragConstraints: walls, dragElastic: 0.1 })
+// In the hand, it's a little bigger.
+const lifted = createPart({ whileDrag: { scale: 1.05 } })
+
+/**
+ * A room whose pieces stay put until asked, as state and motion with no markup.
+ *
+ * - `wanted()` is whether "Rearrange" was pressed, and `rearrange()` presses it. `slow()` and
+ *   `setSlow(on)` are the "Slow connection" switch.
+ * - `piece(one)` is a piece's ward, made once the pieces are wanted: the first one made is what has
+ *   the page fetch `drag`. Until it arrives, a drag does nothing; the ward's `ready` says when it has.
+ * - `arrivedIn()` is how long `drag` took, from the press: absent until it has arrived. `state()` is
+ *   where the room is: "still", "loading" or "arrived".
+ * - `walls(element)` takes the plan: the pieces are dragged inside it.
+ *
+ * A ward brings the Features its own config uses, with nothing to name. This room names `drag` itself,
+ * as a load of its own, for one reason: so "Slow connection" can hold it back.
+ */
+export function createRearrange() {
   const [wanted, setWanted] = createSignal(false)
   const [slow, setSlow] = createSignal(false)
-  // How long `drag` took to arrive, from the press: absent until it has.
   const [arrivedIn, setArrivedIn] = createSignal<number>()
-  let plan!: HTMLDivElement
+  let plan: HTMLElement | undefined
   let pressedAt = 0
   let held = false
 
-  const rearrange = () => {
-    pressedAt = performance.now()
-    held = slow()
-    setWanted(true)
-  }
-
-  // The section's Features, loaded as it renders: it renders on the press, so that's when the page
-  // fetches `drag`. A page that has fetched it once, this one or another, has it at once.
-  const loadDrag = async () => {
+  // The room's `drag`, loaded the first time one of its wards is made. A page that has fetched it
+  // once, this one or another, has it at once.
+  const { createWard } = wardic.with(async () => {
     if (held) await new Promise((resolve) => setTimeout(resolve, HOLD_MS))
-    const { drag } = await import("~/lib/drag-feature.ts")
-    setArrivedIn(Math.round(performance.now() - pressedAt))
-    return drag
+    return (await import("~/lib/drag-feature.ts")).drag
+  })
+
+  const piece = (one: Piece) => {
+    const ward = createWard(dragged, walled(() => plan), lifted, { style: placeOf(one) })
+    // Ready: `drag` is here, and a drag moves the piece from now on. The first piece to say so times it.
+    createEffect(ward.when("ready"), () => {
+      setArrivedIn((known) => known ?? Math.round(performance.now() - pressedAt))
+    })
+    return ward
   }
 
-  const state = () => {
-    if (!wanted()) return "still"
-    if (arrivedIn() === undefined) return "loading"
-    return "arrived"
+  return {
+    wanted,
+    slow,
+    setSlow: (on: boolean) => void setSlow(on),
+    arrivedIn,
+    piece,
+    rearrange: () => {
+      pressedAt = performance.now()
+      held = slow()
+      setWanted(true)
+    },
+    state: () => {
+      if (!wanted()) return "still"
+      if (arrivedIn() === undefined) return "loading"
+      return "arrived"
+    },
+    walls: (element: HTMLElement) => {
+      plan = element
+    },
   }
+}
+
+export default function Rearrange() {
+  const room = createRearrange()
 
   return (
     <div class="room-demo">
       <div class="lazy-bar">
-        <button class="button accent rearrange" disabled={wanted()} onClick={rearrange}>
+        <button class="button accent rearrange" disabled={room.wanted()} onClick={room.rearrange}>
           Rearrange
         </button>
         <label class="switch">
-          <input type="checkbox" checked={slow()} disabled={wanted()} onChange={(event) => setSlow(event.currentTarget.checked)} />
+          <input type="checkbox" checked={room.slow()} disabled={room.wanted()} onChange={(event) => room.setSlow(event.currentTarget.checked)} />
           <span>Slow connection</span>
         </label>
         <output class="lazy-status" aria-live="polite">
-          <Show when={wanted()} fallback={<><code>drag</code> isn't loaded: the pieces stay put.</>}>
-            <Show when={arrivedIn() !== undefined} fallback={<>Loading <code>drag</code>… a drag now does nothing.</>}>
-              <code>drag</code> arrived in {arrivedIn()} ms.
+          <Show when={room.wanted()} fallback={<><code>drag</code> isn't loaded: the pieces stay put.</>}>
+            <Show when={room.arrivedIn() !== undefined} fallback={<>Loading <code>drag</code>… a drag now does nothing.</>}>
+              <code>drag</code> arrived in {room.arrivedIn()} ms.
             </Show>
           </Show>
         </output>
       </div>
       <div class="room-frame">
-        <div class="room-plan" ref={plan} data-drag={state()}>
-          <Show when={wanted()} fallback={<For each={PIECES}>{(piece) => <div class="room-piece" data-id={piece.id} style={placeOf(piece)}>{piece.name}</div>}</For>}>
-            {/* The section that brings `drag`, lazily: until it arrives, the pieces' drag props do nothing. */}
-            <LazyWardic features={loadDrag}>
-              <For each={PIECES}>
-                {(piece) => (
-                  <w.div class="room-piece" data-id={piece.id} drag dragConstraints={() => plan} dragElastic={0.1} dragMomentum={false} whileDrag={{ scale: 1.05 }} style={placeOf(piece)}>
-                    {piece.name}
-                  </w.div>
-                )}
-              </For>
-            </LazyWardic>
+        <div class="room-plan" ref={room.walls} data-drag={room.state()}>
+          {/* Plain markup until they're wanted; then each piece is on a ward, and the first ward made fetches `drag`. */}
+          <Show when={room.wanted()} fallback={<For each={PIECES}>{(one) => <div class="room-piece" data-id={one.id} style={placeOf(one)}>{one.name}</div>}</For>}>
+            <For each={PIECES}>
+              {(one) => {
+                const piece = room.piece(one)
+                return (
+                  <div class="room-piece" data-id={one.id} {...piece}>
+                    {one.name}
+                  </div>
+                )
+              }}
+            </For>
           </Show>
         </div>
       </div>
