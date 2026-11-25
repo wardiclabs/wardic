@@ -39,7 +39,9 @@ What the leaving wave has added so far:
 - **A ward spreads on a component library's part as on an element,** so the three Kobalte examples are converted with no `w.create`, 28 of the 36: *Wave 3: a component library's parts*.
 - **`createReorder` is `createWards` with a drag,** over the binding's own `reorderGroup` and `reorderItem`, so `wishlist` is converted, 29 of the 36: *`createReorder`: a list its visitor reorders*.
 - **`saved` and its fly-in into the cart are rows and two twins,** and `archive-search` and `studio-year` are under `<Presence>`, a Batch's leaving members being a presence's to keep. With the three that never had a component, 35 of the 36: *The last on components*.
-- **A hook ward says when its Features have arrived,** `"ready"` through its own `next` and `when`, kept once told, so `rearrange` is converted, 36 of the 36, and components are in the scenes alone: *The last on components*.
+- **A hook ward says when its Features have arrived,** `"ready"` through its own `next` and `when`, kept once told, so `rearrange` is converted, 36 of the 36: *The last on components*. Wardic's own components left in the storefront are `<WardicConfig>` (the root's, and `arrange-room`'s), `<Presence>` in three examples, and the scenes' `<WardicStage>` and `w.*`.
+- **A ward reads its own gestures and motion,** `hovering()`, `pressing()`, `dragging()`, `viewing()`, `focusing()` and `animating()`, the owner's names, each the reading its sensor gives, made at its first read: *Reads on the ward*.
+- **The whole branch was reviewed against `main`** on two axes, the repo's standards and the proposal's own text: *A review of the whole branch*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and in dom one optional argument: the projection hands back the twins inside a leaving element that's still a layout node, which a hook's row is.
 
 ## The API as prototyped
@@ -73,7 +75,7 @@ export const { createWard, createWards, createPresence } = wardic
 | `pop` | On a `show` ward, or in a row's part: it's taken out of the flow as it starts to leave, pinned where it was. `true` pins it by its top left; `"bottom-right"` or another corner's name pins it by that corner, for a container that resizes as it goes. |
 | `enter: false` | It starts at its `animate`, with no entrance; its `initial` is still where it enters from later. |
 | `createWards(list \| { each, key, initial }, ...parts)` | A ward for each item, with `item` and `index()`. A leaving item stays in the list it returns until its exit lands. `initial: false` gives the first list's rows no entrance. |
-| `createPresence(ward, value \| { value, key, initial })` | One thing at a time, for a value that changes: the last one leaves, then the new one enters. It returns the value on the page, and the ward given is what's spread. A value of `undefined`, `null` or `false` shows nothing. Its motion is a ward's, made by `createWard` as any other (the owner's change, 2026-11-24); it was `createPresence(value, ...parts)`. |
+| `createPresence(ward, value \| { value, key })` | One thing at a time, for a value that changes: the last one leaves, then the new one enters. It returns the value on the page, and the ward given is what's spread. A value of `undefined`, `null` or `false` shows nothing. Its motion is a ward's, made by `createWard` as any other (the owner's change, 2026-11-24); it was `createPresence(value, ...parts)`. |
 
 A converted example, `sf:examples/before-hydration/Demo.tsx`:
 
@@ -525,10 +527,42 @@ At the owner's "let's continue with the next wave" (2026-11-25). Of the seven li
     The piece carries `class`, `data-id`, `draggable="false"` and `style`. The last row is the binding's own, a piece staying at its `whileDrag` while it springs back to the wall: the same on both, and not looked into.
   - **A check that read the wrong switch said the hold didn't hold.** The page has two `.switch` inputs, the header's among them, and the first script clicked that one. The room's own is `.lazy-bar .switch`.
 - **Raised by the owner, and not built: every browser event through `when`,** so a hook holds what the markup's handlers do. Answered with what it would cost: a `when` is a memo for an effect, so it runs after the browser has finished with the event (no `preventDefault()` for a form, a key or a link), several in one flush run it once, and Wardic's `dragStart` would sit beside the browser's `dragstart`. `when("tap")` covers a press, a pointer's and the keyboard's, already. What was put forward for the rest: a part that carries its element's own handlers and attributes (`createWard(gives, { onClick: () => move(piece) })`), spread with the ward, run inside the event, joined across parts as `whileHover` is. A config carries Wardic's own callbacks today (`onTap`, `onHoverStart`, `onDragEnd`); a part's type refuses `onClick`.
-- **What it leaves:** `~/lib/wardic-layout.ts` has no importer now, as `~/lib/wardic-drag.ts` hasn't; both are still there. `saved`'s and `rearrange`'s entries in `examples/storefront/shared` still say `AnimatePresence mode="popLayout"` and `LazyWardic`. Components are in the scenes (`fire-the-kiln`, `the-shelf`, `lib/scene-view.tsx`) and nowhere else in the Solid 2 storefront; the boundary is in `catalogue` and the two Batches.
+- **What it leaves:** `~/lib/wardic-layout.ts` has no importer now, as `~/lib/wardic-drag.ts` hasn't; both are still there. `saved`'s and `rearrange`'s entries in `examples/storefront/shared` still say `AnimatePresence mode="popLayout"` and `LazyWardic`. Wardic's own components left in the Solid 2 storefront: `<WardicConfig>` at the root (`App.tsx`, the header's reduced-motion switch) and in `arrange-room` (`transformPagePoint`); the boundary, in `catalogue` and the two Batches; and the scenes' `<WardicStage>` and `w.*` (`fire-the-kiln`, `the-shelf`, `kintsugi`, `turn-the-vase`, `lib/scene-view.tsx`). An earlier wording of this line said the scenes alone, which the review below corrected.
 - **Checked.** Two tests in a real browser, twenty-eight in the file (HP26, HP27), each seen to fail with its fix out. The whole Solid 2 browser project, 756; the hydration projects, 253; the server's, 170; a Stage's, 13. dom's own browser tests pass with the new argument; three timing tests of other packages failed in the run of every project at once and pass alone. The storefront's smoke, 93 of 95, the two that fail on `main`, with the machine at 15 to 18%. No stray attribute on any of 46 routes.
   - **With `"ready"` and `rearrange`:** four tests more in a real browser with a real mouse (HY1 to HY4), HY1 seen to fail with the load ignored, and its types (T6). The whole Solid 2 browser project, 760; the hydration project, 54; the server's, 170; a Stage's, 13. The smoke, 93 of 95, the two that fail on `main`, `rearrange` by its press and its drag; a first run stopped at the kiln's button with the machine at 15%, the page itself found whole on the build. No stray attribute on any of 46 routes.
   - **Not this wave's, and red:** `site/test/solid-examples.test.ts` (EX6) reads the examples in the hooks' doc comments against the package's main entry, where `Presence` is a type and `createPresence` takes nothing: ten errors, from comments written in earlier waves. The checker would need to know the hooks' entry.
+
+#### A review of the whole branch
+
+At the owner's word (2026-11-25), every change since `main` read on two axes, apart, by two reviewers that changed nothing: the repo's documented standards with a baseline of code smells, and the proposal's own text with the owner's goal ("completely move away from components entirely", "all of the animation state to be defined/managed by wardic"). Eleven of their claims were checked in the code and held. What it found, shortly; the hooks' Effect-first lint findings were known and left out.
+
+- **Standards, hard.** Memos that do more than derive: `createPresence`'s `on` memo mutates and queues a write to its own source, a row's `shownFor` runs in two memos and queues one, the rows' memo makes roots and measures, and six signals take a blanket `ownedWrite`. Effects that compare. The page's runtime kept in a module and never ended, and `TWINS` a strong set across pages. The binding's first import of `@wardic/dom`'s root. One guard written three times where `Predicate.isObject` is it, and native array methods in ten places. `follow` and `followers` against the glossary's Follower.
+- **Standards, judgement.** `ShowState` reassigned from five functions; a ward's `when`, `next` and `each` shadowing its prototype's; `<Presence>` a wrapper and no more; the event table in `auto.ts` a copy of the lifecycle's, without its drag and layout events; names that say little (`Begun`, `Kept`, `Taken`, `Latent`, `On`).
+- **Spec, missing.** The components still needed, as *The last on components* now lists them. The state still the app's: a `<Show>` for each presence, a `<For>` for each list, signals that only feed motion, sequencing by hand, handlers in markup that only move things, and a `<Show>` with a `layoutId` for a tab's mark.
+- **Spec, not asked for.** `<Presence>`'s `custom`, `propagate` and `presenceAffectsLayout`; `createInstantLayoutTransition` and `createResetProjection`, exported and used by nothing; `StagePresenceSource`; `PartConfig.popBox` in the public type.
+- **Spec, contradicted.** A presence's ward with `exit` and no `animate` leaves at once, saying nothing. `exit: false` runs and doesn't typecheck. Four lines of this document, corrected since.
+- **One cause under most of the hard ones,** as read here and not by either reviewer: "comes and goes" is built over a ward that doesn't know of it, `show` wired through its config with memos, effects and signals of the hooks' own. A ward that left by itself, retargeting its spine, telling its exits and handing back its twins, would need none of them, and is what dropping `<AnimatePresence>` from the package, and not from the markup alone, waits on.
+- **Put to the owner, and theirs to pick from:** gesture and motion reads on the ward (built, below); a sensor for a Batch's hovered member and a Reorder group's held item; a part that carries its element's handlers, which a second spread of a plain props object does already; one layout ward that flies; a hook that takes the children and gives them back, in `<Presence>`'s place; `transformPagePoint` as a key of the ward that drags. Advised against: a ward that holds what's open, which is the app's to say and Solid's to derive.
+
+#### Reads on the ward
+
+The first of those the owner took, with their names: "keep the sensors and use those names, although I'd like 'viewing', 'focusing' for the other sensors".
+
+```tsx
+const card = createWard({ whileHover: lift })
+<article {...card}>{card.hovering() ? "Over" : "Away"}</article>
+```
+
+- **Six accessors on a hook ward:** `hovering()`, `pressing()`, `dragging()`, `viewing()`, `focusing()` and `animating()`. Each gesture's is what its sensor reads given the ward, a signal over the ward's own events, so nothing listens to the element twice; `animating()` is `isPending(() => ward.settled())` by a name someone would guess.
+- **The sensors stay.** `createHover()` as an element's `ref` has no ward to read, and `createDrag(handle)` gives a drag's samples where `dragging()` says yes or no.
+- **Nothing is made until one is read** (`hooks/reads.ts`). A getter makes its signal and listens at its first read, and keeps the accessor: `card.hovering` is the same one each time, and reads the same taken off the ward (HD7). A read asks for its gesture's Feature as a first listener does, so `createWard({})` reads `hovering()` with no `whileHover` (HD1, HD4: both fail with the ask out). `dragging()` asks for nothing: a ward drags by its config.
+- **The sensors themselves aren't imported:** each brings its Feature with it, in its module, and the hooks' chunk would carry all five for every page.
+- **`focusing()` watches the element,** a ward telling no focus events: the Focus gesture of the ward's own Features, once it and the element are there, and again on another element.
+- **False on a server, each of them,** and its markup can read them (HF9).
+- **Throwaway where they sit:** six getters defined on each ward, one function apiece for every ward. A real one has them on the prototype every ward shares, beside `settled` and `tapped`, and a ward carries nothing.
+- **Not carried:** a `createPart(fn)`'s ward; `focusing()` on a `createReorder`'s row, which has no Features of its own to ask.
+- **In two examples:** `product-grid`'s card says `card.hovering()` where it made `createHover(card)`, and `stock`'s meter `fill.animating` where it wrote `isPending(() => fill.settled())`. On the build beside the published shop: the card's photo at 1.05 under the pointer and the card 4 px up on both, the next card's still; the meter's label "filling…" for 600 ms and the same 36 frames of the bar's travel on both, after "When" changes.
+- **Checked.** Seven tests in a real browser with a real mouse (HD1 to HD7), one on a server (HF9), its types (T7: `inView` and `focused` are errors). The whole Solid 2 browser project, 767; the hydration project, 54; the server's, 171; a Stage's, 13. The smoke, 93 of 95, the two that fail on `main`, the machine at 24%. No stray attribute on any of 46 routes.
 
 ### Another Environment: the hooks over a Stage
 
@@ -680,7 +714,7 @@ What a function part can do: be handed the ward it's part of, listen to it, read
 **`part` is `createPart`** (2026-11-24, the owner's name). Three reasons it holds:
 
 - **Its function is a hook's body.** It runs once for each ward the part is given to, as that ward is made and under its owner, and it's where a part calls `createSignal`, `createEffect` and `createSpring`. `create` says so, as it does on every hook beside it.
-- **One prefix.** Everything a component imports is `create*`, so the whole API comes up under one word.
+- **One prefix.** Everything a component imports is `create*`, so the whole API comes up under one word. One isn't: `useAnimateLayout`, the binding's own name, which `sort-by` imports.
 - **`part` is a local's name.** The hooks' own code has `parts.map((part) => …)`, which shadowed the import; an app's would too.
 
 What the name costs: every other `create*` here gives something live, for one element, and `createPart(fn)` gives a description any number of wards can take. Solid's `createContext` is the same kind of `create`, called once in a module for something made use of later.
@@ -782,17 +816,17 @@ Where the converted examples stand:
 
 | Example | What it reads | How |
 | --- | --- | --- |
-| `product-grid` | Whether a card is hovered | `createHover(card)`, in place of two effects and a signal |
+| `product-grid` | Whether a card is hovered | `card.hovering()`, the ward's own read since 2026-11-25; `createHover(card)` before it, in place of two effects and a signal |
 | `before-after` | Whether the handle is held | `createDrag(handle)`, as on `main` |
 | `magnifier` | The pointer's point at each move | `when("hover")`, `when("pressStart")`, `when("pan")`: events, kept |
 | `spotlight` | The pointer's point, and its leaving | `when("hover")`, `when("hoverEnd")`: events, kept |
 
-**Two places a sensor doesn't reach yet,** both in examples still on components:
+**Two places a sensor doesn't reach yet,** both on hooks now, and both keeping the signal the rule says not to:
 
 - `studio-year` keeps the hovered point of a Batch from its `hoverStart` and `hoverEnd`. No sensor takes a Batch and gives its hovered member.
 - `wishlist` keeps the held piece of a Reorder group from its `holdStart` and `holdEnd`. No sensor reads a group's hold.
 
-Animation state is the same shape, and stage 2's: `stock` reads `isPending(() => fill.settled())` for "filling", which `animating()` would say.
+Animation state is the same shape: `stock` read `isPending(() => fill.settled())` for "filling", and reads `fill.animating()` now (*Reads on the ward*).
 
 ## Small decisions made along the way
 
@@ -878,5 +912,5 @@ The order is the owner's from 2026-11-24, once the aim became hooks in the compo
 
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
 2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, the two Batches under `<Presence>`, and `rearrange` on a ward's `"ready"`. Left: a hook form of a Batch's leaving members, and, if the owner wants it tried, a part that carries its element's own handlers.
-3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, state reads, the `frame` key, and one ward that flies for the tab indicators.
+3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, the `frame` key, and one ward that flies for the tab indicators. State reads are done (*Reads on the ward*). The review's list is the owner's to pick from next (*A review of the whole branch*).
 4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
