@@ -43,12 +43,14 @@
  * @module
  */
 import { type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
-import { identity } from "effect/Function"
+import * as Arr from "effect/Array"
+import { constFalse, constVoid, identity } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import type { Part } from "./part.ts"
-import { exitsNow, type HookWard, type HookWardOf, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
+import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -120,6 +122,13 @@ interface Kept<T> {
   readonly dispose: () => void
   /** Where it was as it started to leave, measured before the list's change reached the page: its pop's place. */
   readonly popped: { box: PopBox | undefined; leaving: boolean }
+  /** Whether it has been out of the list, and whether it's leaving with no way back. */
+  readonly fate: { away: boolean; over: boolean }
+  /**
+   * Whether it's shown, for whether its item is in the list now. Asked by its own ward and by the list,
+   * in whichever order Solid runs them: the same answer either way.
+   */
+  readonly shownFor: (here: boolean) => boolean
 }
 
 /** How a list's rows are kept: how they match, whether the first have an entrance, and whether a new one waits. */
@@ -130,6 +139,12 @@ export interface Keeping<T> {
   readonly waits: boolean
   /** What makes one item's ward, where a row's is made of its item: a Reorder group's item. Left out, `ward` for all. */
   readonly wardFor?: ((item: T) => HookWardOf) | undefined
+}
+
+/** A row's own part: what a function among the parts gives of it, or the part as it is. */
+const partFor = <T>(part: RowPart<T>, row: Row<T>): Part => {
+  if (Predicate.isFunction(part)) return part(row)
+  return part
 }
 
 /** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed. */
@@ -175,7 +190,12 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           if (now.has(key)) last = now.get(key) as T
           return last
         })
-        const index = (): number => positions().get(key) ?? -1
+        // By its ward, not its key: an item back beside the row it left has two rows under one key.
+        const index = (): number => {
+          const at = positions().get(made)
+          if (Predicate.isUndefined(at)) return -1
+          return at
+        }
         const row: Row<T> = {
           get item() {
             return item()
@@ -183,17 +203,44 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           index,
         }
         const popped: Kept<T>["popped"] = { box: undefined, leaving: false }
-        const made = makerOf(first)({ show: () => present().has(key) }, ...parts.map((part) => (Predicate.isFunction(part) ? part(row) : part)), listPart(inFirstList, popped))
+        const fate: Kept<T>["fate"] = { away: false, over: false }
+        // Read late: its ward isn't made yet as its `show` is.
+        let committed: () => boolean = constFalse
+        let release: () => void = constVoid
+        // An item that comes back while its row leaves turns the row round, unless what the row held as
+        // it left has ended, the twins it handed home: those don't come back on its element. That row
+        // goes on leaving, shown no more, and the list makes the item a row of its own. The new row's
+        // twins are the ones on the page from then on, so the old row waits for no handover: it's gone
+        // as its own exit lands, and doesn't lie unseen over the row that took its place.
+        const shownFor = (here: boolean): boolean => {
+          if (fate.over) return false
+          if (!here) {
+            fate.away = true
+            return false
+          }
+          if (fate.away && committed()) {
+            fate.over = true
+            // After this read: it may be a memo's, and letting go writes.
+            queueMicrotask(release)
+            return false
+          }
+          fate.away = false
+          return true
+        }
+        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...parts.map((part) => partFor(part, row)), listPart(inFirstList, popped))
+        committed = () => leaveCommitted(made)
+        release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
         Object.defineProperty(made, "index", { value: index })
-        const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped }
+        const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped, fate, shownFor }
         // Its exit landed: it leaves what's rendered, and its ward goes with it.
         createEffect(
           () => made.mounted(),
           (mounted) => {
             if (mounted) return
-            if (untrack(present).has(key)) return
-            kept.delete(key)
+            // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
+            if (!fate.over && untrack(present).has(key)) return
+            if (kept.get(key) === entry) kept.delete(key)
             order = order.filter((other) => other !== entry)
             // Its exit's end is told while it can still be heard: its ward ends with this root.
             exitsNow(made)
@@ -205,14 +252,26 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
       }),
     ) as Kept<T>
 
+  /** Whether `entry` is on its way out: its item out of the list, or back in it with a row of its own. */
+  const leavingIn = (entry: Kept<T>, now: ReadonlyMap<unknown, T>): boolean => {
+    if (entry.fate.over) return true
+    return !now.has(entry.key) && kept.get(entry.key) === entry
+  }
+
   const rows = createMemo<ReadonlyArray<Kept<T>>>(() => {
     dropped()
     const now = present()
+    // A row whose item is back, and which can't turn round: it's the list's no longer under that key,
+    // so the item gets a row of its own below. It stays among the rows until it has gone.
+    Iter.forEach(now.keys(), (key) => {
+      const back = kept.get(key)
+      if (Predicate.isNotUndefined(back) && !back.shownFor(true)) kept.delete(key)
+    })
     // The rows this change takes out, measured now, while the page is still as it was and every one
     // of them is in the flow: each that pops is then pinned where it was, however many leave together
     // and whatever comes in beside them (a presence measures its leavers ahead the same way).
     for (const entry of order) {
-      const leaving = !now.has(entry.key) && kept.has(entry.key)
+      const leaving = leavingIn(entry, now)
       const anchors = popAnchorsFor(entry.ward)
       if (leaving && !entry.popped.leaving && Predicate.isNotUndefined(anchors)) {
         const el = untrack(() => sensedOf(entry.ward)?.element())
@@ -223,7 +282,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     }
     const next: Array<Kept<T>> = []
     // Waiting: while a row is still leaving, a new item stays out, and comes once the last has gone.
-    const held = keeping.waits && order.some((entry) => !now.has(entry.key) && kept.has(entry.key))
+    const held = keeping.waits && order.some((entry) => leavingIn(entry, now))
     const inFirstList = !started
     started = true
     for (const [key, item] of now) {
@@ -238,17 +297,15 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     // The rows still leaving go back where they were, among the rows that stay.
     for (let at = 0; at < order.length; at++) {
       const entry = order[at] as Kept<T>
-      if (now.has(entry.key)) continue
-      if (!kept.has(entry.key)) continue
+      if (!leavingIn(entry, now)) continue
       next.splice(Math.min(at, next.length), 0, entry)
     }
     order = next
     return next
   })
   const positions = createMemo(() => {
-    const places = new Map<unknown, number>()
-    const list = rows()
-    for (let at = 0; at < list.length; at++) places.set((list[at] as Kept<T>).key, at)
+    const places = new Map<object, number>()
+    Arr.forEach(rows(), (entry, at) => places.set(entry.ward, at))
     return places
   })
   return createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))

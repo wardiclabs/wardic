@@ -141,6 +141,11 @@ export interface ShowState {
   /** Told once it's gone: its exit has landed and nothing holds it. A presence's cue for its next value. */
   gone: () => void
   /**
+   * Told that what it handed on holds it no more: a list's row whose item has a row of its own, with
+   * twins of its own. The handovers go on, the projection's to draw; it leaves by its own exit alone.
+   */
+  letGo: () => void
+  /**
    * What's on the page, by identity: another once what was there has gone. Whether it's mounted, for a
    * `show` ward; a presence's value, which one value takes over from another with nothing between.
    * What its exits' ends are told by ({@link tellingExits}).
@@ -161,6 +166,7 @@ export const showState = (): ShowState => {
     released: constVoid,
     committed: false,
     gone: constVoid,
+    letGo: constVoid,
     // Read late: `show`'s wiring gives it its `mounted`.
     onPage: () => state.mounted(),
   }
@@ -529,18 +535,28 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     // way, their wards ended by the navigation and not by it.
     const ask = (): void => {
       if (leave !== leaves) return
-      const drop = system.handBackWithin(el, () => {
-        // A handover from a leave it has since turned round from: nothing of this one to let go.
-        if (leave !== leaves) return
-        state.holds -= 1
-        state.released()
-      })
-      if (Option.isSome(drop)) state.holds += 1
+      // Its own layout node, if it has one, lives on while it leaves (`live`): a row that lays out.
+      const drop = system.handBackWithin(
+        el,
+        () => {
+          // A handover from a leave it has since turned round from: nothing of this one to let go.
+          if (leave !== leaves) return
+          state.holds -= 1
+          state.released()
+        },
+        true,
+      )
+      if (Option.isSome(drop)) {
+        state.holds += 1
+        dropHeld = drop.value
+      }
       // What it still holds with no other to take it stays a later twin's to take while it's on the
       // page (ADR-0010 *Amendment (#402)*), and one that does holds it for that handover. Kept this way
       // so it can be ended as the element goes: left to a task's end, a twin nobody took kept its record
       // for as long as nothing asked, and a card made much later flew in from where it had been.
       forget = system.keepLeaving(el, () => {
+        // Taken after it let go, or turned round: not this leave's to hold for.
+        if (leave !== leaves) return constVoid
         state.holds += 1
         return () => {
           if (leave !== leaves) return
@@ -565,7 +581,25 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     forget = undefined
     end()
   }
-  onCleanup(forgetKept)
+  // The handovers of what it handed back, dropped at once: as its ward ends with any still running.
+  let dropHeld: (() => void) | undefined
+  onCleanup(() => {
+    // A leave still to be asked about at its task's end is nobody's once its ward has ended.
+    leaves += 1
+    const drop = dropHeld
+    dropHeld = undefined
+    if (Predicate.isNotUndefined(drop)) drop()
+    forgetKept()
+  })
+  // What it handed on holds it no more (a list's row whose item has a row of its own): the handovers
+  // run on, hidden or drawn by the projection, until its ward ends; a twin that comes later isn't its
+  // to wait for; and it's gone as its own exit lands, or now if that has.
+  state.letGo = () => {
+    leaves += 1
+    state.holds = 0
+    forgetKept()
+    state.released()
+  }
   /**
    * It's shown again: what still held it lets go. A presence's ward that handed twins home is shown
    * again only on a new element, with twins of its own; a `show` ward's turns round where it is, its
@@ -809,6 +843,30 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
   }
 }
 
+// Module state (#460, Q7): each `show` ward's state, held weakly by the ward, for the list that made it to read.
+const SHOWN = new WeakMap<object, ShowState>()
+
+/**
+ * Whether `ward`'s leave can't be turned round: the wards of the twins it handed home as it left have
+ * ended ({@link ShowState.committed}). A list reads it of a row whose item has come back: that row
+ * goes on leaving, and the item has a row of its own, on a new element. False for any other ward.
+ */
+export const leaveCommitted = (ward: object): boolean => {
+  const state = SHOWN.get(ward)
+  if (Predicate.isUndefined(state)) return false
+  return state.committed
+}
+
+/**
+ * `ward` leaves by its own exit alone from here on ({@link ShowState.letGo}): a list tells it of a row
+ * whose item has come back to a row of its own. Nothing for any other ward.
+ */
+export const letGo = (ward: object): void => {
+  const state = SHOWN.get(ward)
+  if (Predicate.isUndefined(state)) return
+  state.letGo()
+}
+
 /** The key a ward's exit is told through: with none in its parts, it leaves at once, and nothing is wired. */
 const animates = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
 
@@ -892,6 +950,7 @@ const wardOf =
     if (Predicate.isNotUndefined(made.show)) {
       wire(made)
       tellingExits(ward, state)
+      SHOWN.set(ward, state)
       return withMounted(ward, mounted, shown)
     }
     if (!open) return withMounted(ward, mounted, shown)

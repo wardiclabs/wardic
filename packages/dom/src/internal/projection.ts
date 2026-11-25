@@ -1085,9 +1085,13 @@ export interface ProjectionSystem extends Inspectable.Inspectable {
    * handleLeave} declined: each crossfades onto its other twin, following the leaver's own exit.
    * `onDone` once every handover has ended; the returned call drops them at once. `None` when it held
    * none, so presence runs its exit alone.
+   *
+   * `live` (probe: hooks-first): `el` is a layout node still, where a presence child's has ended by
+   * now. A hook's ward outlives its place on the page and runs its own exit, so a list's row that
+   * lays out is one as it leaves: the twins inside it are handed back all the same.
    */
   // ADR-0010 *Amendment (#181)*.
-  readonly handBackWithin: (el: HTMLElement, onDone: () => void) => Option.Option<() => void>
+  readonly handBackWithin: (el: HTMLElement, onDone: () => void, live?: boolean) => Option.Option<() => void>
   /**
    * A presence child leaving with nobody to take its twins over: the twins it held as it went, inside it
    * or it a twin itself, stay a later twin's to take over while it's on the page, until the returned
@@ -5594,9 +5598,9 @@ export const makeProjectionSystem = (
    * once every one's handover has ended; the call returned drops them at once (an interrupted exit).
    * `undefined` when it held none.
    */
-  const doHandBackWithin = (el: HTMLElement, onDone: () => void): (() => void) | undefined => {
+  const doHandBackWithin = (el: HTMLElement, onDone: () => void, live: boolean): (() => void) | undefined => {
     touchLeavers()
-    if (elementToNode.has(el)) return undefined
+    if (Bool.and(Bool.not(live), elementToNode.has(el))) return undefined
     if (isHeldTwin(el)) return undefined
     const twins = reintroduceTwinsWithin(el, (held) =>
       UndefinedOr.map(held.chain, (chain) =>
@@ -5635,9 +5639,9 @@ export const makeProjectionSystem = (
       Effect.sync(() => doHandleLeave(el, onDone)).pipe(Spans.withSpan("wardic.projection.handleLeave")),
     )
 
-  const handBackWithin: ProjectionSystem["handBackWithin"] = (el, onDone) =>
+  const handBackWithin: ProjectionSystem["handBackWithin"] = (el, onDone, live) =>
     runtime.runSync(
-      Effect.sync(() => Option.fromUndefinedOr(doHandBackWithin(el, onDone))).pipe(
+      Effect.sync(() => Option.fromUndefinedOr(doHandBackWithin(el, onDone, live === true))).pipe(
         Spans.withSpan("wardic.projection.handBackWithin"),
       ),
     )

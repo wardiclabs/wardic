@@ -690,6 +690,180 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  it("HP26: an item back in its list while its row leaves with a twin handed on has a row of its own, and the old one goes on out", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const [carted, setCarted] = createSignal<string>()
+    const View = (): JSX.Element => {
+      const rows = createWards(list, { exit: { opacity: 0, transition: { type: "tween", duration: 0.5 } } }, { pop: true })
+      // Where a piece moved out of the list flies to: its photo's twin, a row itself, which leaves by
+      // an exit of its own once the piece is back, and so is still on the page as the photo flies home.
+      const arrivals = createWards(
+        { value: carted },
+        (arrival) => ({ layoutId: () => `piece-${arrival.item}`, layoutCrossfade: false }),
+        { transition: { layout: { type: "tween", duration: 0.5 } }, exit: { opacity: 0, transition: { type: "tween", duration: 0.25 } } },
+      )
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <For each={rows()}>
+            {(row) => {
+              // Its flight home is a long one: longer than its row's exit.
+              const twin = createWard({ layoutId: () => `piece-${row.item}`, layoutCrossfade: false, transition: { layout: { type: "tween", duration: 1.2 } } })
+              return (
+                <div data-row={row.item} {...row}>
+                  <div class="hp-big" data-photo={row.item} {...twin} />
+                </div>
+              )
+            }}
+          </For>
+          <For each={arrivals()}>{(arrival) => <div class="hp-home" data-cart {...arrival} />}</For>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const rowsOf = (name: string): Array<HTMLElement> => [...host.querySelectorAll<HTMLElement>(`[data-row="${name}"]`)]
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    await until(() => rowsOf("a").length === 1, 2000, "a's row on the page")
+    for (let frame = 0; frame < 6; frame++) await raf()
+    const old = rowsOf("a")[0]!
+    // Moved out: its row leaves, and its photo's twin comes where it flies to.
+    const leftAt = performance.now()
+    setList(["b"])
+    flush()
+    setCarted("a")
+    flush()
+    await until(() => opacityOf(old) < 0.85, 2000, "a's row leaving")
+    const whenBack = opacityOf(old)
+    // Refused: the piece is back in the list while its row is still on its way out, and its twin goes.
+    setList(["a", "b"])
+    setCarted(undefined)
+    flush()
+    let highest = whenBack
+    let together = false
+    let goneAt = -1
+    await until(
+      () => {
+        if (old.isConnected) highest = Math.max(highest, opacityOf(old))
+        if (old.isConnected && rowsOf("a").length === 2) together = true
+        if (!old.isConnected && goneAt < 0) goneAt = performance.now()
+        return !old.isConnected && rowsOf("a").length === 1
+      },
+      4000,
+      "the old row gone, and one row for a",
+    )
+    expect(together, "the item's own row came while the old one was still leaving").toBe(true)
+    expect(highest, "the old row never turned round").toBeLessThan(whenBack + 0.05)
+    // It went as its own exit landed, 500 ms from its leave: it didn't wait, unseen and over the row
+    // that took its place, for the photo's 1200 ms flight home to end.
+    expect(goneAt - leftAt, "how long the old row stayed").toBeLessThan(900)
+    const fresh = rowsOf("a")[0]!
+    expect(fresh, "a new element").not.toBe(old)
+    for (let frame = 0; frame < 100; frame++) await raf()
+    // Its photo's twin is a live one: moved out again, the twin it flies to starts from the photo's place.
+    const photoAt = left(fresh.querySelector("[data-photo]")!)
+    setList(["b"])
+    flush()
+    setCarted("a")
+    flush()
+    await until(() => host.querySelector("[data-cart]") !== null, 2000, "the twin it flies to")
+    const cart = host.querySelector<HTMLElement>("[data-cart]")!
+    let farthest = 0
+    for (let frame = 0; frame < 8; frame++) {
+      farthest = Math.max(farthest, left(cart))
+      await raf()
+    }
+    expect(farthest, `from where the photo was (${photoAt}), not made at its own place`).toBeGreaterThan(photoAt - 60)
+    unmount()
+  })
+
+  it("HP27: a leaving row's twin is hidden while the one that takes it over flies, whenever that one comes, and whether or not the row lays out", async () => {
+    // When the twin it flies to comes, after the row has left: before anything else runs, later in
+    // the same task (an `onFlush`'s write, a second flush of one click), a task on, or a frame on.
+    const waits: ReadonlyArray<readonly [string, () => Promise<void>]> = [
+      ["the same block", () => Promise.resolve()],
+      ["a microtask on", () => Promise.resolve()],
+      ["a task on", () => new Promise<void>((resolve) => setTimeout(resolve, 0))],
+      ["a frame on", () => raf()],
+    ]
+    // A row that only leaves, and one that's a layout element too: its own node lives on as it goes.
+    const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<Part>]> = [
+      [false, []],
+      [true, [{ layout: true }]],
+    ]
+    for (const [laysOut, laying] of kinds) {
+      for (const [when, wait] of waits) {
+        const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+        const [carted, setCarted] = createSignal<string>()
+        const Cart = (props: { readonly id: string }): JSX.Element => {
+          const twin = createWard({ layoutId: () => `piece-${props.id}`, layoutCrossfade: false, transition: { layout: { type: "tween", duration: 0.5 } } })
+          return <div class="hp-home" data-cart {...twin} />
+        }
+        const View = (): JSX.Element => {
+          const rows = createWards(list, { exit: { opacity: 0, transition: { type: "tween", duration: 0.2 } } }, { pop: true }, ...laying)
+          return (
+            <section style={{ position: "relative", width: "600px", height: "400px" }}>
+              <style>{`${TWIN_CSS}.hp-row{height:40px}`}</style>
+              <For each={rows()}>
+                {(row) => {
+                  const twin = createWard({ layoutId: () => `piece-${row.item}`, layoutCrossfade: false })
+                  return (
+                    <div class="hp-row" data-row={row.item} {...row}>
+                      <div class="hp-big" data-photo={row.item} {...twin} />
+                    </div>
+                  )
+                }}
+              </For>
+              <Show when={carted()} keyed>
+                {(id) => <Cart id={id} />}
+              </Show>
+            </section>
+          )
+        }
+        const { host, unmount } = mount(() => <View />)
+        await until(() => host.querySelector('[data-row="a"]') !== null, 2000, "a's row on the page")
+        for (let frame = 0; frame < 6; frame++) await raf()
+        const old = host.querySelector<HTMLElement>('[data-row="a"]')!
+        const photo = old.querySelector<HTMLElement>("[data-photo]")!
+        const started = performance.now()
+        setList(["b"])
+        if (when === "the same block") {
+          flush()
+          setCarted("a")
+          flush()
+        } else {
+          flush()
+          await wait()
+          setCarted("a")
+          flush()
+        }
+        let shownWithCart = 0
+        let hiddenWithCart = 0
+        let rowGoneAt = -1
+        let cartFirstLeft = -1
+        for (let frame = 0; frame < 50; frame++) {
+          await raf()
+          const cart = host.querySelector<HTMLElement>("[data-cart]")
+          if (cart !== null && cartFirstLeft < 0) cartFirstLeft = Math.round(cart.getBoundingClientRect().left - host.getBoundingClientRect().left)
+          if (!old.isConnected && rowGoneAt < 0) rowGoneAt = Math.round(performance.now() - started)
+          if (cart !== null && old.isConnected && opacityOf(old) > 0.05) {
+            const style = getComputedStyle(photo)
+            if (style.visibility === "hidden" || Number(style.opacity) < 0.02) hiddenWithCart += 1
+            else shownWithCart += 1
+          }
+        }
+        const which = `rows lay out ${laysOut}, the twin ${when}`
+        // One photo flies, not two: the row's own is never drawn beside the one that took it over.
+        expect(shownWithCart, `${which}: frames the row's photo was drawn with its twin on the page`).toBe(0)
+        expect(hiddenWithCart, `${which}: frames it was hidden`).toBeGreaterThan(0)
+        // The row stays for the handover, past its own exit's 200 ms.
+        expect(rowGoneAt, `${which}: when the row went`).toBeGreaterThan(400)
+        // And the twin flew from the photo's place (260), not made at its own (20).
+        expect(cartFirstLeft, `${which}: where the twin was first drawn`).toBeGreaterThan(200)
+        unmount()
+      }
+    }
+  })
+
   it("HP13: a row given its value as its Subject moves an element nothing spread it on, from its first frame", async () => {
     const [tab, setTab] = createSignal("a")
     const Tabs = (): JSX.Element => {
