@@ -4,11 +4,13 @@
 //
 // - T1: `read`'s keys and values typed across several parts, a `createPart(fn)`'s config among them.
 // - T2: a follower's variant names checked against the names its leader hands down.
+// - T3: the built `createPart`, given a config, checks it where it's written. Not an experiment: it's
+//   the hook's own types, kept here beside the other two.
 //
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import type { Followers } from "../src/hooks/part.ts"
+import { createPart, type Followers } from "../src/hooks/part.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
 
@@ -100,3 +102,13 @@ export const alone = typedWard({ variants: { anything: { x: 0 } } })
 // gesture's own name from a misspelt one. A real version would let a follower's own props name theirs.
 // @ts-expect-error "pressed" is the follower's own, which this check doesn't allow for.
 export const own = typedWard({ follow: leader, whileTap: "pressed", variants: { rest: { x: 0 }, pressed: { x: 1 } } })
+
+// T3: `createPart` given a config. A literal keeps its type with no `as const`.
+export const springy = createPart({ transition: { type: "spring", stiffness: 400, damping: 28 } })
+// @ts-expect-error `animte` is no key of a part: the error is here, not where a ward takes it.
+export const misspeltKey = createPart({ animte: { opacity: 1 } })
+// @ts-expect-error a transition's `type` is one of its own names.
+export const misspeltType = createPart({ transition: { type: "sprong", stiffness: 400 } })
+// A function part's config is checked the same way.
+// @ts-expect-error `animte` again, in what a function part returns.
+export const misspeltReturn = createPart(() => ({ animte: { opacity: 1 } }))

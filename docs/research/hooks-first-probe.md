@@ -380,6 +380,14 @@ What a function part can do: be handed the ward it's part of, listen to it, read
 
 What the name costs: every other `create*` here gives something live, for one element, and `createPart(fn)` gives a description any number of wards can take. Solid's `createContext` is the same kind of `create`, called once in a module for something made use of later.
 
+**`createPart` takes a config too** (the probe's addition, not asked for; one commit, to drop if it isn't wanted). Given a plain config it returns that same object, and its only work is the checker's: the config is checked against a part's type where it's written. A plain object is still a part without it. What it changes, each a line of `hooks-first-types.ts` (T3):
+
+- **A literal keeps its type.** The proposal's `spring` part was `({ transition: { type: "spring", … } }) as const`; without the `as const`, `type` widened to `string` and the error came at the `createWards` that took the part, not at the part. It's now `createPart({ transition: { type: "spring", … } })`.
+- **A misspelt key is an error where it's written.** A plain object in a constant has no such check anywhere: `createWard` takes a constant with a key it doesn't know beside one it does (`{ animte: …, animate: … }` compiles).
+- **Its keys complete** as a ward's config does.
+
+Its type is the part's (`PartConfig`), not the literal's. A real version that types `read` across parts (T1) would keep the literal's, and would then have to check its keys another way.
+
 `createWards` is now in four examples, and `createPresence` in four.
 
 ### Each example's own hook

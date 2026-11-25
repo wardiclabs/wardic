@@ -4,7 +4,8 @@
  *
  * - **A part** is a config object, or `createPart((ward) => config)` for one that listens to the ward
  *   it's part of. A bare function isn't a part: the ward's own error for a whole config given as an
- *   accessor still catches it (ADR-0045 *Amendment (#259)*).
+ *   accessor still catches it (ADR-0045 *Amendment (#259)*). `createPart(config)` is the config itself,
+ *   checked where it's written.
  * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
  *   name, then key by key; anything else is the later part's.
@@ -89,10 +90,17 @@ export interface FunctionPart {
 /** A part of a ward: a config, or `createPart(fn)`. */
 export type Part = PartConfig | FunctionPart
 
+type Make = (ward: PartWard) => PartConfig
+
+const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction(given)
+
 /**
- * A part that listens to the ward it's part of. `make` is a hook's body: it's called once for each ward
- * the part is given to, as that ward is made and under its owner, with a ward whose events and reads
- * are the finished ward's. So the part is written once and every ward that takes it has its own run.
+ * A part, written apart from the wards that take it.
+ *
+ * **Given a function of its ward,** it's a part that listens to the ward it's part of. `make` is a
+ * hook's body: it's called once for each ward the part is given to, as that ward is made and under its
+ * owner, with a ward whose events and reads are the finished ward's. So the part is written once and
+ * every ward that takes it has its own run.
  *
  *     const dragToClose = (close: () => void) =>
  *       createPart((sheet) => {
@@ -101,8 +109,19 @@ export type Part = PartConfig | FunctionPart
  *         })
  *         return { drag: "y", dragSnapToOrigin: true }
  *       })
+ *
+ * **Given a config,** it's that config and nothing more, checked where it's written: its keys complete
+ * there, a misspelt one is an error there, and a literal keeps its type with no `as const`. A plain
+ * object is a part without it; this is for one a reader should see is a part.
+ *
+ *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
  */
-export const createPart = (make: (ward: PartWard) => PartConfig): FunctionPart => ({ [PART]: make })
+export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart
+export function createPart(config: PartConfig): PartConfig
+export function createPart(given: PartConfig | Make): Part {
+  if (isMake(given)) return { [PART]: given }
+  return given
+}
 
 /** Whether `value` is a `createPart(fn)`. */
 export const isFunctionPart = (value: unknown): value is FunctionPart => Predicate.hasProperty(value, PART)

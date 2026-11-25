@@ -7,10 +7,12 @@
 //   render has every Feature at once, loading none.
 // - HF5: a colour only the `colors` Feature reads is rendered as a colour: a server render has that
 //   Feature too, though no ward or page names it.
+// - HF7: `createPart` given a config is that config, and joins as a plain object does; given a
+//   function of its ward, what the function returns joins, once for each ward that takes the part.
 import { type JSX, renderToString } from "@solidjs/web"
 import { For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPresence, createWard, createWards } from "../src/hooks/index.ts"
+import { createPart, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -102,5 +104,33 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     const slot = propertyOf(swatch?.style.animation)
     expect(slot, "and the colour's entrance plays from the server's CSS").not.toBe("")
     expect(timing(headCss(html), slot).normal).not.toBe("")
+  })
+
+  it("HF7: createPart is a config's own self, or a function of its ward run once for each ward", () => {
+    const fadeIn = { initial: { opacity: 0 }, animate: { opacity: 1 } }
+    expect(createPart(fadeIn), "given a config, it's that config").toBe(fadeIn)
+    // A literal keeps its type with no `as const`: this line is the check, by compiling.
+    const spring = createPart({ transition: { type: "spring", stiffness: 400, damping: 28 } })
+    let runs = 0
+    const lowered = createPart(() => {
+      runs += 1
+      return { initial: { y: 12 }, animate: { y: 0 } }
+    })
+    const Pair = () => {
+      const first = createWard(fadeIn, spring, lowered)
+      const second = createWard(fadeIn, lowered)
+      return (
+        <>
+          <b data-k="first" {...first} />
+          <b data-k="second" {...second} />
+        </>
+      )
+    }
+    const html = page(() => <Pair />)
+    expect(runs, "a function part runs once for each ward that takes it").toBe(2)
+    const first = tag(html, "first")
+    expect(first?.style.opacity, "the config part's `initial`").toBe("0")
+    expect(first?.style.transform, "joined with the function part's").toBe("translateY(12px)")
+    expect(tag(html, "second")?.style.transform, "and the second ward has its own").toBe("translateY(12px)")
   })
 })
