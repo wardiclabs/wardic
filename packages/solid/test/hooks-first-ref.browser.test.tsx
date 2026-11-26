@@ -11,8 +11,8 @@
 //   next time it's shown.
 // - HR6: a presence's ward: run on each value's element, the last one's undone as its element goes.
 // - HR7: a list's rows: each row's own Subject, a function of the row's among them, and a row taken
-//   out undone once its exit has landed. Its `ref` and its undoing each read the row's `item`, a
-//   reactive read: the hooks call both untracked, so Solid reports neither.
+//   out undone once its exit has landed. The row's `item` is read in the row's function, not as its
+//   `ref` runs.
 // - HR8: a `ref` written on the element itself still runs, after the ward's spread and through
 //   `ward.with({ ref })`, and before any part's: it has the element before it's in the page.
 // - HR9: a function part: its body once for its ward, its `ref` once for each Subject, with a signal
@@ -39,14 +39,18 @@
 //   `ref` runs then, before it's on the page: the one case found where a `ref` has its Subject early.
 // - HR20: a `layoutId` twin ended by the leaving view that holds it: its `ref` is undone as its ward
 //   ends, though its element is still there.
+//
+// - HR21: a signal read as a `ref` runs is read once and never followed, and Solid reports it
+//   (STRICT_READ_UNTRACKED), as it reports one read in a `ref` of its own. The hooks don't say
+//   `untrack` for a part's author.
 import type { JSX } from "@solidjs/web"
-import { createSignal, flush, For, Show } from "solid-js"
+import { createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout } from "@wardic/solid"
 import { createPart, createPresence, createReorder, createWard, createWards, type HookWard, makeWard, type Part, Presence } from "../src/hooks/index.ts"
 import { opacityOf, raf, until } from "./browser-helpers.ts"
-import { allowDiagnostic } from "./diagnostics.ts"
+import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 /** Hooks with `layout` there from the start, for the one test whose wards are `layoutId` twins (HR20). */
@@ -54,8 +58,12 @@ const laidOut = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 /**
  * A ward's later element enters afresh (#414): its ref sets it, then its restart re-runs the spread's
- * style once, a relay the style can't derive. The ward's own, with or without a `ref` among its parts
- * (the same ward with none reports it too), and what the presence tests allow of a later value's element.
+ * style once, a relay the style can't derive. Solid says to fix a code at its cause, and this one's
+ * is the main entry's ward (`ward.tsx`, the two effects the report names), which the probe leaves as
+ * it is: every test here that moves one ward to a second element reports it, with or without a
+ * `ref` among its parts, and none of what it names is the hooks'. Run with nothing allowed to see
+ * which: HR5, HR6, HR9, HR13, HR16 and HR20. The presence tests allow the same of a later value's
+ * element, and the main entry's own of a kept ward's returning one.
  */
 const allowFreshEntry = (): void => allowDiagnostic("EFFECT_WRITES_OWN_SOURCE", "a ward's later element enters afresh, and its restart re-runs the spread's style")
 
@@ -259,13 +267,18 @@ describe("a part's ref (probe: hooks-first)", () => {
     const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     const marked: Array<string> = []
     const List = (): JSX.Element => {
-      const rows = createWards(list, fades, (row) => ({
-        ref: (subject) => {
-          log.push(`on ${row.item}`)
-          marked.push(`${row.item}:${subject.getAttribute("data-row")}`)
-          return () => void log.push(`off ${row.item}`)
-        },
-      }))
+      const rows = createWards(list, fades, (row) => {
+        // Read here, in the row's own function, which a list calls untracked: read as its `ref`
+        // runs, Solid would report it (HR21).
+        const item = row.item
+        return {
+          ref: (subject) => {
+            log.push(`on ${item}`)
+            marked.push(`${item}:${subject.getAttribute("data-row")}`)
+            return () => void log.push(`off ${item}`)
+          },
+        }
+      })
       return (
         <ul>
           <For each={rows()}>
@@ -412,7 +425,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
     flush()
     expect(heard, "the part first, then the markup's, innermost first").toEqual(["the part", "the field's, taken: true", "the panel's own, taken: true"])
-    expect(open(), "and it closed").toBe(false)
+    expect(untrack(open), "and it closed").toBe(false)
     await until(() => !ward.mounted(), 2000, "its exit landed")
     await aFewFrames()
     heard.length = 0
@@ -494,7 +507,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     press(outside)
     flush()
     expect(calls).toEqual(["close"])
-    expect(open()).toBe(false)
+    expect(untrack(open)).toBe(false)
     await until(() => !ward.mounted(), 2000, "its exit landed")
     await aFewFrames()
     press(outside)
@@ -506,7 +519,10 @@ describe("a part's ref (probe: hooks-first)", () => {
     const rows: Array<string> = []
     const Pieces = (): JSX.Element => {
       const piece = createWard({ ref: (subject) => void alone.push(subject) })
-      const list = createReorder({ each: () => ["a", "b"], onReorder: () => undefined }, (row) => ({ ref: (subject) => void rows.push(`${row.item}:${subject.getAttribute("data-row")}`) }))
+      const list = createReorder({ each: () => ["a", "b"], onReorder: () => undefined }, (row) => {
+        const item = row.item
+        return { ref: (subject) => void rows.push(`${item}:${subject.getAttribute("data-row")}`) }
+      })
       return (
         <section>
           <div data-piece {...piece} />
@@ -582,7 +598,9 @@ describe("a part's ref (probe: hooks-first)", () => {
     const log: Array<string> = []
     const [tab, setTab] = createSignal<string | undefined>("a")
     const Page = (props: { readonly name: string }): JSX.Element => {
-      const page = createWard(fades, logging(log)(props.name))
+      // A page's name doesn't change: read once, and said so, where a prop is otherwise read in JSX.
+      const name = untrack(() => props.name)
+      const page = createWard(fades, logging(log)(name))
       return (
         <p data-page={props.name} {...page}>
           {props.name}
@@ -617,7 +635,8 @@ describe("a part's ref (probe: hooks-first)", () => {
     const handed: Array<Handed> = []
     const [tab, setTab] = createSignal("a")
     const Page = (props: { readonly name: string }): JSX.Element => {
-      const page = createWard(fades, { ref: (subject) => void handed.push({ part: props.name, subject, connected: subject.isConnected }) })
+      const name = untrack(() => props.name)
+      const page = createWard(fades, { ref: (subject) => void handed.push({ part: name, subject, connected: subject.isConnected }) })
       return (
         <p data-page={props.name} {...page}>
           {props.name}
@@ -683,5 +702,34 @@ describe("a part's ref (probe: hooks-first)", () => {
     expect(view.isConnected, "the view still on the page as it leaves").toBe(true)
     expect(log, "and its twin's ref undone: the twin's ward was ended as the view started to leave").toEqual(["on the twin", "off the twin"])
     await until(() => !view.isConnected, 4000, "the view off the page")
+  })
+
+  it("HR21: a signal read as a ref runs is read once, and Solid reports it, as it does one read in its own ref", async () => {
+    allowDiagnostic("STRICT_READ_UNTRACKED", "the test reads a signal in a part's ref on purpose, to see it reported")
+    const [label, setLabel] = createSignal("first")
+    const titles: Array<string> = []
+    const Piece = (): JSX.Element => {
+      const piece = createWard(
+        { animate: { opacity: 1 } },
+        {
+          ref: (subject) => {
+            subject.title = label()
+            titles.push(subject.title)
+          },
+        },
+      )
+      return <div data-piece {...piece} />
+    }
+    const { host } = mount(() => <Piece />)
+    await until(() => titles.length >= 1, 2000, "its ref called")
+    expect(
+      seenDiagnostics().map((each) => each.code),
+      "told that the read won't update",
+    ).toContain("STRICT_READ_UNTRACKED")
+    setLabel("second")
+    flush()
+    await aFewFrames()
+    expect(titles, "and it didn't: a ref runs once for its Subject").toEqual(["first"])
+    expect(host.querySelector<HTMLElement>("[data-piece]")?.title).toBe("first")
   })
 })

@@ -427,22 +427,21 @@ const elementOnShow =
  * `configs`' `ref`s at work on `ward` (`refs.ts`): each handed the element it's on while `mounted`
  * says that's on show. Nothing is made for a ward whose parts give none.
  *
- * What it gives back tells them a presence has taken the ward. A presence gives a ward a `mounted`
- * of its own after the ward is made, and one that already had its element then, given it as its
- * `subject`, read the first one and nothing that would have it read again: its `ref` was never
- * undone. So `mounted` is read behind a signal, written as the ward is taken. That's in a
- * component's body, an owned scope, which the signal says (`ownedWrite`).
+ * Begun once the page has settled, where Solid has what needs an element on the page begin
+ * (`onSettled`), under the owner the ward was made under. Not as the ward is made: a presence gives a
+ * ward a `mounted` of its own after that, later in the same component's body, and what followed the
+ * first one had nothing to read the next by. A ward given its element as its `subject` and then
+ * taken by a presence was never undone. A signal written as the ward is taken had it read again,
+ * and was a write in a component's body, which Solid 2 doesn't allow; begun at the settle, the
+ * `mounted` it reads is already the one the ward goes by, and nothing is written.
  */
-const refsAtWork = (configs: ReadonlyArray<PartConfig>, ward: Ward, mounted: Accessor<boolean>): (() => void) => {
+const refsAtWork = (configs: ReadonlyArray<PartConfig>, ward: Ward, mounted: Accessor<boolean>): void => {
   const refs = partRefsOf(configs)
-  if (Arr.isReadonlyArrayEmpty(refs)) return constVoid
-  const [takes, setTakes] = createSignal(0, SHOWN_SIGNAL)
-  const mountedNow = (): boolean => {
-    takes()
-    return mounted()
-  }
-  attending(refs, elementOnShow(ward, mountedNow))
-  return () => void setTakes((count) => count + 1)
+  if (Arr.isReadonlyArrayEmpty(refs)) return
+  const owner = getOwner()
+  onSettledClientOnly(() => {
+    runWithOwner(owner, () => attending(refs, elementOnShow(ward, mounted)))
+  })
 }
 
 /**
@@ -1065,8 +1064,6 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
-    // What tells its parts' `ref`s that a presence has taken it: nothing, for a ward with none.
-    let taken: () => void = constVoid
     const ward = begun.made(
       wardFor(configs, () => {
         const bound = bindingWardOf(begun, made.config, internal)
@@ -1074,17 +1071,10 @@ const wardOf =
         // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
         // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
         // there. In a browser alone: nothing is on show on a server.
-        if (!isServer) taken = refsAtWork(configs, bound, mounted)
+        if (!isServer) refsAtWork(configs, bound, mounted)
         return bound
       }),
     )
-    /** A presence's take of it, its parts' `ref`s told first. */
-    const taking =
-      (take: () => Taken) =>
-      (): Taken => {
-        taken()
-        return take()
-      }
     // A function part's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
     // Given its Subject, it's put on that element here: nothing spreads it.
@@ -1121,9 +1111,9 @@ const wardOf =
       return withMounted(ward, mounted, shown)
     }
     if (!open) return withMounted(ward, mounted, shown)
-    if (Predicate.isUndefined(waiting)) return takeable(withMounted(ward, mounted, shown), taking(takenAtOnce(state)))
+    if (Predicate.isUndefined(waiting)) return plain(ward)
     // Taken: `show`'s wiring over its parts, its `show` the presence's word, made where the presence is.
-    return takeable(withMounted(ward, mounted, shown), taking(() => {
+    return takeable(withMounted(ward, mounted, shown), () => {
       const driven: Joined = { ...made, show: waiting.present }
       waiting.built = showing(state)(driven)
       wire(driven)
@@ -1140,7 +1130,7 @@ const wardOf =
           waiting.fresh = true
         },
       }
-    }))
+    })
   }
 
 /** `createWard(...parts)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */

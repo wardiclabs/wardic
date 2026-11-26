@@ -52,16 +52,19 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
  * it that isn't motion. Listening to it, giving it the focus, measuring it.
  *
  * - **Handed its Subject, and nothing else,** once it's on the page: there to be measured and
- *   focused, where Solid's own `ref` has it before it's in the page.
+ *   focused, where Solid's own `ref` has it before it's in the page. On the page a ward's `ref`s
+ *   begin once it has settled, where Solid has such work begin (`onSettled`).
  * - **Its life is the time its Subject is on show** (the ward's `mounted()`). What it returns undoes
  *   it: called once a `show` ward's or a row's exit has landed, hidden or taken away alike, when the
  *   ward moves to another Subject, and when the ward ends. Shown again, it runs again.
  * - **Every part's runs,** in the order the parts were given, and each one's undoing in the reverse.
  *   None replaces another, nor a `ref` written on the element itself.
- * - **It isn't tracked and owns nothing,** as Solid's isn't: what it reads it reads once, and a
- *   signal or an effect it needs is made in a function part's body, once for its ward, and used
- *   here. A signal it writes is best written from a listener it adds: written as the `ref` itself
- *   runs, it costs its ward's own effect a second run, which Solid reports.
+ * - **It isn't tracked and owns nothing,** as Solid's isn't. A signal read as it runs is read once
+ *   and never followed, and Solid reports the read, as it reports one in a `ref` of its own: what's
+ *   to follow a signal is an effect, made in a function part's body, once for its ward. A value
+ *   meant to be read once is read outside the `ref`: a row's `item` in the row's function, which a
+ *   list calls untracked. And a signal it writes is best written from a listener it adds: written
+ *   as the `ref` itself runs, it costs its ward's own effect a second run, which Solid reports too.
  *
  * **A listener it adds** with `addEventListener` hears a click, a key or a pointer's event before
  * any handler written in the page's markup does, the Subject's own and those inside it: Solid hears

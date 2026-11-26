@@ -356,9 +356,18 @@ type RefOf<Subject> = ((subject: Subject) => void | (() => void)) | undefined
 export const pageRef: RefOf<HTMLElement> = typeOf<PartConfig["ref"]>()
 export const pageRefBack: PartConfig["ref"] = typeOf<RefOf<HTMLElement>>()
 export const closes: HookWard = createWard(lifts, closesOnEscape, { ref: (subject) => void subject.focus() })
-export const rowRefs = createWards(pieces, (row) => ({ ref: (subject) => void subject.setAttribute("data-piece", row.item.id) }))
-// A function part's config has one too: its body is the setup, its `ref` the half for each Subject.
-export const tellsItsSubject = createPart((ward) => ({ ref: (subject) => void subject.classList.toggle("over", ward.hovering()) }))
+// What a row's `ref` needs of its item is read in the row's function, which a list calls untracked:
+// read as the `ref` runs, it's read once all the same, and Solid says so.
+export const rowRefs = createWards(pieces, (row) => {
+  const id = row.item.id
+  return { ref: (subject) => void subject.setAttribute("data-piece", id) }
+})
+// A function part's config has one too: its body is the setup, once for its ward, and its `ref` the
+// half for each Subject.
+export const marksItsSubjects = createPart(() => {
+  const marked: Array<HTMLElement> = []
+  return { ref: (subject) => void marked.push(subject) }
+})
 // On a Stage it's the Stage's Subject.
 declare const spin: (subject: StageSubject) => void
 export const stageRef: RefOf<StageSubject> = typeOf<StagePart["ref"]>()

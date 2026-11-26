@@ -10,19 +10,24 @@
  *   and as the owner the ward was made under ends.
  * - **After the flush that put the Subject on show,** as an effect is: the page's is in the page by
  *   then, where Solid's own `ref` has it before.
- * - **Each `ref` is called untracked, and so is its undoing, and both say so.** A `ref` runs once for
- *   a Subject, so what it reads it reads once: a row's `item`, a signal's value now. Called bare from
- *   the effect, Solid reported each such read as one that won't update (`STRICT_READ_UNTRACKED`), true
- *   and not wanted here.
+ * - **Each `ref` is called as it is, and so is its undoing.** A signal either one reads as it runs is
+ *   read once, and Solid reports it (`STRICT_READ_UNTRACKED`), as it reports one read in a `ref` of
+ *   its own: the read won't update. The hooks called both under `untrack` at first, which kept a
+ *   row's `ref` that read its `item` quiet, and kept as quiet a `ref` that meant to follow a signal
+ *   and never would. A value read once on purpose is read outside the `ref`, or under `untrack`
+ *   there, by whoever means it.
  * - **Wherever its Subject is on show.** The page's hooks call this in a browser alone, nothing being
- *   on show on a server; a Stage's wherever its Stage runs, which needn't be a browser. What's made
- *   here takes none of Solid's hydration ids.
+ *   on show on a server, and once the page has settled (`ward.ts`'s `refsAtWork`); a Stage's as its
+ *   ward is made, wherever its Stage runs, which needn't be a browser. What's made here takes none
+ *   of Solid's hydration ids.
+ * - **Nothing here writes a signal.** A memo derives, and an effect's callback calls the refs: what a
+ *   `ref` writes is its own author's, from a listener.
  *
  * @module
  */
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo } from "solid-js"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
 import type { PartRef } from "./part.ts"
 
@@ -34,8 +39,7 @@ const isRef = (value: unknown): value is AnyRef => Predicate.isFunction(value)
 /** What a `ref` gave back to undo it: nothing, for one with nothing to undo. */
 const isUndoing = (value: void | (() => void)): value is () => void => Predicate.isFunction(value)
 
-/** Untracked, as the `ref` it undoes was: what it reads, it reads as its Subject goes. */
-const undo = (undoing: () => void): void => untrack(undoing)
+const undo = (undoing: () => void): void => undoing()
 
 /** Every part's `ref` among a ward's `configs`, in the order its parts were given. */
 export const partRefsOf = (configs: ReadonlyArray<object>): ReadonlyArray<AnyRef> =>
@@ -57,7 +61,7 @@ export const attending = <Subject extends object>(refs: ReadonlyArray<AnyRef>, s
     (now) => {
       if (Predicate.isUndefined(now)) return undefined
       const undoings = Arr.filter(
-        Arr.map(refs as ReadonlyArray<PartRef<Subject>>, (ref) => untrack(() => ref(now))),
+        Arr.map(refs as ReadonlyArray<PartRef<Subject>>, (ref) => ref(now)),
         isUndoing,
       )
       return () => Arr.forEach(Arr.reverse(undoings), undo)
