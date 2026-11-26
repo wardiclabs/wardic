@@ -4,7 +4,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createPresence, createWard, createWards, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Show } from "solid-js"
-import { closesOnEscape } from "~/lib/behaviours.ts"
+import { closesOnEscape, dialog } from "~/lib/behaviours.ts"
 
 const SHELF = PRODUCTS.filter((product) => ["moon-vase", "celadon-bowl", "cut-carafe"].includes(product.id))
 
@@ -59,7 +59,8 @@ export function createPairings(piece: Product, view: HookWard) {
  * - `showing()` is the piece whose view is on the page: the open one, and still it while its view
  *   leaves (`createPresence`), so the view has its piece to draw until it has gone.
  * - `view` is the view's ward, and its presence's: it names its states, and Escape closes it while
- *   it's on the page. Its `backdrop` and its `panel` follow it in and out.
+ *   it's on the page. Its `backdrop` and its `panel` follow it in and out, and the panel is the
+ *   dialog: its ward's `dialog` rune says so on its element.
  * - `pairings(piece)` is that piece's suggestions, made where its view is: they follow `view` too.
  */
 export function createQuickView() {
@@ -67,7 +68,7 @@ export function createQuickView() {
   const close = () => setOpen(undefined)
   const view = createWard({ initial: "closed", animate: "open" }, closesOnEscape(close))
   const backdrop = createWard({ follow: view }, dim)
-  const panel = createWard({ follow: view }, rise)
+  const panel = createWard({ follow: view }, rise, dialog)
   const showing = createPresence(view, open)
   const pairings = (piece: Product) => createPairings(piece, view)
 
@@ -109,7 +110,7 @@ export default function QuickView() {
             <>
               <div class="backdrop" {...quick.backdrop} onClick={quick.close} />
               <div class="detail-frame" {...quick.view}>
-                <article class="quick-view" role="dialog" aria-modal="true" aria-label={piece.name} {...quick.panel}>
+                <article class="quick-view" aria-label={piece.name} {...quick.panel}>
                   <div class="photo">
                     <img src={photo.small} srcset={srcsetOf(photo)} sizes="200px" width={photo.width} height={photo.height} alt={piece.name} />
                   </div>

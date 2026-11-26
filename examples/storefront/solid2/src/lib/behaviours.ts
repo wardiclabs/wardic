@@ -1,8 +1,16 @@
 /**
- * Behaviours a ward takes as a rune, beside its motion: what's done for as long as its Subject is on
- * show. Each is a rune's `ref`, so it's listed where the ward is made, among the runes that move it.
+ * Behaviours a ward takes as a rune, beside its motion: what its Subject is, in a rune's `props`, and
+ * what's done for as long as it's on show, in a rune's `ref`. Each is listed where the ward is made,
+ * among the runes that move it.
  */
 import { createRune } from "@wardic/solid/hooks"
+
+/**
+ * What says its Subject is a dialog that takes the page over, to a screen reader: its role, and that
+ * what's behind it is out of reach. Set through its ward's spread, so they're its element's own
+ * attributes as it's rendered; what names it (`aria-label`) stays in the markup, with its content.
+ */
+export const dialog = createRune({ props: { role: "dialog", "aria-modal": "true" } })
 
 /**
  * Escape calls `close`, wherever the focus is, while the ward that takes this is on show.
@@ -21,3 +29,15 @@ export const closesOnEscape = (close: () => void) =>
       return () => window.removeEventListener("keydown", onKey)
     },
   })
+
+/**
+ * A dialog that Escape closes: what it's said to be ({@link dialog}) and what it does
+ * ({@link closesOnEscape}), in one rune, for a ward that's the dialog's own and ends as the dialog
+ * goes. Where the dialog's ward is a follower of what comes and goes, with no end of its own, each
+ * half goes on its own ward: `closesOnEscape` on the one that's shown and taken away, `dialog` on the
+ * one the dialog's element is spread from.
+ *
+ * The two share no key, so one config holds both. Two runes that shared one would join on a ward
+ * that's given each; written into one config this way, the later would replace the other's.
+ */
+export const modal = (close: () => void) => createRune({ ...dialog, ...closesOnEscape(close) })
