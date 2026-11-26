@@ -11,7 +11,7 @@
  *
  * // A page: its motion is its own, a ward on its own root.
  * const page = createWard(fade)
- * return <ul {...page}>…</ul>
+ * <ul {...page}>…</ul>
  * ```
  *
  * It's `<AnimatePresence>` in the hooks' words, and nothing else: `pop` and `wait` where that has

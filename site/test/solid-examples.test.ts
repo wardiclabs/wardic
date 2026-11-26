@@ -1,7 +1,8 @@
 // The Solid bindings' examples typecheck (#618, D8), as core's and dom's do (examples.test.ts): each tsx
 // fence and `@example` in @wardic/solid's doc comments, Solid 1's under `v1` (EX5) and Solid 2's (EX6, #566),
 // and each tsx fence on the site's own pages (EX7), compiled under its binding's JSX
-// setup, so an example that names an API wrongly or gives it the wrong props fails here.
+// setup, so an example that names an API wrongly or gives it the wrong props fails here (EX8), the
+// hooks' own read as the hooks' (EX9).
 //
 // A site fence that names its binding (```tsx solid1, ```tsx solid2) or imports one binding is that
 // binding's; one that does neither, or imports both, is compiled under each, with the other's import
@@ -12,7 +13,9 @@
 //   component's code is in the docs, and `…` stands for code left out;
 // - a parameter may be implicitly `any`;
 // - a name it uses without importing is imported from its binding, `@wardic/dom` or Solid, whichever
-//   exports it, and is otherwise the reader's (`items`, `save`), declared `any`;
+//   exports it, and is otherwise the reader's (`items`, `save`), declared `any`. An example in the
+//   hooks' own files (`src/hooks`, probe: hooks-first) takes a name from the hooks' entry first: the
+//   main entry has a `createWard`, a `createPresence` and a `Presence` of its own;
 // - a relative import is the reader's own file, and a SolidStart app's entry is left out: SolidStart
 //   isn't installed here.
 import { readdirSync, readFileSync } from "node:fs"
@@ -31,10 +34,15 @@ interface Example {
   readonly where: string
   readonly code: string
   readonly bindings: ReadonlyArray<Binding>
+  /** Whether it's the hooks' own (probe: hooks-first): a name it doesn't import is the hooks' first. */
+  readonly hooks?: boolean
 }
 
 const ENTRY: Record<Binding, string> = { solid1: "@wardic/solid/v1", solid2: "@wardic/solid" }
 const OTHER: Record<Binding, Binding> = { solid1: "solid2", solid2: "solid1" }
+/** The hooks' files, and their entry: by its file, since it isn't in `@wardic/solid`'s `exports` yet. */
+const HOOKS_DIR = join(REPO, "packages/solid/src/hooks")
+const HOOKS_ENTRY = join(HOOKS_DIR, "index.ts")
 
 /** The files under `dir` that `keep` keeps, at any depth. */
 const filesUnder = (dir: string, keep: (path: string) => boolean): ReadonlyArray<string> =>
@@ -86,7 +94,7 @@ const bindingExamples = (binding: Binding): ReadonlyArray<Example> =>
         .slice(1)
         .map((part) => part.split(/^@\w+/m)[0]!)
         .filter((code) => !code.includes("```"))
-      return [...fenced, ...bare].map((code) => ({ where, code, bindings: [binding] }))
+      return [...fenced, ...bare].map((code) => ({ where, code, bindings: [binding], hooks: file.startsWith(HOOKS_DIR) }))
     })
   })
 
@@ -170,9 +178,12 @@ const diagnosticsIn = (program: ts.Program, file: string): ReadonlyArray<ts.Diag
   }
 }
 
-/** What an example can use without importing it, by where it comes from: its binding, `@wardic/dom` and its Solid. */
+/**
+ * What an example can use without importing it, by where it comes from: its binding, `@wardic/dom` and
+ * its Solid. The hooks' entry is first, for the hooks' own examples: Solid 2's alone.
+ */
 const sourcesOf = (binding: Binding): ReadonlyArray<readonly [from: string, names: ReadonlySet<string>]> => {
-  const froms = [ENTRY[binding], "@wardic/dom", "solid-js", ...{ solid1: ["solid-js/web"], solid2: ["@solidjs/web"] }[binding]]
+  const froms = [...{ solid1: [], solid2: [HOOKS_ENTRY] }[binding], ENTRY[binding], "@wardic/dom", "solid-js", ...{ solid1: ["solid-js/web"], solid2: ["@solidjs/web"] }[binding]]
   const probe = join(SITE, "samples", "__sources.tsx")
   const program = programOf(optionsOf(binding), new Map([[probe, froms.map((from, i) => `import * as M${i} from "${from}"`).join("\n")]]))
   const checker = program.getTypeChecker()
@@ -192,7 +203,10 @@ const NO_MODULE = 2307
 /** What fails in `examples` under `binding`, each as `where: message` and its line. */
 const problemsOf = (binding: Binding, examples: ReadonlyArray<Example>): ReadonlyArray<string> => {
   const options = optionsOf(binding)
-  const sources = sourcesOf(binding)
+  const withHooks = sourcesOf(binding)
+  const sources = withHooks.filter(([from]) => from !== HOOKS_ENTRY)
+  /** Where `example`'s unimported names come from: the hooks' entry too, for one of the hooks' own. */
+  const sourcesFor = (example: Example): ReturnType<typeof sourcesOf> => (example.hooks === true ? withHooks : sources)
   const fileOf = (index: number): string => join(SITE, "samples", `__example_${binding}_${index}.tsx`)
   const codes = examples.map((example) => asModule(withoutImportOf(example.code, OTHER[binding])))
   const first = programOf(options, new Map(codes.map((code, index) => [fileOf(index), code])))
@@ -205,7 +219,7 @@ const problemsOf = (binding: Binding, examples: ReadonlyArray<Example>): Readonl
         if (name !== undefined) names.add(name)
       }
       const header = [...names].map((name) => {
-        const from = sources.find(([, exported]) => exported.has(name))
+        const from = sourcesFor(examples[index]!).find(([, exported]) => exported.has(name))
         if (from === undefined) return `declare let ${name}: any\ntype ${name} = any`
         return `import { ${name} } from "${from[0]}"`
       })
@@ -264,5 +278,14 @@ describe("the Solid bindings' examples (#618)", () => {
     expect(problems.some((problem) => problem.startsWith("wrong-prop")), "a wrong prop").toBe(true)
     expect(problems.some((problem) => problem.startsWith("wrong-name")), "Solid 1 has no w.ward").toBe(true)
     expect(problems.some((problem) => problem.startsWith("whole-accessor")), "reorderGroup takes its config per key").toBe(true)
+  })
+
+  it("EX9: an example of the hooks' own is checked against the hooks' entry (probe: hooks-first)", { timeout: 120_000 }, () => {
+    // Three names the main entry has too, each with another meaning there.
+    const right = `const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\nconst shown = createPresence(panel, tab)\n<Presence pop>{props.children}</Presence>`
+    expect(problemsIn([{ where: "hooks-right", code: right, bindings: ["solid2"], hooks: true }]), "the hooks' createWard, createPresence and Presence").toEqual([])
+    expect(problemsIn([{ where: "main-entry", code: right, bindings: ["solid2"] }]).length, "the same lines read as the main entry's don't typecheck").toBeGreaterThan(0)
+    const misspelt = problemsIn([{ where: "hooks-misspelt", code: `const card = createWard({ animte: { opacity: 1 } })`, bindings: ["solid2"], hooks: true }])
+    expect(misspelt.some((problem) => problem.includes("animte")), "and a misspelt key of a part's fails, by its name").toBe(true)
   })
 })

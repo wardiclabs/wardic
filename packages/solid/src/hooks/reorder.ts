@@ -4,6 +4,7 @@
  * and a row for each item.
  *
  * ```tsx
+ * const [items, setItems] = createSignal([{ name: "Linen" }, { name: "Wool" }])
  * const list = createReorder({ each: items, onReorder: setItems }, { whileDrag: { scale: 1.03 } })
  * <ul {...list}>
  *   <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>
@@ -65,6 +66,7 @@ const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.
  * element, with `rows()`, a ward for each item to spread on that item's. See the module.
  *
  * @example
+ * const [items, setItems] = createSignal([{ name: "Linen" }, { name: "Wool" }])
  * const list = createReorder({ each: items, onReorder: setItems }, { whileDrag: { scale: 1.03 } })
  * <ul {...list}>
  *   <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>

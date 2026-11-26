@@ -8,8 +8,10 @@
  * where it is.
  *
  * ```tsx
- * const rows = createWards(() => props.posts, { initial: { opacity: 0 }, animate: { opacity: 1 } })
- * <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
+ * function Posts(props: { posts: ReadonlyArray<{ title: string }> }) {
+ *   const rows = createWards(() => props.posts, { initial: { opacity: 0 }, animate: { opacity: 1 } })
+ *   return <For each={rows()}>{(row) => <li {...row}>{row.item.title}</li>}</For>
+ * }
  * ```
  *
  * **`createPresence`**: one ward at a time, for a value that changes. Its motion is a ward's, made by
