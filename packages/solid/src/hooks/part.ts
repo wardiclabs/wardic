@@ -6,6 +6,11 @@
  *   it's part of. A bare function isn't a part: the ward's own error for a whole config given as an
  *   accessor still catches it (ADR-0045 *Amendment (#259)*). `createPart(config)` is the config itself,
  *   checked where it's written.
+ * - **Its words are Wardic's, and its Environment's.** Wardic's own say motion, whatever is moved
+ *   ({@link WardicWords}); each Environment takes those its ward carries and adds its own, the page
+ *   here ({@link PageWords}) and a scene in `stage.ts`. A part keeps the type of what it says, so one
+ *   of Wardic's words alone fits both, and a word a ward doesn't take is an error at the `createWard`
+ *   that's given it, which names the word ({@link GivenPart}).
  * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
  *   name, then key by key; anything else is the later part's.
@@ -21,10 +26,10 @@
  * @module
  */
 import type * as Config from "@wardic/core/unstable/Config"
-import type { PopBox } from "@wardic/dom/unstable/PresenceController"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
-import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
+import type { PerKeyApart } from "../config-view.ts"
+import type { AnyWard, Ward, WardCallbackKey, WardConfig, WardConfigValues } from "../ward.tsx"
 import type { WardReads } from "./reads.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
@@ -45,8 +50,27 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
 /** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
 export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
-/** A part's config: a ward's, with what the hooks add. */
-export type PartConfig = Omit<WardConfig, "variants"> & {
+/**
+ * A ward's config, each key a value or a function of it written out (`PerKeyApart`), which a part's
+ * words take their values from. Not `WardConfig` itself: its `Accessor<…>` is the same type by another
+ * name, and under that name an editor completes nothing inside a part's target, its `style` or a
+ * string it's given (`type: "spring"`), as the main entry's ward found (#306).
+ */
+type Words = PerKeyApart<WardConfigValues, WardCallbackKey>
+
+/** Wardic's words a ward's config already has. */
+type ConfigWord = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
+
+/**
+ * Wardic's words (probe: hooks-first): what a part says of motion, whatever it moves. Every
+ * Environment's part is some of these with its own beside them: the page's takes them all
+ * ({@link PartConfig}), a scene's those its ward carries (`ScenePart`, `stage.ts`). So a part of these
+ * alone fits any ward that takes each word it says.
+ *
+ * What each is given is still the page's: a target's value names are an element's, on a scene too,
+ * until they're split as the words are here.
+ */
+export interface WardicWords extends Pick<Words, ConfigWord> {
   readonly variants?: Readonly<Record<string, PartVariant>> | undefined
   /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
   readonly follow?: AnyWard | undefined
@@ -55,6 +79,18 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
   /** Its followers' timing, for every variant that sets none of its own. */
   readonly followers?: Followers | undefined
   /**
+   * `false` starts it at its `animate`, with no entrance, while its `initial` is still where it enters
+   * from later and where it leaves to. What `createWards` gives the rows of its first list, with `initial: false`.
+   */
+  readonly enter?: false | undefined
+}
+
+/**
+ * The page's own words, beside Wardic's: what only an element has. Its `style`, its layout and
+ * `layoutId`, its `viewport`, its drag and how that's set, `appear`, and the rest of a ward's config.
+ */
+export interface PageWords extends Omit<Words, keyof WardicWords> {
+  /**
    * A `show` ward popped as it leaves: taken out of the flow where it is as it starts to go
    * (`position: absolute`, its size kept), so what's after it takes its place at once. `true` pins it
    * by its top left; a corner's name pins it by that corner, for a container that resizes as it goes
@@ -62,22 +98,18 @@ export type PartConfig = Omit<WardConfig, "variants"> & {
    */
   readonly pop?: boolean | PopCorner | undefined
   /**
-   * `false` starts it at its `animate`, with no entrance, while its `initial` is still where it enters
-   * from later and where it leaves to. What `createWards` gives the rows of its first list, with `initial: false`.
-   */
-  readonly enter?: false | undefined
-  /**
-   * Where a popped ward was before the change that made it leave, when its list measured it then:
-   * `createWards` gives each row one, as a presence measures its leavers ahead. Not for an app to give.
-   */
-  readonly popBox?: (() => PopBox | undefined) | undefined
-  /**
-   * The Subject it moves, or an accessor of it (probe: hooks-first). On a Stage: a mesh, an object,
-   * what its Environment draws. On the page: an element another renders, a router's page for its
-   * layout, in place of a spread; with none, its element comes by its `ref`, as a spread gives it.
+   * The Subject it moves, or an accessor of it: an element another renders, a router's page for its
+   * layout, in place of a spread. With none, its element comes by its `ref`, as a spread gives it.
    */
   readonly subject?: unknown
 }
+
+/**
+ * A part's config on the page: Wardic's words, and the page's own. What a list gives each of its rows
+ * beside their parts (`popBox`, where a popped ward was before the change that made it leave) is
+ * `createWards`' own to give, and no word of a part's.
+ */
+export interface PartConfig extends WardicWords, PageWords {}
 
 /**
  * The ward a function part is handed: what it listens to and reads, its gestures and its motion among
@@ -94,6 +126,31 @@ export interface FunctionPart {
 
 /** A part of a ward: a config, or `createPart(fn)`. */
 export type Part = PartConfig | FunctionPart
+
+/** A word a ward of `Wards` doesn't take, as the error reads: where the word's value was. */
+export type NotAWord<Word, Wards extends string> = `"${Word & string}" isn't a word ${Wards} takes`
+
+/**
+ * A part as a `createPart` takes it written: `C` itself, so the part keeps the type of what it says,
+ * with a word that isn't one of `Words` the error's words. Not `C & …`: a word whose value is a
+ * literal (`pop: true`) met its error there as `never`, and took every other key with it.
+ */
+export type WrittenPart<C, Words, Wards extends string> = { readonly [K in keyof C]: K extends keyof Words ? C[K] : NotAWord<K, Wards> }
+
+/**
+ * A part as a `createWard` takes it given: one of `Words`, each word `P` says typed by them, and a
+ * word that isn't one of them the error's words. A part is checked by the ward that takes it, since a
+ * part's own type holds only what it says: one written for another Environment fits wherever every
+ * word it says is taken. A function says no words, so it's told apart first ({@link NotAPart}): with
+ * none to check, it passed.
+ */
+export type GivenPart<P, Words, Wards extends string> = P extends (...args: never) => unknown ? NotAPart : Words & { readonly [K in keyof P]: K extends keyof Words ? Words[K] : NotAWord<K, Wards> }
+
+/** What a bare function is told where a ward is given one: a part is a config, or on the page `createPart(fn)`. */
+export type NotAPart = "a function isn't a part"
+
+/** What a word that isn't the page's is told. */
+export type OnThePage = "a ward on the page"
 
 type Make = (ward: PartWard) => PartConfig
 
@@ -124,7 +181,7 @@ const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction
  *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
  */
 export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart
-export function createPart(config: PartConfig): PartConfig
+export function createPart<C extends PartConfig>(config: WrittenPart<C, PartConfig, OnThePage>): C
 export function createPart(given: PartConfig | Make): Part {
   if (isMake(given)) return { [PART]: given }
   return given

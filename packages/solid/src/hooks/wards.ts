@@ -101,14 +101,14 @@ export interface Row<T> {
 /** One row's ward. */
 export type RowWard<T> = HookWard & Row<T>
 
-/** A part for every row, or a function of each row that gives its part. */
-export type RowPart<T> = Part | ((row: Row<T>) => Part)
+/** A part for every row, or a function of each row that gives its part. `P` is its Environment's part: the page's, unless a Stage's hooks say theirs. */
+export type RowPart<T, P = Part> = P | ((row: Row<T>) => P)
 
-/** `createWards(list, ...parts)`. */
-export interface HookWardsOf {
-  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>>
+/** `createWards(list, ...parts)`, its rows' parts `P`: the page's, unless a Stage's hooks say theirs. */
+export interface HookWardsOf<P = Part> {
+  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T, P>>): Accessor<ReadonlyArray<RowWard<T>>>
   /** Over one value (`{ value }`): a row for the value now, and one for the value it replaced until that has gone. */
-  <T>(source: WardsValue<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>>
+  <T>(source: WardsValue<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>, P>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>>
 }
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */

@@ -41,7 +41,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type Part, type PartConfig, type PartWard, type Shown } from "./part.ts"
+import { type FunctionPart, functionOf, type GivenPart, isFunctionPart, isPlainConfig, joined, type Joined, type OnThePage, type Part, type PartConfig, type PartWard, type Shown } from "./part.ts"
 import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
 
 /**
@@ -113,8 +113,17 @@ export type HookWard = Ward & WardReads & {
   readonly shown: Accessor<boolean>
 }
 
+/** One part a ward on the page is given: a function part as it is, else a part's config, each word it says checked against the page's. */
+type PageFit<X> = X extends FunctionPart ? X : GivenPart<X, PartConfig, OnThePage>
+
+/**
+ * The parts a ward on the page is given, each checked as {@link PageFit}. A part keeps the type of what
+ * it says, so one written for a scene with a word that's only a scene's is an error here that names it.
+ */
+type PageGiven<P extends ReadonlyArray<unknown>> = { readonly [I in keyof P]: PageFit<P[I]> }
+
 /** `createWard(...parts)`. */
-export type HookWardOf = (...parts: ReadonlyArray<Part>) => HookWard
+export type HookWardOf = <P extends ReadonlyArray<object>>(...parts: PageGiven<P>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true

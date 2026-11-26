@@ -42,6 +42,7 @@ What the leaving wave has added so far:
 - **A hook ward says when its Features have arrived,** `"ready"` through its own `next` and `when`, kept once told, so `rearrange` is converted, 36 of the 36: *The last on components*. Wardic's own components left in the storefront are `<WardicConfig>` (the root's, and `arrange-room`'s), `<Presence>` in three examples, and the scenes' `<WardicStage>` and `w.*`.
 - **A ward reads its own gestures and motion,** `hovering()`, `pressing()`, `dragging()`, `viewing()`, `focusing()` and `animating()`, the owner's names, each the reading its sensor gives, made at its first read: *Reads on the ward*.
 - **The whole branch was reviewed against `main`** on two axes, the repo's standards and the proposal's own text: *A review of the whole branch*.
+- **A part's words are split in its types: Wardic's own, and each Environment's.** A part keeps the type of what it says, so one of Wardic's words fits the page and a scene, and a word a ward doesn't take is an error where it's given that names it. Checking it found the hooks had never completed inside a part, and why: *A part's words: Wardic's, and each Environment's*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and in dom one optional argument: the projection hands back the twins inside a leaving element that's still a layout node, which a hook's row is.
 
 ## The API as prototyped
@@ -600,6 +601,82 @@ The owner's question, 2026-11-24: the hooks imported by name have nowhere to say
 - **So the Environment is chosen by the entry the hooks are imported from,** with the same names in each, as `@wardic/three/solid`'s `ward` is today, and not by a provider's prop. The item still unbuilt, `const { createWard } = stage`, is this seam's public form.
 - **OpenTUI itself is further off.** Its docs pin `@opentui/solid` to solid-js 1.9.12 exactly (read 2026-11-24), and these hooks are Solid 2 only. It renders through Solid's universal mode, so it would be a Stage over its renderables, with its own frames, input and Key rules for whole cells.
 
+### A part's words: Wardic's, and each Environment's
+
+The owner's, 2026-11-25, once the part API's design had turned on which of a part's keys say motion and which belong to what's moved: "Let's start by splitting the part types into wardic core plus environment." Fifteen questions settled the design before any code, each answer the owner's:
+
+- **Wardic's words are one interface, and each Environment takes those its ward carries and adds its own.** A word a ward doesn't take is a type error, at the `createWard` given it, and the error names the word.
+- **Wardic's:** `initial`, `animate`, `exit`, `variants`, `transition`, `custom`, `inherit`; `whileHover`, `whileTap`, `whileFocus`, `whileInView`, `whileDrag`; `show`, `enter`, `follow`, `followers`.
+- **The page's own:** `style`, `layout` with its keys and `layoutId`, `pop`, `viewport`, `drag` and how it's set, `appear`, `transformTemplate`, `onUpdate`; and, the probe's call, `key`, `propagate` and the layout's measuring callbacks.
+- **A scene's:** Wardic's without `whileFocus`, `whileInView`, `follow` and `followers`, with its own `drag` and settings, what its Environment adds to those (`@wardic/three/solid`'s `dragPlane`), and its Subject by its type. The same for every Stage. Most of what's left out is what a Stage's ward already throws for in development, so its types caught up with it.
+- **In the hooks' types alone.** Core, dom and the main Solid entry are untouched, and nothing runs differently.
+- **An Environment is chosen by the hooks called,** and there's no third `createPart` for Wardic's words alone: the page's and a scene's each write a part, and either's fits the other when its words do.
+- **If exact types had cost an editor's completions or the error where a part is written, those two won.** They didn't: see below.
+- **In this order:** the words (this step); `ref` in a part; the value names a target may animate; `props`; a ward's own events and reads per Environment; a function part in a scene.
+
+What the step built, in `hooks/part.ts`, `hooks/stage.ts` and two signatures (`ward.ts`, `wards.ts`):
+
+```ts
+const lifts = createPart({ whileHover: { y: -4 } }) // its type is { whileHover: { y: number } }: what it says
+const pops = createPart({ pop: true, exit: { opacity: 0 } })
+
+createWard(lifts, pops) // the page takes both
+scene.createWard(mesh, lifts) // a scene takes Wardic's words
+scene.createWard(mesh, pops) // error: "pop" isn't a word a ward on a Stage takes
+```
+
+- **`WardicWords`, `PageWords`, and `PartConfig` the two together;** `ScenePart` a pick of the first with `SceneWords`. `popBox`, which a list gives its rows, left the public type.
+- **A part keeps the type of what it says,** where `createPart(config)` gave back the whole of a part's type. So a part's words are in its type, and a ward can check them: `createWard` maps over each part's own keys, types each by its Environment's, and gives a key that isn't one of them the error's words as its type (`GivenPart`). Nothing marks a part as the page's or a scene's.
+- **Both `createWard`s check the same way,** so the page refuses a scene's `dragPlane` as a scene refuses `pop`, alone or beside words both take. A word both have, said as only one says it (`drag: "z"`), is an error by its value.
+- **A function part is refused by a Stage in its types,** as its hooks throw for one when it's given: there, it's told "a function part (`createPart(fn)`) isn't carried on a Stage". A scene's `createPart` takes a config and never a function.
+- **A scene's rows are a scene's parts too:** its `createWards` and `createPresence` take `drag: "z"`, and refuse `pop` and a function part.
+- **The Stage hooks have a `createPart` of their own,** the config itself as the page's is, typed by a scene's words: `stageHooksOf(stage).createPart`. They're still not exported.
+
+Five things the first shapes got wrong, each seen in what they accepted or the errors they gave:
+
+- **A bare function passed as a part, where it had been an error.** A check of each key a part says has nothing to check on a function, which says none. It's told apart first now, on both Environments: "a function isn't a part".
+- **A scene's `createWard` took an accessor of its Subject first, by its types,** where its hooks read one as a part: a Stage tells a Subject from a part, and a function is neither to it. Its types take a Subject first, and an accessor as a part's `subject`.
+- **Two overloads, the Subject first or a part's, told only the last one's error,** which blamed the Subject for a part's word. One signature now takes both: the first thing given is a Subject, or a part.
+- **`C & Checked<C>` met a literal's error as `never`.** `pop: true` against the error's words is `true & "…"`, which is `never`, and the checker then called the whole config `never`: every key an error, none saying why. The check is a mapped type of its own now, with no intersection with the part.
+- **A wrong value read badly through the check,** `type: "sprong"` reported as not being an accessor. Each known word is typed by its Environment's own type, so it reads as it did: `Type '"sprong"' is not assignable to type '"inertia" | "spring" | "tween"'. Did you mean '"spring"'?`
+
+What an error reads as now. Written in the call, it's one line on the key:
+
+```
+Type 'true' is not assignable to type '"\"pop\" isn't a word a ward on a Stage takes"'.
+```
+
+Given as a constant, it's on that argument, and ends with the same line under the part's type and `Types of property 'pop' are incompatible`.
+
+**An editor's completions, measured** (`.tmp/hooks-first/check-completions.ts`: TypeScript's own language service over the package's test project, at marked places in a file that's never written):
+
+- **A part's words are offered as before, and each Environment its own.** 45 on the page, in a `createWard` and in a `createPart`, first part or second, as the old signatures offered; 20 in a scene, with `dragPlane` and without `pop`, `layout`, `style`, `whileFocus` or `follow`. The page's 45 have no `dragPlane` and no `popBox`.
+- **Inside a part, the hooks had never offered anything.** A target's value names, `style`'s, a transition's `type`, a drag's axis: nothing, under the old signatures and for a plain object typed `PartConfig`, while the main entry's `ward` offers 553 names inside a target. Not the split's doing, and found by checking it.
+- **The cause is one type by two names.** A part's value was `X | Accessor<X>`, Solid's alias, and the same written out, `X | (() => X)`, offers everything. It's what the main entry's `PerKeyApart` is for (#306). A part's words take their values from it now: a target offers its value names, `style` its own, `type` its three, and `drag` `x` and `y` on the page and `x`, `y` and `z` in a scene.
+
+**What it costs the checker** (`.tmp/hooks-first/measure-part-types.ts`: 300 wards, each of a `createPart` constant and a part written in the call, a program apiece, never written; the classic compiler's API, so these compare with each other and not with *Types*' table below):
+
+| File | Instantiations over the imports alone |
+| --- | --- |
+| The signatures as they were | 0 |
+| The page's now | 46,257 (154 a ward) |
+| A Stage's now | 51,750 (173 a ward) |
+
+The imports alone are 1,183,747. Check time isn't claimed: three runs of each spread wider than the files differ, on a program that takes ten seconds for its imports. The least of each three put the new signatures 0.5 to 0.7 s over the old for the 300.
+
+Not covered, each known:
+
+- **A helper generic in its part no longer compiles:** `<P extends Part>(part: P) => createWard(part)`. The checker can't check a part's words before it knows them. Taken as `Part`, one or many, a helper passes its parts on as before, and nothing in the storefront took one any other way. It's what exact parts cost.
+- **A scene's target still accepts the page's value names.** `animate: { backgroundColor: "red" }` typechecks on a mesh. The words are split; what a target may animate is the step after `ref`.
+- **A row's part given as a function of its row isn't checked for a word it shouldn't have,** on either Environment: TypeScript doesn't check a returned literal for extra keys. A row's part given as an object is checked as far as a written literal is, and a constant with a foreign word beside shared ones passes. Rows checked as `createWard`'s parts are would need the row's type to reach a function before its part is known; not tried.
+- **`makeWard`'s hooks take the page's whole part,** whatever Features it was given, as agreed; so does `createReorder`.
+- **A scene's variant can still say `followers` inside it,** a variant's value being the page's. It goes with the value names.
+- **An undeclared Subject reads as a part.** A scene's `createWard` given an object no Environment added to `StageSubjects` says its first key isn't a word. True, and not the first thing to guess.
+
+One test changed, the Stage hooks' own (`hooks-first.stage.test.tsx`): its Subject is declared as an Environment declares one, since a scene's hooks take a Subject by its type; and HS5's `follow` is an error in its types before its ward throws, so that line expects both.
+
+**Checked.** The types' own lines (T8 in `hooks-first-types.ts`), each seen to fail first: a part's type is what it says; a part of Wardic's words fits both, whichever `createPart` wrote it; `pop` on a Stage, four ways, with the error's text read off the hook's own type; `dragPlane` and `drag: "z"` on the page; a function part on a Stage, with what it's told; a bare function, and an accessor given a Stage first; a scene's rows; an app's own hook passing parts on. The repo's whole typecheck: every package, its tests, the examples and the site. The storefront's 72 `createPart`s and 88 `createWard`s compile as they were written. The whole Solid 2 browser project, 768; the hydration project, 54; the server's, a Stage's and the node project, 1,892, with the one that was red before (EX6, the same ten errors).
+
 ### Types
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
@@ -925,4 +1002,5 @@ The order is the owner's from 2026-11-24, once the aim became hooks in the compo
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
 2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, the two Batches under `<Presence>`, and `rearrange` on a ward's `"ready"`. Left: a hook form of a Batch's leaving members, and, if the owner wants it tried, a part that carries its element's own handlers.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, the `frame` key, and one ward that flies for the tab indicators. State reads are done (*Reads on the ward*). The review's list is the owner's to pick from next (*A review of the whole branch*).
-4. **The timing run,** on the bench box, when it's free: `bun run bench:solid --hooks`, which this branch adds.
+4. **The part API,** the owner's from 2026-11-25, a step at a time: a part's words split in its types (done: *A part's words: Wardic's, and each Environment's*); then `ref` in a part; the value names a target may animate, per Environment; `props`; a ward's own events and reads per Environment; a function part in a scene.
+5. **The timing run,** on the bench box, once the API's design has settled (the owner's, 2026-11-25): `bun run bench:solid --hooks`, which this branch adds.

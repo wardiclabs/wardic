@@ -30,6 +30,13 @@ interface Box {
   x: number
 }
 
+// The test Stage's Subjects, as an Environment adds its own: a scene's hooks take a Subject by its type.
+declare module "@wardic/solid" {
+  interface StageSubjects {
+    readonly named: Box
+  }
+}
+
 const box = (name: string, x = 0): Box => ({ isBox: true, name, x })
 
 const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
@@ -181,6 +188,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     createRoot((dispose) => {
       expect(() => hooks.createWard({ animate: { x: 1 } }), "no Subject").toThrow(/its Subject/)
       const leader = hooks.createWard(crate, { animate: { x: 1 } })
+      // @ts-expect-error `follow` is no word of a scene's part: its types say so before its ward does.
       expect(() => hooks.createWard(box("other"), { follow: leader }), "follow").toThrow(/`follow` isn't carried/)
       dispose()
     })

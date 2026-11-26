@@ -22,7 +22,7 @@ export {
   type MakeWardSettings,
   useAnimateLayout,
 } from "./make-ward.ts"
-export { createPart, type Followers, type FunctionPart, type Part, type PartConfig, type PartVariant, type PartWard, type PopCorner } from "./part.ts"
+export { createPart, type Followers, type FunctionPart, type PageWords, type Part, type PartConfig, type PartVariant, type PartWard, type PopCorner, type WardicWords } from "./part.ts"
 export { createPresenceRef, Presence, type PresenceProps, type PresenceRef } from "./presence.tsx"
 export type { WardReads } from "./reads.ts"
 export { createReorder, type HookReorderOf, type ReorderList, type ReorderSource } from "./reorder.ts"
