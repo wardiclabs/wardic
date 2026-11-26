@@ -101,8 +101,11 @@ type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" 
  * ({@link RuneConfig}), a Stage's those its ward carries (`StageRune`, `stage.ts`). So a rune of these
  * alone fits any ward that takes each key it has.
  *
- * What each is given is still the page's: a target's value names are an element's, on a Stage too,
- * until they're split as the keys are here.
+ * A target's values are its Environment's too, by their names: an element's here, and on a Stage
+ * what its Subject takes (`StageRuneWith`, `stage.ts`). So one of these keys fits both when every
+ * value it names is one both animate ({@link CheckedTarget}), each as the other takes it: `x`,
+ * `opacity`, `scale`. What a value means is its author's to know: a page's `y` is in pixels, a
+ * scene's in its own units.
  */
 export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
   readonly variants?: Readonly<Record<string, RuneVariant>> | undefined
@@ -177,22 +180,194 @@ export interface RunesTaken {
   readonly whose: string
   /** `true` where its ward carries a function rune (`createRune(fn)`); else what one is told where it's given. */
   readonly functionRune: true | string
+  /**
+   * What each value takes in a target there, by its name: what a ward there animates. Any name at
+   * all (a string index) where nothing says what its Subject takes.
+   */
+  readonly values: object
+  /**
+   * Every name some Subject there takes, where a ward's own Subject takes only some of them: a name
+   * among these and not in `values` is another Subject's. None where every ward takes the same.
+   */
+  readonly everyName: PropertyKey
 }
 
-/** What a ward on the page takes: every key of a rune's, and a function rune. */
+/** What a ward on the page takes: every key of a rune's, a function rune, and an element's values. */
 export interface OnThePage extends RunesTaken {
   readonly config: RuneConfig
   readonly whose: "a ward on the page"
   readonly functionRune: true
+  readonly values: Config.ValueKeys
+  readonly everyName: never
 }
 
 /** What a key is told where a ward that doesn't take it is given it: the key, and `Whose` ward that is. Where the key's value was. */
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`
 
+/** A rune's keys that take a target: its values, each under its name. */
+type TargetKey = "initial" | "animate" | "exit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
+
+/** A rune's keys that name values: a target, each variant, and a transition's entry for one value. */
+type ValuedKey = TargetKey | "variants" | "transition"
+
+/**
+ * What a value's name is told where a ward that doesn't animate it is given it: the name, and whose
+ * ward that is, or that its own Subject hasn't it where another there has. Where the value was.
+ */
+export type NotAValue<Name, Taken extends RunesTaken> = Name extends Taken["everyName"]
+  ? `"${Name & string}" isn't a value this Subject animates`
+  : `"${Name & string}" isn't a value ${Taken["whose"]} animates`
+
+/** What a name in a transition is told that's neither one of its own keys nor a value's, for that value's entry: as {@link NotAValue} tells a value. */
+export type NotInATransition<Name, Taken extends RunesTaken> = Name extends Taken["everyName"]
+  ? `"${Name & string}" isn't a transition's key, nor a value this Subject animates`
+  : `"${Name & string}" isn't a transition's key, nor a value ${Taken["whose"]} animates`
+
+/** Whether `T`'s names aren't known: a map built as the page runs, typed by a string index. Left as it is. */
+type IsWide<T> = string extends keyof T ? true : false
+
+/** Each key of each member of a union. */
+type KeyOfEach<U> = U extends unknown ? keyof U : never
+
+/**
+ * A transition's own keys: a spring's, a tween's and an inertia's, and what every one of them takes.
+ * A value of the same name as one of them (a spring's `mass`, an inertia's `power`) has no entry in
+ * a transition: the name is the transition's there.
+ */
+export type TransitionKey = KeyOfEach<Config.WardicTransitionWith<Config.WardicInherit>> | "default" | "layout"
+
+/** What a value takes in a target: itself, or its Keyframes. */
+type OrKeyframes<V> = V | Config.WardicKeyframes<Exclude<V, undefined>>
+
+/** A variant's `followers` where `Taken`'s ward times followers, and the key's own error where it takes none. */
+type FollowersIn<T, Taken extends RunesTaken> = "followers" extends keyof Taken["config"] ? T : NotAKey<"followers", Taken["whose"]>
+
+/** What has no names to check: a variant's name, `false`, a CSS value written whole. `string & {}` is an object to the checker. */
+type Nameless = string | number | boolean | null | undefined
+
+/** A Transition end as it's written, each of its names one of `Taken`'s values. */
+type CheckedEnd<T, Taken extends RunesTaken> = T extends Nameless
+  ? T
+  : T extends object
+    ? IsWide<T> extends true
+      ? T
+      : { readonly [N in keyof T]: N extends keyof Taken["values"] ? Taken["values"][N] : NotAValue<N, Taken> }
+    : T
+
+/** A transition as it's written, each of its keys its own or the entry of one of `Taken`'s values. */
+type CheckedTransition<T, Taken extends RunesTaken> = T extends Nameless
+  ? T
+  : T extends (...args: infer Args) => infer Gives
+    ? (...args: Args) => CheckedTransition<Gives, Taken>
+    : T extends object
+      ? IsWide<T> extends true
+        ? T
+        : { readonly [F in keyof T]: F extends TransitionKey ? T[F] : F extends keyof Taken["values"] ? Config.WardicValueTransition | undefined : NotInATransition<F, Taken> }
+      : T
+
+/**
+ * A target as it's written, each of its names one of `Taken`'s values: what a ward there animates. A
+ * name that isn't is the error's text ({@link NotAValue}), where its value was. Read through a
+ * function, an accessor's or a dynamic variant's, into what that gives; a variant's name, a list of
+ * them, `false` and Animation controls are left as they are, having no names.
+ */
+type CheckedTarget<T, Taken extends RunesTaken> = T extends Nameless
+  ? T
+  : T extends (...args: infer Args) => infer Gives
+    ? (...args: Args) => CheckedTarget<Gives, Taken>
+    : T extends object
+      ? T extends ReadonlyArray<unknown> | Config.WardicAnimationControls
+        ? T
+        : IsWide<T> extends true
+          ? T
+          : {
+              readonly [N in keyof T]: N extends "transition"
+                ? CheckedTransition<T[N], Taken>
+                : N extends "transitionEnd"
+                  ? CheckedEnd<T[N], Taken>
+                  : N extends "followers"
+                    ? FollowersIn<T[N], Taken>
+                    : N extends keyof Taken["values"]
+                      ? OrKeyframes<Taken["values"][N]>
+                      : NotAValue<N, Taken>
+            }
+      : T
+
+/** A variants map as it's written, each variant checked as a target is. */
+type CheckedVariants<T, Taken extends RunesTaken> = T extends object ? (IsWide<T> extends true ? T : { readonly [Name in keyof T]: CheckedTarget<T[Name], Taken> }) : T
+
+/**
+ * A target's keys that aren't a value's name where `Taken` is: its own transition, its Transition
+ * end, and a variant's `followers` where its ward times followers.
+ */
+type TargetOwnKey<Taken extends RunesTaken> = "transition" | "transitionEnd" | ("followers" extends keyof Taken["config"] ? "followers" : never)
+
+/** The names in a map of values `T` that aren't among `Allowed`: none for what has no names, or whose names aren't known. */
+type StrayIn<T, Allowed> = T extends Nameless ? never : T extends object ? (IsWide<T> extends true ? never : Exclude<keyof T, Allowed>) : never
+
+/** The keys of a transition `T` that are neither its own nor the entry of one of `Taken`'s values. */
+type StrayInTransition<T, Taken extends RunesTaken> = T extends Nameless
+  ? never
+  : T extends (...args: never) => infer Gives
+    ? StrayInTransition<Gives, Taken>
+    : StrayIn<T, TransitionKey | keyof Taken["values"]>
+
+/**
+ * The names a target `T` has that `Taken`'s ward doesn't animate: among its values, in its
+ * Transition end, and among its own transition's entries. Read through a function into what it
+ * gives, and each member of a union on its own.
+ */
+type StrayInTarget<T, Taken extends RunesTaken> = T extends Nameless
+  ? never
+  : T extends (...args: never) => infer Gives
+    ? StrayInTarget<Gives, Taken>
+    : T extends ReadonlyArray<unknown> | Config.WardicAnimationControls
+      ? never
+      :
+          | StrayIn<T, keyof Taken["values"] | TargetOwnKey<Taken>>
+          | (T extends { readonly transitionEnd?: infer End } ? StrayIn<End, keyof Taken["values"]> : never)
+          | (T extends { readonly transition?: infer Own } ? StrayInTransition<Own, Taken> : never)
+
+/** The same of each variant in a variants map. */
+type StrayInVariants<T, Taken extends RunesTaken> = T extends object ? (string extends keyof T ? never : { readonly [Name in keyof T]: StrayInTarget<T[Name], Taken> }[keyof T]) : never
+
+/** The names one of a rune's keys that name values has that `Taken`'s ward doesn't animate. None where it fits. */
+type Stray<K, T, Taken extends RunesTaken> = K extends TargetKey ? StrayInTarget<T, Taken> : K extends "variants" ? StrayInVariants<T, Taken> : StrayInTransition<T, Taken>
+
+/** One of a rune's keys that name values, written out again with each name checked, the error where a wrong one's value was. */
+type Rewritten<K, T, Taken extends RunesTaken> = K extends TargetKey ? CheckedTarget<T, Taken> : K extends "variants" ? CheckedVariants<T, Taken> : CheckedTransition<T, Taken>
+
+/**
+ * One of a rune's keys that name values, as it's written, checked by the values `Taken`'s ward
+ * animates; `Own` is the key's own type there.
+ *
+ * - **Where every name fits,** nothing more than `Own` asks: looking the names up is all it costs.
+ *   Laid over every key of every rune, written out again, the check cost the checker four times
+ *   the work for each ward, and a file of them four times as long.
+ * - **Where one doesn't,** the key is written out again with the error where that name's value was
+ *   ({@link CheckedTarget}). Unless it's typed as wide as `Own` itself: a rune passed on as a
+ *   `Rune`, or a target as a Stage's own type, with no literal behind it, says nothing of which
+ *   values it names, and fits by its types alone.
+ * - **Where any name goes,** a Subject nothing says anything of, there's no name to look up, and
+ *   the key is written out again all the same: it's what tells a transition's entry for a value
+ *   from one of its own keys misspelt.
+ */
+type CheckedValues<K, T, Taken extends RunesTaken, Own> = string extends keyof Taken["values"]
+  ? Rewritten<K, T, Taken>
+  : [Stray<K, T, Taken>] extends [never]
+    ? unknown
+    : [Own] extends [T]
+      ? unknown
+      : Rewritten<K, T, Taken>
+
 /**
  * A rune as a `createRune` gives it back: the keys it was given, those of `P`'s that are a rune's
- * where `Taken` is, and no others, each typed as a rune there types it. Its keys are in its type, so
- * a ward can check them ({@link GivenRune}); their values are that rune's, not the literal's.
+ * where `Taken` is, and no others. Its keys are in its type, so a ward can check them
+ * ({@link GivenRune}). A key that names values (a target, `variants`, `transition`) keeps what was
+ * written, so the ward a rune is later given to knows each value it names: one written for the page
+ * fits a Stage's ward when that Subject animates each of them. So does its `subject`, by which that
+ * ward knows whose values they are. Every other key is typed as a rune there types it, not as its
+ * literal.
  *
  * Two other shapes were tried, and each lost one of the two things a rune written in a constant is
  * for. The literal's own type lost the check inside a key's value: a key a transition doesn't have
@@ -200,7 +375,7 @@ export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key 
  * inferred as a union, lost an editor's completions: with a rune's keys taken from those written so
  * far, there were no others to offer.
  */
-export type MadeRune<P, Taken extends RunesTaken> = Pick<Taken["config"], keyof P & keyof Taken["config"]>
+export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & keyof Taken["config"]]: K extends ValuedKey | "subject" ? P[K] : Taken["config"][K] }
 
 /**
  * A config as a `createWard` takes it given, and a `createRune` written: a rune's where `Taken` is,
@@ -209,10 +384,16 @@ export type MadeRune<P, Taken extends RunesTaken> = Pick<Taken["config"], keyof 
  * for another place fits wherever every key it has is taken. A function has no keys, so it's told
  * apart first ({@link NotAConfig}): with none to check, it passed. `& P` there is what `P` is
  * inferred from: by its keys alone, a function was inferred as an empty rune.
+ *
+ * The values it names are checked the same way, a level down ({@link CheckedTarget}): each name in
+ * a target, a variant, a Transition end and a transition's entries is one `Taken`'s ward animates,
+ * or the error's text where its value was.
  */
 export type GivenRune<P, Taken extends RunesTaken> = P extends (...args: never) => unknown
   ? NotAConfig & P
-  : Taken["config"] & { readonly [K in keyof P]: K extends keyof Taken["config"] ? Taken["config"][K] : NotAKey<K, Taken["whose"]> }
+  : Taken["config"] & {
+      readonly [K in keyof P]: K extends keyof Taken["config"] ? (K extends ValuedKey ? CheckedValues<K, P[K], Taken, Taken["config"][K]> : Taken["config"][K]) : NotAKey<K, Taken["whose"]>
+    }
 
 /**
  * What a bare function is told where a config is taken: by a ward, whose rune is a config or
@@ -274,7 +455,8 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  */
 export function createRune(make: (ward: RuneWard) => RuneConfig): FunctionRune
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
-export function createRune(given: RuneConfig | Make): Rune {
+// Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
+export function createRune(given: RuneConfig | Make): object {
   if (isMake(given)) return { [RUNE]: given }
   return given
 }

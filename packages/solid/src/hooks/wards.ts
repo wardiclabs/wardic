@@ -113,9 +113,9 @@ export type RowRune<T, P = Rune> = P | ((row: Row<T>) => P)
 /**
  * One of a list's runes as it's given, where `Taken` is: a function of the row checked by the rune it
  * gives, and anything else as a ward's own rune is ({@link FitRune}). So a key its ward doesn't take
- * is an error here that names it, in a constant and in what a row's function gives. A key misspelt
- * inside a key's value is caught in a rune written there or in a `createRune`, and not in what a
- * function gives: the checker has no error for what's extra inside a returned literal.
+ * is an error here that names it, in a constant and in what a row's function gives, and so is a
+ * value its ward doesn't animate, by its name. A transition's keys are checked by name there too:
+ * the checker itself has no error for what's extra inside a transition a function gives back.
  *
  * Before the rune's own type is known it's the plain {@link RowRune}, which is where a row's function
  * gets its `row` from and an editor a rune's keys: both are asked for first.

@@ -43,6 +43,7 @@ import type {
   SpotLight,
   Sprite,
 } from "three"
+import type { ColourValue } from "./ThreeColours.ts"
 import type { ColourKey, SceneKey } from "./WardicThree.ts"
 
 /**
@@ -68,11 +69,33 @@ type SceneSubject =
   | SpotLight
   | RectAreaLight
 
-/** Every key three's `animate` takes on them, numbers and colours: what a ward's config on a Stage's Subject can name. */
-type SceneValueKey = SceneKey<SceneSubject> | ColourKey<SceneSubject>
+/**
+ * What each of a three Subject `S`'s values takes in a target, by name: a number for each of its
+ * number keys, a colour for each colour key, either for a name that's both (a uniform's).
+ */
+type SceneValues<S> = { readonly [K in SceneKey<S> | ColourKey<S>]: K extends ColourKey<S> ? (K extends SceneKey<S> ? number | ColourValue : ColourValue) : number }
+
+/** Every value three's `animate` takes on its Subjects, each with what it takes: what a rune written with no Subject can name, and a ward's config on a Stage's. */
+type EverySceneValue = SceneValues<SceneSubject>
 
 /** What a three Subject's keys read as (#939): its own numbers, its vectors' axes and its material's, each a number. A colour animates by its channels, which read as numbers. */
 type SceneReads<S> = { readonly [K in SceneKey<S>]: number }
+
+/** The material a mesh's `material` gives it: each of an array of them. None for what has none. */
+type MaterialIn<S> = S extends { readonly material: infer M } ? (M extends ReadonlyArray<infer Each> ? Each : M) : never
+
+/**
+ * Whether `S`'s type doesn't say what it is: a bare `Object3D` (a loaded model's node), a bare
+ * `Material`, or a mesh whose material is one. It has more at run time than its type says.
+ */
+type SaysNothing<S> = Object3D extends S ? true : Material extends S ? true : [MaterialIn<S>] extends [never] ? false : Material extends MaterialIn<S> ? true : false
+
+/**
+ * What a Subject `S` takes in a target (probe: hooks-first), for a rune's targets on it: its own
+ * values, by its type; any of three's for one whose type doesn't say what it is, which three's own
+ * error covers as it runs; none for a Subject that isn't three's.
+ */
+type SceneTargetValues<S> = S extends Object3D | Material ? (SaysNothing<S> extends true ? EverySceneValue : SceneValues<S>) : {}
 
 // A scene's hooks alone (#927): `@wardic/solid`'s Stage halves under the hooks' own names, so a scene with
 // no page wards carries none of the page's ward, Batch or gesture Features (57.6 KB gzipped for `ward`).
@@ -98,8 +121,13 @@ declare module "@wardic/solid" {
   interface StageSubjects {
     readonly three: Object3D | Material
   }
-  // Their values beyond an element's (#934): a material's `roughness`, a light's `intensity`, a camera's `fov`.
-  interface StageValues extends Record<SceneValueKey, unknown> {}
+  // Their values beyond an element's (#934): a material's `roughness`, a light's `intensity`, a camera's `fov`,
+  // each with what it takes (probe: hooks-first): a number, or a colour.
+  interface StageValues extends EverySceneValue {}
+  // What each Subject takes in a target (probe: hooks-first), so a rune on a light can't name `roughness`.
+  interface StageTargetValues<S> {
+    readonly three: SceneTargetValues<S>
+  }
   // What each of a Subject's keys reads as (#939), so a ward's `read` gives a mesh's `y` or a light's `intensity` as a number.
   interface StageReads<S> {
     readonly three: SceneReads<S>

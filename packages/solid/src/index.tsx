@@ -107,6 +107,7 @@ export {
   type StageSubject,
   type StageSubjectOf,
   type StageSubjects,
+  type StageTargetValues,
   type StageValueKey,
   type StageValueOf,
   type StageValues,

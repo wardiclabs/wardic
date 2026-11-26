@@ -17,6 +17,15 @@
  *   Subject ({@link StageRune}). A rune written for the page fits when every key it has is one of
  *   those; a key that isn't, a focus's or a view's or one of the page's own, is an error where the
  *   rune is given, as most are errors already when the ward is made.
+ * - **A target names what its Subject takes.** Its values are its Environment's, by their names,
+ *   each with what it takes: a material's `roughness`, a light's `intensity`, and no element's
+ *   `width`. An Environment's package says what each Subject takes (`StageTargetValues`, in the
+ *   Stage's own types) and every name at once (`StageValues`). A ward given its Subject is checked
+ *   by that Subject's own ({@link SubjectValues}): one that may be either of two kinds takes what
+ *   both do, and one no Environment says anything of takes any name. A rune written alone may name
+ *   what any Stage's Subject takes, and is checked again by the ward it's given to. An editor
+ *   offers a ward's Subject's own names inside a target; in what a function of a row gives, every
+ *   Stage's, though a name its row's Subject hasn't is still an error there.
  * - **A presence takes runes here, not a ward.** A Stage's ward moves its Subject from the moment it's
  *   made, with no element to wait to be given, so one made only to be a pattern would move it too.
  * - **A rune's `ref` is handed its Subject** while that's on show (`refs.ts`), as on the page: at
@@ -26,12 +35,13 @@
  */
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect } from "solid-js"
-import type { Stage, StageDragConfig, StageSubject, StageWardConfig } from "../stage.ts"
+import type * as Config from "@wardic/core/unstable/Config"
+import type { Stage, StageDragConfig, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
-import { type FitRune, type GivenRune, isFunctionRune, joined, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesTaken, type WardicKeys } from "./rune.ts"
+import { type FitRune, type GivenRune, isFunctionRune, joined, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesGiven, type RunesTaken, type TransitionKey, type WardicKeys } from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 import { type HookWard, type HookWardOf, showing, type ShowState, showState, withMounted } from "./ward.ts"
-import { type HookWardsOf, hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource } from "./wards.ts"
+import { hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a rune. */
 export type HookStage = Pick<Stage, "ward" | "isSubject">
@@ -55,18 +65,119 @@ export interface StageKeys extends Pick<StageWardConfig, keyof StageDragConfig> 
   readonly ref?: RuneRef<StageSubject> | undefined
 }
 
-/** A rune's config on a Stage: the keys of Wardic's its ward carries, and a Stage's own. */
-export interface StageRune extends Pick<WardicKeys, CarriedKey>, StageKeys {}
+/** Each of a union's members, as one: `{ a } | { b }` as `{ a } & { b }`. */
+type Intersected<U> = (U extends unknown ? (each: U) => void : never) extends (all: infer I) => void ? I : never
+
+/** Any name at all: the values of a Subject nothing says anything of. */
+type AnyValues = Readonly<Record<string, unknown>>
+
+/** What the Environments say one kind of Subject takes in a target, as one (`StageTargetValues`). */
+type Declared<S> = [keyof StageTargetValues<S>] extends [never] ? {} : Intersected<StageTargetValues<S>[keyof StageTargetValues<S>]>
+
+/** One kind of Subject's values: what's said of it, and any name where nothing is. */
+type KindValues<S> = [keyof Declared<S>] extends [never] ? AnyValues : Declared<S>
+
+/** Each kind's values, of a Subject that may be one of several. */
+type EachKind<S> = S extends unknown ? KindValues<S> : never
+
+/** What each kind takes for one name, each held apart: a kind's own choice of two isn't taken apart with the kinds'. */
+type HeldFor<S, Name extends PropertyKey> = S extends unknown ? readonly [KindValues<S>[Name & keyof KindValues<S>]] : never
+
+/**
+ * What a Stage's Subject `S` takes in a target, by name: what its Environment says of it. Given a
+ * Subject that may be one of several kinds, only the names every kind takes, each with only what
+ * every kind takes for it: a ward moves whichever it's handed. Any name where no Environment says
+ * anything of it.
+ */
+export type SubjectValues<S, Name extends PropertyKey = keyof EachKind<S>> = {
+  readonly [N in Name]: Intersected<HeldFor<S, N>> extends infer Every ? Every[0 & keyof Every] : never
+}
+
+/**
+ * Every name some Stage's Subject takes, each with what it takes (`StageValues`): what a rune
+ * written with no Subject may name. Any name where no Environment has said.
+ */
+export type EveryStageValue = [keyof StageValues] extends [never] ? AnyValues : StageValues
+
+/** A value, or an accessor of it: how a ward's config gives each key. */
+type OrAccessor<T> = T | Accessor<T>
+
+/** A target's values over `V`, what each name takes: each a value or its Keyframes. */
+type TargetValues<V> = { readonly [K in keyof V]?: V[K] | Config.WardicKeyframes<Exclude<V[K], undefined>> }
+
+/** An entry under any name: a transition's, for a Subject that takes any name. What's under one is checked where it's written (`rune.ts`'s `CheckedTransition`). */
+type AnyEntry = { readonly [name: string]: unknown }
+
+/**
+ * A transition with an entry for each of `V`'s names, and `default`. Not for a name that's one of a
+ * transition's own keys: an inertia has a `power`, as a three.js light has, and in a transition
+ * it's the inertia's. Where `V` is any name, any entry: typed as one for every name, it was one
+ * for a transition's own keys too.
+ */
+type TransitionOver<V> = string extends keyof V
+  ? Config.WardicTransitionWith<{ readonly default?: Config.WardicValueTransition }> & AnyEntry
+  : Config.WardicTransitionWith<Config.WardicValueEntries<Exclude<keyof V & string, TransitionKey>>>
+
+/** A target on a Stage, over the values `V`: each under its name, the transition it runs on, and its Transition end. */
+export type StageTarget<V> = TargetValues<V> & {
+  readonly transition?: (TransitionOver<V> & Config.WardicInherit) | undefined
+  readonly transitionEnd?: { readonly [K in keyof V]?: V[K] } | undefined
+}
+
+/**
+ * One variant on a Stage: a target, or a function of `custom` that gives one, or another's name. As
+ * core's `WardicVariantResolver`, over a Stage's values.
+ */
+// `custom` is `any` as core's and Motion's is: a resolver declares its own (`(angle: number) => …`).
+export type StageVariant<V> = StageTarget<V> | ((custom: any, current: Readonly<Record<string, number | string>>, velocity: Readonly<Record<string, number>>) => StageTarget<V> | string)
+
+/** A target, or the name of a variant, or a list of them. */
+type TargetOrNames<V> = StageTarget<V> | Config.WardicVariantLabels
+
+/**
+ * Wardic's keys that name values, as a Stage's ward takes them: each target's names are its
+ * Subject's, `V`, where the page's are an element's.
+ */
+interface StageValued<V> {
+  readonly initial?: OrAccessor<TargetOrNames<V> | false | undefined> | undefined
+  readonly animate?: OrAccessor<TargetOrNames<V> | Config.WardicAnimationControls | undefined> | undefined
+  readonly exit?: OrAccessor<TargetOrNames<V> | undefined> | undefined
+  readonly whileHover?: OrAccessor<TargetOrNames<V> | undefined> | undefined
+  readonly whileTap?: OrAccessor<TargetOrNames<V> | undefined> | undefined
+  readonly whileDrag?: OrAccessor<TargetOrNames<V> | undefined> | undefined
+  readonly transition?: OrAccessor<TransitionOver<V> | undefined> | undefined
+  readonly variants?: Readonly<Record<string, StageVariant<V>>> | undefined
+}
+
+/**
+ * A rune's config on a Stage, over the values `V` its Subject takes: the keys of Wardic's its ward
+ * carries, those that name values typed by `V`, and a Stage's own.
+ */
+export interface StageRuneWith<V> extends StageValued<V>, Pick<WardicKeys, Exclude<CarriedKey, keyof StageValued<unknown>>>, StageKeys {}
+
+/** A rune's config on a Stage, written with no Subject: it may name what any Stage's Subject takes. */
+export type StageRune = StageRuneWith<EveryStageValue>
 
 /** What a function rune is told where a Stage's ward is given one, as its `createWard` throws for one. */
 export type NoFunctionRune = "a function rune (`createRune(fn)`) isn't carried on a Stage"
 
-/** What a ward on a Stage takes: a Stage's rune, and no function rune. */
-export interface OnAStage extends RunesTaken {
-  readonly config: StageRune
+/** What a ward on a Stage takes, over the values `V` its Subject does: a Stage's rune, and no function rune. */
+interface OnAStageWith<V extends object, EveryName extends PropertyKey> extends RunesTaken {
+  readonly config: StageRuneWith<V>
   readonly whose: "a ward on a Stage"
   readonly functionRune: NoFunctionRune
+  readonly values: V
+  readonly everyName: EveryName
 }
+
+/** What a ward on a Stage takes where its Subject isn't known: a rune written alone, checked by every Stage's values. */
+export type OnAStage = OnAStageWith<EveryStageValue, never>
+
+/** Every Stage value's name, for telling one a Subject hasn't from one no Stage has; none where any name goes. */
+type EveryStageName = string extends keyof EveryStageValue ? never : keyof EveryStageValue
+
+/** What a ward on a Stage takes where its Subject is `S`: its runes checked by what `S` takes. */
+export type OnAStageOf<S> = OnAStageWith<SubjectValues<S>, EveryStageName>
 
 /**
  * `createRune(config)` on a Stage: a rune of a Stage's keys, checked where it's written, its type the
@@ -82,30 +193,59 @@ const stageRune = ((config: object): object => config) as StageRuneOf
  * Subject, which is a rune's `subject`: a Stage tells a Subject from a rune (`isSubject`), and a
  * function is neither to it.
  */
-type SubjectOrFit<X> = X extends StageSubject ? X : FitRune<X, OnAStage>
+type SubjectOrFit<X, Taken extends RunesTaken> = X extends StageSubject ? X : FitRune<X, Taken>
 
-/**
- * What a Stage's ward is given, each rune checked as a Stage's ward takes one (`FitRune`). A rune's
- * type is the keys it has, so one written for the page with a key that's only the page's is an error
- * here that names it.
- */
-type StageGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: I extends "0" | 0 ? SubjectOrFit<A[I]> : FitRune<A[I], OnAStage> }
+/** The Subject a rune gives as its `subject`: itself, or what an accessor of it gives. None for a rune with no `subject`. */
+type SubjectIn<X> = X extends { readonly subject: infer Given } ? NonNullable<StageSubjectOf<Given>> : never
+
+/** The Subject a ward is given: first, as it is; else as one of its runes' `subject`. */
+type SubjectGiven<A extends ReadonlyArray<unknown>> = A extends readonly [infer First, ...ReadonlyArray<unknown>]
+  ? First extends StageSubject
+    ? First
+    : { readonly [I in keyof A]: SubjectIn<A[I]> }[number]
+  : never
+
+/** What a ward on a Stage takes, given its Subject: that Subject's values, and every Stage's where it has none in its types. */
+type TakenBy<Subject> = [Subject] extends [never] ? OnAStage : OnAStageOf<Subject>
 
 /**
  * `createWard(subject, ...runes)` on a Stage: its Subject first, or as a rune's `subject`, so it's
  * given one thing at least. One signature for both, so an error is the rune's own: with one overload
  * for each, the checker told only the last one's, which blamed the Subject for a rune's key.
+ *
+ * What's given first is a type of its own, apart from the runes after it: an editor asked what a
+ * target may name knows the Subject by then, and offers that Subject's values. With the Subject and
+ * its runes one list, the list wasn't known until the rune being written was, and every Stage's
+ * values were offered for any Subject.
  */
-export type StageWardOf = <A extends readonly [object, ...ReadonlyArray<object>]>(...given: StageGiven<A>) => HookWard
+export type StageWardOf = <First extends object, Rest extends ReadonlyArray<object>>(
+  first: SubjectOrFit<First, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>,
+  ...runes: RunesGiven<Rest, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>
+) => HookWard
 
-/** `createWards(list, ...runes)` on a Stage: its rows' runes checked as its ward's are, key by key. */
-export type StageWardsOf = HookWardsOf<OnAStage>
+/**
+ * The Subject a list's rows are given: a rune's own `subject`, or the one in what a function of the
+ * row gives. None where neither says, and the rows take what any Stage's Subject does.
+ */
+type RowSubject<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: A[I] extends (...args: never) => infer Gives ? SubjectIn<Gives> : SubjectIn<A[I]> }[number]
+
+/**
+ * `createWards(list, ...runes)` on a Stage: its rows' runes checked as its ward's are, key by key,
+ * and the values they name by their rows' Subject.
+ */
+export type StageWardsOf = <T, A extends ReadonlyArray<unknown>>(
+  source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
+  ...runes: RowRunesGiven<T, A, TakenBy<RowSubject<A>>>
+) => Accessor<ReadonlyArray<RowWard<T>>>
 
 /**
  * `createPresence(value, ...runes)` on a Stage: the ward of the value there, the one leaving until it
  * has gone. Its runes are a row's, checked as a list's are.
  */
-export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(source: Accessor<T> | StagePresenceSource<T>, ...runes: RowRunesGiven<NonNullable<T>, A, OnAStage>) => Accessor<RowWard<NonNullable<T>> | undefined>
+export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(
+  source: Accessor<T> | StagePresenceSource<T>,
+  ...runes: RowRunesGiven<NonNullable<T>, A, TakenBy<RowSubject<A>>>
+) => Accessor<RowWard<NonNullable<T>> | undefined>
 
 /** The keys a Stage's ward doesn't take, which the hooks read for it: where a `show` ward leaves to. */
 const OMITTED: ReadonlySet<string> = new Set(["exit"])
@@ -158,16 +298,17 @@ export const stageHooksOf = (stage: HookStage): { readonly createRune: StageRune
   const raw = stageWardOf(stage)
   // Its Subject first, as `ward(subject, config)` takes it: read as the rune that gives it. What's
   // given after it are runes, a Stage's by their types, and joined as every rune is, by their keys.
-  const createWard = (...given: ReadonlyArray<object>): HookWard => {
+  const createWard = ((...given: ReadonlyArray<object>): HookWard => {
     const [first, ...rest] = given
     const runes = rest as ReadonlyArray<Rune>
     if (stage.isSubject(first)) return raw({ subject: first }, ...runes)
     return raw(first as Rune, ...runes)
-  }
+  }) as StageWardOf
   // Its rows' runes are a Stage's by their types too: the list's own helpers join them by their keys.
   const createPresence = <T>(source: Accessor<T> | StagePresenceSource<T>, ...runes: ReadonlyArray<unknown>): Accessor<RowWard<NonNullable<T>> | undefined> => {
     const rows = oneAtATime(raw, source, runes as ReadonlyArray<RowRune<NonNullable<T>>>)
     return () => rows()[0]
   }
-  return { createRune: stageRune, createWard, createWards: hookWardsOf<OnAStage>(raw), createPresence }
+  // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
+  return { createRune: stageRune, createWard, createWards: hookWardsOf<OnAStage>(raw) as StageWardsOf, createPresence }
 }

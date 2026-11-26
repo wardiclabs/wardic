@@ -6,6 +6,10 @@
 import * as WardicThree from "@wardic/three/WardicThree"
 import { expect, it } from "@effect/vitest"
 import * as THREE from "three"
+// The hooks' types alone (probe: hooks-first), from `@wardic/solid`'s built declarations, where this
+// program reads the rest of it (`tsconfig.test.json`'s `paths`).
+import type { createRune } from "@wardic/solid/hooks/index"
+import type { stageHooksOf } from "@wardic/solid/hooks/stage"
 
 /** Calls whose types are what's checked: never run. */
 const typed = (wardic: WardicThree.WardicThree): void => {
@@ -83,6 +87,84 @@ const typed = (wardic: WardicThree.WardicThree): void => {
   ])
 }
 
+/**
+ * The hooks over a Stage (probe: hooks-first, the value names' grill): a rune's targets name what
+ * its Subject takes, by three's own types, declared in `@wardic/three/solid`. Calls whose types are
+ * what's checked: never run.
+ */
+const typedHooks = (scene: ReturnType<typeof stageHooksOf>, pageRune: typeof createRune): void => {
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
+  const camera = new THREE.PerspectiveCamera()
+  const light = new THREE.PointLight()
+  const group = new THREE.Group()
+  const node: THREE.Object3D = new THREE.Object3D()
+  // Its material's type doesn't say which it is, as a loaded model's mesh's.
+  const loaded: THREE.Mesh = new THREE.Mesh()
+
+  // A mesh: its transforms, its material's numbers and its colours, each typed.
+  scene.createWard(cube, { initial: { opacity: 0 }, animate: { y: 1, rotateY: 90, roughness: 0.2, color: "#ff8800", emissive: 0x00ff00 }, whileHover: { scaleZ: 1.1 } })
+  scene.createWard(cube, { animate: { color: ["#f00", null, new THREE.Color("blue")], y: [0, 1], transitionEnd: { color: "red" } } })
+  // @ts-expect-error: an element's value is no value of a scene's.
+  scene.createWard(cube, { animate: { "border-radius": 8 } })
+  // @ts-expect-error: nor is a rect area light's `width` a mesh's.
+  scene.createWard(cube, { animate: { width: 100 } })
+  // @ts-expect-error: nor is a misspelt one.
+  scene.createWard(cube, { animate: { rotatY: 90 } })
+  // @ts-expect-error: a number key isn't a colour.
+  scene.createWard(cube, { animate: { opacity: "#fff" } })
+  // @ts-expect-error: a colour isn't a boolean.
+  scene.createWard(cube, { animate: { color: true } })
+  // Checked against its own Subject: a mesh has no `fov`, a camera has; a light has an intensity and no material's.
+  // @ts-expect-error: a key the mesh has nowhere.
+  scene.createWard(cube, { animate: { fov: 30 } })
+  scene.createWard(camera, { variants: { browsing: { y: 4.4, z: 9.4, rotateX: -22, fov: 40 }, focused: (angle: number) => ({ rotateY: -angle, fov: 30 }) }, animate: "browsing" })
+  scene.createWard(light, { animate: () => ({ intensity: 4, color: "white" }) })
+  // @ts-expect-error: a light has no roughness.
+  scene.createWard(light, { animate: { roughness: 1 } })
+  // A group: its transforms, and no material's, since it has none.
+  scene.createWard(group, { animate: { rotateY: 90, scale: 1.1 } })
+  // @ts-expect-error: a group has no material.
+  scene.createWard(group, { animate: { roughness: 1 } })
+  // A material of its own.
+  scene.createWard(cube.material, { animate: { opacity: 0, metalness: 1 } })
+  // A Subject whose type doesn't say what it is takes any of three's values: a loaded model's node,
+  // typed as a bare `Object3D`, and a mesh whose material isn't typed. Three's own error covers them as they run.
+  scene.createWard(node, { animate: { opacity: 0, roughness: 1, fov: 30 } })
+  scene.createWard(loaded, { animate: { opacity: 0, roughness: 1 } })
+  // @ts-expect-error: but still none of an element's alone. (`width` is one of three's too: a `RectAreaLight`'s.)
+  scene.createWard(node, { animate: { "border-radius": 8 } })
+  // A transition's entry for one of its values.
+  scene.createWard(camera, { animate: { fov: 30 }, transition: { fov: { type: "spring", bounce: 0 }, default: { duration: 0.2 } } })
+  // @ts-expect-error: a camera has no roughness to give an entry.
+  scene.createWard(camera, { transition: { roughness: { duration: 1 } } })
+  // A light has a `power`, and so has an inertia: in a transition it's the inertia's own, as it was,
+  // while a target still animates the light's.
+  scene.createWard(light, { animate: { power: 4 }, transition: { type: "inertia", power: 0.8, timeConstant: 700 } })
+  scene.createRune({ transition: { type: "inertia", power: 0.8 } })
+  // A `ShaderMaterial`'s uniforms are any name to three's types: a target takes them, and a transition an entry for one.
+  const shader = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.ShaderMaterial({ uniforms: { uProgress: { value: 0 } } }))
+  scene.createWard(shader, { animate: { uProgress: 1 }, transition: { uProgress: { duration: 0.4 } } })
+  // A rune written alone names any of three's, and is checked again by the ward it's given to.
+  const glints = scene.createRune({ whileHover: { metalness: 1, roughness: 0.3 } })
+  scene.createWard(cube, glints)
+  // @ts-expect-error: a light takes no rune that names a material's values.
+  scene.createWard(light, glints)
+  // @ts-expect-error: and a scene's own `createRune` takes none of an element's.
+  scene.createRune({ animate: { "border-radius": 8 } })
+  // A rune the page's `createRune` wrote fits a mesh when the mesh takes each value it names.
+  const fades = pageRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+  scene.createWard(cube, fades)
+  const rounds = pageRune({ animate: { "border-radius": 8 } })
+  // @ts-expect-error: `border-radius` is the page's alone.
+  scene.createWard(cube, rounds)
+  // A list's rows are checked by their Subject too.
+  const cubes = (): ReadonlyArray<typeof cube> => [cube]
+  scene.createWards(cubes, (row) => ({ subject: row.item, animate: { roughness: 0.2 } }), glints)
+  // @ts-expect-error: a mesh has no `fov`, in what a function of the row gives.
+  scene.createWards(cubes, (row) => ({ subject: row.item, animate: { fov: 30 } }))
+}
+
 it("TY1: the typed calls compile", () => {
   expect(typeof typed).toBe("function")
+  expect(typeof typedHooks).toBe("function")
 })

@@ -88,12 +88,27 @@ export type StageWardChecked<C> = WardCheckedConfig<C, PerKeyApart<StageWardConf
  * Environment adds its own by declaration merging, as it adds its Subjects to {@link StageSubjects}.
  * `@wardic/three/solid` adds three.js's: a material's `roughness` and `emissive`, a light's
  * `intensity`, a camera's `fov`. A name in neither an element's values nor these is an error naming it.
+ * Each entry's type is what its value takes in a target (a number, a colour): `ward(subject, config)`
+ * reads the names alone, and the hooks read the types too, for a rune written with no Subject
+ * ({@link StageTargetValues} holds them by Subject).
  */
 // #934: the scene lab's keys were all an element's too (`opacity`, `color`); a material's own weren't.
 export interface StageValues {}
 
 /** The names of {@link StageValues}. */
 export type StageValueKey = keyof StageValues & string
+
+/**
+ * What each of a Stage's Subject `S`'s values takes in a target, by name (probe: hooks-first): what
+ * the hooks check a rune's targets on `S` by. An Environment adds its own by declaration merging, a
+ * generic interface of the Subject as {@link StageReads} is: `declare module "@wardic/solid" {
+ * interface StageTargetValues<S> { three: SceneTargetValues<S> } }`. Each Environment's entry for a
+ * Subject it doesn't take is `{}`, and a Subject no Environment gives a name isn't checked.
+ * {@link StageValues} holds every Subject's names at once, each with what it takes, for a rune
+ * written with no Subject.
+ */
+// By declaration merging, as `StageReads` is and for its reason: `@wardic/solid` names no Environment's type.
+export interface StageTargetValues<S> extends Record<never, S> {}
 
 /**
  * What each key of a Stage's Subject `S` reads as, by the Environment that fills one: a ward's `read` takes
