@@ -113,12 +113,12 @@ export type HookWard = Ward & WardReads & {
   readonly shown: Accessor<boolean>
 }
 
-/** One part a ward on the page is given: a function part as it is, else a part's config, each word it says checked against the page's. */
+/** One part a ward on the page is given: a function part as it is, else a part's config, each key it has checked against the page's. */
 type PageFit<X> = X extends FunctionPart ? X : GivenPart<X, PartConfig, OnThePage>
 
 /**
- * The parts a ward on the page is given, each checked as {@link PageFit}. A part's type is the words it
- * says, so one written for a Stage with a word that's only a Stage's is an error here that names it.
+ * The parts a ward on the page is given, each checked as {@link PageFit}. A part's type is the keys it
+ * has, so one written for a Stage with a key that's only a Stage's is an error here that names it.
  */
 type PageGiven<P extends ReadonlyArray<unknown>> = { readonly [I in keyof P]: PageFit<P[I]> }
 

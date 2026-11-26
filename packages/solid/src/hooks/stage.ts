@@ -13,9 +13,9 @@
  *   item has its own: `createWards(list, (row) => ({ subject: row.item.mesh }), config)`.
  * - **What doesn't:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no
  *   parent), `pop` and hiding (the page's CSS), and a function part (`createPart(fn)`).
- * - **Its types say which:** a Stage's part is the words of Wardic's its ward carries, its drag and its
- *   Subject ({@link StagePart}). A part written for the page fits when every word it says is one of
- *   those; a word that isn't, a focus's or a view's or one of the page's own, is an error where the
+ * - **Its types say which:** a Stage's part is the keys of Wardic's its ward carries, its drag and its
+ *   Subject ({@link StagePart}). A part written for the page fits when every key it has is one of
+ *   those; a key that isn't, a focus's or a view's or one of the page's own, is an error where the
  *   part is given, as most are errors already when the ward is made.
  * - **A presence takes parts here, not a ward.** A Stage's ward moves its Subject from the moment it's
  *   made, with no `ref` to wait for, so one made only to be a pattern would move it too.
@@ -27,7 +27,7 @@ import { type Accessor, createEffect } from "solid-js"
 import type { PerKeyApart } from "../config-view.ts"
 import type { Stage, StageDragConfig, StageSubject, StageWardConfig, StageWardConfigValues } from "../stage.ts"
 import type { Ward, WardCallbackKey } from "../ward.tsx"
-import { type FunctionPart, type GivenPart, isFunctionPart, joined, type Part, type PartConfig, type SaidPart, type WardicWords } from "./part.ts"
+import { type FunctionPart, type GivenPart, isFunctionPart, joined, type MadePart, type Part, type PartConfig, type WardicKeys } from "./part.ts"
 import { type HookWard, type HookWardOf, showing, showState, withMounted } from "./ward.ts"
 import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowWard, type StagePresenceSource } from "./wards.ts"
 
@@ -35,34 +35,34 @@ import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowWard, 
 export type HookStage = Pick<Stage, "ward" | "isSubject">
 
 /**
- * Wardic's words a Stage's ward carries: all but a focus's and a view's, which no scene tells of, and
+ * Wardic's keys a Stage's ward carries: all but a focus's and a view's, which no scene tells of, and
  * `follow` with `followers`, since a scene's variants pass down its graph. With a Stage's own they're
  * the keys its ward takes (`stage-ward.tsx`'s), and the three the hooks read for it: `exit`, `show`
  * and `enter`.
  */
-type StageWord = Exclude<keyof WardicWords, "whileFocus" | "whileInView" | "follow" | "followers">
+type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileInView" | "follow" | "followers">
 
 /**
- * A Stage's own words, beside Wardic's: a scene's drag and how that's set, in the page's place, with
+ * A Stage's own keys, beside Wardic's: a scene's drag and how that's set, in the page's place, with
  * what its Environment adds to them (`@wardic/three/solid`'s `dragPlane`), and its Subject. Each a
- * value or a function of it written out, as a part's words on the page are, for an editor's sake.
+ * value or a function of it written out, as a part's keys on the page are, for an editor's sake.
  */
-export interface StageWords extends Pick<PerKeyApart<StageWardConfigValues, WardCallbackKey>, keyof StageDragConfig> {
+export interface StageKeys extends Pick<PerKeyApart<StageWardConfigValues, WardCallbackKey>, keyof StageDragConfig> {
   /** The Subject it moves, or an accessor of it: a mesh, an object, what its Environment draws. */
   readonly subject?: StageSubject | Accessor<StageSubject | undefined> | undefined
 }
 
-/** A part's config on a Stage: the words of Wardic's its ward carries, and a Stage's own. */
-export interface StagePart extends Pick<WardicWords, StageWord>, StageWords {}
+/** A part's config on a Stage: the keys of Wardic's its ward carries, and a Stage's own. */
+export interface StagePart extends Pick<WardicKeys, CarriedKey>, StageKeys {}
 
-/** Whose ward a Stage's is, in `NotAWord`'s words. */
+/** Whose ward a Stage's is, in `NotAKey`'s text. */
 export type OnAStage = "a ward on a Stage"
 
 /**
- * `createPart(config)` on a Stage: a part of a Stage's words, checked where it's written, its type the
- * words it says. It takes no function of its ward: a Stage's ward carries none.
+ * `createPart(config)` on a Stage: a part of a Stage's keys, checked where it's written, its type the
+ * keys it has. It takes no function of its ward: a Stage's ward carries none.
  */
-export type StagePartOf = <P extends object>(config: GivenPart<P, StagePart, OnAStage>) => SaidPart<StagePart, P>
+export type StagePartOf = <P extends object>(config: GivenPart<P, StagePart, OnAStage>) => MadePart<StagePart, P>
 
 /** The config itself, as the page's `createPart(config)` is: only its type is a Stage's. */
 const stagePart = ((config: object): object => config) as StagePartOf
@@ -70,7 +70,7 @@ const stagePart = ((config: object): object => config) as StagePartOf
 /** What a function part is told where a Stage's ward is given one, as its `createWard` throws for one. */
 export type NoFunctionPart = "a function part (`createPart(fn)`) isn't carried on a Stage"
 
-/** One part a Stage's ward is given: a Stage's part, each word it says checked against a Stage's. No function part: its ward carries none. */
+/** One part a Stage's ward is given: a Stage's part, each key it has checked against a Stage's. No function part: its ward carries none. */
 type StageFit<X> = X extends FunctionPart ? NoFunctionPart : GivenPart<X, StagePart, OnAStage>
 
 /**
@@ -81,21 +81,21 @@ type StageFit<X> = X extends FunctionPart ? NoFunctionPart : GivenPart<X, StageP
 type SubjectOrFit<X> = X extends StageSubject ? X : StageFit<X>
 
 /**
- * What a Stage's ward is given, each part checked as {@link StageFit}. A part's type is the words it
- * says, so one written for the page with a word that's only the page's is an error here that names it.
+ * What a Stage's ward is given, each part checked as {@link StageFit}. A part's type is the keys it
+ * has, so one written for the page with a key that's only the page's is an error here that names it.
  */
 type StageGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: I extends "0" | 0 ? SubjectOrFit<A[I]> : StageFit<A[I]> }
 
 /**
  * `createWard(subject, ...parts)` on a Stage: its Subject first, or as a part's `subject`, so it's
  * given one thing at least. One signature for both, so an error is the part's own: with one overload
- * for each, the checker told only the last one's, which blamed the Subject for a part's word.
+ * for each, the checker told only the last one's, which blamed the Subject for a part's key.
  */
 export type StageWardOf = <A extends readonly [object, ...ReadonlyArray<object>]>(...given: StageGiven<A>) => HookWard
 
 /**
- * `createWards(list, ...parts)` on a Stage: its rows' parts a Stage's. A row's part isn't checked word
- * by word as a ward's is: written in the call it's a literal's check, and a constant with a word that
+ * `createWards(list, ...parts)` on a Stage: its rows' parts a Stage's. A row's part isn't checked key
+ * by key as a ward's is: written in the call it's a literal's check, and a constant with a key that
  * isn't a Stage's beside one that is passes, as on the page.
  */
 export type StageWardsOf = HookWardsOf<StagePart>
