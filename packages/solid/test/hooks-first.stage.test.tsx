@@ -11,6 +11,8 @@
 //   exit has landed, then goes.
 // - HS4: one value at a time on one Subject: the value that was leaves before the next one enters.
 // - HS5: what isn't carried is an error that says so: a ward with no Subject, and `follow`.
+// - HS6: a Stage's part, by its type, says only words its ward takes: each one given, none throws, and
+//   a focus's and a view's, which the type leaves out, do.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { type Stage, stageWard } from "@wardic/solid"
@@ -22,7 +24,8 @@ import * as Layer from "effect/Layer"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import type { HookWard } from "../src/hooks/index.ts"
-import { stageHooksOf } from "../src/hooks/stage.ts"
+import { stageHooksOf, type StagePart } from "../src/hooks/stage.ts"
+import type { StageDragConfig } from "../src/stage.ts"
 
 interface Box {
   readonly isBox: true
@@ -188,8 +191,38 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     createRoot((dispose) => {
       expect(() => hooks.createWard({ animate: { x: 1 } }), "no Subject").toThrow(/its Subject/)
       const leader = hooks.createWard(crate, { animate: { x: 1 } })
-      // @ts-expect-error `follow` is no word of a scene's part: its types say so before its ward does.
+      // @ts-expect-error `follow` is no word of a Stage's part: its types say so before its ward does.
       expect(() => hooks.createWard(box("other"), { follow: leader }), "follow").toThrow(/`follow` isn't carried/)
+      dispose()
+    })
+  })
+
+  it("HS6: every word of Wardic's a Stage's part may say, its ward takes, and a focus's and a view's it throws for", () => {
+    const { hooks } = makeStage()
+    createRoot((dispose) => {
+      // Each word of Wardic's a Stage's part has, by its type: a word added to the type is an error on
+      // this object until it's here too, and then its ward has to take it. Its drag's keys aren't
+      // here: they're the Stage's own type, and this Stage has nothing to drag with.
+      const every = {
+        initial: { x: 0 },
+        animate: { x: 1 },
+        exit: { x: 0 },
+        variants: { on: { x: 1 } },
+        transition: LINEAR,
+        custom: 1,
+        inherit: false,
+        whileHover: { x: 2 },
+        whileTap: { x: 3 },
+        whileDrag: { x: 4 },
+        show: () => true,
+        enter: false,
+      } satisfies Required<Omit<StagePart, keyof StageDragConfig | "subject">>
+      expect(() => hooks.createWard(box("every"), every), "its own words").not.toThrow()
+      // What its types leave out, its ward throws for: the check above isn't passing for want of one.
+      // @ts-expect-error a Stage's part has no `whileFocus`.
+      expect(() => hooks.createWard(box("focus"), { whileFocus: { x: 1 } }), "whileFocus").toThrow(/the page's/)
+      // @ts-expect-error nor a `whileInView`.
+      expect(() => hooks.createWard(box("view"), { whileInView: { x: 1 } }), "whileInView").toThrow(/the page's/)
       dispose()
     })
   })

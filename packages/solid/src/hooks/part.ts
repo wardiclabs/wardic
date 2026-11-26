@@ -8,9 +8,9 @@
  *   checked where it's written.
  * - **Its words are Wardic's, and its Environment's.** Wardic's own say motion, whatever is moved
  *   ({@link WardicWords}); each Environment takes those its ward carries and adds its own, the page
- *   here ({@link PageWords}) and a scene in `stage.ts`. A part keeps the type of what it says, so one
- *   of Wardic's words alone fits both, and a word a ward doesn't take is an error at the `createWard`
- *   that's given it, which names the word ({@link GivenPart}).
+ *   here ({@link PageWords}) and a Stage in `stage.ts`. A part's type is the words it says and no
+ *   others ({@link SaidPart}), so one of Wardic's words alone fits both, and a word a ward doesn't take
+ *   is an error at the `createWard` that's given it, which names the word ({@link GivenPart}).
  * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
  *   name, then key by key; anything else is the later part's.
@@ -56,7 +56,7 @@ export type PartVariant = (Config.WardicVariant & { readonly followers?: Followe
  * name, and under that name an editor completes nothing inside a part's target, its `style` or a
  * string it's given (`type: "spring"`), as the main entry's ward found (#306).
  */
-type Words = PerKeyApart<WardConfigValues, WardCallbackKey>
+type WrittenOut = PerKeyApart<WardConfigValues, WardCallbackKey>
 
 /** Wardic's words a ward's config already has. */
 type ConfigWord = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
@@ -64,13 +64,13 @@ type ConfigWord = "initial" | "animate" | "exit" | "transition" | "custom" | "in
 /**
  * Wardic's words (probe: hooks-first): what a part says of motion, whatever it moves. Every
  * Environment's part is some of these with its own beside them: the page's takes them all
- * ({@link PartConfig}), a scene's those its ward carries (`ScenePart`, `stage.ts`). So a part of these
+ * ({@link PartConfig}), a Stage's those its ward carries (`StagePart`, `stage.ts`). So a part of these
  * alone fits any ward that takes each word it says.
  *
- * What each is given is still the page's: a target's value names are an element's, on a scene too,
+ * What each is given is still the page's: a target's value names are an element's, on a Stage too,
  * until they're split as the words are here.
  */
-export interface WardicWords extends Pick<Words, ConfigWord> {
+export interface WardicWords extends Pick<WrittenOut, ConfigWord> {
   readonly variants?: Readonly<Record<string, PartVariant>> | undefined
   /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
   readonly follow?: AnyWard | undefined
@@ -86,10 +86,11 @@ export interface WardicWords extends Pick<Words, ConfigWord> {
 }
 
 /**
- * The page's own words, beside Wardic's: what only an element has. Its `style`, its layout and
- * `layoutId`, its `viewport`, its drag and how that's set, `appear`, and the rest of a ward's config.
+ * The page's own words, beside Wardic's: the rest of a ward's config on an element. Its `style`, its
+ * layout and `layoutId`, its `viewport`, `appear`, and an element's drag and how that's set. A Stage
+ * has a drag and a `subject` by the same names, typed as its own (`StageWords`, `stage.ts`).
  */
-export interface PageWords extends Omit<Words, keyof WardicWords> {
+export interface PageWords extends Omit<WrittenOut, keyof WardicWords> {
   /**
    * A `show` ward popped as it leaves: taken out of the flow where it is as it starts to go
    * (`position: absolute`, its size kept), so what's after it takes its place at once. `true` pins it
@@ -105,9 +106,9 @@ export interface PageWords extends Omit<Words, keyof WardicWords> {
 }
 
 /**
- * A part's config on the page: Wardic's words, and the page's own. What a list gives each of its rows
- * beside their parts (`popBox`, where a popped ward was before the change that made it leave) is
- * `createWards`' own to give, and no word of a part's.
+ * A part's config on the page: Wardic's words, and the page's own. `popBox` is left out of the type:
+ * where a popped ward was before the change that made it leave, which `createWards` gives each of its
+ * rows as a part of its own and the hooks read by its key, so it's no word for an app to say.
  */
 export interface PartConfig extends WardicWords, PageWords {}
 
@@ -127,29 +128,40 @@ export interface FunctionPart {
 /** A part of a ward: a config, or `createPart(fn)`. */
 export type Part = PartConfig | FunctionPart
 
-/** A word a ward of `Wards` doesn't take, as the error reads: where the word's value was. */
-export type NotAWord<Word, Wards extends string> = `"${Word & string}" isn't a word ${Wards} takes`
+/** What a word is told where a ward that doesn't take it is given it: the word, and `Whose` ward that is. Where the word's value was. */
+export type NotAWord<Word, Whose extends string> = `"${Word & string}" isn't a word ${Whose} takes`
 
 /**
- * A part as a `createPart` takes it written: `C` itself, so the part keeps the type of what it says,
- * with a word that isn't one of `Words` the error's words. Not `C & …`: a word whose value is a
- * literal (`pop: true`) met its error there as `never`, and took every other key with it.
+ * A part as a `createPart` gives it back: the words it said, those of `P`'s keys that are `Taken`'s,
+ * and no others, each typed as `Taken`, its Environment's part, types it. Its words are in its type,
+ * so a ward can check them ({@link GivenPart}); their values are the Environment's, not the literal's.
+ *
+ * Two other shapes were tried, and each lost one of the two things a part written in a constant is
+ * for. The literal's own type lost the check inside a word: a key a transition doesn't have
+ * (`stiffnes`) was part of the type being inferred, so nothing called it extra. The keys alone,
+ * inferred as a union, lost an editor's completions: with the words taken from the keys written so
+ * far, there were no others to offer.
  */
-export type WrittenPart<C, Words, Wards extends string> = { readonly [K in keyof C]: K extends keyof Words ? C[K] : NotAWord<K, Wards> }
+export type SaidPart<Taken, P> = Pick<Taken, keyof P & keyof Taken>
 
 /**
- * A part as a `createWard` takes it given: one of `Words`, each word `P` says typed by them, and a
- * word that isn't one of them the error's words. A part is checked by the ward that takes it, since a
- * part's own type holds only what it says: one written for another Environment fits wherever every
- * word it says is taken. A function says no words, so it's told apart first ({@link NotAPart}): with
- * none to check, it passed.
+ * A part as a `createWard` takes it given, and a `createPart` written: one of `Taken`, its
+ * Environment's part, each word `P` says typed by it, and a word that isn't one of its words the
+ * error's words. A part is checked by the ward that takes it, since a part's own type holds only the
+ * words it says: one written for another Environment fits wherever every word it says is taken. A
+ * function says no words, so it's told apart first ({@link NotAConfig}): with none to check, it passed.
+ * `& P` there is what `P` is inferred from: by its keys alone, a function was inferred as nothing said.
  */
-export type GivenPart<P, Words, Wards extends string> = P extends (...args: never) => unknown ? NotAPart : Words & { readonly [K in keyof P]: K extends keyof Words ? Words[K] : NotAWord<K, Wards> }
+export type GivenPart<P, Taken, Whose extends string> = P extends (...args: never) => unknown ? NotAConfig & P : Taken & { readonly [K in keyof P]: K extends keyof Taken ? Taken[K] : NotAWord<K, Whose> }
 
-/** What a bare function is told where a ward is given one: a part is a config, or on the page `createPart(fn)`. */
-export type NotAPart = "a function isn't a part"
+/**
+ * What a bare function is told where a config is taken: by a ward, whose part is a config or
+ * `createPart(fn)`, and by `createPart(config)`, where it's what a function part reads as once its own
+ * config has an error.
+ */
+export type NotAConfig = "a function isn't a config"
 
-/** What a word that isn't the page's is told. */
+/** Whose ward the page's is, in {@link NotAWord}'s words. */
 export type OnThePage = "a ward on the page"
 
 type Make = (ward: PartWard) => PartConfig
@@ -173,15 +185,16 @@ const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction
  *       })
  *
  * **Given a config,** it's that config and nothing more, checked where it's written: its keys complete
- * there, a misspelt one is an error there, and a literal keeps its type with no `as const`. It's how a
- * part kept in a constant is written, since nothing else checks one there. A part written in a ward's
- * own call is checked by that call, and a plain object is still a part.
+ * there, a misspelt one is an error there, and a literal needs no `as const`. Its type is the words it
+ * says and no others ({@link SaidPart}). It's how a part kept in a constant is written, since nothing
+ * else checks one there. A part written in a ward's own call is checked by that call, and a plain
+ * object is still a part.
  *
  *     const lift = createPart({ whileHover: { y: -4 } })
  *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
  */
 export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart
-export function createPart<C extends PartConfig>(config: WrittenPart<C, PartConfig, OnThePage>): C
+export function createPart<P extends object>(config: GivenPart<P, PartConfig, OnThePage>): SaidPart<PartConfig, P>
 export function createPart(given: PartConfig | Make): Part {
   if (isMake(given)) return { [PART]: given }
   return given

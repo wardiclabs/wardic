@@ -117,8 +117,8 @@ export type HookWard = Ward & WardReads & {
 type PageFit<X> = X extends FunctionPart ? X : GivenPart<X, PartConfig, OnThePage>
 
 /**
- * The parts a ward on the page is given, each checked as {@link PageFit}. A part keeps the type of what
- * it says, so one written for a scene with a word that's only a scene's is an error here that names it.
+ * The parts a ward on the page is given, each checked as {@link PageFit}. A part's type is the words it
+ * says, so one written for a Stage with a word that's only a Stage's is an error here that names it.
  */
 type PageGiven<P extends ReadonlyArray<unknown>> = { readonly [I in keyof P]: PageFit<P[I]> }
 

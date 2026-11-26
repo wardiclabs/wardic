@@ -169,15 +169,28 @@ export const dimsOnHover = createPart((ward) => ({ animate: () => ({ opacity: [1
 export const dimsInView = createPart((ward) => ({ animate: () => ({ opacity: Number(ward.inView()) }) }))
 
 // T8: a part's words: Wardic's own, which every Environment's ward takes some of, and each Environment's.
-// A part keeps the type of what it says: its own words and no others, a literal still with no `as const`.
+// Where a line says what a type is, the annotation is the claim: `typeOf<T>()` has to be it, not only take it.
+declare const typeOf: <T>() => T
+// A part's type is the words it says and no others, each as a part types it, a literal still with no
+// `as const`. (It was the literal's own type at first, which lost the check inside a word, below.)
 const lifts = createPart({ whileHover: { y: -4 }, transition: { type: "spring", stiffness: 400, damping: 28 } })
 export const liftsWords: "whileHover" | "transition" = "whileHover" as keyof typeof lifts
-export const liftsSpring: "spring" = lifts.transition.type
+export const liftsType: Pick<PartConfig, "whileHover" | "transition"> = lifts
+export const liftsTypeBack: typeof lifts = typeOf<Pick<PartConfig, "whileHover" | "transition">>()
 // @ts-expect-error it says nothing of `animate`, so its type has none.
 export const liftsAnimate = lifts.animate
 // A misspelt key is still an error where the part is written, beside words that are a part's.
 // @ts-expect-error `animte` is no word of a part's.
 export const misspeltBeside = createPart({ whileHover: { y: -4 }, animte: { opacity: 1 } })
+// And inside a word, as it was: a key a transition, a target or `followers` doesn't have.
+// @ts-expect-error `stiffnes` is no key of a spring's.
+export const misspeltInTransition = createPart({ transition: { type: "spring", stiffnes: 400 } })
+// @ts-expect-error `opactiy` is no value a target animates.
+export const misspeltInTarget = createPart({ animate: { opacity: 1, opactiy: 0 } })
+// @ts-expect-error `staggr` is no key of `followers`.
+export const misspeltInFollowers = createPart({ followers: { staggr: 2 } })
+// @ts-expect-error and the same in a part written in a ward's own call.
+export const misspeltInACall = createWard(lifts, { transition: { type: "spring", stiffnes: 400 } })
 // A part of Wardic's words alone fits every Environment's ward, whichever `createPart` wrote it: one a
 // scene's wrote fits the page, and one the page's wrote fits a scene.
 declare const scene: ReturnType<typeof stageHooksOf>
@@ -199,10 +212,25 @@ export const popsWrittenThere = scene.createWard(crate, { pop: true, exit: { opa
 export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
 // @ts-expect-error and a scene's own `createPart` says so where the part is written.
 export const popsAsAScenePart = scene.createPart({ pop: true, exit: { opacity: 0 } })
+// @ts-expect-error as it does for a key misspelt inside a word.
+export const misspeltInAScenePart = scene.createPart({ transition: { type: "spring", stiffnes: 400 } })
+// The words a scene's ward has nothing for are errors where they're given, each one.
+// @ts-expect-error a scene tells of no focus.
+export const focusInAScene = scene.createWard(crate, createPart({ whileFocus: { scale: 1.1 }, animate: { opacity: 1 } }))
+// @ts-expect-error nor of what's in view.
+export const viewInAScene = scene.createWard(crate, createPart({ whileInView: { opacity: 1 }, animate: { opacity: 1 } }))
+// @ts-expect-error its variants pass down its graph, so it follows no ward.
+export const followInAScene = scene.createWard(crate, createPart({ follow: shown, animate: { opacity: 1 } }))
+// @ts-expect-error and times no followers.
+export const followersInAScene = scene.createWard(crate, createPart({ followers: { stagger: 0.1 }, animate: { opacity: 1 } }))
+// A ward on a Stage is given something: with nothing, it has no Subject.
+// @ts-expect-error no Subject, and no part to give one.
+export const nothingInAScene = scene.createWard()
+// A part that says nothing fits both, as one of Wardic's words does.
+const saysNothing = createPart({})
+export const nothingFits: ReadonlyArray<HookWard> = [createWard(saysNothing), scene.createWard(crate, saysNothing)]
 // What the error says, read off the hook's own type for that part: the word, and whose ward it isn't.
-// The annotation is the claim: the hook's type has to be those words, and not only take them.
-declare const typeOf: <T>() => T
-export const whyNotPop: '"pop" isn\'t a word a ward on a Stage takes' = typeOf<Parameters<typeof scene.createWard<[StageSubject, typeof popsOut]>>[1]["pop"]>()
+export const whyNotPop: '"pop" isn\'t a word a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<[StageSubject, typeof popsOut]>>[1]>["pop"]>()
 // What a scene's ward does take still checks, its Subject first or a part's.
 export const fadesBySubject: HookWard = scene.createWard({ subject: crate }, fades, { transition: { type: "spring", stiffness: 300 } })
 // An accessor of its Subject is a part's `subject`: given first, the hooks would read it as a part.
@@ -232,14 +260,21 @@ const dragsOnTheGround = scene.createPart({ drag: true, dragPlane: "ground", whi
 export const groundOnThePage = createWard(onTheGround)
 // @ts-expect-error nor beside `drag` and `whileDrag`, which are.
 export const dragsOnThePage = createWard(lifts, dragsOnTheGround)
-// A word both have, said as only a scene says it, is an error too: the page drags along no `z`.
+// `drag` is each Environment's own word, by one name. Said by a Stage's part it's a Stage's, which has
+// a `z`, so the page doesn't take that part whatever axis it says; said by the page's, a Stage does.
 const dragsDeep = scene.createPart({ drag: "z", whileDrag: { scale: 1.1 } })
 // @ts-expect-error `"z"` is no axis of the page's drag.
 export const deepOnThePage = createWard(dragsDeep)
+// @ts-expect-error nor is a Stage's `drag: "x"` the page's, its type being a Stage's drag.
+export const stageDragOnThePage = createWard(scene.createPart({ drag: "x" }))
+export const pageDragInAScene: HookWard = scene.createWard(crate, createPart({ drag: "x" }))
+// Not yet: what a target may animate is still the page's on a Stage, an element's `width` among it.
+// The value names are split in the step after `ref`, and this line is an error from then.
+export const widthInAScene: HookWard = scene.createWard(crate, { animate: { width: 100 } })
 // A bare function is still no part, as it wasn't: a part is a config, or `createPart(fn)`.
-// @ts-expect-error a function isn't a part.
+// @ts-expect-error a function isn't a config.
 export const bareFunction = createWard(() => ({ animate: { opacity: 1 } }))
-export const whyNotBare: "a function isn't a part" = typeOf<Parameters<typeof createWard<[() => { animate: { opacity: number } }]>>[0]>()
+export const whyNotBare: "a function isn't a config" = typeOf<Parameters<typeof createWard<[() => { animate: { opacity: number } }]>>[0]>()
 // A hook of an app's own passes parts on, taken as `Part`: one, many, or either of two. (Taken as a
 // type parameter, `<P extends Part>(part: P)`, it can't: the checker doesn't know that part's words yet.)
 export const passesOne = (part: Part): HookWard => createWard(lifts, part)
