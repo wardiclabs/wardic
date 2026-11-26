@@ -28,8 +28,7 @@
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
-import type { PerKeyApart } from "../config-view.ts"
-import type { AnyWard, Ward, WardCallbackKey, WardConfig, WardConfigValues } from "../ward.tsx"
+import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
 import type { WardReads } from "./reads.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
@@ -50,14 +49,6 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
 /** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
 export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
-/**
- * A ward's config, each key a value or a function of it written out (`PerKeyApart`), which a part's
- * keys take their types from. Not `WardConfig` itself: its `Accessor<…>` is the same type by another
- * name, and under that name an editor completes nothing inside a part's target, its `style` or a
- * string it's given (`type: "spring"`), as the main entry's ward found (#306).
- */
-type WrittenOut = PerKeyApart<WardConfigValues, WardCallbackKey>
-
 /** Wardic's keys a ward's config already has. */
 type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
 
@@ -70,7 +61,7 @@ type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" 
  * What each is given is still the page's: a target's value names are an element's, on a Stage too,
  * until they're split as the keys are here.
  */
-export interface WardicKeys extends Pick<WrittenOut, WardicConfigKey> {
+export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
   readonly variants?: Readonly<Record<string, PartVariant>> | undefined
   /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
   readonly follow?: AnyWard | undefined
@@ -90,7 +81,7 @@ export interface WardicKeys extends Pick<WrittenOut, WardicConfigKey> {
  * layout and `layoutId`, its `viewport`, `appear`, and an element's drag and how that's set. A Stage
  * has a drag and a `subject` by the same names, typed as its own (`StageKeys`, `stage.ts`).
  */
-export interface PageKeys extends Omit<WrittenOut, keyof WardicKeys> {
+export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
   /**
    * A `show` ward popped as it leaves: taken out of the flow where it is as it starts to go
    * (`position: absolute`, its size kept), so what's after it takes its place at once. `true` pins it
@@ -128,13 +119,35 @@ export interface FunctionPart {
 /** A part of a ward: a config, or `createPart(fn)`. */
 export type Part = PartConfig | FunctionPart
 
+/**
+ * What a ward takes where it is, which the hooks' types check its parts by: the page's here
+ * ({@link OnThePage}), a Stage's in `stage.ts`. One for each place a ward can be, so a check is
+ * written once and holds in both: a ward's parts ({@link PartsGiven}) and a list's rows'
+ * (`RowPartsGiven`, `wards.ts`).
+ */
+export interface PartsTaken {
+  /** A part's config there: the keys of Wardic's its ward carries, and its own. */
+  readonly config: object
+  /** Whose ward it is, as an error names it: "a ward on the page". */
+  readonly whose: string
+  /** `true` where its ward carries a function part (`createPart(fn)`); else what one is told where it's given. */
+  readonly functionPart: true | string
+}
+
+/** What a ward on the page takes: every key of a part's, and a function part. */
+export interface OnThePage extends PartsTaken {
+  readonly config: PartConfig
+  readonly whose: "a ward on the page"
+  readonly functionPart: true
+}
+
 /** What a key is told where a ward that doesn't take it is given it: the key, and `Whose` ward that is. Where the key's value was. */
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`
 
 /**
- * A part as a `createPart` gives it back: the keys it was given, those of `P`'s that are `Taken`'s,
- * and no others, each typed as `Taken`, its Environment's part, types it. Its keys are in its type,
- * so a ward can check them ({@link GivenPart}); their values are the Environment's, not the literal's.
+ * A part as a `createPart` gives it back: the keys it was given, those of `P`'s that are a part's
+ * where `Taken` is, and no others, each typed as a part there types it. Its keys are in its type, so
+ * a ward can check them ({@link GivenPart}); their values are that part's, not the literal's.
  *
  * Two other shapes were tried, and each lost one of the two things a part written in a constant is
  * for. The literal's own type lost the check inside a key's value: a key a transition doesn't have
@@ -142,17 +155,19 @@ export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key 
  * inferred as a union, lost an editor's completions: with a part's keys taken from those written so
  * far, there were no others to offer.
  */
-export type MadePart<Taken, P> = Pick<Taken, keyof P & keyof Taken>
+export type MadePart<P, Taken extends PartsTaken> = Pick<Taken["config"], keyof P & keyof Taken["config"]>
 
 /**
- * A part as a `createWard` takes it given, and a `createPart` written: one of `Taken`, its
- * Environment's part, each key `P` has typed by it, and a key that isn't one of its keys the
- * error's text. A part is checked by the ward that takes it, since a part's own type holds only the
- * keys it has: one written for another Environment fits wherever every key it has is taken. A
- * function has no keys, so it's told apart first ({@link NotAConfig}): with none to check, it passed.
- * `& P` there is what `P` is inferred from: by its keys alone, a function was inferred as an empty part.
+ * A config as a `createWard` takes it given, and a `createPart` written: a part's where `Taken` is,
+ * each key `P` has typed by it, and a key that isn't one of its keys the error's text. A part is
+ * checked by the ward that takes it, since a part's own type holds only the keys it has: one written
+ * for another place fits wherever every key it has is taken. A function has no keys, so it's told
+ * apart first ({@link NotAConfig}): with none to check, it passed. `& P` there is what `P` is
+ * inferred from: by its keys alone, a function was inferred as an empty part.
  */
-export type GivenPart<P, Taken, Whose extends string> = P extends (...args: never) => unknown ? NotAConfig & P : Taken & { readonly [K in keyof P]: K extends keyof Taken ? Taken[K] : NotAKey<K, Whose> }
+export type GivenPart<P, Taken extends PartsTaken> = P extends (...args: never) => unknown
+  ? NotAConfig & P
+  : Taken["config"] & { readonly [K in keyof P]: K extends keyof Taken["config"] ? Taken["config"][K] : NotAKey<K, Taken["whose"]> }
 
 /**
  * What a bare function is told where a config is taken: by a ward, whose part is a config or
@@ -161,8 +176,27 @@ export type GivenPart<P, Taken, Whose extends string> = P extends (...args: neve
  */
 export type NotAConfig = "a function isn't a config"
 
-/** Whose ward the page's is, in {@link NotAKey}'s text. */
-export type OnThePage = "a ward on the page"
+/**
+ * One part as a ward is given it: a config, checked key by key ({@link GivenPart}); a function part
+ * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't. Anything
+ * that's no object is no part: it's told the part it should have been.
+ */
+export type FitPart<X, Taken extends PartsTaken> = X extends FunctionPart
+  ? Taken["functionPart"] extends true
+    ? X
+    : Taken["functionPart"]
+  : X extends object
+    ? GivenPart<X, Taken>
+    : PartIn<Taken>
+
+/**
+ * The parts a ward is given, each checked as {@link FitPart}. A part's type is the keys it has, so
+ * one written for another place with a key that's only that place's is an error here that names it.
+ */
+export type PartsGiven<A extends ReadonlyArray<unknown>, Taken extends PartsTaken> = { readonly [I in keyof A]: FitPart<A[I], Taken> }
+
+/** A part where `Taken` is, before any check: its config, or a function part where its ward carries one. */
+export type PartIn<Taken extends PartsTaken> = Taken["config"] | (Taken["functionPart"] extends true ? FunctionPart : never)
 
 type Make = (ward: PartWard) => PartConfig
 
@@ -194,7 +228,7 @@ const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction
  *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
  */
 export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart
-export function createPart<P extends object>(config: GivenPart<P, PartConfig, OnThePage>): MadePart<PartConfig, P>
+export function createPart<P extends object>(config: GivenPart<P, OnThePage>): MadePart<P, OnThePage>
 export function createPart(given: PartConfig | Make): Part {
   if (isMake(given)) return { [PART]: given }
   return given

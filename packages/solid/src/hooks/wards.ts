@@ -49,7 +49,7 @@ import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
-import type { Part } from "./part.ts"
+import type { FitPart, OnThePage, Part, PartIn, PartsTaken } from "./part.ts"
 import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -68,10 +68,10 @@ export interface WardsSource<T> {
  * `createPresence` has its value wait for the last to go.
  */
 export interface WardsValue<T> {
-  /** The value: `undefined`, `null` or `false` is nothing on the page. */
-  readonly value: Accessor<T>
+  /** The value, `T` when there is one: `undefined`, `null` or `false` is nothing on the page. */
+  readonly value: Accessor<T | undefined | null | false>
   /** What a value is matched by, when it's made again; left out, the value itself. */
-  readonly key?: ((value: NonNullable<T>) => unknown) | undefined
+  readonly key?: ((value: T) => unknown) | undefined
   /** `false`: the value there at first has no entrance. */
   readonly initial?: false | undefined
 }
@@ -101,15 +101,40 @@ export interface Row<T> {
 /** One row's ward. */
 export type RowWard<T> = HookWard & Row<T>
 
-/** A part for every row, or a function of each row that gives its part. `P` is its Environment's part: the page's, unless a Stage's hooks say theirs. */
+/**
+ * A part for every row, or a function of each row that gives its part, before any check: what a
+ * hook of an app's own takes to pass on to a list. `P` is a part where its wards are: the page's,
+ * unless a Stage's hooks say theirs.
+ */
 export type RowPart<T, P = Part> = P | ((row: Row<T>) => P)
 
-/** `createWards(list, ...parts)`, its rows' parts `P`: the page's, unless a Stage's hooks say theirs. */
-export interface HookWardsOf<P = Part> {
-  <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...parts: ReadonlyArray<RowPart<T, P>>): Accessor<ReadonlyArray<RowWard<T>>>
-  /** Over one value (`{ value }`): a row for the value now, and one for the value it replaced until that has gone. */
-  <T>(source: WardsValue<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>, P>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>>
-}
+/**
+ * One of a list's parts as it's given, where `Taken` is: a function of the row checked by the part it
+ * gives, and anything else as a ward's own part is ({@link FitPart}). So a key its ward doesn't take
+ * is an error here that names it, in a constant and in what a row's function gives. A key misspelt
+ * inside a key's value is caught in a part written there or in a `createPart`, and not in what a
+ * function gives: the checker has no error for what's extra inside a returned literal.
+ *
+ * Before the part's own type is known it's the plain {@link RowPart}, which is where a row's function
+ * gets its `row` from and an editor a part's keys: both are asked for first.
+ */
+export type FitRowPart<T, X, Taken extends PartsTaken> = unknown extends X ? RowPart<T, PartIn<Taken>> : X extends (...args: never) => infer Gives ? (row: Row<T>) => FitPart<Gives, Taken> : FitPart<X, Taken>
+
+/** The parts a list is given, each checked as {@link FitRowPart}. */
+export type RowPartsGiven<T, A extends ReadonlyArray<unknown>, Taken extends PartsTaken> = { readonly [I in keyof A]: FitRowPart<T, A[I], Taken> }
+
+/**
+ * `createWards(list, ...parts)`, its rows' parts checked as a ward's are where `Taken` is: the page,
+ * unless a Stage's hooks say theirs. Over a list, or over one value (`{ value }`): a row for the value
+ * now, and one for the value it replaced until that has gone.
+ *
+ * One signature for both. With an overload for each, the checker told only the last one's error, and
+ * a key a row's ward doesn't take read as the list not being a `{ value }`.
+ */
+export type HookWardsOf<Taken extends PartsTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
+  source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
+  ...parts: RowPartsGiven<T, A, Taken>
+) => Accessor<ReadonlyArray<RowWard<T>>>
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
@@ -311,8 +336,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   return createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
 }
 
-/** `createWards` over a `createWard`: each row's ward is that function's. */
-export const hookWardsOf = (ward: HookWardOf): HookWardsOf => {
+/** `createWards` over a `createWard`: each row's ward is that function's. `Taken` is where its wards are, for its rows' types. */
+export const hookWardsOf = <Taken extends PartsTaken = OnThePage>(ward: HookWardOf): HookWardsOf<Taken> => {
   /** How a source's items are matched: by its `key`, or each by itself. */
   const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
     if (Predicate.isUndefined(key)) return identity
@@ -321,10 +346,10 @@ export const hookWardsOf = (ward: HookWardOf): HookWardsOf => {
   const wards = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>, ...parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
     if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, parts)
     // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
-    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key as ((item: T) => unknown) | undefined), initial: source.initial, waits: false }, parts)
+    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false }, parts)
     return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: false }, parts)
   }
-  return wards as HookWardsOf
+  return wards as HookWardsOf<Taken>
 }
 
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */

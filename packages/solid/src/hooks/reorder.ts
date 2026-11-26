@@ -35,7 +35,8 @@ import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, reorderItem, type ReorderItemConfig } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import { fixed, rawWardOf } from "./ward.ts"
-import { type RowPart, rowsOf, type RowWard } from "./wards.ts"
+import type { OnThePage } from "./part.ts"
+import { type RowPart, type RowPartsGiven, rowsOf, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
@@ -53,8 +54,8 @@ export type ReorderList<T> = ReorderGroup<T> & {
   readonly rows: Accessor<ReadonlyArray<RowWard<T>>>
 }
 
-/** `createReorder(list, ...parts)`. */
-export type HookReorderOf = <T>(source: ReorderSource<T>, ...parts: ReadonlyArray<RowPart<T>>) => ReorderList<T>
+/** `createReorder(list, ...parts)`: its rows' parts checked as a list's are, key by key. */
+export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...parts: RowPartsGiven<T, A, OnThePage>) => ReorderList<T>
 
 /** `config` with `item` as its value in the group: the config is the hook's own, joined from the row's parts. */
 const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.defineProperty(config, "value", { value: item, enumerable: true }) as unknown as ReorderItemConfig<T>

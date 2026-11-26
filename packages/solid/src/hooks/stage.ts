@@ -24,12 +24,11 @@
  */
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect } from "solid-js"
-import type { PerKeyApart } from "../config-view.ts"
-import type { Stage, StageDragConfig, StageSubject, StageWardConfig, StageWardConfigValues } from "../stage.ts"
-import type { Ward, WardCallbackKey } from "../ward.tsx"
-import { type FunctionPart, type GivenPart, isFunctionPart, joined, type MadePart, type Part, type PartConfig, type WardicKeys } from "./part.ts"
+import type { Stage, StageDragConfig, StageSubject, StageWardConfig } from "../stage.ts"
+import type { Ward } from "../ward.tsx"
+import { type FitPart, type GivenPart, isFunctionPart, joined, type MadePart, type Part, type PartConfig, type PartsTaken, type WardicKeys } from "./part.ts"
 import { type HookWard, type HookWardOf, showing, showState, withMounted } from "./ward.ts"
-import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowWard, type StagePresenceSource } from "./wards.ts"
+import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowPartsGiven, type RowWard, type StagePresenceSource } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a part. */
 export type HookStage = Pick<Stage, "ward" | "isSubject">
@@ -44,10 +43,9 @@ type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileInView" | "foll
 
 /**
  * A Stage's own keys, beside Wardic's: a scene's drag and how that's set, in the page's place, with
- * what its Environment adds to them (`@wardic/three/solid`'s `dragPlane`), and its Subject. Each a
- * value or a function of it written out, as a part's keys on the page are, for an editor's sake.
+ * what its Environment adds to them (`@wardic/three/solid`'s `dragPlane`), and its Subject.
  */
-export interface StageKeys extends Pick<PerKeyApart<StageWardConfigValues, WardCallbackKey>, keyof StageDragConfig> {
+export interface StageKeys extends Pick<StageWardConfig, keyof StageDragConfig> {
   /** The Subject it moves, or an accessor of it: a mesh, an object, what its Environment draws. */
   readonly subject?: StageSubject | Accessor<StageSubject | undefined> | undefined
 }
@@ -55,36 +53,38 @@ export interface StageKeys extends Pick<PerKeyApart<StageWardConfigValues, WardC
 /** A part's config on a Stage: the keys of Wardic's its ward carries, and a Stage's own. */
 export interface StagePart extends Pick<WardicKeys, CarriedKey>, StageKeys {}
 
-/** Whose ward a Stage's is, in `NotAKey`'s text. */
-export type OnAStage = "a ward on a Stage"
+/** What a function part is told where a Stage's ward is given one, as its `createWard` throws for one. */
+export type NoFunctionPart = "a function part (`createPart(fn)`) isn't carried on a Stage"
+
+/** What a ward on a Stage takes: a Stage's part, and no function part. */
+export interface OnAStage extends PartsTaken {
+  readonly config: StagePart
+  readonly whose: "a ward on a Stage"
+  readonly functionPart: NoFunctionPart
+}
 
 /**
  * `createPart(config)` on a Stage: a part of a Stage's keys, checked where it's written, its type the
  * keys it has. It takes no function of its ward: a Stage's ward carries none.
  */
-export type StagePartOf = <P extends object>(config: GivenPart<P, StagePart, OnAStage>) => MadePart<StagePart, P>
+export type StagePartOf = <P extends object>(config: GivenPart<P, OnAStage>) => MadePart<P, OnAStage>
 
 /** The config itself, as the page's `createPart(config)` is: only its type is a Stage's. */
 const stagePart = ((config: object): object => config) as StagePartOf
-
-/** What a function part is told where a Stage's ward is given one, as its `createWard` throws for one. */
-export type NoFunctionPart = "a function part (`createPart(fn)`) isn't carried on a Stage"
-
-/** One part a Stage's ward is given: a Stage's part, each key it has checked against a Stage's. No function part: its ward carries none. */
-type StageFit<X> = X extends FunctionPart ? NoFunctionPart : GivenPart<X, StagePart, OnAStage>
 
 /**
  * What a Stage's ward is given first: its Subject as it is, else a part. Not an accessor of its
  * Subject, which is a part's `subject`: a Stage tells a Subject from a part (`isSubject`), and a
  * function is neither to it.
  */
-type SubjectOrFit<X> = X extends StageSubject ? X : StageFit<X>
+type SubjectOrFit<X> = X extends StageSubject ? X : FitPart<X, OnAStage>
 
 /**
- * What a Stage's ward is given, each part checked as {@link StageFit}. A part's type is the keys it
- * has, so one written for the page with a key that's only the page's is an error here that names it.
+ * What a Stage's ward is given, each part checked as a Stage's ward takes one (`FitPart`). A part's
+ * type is the keys it has, so one written for the page with a key that's only the page's is an error
+ * here that names it.
  */
-type StageGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: I extends "0" | 0 ? SubjectOrFit<A[I]> : StageFit<A[I]> }
+type StageGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: I extends "0" | 0 ? SubjectOrFit<A[I]> : FitPart<A[I], OnAStage> }
 
 /**
  * `createWard(subject, ...parts)` on a Stage: its Subject first, or as a part's `subject`, so it's
@@ -93,15 +93,14 @@ type StageGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: I
  */
 export type StageWardOf = <A extends readonly [object, ...ReadonlyArray<object>]>(...given: StageGiven<A>) => HookWard
 
-/**
- * `createWards(list, ...parts)` on a Stage: its rows' parts a Stage's. A row's part isn't checked key
- * by key as a ward's is: written in the call it's a literal's check, and a constant with a key that
- * isn't a Stage's beside one that is passes, as on the page.
- */
-export type StageWardsOf = HookWardsOf<StagePart>
+/** `createWards(list, ...parts)` on a Stage: its rows' parts checked as its ward's are, key by key. */
+export type StageWardsOf = HookWardsOf<OnAStage>
 
-/** `createPresence(value, ...parts)` on a Stage: the ward of the value there, the one leaving until it has gone. */
-export type StagePresenceOf = <T>(source: Accessor<T> | StagePresenceSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>, StagePart>>) => Accessor<RowWard<NonNullable<T>> | undefined>
+/**
+ * `createPresence(value, ...parts)` on a Stage: the ward of the value there, the one leaving until it
+ * has gone. Its parts are a row's, checked as a list's are.
+ */
+export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(source: Accessor<T> | StagePresenceSource<T>, ...parts: RowPartsGiven<NonNullable<T>, A, OnAStage>) => Accessor<RowWard<NonNullable<T>> | undefined>
 
 /** The keys a Stage's ward doesn't take, which the hooks read for it: where a `show` ward leaves to. */
 const OMITTED: ReadonlySet<string> = new Set(["exit"])
@@ -146,9 +145,9 @@ export const stageHooksOf = (stage: HookStage): { readonly createPart: StagePart
     return raw(first as Part, ...parts)
   }
   // Its rows' parts are a Stage's by their types too: the list's own helpers join them by their keys.
-  const createPresence = <T>(source: Accessor<T> | StagePresenceSource<T>, ...parts: ReadonlyArray<RowPart<NonNullable<T>, StagePart>>): Accessor<RowWard<NonNullable<T>> | undefined> => {
+  const createPresence = <T>(source: Accessor<T> | StagePresenceSource<T>, ...parts: ReadonlyArray<unknown>): Accessor<RowWard<NonNullable<T>> | undefined> => {
     const rows = oneAtATime(raw, source, parts as ReadonlyArray<RowPart<NonNullable<T>>>)
     return () => rows()[0]
   }
-  return { createPart: stagePart, createWard, createWards: hookWardsOf(raw) as StageWardsOf, createPresence }
+  return { createPart: stagePart, createWard, createWards: hookWardsOf<OnAStage>(raw), createPresence }
 }

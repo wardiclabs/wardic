@@ -10,7 +10,7 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import { createReorder, createWard, type HookWard, type PresenceProps } from "../src/hooks/index.ts"
+import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowPart } from "../src/hooks/index.ts"
 import { createPart, type Followers, type Part, type PartConfig } from "../src/hooks/part.ts"
 import type { stageHooksOf } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
@@ -285,3 +285,57 @@ export const passesEither: HookWard = createWard(oneOrTheOther)
 export const passesNone: ReadonlyArray<HookWard> = [createWard(), createWard({})]
 // The page's own parts are taken as they were: a part with its keys, a function part, one written there.
 export const asBefore: HookWard = createWard(lifts, popsAndFades, dimsOnHover, { layout: true, transition: { type: "spring", stiffness: 300 }, onUpdate: (latest) => void latest })
+
+// T9: a list's parts are checked key by key, as a ward's are: a part kept in a constant, one written
+// in the call, and what a function of the row gives.
+// A Stage's rows: one of the page's keys beside keys a Stage takes, which passed while a row's part was
+// one plain type.
+declare const tab: Accessor<{ readonly id: string } | undefined>
+// @ts-expect-error "pop" isn't a key a ward on a Stage takes.
+export const poppedConstantRows = scene.createWards(crates, (row) => ({ subject: row.item }), popsAndFades)
+// @ts-expect-error nor `follow`, which compiled beside `animate` and then threw as each row's ward was made.
+export const followingRows = scene.createWards(crates, (row) => ({ subject: row.item }), createPart({ follow: shown, animate: { opacity: 1 } }))
+// @ts-expect-error nor in what a function of the row gives, beside its Subject.
+export const poppedByRow = scene.createWards(crates, (row) => ({ subject: row.item, pop: true }))
+// @ts-expect-error and a function part is still no row's on a Stage, given by a function as it is given as it is.
+export const dimmedByRow = scene.createWards(crates, (row) => ({ subject: row.item }), () => dimsOnHover)
+// What the error says, read off the hook's own type as a ward's is: the key, and whose ward it isn't.
+export const whyNotPoppedRows: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWards<StageSubject, [typeof popsAndFades]>>[1]>["pop"]>()
+// A Stage's presence takes a row's parts, checked the same way.
+// @ts-expect-error "pop" again, in a constant.
+export const poppedOne = scene.createPresence(() => crate, { subject: crate }, popsAndFades)
+// @ts-expect-error and in what a function of the row gives.
+export const poppedOneByRow = scene.createPresence(() => crate, (row) => ({ subject: row.item, pop: true }))
+// The page's rows: one of a Stage's keys beside keys the page takes.
+const groundedAndScaled = scene.createPart({ dragPlane: "ground", whileDrag: { scale: 1.1 } })
+// @ts-expect-error "dragPlane" isn't a key a ward on the page takes.
+export const groundedRows = createWards(pieces, groundedAndScaled)
+// @ts-expect-error nor in what a function of the row gives.
+export const groundedByRow = createWards(pieces, (row) => ({ dragPlane: "ground", custom: row.index() }))
+// @ts-expect-error nor over one value.
+export const groundedValueRows = createWards({ value: tab }, groundedAndScaled)
+// @ts-expect-error nor in a list its visitor reorders.
+export const groundedReorder = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, groundedAndScaled)
+export const whyNotGroundedRows: '"dragPlane" isn\'t a key a ward on the page takes' = typeOf<Required<Parameters<typeof createWards<{ readonly id: string }, [typeof groundedAndScaled]>>[1]>["dragPlane"]>()
+// A misspelt key in what a function of the row gives is an error too, beside keys that are a part's:
+// with one plain type for a row's part, only a part with no key of a part's at all was.
+// @ts-expect-error `animte` is no key of a part's.
+export const misspeltByRow = createWards(pieces, (row) => ({ animte: { opacity: 1 }, custom: row.index() }))
+// Not caught: a key misspelt inside a key's value, in what a function gives. The checker has no
+// error for what's extra inside a returned literal. Written in the call, or in a `createPart`, it is one.
+export const misspeltInsideByRow = createWards(pieces, (row) => ({ transition: { type: "spring", stiffnes: 400 }, custom: row.index() }))
+// @ts-expect-error `stiffnes` is no key of a spring's.
+export const misspeltInsideARow = createWards(pieces, { transition: { type: "spring", stiffnes: 400 } })
+// @ts-expect-error and what's no object is still no part.
+export const numberedRows = createWards(pieces, 5)
+// What a list takes, it takes as it did: a part with its keys, a function part, a function of the row
+// that gives either, and one written there. Its rows carry the list's items.
+export const pageRows = createWards(pieces, lifts, popsAndFades, dimsOnHover, (row) => ({ custom: row.item.id, layout: true }), () => dimsOnHover, { transition: { type: "spring", stiffness: 300 } })
+export const firstRow: { readonly id: string } | undefined = pageRows()[0]?.item
+export const keyedRows = createWards({ each: pieces, key: (piece) => piece.id, initial: false }, lifts)
+// Over one value its rows carry the value when there is one, and so does what it's matched by.
+export const valueRows = createWards({ value: tab, key: (now) => now.id, initial: false }, lifts, (row) => ({ custom: row.item.id }))
+export const valueRowItem: { readonly id: string } = typeOf<ReturnType<typeof valueRows>[number]["item"]>()
+export const sceneRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), lifts, fades, { whileHover: { scale: 1.1 } })
+// A hook of an app's own passes a list's parts on, taken as `RowPart`.
+export const passesRowsOn = (...parts: ReadonlyArray<RowPart<{ readonly id: string }>>): Accessor<ReadonlyArray<HookWard>> => createWards(pieces, ...parts)
