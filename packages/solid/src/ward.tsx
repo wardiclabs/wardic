@@ -898,6 +898,11 @@ const lifecycleOfShare = (share: WardShare): Lifecycle | undefined => share.life
 const runCleanup = (cleanup: () => void): void => cleanup()
 /** A mount's element. */
 const elementOfMount = (m: { readonly element: HTMLElement }): HTMLElement => m.element
+/** Where an element entering fresh starts (#414): its start, and the Starting style that draws it. */
+interface FreshStart {
+  readonly from: Spine.Start
+  readonly starting: Renderer.Patch
+}
 
 /**
  * A ward mounting an element another ward left in the same task: a spread's expression
@@ -1075,14 +1080,23 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // last one left the page, as a mount after the first render's (no presence holds its `initial`
   // back). Its Snapshot goes back to it, and its Starting style comes back on until its first commit.
   let begun = start
-  const beginFresh = (): void => {
-    // The config now, a plain copy read untracked, as setup reads it: this runs in the mount effect.
+  // A fresh start and the Starting style it draws, from the config now: a plain copy read untracked,
+  // as setup reads it. Read in the mount effect, and by an element's first read of its style.
+  const freshStart = (): FreshStart => {
     const now = WARD_VIEW.setupOf(view).config
-    begun = Spine.startOf(now, node.inherited, false, untrack)
+    const from = Spine.startOf(now, node.inherited, false, untrack)
+    return { from, starting: Svg.splitPatchForTag(internal.tag, project(ElementSetup.drawnAtRest(from.initialValues, layoutNode, now.transformTemplate))).style }
+  }
+  const freshStarting = (): Renderer.Patch => freshStart().starting
+  const beginFresh = (): void => {
+    const fresh = freshStart()
+    begun = fresh.from
     snapshot.values = { ...begun.initialValues }
     snapshot.velocities = {}
     snapshot.drawnAt = {}
-    elementStyle.restart(Svg.splitPatchForTag(internal.tag, project(ElementSetup.drawnAtRest(begun.initialValues, layoutNode, now.transformTemplate))).style)
+    // Its element read this Starting style as it was made, where it was seen coming, so that read
+    // isn't run again: any other read of its style is.
+    elementStyle.restart(fresh.starting)
   }
   const configNow = (): WardConfigValues => view
   const styleNow = (): WardStyle | string | undefined => untrack(userStyle)
@@ -1751,8 +1765,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         if (heldBack(el)) return
         // A new element starts with no gesture on, read from its gesture state (#257's audit).
         unmount()
-        // One that came after the last left the page enters fresh (#414).
-        if (el === fresh) beginFresh()
+        // One that came after the last left the page enters fresh (#414). One that doesn't, read as
+        // one that would, reads its style again.
+        Bool.match(el === fresh, { onTrue: beginFresh, onFalse: elementStyle.notFresh })
         // Its config is read at mount (its layout node's options, its `onUpdate`, its spine's) through
         // the per-key view (#259): untracked, so said, as the Retarget below.
         mounted = untrack(() => mount(el))
@@ -1832,9 +1847,40 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       }
     },
   })
+  // Whether its presence says the next element it's given enters afresh (probe: hooks-first).
+  const presenceSaysFresh = (): boolean => {
+    const enters = internal.entersFresh
+    if (Predicate.isUndefined(enters)) return false
+    return enters()
+  }
+  // Whether the element a first read of its style is for enters fresh (#414), told before its mount
+  // begins it: its ref has decided it for one given and not yet mounted, and will say this of the next.
+  const comesFresh = (): boolean => {
+    const last = refdLast
+    if (Predicate.isUndefined(last)) return presenceSaysFresh()
+    if (UndefinedOr.map(mounted, elementOfMount) !== last) return fresh === last
+    return Bool.or(Bool.not(last.isConnected), presenceSaysFresh())
+  }
+  // Each computation that has read its style: one for each element it's on, the same at every run of
+  // that element's props. So a first read is an element's being made.
+  const styleReaders = new WeakSet<Owner>()
   const renderedStyle = (): JSX.CSSProperties => {
     holdWhileLoading()
-    return elementStyle.style(userStyle()) as JSX.CSSProperties
+    const user = userStyle()
+    const reader = getOwner()
+    // Read outside a computation, or by one that has read it before: as the gate has it.
+    if (Predicate.isNull(reader)) return elementStyle.style(user) as JSX.CSSProperties
+    if (styleReaders.has(reader)) return elementStyle.style(user) as JSX.CSSProperties
+    // An element that enters fresh reads its Starting style here, derived from what its ref goes by.
+    // Its mount begins the entry once the ref has given it, and doesn't run this read again: told
+    // of the restart afterwards, a spread re-ran on a write its own effect had led to, through the
+    // ref it calls (EFFECT_WRITES_OWN_SOURCE).
+    const style = Bool.match(comesFresh(), {
+      onTrue: () => elementStyle.entering(user, untrack(freshStarting)),
+      onFalse: () => elementStyle.style(user),
+    })
+    styleReaders.add(reader)
+    return style as JSX.CSSProperties
   }
 
   // The ward: a ref, and its own props. Under a presence, its element is told to it as it's made
@@ -1886,10 +1932,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       }
       // A presence's next value (probe: hooks-first): its element enters afresh though the last may
       // still be on the page, and so does the first one of a value that came after the page opened.
-      const enters = internal.entersFresh
-      if (Predicate.isNotUndefined(enters)) {
-        if (Bool.and(last !== value, enters())) fresh = value
-      }
+      if (Bool.and(last !== value, presenceSaysFresh())) fresh = value
       refdLast = value
       setMade(value)
       return undefined

@@ -11,13 +11,15 @@
  * The gate switches it through the sink's hooks, outside its commits: `beforeFirstCommit`, and
  * `onHeld` whenever the keys it holds change. Only a change to a key the element's own style
  * sets re-runs `style`, so a frame never does. A ward's element that comes after the last one left
- * the page enters fresh (#414): `restart` puts a Starting style back on until its first commit.
+ * the page enters fresh (#414): `restart` puts a Starting style back on until its first commit. Its
+ * element reads its style before that, as it's made: seen coming, it reads `entering` then, the
+ * same Starting style, and `restart` re-runs every read but that one, which has it.
  *
  * The user's routed keys (#130, ADR-0043: its Live values and transform keys) are never Solid's:
  * the Starting style carries their values, and from mount the gate holds them. Each style the
  * user gives is seen by the element's {@link LiveStyle} here, where it's read reactively.
  *
- * Solid-free (#209): its state is plain, and one {@link Trigger} re-runs `style`, so it reads the
+ * Solid-free (#209): its state is plain, and a {@link Trigger} re-runs `style`, so it reads the
  * same under Solid 2, where a signal's read lags its write until the flush.
  */
 import type * as Renderer from "@wardic/core/Renderer"
@@ -25,7 +27,9 @@ import type * as Values from "@wardic/core/Values"
 import type * as FlushGate from "@wardic/dom/FlushGate"
 import * as Style from "@wardic/dom/Style"
 import * as Bool from "effect/Boolean"
+import * as Equivalence from "effect/Equivalence"
 import { constUndefined } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import type * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
@@ -52,6 +56,13 @@ export interface ElementStyleOptions {
 export interface ElementStyle {
   /** The element's style, given the user's: reactive, read inside the element's JSX. */
   readonly style: (user: object | string | undefined) => Style.Style
+  /**
+   * The style of an element seen coming that enters fresh (#414), read before {@link restart} has
+   * begun its entry: `starting` over the user's, whatever the gate has committed. Reactive, as
+   * `style` is. A `restart` with the same Starting style doesn't re-run what read this, which has
+   * the entry's style already; it re-runs every read made through `style`.
+   */
+  readonly entering: (user: object | string | undefined, starting: Renderer.Patch) => Style.Style
   /** The hooks the element's flush sink carries. */
   readonly hooks: Required<Pick<FlushGate.Sink, "beforeFirstCommit" | "onHeld">>
   /**
@@ -59,7 +70,15 @@ export interface ElementStyle {
    * element entering fresh (#414), its sink registered after this call.
    */
   readonly restart: (starting: Renderer.Patch) => void
+  /**
+   * An element mounted that doesn't enter fresh: what took it for one that does, reading through
+   * {@link entering}, is run again. Nothing otherwise.
+   */
+  readonly notFresh: () => void
 }
+
+/** Whether two Starting styles draw the same: key by key. */
+const sameStarting: Equivalence.Equivalence<Renderer.Patch> = Rec.makeEquivalence(Equivalence.strictEqual<unknown>())
 
 /** An element's `style`, switched by its flush sink's hooks. Call within a Solid owner. */
 export const createElementStyle = (options: ElementStyleOptions): ElementStyle => {
@@ -73,20 +92,56 @@ export const createElementStyle = (options: ElementStyleOptions): ElementStyle =
   // element's own style re-runs it; any other change waits for the next run.
   let held: ReadonlyArray<string> = []
   const changed = reactivity.trigger()
-
-  // The Starting style with the routed keys' values now: read before the first commit only.
-  const startingNow = (): Renderer.Patch => {
-    const routed = live.values()
-    return Bool.match(Rec.isEmptyRecord(routed), { onTrue: () => starting, onFalse: () => startingWith(routed) })
+  // What re-runs a read made through `entering` (#414): an element's, seen coming and given its
+  // entry's Starting style before `restart` began it. Its own trigger, apart from `changed`, so a
+  // restart to the style those reads were given re-runs every other read and none of them. Made at
+  // the first such read: most elements are the only one their ward is ever on, and have none.
+  let entered: Reactivity.Trigger | undefined
+  // The Starting style those reads were given since the last restart, and whether each was given
+  // the same one.
+  let expected: Renderer.Patch | undefined
+  let agreed = true
+  const trackEntered = (): void => {
+    if (Predicate.isUndefined(entered)) entered = reactivity.trigger()
+    entered.track()
   }
+  /** Re-runs every read of the style, however it was made. */
+  const tellAll = (): void => {
+    expected = undefined
+    agreed = true
+    changed.notify()
+    if (Predicate.isNotUndefined(entered)) entered.notify()
+  }
+
+  // `from` as the Starting style, with the routed keys' values now: read before the first commit only.
+  const startingNow = (from: Renderer.Patch): Renderer.Patch => {
+    const routed = live.values()
+    return Bool.match(Rec.isEmptyRecord(routed), { onTrue: () => from, onFalse: () => startingWith(routed) })
+  }
+  // The style until the first commit: the Starting style on top of the user's.
+  const uncommitted = (from: Renderer.Patch, css: object | string | undefined): Style.Style =>
+    Style.over(Style.over(Style.over(startingNow(from), css), base()), defaults)
 
   const style = (user: object | string | undefined): Style.Style => {
     changed.track()
     const css = live.css(user)
     return Bool.match(committed, {
-      onFalse: () => Style.over(Style.over(Style.over(startingNow(), css), base()), defaults),
+      onFalse: () => uncommitted(starting, css),
       onTrue: () => Style.without(Style.over(Style.over(css, base()), defaults), held),
     })
+  }
+
+  /** Whether every read through `entering` since the last restart was given `next`. */
+  const allGiven = (next: Renderer.Patch): boolean => {
+    if (Predicate.isUndefined(expected)) return false
+    return Bool.and(agreed, sameStarting(expected, next))
+  }
+  const entering = (user: object | string | undefined, next: Renderer.Patch): Style.Style => {
+    trackEntered()
+    // One given another Starting style than the last was: the restart re-runs them all.
+    if (Predicate.isNotUndefined(expected)) agreed = allGiven(next)
+    expected = next
+    return uncommitted(next, live.css(user))
   }
 
   const onHeld = (next: ReadonlyArray<string>): void => {
@@ -94,19 +149,32 @@ export const createElementStyle = (options: ElementStyleOptions): ElementStyle =
     held = next
     if (!committed) return
     const style = Style.over(Style.over(live.css(untrack(userStyle)), untrack(base)), defaults)
-    if (Style.heldTouches(style, prev, next)) changed.notify()
+    if (Style.heldTouches(style, prev, next)) tellAll()
   }
 
   const beforeFirstCommit = (): void => {
     committed = true
+    tellAll()
+  }
+
+  /** Re-runs every read made through `style`: one made through `entering` keeps what it was given. */
+  const tellOthers = (): void => {
+    expected = undefined
     changed.notify()
   }
 
   const restart = (next: Renderer.Patch): void => {
+    // What was given this Starting style as it was made has it: every other read is told, as ever.
+    const given = allGiven(next)
     starting = next
     committed = false
-    changed.notify()
+    Bool.match(given, { onTrue: tellOthers, onFalse: tellAll })
   }
 
-  return { style, hooks: { beforeFirstCommit, onHeld }, restart }
+  const notFresh = (): void => {
+    if (Predicate.isUndefined(expected)) return
+    tellAll()
+  }
+
+  return { style, entering, hooks: { beforeFirstCommit, onHeld }, restart, notFresh }
 }

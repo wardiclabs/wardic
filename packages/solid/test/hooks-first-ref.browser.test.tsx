@@ -56,17 +56,6 @@ import { mount } from "./mount.tsx"
 /** Hooks with `layout` there from the start, for the one test whose wards are `layoutId` twins (HR20). */
 const laidOut = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
-/**
- * A ward's later element enters afresh (#414): its ref sets it, then its restart re-runs the spread's
- * style once, a relay the style can't derive. Solid says to fix a code at its cause, and this one's
- * is the main entry's ward (`ward.tsx`, the two effects the report names), which the probe leaves as
- * it is: every test here that moves one ward to a second element reports it, with or without a
- * `ref` among its parts, and none of what it names is the hooks'. Run with nothing allowed to see
- * which: HR5, HR6, HR9, HR13, HR16 and HR20. The presence tests allow the same of a later value's
- * element, and the main entry's own of a kept ward's returning one.
- */
-const allowFreshEntry = (): void => allowDiagnostic("EFFECT_WRITES_OWN_SOURCE", "a ward's later element enters afresh, and its restart re-runs the spread's style")
-
 /** A fade slow enough to be caught part way: 300 ms each way. */
 const fades = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
 
@@ -211,7 +200,6 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR5: taken away by a <Show>, it's undone as its exit lands, and run on the new element the next time it's shown", async () => {
-    allowFreshEntry()
     const log: Array<string> = []
     const subjects: Array<HTMLElement> = []
     const [open, setOpen] = createSignal(true)
@@ -245,7 +233,6 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR6: a presence's ward: run on each value's element, the last one's undone as its element goes", async () => {
-    allowFreshEntry()
     const log: Array<string> = []
     const subjects: Array<HTMLElement> = []
     const { node, setTab } = mountTabs(fades, logging(log, subjects)("the part"))
@@ -335,7 +322,6 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR9: a function part: its body once for its ward, its ref once for each Subject, with a signal the body made", async () => {
-    allowFreshEntry()
     const log: Array<string> = []
     // What a behaviour written once looks like: the body is its setup, the `ref` its half for each
     // Subject. The signal is written from a listener, as a behaviour's is: written as the `ref` runs,
@@ -448,7 +434,6 @@ describe("a part's ref (probe: hooks-first)", () => {
         </section>
       )
     }
-    allowFreshEntry()
     const { host } = mount(() => <Sheet />)
     const trigger = host.querySelector<HTMLElement>("[data-trigger]") as HTMLElement
     const sheet = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-sheet]")
@@ -545,7 +530,6 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR16: with no show, under a <Show> of the app's own: not told as it's taken away, and undone and run again once it's rendered again", async () => {
-    allowFreshEntry()
     const log: Array<string> = []
     const subjects: Array<HTMLElement> = []
     const [there, setThere] = createSignal(true)
@@ -665,7 +649,6 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR20: a layoutId twin ended by the leaving view that holds it: its ref is undone as its ward ends", async () => {
-    allowFreshEntry()
     const log: Array<string> = []
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {

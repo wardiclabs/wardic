@@ -33,7 +33,6 @@ import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show
 import { describe, expect, it } from "vitest"
 import { createPart, createPresenceRef, type HookWard, makeWard, type Part, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
-import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard, createPresence, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -47,13 +46,6 @@ const fadeUp = createPart({
   exit: { opacity: 0, y: -8 },
   transition: { type: "tween", duration: 0.15 },
 })
-
-/**
- * A value's element that comes after the first enters afresh (#414): its ref sets it, then its restart
- * re-runs the spread's style once, a relay the style can't derive, as `late-elements`' LE11 allows of
- * a kept ward's returning element. A real presence would begin afresh before the element is made.
- */
-const allowFreshEntry = (): void => allowDiagnostic("EFFECT_WRITES_OWN_SOURCE", "a later value's element enters afresh, and its restart re-runs the spread's style")
 
 const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
 /** How far down `el` is drawn from its place: positive below it. */
@@ -137,7 +129,6 @@ const mountHeard = (start: string | undefined, ...parts: ReadonlyArray<Part>) =>
 describe("createPresence on one ward (probe: hooks-first)", () => {
 
   it("HP1: the value on the page leaves first, and the next enters on a new element from the ward's initial", async () => {
-    allowFreshEntry()
     const tabs = mountTabs("a")
     await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
     const a = tabs.node("a")!
@@ -166,7 +157,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP2: a sensor made on the ward hears the second value's element", async () => {
-    allowFreshEntry()
     const tabs = mountTabs("a")
     await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
     tabs.set("b")
@@ -190,7 +180,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP3: with enter false, the value there at first has no entrance, and the next one enters", async () => {
-    allowFreshEntry()
     const tabs = mountTabs("a", { enter: false })
     const a = tabs.node("a")!
     let lowest = 1
@@ -209,7 +198,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP4: with enter false and nothing there at first, the first value to come enters", async () => {
-    allowFreshEntry()
     const tabs = mountTabs(undefined, { enter: false })
     expect(tabs.shownTabs(), "nothing on the page").toEqual([])
     tabs.set("a")
@@ -244,7 +232,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP6: one value after another, each leaves by the ward's landing on the element it's on then", async () => {
-    allowFreshEntry()
     const tabs = mountTabs("a")
     const turns = [
       ["a", "b"],
@@ -425,7 +412,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP8: a twin inside the leaving view is handed to its other, which flies home before the view goes", async () => {
-    allowFreshEntry()
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {
       const frame = createWard({ initial: "closed", animate: "open" })
@@ -488,7 +474,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP9: a view closed while it's still opening never draws its twin at rest on the way out", async () => {
-    allowFreshEntry()
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {
       const frame = createWard({ initial: "closed", animate: "open" })
@@ -528,7 +513,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP10: a value that comes back while its view flies its twin home waits, then comes back on a new element", async () => {
-    allowFreshEntry()
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {
       const frame = createWard({ initial: "closed", animate: "open" })
@@ -1007,7 +991,6 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP17: one value after another, the first's exit completes as the next takes its place, whose entrance tells nothing", async () => {
-    allowFreshEntry()
     const tabs = mountHeard("a", fadeUp)
     await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
     const completed = tabs.ward().next("exitComplete")
