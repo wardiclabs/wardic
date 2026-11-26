@@ -177,7 +177,6 @@ export interface Asking {
   readonly ask: (name: AutoFeature) => void
 }
 
-const GROWN_SIGNAL = { ownedWrite: true } as const
 const NONE_ASKED: ReadonlyArray<AutoFeature> = []
 const SERVER_ASKING: Asking = { instance: { own: serverOwn }, want: constVoid, ask: constVoid }
 
@@ -192,7 +191,8 @@ export const asking = (): Asking => {
   // What a ward's config wants is told before the ward is made, so it writes nothing: a signal written
   // as a component is made, with the ward's own computations reading it, ended hydration early for
   // every boundary still waiting, and each page rendered its route a second time beside the server's.
-  const [grown, setGrown] = createSignal(0, GROWN_SIGNAL)
+  // Written a microtask after it's asked, never where it's asked: outside every owned scope.
+  const [grown, setGrown] = createSignal(0)
   let asked = NONE_ASKED
   const want = (more: ReadonlyArray<AutoFeature>): boolean => {
     const now = asked

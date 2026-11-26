@@ -14,7 +14,7 @@
 // - HD8: a `createPart(fn)` reads the ward it's handed: its hover dims the element with no listener and
 //   no signal of the part's own, and its press, its focus and its motion are the finished ward's.
 import type { JSX } from "@solidjs/web"
-import { createEffect, createSignal, flush } from "solid-js"
+import { createEffect, createSignal, flush, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { createPart, createWard, type HookWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
@@ -177,6 +177,28 @@ describe("hooks-first: a ward's reads (probe)", () => {
     )
     scene.piece().blur()
     await until(() => last(scene.seen) === false, 2000, "blurred")
+  })
+
+  it("HD9: `focusing()` holds its answer as another of its ward's Features arrives", async () => {
+    const scene = mountPiece(() => createWard({}), (ward) => ward.focusing(), "button")
+    await until(() => scene.seen.length > 0, 2000, "its first reading")
+    await until(
+      () => {
+        scene.piece().blur()
+        scene.piece().focus()
+        return last(scene.seen) === true
+      },
+      5000,
+      "focusing, once `focus` has arrived",
+    )
+    const readings = scene.seen.length
+    // Asked for with the focus on its element: `hover` is fetched, and the ward's Features grow as it lands.
+    const hovering = scene.ward().hovering
+    await again(hover(centreOf(scene.piece())), () => untrack(hovering), "hovering, once `hover` has arrived")
+    expect(scene.piece().ownerDocument.activeElement, "the focus hasn't moved").toBe(scene.piece())
+    expect(scene.seen.slice(readings), "and it was never told otherwise on the way").toEqual([])
+    expect(last(scene.seen)).toBe(true)
+    await mouse.move(OFF)
   })
 
   it("HD6: `animating()` is a change on its way", async () => {

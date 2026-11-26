@@ -126,7 +126,6 @@ const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
 const NO_EXIT = (): undefined => undefined
 const NAME = "createWard(...parts)"
-const SHOWN_SIGNAL = { ownedWrite: true } as const
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -283,7 +282,8 @@ export const showing =
       show()
       return (previous ?? -1) + 1
     })
-    const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0, SHOWN_SIGNAL)
+    // Written as its exit lands: from an effect's callback, or a frame or a handover's end after it.
+    const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0)
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
     const exit = (): unknown => {
       const own = parts.value("exit")
@@ -885,15 +885,13 @@ interface Latent {
   fresh: boolean
 }
 
-const HEARD_SIGNAL = { ownedWrite: true } as const
-
 /**
  * A ward a presence may take, as it's made. Its `animate` is read as it's made, by the ward's own
  * target, before any presence exists: so it reads a signal of whose word it goes by, none at first,
- * and what read it then hears the presence it's later given.
+ * and what read it then hears the presence it's later given. Written once, as the page settles.
  */
 const latentOf = (): Latent => {
-  const [heard, setHeard] = createSignal<Accessor<boolean> | undefined>(undefined, HEARD_SIGNAL)
+  const [heard, setHeard] = createSignal<Accessor<boolean> | undefined>(undefined)
   const present = (): boolean => {
     const by = heard()
     if (Predicate.isUndefined(by)) return true

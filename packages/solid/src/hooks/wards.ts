@@ -141,7 +141,7 @@ export type HookWardsOf<Taken extends PartsTaken = OnThePage> = <T, A extends Re
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
 
-const VERSION_SIGNAL = { equals: false, ownedWrite: true } as const
+const VERSION_SIGNAL = { equals: false } as const
 
 interface Kept<T> {
   readonly key: unknown
@@ -385,8 +385,6 @@ export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePrese
 
 const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row."
 
-const LEFT_SIGNAL = { ownedWrite: true } as const
-
 /** What's on the page: what its value is matched by, and the latest value seen under that. */
 interface On<T> {
   readonly key: unknown
@@ -426,9 +424,9 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   // A value that isn't there as the page opens enters when it comes, whatever `enter: false` says of the first.
   if (Predicate.isUndefined(untrack(wanted))) taken.fresh()
   // The one whose exit has landed: what lets the next take its place.
-  const [left, setLeft] = createSignal<On<NonNullable<T>> | undefined>(undefined, LEFT_SIGNAL)
+  const [left, setLeft] = createSignal<On<NonNullable<T>> | undefined>(undefined)
   // Bumped a flush after a value that came back has been taken off the page: its turn to come on again.
-  const [again, setAgain] = createSignal(0, LEFT_SIGNAL)
+  const [again, setAgain] = createSignal(0)
   /** What's on the page: the value there, until another's turn comes and its own exit has landed. */
   const on = createMemo<On<NonNullable<T>> | undefined>((last) => {
     again()

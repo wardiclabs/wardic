@@ -34,10 +34,10 @@ import type * as Cause from "effect/Cause"
 import { constFalse, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
-import { type Accessor, createEffect, createSignal, isPending, type Owner, runWithOwner } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, isPending, type Owner, runWithOwner } from "solid-js"
 import type { Lifecycle } from "../lifecycle.ts"
 import { useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
-import { CLIENT_ONLY } from "../solid-reactivity.ts"
+import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { Listener } from "../waiters.ts"
 import { type AnyWard, sensedOf, type Ward } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
@@ -152,23 +152,33 @@ const focus = (ward: AnyWard, of: ReadsOf): Accessor<boolean> => {
     const onDefect = (cause: Cause.Cause<never>): void => {
       runtime.runFork(Report.failure("wardic.createWard: its focus read failed", cause))
     }
-    createEffect(
-      // Its element is looked up as this runs, not as the read is made: a function part may take the
-      // read off its ward before the ward it's part of exists.
-      () => ({ element: elementOf(ward), watch: GestureFeatures.serviceIn(own.services(), Keys.FocusGesture) }),
-      ({ element, watch }) => {
-        if (Predicate.isUndefined(element)) return undefined
-        if (Predicate.isUndefined(watch)) return undefined
-        const scope = OwnerScope.open(runtime)
-        runtime.runSync(watch.watch(element, {}, { on: (now) => void setValue(now), onDefect }).pipe(Scope.provide(scope)))
-        // Its cleanup: before the next element's watch, and as the ward ends.
-        return () => {
-          OwnerScope.close(runtime, scope, "wardic.createWard: its focus read's finalizer failed")
-          setValue(false)
-        }
-      },
-      CLIENT_ONLY,
-    )
+    // Its gesture through a memo: an effect runs again whenever what it reads does, the same answer
+    // or not, and its ward's services change as each of its other Features arrives. Watched again
+    // then, it began at `false` with the focus still on its element.
+    const watching = createMemo(() => GestureFeatures.serviceIn(own.services(), Keys.FocusGesture), CLIENT_ONLY)
+    // Begun at the settle, as what needs an element on the page is: a function part may take the read
+    // off its ward before the ward it's part of exists, and whose element it reads is known by then
+    // (`drivenBy`, which nothing follows). Begun as the read was made, it looked the element up on its
+    // own ward, and found the right one only when its services happened to change afterwards.
+    onSettledClientOnly(() => {
+      runWithOwner(of.owner, () => {
+        createEffect(
+          () => ({ element: elementOf(ward), watch: watching() }),
+          ({ element, watch }) => {
+            if (Predicate.isUndefined(element)) return undefined
+            if (Predicate.isUndefined(watch)) return undefined
+            const scope = OwnerScope.open(runtime)
+            runtime.runSync(watch.watch(element, {}, { on: (now) => void setValue(now), onDefect }).pipe(Scope.provide(scope)))
+            // Its cleanup: before the next element's watch, and as the ward ends.
+            return () => {
+              OwnerScope.close(runtime, scope, "wardic.createWard: its focus read's finalizer failed")
+              setValue(false)
+            }
+          },
+          CLIENT_ONLY,
+        )
+      })
+    })
   })
   return value
 }
