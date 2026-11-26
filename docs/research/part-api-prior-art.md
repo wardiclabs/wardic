@@ -27,7 +27,7 @@
 >   - `radix-ui/website@402e74961` and `reactjs/legacy.reactjs.org@075d4170f` (branch heads at read time).
 > - **Specs:** the DOM Standard, https://dom.spec.whatwg.org/ (Living Standard, last updated 2026-11-25); UI Events, https://www.w3.org/TR/2026/WD-uievents-20260221/.
 > - **Issues and PRs** were read with `gh` on 2026-11-25. Each is cited as `owner/repo#N`.
-> - **Not reached or not read:** React Native's own docs (only Reanimated's and react-spring's native target were read); Kobalte's, Motion's, GSAP's and Zag's websites (source and in-repo docs only); Ark UI, Corvu, Bits UI and Base UI. Nothing was run: every claim about order or timing is read from source or docs.
+> - **Not reached or not read:** React Native's own docs (only Reanimated's and react-spring's native target were read); Kobalte's, Motion's, GSAP's and Zag's websites (source and in-repo docs only); Ark UI, Corvu, Bits UI and Base UI. The reading ran nothing: every claim about order or timing is read from source or docs. Four of them were run in a browser after, under *Run since*.
 >
 > Path prefixes. An online prefix is a file at `https://github.com/<repo>/blob/<commit>/<path>`, with the repo and commit above:
 > - **Local:** `web.js:` and `server.js:` (`packages/solid/node_modules/@solidjs/web/dist/`), `cheat:` (`packages/solid/node_modules/solid-js/CHEATSHEET.md`), `kc:` (`@kobalte/core`'s `dist/`), `ku:` (`@kobalte/utils`), `spp:` (`@solid-primitives/props`), `fm:` (`framer-motion`'s `dist/`), `md:` (`motion-dom`'s `dist/`), `rx-primitive:`, `rx-slot:`, `rx-menu:` (each Radix package's `dist/index.mjs`).
