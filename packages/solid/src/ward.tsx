@@ -2174,8 +2174,11 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     next: { value: neverLands },
     each: { value: () => NO_EVENTS },
     when: { value: serverWhen },
-    // The element's own style over the config's, rendered in its Starting style (#264).
+    // The element's own style over the config's, rendered in its Starting style (#264). Configurable,
+    // as a client's is by being a shared member: so what makes a ward of this one can give it a
+    // `with` of its own, on a server as in a browser (the hooks', for what their runes add to a spread).
     with: {
+      configurable: true,
       value: (own: WardWithProps): WardProps => {
         given = own
         return spreadPropsOf({

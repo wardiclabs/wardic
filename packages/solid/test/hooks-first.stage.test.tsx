@@ -10,7 +10,7 @@
 // - HS3: a list's rows, each its item's Subject: an item taken out stays among the rows until its
 //   exit has landed, then goes.
 // - HS4: one value at a time on one Subject: the value that was leaves before the next one enters.
-// - HS5: what isn't carried is an error that says so: a ward with no Subject, and `follow`.
+// - HS5: what isn't carried is an error that says so: a ward with no Subject, `follow`, and `props`.
 // - HS6: a Stage's rune, by its type, has only keys its ward takes: each one given, none throws, and
 //   a focus's and a view's, which the type leaves out, do.
 // - HS7: a rune's `ref` is handed its ward's Subject, each rune's in turn; undone once its exit has
@@ -188,7 +188,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     expect(label.x, "and entered, on the same Subject").toBe(100)
   })
 
-  it("HS5: a ward with no Subject, and `follow`, are errors that say so", () => {
+  it("HS5: a ward with no Subject, `follow` and `props` are errors that say so", () => {
     const { hooks } = makeStage()
     const crate = box("crate")
     createRoot((dispose) => {
@@ -196,6 +196,8 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
       const leader = hooks.createWard(crate, { animate: { x: 1 } })
       // @ts-expect-error `follow` is no key of a Stage's rune: its types say so before its ward does.
       expect(() => hooks.createWard(box("other"), { follow: leader }), "follow").toThrow(/`follow` isn't carried/)
+      // @ts-expect-error nor is `props`: a Stage's Subject is its app's own object, with nothing to spread into.
+      expect(() => hooks.createWard(box("marked"), { props: { role: "dialog" } }), "props").toThrow(/`props` isn't carried/)
       dispose()
     })
   })

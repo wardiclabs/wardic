@@ -43,6 +43,7 @@ import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type 
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionRune, isPlainConfig, joined, type Joined, type OnThePage, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
 import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
+import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 
 /**
@@ -493,12 +494,17 @@ const elementIn = (subject: unknown): HTMLElement | undefined => {
  * In a browser alone. A server's markup is whoever rendered the element's, so a ward given its Subject
  * has no Starting style there: what's on the page as it opens should have no entrance (`enter: false`,
  * or a list's `initial: false`).
+ *
+ * But for `propKeys`, the names its runes' `props` set there: those the hooks write themselves
+ * (`settingOn`, `props.ts`), a spread writing no attribute on a server's element as the page
+ * hydrates, and the element getting back what it had under each once the ward's owner ends.
  */
-const putOn = (ward: Ward, subject: unknown): void => {
+const putOn = (ward: Ward, subject: unknown, propKeys: PropKeys): void => {
   if (isServer) return
   const el = elementIn(subject)
   if (Predicate.isUndefined(el)) throw new Error(NOT_ONE_ELEMENT)
-  spread(el, ward, true)
+  settingOn(el, propKeys)
+  spread(el, ward, true, isOneOf(propKeys))
 }
 
 /** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`. */
@@ -742,16 +748,17 @@ export interface Begun {
   readonly made: (ward: Ward) => Ward
   /**
    * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
-   * (`reorder.ts`). Left out, `wardWith`.
+   * (`reorder.ts`). Left out, `wardWith`. Handed the names its runes' `props` set too (`props.ts`),
+   * for one whose binding sets some of them itself and takes its own config's for those.
    */
-  readonly make?: ((config: WardConfig, internal: WardInternals) => Ward) | undefined
+  readonly make?: ((config: WardConfig, internal: WardInternals, propKeys: PropKeys) => Ward) | undefined
 }
 
 /** The binding's ward of `config`: `begun`'s own maker's, else a plain ward. */
-const bindingWardOf = (begun: Begun, config: WardConfig, internal: WardInternals): Ward => {
+const bindingWardOf = (begun: Begun, config: WardConfig, internal: WardInternals, propKeys: PropKeys): Ward => {
   const make = begun.make
   if (Predicate.isUndefined(make)) return wardWith(config, internal)
-  return make(config, internal)
+  return make(config, internal, propKeys)
 }
 
 /** A ward's readiness, as its `next` and its `when` give it. */
@@ -1062,9 +1069,11 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
+    // What its runes' `props` set on its Subject, name by name (`props.ts`).
+    const given = propKeysOf(runePropsOf(configs))
     const ward = begun.made(
       wardFor(configs, () => {
-        const bound = bindingWardOf(begun, made.config, internal)
+        const bound = bindingWardOf(begun, made.config, internal, given)
         // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. Made with
         // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
         // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
@@ -1075,9 +1084,13 @@ const wardOf =
     )
     // A function rune's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
+    // Those of them the binding doesn't set itself are carried on its spread, a server's too, and by
+    // what `ward.with()` gives. Before anything spreads it.
+    const propKeys = addedTo(ward, given)
+    withCarrying(carrying(ward, propKeys), propKeys)
     // Given its Subject, it's put on that element here: nothing spreads it.
     const subject = made.own("subject")
-    if (Predicate.isNotUndefined(subject)) putOn(ward, subject)
+    if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
     /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
     const wire = (runes: Joined): void => {
       const provided = shareOf(ward)?.provided

@@ -20,7 +20,7 @@ import { createRune, createWard, type HookWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
-import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
+import { add, again, centreOf, glide, hover, mouse, OFF, resetScene, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
@@ -55,29 +55,6 @@ const mountPiece = (made: () => HookWard, read: (ward: HookWard) => boolean, tag
 }
 
 const last = (seen: ReadonlyArray<boolean>): boolean | undefined => seen[seen.length - 1]
-
-const OFF = { x: 5, y: 5 }
-
-/**
- * `act`, then a moment, again until `done`: each one finished before the next, so the pointer is never
- * in two places at once. A gesture's Feature is a module fetched at its first use, and a gesture made
- * before it arrives is lost, so the first one or two may be.
- */
-const again = async (act: () => Promise<void>, done: () => boolean, what: string, timeoutMs = 5000): Promise<void> => {
-  const started = performance.now()
-  for (;;) {
-    await act()
-    await wait(120)
-    if (done()) return
-    if (performance.now() - started > timeoutMs) throw new Error(`again: ${what} still false after ${timeoutMs} ms`)
-  }
-}
-
-/** The pointer onto `at`, from off the piece. */
-const hover = (at: { readonly x: number; readonly y: number }) => async (): Promise<void> => {
-  await mouse.move(OFF)
-  await mouse.move(at)
-}
 
 /** A press held at `at`: let go first, if the last one was lost. */
 const press = (at: { readonly x: number; readonly y: number }) => async (): Promise<void> => {

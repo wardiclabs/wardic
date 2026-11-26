@@ -458,8 +458,10 @@ declare const weight: Weight
 declare const prop: Prop
 declare const bare: Bare
 declare const either: Lamp | Weight
-/** What a ward's own check says of one value a rune's `animate` names: the error's text, where its value was. */
-type ToldOf<Given, Name extends string> = Given extends { readonly animate: infer Target } ? (Target extends { readonly [N in Name]: infer Told } ? Told : never) : never
+/** What a ward's own check says of one name under one of a rune's keys: the error's text, where its value was. */
+type ToldUnder<Given, Key extends string, Name extends string> = Given extends { readonly [K in Key]: infer Under } ? (Under extends { readonly [N in Name]: infer Told } ? Told : never) : never
+/** Of one value a rune's `animate` names. */
+type ToldOf<Given, Name extends string> = ToldUnder<Given, "animate", Name>
 
 // A ward on a Stage names what its Subject's Environment animates, and nothing of the page's.
 export const lampGlows = scene.createWard(lamp, { initial: { brightness: 0 }, animate: { brightness: 2, tint: "#fff", x: 1 }, exit: { opacity: 0 } })
@@ -608,5 +610,95 @@ export const lampPresenceSinks = scene.createPresence(() => lamp, { subject: lam
 // With no Subject in their types, rows take what any Stage's Subject does, as a rune written alone.
 export const anyRows = scene.createWards(lamps, glows, sinks)
 // What a transition's entry is told for a value its Subject hasn't, read off the hook's own type.
-type ToldOfEntry<Given, Name extends string> = Given extends { readonly transition: infer Own } ? (Own extends { readonly [N in Name]: infer Told } ? Told : never) : never
+type ToldOfEntry<Given, Name extends string> = ToldUnder<Given, "transition", Name>
 export const whyNotAnEntry: '"heft" isn\'t a transition\'s key, nor a value this Subject animates' = typeOf<ToldOfEntry<Parameters<typeof scene.createWard<Lamp, [{ transition: { heft: { duration: number } } }]>>[1], "heft">>()
+
+// T12: a rune's `props`: what it sets on its Subject beside moving it (the `props` grill, 2026-11-26).
+//
+// An attribute Solid's types don't know yet is declared once, where an app's own markup learns it:
+// a rune's `props` read the same declaration.
+declare module "@solidjs/web" {
+  namespace JSX {
+    interface HTMLAttributes<T> {
+      readonly commandfor?: string | undefined
+    }
+  }
+}
+declare const drawerOpen: Accessor<boolean>
+// The page's own key: an element's global attributes, as Solid's own JSX types each. Any `data-*`.
+const modal = createRune({ props: { role: "dialog", "aria-modal": "true", tabindex: -1, id: "cart", title: "Your cart", hidden: false, inert: true, "data-kind": "drawer", "data-count": 3 } })
+export const modalDrawer: HookWard = createWard({ show: drawerOpen }, modal, closesOnEscape, { props: { "aria-label": "Your cart" } })
+export const declaredOnce = createRune({ props: { commandfor: "menu" } })
+// A value may follow a signal: itself, or an accessor of it. A function rune hands on its ward's own reads.
+export const follows = createRune({ props: { "aria-expanded": () => String(drawerOpen()) as "true" | "false", "data-open": drawerOpen, tabindex: () => [0, -1][Number(drawerOpen())] as number } })
+// Each value is typed as Solid types its attribute: an `aria-` state is "true" or "false", not a boolean.
+// @ts-expect-error `aria-expanded` takes the words, as it does in the markup.
+export const followsABoolean = createRune({ props: { "aria-expanded": drawerOpen } })
+export const marksState = createRune((ward) => ({ props: { "data-hovering": ward.hovering, "data-dragging": ward.dragging } }))
+// `props` itself is a plain object, so what a ward sets is known as it's made.
+// @ts-expect-error an accessor goes on a value, not on `props`.
+export const propsAsAccessor = createRune({ props: () => ({ role: "dialog" }) })
+/** What a ward's own check says of one name in a rune's `props`. */
+type ToldOfProp<Given, Name extends string> = ToldUnder<Given, "props", Name>
+// What isn't a prop, each told the way out where there is one. A handler:
+// @ts-expect-error "onClick" isn't a prop a rune sets: a rune listens in its ref.
+export const listensInProps = createRune({ props: { onClick: () => undefined } })
+export const whyNotAHandler: '"onClick" isn\'t a prop a rune sets: a rune listens in its ref' = typeOf<ToldOfProp<Parameters<typeof createWard<[{ props: { onClick: () => void } }]>>[0], "onClick">>()
+// A rune's own keys, which stay beside `props`:
+// @ts-expect-error "style" isn't a prop a rune sets: it's the rune's own key, beside props.
+export const stylesInProps = createRune({ props: { style: { color: "red" } } })
+export const whyNotStyle: '"style" isn\'t a prop a rune sets: it\'s the rune\'s own key, beside props' = typeOf<ToldOfProp<Parameters<typeof createWard<[{ props: { style: string } }]>>[0], "style">>()
+// @ts-expect-error "ref" isn't a prop a rune sets: it's the rune's own key, beside props.
+export const refsInProps = createRune({ props: { ref: (subject: HTMLElement) => void subject } })
+export const whyNotRef: '"ref" isn\'t a prop a rune sets: it\'s the rune\'s own key, beside props' = typeOf<ToldOfProp<Parameters<typeof createWard<[{ props: { ref: () => void } }]>>[0], "ref">>()
+// A class, which a spread would have replace the element's own:
+// @ts-expect-error "class" isn't a prop a rune sets: mark a state with a data- attribute.
+export const classInProps = createRune({ props: { class: "lifted" } })
+export const whyNotClass: '"class" isn\'t a prop a rune sets: mark a state with a data- attribute' = typeOf<ToldOfProp<Parameters<typeof createWard<[{ props: { class: string } }]>>[0], "class">>()
+// And anything else that's no global attribute: a misspelling, an `aria-` name there isn't, an
+// element's content, an attribute only some elements have.
+// @ts-expect-error "tabindx" isn't a prop a ward on the page sets.
+export const misspeltProp = createRune({ props: { tabindx: 0 } })
+export const whyNotMisspelt: '"tabindx" isn\'t a prop a ward on the page sets' = typeOf<ToldOfProp<Parameters<typeof createWard<[{ props: { tabindx: number } }]>>[0], "tabindx">>()
+// @ts-expect-error "aria-lable" isn't a prop a ward on the page sets.
+export const misspeltAria = createRune({ props: { "aria-lable": "Close" } })
+// @ts-expect-error nor its content.
+export const contentInProps = createRune({ props: { innerHTML: "<b>hi</b>" } })
+// @ts-expect-error nor a button's `disabled`: what an element is belongs to the markup.
+export const disabledInProps = createRune({ props: { disabled: true } })
+// @ts-expect-error nor a link's `href`.
+export const hrefInProps = createRune({ props: { href: "/cart" } })
+// A wrong value for a right name is the checker's own error.
+// @ts-expect-error `aria-modal` is true or false.
+export const wrongValue = createRune({ props: { "aria-modal": 3 } })
+// Checked by name wherever it's written, where the checker's own rule only looks at an object written
+// in place: a `props` kept in a constant, a rune written in a ward's call, what a function rune gives.
+const sharedProps = { role: "dialog", tabindx: 0 } as const
+// @ts-expect-error in a `props` kept in a constant.
+export const misspeltInAConstant = createRune({ props: sharedProps })
+export const whyNotInAConstant: '"tabindx" isn\'t a prop a ward on the page sets' = typeOf<ToldOfProp<Parameters<typeof createRune<{ props: typeof sharedProps }>>[0], "tabindx">>()
+// @ts-expect-error in a ward's own call.
+export const misspeltInACall = createWard({ props: { role: "dialog", tabindx: 0 } })
+// @ts-expect-error in what a function rune gives.
+export const misspeltInAFunctionRune = createRune(() => ({ props: { role: "dialog", tabindx: 0 } }))
+// A list's rows take them as a ward does: a rune kept in a constant, and what a function of the row gives.
+export const rowProps = createWards(pieces, modal, (row) => ({ props: { "data-id": row.item.id, role: "listitem" } }))
+// @ts-expect-error a misspelling beside a right name, in what a function of the row gives.
+export const misspeltRowProp = createWards(pieces, (row) => ({ props: { "data-id": row.item.id, tabindx: 0 } }))
+export const whyNotInARow: '"tabindx" isn\'t a prop a ward on the page sets' = typeOf<
+  ToldOfProp<ReturnType<Extract<Parameters<typeof createWards<{ readonly id: string }, [() => { props: { "data-id": string; tabindx: number } }]>>[1], (...args: never) => unknown>>, "tabindx">
+>()
+// @ts-expect-error and a handler there.
+export const listensInARow = createWards(pieces, (row) => ({ props: { "data-id": row.item.id, onClick: () => undefined } }))
+// A list its visitor reorders takes a row's own `tabindex` and what describes it.
+export const reorderProps = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { props: { tabindex: -1, "aria-describedby": "hint" } })
+// A Stage has no `props`: its Subject is the app's own object, with no markup to spread into.
+// @ts-expect-error "props" isn't a key a ward on a Stage takes.
+export const propsInAScene = scene.createRune({ props: { role: "dialog" } })
+// @ts-expect-error nor in a rune the page's `createRune` wrote, given to a Stage's ward.
+export const modalInAScene = scene.createWard(crate, modal)
+// @ts-expect-error nor in a Stage's row.
+export const propsInASceneRow = scene.createWards(crates, (row) => ({ subject: row.item, props: { "data-id": 1 } }))
+export const whyNotInAScene: '"props" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<StageSubject, [typeof modal]>>[1]>["props"]>()
+// No attribute's name is one of a ward's own members: a ward carries its runes' props as keys of its own.
+export const noMemberIsAnAttribute: never = typeOf<Extract<keyof NonNullable<RuneConfig["props"]>, keyof HookWard>>()

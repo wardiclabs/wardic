@@ -51,6 +51,30 @@ export const glide = async (from: Pt, to: Pt, steps: number, ms = 20): Promise<v
 
 export const add = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy })
 
+/** Off whatever a test has on the page: where the pointer is parked, and comes from. */
+export const OFF: Pt = { x: 5, y: 5 }
+
+/**
+ * `act`, then a moment, again until `done`: each one finished before the next, so the pointer is never
+ * in two places at once. A gesture's Feature is a module fetched at its first use, and a gesture made
+ * before it arrives is lost, so the first one or two may be.
+ */
+export const again = async (act: () => Promise<void>, done: () => boolean, what: string, timeoutMs = 5000): Promise<void> => {
+  const started = performance.now()
+  for (;;) {
+    await act()
+    await wait(120)
+    if (done()) return
+    if (performance.now() - started > timeoutMs) throw new Error(`again: ${what} still false after ${timeoutMs} ms`)
+  }
+}
+
+/** The pointer onto `at`, from off the piece. */
+export const hover = (at: Pt) => async (): Promise<void> => {
+  await mouse.move(OFF)
+  await mouse.move(at)
+}
+
 // The scene mounted last, unmounted by `resetScene` (and by `mount`'s own `afterEach`).
 let unmountScene: () => void = () => {}
 

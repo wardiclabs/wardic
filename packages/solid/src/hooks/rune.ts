@@ -14,7 +14,8 @@
  * - **They join key by key**, a later rune winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
  *   name, then key by key; anything else is the later rune's. But a `ref`: every rune's runs, and
- *   none wins ({@link RuneRef}).
+ *   none wins ({@link RuneRef}). And its `props` join name by name, a later rune's winning a name
+ *   and a list of ids joining, onto the ward's own spread ({@link RuneProps}, `props.ts`).
  * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is its
  *   followers' timing: read into `transition`'s `staggerChildren`, `delayChildren`,
  *   `staggerDirection` and `when`.
@@ -26,6 +27,7 @@
  *
  * @module
  */
+import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
@@ -89,6 +91,51 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
  */
 export type RuneRef<Subject> = (subject: Subject) => void | (() => void)
 
+/** What every element takes in its markup, as Solid's own types say it: an app adds a new attribute there, once. */
+type ElementAttributes = JSX.HTMLAttributes<HTMLElement>
+
+/**
+ * What an element takes in its markup that's no prop of a rune's: its handlers, a rune's own `ref`
+ * and `style`, a `class`, its content, a property set past its attribute, and Solid's own two.
+ */
+type NotAnAttribute = `on${string}` | "ref" | "style" | "class" | "children" | "innerHTML" | "innerText" | "textContent" | `prop:${string}` | "$ServerOnly" | "$key"
+
+/** What a prop is given: its value, or an accessor of it, read where its element reads it. */
+export type PropValue<V> = V | Accessor<V>
+
+/**
+ * A rune's `props` (probe: hooks-first): what it sets on its ward's Subject beside moving it. On the
+ * page, an element's attributes: its `role`, its `tabindex`, an `aria-` state, a `data-` mark of the
+ * rune's own.
+ *
+ * - **Every element's attributes, and no others,** each typed as Solid types it, with any `data-*`.
+ *   One only some elements have (`disabled`, `href`) says what an element is, which its markup says.
+ *   An attribute Solid's types don't know yet is declared once, where an app's own markup learns it
+ *   (`JSX.HTMLAttributes`), and read here too.
+ * - **Set through the ward's spread,** beside its `ref` and `style`: so they're in a server's markup,
+ *   and a component the ward is spread on takes them as props of its own. A ward given its Subject
+ *   (`subject`) is never spread by its author: the hooks write them on that element themselves, and
+ *   put back what was there as the ward lets go.
+ * - **A value may follow a signal:** an accessor of it, read where the element reads it. `false` and
+ *   `undefined` leave the attribute off, as Solid does. `props` itself is a plain object, so what a
+ *   ward sets is known as it's made.
+ * - **On the element for as long as it's rendered,** leaving included, where a `ref` is undone once
+ *   an exit has landed. One that should come off as it leaves says so in its value.
+ * - **Across a ward's runes a later one wins,** but a list of ids (`aria-describedby` and its five
+ *   fellows) joins, in the runes' order: one rune describing its Subject doesn't take another's away.
+ *   Beside what the element's own markup says, Solid's rule holds: what's written after the spread
+ *   wins, and what's written before it is replaced.
+ *
+ * **What's no prop,** each an error where it's written, told the way out ({@link NotAProp}):
+ *
+ * - A handler (`onClick`). In a spread, the element's own of the same name would replace it, or be
+ *   replaced, with nothing said. A rune listens in its `ref`.
+ * - `style` and `ref`, a rune's own keys beside `props`: the ward animates the one and runs the other.
+ * - `class`. A spread's replaces the element's own, or is replaced by it. A rune marks a state with a
+ *   `data-` attribute, which a stylesheet reads as it is.
+ */
+export type RuneProps = { readonly [K in Exclude<keyof ElementAttributes, NotAnAttribute>]?: PropValue<ElementAttributes[K]> }
+
 /** One variant of a rune: a target that may carry its followers' timing, or a function of `custom`. */
 export type RuneVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
@@ -142,6 +189,8 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
   readonly subject?: unknown
   /** What this rune does to its Subject beside moving it ({@link RuneRef}): on the page, an element. */
   readonly ref?: RuneRef<HTMLElement> | undefined
+  /** What this rune sets on its Subject beside moving it ({@link RuneProps}): on the page, an element's attributes. */
+  readonly props?: RuneProps | undefined
 }
 
 /**
@@ -361,6 +410,38 @@ type CheckedValues<K, T, Taken extends RunesTaken, Own> = string extends keyof T
       : Rewritten<K, T, Taken>
 
 /**
+ * What a name in a rune's `props` is told that's no prop: where its value was. Three have a way out,
+ * and are told it: a handler, a rune's own key, and a class. Anything else is a name no element
+ * takes: a misspelling, its content, an attribute only some elements have.
+ */
+export type NotAProp<Name, Whose extends string> = Name extends `on${string}`
+  ? `"${Name}" isn't a prop a rune sets: a rune listens in its ref`
+  : Name extends "style" | "ref"
+    ? `"${Name}" isn't a prop a rune sets: it's the rune's own key, beside props`
+    : Name extends "class"
+      ? `"class" isn't a prop a rune sets: mark a state with a data- attribute`
+      : `"${Name & string}" isn't a prop ${Whose} sets`
+
+/** What a rune's `props` is told given as an accessor: its values follow a signal, not the object. */
+export type PropsNotAnAccessor = "a rune's props is an object as it's written: an accessor goes on a value in it"
+
+/** The names in a `props` `T` that `Own`, the key's own type, doesn't have. None where it has no names. */
+type StrayProps<T, Own> = T extends object ? Exclude<keyof T, keyof NonNullable<Own>> : never
+
+/** A `props` as it's written, each of its names one of `Own`'s, or the error's text where its value was. */
+type RewrittenProps<T, Own, Whose extends string> = T extends object ? { readonly [N in keyof T]: N extends keyof NonNullable<Own> ? NonNullable<Own>[N] : NotAProp<N, Whose> } : T
+
+/**
+ * A rune's `props` as it's written, checked by the names its Environment's `props` has, `Own`: as
+ * a target's values are ({@link CheckedValues}), and for its reason. Where every name fits, nothing
+ * more than `Own` asks. Where one doesn't, `props` is written out again with the error where that
+ * name's value was ({@link NotAProp}): so it's told wherever `props` was written, a constant and what
+ * a function gives among them, where the checker's own rule for a name that's extra looks only at an
+ * object written in place. An accessor is told apart first: with no names, it passed.
+ */
+type CheckedProps<T, Own, Whose extends string> = T extends (...args: never) => unknown ? PropsNotAnAccessor : [StrayProps<T, Own>] extends [never] ? unknown : RewrittenProps<T, Own, Whose>
+
+/**
  * A rune as a `createRune` gives it back: the keys it was given, those of `P`'s that are a rune's
  * where `Taken` is, and no others. Its keys are in its type, so a ward can check them
  * ({@link GivenRune}). A key that names values (a target, `variants`, `transition`) keeps what was
@@ -392,7 +473,13 @@ export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & k
 export type GivenRune<P, Taken extends RunesTaken> = P extends (...args: never) => unknown
   ? NotAConfig & P
   : Taken["config"] & {
-      readonly [K in keyof P]: K extends keyof Taken["config"] ? (K extends ValuedKey ? CheckedValues<K, P[K], Taken, Taken["config"][K]> : Taken["config"][K]) : NotAKey<K, Taken["whose"]>
+      readonly [K in keyof P]: K extends keyof Taken["config"]
+        ? K extends ValuedKey
+          ? CheckedValues<K, P[K], Taken, Taken["config"][K]>
+          : K extends "props"
+            ? Taken["config"][K] & CheckedProps<P[K], Taken["config"][K], Taken["whose"]>
+            : Taken["config"][K]
+        : NotAKey<K, Taken["whose"]>
     }
 
 /**
@@ -453,7 +540,7 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  *     const lift = createRune({ whileHover: { y: -4 } })
  *     const spring = (stiffness: number) => createRune({ transition: { type: "spring", stiffness, damping: 28 } })
  */
-export function createRune(make: (ward: RuneWard) => RuneConfig): FunctionRune
+export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRune
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
@@ -475,8 +562,11 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
 const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref"])
-/** The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's own: none wins (`refs.ts`). */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref"])
+/**
+ * The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's
+ * own: none wins (`refs.ts`). Its `props` are joined name by name, onto the ward's spread (`props.ts`).
+ */
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 

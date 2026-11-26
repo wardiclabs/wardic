@@ -221,4 +221,50 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(tag(html, "a"), "its rows too").toBeDefined()
     expect(html, "with no `ref` written on an element").not.toMatch(/ ref=/)
   })
+
+  it("HF12: a rune's props are in a server's markup: a value, an accessor as it reads there, a list of ids joined, and a row's own", () => {
+    const modal = createRune({ props: { role: "dialog", "aria-modal": "true", "data-open": true, hidden: false, "aria-describedby": "summary" } })
+    const marksHover = createRune((ward) => ({ props: { "data-hovering": ward.hovering, "aria-describedby": "hint", title: () => "From an accessor" } }))
+    const Page = () => {
+      const drawer = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, modal, marksHover)
+      const rows = createWards(
+        () => ["a", "b"],
+        (row) => ({ props: { "data-id": row.item, role: "listitem" } }),
+      )
+      return (
+        <aside data-k="drawer" {...drawer}>
+          <For each={rows()}>{(row) => <i data-k={`row-${row.item}`} {...row} />}</For>
+        </aside>
+      )
+    }
+    const html = page(() => <Page />)
+    const drawer = tag(html, "drawer")
+    expect([drawer?.attrs.role, drawer?.attrs["aria-modal"], drawer?.attrs.title], "a value, and an accessor's").toEqual(["dialog", "true", "From an accessor"])
+    expect(drawer?.attrs["data-open"], "`true` an empty attribute").toBe("")
+    expect(drawer?.attrs["aria-describedby"], "both runes' ids, in their order").toBe("summary hint")
+    expect(Object.keys(drawer?.attrs ?? {}), "`false` none, and a read that's false on a server none").not.toEqual(expect.arrayContaining(["hidden"]))
+    expect(Object.keys(drawer?.attrs ?? {})).not.toEqual(expect.arrayContaining(["data-hovering"]))
+    expect(drawer?.style.opacity, "beside its ward's Starting style").toBe("0")
+    expect([tag(html, "row-a")?.attrs["data-id"], tag(html, "row-a")?.attrs.role], "a row's own").toEqual(["a", "listitem"])
+    expect(tag(html, "row-b")?.attrs["data-id"]).toBe("b")
+    expect(html, "and the key itself is no attribute").not.toMatch(/ props=/)
+  })
+
+  it("HF13: through ward.with() a server's markup carries them too, beside the element's own style", () => {
+    const Page = () => {
+      const through = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, { props: { role: "dialog", "data-kind": "panel" } })
+      const plain = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+      return (
+        <section>
+          <div data-k="through" {...through.with({ style: { color: "red" } })} />
+          <div data-k="plain" {...plain.with({ style: { color: "red" } })} />
+        </section>
+      )
+    }
+    const html = page(() => <Page />)
+    expect(tag(html, "through")?.style.color, "its own style is rendered").toBe("red")
+    expect(tag(html, "through")?.style.opacity, "over its ward's Starting style").toBe("0")
+    expect([tag(html, "through")?.attrs.role, tag(html, "through")?.attrs["data-kind"]], "with its runes' attributes").toEqual(["dialog", "panel"])
+    expect([tag(html, "plain")?.style.color, tag(html, "plain")?.attrs.role], "and a ward with no props is as it was").toEqual(["red", undefined])
+  })
 })

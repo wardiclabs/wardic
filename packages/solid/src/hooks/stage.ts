@@ -12,7 +12,9 @@
  * - **A Subject is a rune's `subject`,** or given first. A row's is a function of the row, since each
  *   item has its own: `createWards(list, (row) => ({ subject: row.item.mesh }), config)`.
  * - **What doesn't:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no
- *   parent), `pop` and hiding (the page's CSS), and a function rune (`createRune(fn)`).
+ *   parent), `pop` and hiding (the page's CSS), a function rune (`createRune(fn)`), and `props`
+ *   (a Subject is its app's own object, with no markup to spread into: a rune's `ref` sets what it
+ *   sets on one).
  * - **Its types say which:** a Stage's rune is the keys of Wardic's its ward carries, its drag and its
  *   Subject ({@link StageRune}). A rune written for the page fits when every key it has is one of
  *   those; a key that isn't, a focus's or a view's or one of the page's own, is an error where the
@@ -253,6 +255,7 @@ const OMITTED: ReadonlySet<string> = new Set(["exit"])
 const NO_SUBJECT = "createWard on a Stage: give it its Subject, first (`createWard(mesh, …)`) or as a rune's `subject`."
 const NO_FOLLOW = "createWard on a Stage: `follow` isn't carried there. A Stage's variants pass down its scene's graph, to the ward nearest above a Subject."
 const NO_FUNCTION_RUNE = "createWard on a Stage: a function rune (`createRune(fn)`) isn't carried there in this probe."
+const NO_PROPS = "createWard on a Stage: `props` isn't carried there. A Stage's Subject is its app's own object, with nothing to spread into: a rune sets what it sets on one in its `ref`."
 
 /**
  * A Stage ward's Subject while it's on show, followed: the one it was given, or what its accessor
@@ -284,6 +287,7 @@ const stageWardOf =
       OMITTED,
     )
     if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
+    if (made.has("props")) throw new Error(NO_PROPS)
     const subject = made.own("subject")
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward

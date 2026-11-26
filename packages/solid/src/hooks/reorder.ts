@@ -30,11 +30,14 @@
  *
  * @module
  */
+import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
+import * as Rec from "effect/Record"
 import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, reorderItem, type ReorderItemConfig } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
+import type { PropKeys } from "./props.ts"
 import { fixed, rawWardOf } from "./ward.ts"
 import type { OnThePage } from "./rune.ts"
 import { type RowRune, type RowRunesGiven, rowsOf, type RowWard } from "./wards.ts"
@@ -58,8 +61,25 @@ export type ReorderList<T> = ReorderGroup<T> & {
 /** `createReorder(list, ...runes)`: its rows' runes checked as a list's are, key by key. */
 export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...runes: RowRunesGiven<T, A, OnThePage>) => ReorderList<T>
 
-/** `config` with `item` as its value in the group: the config is the hook's own, joined from the row's runes. */
-const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.defineProperty(config, "value", { value: item, enumerable: true }) as unknown as ReorderItemConfig<T>
+/**
+ * The two attributes a Reorder item's binding sets itself, for its keyboard reorder: the binding's
+ * own list (`KEYBOARD_ATTRIBUTES`, `reorder.tsx`), which it doesn't export. Each takes its item's
+ * own config's, a `tabindex` in its default's place and an `aria-describedby` before the group's
+ * instructions.
+ */
+const KEYBOARD_ATTRIBUTES: ReadonlyArray<string> = ["tabindex", "aria-describedby"]
+
+/**
+ * `config` as its item's in the group: the hook's own config, joined from the row's runes, with
+ * `item` as its value there. And with what those runes' `props` say of the item's two keyboard
+ * attributes (`propKeys`), as the item's own config for them: so a rune's `tabindex` is the row's,
+ * and what it's described by joins the group's.
+ */
+const itemConfigOf = <T>(config: WardConfig, item: T, propKeys: PropKeys): ReorderItemConfig<T> =>
+  Object.defineProperties(config, {
+    value: { value: item, enumerable: true },
+    ...Rec.filter(propKeys, (_, name) => Arr.contains(KEYBOARD_ATTRIBUTES, name)),
+  }) as unknown as ReorderItemConfig<T>
 
 /**
  * A list its visitor reorders, by a drag or from the keyboard: the list's group, to spread on its
@@ -88,10 +108,10 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
       kind: SLIM,
       config: constVoid,
       made: identity,
-      make: (config, internal): Ward => {
+      make: (config, internal, propKeys): Ward => {
         const parent = internal.parent
-        if (Predicate.isUndefined(parent)) return reorderItem(list, valued(config, item))
-        return reorderItem(list, valued(config, item), { parent })
+        if (Predicate.isUndefined(parent)) return reorderItem(list, itemConfigOf(config, item, propKeys))
+        return reorderItem(list, itemConfigOf(config, item, propKeys), { parent })
       },
     }))
   // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.

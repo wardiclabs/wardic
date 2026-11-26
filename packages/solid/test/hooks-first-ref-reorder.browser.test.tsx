@@ -20,7 +20,9 @@
 //    dispatch. The public way was tried first and reorders too: a drag sensor on its ward
 //    (`createDrag(ward)`), read in an effect. But the group applies a reorder with a `flush()`, which
 //    Solid refuses from inside an effect's callback and reports (FLUSH_IN_EFFECT_CALLBACK).
-// 3. Its attributes, set by hand in `ref` (`tabindex`): missing from a server's markup, and `props`' job.
+//
+// A third went once a rune had `props`: its `tabindex`, which it wrote by hand in its `ref`, missing
+// from a server's markup. It's the rune's `props` now, set through its ward's spread.
 //
 // And what it rebuilds from public pieces, where the binding's own item is handed the real thing:
 //
@@ -120,11 +122,11 @@ const reorderable =
         onLayoutMeasure: () => {
           measures += 1
         },
-        // Its half for each Subject: its handle with the group, its keys, and what it needs written on it.
+        // What it sets on its Subject: focusable, for its keys. In a server's markup too.
+        props: { tabindex: 0 },
+        // Its half for each Subject: its handle with the group, and its keys.
         ref: (subject) => {
           onShow = subject
-          // REACH 3: an attribute by hand.
-          subject.tabIndex = 0
           const leave = driver.register({
             layoutBox: () => Option.some(slotOf(subject)),
             dragOffset: () => drawnFromSlot(subject),
