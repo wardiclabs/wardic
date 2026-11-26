@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, refresh, Show } from "solid-js"
 import { closesOnEscape } from "~/lib/behaviours.ts"
 import { cart, products } from "~/lib/store.ts"
@@ -10,9 +10,9 @@ import { addToCart, setCartQuantity } from "~/server/store.ts"
 const SUGGESTED = ["white-bowl", "celadon-bowl", "slip-dish", "painted-jug"]
 
 // The drawer slides in from the right edge; a line arrives from the right and leaves the same way.
-const slide = createPart({ initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } })
-const slideIn = createPart({ initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } })
-const fade = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const slide = createRune({ initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } })
+const slideIn = createRune({ initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } })
+const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 /** A cart line as the drawer's draft writes it: its quantity changed in place. */
 type DraftLine = { -readonly [K in keyof CartLine]: CartLine[K] }

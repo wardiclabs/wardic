@@ -6,32 +6,32 @@
  * engine.
  */
 import { arc } from "@wardic/solid"
-import { createPart, createWards, type Row } from "@wardic/solid/hooks"
+import { createRune, createWards, type Row } from "@wardic/solid/hooks"
 import { createEffect, For } from "solid-js"
 import { type Arrival, arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 
 // The flight into the cart bows along an arc (#438), one value for every flight, as its side is kept.
 const TOSS = arc()
 
-// An arrival's motion, in parts that each do one thing.
+// An arrival's motion, in runes that each do one thing.
 
 // Tossed in: its flight from the row it left, along the arc.
-const tossed = createPart({ transition: { layout: { type: "tween", duration: 0.6, ease: [0.45, 0, 0.55, 1], path: TOSS } } })
+const tossed = createRune({ transition: { layout: { type: "tween", duration: 0.6, ease: [0.45, 0, 0.55, 1], path: TOSS } } })
 // Landed, it shrinks away into the icon.
-const shrinks = createPart({ exit: { scale: 0.3, opacity: 0, transition: { type: "tween", duration: 0.25 } } })
+const shrinks = createRune({ exit: { scale: 0.3, opacity: 0, transition: { type: "tween", duration: 0.25 } } })
 
 /**
  * The pieces on their way to the cart, as motion with no markup: a ward for each, kept until it has
- * shrunk away. Each is made of four parts:
+ * shrunk away. Each is made of four runes:
  *
  * - `arrivalTwin`, the page's own: it's its row photo's twin, so Wardic flies it here from that row.
  * - `tossed` and `shrinks`, above.
- * - `lands`, a part that listens to the ward it's part of: its flight's landing lets it go.
+ * - `lands`, a rune that listens to the ward it's part of: its flight's landing lets it go.
  */
 export function createCartArrivals() {
   const { arrivals, landed } = useArrivals()
   const lands = (row: Row<Arrival>) =>
-    createPart((flight) => {
+    createRune((flight) => {
       createEffect(flight.when("layoutComplete"), () => landed(row.item.id))
       return {}
     })

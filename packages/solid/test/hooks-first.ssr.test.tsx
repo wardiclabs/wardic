@@ -1,5 +1,5 @@
 // The hooks-first probe on a server (probe: hooks-first): a page with no `<WardicProvider>`, set up by
-// `makeWard`, its wards made of parts. The two risks removing the provider brings, which a demo
+// `makeWard`, its wards made of runes. The two risks removing the provider brings, which a demo
 // alone wouldn't catch:
 //
 // - HF1: two renders in flight at once keep their Appear animations apart: each one's head holds its
@@ -7,7 +7,7 @@
 // - HF2: a ward under a `<Loading>` still waiting on data, the first ward its render makes, doesn't
 //   hold back the shell's rules: the shell's first write carries the head's `<style>`, with the rule
 //   of an element outside the boundary.
-// - HF3: what a ward made of parts renders: its parts joined into one Starting style, a `show` ward
+// - HF3: what a ward made of runes renders: its runes joined into one Starting style, a `show` ward
 //   not shown hidden at its `initial`, and a follower at its leader's `initial` name, keeping its own
 //   gesture's name.
 import { DomLive } from "@wardic/dom"
@@ -129,7 +129,7 @@ describe("the hooks-first probe on a server: no provider (probe: hooks-first)", 
     expect(timing(css, slot).normal, "with the shell element's rule").not.toBe("")
   })
 
-  it("HF3: a ward made of parts renders its joined Starting style, a hidden `show`, and a follower's", () => {
+  it("HF3: a ward made of runes renders its joined Starting style, a hidden `show`, and a follower's", () => {
     const Card = () => {
       const card = createWard({ initial: "rest", animate: "rest", whileHover: "hover", variants: { rest: { opacity: 0.5 }, hover: { opacity: 1 } } })
       const cover = createWard({ follow: card, variants: { rest: { scale: 0.8 }, hover: { scale: 1 }, pressed: { scale: 0.7 } }, whileTap: "pressed" })

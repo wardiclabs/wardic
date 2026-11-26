@@ -1,5 +1,5 @@
 /**
- * `createWards(list, ...parts)` and `createPresence(ward, value)` (probe: hooks-first): wards made by a
+ * `createWards(list, ...runes)` and `createPresence(ward, value)` (probe: hooks-first): wards made by a
  * hook for what comes and goes, and not by the `<For>` or `<Show>` that renders them, so a ward
  * outlives its item's place on the page. No `<AnimatePresence>`.
  *
@@ -34,13 +34,13 @@
  *   refetch). `initial: false`: the list's first rows have no entrance, and what comes later enters from
  *   its `initial`. A presence's ward says the same of itself, with `enter: false`: it's made before its
  *   presence is, and a ward decides how it starts as it's made.
- * - **Each ward** is `createWard({ show }, ...parts)`, its `show` whether its item is there, with `item`
+ * - **Each ward** is `createWard({ show }, ...runes)`, its `show` whether its item is there, with `item`
  *   (reactive: the latest under its key, and the last once it has gone) and `index()` (its place among
  *   what's rendered).
- * - **A row that pops** (`pop` in its parts) is measured before the change that takes it out reaches
+ * - **A row that pops** (`pop` in its runes) is measured before the change that takes it out reaches
  *   the page, with every other row leaving then, as a presence measures its leavers ahead.
- * - **A function among the parts** is called for each row, with its `item` and `index`, and gives that
- *   row's part.
+ * - **A function among the runes** is called for each row, with its `item` and `index`, and gives that
+ *   row's rune.
  *
  * @module
  */
@@ -51,7 +51,7 @@ import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
-import type { FitPart, OnThePage, Part, PartIn, PartsTaken } from "./part.ts"
+import type { FitRune, OnThePage, Rune, RuneIn, RunesTaken } from "./rune.ts"
 import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -104,38 +104,38 @@ export interface Row<T> {
 export type RowWard<T> = HookWard & Row<T>
 
 /**
- * A part for every row, or a function of each row that gives its part, before any check: what a
- * hook of an app's own takes to pass on to a list. `P` is a part where its wards are: the page's,
+ * A rune for every row, or a function of each row that gives its rune, before any check: what a
+ * hook of an app's own takes to pass on to a list. `P` is a rune where its wards are: the page's,
  * unless a Stage's hooks say theirs.
  */
-export type RowPart<T, P = Part> = P | ((row: Row<T>) => P)
+export type RowRune<T, P = Rune> = P | ((row: Row<T>) => P)
 
 /**
- * One of a list's parts as it's given, where `Taken` is: a function of the row checked by the part it
- * gives, and anything else as a ward's own part is ({@link FitPart}). So a key its ward doesn't take
+ * One of a list's runes as it's given, where `Taken` is: a function of the row checked by the rune it
+ * gives, and anything else as a ward's own rune is ({@link FitRune}). So a key its ward doesn't take
  * is an error here that names it, in a constant and in what a row's function gives. A key misspelt
- * inside a key's value is caught in a part written there or in a `createPart`, and not in what a
+ * inside a key's value is caught in a rune written there or in a `createRune`, and not in what a
  * function gives: the checker has no error for what's extra inside a returned literal.
  *
- * Before the part's own type is known it's the plain {@link RowPart}, which is where a row's function
- * gets its `row` from and an editor a part's keys: both are asked for first.
+ * Before the rune's own type is known it's the plain {@link RowRune}, which is where a row's function
+ * gets its `row` from and an editor a rune's keys: both are asked for first.
  */
-export type FitRowPart<T, X, Taken extends PartsTaken> = unknown extends X ? RowPart<T, PartIn<Taken>> : X extends (...args: never) => infer Gives ? (row: Row<T>) => FitPart<Gives, Taken> : FitPart<X, Taken>
+export type FitRowRune<T, X, Taken extends RunesTaken> = unknown extends X ? RowRune<T, RuneIn<Taken>> : X extends (...args: never) => infer Gives ? (row: Row<T>) => FitRune<Gives, Taken> : FitRune<X, Taken>
 
-/** The parts a list is given, each checked as {@link FitRowPart}. */
-export type RowPartsGiven<T, A extends ReadonlyArray<unknown>, Taken extends PartsTaken> = { readonly [I in keyof A]: FitRowPart<T, A[I], Taken> }
+/** The runes a list is given, each checked as {@link FitRowRune}. */
+export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: FitRowRune<T, A[I], Taken> }
 
 /**
- * `createWards(list, ...parts)`, its rows' parts checked as a ward's are where `Taken` is: the page,
+ * `createWards(list, ...runes)`, its rows' runes checked as a ward's are where `Taken` is: the page,
  * unless a Stage's hooks say theirs. Over a list, or over one value (`{ value }`): a row for the value
  * now, and one for the value it replaced until that has gone.
  *
  * One signature for both. With an overload for each, the checker told only the last one's error, and
  * a key a row's ward doesn't take read as the list not being a `{ value }`.
  */
-export type HookWardsOf<Taken extends PartsTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
+export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
-  ...parts: RowPartsGiven<T, A, Taken>
+  ...runes: RowRunesGiven<T, A, Taken>
 ) => Accessor<ReadonlyArray<RowWard<T>>>
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
@@ -168,14 +168,14 @@ export interface Keeping<T> {
   readonly wardFor?: ((item: T) => HookWardOf) | undefined
 }
 
-/** A row's own part: what a function among the parts gives of it, or the part as it is. */
-const partFor = <T>(part: RowPart<T>, row: Row<T>): Part => {
-  if (Predicate.isFunction(part)) return part(row)
-  return part
+/** A row's own rune: what a function among the runes gives of it, or the rune as it is. */
+const runeFor = <T>(rune: RowRune<T>, row: Row<T>): Rune => {
+  if (Predicate.isFunction(rune)) return rune(row)
+  return rune
 }
 
 /** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed. */
-export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
   /** The function a row's ward is made by: the list's, or its item's own. */
   const makerOf = (item: T): HookWardOf => {
     const own = keeping.wardFor
@@ -183,7 +183,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     return own(item)
   }
   /** What every row's ward takes of the list's own: where it was, if it pops, and no entrance for the first list's. */
-  const listPart = (first: boolean, popped: Kept<T>["popped"]): Part => {
+  const listRune = (first: boolean, popped: Kept<T>["popped"]): Rune => {
     const own: { enter?: false; popBox: () => PopBox | undefined } = { popBox: () => popped.box }
     if (first && keeping.initial === false) own.enter = false
     return own
@@ -254,7 +254,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           fate.away = false
           return true
         }
-        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...parts.map((part) => partFor(part, row)), listPart(inFirstList, popped))
+        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...runes.map((rune) => runeFor(rune, row)), listRune(inFirstList, popped))
         committed = () => leaveCommitted(made)
         release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
@@ -339,17 +339,17 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
 }
 
 /** `createWards` over a `createWard`: each row's ward is that function's. `Taken` is where its wards are, for its rows' types. */
-export const hookWardsOf = <Taken extends PartsTaken = OnThePage>(ward: HookWardOf): HookWardsOf<Taken> => {
+export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWardOf): HookWardsOf<Taken> => {
   /** How a source's items are matched: by its `key`, or each by itself. */
   const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
     if (Predicate.isUndefined(key)) return identity
     return key
   }
-  const wards = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>, ...parts: ReadonlyArray<RowPart<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
-    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, parts)
+  const wards = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>, ...runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes)
     // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
-    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false }, parts)
-    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: false }, parts)
+    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false }, runes)
+    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: false }, runes)
   }
   return wards as HookWardsOf<Taken>
 }
@@ -367,12 +367,12 @@ const listOfOne =
   }
 
 /**
- * `source`'s value as a list of one, over the wards `ward` makes of `parts`: each new value's row waits
+ * `source`'s value as a list of one, over the wards `ward` makes of `runes`: each new value's row waits
  * for the last one's to go. A Stage's presence (`stage.ts`), whose ward moves its Subject from the
  * moment it's made, so each value has a ward of its own. The page's presence takes one ward instead
  * ({@link hookPresence}).
  */
-export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, parts: ReadonlyArray<RowPart<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
+export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, runes: ReadonlyArray<RowRune<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
   const options: Partial<StagePresenceSource<T>> = Predicate.isFunction(source) ? {} : source
   const value = Predicate.isFunction(source) ? source : source.value
   const one = (): ReadonlyArray<NonNullable<T>> => {
@@ -380,7 +380,7 @@ export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePrese
     if (isShown(now)) return [now]
     return []
   }
-  return rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, parts)
+  return rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, runes)
 }
 
 const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row."

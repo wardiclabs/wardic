@@ -1,9 +1,9 @@
-// `createReorder(list, ...parts)` (probe: hooks-first), with real Playwright mouse input and keys:
+// `createReorder(list, ...runes)` (probe: hooks-first), with real Playwright mouse input and keys:
 // the list's group and a row for each item, with no `Reorder.Group`, no `Reorder.Item` and no provider.
 //
 // - HR1: a slow drag of b past c calls `onReorder` once with the swapped order; the rows and the DOM
 //   follow; b stays under the pointer.
-// - HR2: a part is every row's: `whileDrag` scales the row held. A row is a tab stop, described by the
+// - HR2: a rune is every row's: `whileDrag` scales the row held. A row is a tab stop, described by the
 //   group's instructions.
 // - HR3: `list.move(item, toIndex)` reorders through `onReorder`, and the rows follow.
 // - HR4: the keyboard: Space lifts a row, ArrowDown moves it, Space drops it.
@@ -11,7 +11,7 @@
 //   hold's end.
 // - HR6: an item taken out of the list leaves by its row's exit, kept until then, and the rest still
 //   reorder by a drag.
-// - HR7: a row made of parts: one names its state while it's held, two say what that state is, joined
+// - HR7: a row made of runes: one names its state while it's held, two say what that state is, joined
 //   by its name; and a ward that follows the row takes the name, by a drag and by a keyboard lift.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
@@ -19,7 +19,7 @@ import { domAnimation, layout, reorderGroup } from "@wardic/solid"
 import { createEffect, createSignal, flush, For } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
-import { createReorder, makeWard, type ReorderList, type RowPart } from "../src/hooks/index.ts"
+import { createReorder, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -49,7 +49,7 @@ interface Scene {
 }
 
 /** A list of four on `createReorder`, its reorders and its group's events recorded. */
-const mountList = async (...parts: ReadonlyArray<RowPart<string>>): Promise<Scene> => {
+const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scene> => {
   const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
   const reorders: Array<ReadonlyArray<string>> = []
   const heard: Array<string> = []
@@ -63,7 +63,7 @@ const mountList = async (...parts: ReadonlyArray<RowPart<string>>): Promise<Scen
           setOrder(next)
         },
       },
-      ...parts,
+      ...runes,
     )
     createEffect(list.when("holdStart"), (start) => {
       heard.push(`holdStart ${start.value}`)
@@ -127,7 +127,7 @@ describe("createReorder (probe: hooks-first)", () => {
     await settle()
   })
 
-  it("HR2: a part is every row's: whileDrag scales the row held; a row is a tab stop, described by the group's instructions", async () => {
+  it("HR2: a rune is every row's: whileDrag scales the row held; a row is a tab stop, described by the group's instructions", async () => {
     const s = await mountList({ whileDrag: { scale: 1.1 } })
     const b = s.row("b")
     expect(b.getAttribute("tabindex"), "a tab stop for the keyboard reorder").toBe("0")
@@ -217,12 +217,12 @@ describe("createReorder (probe: hooks-first)", () => {
     await settle()
   })
 
-  it("HR7: a row made of parts joined by a state's name, and a ward that follows the row takes the name, by a drag and by a keyboard lift", async () => {
+  it("HR7: a row made of runes joined by a state's name, and a ward that follows the row takes the name, by a drag and by a keyboard lift", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     const List = (): JSX.Element => {
       const list = createReorder(
         { each: order, onReorder: setOrder },
-        // What a row calls being held; what that is, in two parts; and how it gets there.
+        // What a row calls being held; what that is, in two runes; and how it gets there.
         { whileDrag: "held" },
         { variants: { held: { scale: 1.1 } } },
         { variants: { held: { opacity: 0.8 } } },
@@ -257,12 +257,12 @@ describe("createReorder (probe: hooks-first)", () => {
     expect(opacityOf(grip("b")), "the grip at rest, with no entrance").toBeCloseTo(0.4, 2)
     expect(row("b").getBoundingClientRect().width).toBeCloseTo(200, 0)
 
-    // Held by a drag: both parts' "held", and the grip's.
+    // Held by a drag: both runes' "held", and the grip's.
     const g = centreOf(row("b"))
     await mouse.down(g)
     await glide(g, add(g, 0, 8), 4, 20)
     await until(() => row("b").getBoundingClientRect().width > 219 && opacityOf(row("b")) < 0.81 && opacityOf(grip("b")) > 0.99, 3000, "b held")
-    expect(row("b").getBoundingClientRect().width, "one part's scale").toBeCloseTo(220, 0)
+    expect(row("b").getBoundingClientRect().width, "one rune's scale").toBeCloseTo(220, 0)
     expect(opacityOf(row("b")), "the other's opacity").toBeCloseTo(0.8, 2)
     expect(opacityOf(grip("a")), "a row not held, and its grip").toBeCloseTo(0.4, 2)
     await mouse.up(add(g, 0, 8))

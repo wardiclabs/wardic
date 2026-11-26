@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, children, createMemo, createSignal, For, Show } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -13,7 +13,7 @@ type Method = (typeof METHODS)[number]
 
 // The estimate that comes slides in from the side you moved to, and the one that goes leaves by the
 // other. Both read which way from the one `custom`, each as it moves.
-const slide = createPart({
+const slide = createRune({
   variants: {
     enter: (way: number) => ({ x: way * 28, opacity: 0 }),
     rest: { x: 0, opacity: 1 },
@@ -25,7 +25,7 @@ const slide = createPart({
 })
 
 // It travels on a spring and fades on a short tween, so it's legible before it has stopped.
-const soft = createPart({
+const soft = createRune({
   transition: {
     x: { type: "spring", stiffness: 380, damping: 32 },
     opacity: { type: "tween", duration: 0.18 },

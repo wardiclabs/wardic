@@ -11,12 +11,12 @@
 // - HD6: `animating()`: false at rest, true while a change is on its way, false once it has landed.
 // - HD7: a read is one accessor, kept: taken off the ward and called alone, it's the same reading; and
 //   a ward's spread carries none of them.
-// - HD8: a `createPart(fn)` reads the ward it's handed: its hover dims the element with no listener and
-//   no signal of the part's own, and its press, its focus and its motion are the finished ward's.
+// - HD8: a `createRune(fn)` reads the ward it's handed: its hover dims the element with no listener and
+//   no signal of the rune's own, and its press, its focus and its motion are the finished ward's.
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createPart, createWard, type HookWard } from "../src/hooks/index.ts"
+import { createRune, createWard, type HookWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -239,11 +239,11 @@ describe("hooks-first: a ward's reads (probe)", () => {
     expect(names.filter((name) => READS.includes(name)), "a read written as an attribute").toEqual([])
   })
 
-  it("HD8: a function part reads the ward it's part of: its hover, its press, its focus and its motion", async () => {
+  it("HD8: a function rune reads the ward it's part of: its hover, its press, its focus and its motion", async () => {
     const seen = { pressing: [] as Array<boolean>, focusing: [] as Array<boolean>, animating: [] as Array<boolean> }
-    // A part that dims what it's on while the pointer is over it: no listener, no signal of its own.
+    // A rune that dims what it's on while the pointer is over it: no listener, no signal of its own.
     // The read is taken off the ward at the top, before the finished ward is made.
-    const dims = createPart((ward) => {
+    const dims = createRune((ward) => {
       const over = ward.hovering
       createEffect(
         () => ward.pressing(),
@@ -278,17 +278,17 @@ describe("hooks-first: a ward's reads (probe)", () => {
     await until(() => host.querySelector("[data-piece]") !== null, 2000, "the piece on the page")
     const piece = host.querySelector<HTMLElement>("[data-piece]")!
     const opacity = (): number => Number(getComputedStyle(piece).opacity)
-    await until(() => seen.pressing.length > 0 && seen.focusing.length > 0 && seen.animating.length > 0, 2000, "the part's first readings")
+    await until(() => seen.pressing.length > 0 && seen.focusing.length > 0 && seen.animating.length > 0, 2000, "the rune's first readings")
     expect(opacity(), "at rest").toBe(1)
     const at = centreOf(piece)
-    // Its hover, read by the part, moves the element: `hover` fetched because the part read it.
+    // Its hover, read by the rune, moves the element: `hover` fetched because the rune read it.
     await again(hover(at), () => opacity() < 0.6, "dimmed under the pointer")
     expect(seen.animating, "its own animation, on its way at some point").toContain(true)
     // Its press.
-    await again(press(at), () => last(seen.pressing) === true, "the part hears its press")
+    await again(press(at), () => last(seen.pressing) === true, "the rune hears its press")
     await mouse.up(at)
     await until(() => last(seen.pressing) === false, 2000, "and its release")
-    // Its focus: the element is the finished ward's, which the part's ward follows.
+    // Its focus: the element is the finished ward's, which the rune's ward follows.
     await until(
       () => {
         piece.blur()
@@ -296,7 +296,7 @@ describe("hooks-first: a ward's reads (probe)", () => {
         return last(seen.focusing) === true
       },
       5000,
-      "the part hears its focus",
+      "the rune hears its focus",
     )
     piece.blur()
     await until(() => last(seen.focusing) === false, 2000, "and its blur")

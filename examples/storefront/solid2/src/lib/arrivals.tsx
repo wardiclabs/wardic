@@ -5,7 +5,7 @@
  * render can never read another's, as module-level signals could.
  */
 import type { JSX } from "@solidjs/web"
-import { createPart } from "@wardic/solid/hooks"
+import { createRune } from "@wardic/solid/hooks"
 import { type Accessor, createContext, createSignal, useContext } from "solid-js"
 
 /** A piece arriving at the cart: its photo. */
@@ -56,9 +56,9 @@ export const useArrivals = (): Arrivals => useContext(ArrivalsContext)
 export const arrivalId = (id: string): string => `saved-${id}`
 
 /**
- * What makes a saved piece's photo and the photo in the cart button twins, one part for both. They
+ * What makes a saved piece's photo and the photo in the cart button twins, one rune for both. They
  * share a `layoutId`, so whichever of the two comes takes over from the other and flies from where
  * that one was. And one photo flies, not two crossfading (`layoutCrossfade: false`, #442): the one
  * that takes over hides the other, out to the cart and back.
  */
-export const arrivalTwin = (id: Accessor<string>) => createPart({ layoutId: () => arrivalId(id()), layoutCrossfade: false })
+export const arrivalTwin = (id: Accessor<string>) => createRune({ layoutId: () => arrivalId(id()), layoutCrossfade: false })

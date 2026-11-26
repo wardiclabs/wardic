@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, children, createMemo, createSignal, For, Show } from "solid-js"
 
 const pieceOf = (id: string) => {
@@ -16,7 +16,7 @@ const PIECE = pieceOf("moon-vase")
 const WRAP = 6
 
 // The note fades in once its card has started to grow, and out quickly as it folds away.
-const fade = createPart({
+const fade = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.12 } },
@@ -24,7 +24,7 @@ const fade = createPart({
 
 // How it sits in a card that resizes around it. Out of the flow as it starts to leave, so the card
 // shrinks while it fades (`pop`). Moved with the card, never stretched by it (`layout: "position"`).
-const folds = createPart({ pop: true, layout: "position" })
+const folds = createRune({ pop: true, layout: "position" })
 
 /**
  * Whether one element is on the page, as motion with no markup. `subject` is an element someone else

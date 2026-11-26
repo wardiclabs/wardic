@@ -1,7 +1,7 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
@@ -9,7 +9,7 @@ const TABS = ["Description", "Details", "Delivery"] as const
 type Tab = (typeof TABS)[number]
 
 // The panel that's going fades up and out, then the next fades up in.
-const fadeUp = createPart({
+const fadeUp = createRune({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },

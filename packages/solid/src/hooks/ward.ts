@@ -1,12 +1,12 @@
 /**
- * `createWard(...parts)` (probe: hooks-first): one element's motion, made of parts, with `follow` and
+ * `createWard(...runes)` (probe: hooks-first): one element's motion, made of runes, with `follow` and
  * `show` as keys of its config. A new function beside `ward(config, options)`, which it leaves as it is.
  *
- * - **One plain part** with none of the hooks' keys is today's ward on that config, with nothing
+ * - **One plain rune** with none of the hooks' keys is today's ward on that config, with nothing
  *   between: what `ward(config)` costs.
- * - **Parts join** into one config (`part.ts`). A `createPart(fn)` is handed a ward before the finished one
+ * - **Runes join** into one config (`rune.ts`). A `createRune(fn)` is handed a ward before the finished one
  *   exists: a Listening ward (#398), which the finished ward then drives, as a component given a
- *   `wardRef` does (#349), so the part's `when`, `next` and `read` are the finished ward's.
+ *   `wardRef` does (#349), so the rune's `when`, `next` and `read` are the finished ward's.
  * - **`follow`** is the ward's variant parent (`ward(config, { parent })`).
  * - **`show`** (an accessor): shown, it animates to `animate` from `initial`; not shown, it animates to
  *   its `exit` (its `initial`, with none; `exit: false` leaves at once), then sets `display: none`.
@@ -41,9 +41,9 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type OnThePage, type Part, type PartConfig, type PartsGiven, type PartWard, type Shown } from "./part.ts"
+import { functionOf, isFunctionRune, isPlainConfig, joined, type Joined, type OnThePage, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
 import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
-import { attending, partRefsOf } from "./refs.ts"
+import { attending, runeRefsOf } from "./refs.ts"
 
 /**
  * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
@@ -54,7 +54,7 @@ export type ExitEvents = PresenceEvents
 /** The names of a ward's exits. */
 export type ExitEvent = PresenceEvent
 
-/** A ward made of parts: a ward, with `mounted`, its exits, `ready`, and its reads ({@link WardReads}). */
+/** A ward made of runes: a ward, with `mounted`, its exits, `ready`, and its reads ({@link WardReads}). */
 export type HookWard = Ward & WardReads & {
   /**
    * Whether it's leaving: true from the moment it starts to leave until it has gone, or is shown
@@ -115,17 +115,17 @@ export type HookWard = Ward & WardReads & {
 }
 
 /**
- * `createWard(...parts)`: each part checked as a ward on the page takes one, a function part as it is
+ * `createWard(...runes)`: each rune checked as a ward on the page takes one, a function rune as it is
  * and a config key by key, so one written for a Stage with a key that's only a Stage's is an error here.
  */
-export type HookWardOf = <P extends ReadonlyArray<object>>(...parts: PartsGiven<P, OnThePage>) => HookWard
+export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: RunesGiven<P, OnThePage>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
 const ALWAYS: Accessor<boolean> = () => true
 const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
 const NO_EXIT = (): undefined => undefined
-const NAME = "createWard(...parts)"
+const NAME = "createWard(...runes)"
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -212,7 +212,7 @@ const EXITS = Symbol("wardic.hooks.exits")
 /**
  * Tells `ward` of its own exits, as a hook shows it and takes it away: `exitStart` as it starts to
  * leave, `exitComplete` once what was on the page has gone. They're told to the ward's lifecycle, so
- * its own `next`, `each` and `when` hear them, a `createPart(fn)`'s ward among them, and they end as
+ * its own `next`, `each` and `when` hear them, a `createRune(fn)`'s ward among them, and they end as
  * every other wait of the ward's does.
  *
  * - **It turned round:** shown again, with what was on the page still there. Nothing completes.
@@ -266,11 +266,11 @@ export const exitsNow = (ward: object): void => {
   sync()
 }
 
-/** The wiring of `show` over `parts`, and its state in `state`; none without a `show`. */
+/** The wiring of `show` over `runes`, and its state in `state`; none without a `show`. */
 export const showing =
   (state: ShowState) =>
-  (parts: Joined): Shown | undefined => {
-    const given = parts.show
+  (runes: Joined): Shown | undefined => {
+    const given = runes.show
     if (Predicate.isUndefined(given)) return undefined
     // Its value, through a memo: an accessor such as `() => open().has(id)` runs again whenever what
     // it reads changes, with the same answer most times, and only a new answer is a change here.
@@ -286,17 +286,17 @@ export const showing =
     const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0)
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
     const exit = (): unknown => {
-      const own = parts.value("exit")
+      const own = runes.value("exit")
       if (own === false) return undefined
       if (Predicate.isNotUndefined(own)) return own
-      const initial = parts.value("initial")
+      const initial = runes.value("initial")
       if (initial === false) return undefined
       return initial
     }
     /** Where it rests while hidden, to enter from: its `initial`, at once, when its `exit` went elsewhere. */
     const rest = (leaving: unknown): unknown => {
-      if (Predicate.isUndefined(parts.value("exit"))) return leaving
-      const initial = parts.value("initial")
+      if (Predicate.isUndefined(runes.value("exit"))) return leaving
+      const initial = runes.value("initial")
       if (isPlain(initial)) return { ...initial, transition: { duration: 0 } }
       if (Predicate.isUndefined(initial) || initial === false) return leaving
       return initial
@@ -345,24 +345,24 @@ export const showing =
       },
       // Its exit is this wiring's to run, through `animate` above: none is left in the ward's own config.
       exit: NO_EXIT,
-      custom: customAtLeave(parts, show),
+      custom: customAtLeave(runes, show),
     }
   }
 
 /**
- * `custom` as a ward that leaves reads it: the parts' own while it's shown, and the one it started to
- * leave with from then until it's shown again. None for a ward whose parts give no `custom`.
+ * `custom` as a ward that leaves reads it: the runes' own while it's shown, and the one it started to
+ * leave with from then until it's shown again. None for a ward whose runes give no `custom`.
  *
  * A presence reads its `custom` as each child leaves, since a child that has left takes nothing new.
  * A hook's ward is still there as it leaves, and went on reading: a photo sliding off to the left
  * turned back across the stage when the next change went the other way.
  */
-const customAtLeave = (parts: Joined, show: Accessor<boolean>): Shown["custom"] => {
-  if (!parts.has("custom")) return undefined
+const customAtLeave = (runes: Joined, show: Accessor<boolean>): Shown["custom"] => {
+  if (!runes.has("custom")) return undefined
   // Made again only as `show` changes: read once as it starts to leave, and not followed after.
   const leftWith = createMemo<unknown>(() => {
     if (show()) return undefined
-    return untrack(() => parts.value("custom"))
+    return untrack(() => runes.value("custom"))
   })
   return (own) => {
     if (show()) return own()
@@ -400,7 +400,7 @@ interface Twin {
 const TWINS = new Set<Twin>()
 
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
-const hasLayoutId = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
+const hasLayoutId = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
 /** The element `ward` is on now, read once and not followed. */
 const elementOf = (ward: Ward): HTMLElement | undefined => {
@@ -412,7 +412,7 @@ const elementOf = (ward: Ward): HTMLElement | undefined => {
 /**
  * The element `ward` is on while it's on show, followed: none while it's hidden or gone, by
  * `mounted`, the same element again once it's shown again, and another as the ward moves to one. What
- * its parts' `ref`s go by (`refs.ts`).
+ * its runes' `ref`s go by (`refs.ts`).
  */
 const elementOnShow =
   (ward: Ward, mounted: Accessor<boolean>) =>
@@ -425,7 +425,7 @@ const elementOnShow =
 
 /**
  * `configs`' `ref`s at work on `ward` (`refs.ts`): each handed the element it's on while `mounted`
- * says that's on show. Nothing is made for a ward whose parts give none.
+ * says that's on show. Nothing is made for a ward whose runes give none.
  *
  * Begun once the page has settled, where Solid has what needs an element on the page begin
  * (`onSettled`), under the owner the ward was made under. Not as the ward is made: a presence gives a
@@ -435,8 +435,8 @@ const elementOnShow =
  * and was a write in a component's body, which Solid 2 doesn't allow; begun at the settle, the
  * `mounted` it reads is already the one the ward goes by, and nothing is written.
  */
-const refsAtWork = (configs: ReadonlyArray<PartConfig>, ward: Ward, mounted: Accessor<boolean>): void => {
-  const refs = partRefsOf(configs)
+const refsAtWork = (configs: ReadonlyArray<RuneConfig>, ward: Ward, mounted: Accessor<boolean>): void => {
+  const refs = runeRefsOf(configs)
   if (Arr.isReadonlyArrayEmpty(refs)) return
   const owner = getOwner()
   onSettledClientOnly(() => {
@@ -473,7 +473,7 @@ const twinOf = (make: () => Ward): Ward => {
   return ward
 }
 
-const NOT_ONE_ELEMENT = "createWard(...parts): its `subject` on the page is one element, or what resolves to one. Give it an element of its own, or spread the ward on one."
+const NOT_ONE_ELEMENT = "createWard(...runes): its `subject` on the page is one element, or what resolves to one. Give it an element of its own, or spread the ward on one."
 
 /** The one element `subject` is: itself, an accessor's, or the only one among a resolved child's nodes. */
 const elementIn = (subject: unknown): HTMLElement | undefined => {
@@ -486,7 +486,7 @@ const elementIn = (subject: unknown): HTMLElement | undefined => {
 }
 
 /**
- * `ward` put on the Subject it's given (a part's `subject`): an element the hooks' caller didn't spread
+ * `ward` put on the Subject it's given (a rune's `subject`): an element the hooks' caller didn't spread
  * it on, another's to render, as a router's page is its layout's to move. What a spread of the ward on
  * that element does, its `ref`, its `style` and its attributes, is done here.
  *
@@ -502,7 +502,7 @@ const putOn = (ward: Ward, subject: unknown): void => {
 }
 
 /** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`. */
-const wardFor = (configs: ReadonlyArray<PartConfig>, make: () => Ward): Ward => {
+const wardFor = (configs: ReadonlyArray<RuneConfig>, make: () => Ward): Ward => {
   if (hasLayoutId(configs)) return twinOf(make)
   return make()
 }
@@ -722,11 +722,11 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
   })
 }
 
-/** The first `follow` among the plain parts: a `createPart(fn)`'s ward is made before its config is known. */
-const followOf = (parts: ReadonlyArray<Part>): PartConfig["follow"] => {
-  let follow: PartConfig["follow"]
-  for (const each of parts) {
-    if (isFunctionPart(each)) continue
+/** The first `follow` among the plain runes: a `createRune(fn)`'s ward is made before its config is known. */
+const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => {
+  let follow: RuneConfig["follow"]
+  for (const each of runes) {
+    if (isFunctionRune(each)) continue
     if (Predicate.isNotUndefined(each.follow)) follow = each.follow
   }
   return follow
@@ -879,7 +879,7 @@ interface Latent {
   readonly present: Accessor<boolean>
   /** Gives it its presence's word: the one write, made once the page has settled. */
   readonly hear: (shown: Accessor<boolean>) => void
-  /** `show`'s wiring over its parts, once a presence has taken it. */
+  /** `show`'s wiring over its runes, once a presence has taken it. */
   built: Shown | undefined
   /** Whether the next element it's given enters afresh, from its `initial`. */
   fresh: boolean
@@ -900,7 +900,7 @@ const latentOf = (): Latent => {
   return { present, hear: (shown) => void setHeard(() => shown), built: undefined, fresh: false }
 }
 
-/** A latent ward's wiring: its parts' own `animate` until a presence takes it, then `show`'s. */
+/** A latent ward's wiring: its runes' own `animate` until a presence takes it, then `show`'s. */
 const latentWiring = (latent: Latent): Shown => ({
   animate: (shown) => {
     // Heard from the start: what read it before a presence took the ward hears that presence's word.
@@ -1009,13 +1009,13 @@ export const letGo = (ward: object): void => {
   state.letGo()
 }
 
-/** The key a ward's exit is told through: with none in its parts, it leaves at once, and nothing is wired. */
-const animates = (configs: ReadonlyArray<PartConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
+/** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
+const animates = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
 
-/** `createWard(...parts)`, each ward's Features from `begin`; `open` for one a presence may take. */
+/** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
   (begin: () => Begun, open: boolean): HookWardOf =>
-  (...parts) => {
+  (...runes) => {
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -1028,23 +1028,23 @@ const wardOf =
       if (open) return takeable(made, takenAtOnce(state))
       return made
     }
-    if (parts.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)))
-    if (parts.length === 1) {
-      const only = parts[0] as Part
-      // One plain part is the ward's config as it is, unless a presence may have its `animate` to wire.
-      if (!isFunctionPart(only) && isPlainConfig(only) && !(open && animates([only]))) {
+    if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)))
+    if (runes.length === 1) {
+      const only = runes[0] as Rune
+      // One plain rune is the ward's config as it is, unless a presence may have its `animate` to wire.
+      if (!isFunctionRune(only) && isPlainConfig(only) && !(open && animates([only]))) {
         begun.config(only as WardConfig)
         return plain(begun.made(wardFor([only], () => wardWith(only as WardConfig, kind))))
       }
     }
-    const follow = followOf(parts)
+    const follow = followOf(runes)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
-    // A createPart(fn)'s ward: one that listens, which the finished ward drives.
-    let handle: PartWard | undefined
-    const configs = parts.map((each) => {
-      if (!isFunctionPart(each)) return each
+    // A createRune(fn)'s ward: one that listens, which the finished ward drives.
+    let handle: RuneWard | undefined
+    const configs = runes.map((each) => {
+      if (!isFunctionRune(each)) return each
       // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read.
-      if (Predicate.isUndefined(handle)) handle = Object.defineProperties(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), READS) as PartWard
+      if (Predicate.isUndefined(handle)) handle = Object.defineProperties(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), READS) as RuneWard
       return functionOf(each)(handle)
     })
     // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
@@ -1065,7 +1065,7 @@ const wardOf =
     const ward = begun.made(
       wardFor(configs, () => {
         const bound = bindingWardOf(begun, made.config, internal)
-        // Each part's `ref`, handed its Subject, the element it's on, while that's on show. Made with
+        // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. Made with
         // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
         // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
         // there. In a browser alone: nothing is on show on a server.
@@ -1073,13 +1073,13 @@ const wardOf =
         return bound
       }),
     )
-    // A function part's ward reads this one's element for its focus (`reads.ts`).
+    // A function rune's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
     // Given its Subject, it's put on that element here: nothing spreads it.
     const subject = made.own("subject")
     if (Predicate.isNotUndefined(subject)) putOn(ward, subject)
     /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
-    const wire = (parts: Joined): void => {
+    const wire = (runes: Joined): void => {
       const provided = shareOf(ward)?.provided
       if (Predicate.isNotUndefined(provided)) {
         state.followersLanded = provided.allChildrenSettled
@@ -1100,7 +1100,7 @@ const wardOf =
       createEffect(ward.when("settled"), () => {
         state.landed()
       })
-      popping(ward, parts, state)
+      popping(ward, runes, state)
     }
     if (Predicate.isNotUndefined(made.show)) {
       wire(made)
@@ -1110,7 +1110,7 @@ const wardOf =
     }
     if (!open) return withMounted(ward, mounted, shown)
     if (Predicate.isUndefined(waiting)) return plain(ward)
-    // Taken: `show`'s wiring over its parts, its `show` the presence's word, made where the presence is.
+    // Taken: `show`'s wiring over its runes, its `show` the presence's word, made where the presence is.
     return takeable(withMounted(ward, mounted, shown), () => {
       const driven: Joined = { ...made, show: waiting.present }
       waiting.built = showing(state)(driven)
@@ -1131,8 +1131,8 @@ const wardOf =
     })
   }
 
-/** `createWard(...parts)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
+/** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
 export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false)
 
-/** `createWard(...parts)` as an app calls it: a ward a `createPresence` may be given. */
+/** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
 export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true)

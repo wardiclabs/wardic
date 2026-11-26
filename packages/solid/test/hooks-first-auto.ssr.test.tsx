@@ -7,14 +7,14 @@
 //   render has every Feature at once, loading none.
 // - HF5: a colour only the `colors` Feature reads is rendered as a colour: a server render has that
 //   Feature too, though no ward or page names it.
-// - HF7: `createPart` given a config is that config, and joins as a plain object does; given a
-//   function of its ward, what the function returns joins, once for each ward that takes the part.
-// - HF11: a part's `ref` never runs on a server, whichever part gives it, and nothing of it is in the
+// - HF7: `createRune` given a config is that config, and joins as a plain object does; given a
+//   function of its ward, what the function returns joins, once for each ward that takes the rune.
+// - HF11: a rune's `ref` never runs on a server, whichever rune gives it, and nothing of it is in the
 //   markup: its Subject is on show in a browser alone.
 import { type JSX, renderToString } from "@solidjs/web"
 import { For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPart, createPresence, createWard, createWards } from "../src/hooks/index.ts"
+import { createRune, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -108,13 +108,13 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(timing(headCss(html), slot).normal).not.toBe("")
   })
 
-  it("HF7: createPart is a config's own self, or a function of its ward run once for each ward", () => {
+  it("HF7: createRune is a config's own self, or a function of its ward run once for each ward", () => {
     const fadeIn = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-    expect(createPart(fadeIn), "given a config, it's that config").toBe(fadeIn)
+    expect(createRune(fadeIn), "given a config, it's that config").toBe(fadeIn)
     // A literal keeps its type with no `as const`: this line is the check, by compiling.
-    const spring = createPart({ transition: { type: "spring", stiffness: 400, damping: 28 } })
+    const spring = createRune({ transition: { type: "spring", stiffness: 400, damping: 28 } })
     let runs = 0
-    const lowered = createPart(() => {
+    const lowered = createRune(() => {
       runs += 1
       return { initial: { y: 12 }, animate: { y: 0 } }
     })
@@ -129,18 +129,18 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
       )
     }
     const html = page(() => <Pair />)
-    expect(runs, "a function part runs once for each ward that takes it").toBe(2)
+    expect(runs, "a function rune runs once for each ward that takes it").toBe(2)
     const first = tag(html, "first")
-    expect(first?.style.opacity, "the config part's `initial`").toBe("0")
-    expect(first?.style.transform, "joined with the function part's").toBe("translateY(12px)")
+    expect(first?.style.opacity, "the config rune's `initial`").toBe("0")
+    expect(first?.style.transform, "joined with the function rune's").toBe("translateY(12px)")
     expect(tag(html, "second")?.style.transform, "and the second ward has its own").toBe("translateY(12px)")
   })
 
-  it("HF8: parts that each add to one variant join by its name, a function of custom among them", () => {
+  it("HF8: runes that each add to one variant join by its name, a function of custom among them", () => {
     // Where a name puts it, by its custom; how the name fades it; and what it's called as it starts.
-    const travels = createPart({ variants: { enter: (way: number) => ({ x: way * 30 }), center: { x: 0 } } })
-    const fades = createPart({ variants: { enter: { opacity: 0 }, center: { opacity: 1 } } })
-    const stages = createPart({ initial: "enter", animate: "center" })
+    const travels = createRune({ variants: { enter: (way: number) => ({ x: way * 30 }), center: { x: 0 } } })
+    const fades = createRune({ variants: { enter: { opacity: 0 }, center: { opacity: 1 } } })
+    const stages = createRune({ initial: "enter", animate: "center" })
     const Slide = () => {
       const forward = createWard(travels, fades, stages, { custom: 1 })
       const back = createWard(fades, travels, stages, { custom: -1 })
@@ -156,7 +156,7 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(forward?.style.transform, "the function's target, by its custom").toBe("translateX(30px)")
     expect(forward?.style.opacity, "and the plain target under the same name").toBe("0")
     const back = tag(html, "back")
-    expect(back?.style.transform, "whichever part comes first").toBe("translateX(-30px)")
+    expect(back?.style.transform, "whichever rune comes first").toBe("translateX(-30px)")
     expect(back?.style.opacity).toBe("0")
   })
 
@@ -177,9 +177,9 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(html).not.toMatch(/ (hovering|pressing|dragging|viewing|focusing|animating)=/)
   })
 
-  it("HF10: a function part reads the ward it's handed on a server, where each read is false", () => {
+  it("HF10: a function rune reads the ward it's handed on a server, where each read is false", () => {
     const read: Array<string> = []
-    const dims = createPart((ward) => {
+    const dims = createRune((ward) => {
       read.push([ward.hovering(), ward.pressing(), ward.dragging(), ward.viewing(), ward.focusing(), ward.animating()].join())
       return { animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }
     })
@@ -188,18 +188,18 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
       return <b data-k="card" {...card} />
     }
     const html = page(() => <Card />)
-    expect(read, "what the part read of its ward").toEqual(["false,false,false,false,false,false"])
+    expect(read, "what the rune read of its ward").toEqual(["false,false,false,false,false,false"])
     expect(tag(html, "card"), "its element, rendered").toBeDefined()
     expect(html, "not dimmed: nothing hovers on a server").not.toContain("0.5")
   })
 
-  it("HF11: a part's ref never runs on a server, a function part's and a row's among them, and none of it is in the markup", () => {
+  it("HF11: a rune's ref never runs on a server, a function rune's and a row's among them, and none of it is in the markup", () => {
     const ran: Array<string> = []
-    const tells = (part: string) => createPart({ ref: () => void ran.push(part) })
+    const tells = (rune: string) => createRune({ ref: () => void ran.push(rune) })
     const bodies: Array<string> = []
-    const fromItsBody = createPart(() => {
+    const fromItsBody = createRune(() => {
       bodies.push("body")
-      return { ref: () => void ran.push("a function part's") }
+      return { ref: () => void ran.push("a function rune's") }
     })
     const Page = () => {
       const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, tells("a constant's"), { ref: () => void ran.push("one written there") }, fromItsBody)
@@ -216,7 +216,7 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     }
     const html = page(() => <Page />)
     expect(ran, "no ref ran").toEqual([])
-    expect(bodies, "though a function part's body did, as it does").toEqual(["body"])
+    expect(bodies, "though a function rune's body did, as it does").toEqual(["body"])
     expect(tag(html, "card")?.style.opacity, "and its ward rendered as any other").toBe("0")
     expect(tag(html, "a"), "its rows too").toBeDefined()
     expect(html, "with no `ref` written on an element").not.toMatch(/ ref=/)

@@ -10,7 +10,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import type { JSX } from "@solidjs/web"
 import { arc } from "@wardic/solid"
-import { createPart, createWard, createWards, Presence } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards, Presence } from "@wardic/solid/hooks"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -21,7 +21,7 @@ const pieceOf = (id: string | undefined): Product | undefined => PIECES.find((pi
 const nextOf = (piece: Product): Product => PIECES[(PIECES.indexOf(piece) + 1) % PIECES.length] as Product
 
 // Each page fades in and out; what the two share flies on top of that.
-const fade = createPart({
+const fade = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },
@@ -29,7 +29,7 @@ const fade = createPart({
 })
 
 // Another piece on the same page slides on, the last one off the other way.
-const slide = createPart({
+const slide = createRune({
   initial: { opacity: 0, x: 32 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -32 },

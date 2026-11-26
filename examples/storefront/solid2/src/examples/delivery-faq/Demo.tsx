@@ -1,5 +1,5 @@
 import { createInstantTransition } from "@wardic/solid"
-import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
@@ -22,7 +22,7 @@ const QUESTIONS = [
 ] as const
 
 // An answer fades in once its card has started to grow, and out quickly as it closes.
-const fade = createPart({
+const fade = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },

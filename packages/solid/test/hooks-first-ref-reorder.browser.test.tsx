@@ -1,7 +1,7 @@
-// A SPIKE, not a feature (probe: hooks-first): drag-to-reorder's row written as a part any ward
-// takes, over the binding's existing group, to find out what a part's `ref` is enough for and what
+// A SPIKE, not a feature (probe: hooks-first): drag-to-reorder's row written as a rune any ward
+// takes, over the binding's existing group, to find out what a rune's `ref` is enough for and what
 // it isn't. The rows are plain `createWards` rows, not `createReorder`'s, and `reorderable(group)` is
-// the one part that makes them reorder. With real Playwright mouse input and keys.
+// the one rune that makes them reorder. With real Playwright mouse input and keys.
 //
 // - HS-R1: a slow drag of b past c calls `onReorder` once with the swapped order, the page follows,
 //   and b stays under the pointer.
@@ -13,7 +13,7 @@
 // the layout projection, which is what holds a dragged row where it was grabbed as its slot changes.
 // The binding's own item brings its Features with it.
 //
-// What the part reaches for, each marked REACH below, is the spike's result:
+// What the rune reaches for, each marked REACH below, is the spike's result:
 //
 // 1. The group's controller (`group.controller`, marked internal): the only way an item joins a group.
 // 2. Its ward's lifecycle (`sensedOf`, not exported), for each drag sample inside the pointer's own
@@ -44,7 +44,7 @@ import * as Option from "effect/Option"
 import { createSignal, flush, For, onCleanup, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
-import { createPart, makeWard, type Row } from "../src/hooks/index.ts"
+import { createRune, makeWard, type Row } from "../src/hooks/index.ts"
 import { sensedOf } from "../src/ward.tsx"
 
 // The page's Features given up front, `drag` and `layout` among them: both there as each row mounts
@@ -94,13 +94,13 @@ const slotOf = (subject: HTMLElement): Box.Box => {
 }
 
 /**
- * A row of `group`, as a part: given to a plain ward, it drags along the group's axis, and the
+ * A row of `group`, as a rune: given to a plain ward, it drags along the group's axis, and the
  * group reorders by it, with the pointer and with the keys. A function of the row, for its item.
  */
 const reorderable =
   <T,>(group: ReorderGroup<T>) =>
   (row: Row<T>) =>
-    createPart((ward) => {
+    createRune((ward) => {
       // Its setup, once for its ward: what joins it to the group, and what tells the group of its drag.
       const value = untrack(() => row.item)
       // The Subject it's on now, for the group to read: its `ref` keeps it.
@@ -212,7 +212,7 @@ const mountList = async (): Promise<Scene> => {
 
 const joined = (orders: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => orders.map((order) => order.join(""))
 
-describe("a reorder row as a part (probe: hooks-first, a spike)", () => {
+describe("a reorder row as a rune (probe: hooks-first, a spike)", () => {
   it("HS-R1: a slow drag of b past c calls onReorder once with the swapped order, and the page follows", async () => {
     const s = await mountList()
     expect(s.dom(), "the list's order as it's made").toBe("abcd")

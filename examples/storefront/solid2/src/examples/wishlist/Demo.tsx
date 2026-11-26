@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product, Wishlist } from "@wardic/example-storefront-shared/server"
-import { createPart, createReorder, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createRune, createReorder, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
 import { visitorName } from "~/lib/store.ts"
 import { moveInSharedWishlist, resetSharedWishlist } from "~/server/store.ts"
@@ -11,29 +11,29 @@ import { sharedWishlistFeed } from "~/server/wishlist.ts"
 /** Who moved which piece last. */
 type Move = NonNullable<Wishlist["lastMove"]>
 
-// A row's motion, in parts that each do one thing. The parts a list is given are every row's, joined
+// A row's motion, in runes that each do one thing. The runes a list is given are every row's, joined
 // into one ward: the first says what a row calls its states, and the next two say what "held" is.
 
 // What a row says of itself, for itself and for what follows it: "ready" under the pointer or a
 // keyboard's focus, "held" while it's dragged or lifted with the keys.
-const states = createPart({ whileHover: "ready", whileFocus: "ready", whileDrag: "held" })
+const states = createRune({ whileHover: "ready", whileFocus: "ready", whileDrag: "held" })
 // Held, it comes up off the list a little.
-const lift = createPart({ variants: { held: { scale: 1.03 } } })
+const lift = createRune({ variants: { held: { scale: 1.03 } } })
 // And casts the deeper shadow, the theme's own, where it rests on the shallow one.
-const shadow = createPart({ variants: { held: { "box-shadow": "var(--shadow-m)" } } })
+const shadow = createRune({ variants: { held: { "box-shadow": "var(--shadow-m)" } } })
 // All of it on one quick spring: a row picked up shouldn't lag the hand.
-const springy = createPart({ transition: { type: "spring", stiffness: 520, damping: 34 } })
+const springy = createRune({ transition: { type: "spring", stiffness: 520, damping: 34 } })
 
 // A row's grip follows the row: faint at rest, it shows as the row's ready, and grows as it's held.
 // It names none of these itself. The row does, and the grip says what each means for it.
-const handle = createPart({
+const handle = createRune({
   initial: false,
   animate: { opacity: 0.45, scale: 1 },
   variants: { ready: { opacity: 1 }, held: { opacity: 1, scale: 1.3 } },
 })
 
 // The line that says who moved what fades in, and the one it replaces fades out beside it.
-const fade = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 /**
  * A list everyone shares, as state with no markup: its order, and what a visitor's own hands do to it.
@@ -104,7 +104,7 @@ export function createSharedWishlist() {
  * The list's rows, as motion with no markup, for a `wishlist` to reorder.
  *
  * - `list` is the list's group: spread it on the list's element. `list.rows()` is a ward for each
- *   piece, in the order shown, dragged along the list or moved with the keys, and made of the parts
+ *   piece, in the order shown, dragged along the list or moved with the keys, and made of the runes
  *   above.
  * - `grip(row)` is a row's grip, made once in each row: it follows its row.
  *

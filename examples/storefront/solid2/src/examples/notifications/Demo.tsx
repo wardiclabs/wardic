@@ -1,5 +1,5 @@
 import type { Notice } from "@wardic/example-storefront-shared/server"
-import { createPart, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { revalidate } from "@solidjs/router"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, refresh, Show, type SourceAccessor } from "solid-js"
 import { notices } from "~/lib/store.ts"
@@ -13,7 +13,7 @@ type Side = "left" | "right"
 // the release, against 650.
 const flyOut = { x: { type: "spring", stiffness: 300, damping: 35, restDelta: 1, restSpeed: 20 }, opacity: { type: "tween", duration: 0.2 } } as const
 const sides = { shown: { x: 0, opacity: 1 }, left: { x: -420, opacity: 0, transition: flyOut }, right: { x: 420, opacity: 0, transition: flyOut } } as const
-const fade = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 /** Far enough, or fast enough: a release that throws the card away. */
 const FLING_OFFSET = 120

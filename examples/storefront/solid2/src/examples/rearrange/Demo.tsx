@@ -1,4 +1,4 @@
-import { createPart } from "@wardic/solid/hooks"
+import { createRune } from "@wardic/solid/hooks"
 import { createEffect, createSignal, For, Show } from "solid-js"
 import { wardic } from "~/lib/wardic.ts"
 
@@ -15,14 +15,14 @@ const HOLD_MS = 1500
 
 const placeOf = (piece: Piece) => ({ left: `${piece.x}px`, top: `${piece.y}px`, width: `${piece.width}px`, height: `${piece.height}px` })
 
-// A piece's motion, in parts that each do one thing.
+// A piece's motion, in runes that each do one thing.
 
 // It's dragged, and stays where it's let go.
-const dragged = createPart({ drag: true, dragMomentum: false })
+const dragged = createRune({ drag: true, dragMomentum: false })
 // It gives a little at the room's walls, and no further.
-const walled = (walls: () => HTMLElement | undefined) => createPart({ dragConstraints: walls, dragElastic: 0.1 })
+const walled = (walls: () => HTMLElement | undefined) => createRune({ dragConstraints: walls, dragElastic: 0.1 })
 // In the hand, it's a little bigger.
-const lifted = createPart({ whileDrag: { scale: 1.05 } })
+const lifted = createRune({ whileDrag: { scale: 1.05 } })
 
 /**
  * A room whose pieces stay put until asked, as state and motion with no markup.

@@ -1,20 +1,20 @@
 /**
- * Parts (probe: hooks-first): the pieces `createWard(...parts)` is made of, and how they join into the one
+ * Runes (probe: hooks-first): the pieces `createWard(...runes)` is made of, and how they join into the one
  * config a ward reads.
  *
- * - **A part** is a config object, or `createPart((ward) => config)` for one that listens to the ward
- *   it's part of. A bare function isn't a part: the ward's own error for a whole config given as an
- *   accessor still catches it (ADR-0045 *Amendment (#259)*). `createPart(config)` is the config itself,
+ * - **A rune** is a config object, or `createRune((ward) => config)` for one that listens to the ward
+ *   it's part of. A bare function isn't a rune: the ward's own error for a whole config given as an
+ *   accessor still catches it (ADR-0045 *Amendment (#259)*). `createRune(config)` is the config itself,
  *   checked where it's written.
  * - **Its keys are Wardic's, and its Environment's.** Wardic's own say motion, whatever is moved
  *   ({@link WardicKeys}); each Environment takes those its ward carries and adds its own, the page
- *   here ({@link PageKeys}) and a Stage in `stage.ts`. A part's type is the keys it has and no
- *   others ({@link MadePart}), so one of Wardic's keys alone fits both, and a key a ward doesn't take
- *   is an error at the `createWard` that's given it, which names the key ({@link GivenPart}).
- * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
+ *   here ({@link PageKeys}) and a Stage in `stage.ts`. A rune's type is the keys it has and no
+ *   others ({@link MadeRune}), so one of Wardic's keys alone fits both, and a key a ward doesn't take
+ *   is an error at the `createWard` that's given it, which names the key ({@link GivenRune}).
+ * - **They join key by key**, a later rune winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
- *   name, then key by key; anything else is the later part's. But a `ref`: every part's runs, and
- *   none wins ({@link PartRef}).
+ *   name, then key by key; anything else is the later rune's. But a `ref`: every rune's runs, and
+ *   none wins ({@link RuneRef}).
  * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is its
  *   followers' timing: read into `transition`'s `staggerChildren`, `delayChildren`,
  *   `staggerDirection` and `when`.
@@ -48,7 +48,7 @@ export interface Followers {
 export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
 /**
- * A part's `ref` (probe: hooks-first): a function handed its ward's Subject, for what a part does to
+ * A rune's `ref` (probe: hooks-first): a function handed its ward's Subject, for what a rune does to
  * it that isn't motion. Listening to it, giving it the focus, measuring it.
  *
  * - **Handed its Subject, and nothing else,** once it's on the page: there to be measured and
@@ -57,11 +57,11 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
  * - **Its life is the time its Subject is on show** (the ward's `mounted()`). What it returns undoes
  *   it: called once a `show` ward's or a row's exit has landed, hidden or taken away alike, when the
  *   ward moves to another Subject, and when the ward ends. Shown again, it runs again.
- * - **Every part's runs,** in the order the parts were given, and each one's undoing in the reverse.
+ * - **Every rune's runs,** in the order the runes were given, and each one's undoing in the reverse.
  *   None replaces another, nor a `ref` written on the element itself.
  * - **It isn't tracked and owns nothing,** as Solid's isn't. A signal read as it runs is read once
  *   and never followed, and Solid reports the read, as it reports one in a `ref` of its own: what's
- *   to follow a signal is an effect, made in a function part's body, once for its ward. A value
+ *   to follow a signal is an effect, made in a function rune's body, once for its ward. A value
  *   meant to be read once is read outside the `ref`: a row's `item` in the row's function, which a
  *   list calls untracked. And a signal it writes is best written from a listener it adds: written
  *   as the `ref` itself runs, it costs its ward's own effect a second run, which Solid reports too.
@@ -87,25 +87,25 @@ export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right
  * - Under `<Presence wait>` the next child is built while the last one leaves, and its `ref` runs
  *   then, before the boundary has put its Subject on the page.
  */
-export type PartRef<Subject> = (subject: Subject) => void | (() => void)
+export type RuneRef<Subject> = (subject: Subject) => void | (() => void)
 
-/** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
-export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
+/** One variant of a rune: a target that may carry its followers' timing, or a function of `custom`. */
+export type RuneVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
 /** Wardic's keys a ward's config already has. */
 type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
 
 /**
- * Wardic's keys (probe: hooks-first): what a part says of motion, whatever it moves. Every
- * Environment's part is some of these with its own beside them: the page's takes them all
- * ({@link PartConfig}), a Stage's those its ward carries (`StagePart`, `stage.ts`). So a part of these
+ * Wardic's keys (probe: hooks-first): what a rune says of motion, whatever it moves. Every
+ * Environment's rune is some of these with its own beside them: the page's takes them all
+ * ({@link RuneConfig}), a Stage's those its ward carries (`StageRune`, `stage.ts`). So a rune of these
  * alone fits any ward that takes each key it has.
  *
  * What each is given is still the page's: a target's value names are an element's, on a Stage too,
  * until they're split as the keys are here.
  */
 export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
-  readonly variants?: Readonly<Record<string, PartVariant>> | undefined
+  readonly variants?: Readonly<Record<string, RuneVariant>> | undefined
   /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
   readonly follow?: AnyWard | undefined
   /** Whether it's shown: it enters from `initial` when true; when false it leaves by `exit`, then hides. */
@@ -137,126 +137,126 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
    * layout, in place of a spread. With none, its element comes by its `ref`, as a spread gives it.
    */
   readonly subject?: unknown
-  /** What this part does to its Subject beside moving it ({@link PartRef}): on the page, an element. */
-  readonly ref?: PartRef<HTMLElement> | undefined
+  /** What this rune does to its Subject beside moving it ({@link RuneRef}): on the page, an element. */
+  readonly ref?: RuneRef<HTMLElement> | undefined
 }
 
 /**
- * A part's config on the page: Wardic's keys, and the page's own. `popBox` is left out of the type:
+ * A rune's config on the page: Wardic's keys, and the page's own. `popBox` is left out of the type:
  * where a popped ward was before the change that made it leave, which `createWards` gives each of its
- * rows as a part of its own and the hooks read by its name, so it's no key for an app to write.
+ * rows as a rune of its own and the hooks read by its name, so it's no key for an app to write.
  */
-export interface PartConfig extends WardicKeys, PageKeys {}
+export interface RuneConfig extends WardicKeys, PageKeys {}
 
 /**
- * The ward a function part is handed: what it listens to and reads, its gestures and its motion among
+ * The ward a function rune is handed: what it listens to and reads, its gestures and its motion among
  * them (`ward.hovering()`, `reads.ts`). They're the finished ward's own: the two share one lifecycle.
  */
-export type PartWard = Ward & WardReads
+export type RuneWard = Ward & WardReads
 
-const PART: unique symbol = Symbol("wardic.part")
+const RUNE: unique symbol = Symbol("wardic.rune")
 
-/** A part made of a function of its ward. */
-export interface FunctionPart {
-  readonly [PART]: (ward: PartWard) => PartConfig
+/** A rune made of a function of its ward. */
+export interface FunctionRune {
+  readonly [RUNE]: (ward: RuneWard) => RuneConfig
 }
 
-/** A part of a ward: a config, or `createPart(fn)`. */
-export type Part = PartConfig | FunctionPart
+/** A rune of a ward: a config, or `createRune(fn)`. */
+export type Rune = RuneConfig | FunctionRune
 
 /**
- * What a ward takes where it is, which the hooks' types check its parts by: the page's here
+ * What a ward takes where it is, which the hooks' types check its runes by: the page's here
  * ({@link OnThePage}), a Stage's in `stage.ts`. One for each place a ward can be, so a check is
- * written once and holds in both: a ward's parts ({@link PartsGiven}) and a list's rows'
- * (`RowPartsGiven`, `wards.ts`).
+ * written once and holds in both: a ward's runes ({@link RunesGiven}) and a list's rows'
+ * (`RowRunesGiven`, `wards.ts`).
  */
-export interface PartsTaken {
-  /** A part's config there: the keys of Wardic's its ward carries, and its own. */
+export interface RunesTaken {
+  /** A rune's config there: the keys of Wardic's its ward carries, and its own. */
   readonly config: object
   /** Whose ward it is, as an error names it: "a ward on the page". */
   readonly whose: string
-  /** `true` where its ward carries a function part (`createPart(fn)`); else what one is told where it's given. */
-  readonly functionPart: true | string
+  /** `true` where its ward carries a function rune (`createRune(fn)`); else what one is told where it's given. */
+  readonly functionRune: true | string
 }
 
-/** What a ward on the page takes: every key of a part's, and a function part. */
-export interface OnThePage extends PartsTaken {
-  readonly config: PartConfig
+/** What a ward on the page takes: every key of a rune's, and a function rune. */
+export interface OnThePage extends RunesTaken {
+  readonly config: RuneConfig
   readonly whose: "a ward on the page"
-  readonly functionPart: true
+  readonly functionRune: true
 }
 
 /** What a key is told where a ward that doesn't take it is given it: the key, and `Whose` ward that is. Where the key's value was. */
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`
 
 /**
- * A part as a `createPart` gives it back: the keys it was given, those of `P`'s that are a part's
- * where `Taken` is, and no others, each typed as a part there types it. Its keys are in its type, so
- * a ward can check them ({@link GivenPart}); their values are that part's, not the literal's.
+ * A rune as a `createRune` gives it back: the keys it was given, those of `P`'s that are a rune's
+ * where `Taken` is, and no others, each typed as a rune there types it. Its keys are in its type, so
+ * a ward can check them ({@link GivenRune}); their values are that rune's, not the literal's.
  *
- * Two other shapes were tried, and each lost one of the two things a part written in a constant is
+ * Two other shapes were tried, and each lost one of the two things a rune written in a constant is
  * for. The literal's own type lost the check inside a key's value: a key a transition doesn't have
  * (`stiffnes`) was part of the type being inferred, so nothing called it extra. The keys alone,
- * inferred as a union, lost an editor's completions: with a part's keys taken from those written so
+ * inferred as a union, lost an editor's completions: with a rune's keys taken from those written so
  * far, there were no others to offer.
  */
-export type MadePart<P, Taken extends PartsTaken> = Pick<Taken["config"], keyof P & keyof Taken["config"]>
+export type MadeRune<P, Taken extends RunesTaken> = Pick<Taken["config"], keyof P & keyof Taken["config"]>
 
 /**
- * A config as a `createWard` takes it given, and a `createPart` written: a part's where `Taken` is,
- * each key `P` has typed by it, and a key that isn't one of its keys the error's text. A part is
- * checked by the ward that takes it, since a part's own type holds only the keys it has: one written
+ * A config as a `createWard` takes it given, and a `createRune` written: a rune's where `Taken` is,
+ * each key `P` has typed by it, and a key that isn't one of its keys the error's text. A rune is
+ * checked by the ward that takes it, since a rune's own type holds only the keys it has: one written
  * for another place fits wherever every key it has is taken. A function has no keys, so it's told
  * apart first ({@link NotAConfig}): with none to check, it passed. `& P` there is what `P` is
- * inferred from: by its keys alone, a function was inferred as an empty part.
+ * inferred from: by its keys alone, a function was inferred as an empty rune.
  */
-export type GivenPart<P, Taken extends PartsTaken> = P extends (...args: never) => unknown
+export type GivenRune<P, Taken extends RunesTaken> = P extends (...args: never) => unknown
   ? NotAConfig & P
   : Taken["config"] & { readonly [K in keyof P]: K extends keyof Taken["config"] ? Taken["config"][K] : NotAKey<K, Taken["whose"]> }
 
 /**
- * What a bare function is told where a config is taken: by a ward, whose part is a config or
- * `createPart(fn)`, and by `createPart(config)`, where it's what a function part reads as once its own
+ * What a bare function is told where a config is taken: by a ward, whose rune is a config or
+ * `createRune(fn)`, and by `createRune(config)`, where it's what a function rune reads as once its own
  * config has an error.
  */
 export type NotAConfig = "a function isn't a config"
 
 /**
- * One part as a ward is given it: a config, checked key by key ({@link GivenPart}); a function part
+ * One rune as a ward is given it: a config, checked key by key ({@link GivenRune}); a function rune
  * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't. Anything
- * that's no object is no part: it's told the part it should have been.
+ * that's no object is no rune: it's told the rune it should have been.
  */
-export type FitPart<X, Taken extends PartsTaken> = X extends FunctionPart
-  ? Taken["functionPart"] extends true
+export type FitRune<X, Taken extends RunesTaken> = X extends FunctionRune
+  ? Taken["functionRune"] extends true
     ? X
-    : Taken["functionPart"]
+    : Taken["functionRune"]
   : X extends object
-    ? GivenPart<X, Taken>
-    : PartIn<Taken>
+    ? GivenRune<X, Taken>
+    : RuneIn<Taken>
 
 /**
- * The parts a ward is given, each checked as {@link FitPart}. A part's type is the keys it has, so
+ * The runes a ward is given, each checked as {@link FitRune}. A rune's type is the keys it has, so
  * one written for another place with a key that's only that place's is an error here that names it.
  */
-export type PartsGiven<A extends ReadonlyArray<unknown>, Taken extends PartsTaken> = { readonly [I in keyof A]: FitPart<A[I], Taken> }
+export type RunesGiven<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: FitRune<A[I], Taken> }
 
-/** A part where `Taken` is, before any check: its config, or a function part where its ward carries one. */
-export type PartIn<Taken extends PartsTaken> = Taken["config"] | (Taken["functionPart"] extends true ? FunctionPart : never)
+/** A rune where `Taken` is, before any check: its config, or a function rune where its ward carries one. */
+export type RuneIn<Taken extends RunesTaken> = Taken["config"] | (Taken["functionRune"] extends true ? FunctionRune : never)
 
-type Make = (ward: PartWard) => PartConfig
+type Make = (ward: RuneWard) => RuneConfig
 
-const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction(given)
+const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction(given)
 
 /**
- * A part, written apart from the wards that take it.
+ * A rune, written apart from the wards that take it.
  *
- * **Given a function of its ward,** it's a part that listens to the ward it's part of. `make` is a
- * hook's body: it's called once for each ward the part is given to, as that ward is made and under its
- * owner, with a ward whose events and reads are the finished ward's. So the part is written once and
+ * **Given a function of its ward,** it's a rune that listens to the ward it's part of. `make` is a
+ * hook's body: it's called once for each ward the rune is given to, as that ward is made and under its
+ * owner, with a ward whose events and reads are the finished ward's. So the rune is written once and
  * every ward that takes it has its own run.
  *
  *     const dragToClose = (close: () => void) =>
- *       createPart((sheet) => {
+ *       createRune((sheet) => {
  *         createEffect(sheet.when("dragEnd"), (release) => {
  *           if (release.offset.y > 120) close()
  *         })
@@ -265,25 +265,25 @@ const isMake = (given: PartConfig | Make): given is Make => Predicate.isFunction
  *
  * **Given a config,** it's that config and nothing more, checked where it's written: its keys complete
  * there, a misspelt one is an error there, and a literal needs no `as const`. Its type is the keys it
- * has and no others ({@link MadePart}). It's how a part kept in a constant is written, since nothing
- * else checks one there. A part written in a ward's own call is checked by that call, and a plain
- * object is still a part.
+ * has and no others ({@link MadeRune}). It's how a rune kept in a constant is written, since nothing
+ * else checks one there. A rune written in a ward's own call is checked by that call, and a plain
+ * object is still a rune.
  *
- *     const lift = createPart({ whileHover: { y: -4 } })
- *     const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
+ *     const lift = createRune({ whileHover: { y: -4 } })
+ *     const spring = (stiffness: number) => createRune({ transition: { type: "spring", stiffness, damping: 28 } })
  */
-export function createPart(make: (ward: PartWard) => PartConfig): FunctionPart
-export function createPart<P extends object>(config: GivenPart<P, OnThePage>): MadePart<P, OnThePage>
-export function createPart(given: PartConfig | Make): Part {
-  if (isMake(given)) return { [PART]: given }
+export function createRune(make: (ward: RuneWard) => RuneConfig): FunctionRune
+export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
+export function createRune(given: RuneConfig | Make): Rune {
+  if (isMake(given)) return { [RUNE]: given }
   return given
 }
 
-/** Whether `value` is a `createPart(fn)`. */
-export const isFunctionPart = (value: unknown): value is FunctionPart => Predicate.hasProperty(value, PART)
+/** Whether `value` is a `createRune(fn)`. */
+export const isFunctionRune = (value: unknown): value is FunctionRune => Predicate.hasProperty(value, RUNE)
 
-/** `value`'s function: what `createPart(fn)` holds. */
-export const functionOf = (value: FunctionPart): ((ward: PartWard) => PartConfig) => value[PART]
+/** `value`'s function: what `createRune(fn)` holds. */
+export const functionOf = (value: FunctionRune): ((ward: RuneWard) => RuneConfig) => value[RUNE]
 
 type Loose = Readonly<Record<string, unknown>>
 
@@ -293,12 +293,12 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
 const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref"])
-/** The keys the hooks read themselves, which the ward's config never carries. A `ref` is every part's own: none wins (`refs.ts`). */
+/** The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's own: none wins (`refs.ts`). */
 const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** A part's value for `key`: an accessor called, as the ward itself reads one. */
+/** A rune's value for `key`: an accessor called, as the ward itself reads one. */
 const read = (config: Loose, key: string): unknown => {
   const value = config[key]
   if (AS_GIVEN.has(key)) return value
@@ -319,10 +319,10 @@ const variantWith = (variant: unknown, custom: unknown): unknown => {
 }
 
 /**
- * One part's variant over another's, under one name. Two targets merge their keys. With a function of
+ * One rune's variant over another's, under one name. Two targets merge their keys. With a function of
  * `custom` among them the two still join, as a function of it: each is resolved with the `custom` it's
- * called with, and their targets merge. So a part that says where a name puts a ward by its `custom`
- * and a part that says how the name fades it are one variant, where the later one replaced the other.
+ * called with, and their targets merge. So a rune that says where a name puts a ward by its `custom`
+ * and a rune that says how the name fades it are one variant, where the later one replaced the other.
  */
 const mergeVariant = (earlier: unknown, later: unknown): unknown => {
   if (Predicate.isUndefined(later)) return earlier
@@ -411,7 +411,7 @@ const namesWithoutVariants = (config: Loose): boolean => {
 const NO_VARIANTS: Loose = {}
 
 /** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
-export const isPlainConfig = (config: PartConfig): boolean => {
+export const isPlainConfig = (config: RuneConfig): boolean => {
   const loose = config as Loose
   for (const key of OWN_KEYS) if (key in loose) return false
   if (namesWithoutVariants(loose)) return false
@@ -422,9 +422,9 @@ export const isPlainConfig = (config: PartConfig): boolean => {
   return !anyTiming(descriptor.value)
 }
 
-/** What {@link joined} gives: the ward's config, and what the hooks read of the parts themselves. */
+/** What {@link joined} gives: the ward's config, and what the hooks read of the runes themselves. */
 export interface Joined {
-  /** The ward's config: each key a getter over the parts', read where the ward reads it. */
+  /** The ward's config: each key a getter over the runes', read where the ward reads it. */
   readonly config: WardConfig
   /** Its `follow`, read once. */
   readonly follow: AnyWard | undefined
@@ -434,15 +434,15 @@ export interface Joined {
   readonly value: (key: string) => unknown
   /** One of the hooks' own keys (`pop`, `popBox`, `subject`), read once. */
   readonly own: (key: "pop" | "popBox" | "subject") => unknown
-  /** Whether any part gives `key`. */
+  /** Whether any rune gives `key`. */
   readonly has: (key: string) => boolean
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */
 export interface Shown {
-  /** `animate`, given what the parts say it is while shown. */
+  /** `animate`, given what the runes say it is while shown. */
   readonly animate: (shown: unknown) => unknown
-  /** `style`, given the parts': how the page hides it. None where there's no style to hide by, on a Stage. */
+  /** `style`, given the runes': how the page hides it. None where there's no style to hide by, on a Stage. */
   readonly style?: ((style: unknown) => unknown) | undefined
   /**
    * Whether an element it's given now enters from its `initial`, whatever `enter: false` said of its
@@ -451,13 +451,13 @@ export interface Shown {
    */
   readonly reenters?: (() => boolean) | undefined
   /**
-   * `exit` as the ward's own config gives it, given the parts': none, for a ward that comes and goes
+   * `exit` as the ward's own config gives it, given the runes': none, for a ward that comes and goes
    * by a hook. Its exit is that hook's to run; left in its config, a component presence above it ran
    * it too as what's around it left, as a nested presence's child doesn't unless it's told to.
    */
   readonly exit?: ((exit: unknown) => unknown) | undefined
   /**
-   * `custom` as the ward reads it, given the parts' own, read when it's called: the one it started to
+   * `custom` as the ward reads it, given the runes' own, read when it's called: the one it started to
    * leave with, while it leaves. A presence reads its `custom` as each child leaves (Motion's); a ward
    * that's still there as it leaves would go on reading it, and turn round when the page's changed.
    */
@@ -468,16 +468,16 @@ export interface Shown {
 const NONE_OMITTED: ReadonlySet<string> = new Set()
 
 /**
- * `configs` as one ward's config. Each key is a getter that reads the parts' as the ward reads it, so
- * a part's accessor or getter is tracked there, and nothing is read before the ward asks. `omitted`
+ * `configs` as one ward's config. Each key is a getter that reads the runes' as the ward reads it, so
+ * a rune's accessor or getter is tracked there, and nothing is read before the ward asks. `omitted`
  * are keys its ward doesn't take, though the hooks still read them: a Stage ward's `exit`.
  */
-export const joined = (configs: ReadonlyArray<PartConfig>, shown: (parts: Joined) => Shown | undefined, omitted: ReadonlySet<string> = NONE_OMITTED): Joined => {
+export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined) => Shown | undefined, omitted: ReadonlySet<string> = NONE_OMITTED): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const keys = new Set<string>()
   for (const config of loose) for (const key of Object.keys(config)) keys.add(key)
 
-  /** `key` across the parts, a later one winning, objects merged where the key takes them. */
+  /** `key` across the runes, a later one winning, objects merged where the key takes them. */
   const across = (key: string): unknown => {
     let value: unknown
     for (const config of loose) {

@@ -75,7 +75,7 @@ const OF = new WeakMap<object, ReadsOf>()
 // Module state (#460, Q7): each ward's reads made so far, held weakly by the ward.
 const MADE = new WeakMap<object, Partial<Record<Read, Accessor<boolean>>>>()
 
-// Module state (#460, Q7): the finished ward each function part's ward is part of, held weakly by the part's.
+// Module state (#460, Q7): the finished ward each function rune's ward is part of, held weakly by the rune's.
 const DRIVEN = new WeakMap<object, AnyWard>()
 
 /** Says what `ward`'s reads go by: told as the hooks make it, in a browser. */
@@ -84,12 +84,12 @@ export const readsOf = (ward: object, of: ReadsOf): void => {
 }
 
 /**
- * Says which ward a function part's ward is part of. The two share a lifecycle, so the part's hears
+ * Says which ward a function rune's ward is part of. The two share a lifecycle, so the rune's hears
  * every event; what it isn't told is the element, which is the finished ward's alone, and `focusing`
  * watches the element.
  */
-export const drivenBy = (part: object, ward: AnyWard): void => {
-  DRIVEN.set(part, ward)
+export const drivenBy = (rune: object, ward: AnyWard): void => {
+  DRIVEN.set(rune, ward)
 }
 
 /** The ward whose element `ward` reads: the one it's part of, or itself. */
@@ -156,7 +156,7 @@ const focus = (ward: AnyWard, of: ReadsOf): Accessor<boolean> => {
     // or not, and its ward's services change as each of its other Features arrives. Watched again
     // then, it began at `false` with the focus still on its element.
     const watching = createMemo(() => GestureFeatures.serviceIn(own.services(), Keys.FocusGesture), CLIENT_ONLY)
-    // Begun at the settle, as what needs an element on the page is: a function part may take the read
+    // Begun at the settle, as what needs an element on the page is: a function rune may take the read
     // off its ward before the ward it's part of exists, and whose element it reads is known by then
     // (`drivenBy`, which nothing follows). Begun as the read was made, it looked the element up on its
     // own ward, and found the right one only when its services happened to change afterwards.

@@ -1,11 +1,11 @@
 import { Dialog } from "@kobalte/core/dialog"
-import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { products } from "~/lib/store.ts"
 
 // The guide says "closed" and "open". It rises a little as it fades in, and sinks back, quicker, as
 // it goes.
-const rise = createPart({
+const rise = createRune({
   variants: {
     open: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 380, damping: 32 } },
     closed: { opacity: 0, y: 12, scale: 0.98, transition: { type: "tween", duration: 0.15 } },
@@ -16,7 +16,7 @@ const rise = createPart({
 })
 
 // The shade behind it fades by the same two names.
-const dim = createPart({
+const dim = createRune({
   variants: { open: { opacity: 1 }, closed: { opacity: 0 } },
   initial: { opacity: 0 },
   transition: { type: "tween", duration: 0.2 },

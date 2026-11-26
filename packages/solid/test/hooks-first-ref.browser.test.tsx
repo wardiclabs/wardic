@@ -1,7 +1,7 @@
-// A part's `ref` (probe: hooks-first), in a real browser: what a part does to its ward's Subject
+// A rune's `ref` (probe: hooks-first), in a real browser: what a rune does to its ward's Subject
 // beside moving it. Handed the Subject once it's on show, and undone once it isn't.
 //
-// - HR1: every part's `ref` is handed its ward's Subject once it's on the page, in the order the parts
+// - HR1: every rune's `ref` is handed its ward's Subject once it's on the page, in the order the runes
 //   were given, and once.
 // - HR2: as its ward ends, each is undone by what it returned, in the reverse order.
 // - HR3: a `show` ward hidden where it is: undone once its exit has landed and not as it starts to
@@ -14,22 +14,22 @@
 //   out undone once its exit has landed. The row's `item` is read in the row's function, not as its
 //   `ref` runs.
 // - HR8: a `ref` written on the element itself still runs, after the ward's spread and through
-//   `ward.with({ ref })`, and before any part's: it has the element before it's in the page.
-// - HR9: a function part: its body once for its ward, its `ref` once for each Subject, with a signal
+//   `ward.with({ ref })`, and before any rune's: it has the element before it's in the page.
+// - HR9: a function rune: its body once for its ward, its `ref` once for each Subject, with a signal
 //   the body made.
-// - HR10: a ward given its Subject, an element another renders: its parts' `ref`s are handed that.
+// - HR10: a ward given its Subject, an element another renders: its runes' `ref`s are handed that.
 //
-// Three behaviours written as parts, each one function a ward takes beside its motion:
+// Three behaviours written as runes, each one function a ward takes beside its motion:
 //
 // - HR12: closes on Escape, listening on its Subject. Its listener hears a key before any handler
 //   in the markup does, a child's and the Subject's own, which see that it took the key
-//   (`defaultPrevented`): the order a part's author is told of.
+//   (`defaultPrevented`): the order a rune's author is told of.
 // - HR13: takes the focus as it arrives, each time it's shown: it's in the page by then.
 // - HR14: closes on a press outside it, and not on one inside; hidden, it listens no more.
 //
 // Where its ward's life isn't a `show`'s, and what it's told then:
 //
-// - HR15: a ward of one part, a `ref` and nothing else; and a reorder's rows, each its own row's element.
+// - HR15: a ward of one rune, a `ref` and nothing else; and a reorder's rows, each its own row's element.
 // - HR16: a ward with no `show`, under a `<Show>` of the app's own: taken away, it isn't told, the
 //   limit a `ref`'s comment states; rendered again, it's undone and run on the new element.
 // - HR17: a ward given its Subject and then taken by a presence: undone once its value has gone.
@@ -42,13 +42,13 @@
 //
 // - HR21: a signal read as a `ref` runs is read once and never followed, and Solid reports it
 //   (STRICT_READ_UNTRACKED), as it reports one read in a `ref` of its own. The hooks don't say
-//   `untrack` for a part's author.
+//   `untrack` for a rune's author.
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout } from "@wardic/solid"
-import { createPart, createPresence, createReorder, createWard, createWards, type HookWard, makeWard, type Part, Presence } from "../src/hooks/index.ts"
+import { createRune, createPresence, createReorder, createWard, createWards, type HookWard, makeWard, type Rune, Presence } from "../src/hooks/index.ts"
 import { opacityOf, raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -57,26 +57,26 @@ import { mount } from "./mount.tsx"
 const laidOut = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 /** A fade slow enough to be caught part way: 300 ms each way. */
-const fades = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
 
-/** A part whose `ref` writes to `log` as it's run and as it's undone, with the Subject it was handed. */
-const logging = (log: Array<string>, subjects: Array<HTMLElement> = []) => (part: string) =>
-  createPart({
+/** A rune whose `ref` writes to `log` as it's run and as it's undone, with the Subject it was handed. */
+const logging = (log: Array<string>, subjects: Array<HTMLElement> = []) => (rune: string) =>
+  createRune({
     ref: (subject) => {
-      log.push(`on ${part}`)
+      log.push(`on ${rune}`)
       subjects.push(subject)
-      return () => void log.push(`off ${part}`)
+      return () => void log.push(`off ${rune}`)
     },
   })
 
 /**
- * Tabs on one ward a presence takes, made of `parts`: the value on show on an element of its own, a
+ * Tabs on one ward a presence takes, made of `runes`: the value on show on an element of its own, a
  * new one for each value. `setTab` changes the value and has Solid apply it.
  */
-const mountTabs = (...parts: ReadonlyArray<Part>): { readonly node: (name: string) => HTMLElement | null; readonly setTab: (name: string | undefined) => void } => {
+const mountTabs = (...runes: ReadonlyArray<Rune>): { readonly node: (name: string) => HTMLElement | null; readonly setTab: (name: string | undefined) => void } => {
   const [tab, setTab] = createSignal<string | undefined>("a")
   const Tabs = (): JSX.Element => {
-    const panel = createWard(...parts)
+    const panel = createWard(...runes)
     const shown = createPresence(panel, tab)
     return (
       <section>
@@ -102,7 +102,7 @@ const mountTabs = (...parts: ReadonlyArray<Part>): { readonly node: (name: strin
 
 /** What a `ref` was handed, and whether it was on the page then. */
 interface Handed {
-  readonly part: string
+  readonly rune: string
   readonly subject: HTMLElement
   readonly connected: boolean
 }
@@ -114,20 +114,20 @@ const aFewFrames = async (): Promise<void> => {
   await raf()
 }
 
-describe("a part's ref (probe: hooks-first)", () => {
-  it("HR1: every part's ref is handed its Subject once it's on the page, in the order the parts were given", async () => {
+describe("a rune's ref (probe: hooks-first)", () => {
+  it("HR1: every rune's ref is handed its Subject once it's on the page, in the order the runes were given", async () => {
     const handed: Array<Handed> = []
-    const tells = (part: string) => createPart({ ref: (subject) => void handed.push({ part, subject, connected: subject.isConnected }) })
+    const tells = (rune: string) => createRune({ ref: (subject) => void handed.push({ rune, subject, connected: subject.isConnected }) })
     const Piece = (): JSX.Element => {
       const piece = createWard(tells("first"), { animate: { opacity: 1 } }, tells("second"), {
-        ref: (subject) => void handed.push({ part: "written there", subject, connected: subject.isConnected }),
+        ref: (subject) => void handed.push({ rune: "written there", subject, connected: subject.isConnected }),
       })
       return <div data-piece {...piece} />
     }
     const { host } = mount(() => <Piece />)
-    await until(() => handed.length >= 3, 2000, "each part's ref called")
+    await until(() => handed.length >= 3, 2000, "each rune's ref called")
     const piece = host.querySelector<HTMLElement>("[data-piece]")
-    expect(handed.map((each) => each.part), "in the order the parts were given").toEqual(["first", "second", "written there"])
+    expect(handed.map((each) => each.rune), "in the order the runes were given").toEqual(["first", "second", "written there"])
     expect(handed.map((each) => each.subject), "each its ward's Subject").toEqual([piece, piece, piece])
     expect(handed.map((each) => each.connected), "on the page by then").toEqual([true, true, true])
     await aFewFrames()
@@ -142,7 +142,7 @@ describe("a part's ref (probe: hooks-first)", () => {
       return <div {...piece} />
     }
     const { unmount } = mount(() => <Piece />)
-    await until(() => log.length >= 3, 2000, "each part's ref called")
+    await until(() => log.length >= 3, 2000, "each rune's ref called")
     unmount()
     expect(log).toEqual(["on first", "on second", "on one with nothing to undo", "off second", "off first"])
   })
@@ -153,27 +153,27 @@ describe("a part's ref (probe: hooks-first)", () => {
     const [open, setOpen] = createSignal(true)
     let ward!: HookWard
     const Piece = (): JSX.Element => {
-      ward = createWard({ show: open }, fades, logging(log, subjects)("the part"))
+      ward = createWard({ show: open }, fades, logging(log, subjects)("the rune"))
       return <div data-piece {...ward} />
     }
     const { host } = mount(() => <Piece />)
     const piece = (): HTMLElement => host.querySelector<HTMLElement>("[data-piece]") as HTMLElement
     await until(() => opacityOf(piece()) >= 0.99, 2000, "it landed")
-    expect(log, "run as it came").toEqual(["on the part"])
+    expect(log, "run as it came").toEqual(["on the rune"])
     setOpen(false)
     flush()
     await until(() => opacityOf(piece()) < 0.9, 1000, "it's leaving")
     expect(ward.mounted(), "still there as it leaves").toBe(true)
-    expect(log, "not undone as it starts to leave").toEqual(["on the part"])
+    expect(log, "not undone as it starts to leave").toEqual(["on the rune"])
     await until(() => !ward.mounted(), 2000, "its exit landed")
     await aFewFrames()
-    expect(log, "undone once it has gone").toEqual(["on the part", "off the part"])
+    expect(log, "undone once it has gone").toEqual(["on the rune", "off the rune"])
     expect(host.contains(piece()), "hidden, still in the page").toBe(true)
     expect(piece().style.display).toBe("none")
     setOpen(true)
     flush()
     await until(() => log.length >= 3, 2000, "run again as it's shown again")
-    expect(log).toEqual(["on the part", "off the part", "on the part"])
+    expect(log).toEqual(["on the rune", "off the rune", "on the rune"])
     expect(subjects[1], "on the same element").toBe(subjects[0])
   })
 
@@ -182,7 +182,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     const [open, setOpen] = createSignal(true)
     let ward!: HookWard
     const Piece = (): JSX.Element => {
-      ward = createWard({ show: open }, fades, logging(log)("the part"))
+      ward = createWard({ show: open }, fades, logging(log)("the rune"))
       return <div data-piece {...ward} />
     }
     const { host } = mount(() => <Piece />)
@@ -196,7 +196,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     await until(() => opacityOf(piece()) >= 0.99, 2000, "it came back")
     await aFewFrames()
     expect(ward.mounted()).toBe(true)
-    expect(log, "one run, nothing undone").toEqual(["on the part"])
+    expect(log, "one run, nothing undone").toEqual(["on the rune"])
   })
 
   it("HR5: taken away by a <Show>, it's undone as its exit lands, and run on the new element the next time it's shown", async () => {
@@ -205,7 +205,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     const [open, setOpen] = createSignal(true)
     let ward!: HookWard
     const Piece = (): JSX.Element => {
-      ward = createWard({ show: open }, fades, logging(log, subjects)("the part"))
+      ward = createWard({ show: open }, fades, logging(log, subjects)("the rune"))
       return (
         <section>
           <Show when={ward.mounted()}>
@@ -222,7 +222,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     flush()
     await until(() => piece() === null, 2000, "taken off the page")
     await aFewFrames()
-    expect(log, "undone as it went").toEqual(["on the part", "off the part"])
+    expect(log, "undone as it went").toEqual(["on the rune", "off the rune"])
     setOpen(true)
     flush()
     await until(() => log.length >= 3, 2000, "run again as it's shown again")
@@ -235,18 +235,18 @@ describe("a part's ref (probe: hooks-first)", () => {
   it("HR6: a presence's ward: run on each value's element, the last one's undone as its element goes", async () => {
     const log: Array<string> = []
     const subjects: Array<HTMLElement> = []
-    const { node, setTab } = mountTabs(fades, logging(log, subjects)("the part"))
+    const { node, setTab } = mountTabs(fades, logging(log, subjects)("the rune"))
     await until(() => node("a") !== null && opacityOf(node("a") as HTMLElement) >= 0.99, 2000, "a landed")
-    expect(log).toEqual(["on the part"])
+    expect(log).toEqual(["on the rune"])
     expect(subjects[0]).toBe(node("a"))
     setTab("b")
     await until(() => node("b") !== null && opacityOf(node("b") as HTMLElement) >= 0.99, 3000, "b landed")
-    expect(log, "a's undone, then run on b's").toEqual(["on the part", "off the part", "on the part"])
+    expect(log, "a's undone, then run on b's").toEqual(["on the rune", "off the rune", "on the rune"])
     expect(subjects[1]).toBe(node("b"))
     setTab(undefined)
     await until(() => node("b") === null, 3000, "b off the page")
     await aFewFrames()
-    expect(log, "undone with nothing on the page").toEqual(["on the part", "off the part", "on the part", "off the part"])
+    expect(log, "undone with nothing on the page").toEqual(["on the rune", "off the rune", "on the rune", "off the rune"])
   })
 
   it("HR7: a list's rows: each row's own Subject, and a row taken out undone once its exit has landed", async () => {
@@ -292,7 +292,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     expect(log.filter((line) => line.startsWith("off")), "b's alone undone").toEqual(["off b"])
   })
 
-  it("HR8: a ref written on the element itself still runs, and before any part's", async () => {
+  it("HR8: a ref written on the element itself still runs, and before any rune's", async () => {
     const log: Array<string> = []
     const connected: Record<string, boolean> = {}
     const tells = (name: string) => (subject: HTMLElement): void => {
@@ -300,8 +300,8 @@ describe("a part's ref (probe: hooks-first)", () => {
       connected[name] = subject.isConnected
     }
     const Pieces = (): JSX.Element => {
-      const spread = createWard({ animate: { opacity: 1 } }, { ref: tells("a part's, on the spread one") })
-      const withed = createWard({ animate: { opacity: 1 } }, { ref: tells("a part's, on the with one") })
+      const spread = createWard({ animate: { opacity: 1 } }, { ref: tells("a rune's, on the spread one") })
+      const withed = createWard({ animate: { opacity: 1 } }, { ref: tells("a rune's, on the with one") })
       return (
         <section>
           <div data-spread {...spread} ref={tells("written after the spread")} />
@@ -311,22 +311,22 @@ describe("a part's ref (probe: hooks-first)", () => {
     }
     mount(() => <Pieces />)
     await until(() => log.length >= 4, 2000, "all four called")
-    expect(log.indexOf("written after the spread"), "the element's own first").toBeLessThan(log.indexOf("a part's, on the spread one"))
-    expect(log.indexOf("given to with")).toBeLessThan(log.indexOf("a part's, on the with one"))
-    expect(connected, "the element's own before it's in the page, a part's once it is").toEqual({
+    expect(log.indexOf("written after the spread"), "the element's own first").toBeLessThan(log.indexOf("a rune's, on the spread one"))
+    expect(log.indexOf("given to with")).toBeLessThan(log.indexOf("a rune's, on the with one"))
+    expect(connected, "the element's own before it's in the page, a rune's once it is").toEqual({
       "written after the spread": false,
       "given to with": false,
-      "a part's, on the spread one": true,
-      "a part's, on the with one": true,
+      "a rune's, on the spread one": true,
+      "a rune's, on the with one": true,
     })
   })
 
-  it("HR9: a function part: its body once for its ward, its ref once for each Subject, with a signal the body made", async () => {
+  it("HR9: a function rune: its body once for its ward, its ref once for each Subject, with a signal the body made", async () => {
     const log: Array<string> = []
     // What a behaviour written once looks like: the body is its setup, the `ref` its half for each
     // Subject. The signal is written from a listener, as a behaviour's is: written as the `ref` runs,
     // it costs the ward's own effect a second run, and Solid says so (EFFECT_RELAY_TEAR).
-    const nudges = createPart(() => {
+    const nudges = createRune(() => {
       log.push("body")
       const [nudged, setNudged] = createSignal(0)
       return {
@@ -361,29 +361,29 @@ describe("a part's ref (probe: hooks-first)", () => {
     expect(log, "one body, a ref for each Subject").toEqual(["body", "on a", "off a", "on b"])
   })
 
-  it("HR10: a ward given its Subject, an element another renders: its parts' refs are handed that", async () => {
+  it("HR10: a ward given its Subject, an element another renders: its runes' refs are handed that", async () => {
     const handed: Array<Handed> = []
     let page!: HTMLElement
     const Layout = (): JSX.Element => {
       // The page is made first, as a router's outlet has it, and the ward is never spread on it.
       page = (<article data-page>a page</article>) as HTMLElement
-      createWard({ subject: page }, { animate: { opacity: 1 } }, { ref: (subject) => void handed.push({ part: "the part", subject, connected: subject.isConnected }) })
+      createWard({ subject: page }, { animate: { opacity: 1 } }, { ref: (subject) => void handed.push({ rune: "the rune", subject, connected: subject.isConnected }) })
       return <section>{page}</section>
     }
     mount(() => <Layout />)
-    await until(() => handed.length >= 1, 2000, "its part's ref called")
-    expect(handed, "the element it was given, once, in the page by then").toEqual([{ part: "the part", subject: page, connected: true }])
+    await until(() => handed.length >= 1, 2000, "its rune's ref called")
+    expect(handed, "the element it was given, once, in the page by then").toEqual([{ rune: "the rune", subject: page, connected: true }])
   })
 
   it("HR12: closes on Escape: its listener hears the key before the markup's handlers, which see that it took it", async () => {
     const heard: Array<string> = []
     const [open, setOpen] = createSignal(true)
     const closesOnEscape = (close: () => void) =>
-      createPart({
+      createRune({
         ref: (subject) => {
           const onKey = (event: KeyboardEvent): void => {
             if (event.key !== "Escape") return
-            heard.push("the part")
+            heard.push("the rune")
             event.preventDefault()
             close()
           }
@@ -410,7 +410,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     heard.length = 0
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
     flush()
-    expect(heard, "the part first, then the markup's, innermost first").toEqual(["the part", "the field's, taken: true", "the panel's own, taken: true"])
+    expect(heard, "the rune first, then the markup's, innermost first").toEqual(["the rune", "the field's, taken: true", "the panel's own, taken: true"])
     expect(untrack(open), "and it closed").toBe(false)
     await until(() => !ward.mounted(), 2000, "its exit landed")
     await aFewFrames()
@@ -420,7 +420,7 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR13: takes the focus as it arrives, each time it's shown", async () => {
-    const takesFocus = createPart({ ref: (subject) => subject.focus() })
+    const takesFocus = createRune({ ref: (subject) => subject.focus() })
     const [open, setOpen] = createSignal(false)
     let ward!: HookWard
     const Sheet = (): JSX.Element => {
@@ -458,7 +458,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     const calls: Array<string> = []
     const [open, setOpen] = createSignal(true)
     const closesOnPressOutside = (close: () => void) =>
-      createPart({
+      createRune({
         ref: (subject) => {
           const onDown = (event: PointerEvent): void => {
             if (event.target instanceof Node && subject.contains(event.target)) return
@@ -499,7 +499,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     expect(calls, "hidden, it listens no more").toEqual(["close"])
   })
 
-  it("HR15: a ward of one part, a ref and nothing else; and a reorder's rows, each its own row's element", async () => {
+  it("HR15: a ward of one rune, a ref and nothing else; and a reorder's rows, each its own row's element", async () => {
     const alone: Array<HTMLElement> = []
     const rows: Array<string> = []
     const Pieces = (): JSX.Element => {
@@ -525,7 +525,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     }
     const { host } = mount(() => <Pieces />)
     await until(() => alone.length >= 1 && rows.length >= 2, 3000, "each ref called")
-    expect(alone, "the one part's").toEqual([host.querySelector("[data-piece]")])
+    expect(alone, "the one rune's").toEqual([host.querySelector("[data-piece]")])
     expect([...rows].sort(), "each row's own").toEqual(["a:a", "b:b"])
   })
 
@@ -534,7 +534,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     const subjects: Array<HTMLElement> = []
     const [there, setThere] = createSignal(true)
     const Piece = (): JSX.Element => {
-      const piece = createWard({ animate: { opacity: 1 } }, logging(log, subjects)("the part"))
+      const piece = createWard({ animate: { opacity: 1 } }, logging(log, subjects)("the rune"))
       return (
         <section>
           <Show when={there()}>
@@ -551,11 +551,11 @@ describe("a part's ref (probe: hooks-first)", () => {
     flush()
     await aFewFrames()
     expect(piece(), "off the page").toBe(null)
-    expect(log, "and not told: Solid tells a ref nothing of a removal").toEqual(["on the part"])
+    expect(log, "and not told: Solid tells a ref nothing of a removal").toEqual(["on the rune"])
     setThere(true)
     flush()
     await until(() => log.length >= 3, 2000, "run again on the element it's rendered on")
-    expect(log, "the last one's undone first").toEqual(["on the part", "off the part", "on the part"])
+    expect(log, "the last one's undone first").toEqual(["on the rune", "off the rune", "on the rune"])
     expect(subjects, "the first element, then the new one").toEqual([first, piece()])
   })
 
@@ -565,7 +565,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     let page!: HTMLElement
     const Layout = (): JSX.Element => {
       page = (<article data-page>a page</article>) as HTMLElement
-      const ward = createWard({ subject: page }, fades, logging(log)("the part"))
+      const ward = createWard({ subject: page }, fades, logging(log)("the rune"))
       createPresence(ward, value)
       return <section>{page}</section>
     }
@@ -575,7 +575,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     flush()
     await until(() => opacityOf(page) <= 0.01, 3000, "it left")
     await aFewFrames()
-    expect(log, "undone once it had gone").toEqual(["on the part", "off the part"])
+    expect(log, "undone once it had gone").toEqual(["on the rune", "off the rune"])
   })
 
   it("HR18: a ward made inside what a <Presence> takes away ends as its exit starts, and its ref is undone then", async () => {
@@ -620,7 +620,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     const [tab, setTab] = createSignal("a")
     const Page = (props: { readonly name: string }): JSX.Element => {
       const name = untrack(() => props.name)
-      const page = createWard(fades, { ref: (subject) => void handed.push({ part: name, subject, connected: subject.isConnected }) })
+      const page = createWard(fades, { ref: (subject) => void handed.push({ rune: name, subject, connected: subject.isConnected }) })
       return (
         <p data-page={props.name} {...page}>
           {props.name}
@@ -642,7 +642,7 @@ describe("a part's ref (probe: hooks-first)", () => {
     flush()
     await until(() => node("b") !== null && opacityOf(node("b") as HTMLElement) >= 0.99, 4000, "b landed")
     expect(
-      handed.map((each) => `${each.part}: ${each.connected}`),
+      handed.map((each) => `${each.rune}: ${each.connected}`),
       "the first on the page as its ref ran, the next one not yet",
     ).toEqual(["a: true", "b: false"])
     expect(handed[1]?.subject, "though it's the element that came").toBe(node("b"))
@@ -688,7 +688,7 @@ describe("a part's ref (probe: hooks-first)", () => {
   })
 
   it("HR21: a signal read as a ref runs is read once, and Solid reports it, as it does one read in its own ref", async () => {
-    allowDiagnostic("STRICT_READ_UNTRACKED", "the test reads a signal in a part's ref on purpose, to see it reported")
+    allowDiagnostic("STRICT_READ_UNTRACKED", "the test reads a signal in a rune's ref on purpose, to see it reported")
     const [label, setLabel] = createSignal("first")
     const titles: Array<string> = []
     const Piece = (): JSX.Element => {

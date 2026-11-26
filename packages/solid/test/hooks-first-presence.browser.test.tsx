@@ -31,7 +31,7 @@ import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvi
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPart, createPresenceRef, type HookWard, makeWard, type Part, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
+import { createRune, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -40,7 +40,7 @@ const { createWard, createPresence, createWards } = makeWard({ env: DomLive, fea
 const mouse = { pointerId: 1, pointerType: "mouse", isPrimary: true } as const
 
 // It rises in from below and leaves upward: an entrance from where its exit ended would come from above.
-const fadeUp = createPart({
+const fadeUp = createRune({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
@@ -52,7 +52,7 @@ const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
 const downOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).f
 
 /** A keyed `<Show>` of tabs over one ward, its presence, and a hover sensor made on that ward. */
-const mountTabs = (start: string | undefined, ...more: ReadonlyArray<Part>) => {
+const mountTabs = (start: string | undefined, ...more: ReadonlyArray<Rune>) => {
   const [tab, setTab] = createSignal<string | undefined>(start)
   let hovered!: Accessor<boolean>
   const Tabs = (): JSX.Element => {
@@ -92,12 +92,12 @@ const BoundaryPage = (props: { readonly name: string }): JSX.Element => {
 }
 
 /** {@link mountTabs}' tabs, with the ward handed out and its exits counted by effects made before its presence is. */
-const mountHeard = (start: string | undefined, ...parts: ReadonlyArray<Part>) => {
+const mountHeard = (start: string | undefined, ...runes: ReadonlyArray<Rune>) => {
   const [tab, setTab] = createSignal<string | undefined>(start)
   const heard = { starts: 0, completes: 0 }
   let panel!: HookWard
   const Tabs = (): JSX.Element => {
-    panel = createWard(...parts)
+    panel = createWard(...runes)
     createEffect(panel.when("exitStart"), () => {
       heard.starts += 1
     })
@@ -770,7 +770,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
       ["a frame on", () => raf()],
     ]
     // A row that only leaves, and one that's a layout element too: its own node lives on as it goes.
-    const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<Part>]> = [
+    const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<Rune>]> = [
       [false, []],
       [true, [{ layout: true }]],
     ]

@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createPresence, createWard, createWards, type HookWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard, createWards, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { closesOnEscape } from "~/lib/behaviours.ts"
 
@@ -15,9 +15,9 @@ const pairingsOf = (piece: Product): ReadonlyArray<Product> => PRODUCTS.filter((
 // backdrop, its panel and each suggestion follow the view's ward. The suggestions slide in after the
 // panel, and out before it: closing, the panel and the backdrop wait a moment, so the list visibly
 // goes first, and the view stays until they've all gone.
-const dim = createPart({ variants: { closed: { opacity: 0, transition: { delay: 0.16 } }, open: { opacity: 1 } } })
+const dim = createRune({ variants: { closed: { opacity: 0, transition: { delay: 0.16 } }, open: { opacity: 1 } } })
 
-const rise = createPart({
+const rise = createRune({
   initial: { opacity: 0, y: 24, scale: 0.97 },
   variants: {
     open: { opacity: 1, y: 0, scale: 1 },
@@ -25,7 +25,7 @@ const rise = createPart({
   },
 })
 
-const slideIn = createPart({
+const slideIn = createRune({
   initial: { opacity: 0, x: 16 },
   variants: {
     open: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 26, delay: 0.12 } },
@@ -36,7 +36,7 @@ const slideIn = createPart({
 })
 
 // A shelf's "Quick view" lifts under the pointer and gives as it's pressed.
-const nudge = createPart({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
+const nudge = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 
 /**
  * A piece's suggestions, as motion and state with no markup: `rows()` is a ward for each one still

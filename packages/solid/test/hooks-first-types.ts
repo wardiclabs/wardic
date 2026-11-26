@@ -2,17 +2,17 @@
 // prototype's loose types leave out, declared here with no implementation, to see whether each can
 // be written and what it costs the checker. Not a test file: `tsc -p tsconfig.test.json` checks it.
 //
-// - T1: `read`'s keys and values typed across several parts, a `createPart(fn)`'s config among them.
+// - T1: `read`'s keys and values typed across several runes, a `createRune(fn)`'s config among them.
 // - T2: a follower's variant names checked against the names its leader hands down.
-// - T3: the built `createPart`, given a config, checks it where it's written. Not an experiment: it's
+// - T3: the built `createRune`, given a config, checks it where it's written. Not an experiment: it's
 //   the hook's own types, kept here beside the other two.
 //
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowPart } from "../src/hooks/index.ts"
-import { createPart, type Followers, type Part, type PartConfig } from "../src/hooks/part.ts"
-import type { stageHooksOf, StagePart } from "../src/hooks/stage.ts"
+import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowRune } from "../src/hooks/index.ts"
+import { createRune, type Followers, type Rune, type RuneConfig } from "../src/hooks/rune.ts"
+import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
@@ -24,28 +24,28 @@ declare module "@wardic/solid" {
   }
 }
 
-/** A part's config: a ward's, with the hooks' keys. `follow` is typed loosely here and checked below. */
-type TypedPartConfig = Omit<WardConfig, "variants"> & {
+/** A rune's config: a ward's, with the hooks' keys. `follow` is typed loosely here and checked below. */
+type TypedRuneConfig = Omit<WardConfig, "variants"> & {
   readonly variants?: Readonly<Record<string, object>>
   readonly follow?: TypedWard<any>
   readonly show?: Accessor<boolean>
   readonly followers?: Followers
 }
 
-/** A `createPart(fn)` that keeps its config's type. */
-interface TypedFunctionPart<C> {
+/** A `createRune(fn)` that keeps its config's type. */
+interface TypedFunctionRune<C> {
   readonly config?: C
 }
 
-/** `P`'s config: a `createPart(fn)`'s, or the part itself. */
-type ConfigOf<P> = P extends TypedFunctionPart<infer C> ? C : P
+/** `P`'s config: a `createRune(fn)`'s, or the rune itself. */
+type ConfigOf<P> = P extends TypedFunctionRune<infer C> ? C : P
 
 type Intersect<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void ? I : never
 
-/** Every part's config as one: a key in several parts has every part's values. */
+/** Every rune's config as one: a key in several runes has every rune's values. */
 type Joined<P extends ReadonlyArray<unknown>> = Intersect<ConfigOf<P[number]>>
 
-/** A ward made of parts `P`: its `read` typed by them all, and its config kept for a follower to read. */
+/** A ward made of runes `P`: its `read` typed by them all, and its config kept for a follower to read. */
 type TypedWard<J> = Omit<Ward, "read"> & {
   readonly read: <K extends WardKey<J>>(key: K) => Accessor<WardValueOf<J, K & string>>
   readonly mounted: Accessor<boolean>
@@ -76,28 +76,28 @@ type NotALeaderName<N> = `"${N & string}" is not a name this ward's leader hands
 /** `V`'s names checked against `Names`: a name outside them is the error's words, where its target was. */
 type CheckedVariants<V, Names> = { readonly [N in keyof V]: N extends Names ? V[N] : NotALeaderName<N> }
 
-/** One part, its variants' names checked: the part itself when every name is its leader's. */
-type CheckedPart<Part, Names> = Part extends { readonly variants: infer V } ? Omit<Part, "variants"> & { readonly variants: CheckedVariants<V, Names> } : Part
+/** One rune, its variants' names checked: the rune itself when every name is its leader's. */
+type CheckedRune<Rune, Names> = Rune extends { readonly variants: infer V } ? Omit<Rune, "variants"> & { readonly variants: CheckedVariants<V, Names> } : Rune
 
 /** `P` with each variant's name checked against its leader's names; itself, with no leader. */
-type Following<P extends ReadonlyArray<unknown>> = [LeaderOf<P>] extends [never] ? P : { readonly [I in keyof P]: CheckedPart<P[I], NamesOf<LeaderOf<P>>> }
+type Following<P extends ReadonlyArray<unknown>> = [LeaderOf<P>] extends [never] ? P : { readonly [I in keyof P]: CheckedRune<P[I], NamesOf<LeaderOf<P>>> }
 
-export declare const typedPart: <const C extends TypedPartConfig>(make: (ward: Ward) => C) => TypedFunctionPart<C>
-export declare const typedWard: <const P extends ReadonlyArray<TypedPartConfig | TypedFunctionPart<TypedPartConfig>>>(...parts: P & Following<P>) => TypedWard<Joined<P>>
+export declare const typedRune: <const C extends TypedRuneConfig>(make: (ward: Ward) => C) => TypedFunctionRune<C>
+export declare const typedWard: <const P extends ReadonlyArray<TypedRuneConfig | TypedFunctionRune<TypedRuneConfig>>>(...runes: P & Following<P>) => TypedWard<Joined<P>>
 
-// T1: `read` across parts.
+// T1: `read` across runes.
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } } as const
 const card = typedWard(
   fade,
   { whileHover: { y: -4 } },
-  typedPart(() => ({ drag: "x", whileTap: { scale: 0.97 } })),
+  typedRune(() => ({ drag: "x", whileTap: { scale: 0.97 } })),
 )
 export const opacity: Accessor<number | undefined> = card.read("opacity")
 export const y: Accessor<number | undefined> = card.read("y")
 export const scale: Accessor<number | undefined> = card.read("scale")
-// A key no part animates is still accepted, as on a ward today: its value is a number or a string.
+// A key no rune animates is still accepted, as on a ward today: its value is a number or a string.
 export const other: Accessor<number | string | undefined> = card.read("--glow")
-// @ts-expect-error `opacity` is a number across the parts, not a string.
+// @ts-expect-error `opacity` is a number across the runes, not a string.
 export const wrong: Accessor<string> = card.read("opacity")
 
 // T2: a follower's names against its leader's.
@@ -113,15 +113,15 @@ export const alone = typedWard({ variants: { anything: { x: 0 } } })
 // @ts-expect-error "pressed" is the follower's own, which this check doesn't allow for.
 export const own = typedWard({ follow: leader, whileTap: "pressed", variants: { rest: { x: 0 }, pressed: { x: 1 } } })
 
-// T3: `createPart` given a config. A literal keeps its type with no `as const`.
-export const springy = createPart({ transition: { type: "spring", stiffness: 400, damping: 28 } })
-// @ts-expect-error `animte` is no key of a part: the error is here, not where a ward takes it.
-export const misspeltKey = createPart({ animte: { opacity: 1 } })
+// T3: `createRune` given a config. A literal keeps its type with no `as const`.
+export const springy = createRune({ transition: { type: "spring", stiffness: 400, damping: 28 } })
+// @ts-expect-error `animte` is no key of a rune: the error is here, not where a ward takes it.
+export const misspeltKey = createRune({ animte: { opacity: 1 } })
 // @ts-expect-error a transition's `type` is one of its own names.
-export const misspeltType = createPart({ transition: { type: "sprong", stiffness: 400 } })
-// A function part's config is checked the same way.
-// @ts-expect-error `animte` again, in what a function part returns.
-export const misspeltReturn = createPart(() => ({ animte: { opacity: 1 } }))
+export const misspeltType = createRune({ transition: { type: "sprong", stiffness: 400 } })
+// A function rune's config is checked the same way.
+// @ts-expect-error `animte` again, in what a function rune returns.
+export const misspeltReturn = createRune(() => ({ animte: { opacity: 1 } }))
 
 // T4: the built `<Presence>`'s props, and a hook ward's exits. As T3, the hooks' own types.
 export const pops: PresenceProps = { pop: "bottom-right", enter: false }
@@ -163,151 +163,151 @@ export const reads: ReadonlyArray<boolean> = [shown.hovering(), shown.pressing()
 export const inView = shown.inView
 // @ts-expect-error and its focus read is `focusing`.
 export const focused = shown.focused
-// The ward a function part is handed has them too.
-export const dimsOnHover = createPart((ward) => ({ animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }))
+// The ward a function rune is handed has them too.
+export const dimsOnHover = createRune((ward) => ({ animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }))
 // @ts-expect-error by the same names.
-export const dimsInView = createPart((ward) => ({ animate: () => ({ opacity: Number(ward.inView()) }) }))
+export const dimsInView = createRune((ward) => ({ animate: () => ({ opacity: Number(ward.inView()) }) }))
 
-// T8: a part's keys: Wardic's own, which every Environment's ward takes some of, and each Environment's.
+// T8: a rune's keys: Wardic's own, which every Environment's ward takes some of, and each Environment's.
 // Where a line says what a type is, the annotation is the claim: `typeOf<T>()` has to be it, not only take it.
 declare const typeOf: <T>() => T
-// A part's type is the keys it has and no others, each as a part types it, a literal still with no
+// A rune's type is the keys it has and no others, each as a rune types it, a literal still with no
 // `as const`. (It was the literal's own type at first, which lost the check inside a key's value, below.)
-const lifts = createPart({ whileHover: { y: -4 }, transition: { type: "spring", stiffness: 400, damping: 28 } })
+const lifts = createRune({ whileHover: { y: -4 }, transition: { type: "spring", stiffness: 400, damping: 28 } })
 export const liftsKeys: "whileHover" | "transition" = "whileHover" as keyof typeof lifts
-export const liftsType: Pick<PartConfig, "whileHover" | "transition"> = lifts
-export const liftsTypeBack: typeof lifts = typeOf<Pick<PartConfig, "whileHover" | "transition">>()
+export const liftsType: Pick<RuneConfig, "whileHover" | "transition"> = lifts
+export const liftsTypeBack: typeof lifts = typeOf<Pick<RuneConfig, "whileHover" | "transition">>()
 // @ts-expect-error it has no `animate`, so its type has none.
 export const liftsAnimate = lifts.animate
-// A misspelt key is still an error where the part is written, beside keys that are a part's.
-// @ts-expect-error `animte` is no key of a part's.
-export const misspeltBeside = createPart({ whileHover: { y: -4 }, animte: { opacity: 1 } })
+// A misspelt key is still an error where the rune is written, beside keys that are a rune's.
+// @ts-expect-error `animte` is no key of a rune's.
+export const misspeltBeside = createRune({ whileHover: { y: -4 }, animte: { opacity: 1 } })
 // And inside a key's value, as it was: a key a transition, a target or `followers` doesn't have.
 // @ts-expect-error `stiffnes` is no key of a spring's.
-export const misspeltInTransition = createPart({ transition: { type: "spring", stiffnes: 400 } })
+export const misspeltInTransition = createRune({ transition: { type: "spring", stiffnes: 400 } })
 // @ts-expect-error `opactiy` is no value a target animates.
-export const misspeltInTarget = createPart({ animate: { opacity: 1, opactiy: 0 } })
+export const misspeltInTarget = createRune({ animate: { opacity: 1, opactiy: 0 } })
 // @ts-expect-error `staggr` is no key of `followers`.
-export const misspeltInFollowers = createPart({ followers: { staggr: 2 } })
-// @ts-expect-error and the same in a part written in a ward's own call.
+export const misspeltInFollowers = createRune({ followers: { staggr: 2 } })
+// @ts-expect-error and the same in a rune written in a ward's own call.
 export const misspeltInACall = createWard(lifts, { transition: { type: "spring", stiffnes: 400 } })
-// A part of Wardic's keys alone fits every Environment's ward, whichever `createPart` wrote it: one a
+// A rune of Wardic's keys alone fits every Environment's ward, whichever `createRune` wrote it: one a
 // scene's wrote fits the page, and one the page's wrote fits a scene.
 declare const scene: ReturnType<typeof stageHooksOf>
 declare const crate: StageSubject
-const fades = scene.createPart({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const fades = scene.createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 export const fadesOnThePage: HookWard = createWard(fades, lifts)
 export const fadesInAScene: HookWard = scene.createWard(crate, fades, lifts)
 // A key that's only the page's is an error at the scene's `createWard` that takes it, and the error
 // names the key: alone, beside keys a scene's ward does take, and written in the call.
-const popsOut = createPart({ pop: true })
-const popsAndFades = createPart({ pop: "bottom-right", exit: { opacity: 0 } })
+const popsOut = createRune({ pop: true })
+const popsAndFades = createRune({ pop: "bottom-right", exit: { opacity: 0 } })
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes.
 export const popsInAScene = scene.createWard(crate, popsOut)
 // @ts-expect-error nor beside `exit`, which is one.
 export const popsAndFadesInAScene = scene.createWard(crate, fades, popsAndFades)
-// @ts-expect-error nor in a part written there.
+// @ts-expect-error nor in a rune written there.
 export const popsWrittenThere = scene.createWard(crate, { pop: true, exit: { opacity: 0 } })
-// @ts-expect-error nor with its Subject given as a part's.
+// @ts-expect-error nor with its Subject given as a rune's.
 export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
-// @ts-expect-error and a scene's own `createPart` says so where the part is written.
-export const popsAsAScenePart = scene.createPart({ pop: true, exit: { opacity: 0 } })
+// @ts-expect-error and a scene's own `createRune` says so where the rune is written.
+export const popsAsASceneRune = scene.createRune({ pop: true, exit: { opacity: 0 } })
 // @ts-expect-error as it does for a key misspelt inside a key's value.
-export const misspeltInAScenePart = scene.createPart({ transition: { type: "spring", stiffnes: 400 } })
+export const misspeltInASceneRune = scene.createRune({ transition: { type: "spring", stiffnes: 400 } })
 // The keys a scene's ward has nothing for are errors where they're given, each one.
 // @ts-expect-error a scene tells of no focus.
-export const focusInAScene = scene.createWard(crate, createPart({ whileFocus: { scale: 1.1 }, animate: { opacity: 1 } }))
+export const focusInAScene = scene.createWard(crate, createRune({ whileFocus: { scale: 1.1 }, animate: { opacity: 1 } }))
 // @ts-expect-error nor of what's in view.
-export const viewInAScene = scene.createWard(crate, createPart({ whileInView: { opacity: 1 }, animate: { opacity: 1 } }))
+export const viewInAScene = scene.createWard(crate, createRune({ whileInView: { opacity: 1 }, animate: { opacity: 1 } }))
 // @ts-expect-error its variants pass down its graph, so it follows no ward.
-export const followInAScene = scene.createWard(crate, createPart({ follow: shown, animate: { opacity: 1 } }))
+export const followInAScene = scene.createWard(crate, createRune({ follow: shown, animate: { opacity: 1 } }))
 // @ts-expect-error and times no followers.
-export const followersInAScene = scene.createWard(crate, createPart({ followers: { stagger: 0.1 }, animate: { opacity: 1 } }))
+export const followersInAScene = scene.createWard(crate, createRune({ followers: { stagger: 0.1 }, animate: { opacity: 1 } }))
 // A ward on a Stage is given something: with nothing, it has no Subject.
-// @ts-expect-error no Subject, and no part to give one.
+// @ts-expect-error no Subject, and no rune to give one.
 export const nothingInAScene = scene.createWard()
-// A part with no keys fits both, as one of Wardic's keys does.
-const saysNothing = createPart({})
+// A rune with no keys fits both, as one of Wardic's keys does.
+const saysNothing = createRune({})
 export const nothingFits: ReadonlyArray<HookWard> = [createWard(saysNothing), scene.createWard(crate, saysNothing)]
-// What the error says, read off the hook's own type for that part: the key, and whose ward it isn't.
+// What the error says, read off the hook's own type for that rune: the key, and whose ward it isn't.
 export const whyNotPop: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<[StageSubject, typeof popsOut]>>[1]>["pop"]>()
-// What a scene's ward does take still checks, its Subject first or a part's.
+// What a scene's ward does take still checks, its Subject first or a rune's.
 export const fadesBySubject: HookWard = scene.createWard({ subject: crate }, fades, { transition: { type: "spring", stiffness: 300 } })
-// An accessor of its Subject is a part's `subject`: given first, the hooks would read it as a part.
+// An accessor of its Subject is a rune's `subject`: given first, the hooks would read it as a rune.
 export const fadesByAccessor: HookWard = scene.createWard({ subject: () => crate }, fades)
 // @ts-expect-error so its types take a Subject first, and no accessor of one.
 export const accessorFirst = scene.createWard(() => crate, fades)
-// A function part is the page's: a Stage's ward carries none, and its types say so where one is given.
-// @ts-expect-error a function part isn't carried on a Stage.
+// A function rune is the page's: a Stage's ward carries none, and its types say so where one is given.
+// @ts-expect-error a function rune isn't carried on a Stage.
 export const dimsInAScene = scene.createWard(crate, dimsOnHover)
-export const whyNotDims: "a function part (`createPart(fn)`) isn't carried on a Stage" = typeOf<Parameters<typeof scene.createWard<[StageSubject, typeof dimsOnHover]>>[1]>()
-// @ts-expect-error and a scene's `createPart` takes a config, never a function of its ward.
-export const dimsAsAScenePart = scene.createPart(() => ({ animate: { opacity: 1 } }))
-// A scene's rows are a scene's parts too: its list and its presence take what its ward takes.
+export const whyNotDims: "a function rune (`createRune(fn)`) isn't carried on a Stage" = typeOf<Parameters<typeof scene.createWard<[StageSubject, typeof dimsOnHover]>>[1]>()
+// @ts-expect-error and a scene's `createRune` takes a config, never a function of its ward.
+export const dimsAsASceneRune = scene.createRune(() => ({ animate: { opacity: 1 } }))
+// A scene's rows are a scene's runes too: its list and its presence take what its ward takes.
 declare const crates: Accessor<ReadonlyArray<StageSubject>>
 export const deepRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), fades)
 export const deepOne = scene.createPresence(() => crate, { subject: crate, drag: "z" }, fades)
 // @ts-expect-error `pop` is no key of a scene's row.
 export const poppedRows = scene.createWards(crates, (row) => ({ subject: row.item }), { pop: true })
-// @ts-expect-error and a row carries no function part.
+// @ts-expect-error and a row carries no function rune.
 export const dimmedRows = scene.createWards(crates, (row) => ({ subject: row.item }), dimsOnHover)
 // @ts-expect-error nor does its presence.
 export const dimmedOne = scene.createPresence(() => crate, { subject: crate }, dimsOnHover)
 // A key that's only a scene's is an error at the page's `createWard` that takes it, the same way.
-const onTheGround = scene.createPart({ dragPlane: "ground" })
-const dragsOnTheGround = scene.createPart({ drag: true, dragPlane: "ground", whileDrag: { scale: 1.1 } })
+const onTheGround = scene.createRune({ dragPlane: "ground" })
+const dragsOnTheGround = scene.createRune({ drag: true, dragPlane: "ground", whileDrag: { scale: 1.1 } })
 // @ts-expect-error "dragPlane" isn't a key a ward on the page takes.
 export const groundOnThePage = createWard(onTheGround)
 // @ts-expect-error nor beside `drag` and `whileDrag`, which are.
 export const dragsOnThePage = createWard(lifts, dragsOnTheGround)
-// `drag` is each Environment's own key, by one name. In a Stage's part it's a Stage's, which has a
-// `z`, so the page doesn't take that part whatever axis it gives; in the page's, a Stage does.
-const dragsDeep = scene.createPart({ drag: "z", whileDrag: { scale: 1.1 } })
+// `drag` is each Environment's own key, by one name. In a Stage's rune it's a Stage's, which has a
+// `z`, so the page doesn't take that rune whatever axis it gives; in the page's, a Stage does.
+const dragsDeep = scene.createRune({ drag: "z", whileDrag: { scale: 1.1 } })
 // @ts-expect-error `"z"` is no axis of the page's drag.
 export const deepOnThePage = createWard(dragsDeep)
 // @ts-expect-error nor is a Stage's `drag: "x"` the page's, its type being a Stage's drag.
-export const stageDragOnThePage = createWard(scene.createPart({ drag: "x" }))
-export const pageDragInAScene: HookWard = scene.createWard(crate, createPart({ drag: "x" }))
+export const stageDragOnThePage = createWard(scene.createRune({ drag: "x" }))
+export const pageDragInAScene: HookWard = scene.createWard(crate, createRune({ drag: "x" }))
 // Not yet: what a target may animate is still the page's on a Stage, an element's `width` among it.
 // The value names are split in the step after `ref`, and this line is an error from then.
 export const widthInAScene: HookWard = scene.createWard(crate, { animate: { width: 100 } })
-// A bare function is still no part, as it wasn't: a part is a config, or `createPart(fn)`.
+// A bare function is still no rune, as it wasn't: a rune is a config, or `createRune(fn)`.
 // @ts-expect-error a function isn't a config.
 export const bareFunction = createWard(() => ({ animate: { opacity: 1 } }))
 export const whyNotBare: "a function isn't a config" = typeOf<Parameters<typeof createWard<[() => { animate: { opacity: number } }]>>[0]>()
-// A hook of an app's own passes parts on, taken as `Part`: one, many, or either of two. (Taken as a
-// type parameter, `<P extends Part>(part: P)`, it can't: the checker doesn't know that part's keys yet.)
-export const passesOne = (part: Part): HookWard => createWard(lifts, part)
-export const passesConfig = (part: PartConfig): HookWard => createWard(lifts, part)
-export const passesMany = (...parts: ReadonlyArray<Part>): HookWard => createWard(lifts, ...parts)
+// A hook of an app's own passes runes on, taken as `Rune`: one, many, or either of two. (Taken as a
+// type parameter, `<P extends Rune>(rune: P)`, it can't: the checker doesn't know that rune's keys yet.)
+export const passesOne = (rune: Rune): HookWard => createWard(lifts, rune)
+export const passesConfig = (rune: RuneConfig): HookWard => createWard(lifts, rune)
+export const passesMany = (...runes: ReadonlyArray<Rune>): HookWard => createWard(lifts, ...runes)
 declare const oneOrTheOther: typeof lifts | typeof popsAndFades
 export const passesEither: HookWard = createWard(oneOrTheOther)
 export const passesNone: ReadonlyArray<HookWard> = [createWard(), createWard({})]
-// The page's own parts are taken as they were: a part with its keys, a function part, one written there.
+// The page's own runes are taken as they were: a rune with its keys, a function rune, one written there.
 export const asBefore: HookWard = createWard(lifts, popsAndFades, dimsOnHover, { layout: true, transition: { type: "spring", stiffness: 300 }, onUpdate: (latest) => void latest })
 
-// T9: a list's parts are checked key by key, as a ward's are: a part kept in a constant, one written
+// T9: a list's runes are checked key by key, as a ward's are: a rune kept in a constant, one written
 // in the call, and what a function of the row gives.
-// A Stage's rows: one of the page's keys beside keys a Stage takes, which passed while a row's part was
+// A Stage's rows: one of the page's keys beside keys a Stage takes, which passed while a row's rune was
 // one plain type.
 declare const tab: Accessor<{ readonly id: string } | undefined>
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes.
 export const poppedConstantRows = scene.createWards(crates, (row) => ({ subject: row.item }), popsAndFades)
 // @ts-expect-error nor `follow`, which compiled beside `animate` and then threw as each row's ward was made.
-export const followingRows = scene.createWards(crates, (row) => ({ subject: row.item }), createPart({ follow: shown, animate: { opacity: 1 } }))
+export const followingRows = scene.createWards(crates, (row) => ({ subject: row.item }), createRune({ follow: shown, animate: { opacity: 1 } }))
 // @ts-expect-error nor in what a function of the row gives, beside its Subject.
 export const poppedByRow = scene.createWards(crates, (row) => ({ subject: row.item, pop: true }))
-// @ts-expect-error and a function part is still no row's on a Stage, given by a function as it is given as it is.
+// @ts-expect-error and a function rune is still no row's on a Stage, given by a function as it is given as it is.
 export const dimmedByRow = scene.createWards(crates, (row) => ({ subject: row.item }), () => dimsOnHover)
 // What the error says, read off the hook's own type as a ward's is: the key, and whose ward it isn't.
 export const whyNotPoppedRows: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWards<StageSubject, [typeof popsAndFades]>>[1]>["pop"]>()
-// A Stage's presence takes a row's parts, checked the same way.
+// A Stage's presence takes a row's runes, checked the same way.
 // @ts-expect-error "pop" again, in a constant.
 export const poppedOne = scene.createPresence(() => crate, { subject: crate }, popsAndFades)
 // @ts-expect-error and in what a function of the row gives.
 export const poppedOneByRow = scene.createPresence(() => crate, (row) => ({ subject: row.item, pop: true }))
 // The page's rows: one of a Stage's keys beside keys the page takes.
-const groundedAndScaled = scene.createPart({ dragPlane: "ground", whileDrag: { scale: 1.1 } })
+const groundedAndScaled = scene.createRune({ dragPlane: "ground", whileDrag: { scale: 1.1 } })
 // @ts-expect-error "dragPlane" isn't a key a ward on the page takes.
 export const groundedRows = createWards(pieces, groundedAndScaled)
 // @ts-expect-error nor in what a function of the row gives.
@@ -317,18 +317,18 @@ export const groundedValueRows = createWards({ value: tab }, groundedAndScaled)
 // @ts-expect-error nor in a list its visitor reorders.
 export const groundedReorder = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, groundedAndScaled)
 export const whyNotGroundedRows: '"dragPlane" isn\'t a key a ward on the page takes' = typeOf<Required<Parameters<typeof createWards<{ readonly id: string }, [typeof groundedAndScaled]>>[1]>["dragPlane"]>()
-// A misspelt key in what a function of the row gives is an error too, beside keys that are a part's:
-// with one plain type for a row's part, only a part with no key of a part's at all was.
-// @ts-expect-error `animte` is no key of a part's.
+// A misspelt key in what a function of the row gives is an error too, beside keys that are a rune's:
+// with one plain type for a row's rune, only a rune with no key of a rune's at all was.
+// @ts-expect-error `animte` is no key of a rune's.
 export const misspeltByRow = createWards(pieces, (row) => ({ animte: { opacity: 1 }, custom: row.index() }))
 // Not caught: a key misspelt inside a key's value, in what a function gives. The checker has no
-// error for what's extra inside a returned literal. Written in the call, or in a `createPart`, it is one.
+// error for what's extra inside a returned literal. Written in the call, or in a `createRune`, it is one.
 export const misspeltInsideByRow = createWards(pieces, (row) => ({ transition: { type: "spring", stiffnes: 400 }, custom: row.index() }))
 // @ts-expect-error `stiffnes` is no key of a spring's.
 export const misspeltInsideARow = createWards(pieces, { transition: { type: "spring", stiffnes: 400 } })
-// @ts-expect-error and what's no object is still no part.
+// @ts-expect-error and what's no object is still no rune.
 export const numberedRows = createWards(pieces, 5)
-// What a list takes, it takes as it did: a part with its keys, a function part, a function of the row
+// What a list takes, it takes as it did: a rune with its keys, a function rune, a function of the row
 // that gives either, and one written there. Its rows carry the list's items.
 export const pageRows = createWards(pieces, lifts, popsAndFades, dimsOnHover, (row) => ({ custom: row.item.id, layout: true }), () => dimsOnHover, { transition: { type: "spring", stiffness: 300 } })
 export const firstRow: { readonly id: string } | undefined = pageRows()[0]?.item
@@ -337,15 +337,15 @@ export const keyedRows = createWards({ each: pieces, key: (piece) => piece.id, i
 export const valueRows = createWards({ value: tab, key: (now) => now.id, initial: false }, lifts, (row) => ({ custom: row.item.id }))
 export const valueRowItem: { readonly id: string } = typeOf<ReturnType<typeof valueRows>[number]["item"]>()
 export const sceneRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), lifts, fades, { whileHover: { scale: 1.1 } })
-// A hook of an app's own passes a list's parts on, taken as `RowPart`.
-export const passesRowsOn = (...parts: ReadonlyArray<RowPart<{ readonly id: string }>>): Accessor<ReadonlyArray<HookWard>> => createWards(pieces, ...parts)
+// A hook of an app's own passes a list's runes on, taken as `RowRune`.
+export const passesRowsOn = (...runes: ReadonlyArray<RowRune<{ readonly id: string }>>): Accessor<ReadonlyArray<HookWard>> => createWards(pieces, ...runes)
 
-// T10: a part's `ref`: handed its Subject, which each Environment types as its own, and returning
+// T10: a rune's `ref`: handed its Subject, which each Environment types as its own, and returning
 // nothing or its cleanup.
 declare const close: () => void
-// On the page a Subject is an element, with no annotation: a part written in a constant, one written
+// On the page a Subject is an element, with no annotation: a rune written in a constant, one written
 // in the call, and one a function of the row gives.
-const closesOnEscape = createPart({
+const closesOnEscape = createRune({
   ref: (subject) => {
     const onKey = (event: KeyboardEvent): void => void (event.key === "Escape" && close())
     subject.addEventListener("keydown", onKey)
@@ -353,8 +353,8 @@ const closesOnEscape = createPart({
   },
 })
 type RefOf<Subject> = ((subject: Subject) => void | (() => void)) | undefined
-export const pageRef: RefOf<HTMLElement> = typeOf<PartConfig["ref"]>()
-export const pageRefBack: PartConfig["ref"] = typeOf<RefOf<HTMLElement>>()
+export const pageRef: RefOf<HTMLElement> = typeOf<RuneConfig["ref"]>()
+export const pageRefBack: RuneConfig["ref"] = typeOf<RefOf<HTMLElement>>()
 export const closes: HookWard = createWard(lifts, closesOnEscape, { ref: (subject) => void subject.focus() })
 // What a row's `ref` needs of its item is read in the row's function, which a list calls untracked:
 // read as the `ref` runs, it's read once all the same, and Solid says so.
@@ -362,20 +362,20 @@ export const rowRefs = createWards(pieces, (row) => {
   const id = row.item.id
   return { ref: (subject) => void subject.setAttribute("data-piece", id) }
 })
-// A function part's config has one too: its body is the setup, once for its ward, and its `ref` the
+// A function rune's config has one too: its body is the setup, once for its ward, and its `ref` the
 // half for each Subject.
-export const marksItsSubjects = createPart(() => {
+export const marksItsSubjects = createRune(() => {
   const marked: Array<HTMLElement> = []
   return { ref: (subject) => void marked.push(subject) }
 })
 // On a Stage it's the Stage's Subject.
 declare const spin: (subject: StageSubject) => void
-export const stageRef: RefOf<StageSubject> = typeOf<StagePart["ref"]>()
-export const stageRefBack: StagePart["ref"] = typeOf<RefOf<StageSubject>>()
-const spins = scene.createPart({ ref: (subject) => spin(subject) })
+export const stageRef: RefOf<StageSubject> = typeOf<StageRune["ref"]>()
+export const stageRefBack: StageRune["ref"] = typeOf<RefOf<StageSubject>>()
+const spins = scene.createRune({ ref: (subject) => spin(subject) })
 export const spinsInAScene: HookWard = scene.createWard(crate, spins, fades, { ref: (subject) => spin(subject) })
 export const sceneRowRefs = scene.createWards(crates, (row) => ({ subject: row.item, ref: (subject) => spin(subject) }))
-// A part's `ref` is its Environment's: one written for an element isn't a Stage's, nor a Stage's the page's.
+// A rune's `ref` is its Environment's: one written for an element isn't a Stage's, nor a Stage's the page's.
 // @ts-expect-error a Stage's Subject is no element.
 export const closesInAScene = scene.createWard(crate, closesOnEscape)
 // @ts-expect-error nor in a Stage's row.
@@ -384,9 +384,9 @@ export const closesInASceneRow = scene.createWards(crates, (row) => ({ subject: 
 export const spinsOnThePage = createWard(spins)
 // What it returns is nothing, or the function that undoes it.
 // @ts-expect-error a number is neither.
-export const returnsANumber = createPart({ ref: () => 5 })
+export const returnsANumber = createRune({ ref: () => 5 })
 // @ts-expect-error nor is a promise: a `ref` isn't waited for.
-export const returnsAPromise = createPart({ ref: async () => undefined })
-// And `ref` is a key as any other: misspelt, it's an error where the part is written.
-// @ts-expect-error `rf` is no key of a part's.
-export const misspeltRef = createPart({ rf: (subject: HTMLElement) => void subject })
+export const returnsAPromise = createRune({ ref: async () => undefined })
+// And `ref` is a key as any other: misspelt, it's an error where the rune is written.
+// @ts-expect-error `rf` is no key of a rune's.
+export const misspeltRef = createRune({ rf: (subject: HTMLElement) => void subject })

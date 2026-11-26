@@ -61,7 +61,7 @@ export type MakeWardOptions<F> = MakeWardSettings & {
  * `layout`, `w` when it was given `elements`, and `with`, the same again with more Features.
  */
 export type MadeWard<F, E extends boolean = false> = Omit<WardicInstance<F>, "w"> & {
-  /** One element's motion, made of parts: spread it on the element. */
+  /** One element's motion, made of runes: spread it on the element. */
   readonly createWard: HookWardOf
   /** A ward for each item of a list, kept until its exit has landed. */
   readonly createWards: HookWardsOf

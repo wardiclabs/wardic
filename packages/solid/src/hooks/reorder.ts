@@ -1,5 +1,5 @@
 /**
- * `createReorder(list, ...parts)` (probe: hooks-first): a list its visitor drags into a new order, or
+ * `createReorder(list, ...runes)` (probe: hooks-first): a list its visitor drags into a new order, or
  * reorders from the keyboard, as one hook. `createWards` with a drag: it gives the list's own ward,
  * and a row for each item.
  *
@@ -17,16 +17,16 @@
  *   item, in the list's order, each with its `item` and its `index()`, as `createWards` gives. A row is
  *   a layout element the group drags along its axis, raised while it's held, and a tab stop for the
  *   keyboard reorder.
- * - **The parts** are every row's, and a function among them is called for each row, as a list's are.
+ * - **The runes** are every row's, and a function among them is called for each row, as a list's are.
  * - **The group's own** is what a Reorder group's is: `move(item, toIndex)`, its `axis()`, and
  *   `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`.
  *
  * It's the binding's `reorderGroup` and `reorderItem` underneath, which are refs that carry their
  * props already, as a ward is, with no context between them: the group is handed to each item. This
- * adds the rows, the parts and the name.
+ * adds the rows, the runes and the name.
  *
  * Not carried in this probe: `key`, for a list whose items are made again (they match by identity, as
- * the group's `values` do); a `createPart(fn)` among the parts; and `follow`.
+ * the group's `values` do); a `createRune(fn)` among the runes; and `follow`.
  *
  * @module
  */
@@ -36,8 +36,8 @@ import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, reorderItem, type ReorderItemConfig } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import { fixed, rawWardOf } from "./ward.ts"
-import type { OnThePage } from "./part.ts"
-import { type RowPart, type RowPartsGiven, rowsOf, type RowWard } from "./wards.ts"
+import type { OnThePage } from "./rune.ts"
+import { type RowRune, type RowRunesGiven, rowsOf, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
@@ -55,10 +55,10 @@ export type ReorderList<T> = ReorderGroup<T> & {
   readonly rows: Accessor<ReadonlyArray<RowWard<T>>>
 }
 
-/** `createReorder(list, ...parts)`: its rows' parts checked as a list's are, key by key. */
-export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...parts: RowPartsGiven<T, A, OnThePage>) => ReorderList<T>
+/** `createReorder(list, ...runes)`: its rows' runes checked as a list's are, key by key. */
+export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...runes: RowRunesGiven<T, A, OnThePage>) => ReorderList<T>
 
-/** `config` with `item` as its value in the group: the config is the hook's own, joined from the row's parts. */
+/** `config` with `item` as its value in the group: the config is the hook's own, joined from the row's runes. */
 const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.defineProperty(config, "value", { value: item, enumerable: true }) as unknown as ReorderItemConfig<T>
 
 /**
@@ -72,7 +72,7 @@ const valued = <T>(config: WardConfig, item: T): ReorderItemConfig<T> => Object.
  *   <For each={list.rows()}>{(row) => <li {...row}>{row.item.name}</li>}</For>
  * </ul>
  */
-export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...parts: ReadonlyArray<RowPart<T>>): ReorderList<T> => {
+export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...runes: ReadonlyArray<RowRune<T>>): ReorderList<T> => {
   const list = reorderGroup<T>({
     values: source.each,
     onReorder: source.onReorder,
@@ -82,7 +82,7 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...par
     instructions: source.instructions,
     style: source.style,
   })
-  /** A row's ward: the group's item for `item`, of the config its parts join into. */
+  /** A row's ward: the group's item for `item`, of the config its runes join into. */
   const itemOf = (item: T) =>
     rawWardOf(() => ({
       kind: SLIM,
@@ -95,7 +95,7 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...par
       },
     }))
   // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
-  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, parts)
+  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, runes)
   // Not enumerable, so a spread of the group never sees it.
   return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
 }

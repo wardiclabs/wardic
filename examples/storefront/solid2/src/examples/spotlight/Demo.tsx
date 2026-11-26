@@ -3,7 +3,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createSpring, createTransform } from "@wardic/solid"
-import { createPart, createWard } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createEffect, createSignal, For, untrack } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -16,13 +16,13 @@ const lighting = {
 } as const
 
 /**
- * A part for any ward: its element turns toward the pointer over it, up to `degrees` at its edge, and
- * carries where the pointer is as `--light-x` and `--light-y`. A function part, since it listens to
+ * A rune for any ward: its element turns toward the pointer over it, up to `degrees` at its edge, and
+ * carries where the pointer is as `--light-x` and `--light-y`. A function rune, since it listens to
  * the ward it's part of: it's handed that ward, and what it returns joins the ward's config as any
- * other part does.
+ * other rune does.
  */
 const towardThePointer = (degrees: number) =>
-  createPart((ward) => {
+  createRune((ward) => {
     const reduced = useReducedMotion()
     // Where the pointer is over the element, from -1 to 1 across and down: 0, 0 at its centre.
     const [across, setAcross] = createSignal(0)
@@ -69,7 +69,7 @@ const towardThePointer = (degrees: number) =>
 
 /**
  * A spotlight card's motion, with no markup: under the pointer its light comes on, sits where the
- * pointer is, and the card turns toward it, up to `tilt` degrees at its edge. Two parts: the light
+ * pointer is, and the card turns toward it, up to `tilt` degrees at its edge. Two runes: the light
  * coming on, and {@link towardThePointer}. Spread `card` on the element; the stylesheet reads
  * `--light`, `--light-x` and `--light-y`.
  */

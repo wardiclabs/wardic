@@ -2,13 +2,13 @@ import { Select } from "@kobalte/core/select"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createPresence, createWard, type HookWard, useAnimateLayout } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard, type HookWard, useAnimateLayout } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { products } from "~/lib/store.ts"
 
 // The list grows from the edge it opens from, and shrinks back there as it goes. Kobalte writes that
 // edge into a variable, which the list's own style reads.
-const grow = createPart({
+const grow = createRune({
   initial: { opacity: 0, scale: 0.94 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.94 },

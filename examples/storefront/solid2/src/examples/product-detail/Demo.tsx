@@ -1,16 +1,16 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createPresence, createWard, type HookWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { closesOnEscape } from "~/lib/behaviours.ts"
 import { products } from "~/lib/store.ts"
 
 // The view's backdrop and its text come and go with the view: each follows the view's frame, which
 // says "closed" and "open", and these are what the two do under those names.
-const fade = createPart({ variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
+const fade = createRune({ variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
 // The text fades in once the card has grown into the view, and out at once when it closes.
-const riseIn = createPart({
+const riseIn = createRune({
   initial: { opacity: 0, y: 8 },
   variants: {
     open: { opacity: 1, y: 0, transition: { delay: 0.15 } },

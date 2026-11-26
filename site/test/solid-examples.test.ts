@@ -286,6 +286,6 @@ describe("the Solid bindings' examples (#618)", () => {
     expect(problemsIn([{ where: "hooks-right", code: right, bindings: ["solid2"], hooks: true }]), "the hooks' createWard, createPresence and Presence").toEqual([])
     expect(problemsIn([{ where: "main-entry", code: right, bindings: ["solid2"] }]).length, "the same lines read as the main entry's don't typecheck").toBeGreaterThan(0)
     const misspelt = problemsIn([{ where: "hooks-misspelt", code: `const card = createWard({ animte: { opacity: 1 } })`, bindings: ["solid2"], hooks: true }])
-    expect(misspelt.some((problem) => problem.includes("animte")), "and a misspelt key of a part's fails, by its name").toBe(true)
+    expect(misspelt.some((problem) => problem.includes("animte")), "and a misspelt key of a rune's fails, by its name").toBe(true)
   })
 })

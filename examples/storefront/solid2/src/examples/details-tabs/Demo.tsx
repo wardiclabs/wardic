@@ -1,12 +1,12 @@
 import { Tabs } from "@kobalte/core/tabs"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createPart, createWard } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { product } from "~/lib/store.ts"
 
 // A panel fades up in each time its tab is chosen.
-const fadeIn = createPart({
+const fadeIn = createRune({
   initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0 },
   transition: { type: "tween", duration: 0.2 },

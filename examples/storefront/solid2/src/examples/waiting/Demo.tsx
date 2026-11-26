@@ -10,7 +10,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, children, createContext, createMemo, createSignal, For, Loading, Show, useContext } from "solid-js"
 import { getProduct } from "~/server/store.ts"
 
@@ -26,7 +26,7 @@ type Wait = "skeleton" | "hold"
 const WaitContext = createContext<Accessor<Wait>>()
 
 // Each page fades in and out; what the two share flies on top of that.
-const fade = createPart({
+const fade = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },

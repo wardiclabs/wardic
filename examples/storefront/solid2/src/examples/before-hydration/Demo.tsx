@@ -1,7 +1,7 @@
 import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createWard, type Part } from "@wardic/solid/hooks"
+import { createWard, type Rune } from "@wardic/solid/hooks"
 import { createSignal, onSettled, Show } from "solid-js"
 
 const zoomOut = {
@@ -18,7 +18,7 @@ const rise = {
  * A banner's entrance, with no markup: the banner names a variant, its `photo` follows first, and each
  * `line()` after it, `stagger` seconds apart, in the order they're made. Nothing here asks for the
  * server: Wardic writes this entrance into the page's CSS, so it plays from the first paint. A line
- * takes more parts, such as a button's hover and press.
+ * takes more runes, such as a button's hover and press.
  */
 export function createBanner(options: { readonly stagger?: number; readonly delay?: number } = {}) {
   const banner = createWard({
@@ -27,7 +27,7 @@ export function createBanner(options: { readonly stagger?: number; readonly dela
     animate: "shown",
   })
   const photo = createWard({ follow: banner, variants: zoomOut })
-  const line = (...more: ReadonlyArray<Part>) => createWard({ follow: banner, variants: rise }, ...more)
+  const line = (...more: ReadonlyArray<Rune>) => createWard({ follow: banner, variants: rise }, ...more)
   return { banner, photo, line }
 }
 

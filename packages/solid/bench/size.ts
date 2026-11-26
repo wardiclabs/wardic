@@ -179,7 +179,7 @@ render(() => <WardicProvider env={DomLive}><Card /></WardicProvider>, document.b
 
 /** What each of the hooks' apps renders (probe: hooks-first): its component's body, and its markup. */
 const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: string; readonly solid?: string }>> = {
-  // One plain part: the hooks' `createWard` straight onto today's ward.
+  // One plain rune: the hooks' `createWard` straight onto today's ward.
   ward: {
     body: `const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
@@ -189,10 +189,10 @@ const HOOKS: Readonly<Record<string, { readonly body: string; readonly markup: s
     body: `const card = createWard({ animate: { opacity: 1 }, whileHover: { scale: 1.1 }, transition: { duration: 0.3 } })`,
     markup: `<div {...card}>hi</div>`,
   },
-  // Two parts, one a `createPart(fn)`: the joined config and the ward it's handed.
-  parts: {
+  // Two runes, one a `createRune(fn)`: the joined config and the ward it's handed.
+  runes: {
     body: `const fade = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-  const card = createWard(fade, createPart((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
+  const card = createWard(fade, createRune((made) => ({ transition: { duration: 0.3 }, onUpdate: () => void made })))`,
     markup: `<div {...card}>hi</div>`,
   },
   // A leader and a follower, timed by `followers`.
@@ -225,17 +225,17 @@ const ON_DEMAND = "h2-hover"
  * `makeWard` given its Features at once (`made`); or from one given `elements` too, for its `w`.
  */
 const MADE = {
-  auto: { imported: "createPart, createWard, createWards", made: () => "", named: "void createPart\nvoid createWards\n" },
+  auto: { imported: "createRune, createWard, createWards", made: () => "", named: "void createRune\nvoid createWards\n" },
   // Its `env` said, as a `makeWard` had to before the DOM's was the default: the app builds on those commits too.
   made: {
-    imported: "createPart, makeWard",
+    imported: "createRune, makeWard",
     made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards } = makeWard({ env: DomLive, features: [${features}] })\n`,
-    named: "void createPart\nvoid createWards\n",
+    named: "void createRune\nvoid createWards\n",
   },
   elements: {
-    imported: "createPart, elements, makeWard",
+    imported: "createRune, elements, makeWard",
     made: (features: string) => `import { DomLive } from "@wardic/dom"\nconst { createWard, createWards, w } = makeWard({ env: DomLive, features: [${features}], elements })\n`,
-    named: "void createPart\nvoid createWards\nvoid w\n",
+    named: "void createRune\nvoid createWards\nvoid w\n",
   },
 } as const
 
@@ -454,7 +454,7 @@ const EVERY_APP: ReadonlyArray<App> = [
   // The hooks-first probe's apps: today's kept ward as their baseline, then each piece of the hooks.
   { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
-  { name: "h2-parts", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "parts") },
+  { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes") },
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
   { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
   { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },

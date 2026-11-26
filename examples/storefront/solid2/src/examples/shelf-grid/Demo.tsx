@@ -1,14 +1,14 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createReorder } from "@wardic/solid/hooks"
+import { createRune, createReorder } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 const PIECES = PRODUCTS.slice(0, 8)
 
 // A piece picked up comes forward off the shelf, onto the deepest of the theme's shadows.
-const lift = createPart({ whileDrag: { scale: 1.06, "box-shadow": "var(--shadow-l)" } })
-const springy = createPart({ transition: { type: "spring", stiffness: 460, damping: 34 } })
+const lift = createRune({ whileDrag: { scale: 1.06, "box-shadow": "var(--shadow-l)" } })
+const springy = createRune({ transition: { type: "spring", stiffness: 460, damping: 34 } })
 
 /**
  * A shelf arranged by its visitor, as motion and state with no markup. `list` is the grid's group,

@@ -2,14 +2,14 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createReorder } from "@wardic/solid/hooks"
+import { createRune, createReorder } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 const PIECES = PRODUCTS.slice(4, 7)
 
 // A piece picked up comes forward a little, onto the deeper of the theme's shadows.
-const lift = createPart({ whileDrag: { scale: 1.04, "box-shadow": "var(--shadow-m)" } })
-const springy = createPart({ transition: { type: "spring", stiffness: 480, damping: 34 } })
+const lift = createRune({ whileDrag: { scale: 1.04, "box-shadow": "var(--shadow-m)" } })
+const springy = createRune({ transition: { type: "spring", stiffness: 480, damping: 34 } })
 
 /**
  * Pieces compared side by side, in the order their visitor wants, as motion and state with no markup.

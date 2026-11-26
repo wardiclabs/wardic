@@ -3,7 +3,7 @@
 // loop would. What the page's hooks share with another Environment's, run where nothing of the page's
 // can help: no element, no style, no Feature, no provider.
 //
-// - HS1: parts join over a Stage's ward, its Subject given first: `initial` from one part, `animate`
+// - HS1: runes join over a Stage's ward, its Subject given first: `initial` from one rune, `animate`
 //   and `transition` from another, and the Subject lands.
 // - HS2: `show`: not shown, it leaves to its `initial` (it has no `exit`), `shown()` false at once and
 //   `mounted()` false once it has landed.
@@ -11,9 +11,9 @@
 //   exit has landed, then goes.
 // - HS4: one value at a time on one Subject: the value that was leaves before the next one enters.
 // - HS5: what isn't carried is an error that says so: a ward with no Subject, and `follow`.
-// - HS6: a Stage's part, by its type, has only keys its ward takes: each one given, none throws, and
+// - HS6: a Stage's rune, by its type, has only keys its ward takes: each one given, none throws, and
 //   a focus's and a view's, which the type leaves out, do.
-// - HS7: a part's `ref` is handed its ward's Subject, each part's in turn; undone once its exit has
+// - HS7: a rune's `ref` is handed its ward's Subject, each rune's in turn; undone once its exit has
 //   landed and not as it starts to leave, and run again when it's shown again.
 // - HS8: a row's `ref` is handed that row's Subject, and a Subject given as an accessor is followed:
 //   the last one's undone and the next one's run.
@@ -28,7 +28,7 @@ import * as Layer from "effect/Layer"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import type { HookWard } from "../src/hooks/index.ts"
-import { type StageKeys, stageHooksOf, type StagePart } from "../src/hooks/stage.ts"
+import { type StageKeys, stageHooksOf, type StageRune } from "../src/hooks/stage.ts"
 
 interface Box {
   readonly isBox: true
@@ -103,7 +103,7 @@ const rendered = <A,>(rows: Accessor<A>): void => {
 }
 
 describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
-  it("HS1: parts join over a Stage's ward, its Subject first", async () => {
+  it("HS1: runes join over a Stage's ward, its Subject first", async () => {
     const { hooks, frames } = makeStage()
     const crate = box("crate", 50)
     const Crate = () => {
@@ -112,7 +112,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     }
     mountTree(() => <Crate />)
     await frames(1)
-    expect(crate.x, "its `initial`, from the first part").toBeLessThan(50)
+    expect(crate.x, "its `initial`, from the first rune").toBeLessThan(50)
     await frames(12)
     expect(crate.x, "its `animate`, from the second").toBe(100)
   })
@@ -194,16 +194,16 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     createRoot((dispose) => {
       expect(() => hooks.createWard({ animate: { x: 1 } }), "no Subject").toThrow(/its Subject/)
       const leader = hooks.createWard(crate, { animate: { x: 1 } })
-      // @ts-expect-error `follow` is no key of a Stage's part: its types say so before its ward does.
+      // @ts-expect-error `follow` is no key of a Stage's rune: its types say so before its ward does.
       expect(() => hooks.createWard(box("other"), { follow: leader }), "follow").toThrow(/`follow` isn't carried/)
       dispose()
     })
   })
 
-  it("HS6: every key of Wardic's a Stage's part may have, its ward takes, and a focus's and a view's it throws for", () => {
+  it("HS6: every key of Wardic's a Stage's rune may have, its ward takes, and a focus's and a view's it throws for", () => {
     const { hooks } = makeStage()
     createRoot((dispose) => {
-      // Each key of Wardic's a Stage's part has, by its type: a key added to the type is an error on
+      // Each key of Wardic's a Stage's rune has, by its type: a key added to the type is an error on
       // this object until it's here too, and then its ward has to take it. A Stage's own keys aren't
       // here: its drag's, which this Stage has nothing to drag with, and its `subject` and `ref`,
       // which the hooks read and its ward's config never sees.
@@ -220,10 +220,10 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
         whileDrag: { x: 4 },
         show: () => true,
         enter: false,
-      } satisfies Required<Omit<StagePart, keyof StageKeys>>
+      } satisfies Required<Omit<StageRune, keyof StageKeys>>
       expect(() => hooks.createWard(box("every"), every), "its own keys").not.toThrow()
       // What its types leave out, its ward throws for: the check above isn't passing for want of one.
-      // @ts-expect-error a Stage's part has no `whileFocus`.
+      // @ts-expect-error a Stage's rune has no `whileFocus`.
       expect(() => hooks.createWard(box("focus"), { whileFocus: { x: 1 } }), "whileFocus").toThrow(/the page's/)
       // @ts-expect-error nor a `whileInView`.
       expect(() => hooks.createWard(box("view"), { whileInView: { x: 1 } }), "whileInView").toThrow(/the page's/)
@@ -231,15 +231,15 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     })
   })
 
-  it("HS7: a part's ref is handed its ward's Subject, undone once its exit has landed, and run again when it's shown again", async () => {
+  it("HS7: a rune's ref is handed its ward's Subject, undone once its exit has landed, and run again when it's shown again", async () => {
     const { hooks, frames } = makeStage()
     const crate = box("crate")
     const log: Array<string> = []
-    const tells = (part: string) =>
-      hooks.createPart({
+    const tells = (rune: string) =>
+      hooks.createRune({
         ref: (subject) => {
-          log.push(`on ${part}: ${(subject as Box).name}`)
-          return () => void log.push(`off ${part}`)
+          log.push(`on ${rune}: ${(subject as Box).name}`)
+          return () => void log.push(`off ${rune}`)
         },
       })
     const [shown, setShown] = createSignal(true)
@@ -249,7 +249,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     }
     mountTree(() => <Crate />)
     await frames(2)
-    expect(log, "each part's, in turn, with the Subject").toEqual(["on first: crate", "on second: crate"])
+    expect(log, "each rune's, in turn, with the Subject").toEqual(["on first: crate", "on second: crate"])
     await frames(10)
     setShown(false)
     await frames(3)
@@ -267,7 +267,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     const first = box("first")
     const second = box("second")
     const log: Array<string> = []
-    const tells = hooks.createPart({
+    const tells = hooks.createRune({
       ref: (subject) => {
         const name = (subject as Box).name
         log.push(`on ${name}`)

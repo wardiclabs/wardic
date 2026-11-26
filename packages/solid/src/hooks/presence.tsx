@@ -25,7 +25,7 @@ import type { PopAnchors, PresenceMode } from "@wardic/dom/unstable/PresenceCont
 import * as Predicate from "effect/Predicate"
 import { AnimatePresence } from "../presence.tsx"
 import { createPresence as makeRef, type Presence as Handle } from "../presence-handle.ts"
-import type { PopCorner } from "./part.ts"
+import type { PopCorner } from "./rune.ts"
 import { popAnchorsOf } from "./ward.ts"
 
 /**

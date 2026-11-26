@@ -7,6 +7,8 @@
 > - **Sources:** this note's plan was settled in a grilling session on 2026-11-23 (47 questions); the impact map, the provider's internals and the storefront's inventory were each read by an exploring sub-agent, and the claims the prototype rests on were re-read here.
 >
 > **Prefixes:** a bare path is under `packages/solid/src/`; `sf:` is `examples/storefront/solid2/src/`.
+>
+> **A part is a rune since 2026-11-26.** What a ward is made of was called a part, and its function `createPart`, until then; the owner renamed it: a ward is made of runes, and the function is `createRune`. The code, its tests and the storefront say "rune" throughout, with no alias (`hooks/part.ts` is `hooks/rune.ts`; `Part`, `RowPart`, `StagePart` and `PartRef` are `Rune`, `RowRune`, `StageRune` and `RuneRef`; the size bench's `h2-parts` is `h2-runes`). What's written below before that date keeps "part", as a record of what was built and decided then; read it as "rune". A component library's own parts (`Dialog.Content`) are still parts.
 
 ## Summary
 

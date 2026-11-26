@@ -2,14 +2,14 @@
 // code so that what the draft prints compiles and renders. Between the two marks it is the draft's,
 // line for line, but for its imports' path. No `<WardicProvider>`, no `makeWard`, no Features listed.
 //
-// - EX1: it renders on a server: a card for each product at its Starting style, three parts' `initial`
+// - EX1: it renders on a server: a card for each product at its Starting style, three runes' `initial`
 //   joined into it, its entrance played from the server's CSS, and no details while nothing is picked.
 // - EX2: a filter's products alone are rendered.
 import { createHover, createSpring, type Ward } from "@wardic/solid"
 import { type JSX, renderToString } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPart, createPresence, createWard, createWards } from "../src/hooks/index.ts"
+import { createRune, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -23,20 +23,20 @@ interface Product {
 
 // --- the draft's example ---------------------------------------------------------------------------
 
-// Parts: motion as values, each typed and checked here, where it's written. Each says one thing, and
+// Runes: motion as values, each typed and checked here, where it's written. Each says one thing, and
 // any number of them join into one ward, on one element.
-const fadeIn = createPart({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-const grow = createPart({ initial: { scale: 0.9 }, animate: { scale: 1 } })
-const rise = createPart({ initial: { y: 12 }, animate: { y: 0 } })
-const lift = createPart({ whileHover: { y: -4 } })
-const press = createPart({ whileTap: { scale: 0.97 } })
-// A part with a setting is a function that returns one.
-const spring = (stiffness: number) => createPart({ transition: { type: "spring", stiffness, damping: 28 } })
+const fadeIn = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+const grow = createRune({ initial: { scale: 0.9 }, animate: { scale: 1 } })
+const rise = createRune({ initial: { y: 12 }, animate: { y: 0 } })
+const lift = createRune({ whileHover: { y: -4 } })
+const press = createRune({ whileTap: { scale: 0.97 } })
+// A rune with a setting is a function that returns one.
+const spring = (stiffness: number) => createRune({ transition: { type: "spring", stiffness, damping: 28 } })
 
-// A part that needs its ward is a function of it, like a plugin: it's handed the ward, listens to it,
+// A rune that needs its ward is a function of it, like a plugin: it's handed the ward, listens to it,
 // and what it returns joins the ward's config. This one turns its element toward the pointer over it.
 const tilt = (degrees: number) =>
-  createPart((ward) => {
+  createRune((ward) => {
     const [turn, setTurn] = createSignal(0)
     createEffect(ward.when("hover"), ({ point, element }) => {
       const box = element.getBoundingClientRect()
@@ -58,7 +58,7 @@ function createZoom(over: Ward) {
 // A bigger hook, made of hooks: a shop's motion and its state, with no markup.
 function createShop(products: Accessor<ReadonlyArray<Product>>) {
   const [picked, pick] = createSignal<Product>()
-  // A card for each product: eight parts, joined into each card's one ward.
+  // A card for each product: eight runes, joined into each card's one ward.
   const cards = createWards(
     { each: products, key: (product) => product.id },
     // How it enters: each adds its own keys to `initial` and `animate`. With no `exit`, it leaves the way it came.
@@ -73,7 +73,7 @@ function createShop(products: Accessor<ReadonlyArray<Product>>) {
     // How it moves when the list changes: it slides to its new place, and one taken out leaves the flow at once.
     { layout: true, pop: true },
   )
-  // The picked product's details: two of the same parts, on a slower spring. The last one leaves before the next enters.
+  // The picked product's details: two of the same runes, on a slower spring. The last one leaves before the next enters.
   const details = createWard(fadeIn, rise, spring(260))
   const showing = createPresence(details, picked)
   return { cards, details, showing, pick }

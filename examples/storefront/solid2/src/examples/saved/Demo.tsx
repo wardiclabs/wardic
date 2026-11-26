@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, onFlush, Show } from "solid-js"
 import { arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 import { useReducedMotion } from "~/lib/preferences.tsx"
@@ -10,38 +10,38 @@ import { addToCart } from "~/server/store.ts"
 
 const SAVED = PRODUCTS.filter((product) => ["bottle-vase", "tulip-bowl", "painted-jug", "cut-carafe"].includes(product.id))
 
-// A row's motion, in parts that each do one thing. The parts a list is given are every row's, joined
+// A row's motion, in runes that each do one thing. The runes a list is given are every row's, joined
 // into one ward.
 
 // What a row says of itself, for what follows it: "away" before it's there, "here" once it is.
-const named = createPart({ initial: "away", animate: "here" })
+const named = createRune({ initial: "away", animate: "here" })
 // Here, it's whole. It has no "away" of its own: a row that comes back is there at once, so its photo,
 // flying home from the cart, is never dimmed by it.
-const whole = createPart({ variants: { here: { opacity: 1 } } })
+const whole = createRune({ variants: { here: { opacity: 1 } } })
 // What follows it comes one after the other.
-const oneByOne = createPart({ followers: { stagger: 0.06 } })
+const oneByOne = createRune({ followers: { stagger: 0.06 } })
 // It keeps its place by layout: when a row above it goes, it moves up to close the gap.
-const settles = createPart({ layout: true })
+const settles = createRune({ layout: true })
 // On a spring, so the rows close up softly.
-const closesUp = createPart({ transition: { layout: { type: "spring", visualDuration: 0.4, bounce: 0.15 } } })
+const closesUp = createRune({ transition: { layout: { type: "spring", visualDuration: 0.4, bounce: 0.15 } } })
 // Leaving, it steps out of the list at once, held where it was: the gap closes while it goes.
-const stepsOut = createPart({ pop: true })
+const stepsOut = createRune({ pop: true })
 // And it fades as it goes, moved or removed.
-const fades = createPart({ exit: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } })
+const fades = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } })
 
 // A row's words and its buttons follow it in. They name no state themselves: the row does, and this
 // says what each means for them.
-const comesIn = createPart({
+const comesIn = createRune({
   variants: { away: { opacity: 0, x: 12 }, here: { opacity: 1, x: 0 } },
   transition: { type: "spring", visualDuration: 0.35, bounce: 0 },
 })
 
 // A photo the store sent back comes home from the cart on a spring.
-const homing = createPart({ transition: { layout: { type: "spring", visualDuration: 0.5, bounce: 0.18 } } })
+const homing = createRune({ transition: { layout: { type: "spring", visualDuration: 0.5, bounce: 0.18 } } })
 
 // "Move to cart" gives under a press, and springs back.
-const gives = createPart({ whileTap: { scale: 0.96 } })
-const snappy = createPart({ transition: { type: "spring", stiffness: 520, damping: 30 } })
+const gives = createRune({ whileTap: { scale: 0.96 } })
+const snappy = createRune({ transition: { type: "spring", stiffness: 520, damping: 30 } })
 
 /**
  * The pieces saved for later, as state with no markup.
@@ -100,7 +100,7 @@ export function createSaved() {
 /**
  * The list's rows, as motion with no markup.
  *
- * - `rows()` is a ward for each piece, made of the parts above. One that leaves stays in it until it
+ * - `rows()` is a ward for each piece, made of the runes above. One that leaves stays in it until it
  *   has faded, stepped out of the list, so the rows below close the gap while it goes. The rows the
  *   page opens with have no entrance.
  * - `photo(row)` is a row's photo, the twin of the one in the cart button: moved to the cart, the one

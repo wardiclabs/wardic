@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createPart, createWard, createWards } from "@wardic/solid/hooks"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { action, createSignal, For, onSettled } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
@@ -13,7 +13,7 @@ interface Toast {
 }
 
 // A toast rises in at the bottom of the stack and shrinks away as it goes.
-const toastMotion = createPart({
+const toastMotion = createRune({
   initial: { opacity: 0, y: 24, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, scale: 0.9, transition: { type: "tween", duration: 0.18 } },
@@ -57,7 +57,7 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
 }
 
 // An "Add to cart" button rises a little under the pointer and gives under a press.
-const nudge = createPart({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
+const nudge = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 
 export default function Toasts() {
   const toasts = createToasts()

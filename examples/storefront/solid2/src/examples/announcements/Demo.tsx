@@ -1,5 +1,5 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
-import { createPart, createPresence, createWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { createSignal, Show } from "solid-js"
 
 const MESSAGES = [
@@ -13,7 +13,7 @@ const MESSAGES = [
 const HOLD = 4000
 
 // The message going fades up and out, then the next fades up in.
-const fadeUp = createPart({
+const fadeUp = createRune({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
