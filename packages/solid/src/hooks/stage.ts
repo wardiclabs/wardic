@@ -18,7 +18,9 @@
  *   those; a key that isn't, a focus's or a view's or one of the page's own, is an error where the
  *   part is given, as most are errors already when the ward is made.
  * - **A presence takes parts here, not a ward.** A Stage's ward moves its Subject from the moment it's
- *   made, with no `ref` to wait for, so one made only to be a pattern would move it too.
+ *   made, with no element to wait to be given, so one made only to be a pattern would move it too.
+ * - **A part's `ref` is handed its Subject** while that's on show (`refs.ts`), as on the page: at
+ *   once, the ward having it from the start, and again for each one an accessor gives.
  *
  * @module
  */
@@ -26,8 +28,9 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect } from "solid-js"
 import type { Stage, StageDragConfig, StageSubject, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
-import { type FitPart, type GivenPart, isFunctionPart, joined, type MadePart, type Part, type PartConfig, type PartsTaken, type WardicKeys } from "./part.ts"
-import { type HookWard, type HookWardOf, showing, showState, withMounted } from "./ward.ts"
+import { type FitPart, type GivenPart, isFunctionPart, joined, type MadePart, type Part, type PartConfig, type PartRef, type PartsTaken, type WardicKeys } from "./part.ts"
+import { attending, partRefsOf } from "./refs.ts"
+import { type HookWard, type HookWardOf, showing, type ShowState, showState, withMounted } from "./ward.ts"
 import { type HookWardsOf, hookWardsOf, oneAtATime, type RowPart, type RowPartsGiven, type RowWard, type StagePresenceSource } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a part. */
@@ -48,6 +51,8 @@ type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileInView" | "foll
 export interface StageKeys extends Pick<StageWardConfig, keyof StageDragConfig> {
   /** The Subject it moves, or an accessor of it: a mesh, an object, what its Environment draws. */
   readonly subject?: StageSubject | Accessor<StageSubject | undefined> | undefined
+  /** What this part does to its Subject beside moving it (`PartRef`): on a Stage, what its Environment draws. */
+  readonly ref?: PartRef<StageSubject> | undefined
 }
 
 /** A part's config on a Stage: the keys of Wardic's its ward carries, and a Stage's own. */
@@ -109,6 +114,19 @@ const NO_SUBJECT = "createWard on a Stage: give it its Subject, first (`createWa
 const NO_FOLLOW = "createWard on a Stage: `follow` isn't carried there. A Stage's variants pass down its scene's graph, to the ward nearest above a Subject."
 const NO_FUNCTION_PART = "createWard on a Stage: a function part (`createPart(fn)`) isn't carried there in this probe."
 
+/**
+ * A Stage ward's Subject while it's on show, followed: the one it was given, or what its accessor
+ * gives now, and none once its exit has landed. What its parts' `ref`s go by (`refs.ts`). A Subject
+ * is told from an accessor of one as the Stage's ward tells them, a function being an accessor.
+ */
+const subjectOnShow =
+  (given: unknown, state: ShowState) =>
+  (): object | undefined => {
+    if (!state.mounted()) return undefined
+    if (Predicate.isFunction(given)) return (given as Accessor<object | undefined>)()
+    return given as object
+  }
+
 /** `createWard(...parts)` over `stage`'s own ward, a part's `subject` its Subject. */
 const stageWardOf =
   (stage: HookStage): HookWardOf =>
@@ -130,6 +148,8 @@ const stageWardOf =
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
     if (Predicate.isNotUndefined(made.show)) createEffect(ward.when("settled"), state.landed)
+    // Each part's `ref`, handed its Subject while that's on show.
+    attending(partRefsOf(parts), subjectOnShow(subject, state))
     return withMounted(ward, state.mounted, state.shown)
   }
 

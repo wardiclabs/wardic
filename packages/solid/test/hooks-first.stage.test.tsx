@@ -13,6 +13,10 @@
 // - HS5: what isn't carried is an error that says so: a ward with no Subject, and `follow`.
 // - HS6: a Stage's part, by its type, has only keys its ward takes: each one given, none throws, and
 //   a focus's and a view's, which the type leaves out, do.
+// - HS7: a part's `ref` is handed its ward's Subject, each part's in turn; undone once its exit has
+//   landed and not as it starts to leave, and run again when it's shown again.
+// - HS8: a row's `ref` is handed that row's Subject, and a Subject given as an accessor is followed:
+//   the last one's undone and the next one's run.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { type Stage, stageWard } from "@wardic/solid"
@@ -24,8 +28,7 @@ import * as Layer from "effect/Layer"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import type { HookWard } from "../src/hooks/index.ts"
-import { stageHooksOf, type StagePart } from "../src/hooks/stage.ts"
-import type { StageDragConfig } from "../src/stage.ts"
+import { type StageKeys, stageHooksOf, type StagePart } from "../src/hooks/stage.ts"
 
 interface Box {
   readonly isBox: true
@@ -201,8 +204,9 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     const { hooks } = makeStage()
     createRoot((dispose) => {
       // Each key of Wardic's a Stage's part has, by its type: a key added to the type is an error on
-      // this object until it's here too, and then its ward has to take it. Its drag's keys aren't
-      // here: they're the Stage's own type, and this Stage has nothing to drag with.
+      // this object until it's here too, and then its ward has to take it. A Stage's own keys aren't
+      // here: its drag's, which this Stage has nothing to drag with, and its `subject` and `ref`,
+      // which the hooks read and its ward's config never sees.
       const every = {
         initial: { x: 0 },
         animate: { x: 1 },
@@ -216,7 +220,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
         whileDrag: { x: 4 },
         show: () => true,
         enter: false,
-      } satisfies Required<Omit<StagePart, keyof StageDragConfig | "subject">>
+      } satisfies Required<Omit<StagePart, keyof StageKeys>>
       expect(() => hooks.createWard(box("every"), every), "its own keys").not.toThrow()
       // What its types leave out, its ward throws for: the check above isn't passing for want of one.
       // @ts-expect-error a Stage's part has no `whileFocus`.
@@ -225,5 +229,83 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
       expect(() => hooks.createWard(box("view"), { whileInView: { x: 1 } }), "whileInView").toThrow(/the page's/)
       dispose()
     })
+  })
+
+  it("HS7: a part's ref is handed its ward's Subject, undone once its exit has landed, and run again when it's shown again", async () => {
+    const { hooks, frames } = makeStage()
+    const crate = box("crate")
+    const log: Array<string> = []
+    const tells = (part: string) =>
+      hooks.createPart({
+        ref: (subject) => {
+          log.push(`on ${part}: ${(subject as Box).name}`)
+          return () => void log.push(`off ${part}`)
+        },
+      })
+    const [shown, setShown] = createSignal(true)
+    const Crate = () => {
+      hooks.createWard(crate, { show: shown, initial: { x: 0 }, animate: { x: 100 }, transition: LINEAR }, tells("first"), tells("second"))
+      return undefined
+    }
+    mountTree(() => <Crate />)
+    await frames(2)
+    expect(log, "each part's, in turn, with the Subject").toEqual(["on first: crate", "on second: crate"])
+    await frames(10)
+    setShown(false)
+    await frames(3)
+    expect(crate.x, "on its way out").toBeLessThan(100)
+    expect(log.length, "not undone as it starts to leave").toBe(2)
+    await frames(12)
+    expect(log.slice(2), "undone once it has gone, in the reverse").toEqual(["off second", "off first"])
+    setShown(true)
+    await frames(2)
+    expect(log.slice(4), "run again as it's shown again").toEqual(["on first: crate", "on second: crate"])
+  })
+
+  it("HS8: a row's ref is handed that row's Subject, and a Subject given as an accessor is followed", async () => {
+    const { hooks, frames } = makeStage()
+    const first = box("first")
+    const second = box("second")
+    const log: Array<string> = []
+    const tells = hooks.createPart({
+      ref: (subject) => {
+        const name = (subject as Box).name
+        log.push(`on ${name}`)
+        return () => void log.push(`off ${name}`)
+      },
+    })
+    const [list, setList] = createSignal<ReadonlyArray<Box>>([first, second])
+    const [held, setHeld] = createSignal<Box>(first)
+    const [asked, setAsked] = createSignal(0)
+    const Crates = () => {
+      rendered(hooks.createWards(list, (row) => ({ subject: row.item, initial: { x: 0 }, animate: { x: 100 }, transition: LINEAR }), tells))
+      return undefined
+    }
+    mountTree(() => <Crates />)
+    await frames(2)
+    expect([...log].sort(), "each row's own").toEqual(["on first", "on second"])
+    setList([first])
+    await frames(16)
+    expect(log.slice(2), "the row that left, once it had gone").toEqual(["off second"])
+    // One ward over whichever Subject its accessor gives.
+    log.length = 0
+    const Held = () => {
+      // Its accessor reads more than the Subject it gives: asked again, it may give the same one.
+      const subject = (): Box => {
+        asked()
+        return held()
+      }
+      hooks.createWard({ subject, animate: { x: 50 }, transition: LINEAR }, tells)
+      return undefined
+    }
+    mountTree(() => <Held />)
+    await frames(2)
+    expect(log).toEqual(["on first"])
+    setHeld(second)
+    await frames(2)
+    expect(log, "the last one's undone, the next one's run").toEqual(["on first", "off first", "on second"])
+    setAsked(1)
+    await frames(2)
+    expect(log, "the same Subject again is no change: nothing undone, nothing run").toEqual(["on first", "off first", "on second"])
   })
 })

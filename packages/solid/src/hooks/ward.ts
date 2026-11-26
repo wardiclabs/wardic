@@ -43,6 +43,7 @@ import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type 
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionPart, isPlainConfig, joined, type Joined, type OnThePage, type Part, type PartConfig, type PartsGiven, type PartWard, type Shown } from "./part.ts"
 import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
+import { attending, partRefsOf } from "./refs.ts"
 
 /**
  * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
@@ -406,6 +407,42 @@ const elementOf = (ward: Ward): HTMLElement | undefined => {
   const sensed = sensedOf(ward)
   if (Predicate.isUndefined(sensed)) return undefined
   return untrack(() => sensed.element())
+}
+
+/**
+ * The element `ward` is on while it's on show, followed: none while it's hidden or gone, by
+ * `mounted`, the same element again once it's shown again, and another as the ward moves to one. What
+ * its parts' `ref`s go by (`refs.ts`).
+ */
+const elementOnShow =
+  (ward: Ward, mounted: Accessor<boolean>) =>
+  (): HTMLElement | undefined => {
+    if (!mounted()) return undefined
+    const sensed = sensedOf(ward)
+    if (Predicate.isUndefined(sensed)) return undefined
+    return sensed.element()
+  }
+
+/**
+ * `configs`' `ref`s at work on `ward` (`refs.ts`): each handed the element it's on while `mounted`
+ * says that's on show. Nothing is made for a ward whose parts give none.
+ *
+ * What it gives back tells them a presence has taken the ward. A presence gives a ward a `mounted`
+ * of its own after the ward is made, and one that already had its element then, given it as its
+ * `subject`, read the first one and nothing that would have it read again: its `ref` was never
+ * undone. So `mounted` is read behind a signal, written as the ward is taken. That's in a
+ * component's body, an owned scope, which the signal says (`ownedWrite`).
+ */
+const refsAtWork = (configs: ReadonlyArray<PartConfig>, ward: Ward, mounted: Accessor<boolean>): (() => void) => {
+  const refs = partRefsOf(configs)
+  if (Arr.isReadonlyArrayEmpty(refs)) return constVoid
+  const [takes, setTakes] = createSignal(0, SHOWN_SIGNAL)
+  const mountedNow = (): boolean => {
+    takes()
+    return mounted()
+  }
+  attending(refs, elementOnShow(ward, mountedNow))
+  return () => void setTakes((count) => count + 1)
 }
 
 /**
@@ -1028,7 +1065,26 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
-    const ward = begun.made(wardFor(configs, () => bindingWardOf(begun, made.config, internal)))
+    // What tells its parts' `ref`s that a presence has taken it: nothing, for a ward with none.
+    let taken: () => void = constVoid
+    const ward = begun.made(
+      wardFor(configs, () => {
+        const bound = bindingWardOf(begun, made.config, internal)
+        // Each part's `ref`, handed its Subject, the element it's on, while that's on show. Made with
+        // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
+        // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
+        // there. In a browser alone: nothing is on show on a server.
+        if (!isServer) taken = refsAtWork(configs, bound, mounted)
+        return bound
+      }),
+    )
+    /** A presence's take of it, its parts' `ref`s told first. */
+    const taking =
+      (take: () => Taken) =>
+      (): Taken => {
+        taken()
+        return take()
+      }
     // A function part's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
     // Given its Subject, it's put on that element here: nothing spreads it.
@@ -1065,9 +1121,9 @@ const wardOf =
       return withMounted(ward, mounted, shown)
     }
     if (!open) return withMounted(ward, mounted, shown)
-    if (Predicate.isUndefined(waiting)) return plain(ward)
+    if (Predicate.isUndefined(waiting)) return takeable(withMounted(ward, mounted, shown), taking(takenAtOnce(state)))
     // Taken: `show`'s wiring over its parts, its `show` the presence's word, made where the presence is.
-    return takeable(withMounted(ward, mounted, shown), () => {
+    return takeable(withMounted(ward, mounted, shown), taking(() => {
       const driven: Joined = { ...made, show: waiting.present }
       waiting.built = showing(state)(driven)
       wire(driven)
@@ -1084,7 +1140,7 @@ const wardOf =
           waiting.fresh = true
         },
       }
-    })
+    }))
   }
 
 /** `createWard(...parts)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */

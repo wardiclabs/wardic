@@ -9,6 +9,8 @@
 //   Feature too, though no ward or page names it.
 // - HF7: `createPart` given a config is that config, and joins as a plain object does; given a
 //   function of its ward, what the function returns joins, once for each ward that takes the part.
+// - HF11: a part's `ref` never runs on a server, whichever part gives it, and nothing of it is in the
+//   markup: its Subject is on show in a browser alone.
 import { type JSX, renderToString } from "@solidjs/web"
 import { For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -189,5 +191,34 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(read, "what the part read of its ward").toEqual(["false,false,false,false,false,false"])
     expect(tag(html, "card"), "its element, rendered").toBeDefined()
     expect(html, "not dimmed: nothing hovers on a server").not.toContain("0.5")
+  })
+
+  it("HF11: a part's ref never runs on a server, a function part's and a row's among them, and none of it is in the markup", () => {
+    const ran: Array<string> = []
+    const tells = (part: string) => createPart({ ref: () => void ran.push(part) })
+    const bodies: Array<string> = []
+    const fromItsBody = createPart(() => {
+      bodies.push("body")
+      return { ref: () => void ran.push("a function part's") }
+    })
+    const Page = () => {
+      const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, tells("a constant's"), { ref: () => void ran.push("one written there") }, fromItsBody)
+      const rows = createWards(
+        () => ["a", "b"],
+        () => ({ ref: () => void ran.push("a row's") }),
+      )
+      return (
+        <section>
+          <b data-k="card" {...card} />
+          <For each={rows()}>{(row) => <i data-k={row.item} {...row} />}</For>
+        </section>
+      )
+    }
+    const html = page(() => <Page />)
+    expect(ran, "no ref ran").toEqual([])
+    expect(bodies, "though a function part's body did, as it does").toEqual(["body"])
+    expect(tag(html, "card")?.style.opacity, "and its ward rendered as any other").toBe("0")
+    expect(tag(html, "a"), "its rows too").toBeDefined()
+    expect(html, "with no `ref` written on an element").not.toMatch(/ ref=/)
   })
 })

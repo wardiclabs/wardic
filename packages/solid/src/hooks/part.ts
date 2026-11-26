@@ -13,7 +13,8 @@
  *   is an error at the `createWard` that's given it, which names the key ({@link GivenPart}).
  * - **They join key by key**, a later part winning: `initial`, `animate`, `exit` and the `while*`
  *   targets, `transition` and `style` merge their keys when both are objects; `variants` merge by
- *   name, then key by key; anything else is the later part's.
+ *   name, then key by key; anything else is the later part's. But a `ref`: every part's runs, and
+ *   none wins ({@link PartRef}).
  * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is its
  *   followers' timing: read into `transition`'s `staggerChildren`, `delayChildren`,
  *   `staggerDirection` and `when`.
@@ -45,6 +46,45 @@ export interface Followers {
 
 /** The corner a popped ward is pinned by. */
 export type PopCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
+
+/**
+ * A part's `ref` (probe: hooks-first): a function handed its ward's Subject, for what a part does to
+ * it that isn't motion. Listening to it, giving it the focus, measuring it.
+ *
+ * - **Handed its Subject, and nothing else,** once it's on the page: there to be measured and
+ *   focused, where Solid's own `ref` has it before it's in the page.
+ * - **Its life is the time its Subject is on show** (the ward's `mounted()`). What it returns undoes
+ *   it: called once a `show` ward's or a row's exit has landed, hidden or taken away alike, when the
+ *   ward moves to another Subject, and when the ward ends. Shown again, it runs again.
+ * - **Every part's runs,** in the order the parts were given, and each one's undoing in the reverse.
+ *   None replaces another, nor a `ref` written on the element itself.
+ * - **It isn't tracked and owns nothing,** as Solid's isn't: what it reads it reads once, and a
+ *   signal or an effect it needs is made in a function part's body, once for its ward, and used
+ *   here. A signal it writes is best written from a listener it adds: written as the `ref` itself
+ *   runs, it costs its ward's own effect a second run, which Solid reports.
+ *
+ * **A listener it adds** with `addEventListener` hears a click, a key or a pointer's event before
+ * any handler written in the page's markup does, the Subject's own and those inside it: Solid hears
+ * those, the twenty-two events it delegates, from the root, once they've passed every element. So:
+ *
+ * - it takes an event with `preventDefault()`, which those handlers then see;
+ * - never with `stopPropagation()`, which would keep the event from every one of them;
+ * - and it leaves alone an event that began in a child which should keep it, a field's key say
+ *   (`event.target !== subject`).
+ *
+ * A handler for an event Solid doesn't delegate (`onScroll`, `onFocus`, `onPointerEnter`) is on its
+ * element from the start, and hears it first there.
+ *
+ * **Where its ward's life isn't a `show`'s,** it's told less:
+ *
+ * - A ward with no `show`, whose Subject a `<Show>` of the app's own takes away, isn't told: Solid
+ *   tells a `ref` nothing of a removal. Its undoing waits for the ward's next Subject, or its end.
+ * - A ward made inside what a `<Presence>` takes away ends as its exit starts, as a framework ends
+ *   it, so its `ref` is undone then, its Subject still leaving.
+ * - Under `<Presence wait>` the next child is built while the last one leaves, and its `ref` runs
+ *   then, before the boundary has put its Subject on the page.
+ */
+export type PartRef<Subject> = (subject: Subject) => void | (() => void)
 
 /** One variant of a part: a target that may carry its followers' timing, or a function of `custom`. */
 export type PartVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
@@ -94,6 +134,8 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
    * layout, in place of a spread. With none, its element comes by its `ref`, as a spread gives it.
    */
   readonly subject?: unknown
+  /** What this part does to its Subject beside moving it ({@link PartRef}): on the page, an element. */
+  readonly ref?: PartRef<HTMLElement> | undefined
 }
 
 /**
@@ -247,9 +289,9 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject"])
-/** The keys the hooks read themselves, which the ward's config never carries. */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject"])
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref"])
+/** The keys the hooks read themselves, which the ward's config never carries. A `ref` is every part's own: none wins (`refs.ts`). */
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 

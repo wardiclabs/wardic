@@ -43,6 +43,7 @@ What the leaving wave has added so far:
 - **A ward reads its own gestures and motion,** `hovering()`, `pressing()`, `dragging()`, `viewing()`, `focusing()` and `animating()`, the owner's names, each the reading its sensor gives, made at its first read: *Reads on the ward*.
 - **The whole branch was reviewed against `main`** on two axes, the repo's standards and the proposal's own text: *A review of the whole branch*.
 - **A part's keys are split in its types: Wardic's own, and each Environment's.** A part's type is the keys it has, so one of Wardic's keys fits the page and a scene, and a key a ward doesn't take is an error where it's given that names it, among a ward's parts and a list's rows alike: *A part's keys: Wardic's, and each Environment's*.
+- **A part carries a `ref`: what it does to its ward's Subject beside moving it.** Handed the Subject once it's on show and undone once it isn't, on the page and on a Stage. One part closes three of the storefront's examples on Escape; a reorder's row written as a part works, by three reaches past what's public: *`ref` in a part*.
 - **One additive option in the Solid 2 ward and one method on its lifecycle,** and in dom one optional argument: the projection hands back the twins inside a leaving element that's still a layout node, which a hook's row is.
 
 ## The API as prototyped
@@ -726,6 +727,90 @@ Some 400 a list of three parts, against 138 for a ward of two: a row's part goes
 
 **Checked.** The types' own lines (T9 in `hooks-first-types.ts`): a Stage's list given `pop` in a constant, `follow` beside `animate`, and `pop` in what a function of the row gives, each seen to fail first, with the error's text read off the hook's own type; its presence the same two ways; the page's list given `dragPlane` in a constant, in what a function gives, and over one value; a reorder's rows, seen to fail first; a key misspelt in what a function gives, and the line that isn't caught; a list's parts as they were taken, its rows' items and a `{ value }`'s typed; an app's own hook passing a list's parts on as `RowPart`. The lines that turned at once with the shared check, each read under the signatures as they were. Both compilers over the package's tests, typescript-7 and the classic 6.0.3 an editor runs. An editor's completions, 21 places for rows beside the wards' own, four of them the signature as it was, on a host that follows links. The repo's whole typecheck, every package, its tests, the examples and the site: the storefront's lists compile as they were written, its six `{ value }` lists among them. The whole Solid 2 browser project, 768; the hydration project, 54; the server's, a Stage's and the node project, 1,893, with the one that was red before (EX6, the same ten errors).
 
+#### `ref` in a part
+
+The part API's third step, the owner's design from thirteen questions (2026-11-25 and 26), each answered yes. A part carries what it does to its ward's Subject beside moving it:
+
+```ts
+const closesOnEscape = (close: () => void) =>
+  createPart({
+    ref: (subject) => {
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== "Escape") return
+        event.preventDefault()
+        close()
+      }
+      subject.addEventListener("keydown", onKey)
+      return () => subject.removeEventListener("keydown", onKey)
+    },
+  })
+
+const panel = createWard({ show: open }, rise, closesOnEscape(close))
+```
+
+- **`ref: (subject) => void | undoing`,** one a part. Every part's runs, in the order the parts were given, and each one's undoing in the reverse. A `ref` written on the element itself still runs, and first: it has the element before it's in the page.
+- **Handed its Subject and nothing else,** named `subject`, the owner's: "it's not going to be referred to as an 'element'". From here on the hooks say Subject for what a ward animates, and "element" only for what a Subject is on the page.
+- **Once its Subject is on the page,** after the flush that put it there, where Solid's own `ref` has it unconnected and can undo nothing. So it can be measured and focused.
+- **Its life is the time its Subject is on show,** the ward's `mounted()`, not the element's identity. It's undone once a `show` ward's or a row's exit has landed, hidden where it is (`display: none`) or taken away alike, and not as it starts to leave; when the ward moves to another Subject, a presence's next value; and when the ward ends. Shown again, it runs again, on the same element or a new one. A leave it turns round from undoes nothing.
+- **It isn't tracked and owns nothing.** A behaviour that needs its ward, a signal or an effect is a function part: its body is the setup, once for its ward, and its `ref` the half for each Subject. Solid 2's two-phase directive, with a part in its place.
+- **Each Environment's own key, typed for its Subject:** an `HTMLElement` on the page, the Stage's Subject on a Stage, where it runs as the ward takes its Subject and follows one given as an accessor. A page's part with a `ref` is a type error on a Stage, its function taking an element, and a Stage's on the page.
+- **Bare.** Nothing ships for listening, and no `ward.subject()` read: both belong to later steps. What a part's author is told instead is in the key's own comment (`PartRef`, `hooks/part.ts`): a listener added to its Subject hears a click, a key or a pointer's event before every handler in the page's markup, the Subject's own and those inside it, since Solid hears those from the root; so it takes an event with `preventDefault()`, which those handlers then see, never with `stopPropagation()`, which would keep the event from all of them, and leaves alone one that began in a child which should keep it. HR12 pins that order, for a key. It holds for the twenty-two events Solid delegates and no others: a handler for one it doesn't (`onScroll`, `onFocus`, `onPointerEnter`) is on its element from the start and hears it first there. This section first said "every handler", which the review corrected.
+- **One memo and one effect a ward** (`hooks/refs.ts`), made only for a ward whose parts give a `ref`, the same for both Environments. The hooks read `ref` themselves, as they do `subject`: none wins, and the ward's own config never sees it.
+
+What building it found, each from a test that failed:
+
+- **A `ref` is called untracked, and its undoing too, by the hooks.** A row's `ref` that read `row.item` had Solid report a reactive read that won't update (`STRICT_READ_UNTRACKED`): true of any read in an effect's callback, which is where a `ref` runs. It runs once for a Subject by design, so the hooks say so once, where every part's author would have had to. The cost is the owner's to weigh: a `ref` that reads a signal and expects to follow it is told nothing.
+- **A signal written as the `ref` itself runs costs the ward's effect a second run,** and Solid says so (`EFFECT_RELAY_TEAR`). Written from a listener the `ref` adds, as a behaviour's is, it costs nothing. The key's comment says which.
+- **The memo is needed, and the first tests didn't show it:** with it taken out, all ten still passed. A Stage's Subject given by an accessor that reads more than it gives is what does: asked again, it gives the same Subject, and without the memo the `ref` was undone and run again on it (HS8).
+- **What runs a `ref` has to take none of Solid's hydration ids.** With an id of its own, the elements after the ward missed the server's on hydration (HR11, with the option taken out).
+- **A Stage may be live outside a browser,** so the check for a server sits with the page's hooks, not with what runs the refs.
+- **`ref`'s return is held to nothing or its undoing.** Solid's own idiom, `ref: (subject) => (el = subject)`, returns the element and is an error here: written `void (el = subject)` or in braces. An `async` one is an error too, a `ref` not being waited for.
+- **A part's `ref` written through `createPart` is its Environment's by type,** as its `drag` is, so one that would run on any Subject (`(subject: object) => …`) still doesn't fit the other Environment. Written in each call, it does.
+
+Already there, and met again: a `show` ward a `<Show>` takes away, shown a second time, reports the relay the presence tests allow of a later value's element (`EFFECT_WRITES_OWN_SOURCE`, #414). The same ward with no `ref` among its parts reports it too.
+
+**In the storefront,** one part where three examples each had the same seven lines (`lib/behaviours.ts`'s `closesOnEscape`, in `cart-drawer`, `quick-view` and `product-detail`). It listens on the window, as they did, so nothing they do has changed: it has no use for the Subject it's handed, only for how long that's on show. On a build, each closes on Escape, twice over, with no page error; and the window carries no Escape listener before one opens, one while it's open, and none once it has gone, where each example's own was on for as long as its page (`.tmp/hooks-first/check-escape.ts`). Its ward's element carries no attribute it didn't before, and the audit of all 46 routes finds no stray one.
+
+**In tests alone,** as agreed: focus on arrival, each time it's shown (HR13), and a press outside, with a press inside left alone and nothing heard once it's hidden (HR14).
+
+**Drag-to-reorder as a part: a spike** (`hooks-first-ref-reorder.browser.test.tsx`). A row from plain `createWards`, not `createReorder`'s, given one part, `reorderable(group)`, over the binding's own group. It passes on the terms set: a slow drag of one row past the next tells `onReorder` once, the page follows and the row stays under the pointer; and Space, an arrow and Space move one by the keys. What it took is the result:
+
+- **Three reaches past what's public.**
+  - The group's controller (`group.controller`, marked internal): the only way an item joins a group.
+  - Its ward's lifecycle, for each drag sample inside the pointer's own dispatch. The public way reorders too, a drag sensor on its ward read in an effect; but the group applies a reorder with a `flush()`, which Solid refuses from an effect's callback and reports.
+  - Its attributes, written by hand in `ref` (`tabindex`): not in a server's markup, and `props`' job.
+- **Two things rebuilt from public pieces,** where the binding's item is handed the real one.
+  - Its layout handle: its slot and how far it's drawn from it, read off the element, and a count of its measures from the `onLayoutMeasure` key. Enough for the group to order by.
+  - Its keys: a listener in `ref`, and its own adapter to the controller's key event. Heard before the page's handlers, where the binding's item hears them after.
+- **Not attempted:** the group's instructions for a screen reader, a keyboard lift turning the row's `whileDrag` on, keeping Enter and Space from a row's own press, and its drag's axis read at each gesture's start.
+- **Found on the way, and not `ref`'s:** with the hooks' own Features, fetched as a config first asks, the same drag reordered and then left the row a slot from the pointer, three runs of three. With every Feature there as the row mounts, it's under the pointer to the pixel. Read in the ward's code and not isolated by a test of its own: a drag is given the layout projection only if `layout` is there as the drag is set up, and it's the projection that holds a dragged row where it was grabbed as its slot changes. The binding's item brings its Features with it.
+- **So `ref` is the right way in for the Subject, and not enough for a reorder.** With `props` it would cover what the row writes and hears. What's left is what joins a ward to a group, which no part's key reaches: the controller, and the drag's samples as they come.
+
+Not covered, each in the key's comment and pinned by a test:
+
+- **A ward with no `show`, whose element a `<Show>` of the app's own takes away, isn't told.** Solid tells a `ref` nothing of a removal, so its undoing waits for the ward's next Subject or its end (HR16). Agreed in the design.
+- **A ward made inside what a `<Presence>` takes away is undone as its exit starts,** not once it has landed: the boundary ends that ward then, as a framework ends a leaving child, with its element still on the page (HR18). The design's "not as it starts to leave" holds for a ward a hook shows, and not for the boundary's. Found by the review.
+- **Under `<Presence wait>` the next page's `ref` runs before it's on the page.** The boundary builds the next child, its effects among it, while the last one leaves, and puts it on the page only then; nothing tells a ward of that (HR19). The one case found where "once its Subject is on the page" doesn't hold, which the design asked to have reported. Found by the review.
+- **A Subject given to the page as an accessor is read once,** as a part's `subject` on the page always was; a Stage's is followed.
+- **A function part on a Stage,** still refused: a Stage's behaviour that needs its ward waits for that step.
+
+**Reviewed** on two axes, by two readers given the commit and the design as the owner confirmed it, with no conclusions of mine. Found and fixed:
+
+- **A ward given its Subject and then taken by a presence was never undone.** A presence gives a ward a `mounted` of its own after the ward is made; one that already had its element read the first, and nothing that would have it read again. `mounted` is read behind a signal now, written as the ward is taken (HR17, which failed first).
+- **A `layoutId` twin's `ref` outlived its ward.** A leaving view ends the twins it holds while their elements stay, and what ran their `ref`s was made outside the twin's own root. It's made with the ward now (HR20, which failed first).
+- **Three rules of four were written down:** the one that leaves a child's own event alone is in the comment now.
+- **"Before every handler in the markup" was too much,** as above.
+- **The spike's `ref` named its Subject `element`,** against the owner's own rule; and a name here (`refsOf`) was already the main entry's, for something else.
+- **Two more limits, and a `ref` that ran early,** written above with their tests.
+
+Left as they are, and the owner's to weigh:
+
+- **Four tests allow a diagnostic they don't make on purpose,** the known relay of a ward's later element (#414): a `show` ward under a `<Show>`, shown twice, is a new case of it. Its cause is in the main entry's ward, which this step doesn't change.
+- **The spike's rows are `makeWard`'s,** with every Feature given up front. With the hooks' own it reorders and leaves the row a slot away, as above.
+- **One key touches several places:** two sets of key names, each Environment's type, and each Environment's hooks, with the server's check in only one of them.
+
+**Checked.** Its types (T10 in `hooks-first-types.ts`), each line seen to fail before the key was there: `ref`'s type pinned both ways on each Environment; its Subject typed with no annotation in a constant, in the call, in what a row's function gives and in a function part; a page's `ref` on a Stage, in a ward and in a row, and a Stage's on the page; a number and a promise returned; the key misspelt. In a real browser (`hooks-first-ref.browser.test.tsx`, HR1 to HR20): handed its Subject once in the page, in the parts' order; undone in the reverse as its ward ends; a `show` ward hidden and shown again, turned round, and taken away by a `<Show>`; a presence's ward, a list's rows, a ward given its Subject; a `ref` on the element itself, after the spread and through `with`; a function part; the three behaviours, with the order of a part's listener and the markup's handlers; a ward of one part and a reorder's rows; and the five cases the review raised. On a Stage (HS7, HS8, both seen to fail first): its Subject, its exit, a row's, and one given as an accessor. On a server, no `ref` runs (HF11); hydrated, each is handed the server's own element, once (HR11). Most of the browser's first lines passed with the first thing written, so the code was changed four ways to see them fail: with no memo (HS8, once a line was added for it), with `mounted()` ignored (HR3, HR5, HR6), with the undoings in the parts' order (HR2), and with a hydration id (HR11). The spike, three runs of three. Both compilers over the package's tests, an editor's completions for `ref` as a key and for its Subject's own members, and the repo's whole typecheck. The storefront on a build, as above. The whole Solid 2 browser project, 789; the hydration project, 55; the server's, a Stage's and the node project, 1,896, with the one that was red before (EX6, the same ten errors).
+
 ### Types
 
 The prototype's types are loose: enough for completion on a config's keys, and a wrong name still typechecks. `packages/solid/test/hooks-first-types.ts` declares the two harder checks with no implementation, and both hold:
@@ -1051,5 +1136,5 @@ The order is the owner's from 2026-11-24, once the aim became hooks in the compo
 1. **The leaving wave.** Done: `createPresence` on one ward, `product-detail` (a leaving ward handing back the `layoutId` twins inside it), the two examples whose presence wraps the router's outlet (rows over one value, and `<Presence>`), a ward's own exits, and the presence's `custom` (`gallery`) and `propagate` (`quick-view`), which turned out to need no presence.
 2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, the two Batches under `<Presence>`, and `rearrange` on a ward's `"ready"`. Left: a hook form of a Batch's leaving members, and, if the owner wants it tried, a part that carries its element's own handlers.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, the `frame` key, and one ward that flies for the tab indicators. State reads are done (*Reads on the ward*). The review's list is the owner's to pick from next (*A review of the whole branch*).
-4. **The part API,** the owner's from 2026-11-25, a step at a time: a part's keys split in its types, and a list's rows checked by them as a ward's parts are (both done: *A part's keys: Wardic's, and each Environment's*); then `ref` in a part; the value names a target may animate, per Environment; `props`; a ward's own events and reads per Environment; a function part in a scene.
+4. **The part API,** the owner's from 2026-11-25, a step at a time: a part's keys split in its types, and a list's rows checked by them as a ward's parts are (both done: *A part's keys: Wardic's, and each Environment's*); `ref` in a part (done: *`ref` in a part*, under the same heading); then the value names a target may animate, per Environment; `props`; a ward's own events and reads per Environment; a function part in a scene.
 5. **The timing run,** on the bench box, once the API's design has settled (the owner's, 2026-11-25): `bun run bench:solid --hooks`, which this branch adds.

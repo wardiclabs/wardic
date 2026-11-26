@@ -12,7 +12,7 @@
 import type { Accessor } from "solid-js"
 import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowPart } from "../src/hooks/index.ts"
 import { createPart, type Followers, type Part, type PartConfig } from "../src/hooks/part.ts"
-import type { stageHooksOf } from "../src/hooks/stage.ts"
+import type { stageHooksOf, StagePart } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
@@ -339,3 +339,45 @@ export const valueRowItem: { readonly id: string } = typeOf<ReturnType<typeof va
 export const sceneRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), lifts, fades, { whileHover: { scale: 1.1 } })
 // A hook of an app's own passes a list's parts on, taken as `RowPart`.
 export const passesRowsOn = (...parts: ReadonlyArray<RowPart<{ readonly id: string }>>): Accessor<ReadonlyArray<HookWard>> => createWards(pieces, ...parts)
+
+// T10: a part's `ref`: handed its Subject, which each Environment types as its own, and returning
+// nothing or its cleanup.
+declare const close: () => void
+// On the page a Subject is an element, with no annotation: a part written in a constant, one written
+// in the call, and one a function of the row gives.
+const closesOnEscape = createPart({
+  ref: (subject) => {
+    const onKey = (event: KeyboardEvent): void => void (event.key === "Escape" && close())
+    subject.addEventListener("keydown", onKey)
+    return () => subject.removeEventListener("keydown", onKey)
+  },
+})
+type RefOf<Subject> = ((subject: Subject) => void | (() => void)) | undefined
+export const pageRef: RefOf<HTMLElement> = typeOf<PartConfig["ref"]>()
+export const pageRefBack: PartConfig["ref"] = typeOf<RefOf<HTMLElement>>()
+export const closes: HookWard = createWard(lifts, closesOnEscape, { ref: (subject) => void subject.focus() })
+export const rowRefs = createWards(pieces, (row) => ({ ref: (subject) => void subject.setAttribute("data-piece", row.item.id) }))
+// A function part's config has one too: its body is the setup, its `ref` the half for each Subject.
+export const tellsItsSubject = createPart((ward) => ({ ref: (subject) => void subject.classList.toggle("over", ward.hovering()) }))
+// On a Stage it's the Stage's Subject.
+declare const spin: (subject: StageSubject) => void
+export const stageRef: RefOf<StageSubject> = typeOf<StagePart["ref"]>()
+export const stageRefBack: StagePart["ref"] = typeOf<RefOf<StageSubject>>()
+const spins = scene.createPart({ ref: (subject) => spin(subject) })
+export const spinsInAScene: HookWard = scene.createWard(crate, spins, fades, { ref: (subject) => spin(subject) })
+export const sceneRowRefs = scene.createWards(crates, (row) => ({ subject: row.item, ref: (subject) => spin(subject) }))
+// A part's `ref` is its Environment's: one written for an element isn't a Stage's, nor a Stage's the page's.
+// @ts-expect-error a Stage's Subject is no element.
+export const closesInAScene = scene.createWard(crate, closesOnEscape)
+// @ts-expect-error nor in a Stage's row.
+export const closesInASceneRow = scene.createWards(crates, (row) => ({ subject: row.item }), closesOnEscape)
+// @ts-expect-error and an element is no Subject of a Stage's.
+export const spinsOnThePage = createWard(spins)
+// What it returns is nothing, or the function that undoes it.
+// @ts-expect-error a number is neither.
+export const returnsANumber = createPart({ ref: () => 5 })
+// @ts-expect-error nor is a promise: a `ref` isn't waited for.
+export const returnsAPromise = createPart({ ref: async () => undefined })
+// And `ref` is a key as any other: misspelt, it's an error where the part is written.
+// @ts-expect-error `rf` is no key of a part's.
+export const misspeltRef = createPart({ rf: (subject: HTMLElement) => void subject })
