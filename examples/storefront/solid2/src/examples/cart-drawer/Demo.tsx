@@ -2,7 +2,8 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
 import { createPart, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js"
+import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, refresh, Show } from "solid-js"
+import { closesOnEscape } from "~/lib/behaviours.ts"
 import { cart, products } from "~/lib/store.ts"
 import { addToCart, setCartQuantity } from "~/server/store.ts"
 
@@ -29,14 +30,7 @@ export function createDrawer() {
   const [open, setOpen] = createSignal(false)
   const close = () => setOpen(false)
   const backdrop = createWard({ show: open }, fade)
-  const drawer = createWard({ show: open }, slide)
-  onSettled(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  })
+  const drawer = createWard({ show: open }, slide, closesOnEscape(close))
   return { open, show: () => setOpen(true), close, mounted: () => backdrop.mounted() || drawer.mounted(), backdrop, drawer }
 }
 

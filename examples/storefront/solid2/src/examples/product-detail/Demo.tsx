@@ -2,7 +2,8 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createPart, createPresence, createWard, type HookWard } from "@wardic/solid/hooks"
-import { createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js"
+import { createMemo, createSignal, For, Loading, Show } from "solid-js"
+import { closesOnEscape } from "~/lib/behaviours.ts"
 import { products } from "~/lib/store.ts"
 
 // The view's backdrop and its text come and go with the view: each follows the view's frame, which
@@ -22,7 +23,8 @@ const riseIn = createPart({
  *
  * - `showing()` is the piece whose view is on the page: the open one, and still it while its view
  *   leaves (`createPresence`), so the view has its piece to draw until it has gone.
- * - `frame` is the view's ward, and its presence's: its `backdrop` and its `text` follow it in and out.
+ * - `frame` is the view's ward, and its presence's: its `backdrop` and its `text` follow it in and out,
+ *   and Escape closes it while it's on the page.
  * - `twins(piece)` is a piece's four wards, made once where its card is and once where its view is. Each
  *   pair shares a `layoutId`, so a card grows into its view, its photo, name and price carried across,
  *   and as the view starts to leave they fly back: a leaving ward hands the twins inside it to their
@@ -31,7 +33,7 @@ const riseIn = createPart({
 export function createProductDetail() {
   const [open, setOpen] = createSignal<Product>()
   const close = () => setOpen(undefined)
-  const frame = createWard({ initial: "closed", animate: "open" })
+  const frame = createWard({ initial: "closed", animate: "open" }, closesOnEscape(close))
   const backdrop = createWard({ follow: frame }, fade)
   const text = createWard({ follow: frame }, riseIn)
   const showing = createPresence(frame, open)
@@ -41,14 +43,6 @@ export function createProductDetail() {
     // Text only travels: `layout: "position"` moves it to its new place without stretching it.
     name: createWard({ layoutId: `name-${piece.id}`, layout: "position" }),
     price: createWard({ layoutId: `price-${piece.id}`, layout: "position" }),
-  })
-
-  onSettled(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
   })
 
   return { showing, open: setOpen, close, frame, backdrop, text, twins }

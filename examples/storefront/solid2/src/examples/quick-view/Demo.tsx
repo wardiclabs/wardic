@@ -3,7 +3,8 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createPart, createPresence, createWard, createWards, type HookWard } from "@wardic/solid/hooks"
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js"
+import { createMemo, createSignal, For, Show } from "solid-js"
+import { closesOnEscape } from "~/lib/behaviours.ts"
 
 const SHELF = PRODUCTS.filter((product) => ["moon-vase", "celadon-bowl", "cut-carafe"].includes(product.id))
 
@@ -57,26 +58,18 @@ export function createPairings(piece: Product, view: HookWard) {
  *
  * - `showing()` is the piece whose view is on the page: the open one, and still it while its view
  *   leaves (`createPresence`), so the view has its piece to draw until it has gone.
- * - `view` is the view's ward, and its presence's: it only names its states. Its `backdrop` and its
- *   `panel` follow it in and out.
+ * - `view` is the view's ward, and its presence's: it names its states, and Escape closes it while
+ *   it's on the page. Its `backdrop` and its `panel` follow it in and out.
  * - `pairings(piece)` is that piece's suggestions, made where its view is: they follow `view` too.
  */
 export function createQuickView() {
   const [open, setOpen] = createSignal<Product>()
   const close = () => setOpen(undefined)
-  const view = createWard({ initial: "closed", animate: "open" })
+  const view = createWard({ initial: "closed", animate: "open" }, closesOnEscape(close))
   const backdrop = createWard({ follow: view }, dim)
   const panel = createWard({ follow: view }, rise)
   const showing = createPresence(view, open)
   const pairings = (piece: Product) => createPairings(piece, view)
-
-  onSettled(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  })
 
   return { showing, open: setOpen, close, view, backdrop, panel, pairings }
 }
