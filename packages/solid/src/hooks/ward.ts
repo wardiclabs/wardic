@@ -205,7 +205,7 @@ export interface ShowState {
   /** The signal that tells those reads, made at the first of them: none for a ward nothing read early. */
   told: readonly [get: Accessor<number>, set: (turn: (now: number) => number) => void] | undefined
   /** A `show` wired before a function rune ran ({@link showingEarly}): the accessor a plain rune gave, and its memo. */
-  early: { readonly given: Accessor<boolean>; readonly show: Accessor<boolean> } | undefined
+  early: { readonly given: Accessor<boolean>; readonly shows: Shows } | undefined
 }
 
 /** A ward's state before any `show` is wired: always shown, always there. */
@@ -270,8 +270,27 @@ const tell = (state: ShowState): void => {
   onSettledClientOnly(() => void told[1]((turn) => turn + 1))
 }
 
-/** `given` as a ward's `show` is read, through a memo: only a new answer is a change. */
-const shownBy = (given: Accessor<boolean>): Accessor<boolean> => createMemo<boolean>(() => given() === true)
+/** A ward's `show` through a memo, with how many times its answer has changed. */
+interface Shows {
+  readonly show: Accessor<boolean>
+  /**
+   * The changes of `show` so far, counted by the memo itself as its answer changes: what an exit's
+   * landing is checked against, so a later change makes an earlier landing stale with nothing to
+   * reset. Read behind `show`, which is then current. It was a memo of its own over `show`, a ward.
+   */
+  turns: number
+}
+
+/** `given` as a ward's `show` is read, through a memo: only a new answer is a change, and each one is counted. */
+const shownBy = (given: Accessor<boolean>): Shows => {
+  const shows: { show: Accessor<boolean>; turns: number } = { show: NEVER, turns: 0 }
+  shows.show = createMemo<boolean>((before) => {
+    const now = given() === true
+    if (Predicate.isNotUndefined(before) && before !== now) shows.turns += 1
+    return now
+  })
+  return shows
+}
 
 /**
  * A plain rune's `show` wired before any function rune of the ward runs, so what one reads of its
@@ -281,22 +300,22 @@ const shownBy = (given: Accessor<boolean>): Accessor<boolean> => createMemo<bool
  * changes, and finds the wired `mounted` then.
  */
 const showingEarly = (state: ShowState, given: Accessor<boolean>): void => {
-  const show = shownBy(given)
-  state.early = { given, show }
-  state.shown = show
-  state.mounted = show
+  const shows = shownBy(given)
+  state.early = { given, shows }
+  state.shown = shows.show
+  state.mounted = shows.show
 }
 
 /** The memo wired early for `given`: none where no `show` was wired early, or another was. */
-const wiredEarlyFor = (state: ShowState, given: Accessor<boolean> | undefined): Accessor<boolean> | undefined => {
+const wiredEarlyFor = (state: ShowState, given: Accessor<boolean> | undefined): Shows | undefined => {
   const early = state.early
   if (Predicate.isUndefined(early)) return undefined
   if (early.given !== given) return undefined
-  return early.show
+  return early.shows
 }
 
 /** `given` through a memo, as a ward's `show` is read: the one made early for it, where there is one. */
-const showMemoOf = (state: ShowState, given: Accessor<boolean>): Accessor<boolean> => {
+const showMemoOf = (state: ShowState, given: Accessor<boolean>): Shows => {
   const early = wiredEarlyFor(state, given)
   if (Predicate.isUndefined(early)) return shownBy(given)
   return early
@@ -413,14 +432,16 @@ export const showing =
     // Its value, through a memo: an accessor such as `() => open().has(id)` runs again whenever what
     // it reads changes, with the same answer most times, and only a new answer is a change here.
     // The memo made early for it, where a function rune ran before this (`showingEarly`).
-    const show = showMemoOf(state, given)
+    const shows = showMemoOf(state, given)
+    const show = shows.show
     state.shown = show
-    // Counts `show`'s changes, and each exit records the count it landed in: a later change of `show`
+    // `show`'s changes so far, and each exit records the count it landed in: a later change of `show`
     // makes an earlier landing stale with nothing to reset (as @solid-primitives/presence does).
-    const generation = createMemo<number>((previous) => {
-      show()
-      return (previous ?? -1) + 1
-    })
+    // Read behind `show` itself, whose memo counts them.
+    const turnsNow = (): number => {
+      untrack(show)
+      return shows.turns
+    }
     // Written as its exit lands: from an effect's callback, or a frame or a handover's end after it.
     const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0)
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
@@ -443,7 +464,8 @@ export const showing =
     const mounted = createMemo<boolean>(() => {
       if (show()) return true
       if (Predicate.isUndefined(exit())) return false
-      if (exitedIn() !== generation()) return true
+      // `show` was read just above, so its count is current.
+      if (exitedIn() !== shows.turns) return true
       return !state.followersLanded()
     })
     state.mounted = mounted
@@ -452,7 +474,7 @@ export const showing =
     let landedIn = -1
     const finish = (): void => {
       if (untrack(show)) return
-      const now = untrack(generation)
+      const now = turnsNow()
       if (landedIn !== now) return
       if (state.holds > 0) return
       setExitedIn(now)
@@ -461,7 +483,7 @@ export const showing =
     }
     state.landed = () => {
       if (untrack(show)) return
-      landedIn = untrack(generation)
+      landedIn = turnsNow()
       // A leader's landing counts a frame on. One with nothing of its own to animate lands as it's told
       // to leave, in the flush its followers are told in, before any of them reads as moving: counted
       // then, it was gone with its followers' exits not yet begun, some runs and not others.
