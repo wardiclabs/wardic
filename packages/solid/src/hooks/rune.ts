@@ -800,11 +800,33 @@ const givesTheWard = (key: string): boolean => !OWN_KEYS.has(key)
 /** Whether `config` gives `key`: one of its own, as its keys are listed, with no list made of them. */
 const givenBy = (config: Loose, key: string): boolean => Object.prototype.propertyIsEnumerable.call(config, key)
 
+/**
+ * What's fixed over the source for `key`, which `config` gives beside it: a function the ward calls
+ * for the key's value.
+ *
+ * Where no other rune gives the key and it's written plainly, that's the rune's own: its accessor
+ * as it is, called as the ward calls the source's own, or its value. Otherwise the key is read
+ * across the runes as it's read: one several of them give (a later one wins, objects merge), their
+ * `variants`, and a getter's, which is read where the ward reads it and not here. A key across the
+ * runes is the runes' own: none of them follows, times its followers or carries timing in its
+ * variants, which is all a joined read adds.
+ */
+const fixedFor = (runes: ReadonlyArray<Loose>, config: Loose, key: string): (() => unknown) => {
+  if (key === "variants") return () => acrossIn(runes, key)
+  if (Arr.some(runes, (other) => other !== config && key in other)) return () => acrossIn(runes, key)
+  const descriptor = Object.getOwnPropertyDescriptor(config, key)
+  if (Predicate.isUndefined(descriptor)) return () => acrossIn(runes, key)
+  if (Predicate.isNotUndefined(descriptor.get)) return () => acrossIn(runes, key)
+  const written: unknown = descriptor.value
+  if (Predicate.isFunction(written)) return written as () => unknown
+  return () => written
+}
+
 /** Runes that need no joining: `source`, the first that gives the ward a key, and all of them, which the rest of what they give is read across. */
 export interface ReadThrough {
   readonly source: RuneConfig
   readonly configs: ReadonlyArray<RuneConfig>
-  /** What the runes beside the source give the ward, to fix over the source's own: each read across them all, as it's read. */
+  /** What the runes beside the source give the ward, to fix over the source's own: each a function the ward calls for the key's value ({@link fixedFor}). */
   readonly beside: Record<string, () => unknown>
   /** Whether they give it anything. */
   readonly givesMore: boolean
@@ -834,9 +856,7 @@ export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough |
     Arr.forEach(Object.keys(config), (key) => {
       if (OWN_KEYS.has(key)) return
       if (AS_GIVEN.has(key)) aCallback = true
-      // A key across the runes is the runes' own: none of them follows, times its followers or
-      // carries timing in its variants, which is all a joined read adds.
-      beside[key] = () => acrossIn(loose, key)
+      beside[key] = fixedFor(loose, config, key)
       givesMore = true
     })
   })
