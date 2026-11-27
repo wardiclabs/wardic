@@ -1198,6 +1198,85 @@ Settled with the owner in a grill on 2026-11-26, sixteen answers, before anythin
 - **Then the trims,** a row's and one ward's, which are the same work: what a ward doesn't use isn't wired (`pop`'s two effects where no rune names `pop`), its exits told from its landing and not by an effect of their own, its reads defined once, a cheaper join. Each a commit of its own, kept only if the profile shows it paid.
 - **How it's accepted:** the paired run and the profile on the box, after the two fixes and after the trims, their numbers here; the bench isn't changed to pass. The whole suite with no test of today's edited, both compilers, no Solid diagnostic allowed, and the bundle's size before and after.
 
+### After the two fixes
+
+Both are in (1a7db84d, 1be3787e). What building them found: **the first fix is most of the second.** Each `when` memo landed on its own, which is why a list was handed out once for every row; heard from the lifecycle, the rows that land in a frame land in one flush. HP28, the test the grill had with the second fix, is red without the first (`acdefg`, `acefg`, `aceg`, where one change was due) and green with it, so it went in with the first. What was left for the second is the bookkeeping: a landed row is marked gone and left out at the list's next read, where its own effect filtered it out of the order, every row for every row.
+
+The paired run again, on the box at 1be3787e, quiet as it began, the same settings:
+
+| 1,000 of | task | today | hooks | hooks over today | before the fixes |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.27 | 31.63 | +11.7% [+7.7 to +15.5] | +8.6% |
+| | firstFrame | 8.44 | 9.12 | +2.6% [−8.3 to +7.9] | +2.2% |
+| | retarget | 10.39 | 11.84 | +10.3% [+1.4 to +13.3] | +8.9% |
+| | restRetarget | 10.37 | 10.76 | +4.6% [−1.1 to +7.5] | +5.0% |
+| | unmount | 2.67 | 2.96 | +6.5% [−1.5 to +13.4] | +2.4% |
+| `createWard(a, b)` | mount | 28.27 | 31.12 | +10.0% [+5.8 to +13.7] | +8.3% |
+| | firstFrame | 8.44 | 8.70 | +2.0% [−2.4 to +2.3] | +2.1% |
+| | retarget | 10.39 | 11.48 | +7.5% [−8.1 to +10.1] | +8.0% |
+| | restRetarget | 10.37 | 10.80 | +4.7% [−2.8 to +7.0] | +5.5% |
+| | unmount | 2.67 | 2.84 | +6.9% [+2.1 to +9.6] | +6.9% |
+| `createWards(rows)` | enter | 31.72 | 36.20 | +14.6% [+10.1 to +16.9] | +59.7% |
+| | firstFrame | 7.57 | 8.09 | +9.8% [+6.8 to +11.5] | +13.0% |
+| | leave | 11.28 | 12.38 | +8.1% [+4.3 to +20.4] | +10.7% |
+| | until gone | 215.23 | 216.14 | +0.6% [−0.0 to +1.2] | +22.3% |
+
+- **A list's leaving is today's:** until gone is within 1 ms of `<AnimatePresence>`'s, from 48 over.
+- **A list's entering is 14.6% over, from 59.7%:** 4.5 ms for 1,000 rows where it was 19. Still over the gate.
+- **One ward is as it was,** which neither fix touched: a ward with no `show` never made the memo. Its quartiles are wider than the first run's, and so is the run to run difference (today's own mount read 27.61 then, 28.27 now).
+- **The profile taken straight after isn't used:** a test run began in the box's other clone while it ran, and its numbers read high on both sides. It's taken again with the trims.
+
+### The trims
+
+Taken again on a quiet box, the profile put a row's 4.4 ms over today's (1,000 rows) in the hooks' own wiring, none of it large: the runes joined (2.6), the row's own root (1.2), `pop`'s wiring (0.9), `withMounted` (0.8), `show`'s memos (0.5), the exits' telling (0.4), `withOwnEvents` (0.4). Five commits, timed in two batches:
+
+- **A row matched by identity keeps its item with no memo** (394edb89). A list matches by identity unless it's given a `key`, and such a row's item is the one it was made for. One fewer memo a row, and one fewer reader of the list at every change of it.
+- **What's known before a function rune runs is found with no list made** (cd6d60df): asked twice of every ward, three lists each time. Too small to time alone.
+- **One plain rune is read through as it's written, not joined** (21d04f5f, 6135a4aa, cda38017). A ward of one rune with an `animate` was joined, a getter a key over a loop of one, because a presence may take it later; a list's row was joined out of three runes, `{ show }`, the row's own and where it popped, though only one gives the ward anything. `joinedOne` (`hooks/rune.ts`) reads the one rune through and takes the hooks' own keys from the runes beside it.
+  - **Tried first with an object made over the rune,** the rune its prototype, the wired keys the object's own. That was slower than the join: one ward's mount went from 11.7% over today's to 20.7%, and the profile put 2.2 ms in the ward's reads of its config (`config-view.ts`). The bench makes a rune for every ward, so every config had a prototype, and a shape, of its own.
+  - **As it stands, the rune itself is the ward's config,** and the wired keys are its `fixed`: the values a ward's internals fix over its config's, the main entry's own, which a `<Reorder>` item's `layout` uses. No object, no getter, nothing copied. A Reorder row's runes are still joined, since its binding adds to the config it's given; and `auto`'s Features, found by a config's keys as they read, ask for that reading only where they're used (`asRead`).
+
+The paired run at cda38017, with every trim in, beside the run after the two fixes:
+
+| 1,000 of | task | today | hooks | hooks over today | after the two fixes |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.48 | 32.57 | +13.2% [+9.0 to +15.5] | +11.7% |
+| | firstFrame | 8.45 | 8.71 | +3.3% [+1.1 to +5.1] | +2.6% |
+| | retarget | 10.31 | 11.22 | +8.5% [+4.4 to +10.3] | +10.3% |
+| | restRetarget | 10.20 | 10.61 | +3.2% [+0.9 to +4.8] | +4.6% |
+| | unmount | 2.68 | 2.78 | +3.0% [−2.4 to +6.8] | +6.5% |
+| `createWard(a, b)` | mount | 28.48 | 31.23 | +9.6% [+6.3 to +13.8] | +10.0% |
+| | firstFrame | 8.45 | 8.96 | +8.0% [−4.3 to +10.7] | +2.0% |
+| | retarget | 10.31 | 11.59 | +14.0% [+5.8 to +14.3] | +7.5% |
+| | restRetarget | 10.20 | 10.91 | +5.9% [+4.8 to +14.3] | +4.7% |
+| | unmount | 2.68 | 2.85 | +4.1% [+0.5 to +10.0] | +6.9% |
+| `createWards(rows)` | enter | 32.66 | 37.09 | +12.1% [+9.6 to +15.2] | +14.6% |
+| | firstFrame | 7.50 | 8.01 | +6.8% [+6.2 to +8.5] | +9.8% |
+| | leave | 11.33 | 11.17 | −0.9% [−3.0 to +2.6] | +8.1% |
+| | until gone | 214.63 | 216.03 | +0.8% [+0.1 to +0.9] | +0.6% |
+
+**These numbers weren't taken alone.** Another session's `bench:solid --features` run was going in the box's other clone from 06:26 box time, and what was timed for the trims ran beside it: the run and the profile that showed the prototype's cost, and the profile and the table above for the form that's kept. (The profile that ranked a row's costs had finished as it began.) The box's quiet check passed each time, because a bench that mostly waits on frames is under its 3% (one busy thread of sixteen is 6%), and only the first start had looked at what else was running. A paired ratio stands some steady load on both sides, so the large effects hold (a list's leaving, the prototype's 9 points); the small ones were already inside a mount's three points from run to run. The first run's table and the one after the two fixes were taken alone. What's owed is one paired run of the finished code on a box with nothing else timing.
+
+What it says, against the gate (no more than 5% over):
+
+- **A list's leaving meets it,** the task and the time until gone: the item's memo was most of the task's.
+- **A list's entering doesn't:** 12.1% over, from 14.6% after the fixes and 59.7% at the start. The profile agrees on the direction (a row's enter 3.6 ms over under it, from 4.4), and says the join is no longer where a row's time is.
+- **One ward's mount doesn't, and the trims didn't move it:** 13.2% where it read 11.7% and, in the first run of all, 8.6%, on code that was the same for one ward between those two runs. So a mount's ratio moves three points from run to run, and one run can't show a trim worth one. Under the profiler the read-through is a gain for one ward (mount 3.8 ms over, from 4.6; a retarget 0.5, from 1.1); the join's cost is partly paid again in the `fixed` it's read through.
+- **`createWard(a, b)` is still joined,** two runes that both give the ward's keys, and reads as it did.
+
+**What the review found, and what was done** (fb1c5c87, 59539da4). Two reviewers read the seven commits, one against the repo's standards and one against what was settled.
+
+- **The second fix had moved a leaving row.** A row still leaving goes back among the rows by its place in the list's order, and the landed rows, marked gone and no longer filtered out as they land, were still in it: every leaving row after one sat a place late. Seven rows cut to `a`, `c` and `e` with `d` the slow one read `aced`. HP28 had its slow row last, where that place is clamped, so it passed. The landed rows now leave the order once, as the list is next read, before anything goes by it; HP29 pins it, red first.
+- **A frozen rune threw** under the hooks with nothing set up: its keys as they read were a view over the rune itself, and a view must answer a frozen object's key with that object's own value, which an accessor's result isn't. The view is over an object with no keys; HF16 pins it, red first.
+- **A landing that failed was told to no one.** The effect over `when` had Solid log it; the listener swallowed it. It's reported as the binding reports any failure.
+- **The wired keys were worked out twice,** in `joined` and in `joinedOne`, `initial` with no entrance word for word. One function gives them to both (`wiredOf`).
+- **Left as it is, and open:** the landing is heard as the frame commits, before a write made earlier in that same commit has been applied, so a ward shown again by such a write (from an `onUpdate`, say) could have its landing counted. No test shows it, and the owner took the earlier moment with the tests to decide; one deferred call a frame would put the moment back.
+- **Against "kept only if the profile shows it paid":** the lookup's trim (cd6d60df) was too small to time alone and is kept as fewer steps for the same answer; the two commits that read a rune through a prototype (21d04f5f, 6135a4aa) measured slower and stay in the history, with cda38017 the form that's kept.
+
+**The checks,** on the finished code (59539da4): Solid 2's browser project 817 (815 before this work; HP28 and HP29 since), hydration 58; Solid 1's browser project 1,300, hydration 189; the two layout labs; server, Stage and node 2,118 (HF16 the new one). No test of today's was edited, and none allows a Solid diagnostic. Both compilers and the repo's typecheck pass, and the changed files have the lint findings they had. **Size:** each hooks app is 0.5 KB gzip larger than before this work (`h2-ward` 129.8 to 130.3, `h2-wards` 131.8 to 132.3, +0.4%, inside the size gate's 1%), all of it reading a rune through; today's `s2-instance-ward` is unchanged at 125.9.
+
+**Where that leaves the gate.** What's left of one ward's 3 µs is what a hooks ward is: its three reads of its own and its six gesture reads defined on it (`withMounted`, 0.6), its own `when`, `next` and `each` (`withOwnEvents`, 0.5), and being ready for a presence to take it, its `animate` read through a signal of its own. A row adds its root, `show`'s two memos and signal, and four effects (the exits' telling, `pop`'s two, its own end). None is a defect of the kind the two fixes were, and trimming them further is no longer a trim: it's fewer effects doing the same work in one, the members moved to a prototype of the hooks' own, or, for a list, one presence for its rows. Those are the owner's to choose between, with these numbers (*What's next*, 5).
+
 ## What was converted
 
 Wave 1: 12 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
@@ -1449,4 +1528,4 @@ The order is the owner's from 2026-11-24, once the aim became hooks in the compo
 2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, the two Batches under `<Presence>`, and `rearrange` on a ward's `"ready"`. Left: a hook form of a Batch's leaving members, and, if the owner wants it tried, a part that carries its element's own handlers.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, the `frame` key, and one ward that flies for the tab indicators. State reads are done (*Reads on the ward*). The review's list is the owner's to pick from next (*A review of the whole branch*).
 4. **The part API,** the owner's from 2026-11-25, a step at a time: a part's keys split in its types, and a list's rows checked by them as a ward's parts are (both done: *A part's keys: Wardic's, and each Environment's*); `ref` in a part (done: *`ref` in a part*, under the same heading); the rename to a rune (done: *A part is a rune*); the value names a target may animate, per Environment (done, in the types: *A target's values, by Environment*); `props` (done: *`props` in a rune*); then what a function rune's ward reads and hears, on the page (done: *What a function rune's ward reads*); a function rune in a scene. **To discuss with the owner before anything of a Stage's is built:** what a Stage-based ward should be in the hooks. Left out of the reads' step at their word ("I'd like to discuss what we do with stage based wards"). What's open there: a Stage's hook ward is typed as the page's and tells neither its exits nor `ready`; it carries no function rune, no `props`, and its `ref` is handed any Stage's Subject by its type. A rune has no `on` key and isn't to get one: its events are its `ref`'s (the owner's, 2026-11-26, when a grill on `on` was begun and stopped at its first round). What that round's reading found is worth a `ref`'s author knowing, and was run in a browser: a listener a `ref` adds to its Subject hears an event before every handler in the page's markup; one it adds to its Subject's document, in the bubble phase, hears it after them all, with their `preventDefault()` there to read, and not at all once one of them has called `stopPropagation()`.
-5. **The timing run,** on the bench box: run once (2026-11-26, *Timing*). Profiled the same day (*Where the time is*): a row's 19 µs is mostly one line, and a list's leaving grows with the square of its rows. What it leaves to do: settle with the owner what to change, then change it and time it again; and run it at a commit before `ref` to see what the four steps since have cost.
+5. **The timing run,** on the bench box: run once (2026-11-26, *Timing*). Profiled the same day (*Where the time is*): a row's 19 µs was mostly one line, and a list's leaving grew with the square of its rows. Both fixed, and the plain trims made (*After the two fixes*, *The trims*): a list's leaving is today's, its entering 12% over from 60%, one ward 9 to 13% over to mount and to retarget, as it was. The gate the owner set, 5%, isn't met for a mount or an enter, and what's left isn't a trim. **Owed first:** one paired run of the finished code (59539da4) with nothing else timing on the box, since the trims' numbers were taken beside another session's bench (*The trims*). **For the owner to choose:** stop here; fold a `show` ward's four effects into one and move a ward's reads and events to a prototype of the hooks' own, which might take a row to 7 or 8% and one ward to 9; one presence for a list's rows; or, for one ward, the question set aside in the grill, whether a ward says a presence will take it. The run at a commit before `ref` is dropped, at the owner's word: the profile says where the time is now.
