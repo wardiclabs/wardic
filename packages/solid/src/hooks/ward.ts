@@ -274,22 +274,30 @@ const tell = (state: ShowState): void => {
 interface Shows {
   readonly show: Accessor<boolean>
   /**
-   * The changes of `show` so far, counted by the memo itself as its answer changes: what an exit's
-   * landing is checked against, so a later change makes an earlier landing stale with nothing to
-   * reset. Read behind `show`, which is then current. It was a memo of its own over `show`, a ward.
+   * The changes of `show` so far: what an exit's landing is checked against, so a later change makes
+   * an earlier landing stale with nothing to reset. From the same memo as `show`, where it was a
+   * memo of its own over it, a ward.
    */
-  turns: number
+  readonly turns: Accessor<number>
+}
+
+/**
+ * A `show` memo's next value from the one before: twice the changes so far, with one added while
+ * it's shown. The same value while the answer is the same, so what reads it runs again only when
+ * the answer changes. Worked out from the value before and nothing else: nothing is written from
+ * inside the memo.
+ */
+const countedNext = (before: number | undefined, shown: boolean): number => {
+  if (Predicate.isUndefined(before)) return Number(shown)
+  const was = before % 2
+  if (was === Number(shown)) return before
+  return before - was + 2 + Number(shown)
 }
 
 /** `given` as a ward's `show` is read, through a memo: only a new answer is a change, and each one is counted. */
 const shownBy = (given: Accessor<boolean>): Shows => {
-  const shows: { show: Accessor<boolean>; turns: number } = { show: NEVER, turns: 0 }
-  shows.show = createMemo<boolean>((before) => {
-    const now = given() === true
-    if (Predicate.isNotUndefined(before) && before !== now) shows.turns += 1
-    return now
-  })
-  return shows
+  const counted = createMemo<number>((before) => countedNext(before, given() === true))
+  return { show: () => counted() % 2 === 1, turns: () => (counted() - (counted() % 2)) / 2 }
 }
 
 /**
@@ -437,11 +445,7 @@ export const showing =
     state.shown = show
     // `show`'s changes so far, and each exit records the count it landed in: a later change of `show`
     // makes an earlier landing stale with nothing to reset (as @solid-primitives/presence does).
-    // Read behind `show` itself, whose memo counts them.
-    const turnsNow = (): number => {
-      untrack(show)
-      return shows.turns
-    }
+    const turnsNow = (): number => untrack(shows.turns)
     // Written as its exit lands: from an effect's callback, or a frame or a handover's end after it.
     const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0)
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
@@ -464,8 +468,7 @@ export const showing =
     const mounted = createMemo<boolean>(() => {
       if (show()) return true
       if (Predicate.isUndefined(exit())) return false
-      // `show` was read just above, so its count is current.
-      if (exitedIn() !== shows.turns) return true
+      if (exitedIn() !== shows.turns()) return true
       return !state.followersLanded()
     })
     state.mounted = mounted
@@ -1258,6 +1261,13 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
   }
 }
 
+/** What `ward` hands the wards that follow it, where it leads any: whether they've all landed is read of it. */
+const providedBy = (ward: Ward): NonNullable<ReturnType<typeof shareOf>>["provided"] => {
+  const share = shareOf(ward)
+  if (Predicate.isUndefined(share)) return undefined
+  return share.provided
+}
+
 /**
  * `show`'s other half, once its ward is made: its followers' landings and its own, and its place in
  * the layout. Made where its `show` is wired: as the ward is made, or as a presence takes it. Its
@@ -1266,7 +1276,7 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
  * ({@link tellingExits}).
  */
 const wiredFor = (ward: Ward, state: ShowState, runes: Joined, exits: ((now: Seen) => void) | undefined): void => {
-  const provided = shareOf(ward)?.provided
+  const provided = providedBy(ward)
   if (Predicate.isNotUndefined(provided)) {
     state.followersLanded = provided.allChildrenSettled
     // In a browser alone: nothing lands on a server.
