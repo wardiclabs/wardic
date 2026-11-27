@@ -43,7 +43,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
+import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -1403,9 +1403,10 @@ export const whenLeft = (ward: object, then: () => void): boolean => {
 }
 
 /**
- * `configs` as one ward's config, its wired keys read through `wired`: one rune written plain, with
- * nothing beside it but keys of the hooks' own, is read through as it is (`joinedOne`), where there's
- * nothing to join; anything else is joined, key by key. A `createRune(fn)`'s config is joined.
+ * `configs` as one ward's config, its wired keys read through `wired`: runes written plain are read
+ * through as they are (`joinedOver`), one of them the config itself and the rest fixed over it. A
+ * rune that follows, times its followers or carries timing in its variants is joined, key by key;
+ * so is a `createRune(fn)`'s config.
  */
 const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
   if (Arr.some(runes, isFunctionRune)) return joined(configs, wired)
@@ -1414,7 +1415,7 @@ const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArr
   if (Predicate.isNotUndefined(begun.make)) return joined(configs, wired)
   const through = readThroughOf(configs)
   if (Predicate.isUndefined(through)) return joined(configs, wired)
-  return joinedOne(through, wired)
+  return joinedOver(through, wired)
 }
 
 /**
@@ -1429,7 +1430,7 @@ const landingFailed =
     runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
   }
 
-/** `internal` with a rune's `wired` keys fixed over its config (`joinedOne`), over what its kind fixes already. */
+/** `internal` with a rune's `wired` keys fixed over its config (`joinedOver`), over what its kind fixes already. */
 const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInternals => {
   if (Predicate.isUndefined(wired)) return internal
   return { ...internal, fixed: { ...internal.fixed, ...wired } as WardInternals["fixed"] }

@@ -30,6 +30,7 @@
 import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
@@ -710,11 +711,11 @@ export const isPlainConfig = (config: RuneConfig): boolean => {
 /** A config read by its keys alone, each as it reads now: no `in` and no list of its keys is answered by one that's a view. */
 export type ReadByKey = Readonly<Record<string, unknown>>
 
-/** What {@link joined} and {@link joinedOne} give: the ward's config, and what the hooks read of the runes themselves. */
+/** What {@link joined} and {@link joinedOver} give: the ward's config, and what the hooks read of the runes themselves. */
 export interface Joined {
   /**
    * The ward's config, read where the ward reads it: joined, each key a getter over the runes'; read
-   * through ({@link joinedOne}), the one rune itself, with its `wired` keys to fix over it.
+   * through ({@link joinedOver}), one of the runes itself, with its `wired` keys to fix over it.
    */
   readonly config: WardConfig
   /** Its `follow`, read once. */
@@ -730,9 +731,10 @@ export interface Joined {
   /** Whether it has no entrance (`enter: false`): its `initial` is then one of its wired keys ({@link wiredOf}). */
   readonly unentered: boolean
   /**
-   * The keys the ward's wiring reads ({@link wiredOf}), for the ward to fix over `config`'s (its
+   * The keys to be read from somewhere other than `config`, for the ward to fix over it (its
    * internals' `fixed`): where `config` is a rune read through as it's written, which gets no getter
-   * of its own. None where the runes were joined, whose config's getters read through the wiring.
+   * of its own. What the runes beside it give, and what the ward's wiring reads ({@link wiredOf}).
+   * None where the runes were joined, whose config's getters read both ways.
    */
   readonly wired?: Wired | undefined
   /**
@@ -775,39 +777,42 @@ export interface Shown {
 const NONE_OMITTED: ReadonlySet<string> = new Set()
 
 /**
- * Whether one plain rune is read through as it's written ({@link joinedOne}): a plain config
- * ({@link isPlainConfig}) whose `variants` aren't an accessor's. Joined, an accessor's variants have
- * their followers' timing found as they're read, which a rune read through doesn't.
+ * Whether a rune has to be joined key by key ({@link joined}), and can't be read through as it's
+ * written ({@link joinedOver}): it follows, or times its followers, whose names and timing are
+ * resolved as each key is read; it names states and has no variants; or its `variants` carry
+ * timing, or are an accessor's or a getter's, where that's found as they're read.
  */
-const readsThrough = (config: RuneConfig): boolean => isPlainConfig(config) && !Predicate.isFunction((config as Loose)["variants"])
+const needsJoining = (config: RuneConfig): boolean => {
+  const loose = config as Loose
+  if ("follow" in loose) return true
+  if ("followers" in loose) return true
+  if (namesWithoutVariants(loose)) return true
+  const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
+  if (Predicate.isUndefined(descriptor)) return false
+  if (Predicate.isNotUndefined(descriptor.get)) return true
+  if (Predicate.isFunction(descriptor.value)) return true
+  return anyTiming(descriptor.value)
+}
 
-/**
- * The hooks' own keys a rune may give beside one that's read through ({@link joinedOne}): each read by
- * the hooks, a later rune's winning, and none of them in the ward's config. Every one of them but
- * `follow` and `followers`: a follower's names are resolved, and its leader's timing merged, key by key.
- */
-const BESIDE_KEYS: ReadonlySet<string> = new Set(Arr.filter(Arr.fromIterable(OWN_KEYS), (key) => key !== "follow" && key !== "followers"))
+/** Whether `key` is one of the ward's config's, and not one the hooks read themselves. */
+const givesTheWard = (key: string): boolean => !OWN_KEYS.has(key)
 
-const givesOnlyTheHooksOwn = (config: RuneConfig): boolean => Arr.every(Object.keys(config), (key) => BESIDE_KEYS.has(key))
-
-/** Runes that need no joining: `only`, read through as it's written, and those `beside` it, which give keys of the hooks' own and nothing else. */
+/** Runes that need no joining: `source`, the first that gives the ward a key, and all of them, which the rest of what they give is read across. */
 export interface ReadThrough {
-  readonly only: RuneConfig
-  readonly beside: ReadonlyArray<RuneConfig>
+  readonly source: RuneConfig
+  readonly configs: ReadonlyArray<RuneConfig>
 }
 
 /**
- * `configs` as runes that need no joining ({@link joinedOne}), when that's what they are: one rune
- * that {@link readsThrough}, and every other giving keys of the hooks' own alone, as a list's row
- * is made (`{ show }`, the row's one rune, and where it popped). None where two runes give the
- * ward's keys, or one of them follows: those are joined.
+ * `configs` as runes read through as they're written ({@link joinedOver}), when they can be: none of
+ * them {@link needsJoining}, and one gives the ward a key. A list's row (`{ show }`, the row's own
+ * runes, and where it popped), a ward of one rune, a ward of several.
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
-  const giving = Arr.filter(configs, (config) => !givesOnlyTheHooksOwn(config))
-  if (giving.length !== 1) return undefined
-  const only = giving[0] as RuneConfig
-  if (!readsThrough(only)) return undefined
-  return { only, beside: Arr.filter(configs, givesOnlyTheHooksOwn) }
+  if (Arr.some(configs, needsJoining)) return undefined
+  const source = Option.getOrUndefined(Arr.findFirst(configs, (config) => Arr.some(Object.keys(config), givesTheWard)))
+  if (Predicate.isUndefined(source)) return undefined
+  return { source, configs }
 }
 
 const NOTHING_WIRED: Wired = {}
@@ -843,32 +848,37 @@ export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (k
 }
 
 /**
- * One plain rune as a ward's config, with the keys of the hooks' own that the runes beside it give:
- * what {@link joined} gives for them ({@link readThroughOf}), with no key joined. Its config is the
- * rune itself, read as a ward reads any config, and the keys the ward's wiring reads are handed
- * back (`wired`) for the ward to fix over it, its own way to read a key from somewhere else. So
- * nothing is copied, no getter is made, and the rune is no object's prototype: one over each rune
- * was tried first, and a ward's reads of its config cost more through it than the join had
- * (`docs/research/hooks-first-probe.md`, *The trims*).
+ * Runes as a ward's config with no key joined: what {@link joined} gives for them, where none of
+ * them needs it ({@link readThroughOf}). The config is one of the runes itself, the first that
+ * gives the ward a key, read as a ward reads any config. Whatever else is to be read from somewhere
+ * other than that rune is handed back (`wired`) for the ward to fix over it, its own way to read a
+ * key from elsewhere: a key another rune gives, read across them all as joined; a key the ward's
+ * wiring reads. So nothing is copied, no getter is made, and no rune is an object's prototype: one
+ * over each rune was tried first, and a ward's reads of its config cost more through it than the
+ * join had (`docs/research/hooks-first-probe.md`, *The trims*).
  */
-export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
-  const loose = only as Loose
-  const others = beside as ReadonlyArray<Loose>
-  const value = (key: string): unknown => read(loose, key)
-  /** One of the hooks' own keys, as the runes beside it give it: the last that does. */
-  const own = (key: string): unknown =>
-    Arr.reduce(others, undefined as unknown, (found, config) => {
-      if (!(key in config)) return found
-      const next = read(config, key)
-      if (Predicate.isUndefined(next)) return found
-      return next
+export const joinedOver = ({ source, configs }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
+  const loose = configs as ReadonlyArray<Loose>
+  // A key as the ward reads it is the runes' own across them: none of them follows, times its
+  // followers or carries timing in its variants, which is all a joined read adds.
+  const value = (key: string): unknown => acrossIn(loose, key)
+  const has = (key: string): boolean => Arr.some(loose, (config) => Arr.contains(Object.keys(config), key))
+  // What the runes beside the source give the ward: fixed over the source's own, each read across them all.
+  const over: Record<string, () => unknown> = {}
+  let any = false
+  Arr.forEach(loose, (config) => {
+    if (config === source) return
+    Arr.forEach(Object.keys(config), (key) => {
+      if (OWN_KEYS.has(key)) return
+      over[key] = () => value(key)
+      any = true
     })
-  const has = (key: string): boolean => Arr.contains(Object.keys(loose), key) || Arr.some(others, (config) => Arr.contains(Object.keys(config), key))
-  let wired = NOTHING_WIRED
-  // Made when it's asked for: only a ward whose Features are found by its config asks. A wired key
-  // reads through its wiring, as a joined config's getter does. Over an object with no keys, not
-  // over the rune: a view must answer a frozen object's key with that object's own value, and a
-  // frozen rune's accessor reads as its result.
+  })
+  let wired: Wired = NOTHING_WIRED
+  // Made when it's asked for: only a ward whose Features are found by its config asks. A key fixed
+  // over the source reads as it's fixed, as a joined config's getter does. Over an object with no
+  // keys, not over the rune: a view must answer a frozen object's key with that object's own value,
+  // and a frozen rune's accessor reads as its result.
   const asRead = (): ReadByKey =>
     new Proxy(NO_KEYS, {
       get: (_rune, key) => {
@@ -876,12 +886,25 @@ export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) 
         return value(key as string)
       },
     })
-  const unentered = own("enter") === false
-  const self: Joined = { config: only as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, unentered, asRead }
+  const unentered = value("enter") === false
+  const self: Joined = { config: source as WardConfig, follow: undefined, show: value("show") as Accessor<boolean> | undefined, value, own: value, has, unentered, asRead }
   const wiring = shown(self)
-  if (Predicate.isUndefined(wiring) && !unentered) return self
-  wired = wiredOf(wiring, unentered, value, has)
+  if (Predicate.isUndefined(wiring) && !unentered && !any) return self
+  wired = { ...over, ...wiredOf(wiring, unentered, value, has) }
   return { ...self, wired }
+}
+
+/** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give. */
+const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown => {
+  let value: unknown
+  for (const config of runes) {
+    if (!(key in config)) continue
+    const next = read(config, key)
+    if (key === "variants") value = mergeVariants(value, next)
+    else if (OBJECT_KEYS.has(key)) value = mergeObjects(value, next)
+    else if (Predicate.isNotUndefined(next)) value = next
+  }
+  return value
 }
 
 /**
@@ -895,17 +918,7 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   for (const config of loose) for (const key of Object.keys(config)) keys.add(key)
 
   /** `key` across the runes, a later one winning, objects merged where the key takes them. */
-  const across = (key: string): unknown => {
-    let value: unknown
-    for (const config of loose) {
-      if (!(key in config)) continue
-      const next = read(config, key)
-      if (key === "variants") value = mergeVariants(value, next)
-      else if (OBJECT_KEYS.has(key)) value = mergeObjects(value, next)
-      else if (Predicate.isNotUndefined(next)) value = next
-    }
-    return value
-  }
+  const across = (key: string): unknown => acrossIn(loose, key)
 
   const follow = across("follow") as AnyWard | undefined
   const show = across("show") as Accessor<boolean> | undefined
