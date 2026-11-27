@@ -1587,6 +1587,32 @@ Under a provider the ward is level with today's on every task. With none it moun
 - **It isn't what a provider builds at idle** (b24c7af7, backed out in fc3e7b73). A provider, once mounted, builds at the browser's idle time what its first element would: its gate, three interpolators warmed, its root section's Features. A page with no provider was given the same: its retarget read +6.1%, and its mount, 3 to 5% faster than today's before, +2.3%. Not found yet.
 - **Size:** a hooks app is 2.2 KB heavier (gzip) than at the baseline (130.3 to 132.5, +1.7%), from 1.8 before these; today's 0.4.
 
+**A rune is fixed once made** (cad09bc7, c9be40cb, 79dfaa1c). The owner's rule, settled 2026-11-27: *a rune is fixed once made. What changes is an accessor or a store; what depends on the ward itself is a function rune.* And keys are fixed at creation.
+
+- **What's enforced:** `createRune(config)` freezes the object it's given and the plain data inside it (targets, transition, variants), in every build: setting, adding or deleting a key throws, and so does changing a value inside one. An object given straight to `createWard`, a function rune's config and a list's row's own are frozen with the data inside them as the ward is made, in development (79dfaa1c; below). A store, or Solid's merged or omitted props, isn't frozen: it's read through an object of the keys it has as the rune or ward is made, each a getter through it, so a key it gains later isn't read and a value it changes is followed. A getter or an accessor is read where the ward reads it. What's under `custom`, `layoutDependency`, `dragControls` and `subject` is the app's own: the key is fixed, what's inside isn't touched. A Stage's runes the same. HX1 to HX7, each written first and seen to fail.
+- **Found on the way:** a getter in a rune, a store, or Solid's merged props was read in the component's body as the ward was made (Solid's `STRICT_READ_UNTRACKED`); a rune's keys are read once, untracked, now. And the base ward read its starting values in the component's body, which a store's target trips: untracked as a whole now (`ward.tsx`).
+- **What it buys:** what a ward works out of a rune `createRune` made (its keys, whether it's to be joined, what each key is fixed as beside another rune) is worked out once, as it's made, and kept with it; where every rune of a ward is one, the answer for them all is kept too. Timed clean (80ad9415), hooks over today's ward with the same keys in one config:
+
+| 1,000 of | mount | retarget | restRetarget | unmount |
+| --- | --- | --- | --- | --- |
+| five runes, each made by `createRune` | +3.4% [−0.3 to +5.6] | +6.8% | −1.1% | +0.1% |
+| ten runes, each made by `createRune` | +1.1% [+0.1 to +1.7] | +3.5% | +3.4% | −1.1% |
+| five runes, two of them object literals | +13.0% | +5.3% | −0.2% | +0.8% |
+| five keys, one rune | +6.9% [−0.8 to +7.7] | +6.1% | +0.5% | −1.7% |
+
+  Ten runes made by `createRune` are inside the gate on every task, and mount within a point of today's. Five mount within 3.4%. Their retarget is what one rune of the same five keys pays (+6.1%): the retarget with no provider, not the runes.
+- **What it cost an object literal, and what's left of that:** a literal given straight to `createWard` is worked out as each ward is made, and 80ad9415 had it worked out for what only a kept rune needs as well (c9be40cb takes that out), and frozen in a build, for every ward. Timed back to back, clean:
+
+| 1,000 of, mount | before (5cddaa5b) | frozen in a build (c9be40cb) | frozen in development (79dfaa1c) |
+| --- | --- | --- | --- |
+| one rune, a literal | −4.6% | +0.3% [−2.1 to +2.1] | −1.7% [−5.0 to −1.4] |
+| two runes, literals | +1.7% | +5.2% [+1.7 to +6.2] | +4.1% [+2.2 to +6.2] |
+| a list's enter | −1.9% | −2.2% | −2.4% |
+| one rune under a provider | +0.9% | +3.9% | +2.9% |
+
+  Freezing a literal for every ward in a build costs a point or two at the mount; the tip freezes them in development alone (79dfaa1c), the owner's to keep or take back. What's left over 5cddaa5b, a point to three, is within how far these pairs have moved between runs of one build (one rune's mount from −4.6% to −1.7%, two runes' from +1.7% to +4.4%), and isn't separated from it. A list's rows gained nothing and lost nothing: each is three runes, two of them the list's own literals.
+- **A type bug found, not of this change:** `createRune({ viewport: { … } })` gives a rune `createWard` won't take under `exactOptionalPropertyTypes` (its `viewport` typed as possibly `undefined`). The bench page casts around it.
+
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
 
 - **Standards** (cb3eb88e): the hooks add their members to the shared prototype as their module loads, which is module state and wasn't marked as it; a second interface with the shape of `waiters.ts`' `Listener`; a constant that was `constUndefined`; `poppedOf` with no word on what it's for. Left, and the probe's files have them throughout: `let` in callbacks, `&&` and `||` in conditions, the hooks branching on whether a ward keeps state in seven places.
