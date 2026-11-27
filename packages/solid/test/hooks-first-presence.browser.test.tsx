@@ -1092,6 +1092,48 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  it("HP28: rows whose exits land together leave the list in one change, the rows that stay in their order, and a longer exit in a change of its own", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d", "e", "f", "g"])
+    // `g` leaves more slowly than the rest.
+    const exitSeconds = (name: string): number => [0.1, 0.4][Number(name === "g")]!
+    // The list each time it's handed out: its rows' items, in their order.
+    const changes: Array<string> = []
+    const List = (): JSX.Element => {
+      const rows = createWards(list, (row) => ({
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0, transition: { type: "tween", duration: exitSeconds(row.item) } },
+      }))
+      createEffect(
+        () => rows().map((row) => row.item).join(""),
+        (now) => void changes.push(now),
+      )
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                {row.item}
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const onPage = (): string => [...host.querySelectorAll<HTMLElement>("li")].map((el) => el.dataset.row).join("")
+    await until(() => onPage() === "abcdefg" && opacityOf(host.querySelector("li:last-child")!) >= 0.99, 2000, "every row landed")
+    setList(["a", "c", "e"])
+    flush()
+    expect(onPage(), "the leaving rows are kept where they were").toBe("abcdefg")
+    const left = changes.length
+    await until(() => onPage() === "aceg", 2000, "the three quick rows off the page")
+    expect(changes.slice(left), "b, d and f landed together: one change, the rows that stay in their order").toEqual(["aceg"])
+    await until(() => onPage() === "ace", 2000, "the slow row off the page")
+    expect(changes.slice(left), "g landed later: a change of its own").toEqual(["aceg", "ace"])
+    unmount()
+  })
+
   it("HP21: <Presence pop> has the next page in at once, the leaving one out of the flow by the corner it names", async () => {
     const [tab, setTab] = createSignal("a")
     const { host, unmount } = mount(() => (

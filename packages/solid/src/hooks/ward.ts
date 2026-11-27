@@ -1235,10 +1235,12 @@ const wardOf =
           }
         }
       }
-      // Read at each landing: a presence that takes the ward adds what it's told to.
-      createEffect(ward.when("settled"), () => {
-        state.landed()
-      })
+      // Each landing, heard from its lifecycle as it's told, as its reads hear its gestures: not an
+      // effect over `ward.when("settled")`, a memo that pends until the first, with an error of
+      // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
+      // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
+      const sensed = sensedOf(ward)
+      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: constVoid }))
       popping(ward, runes, state)
     }
     if (Predicate.isNotUndefined(made.show)) {
