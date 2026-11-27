@@ -1359,6 +1359,148 @@ The paired run, nothing else timing beside it:
 - **A list's rows are as they were,** which this step didn't touch: a row has a `show` of its own.
 - **The two-rune ward** mounts inside the gate (2.8% over), and is over it to retarget (8.8%) and to unmount (6.6%): its config is still a getter a key over both runes.
 
+**Step 3, a list's rows, its first part: one effect where a row had four** (82b29cf9). A ward with a `show` of its own had three effects from the hooks: two for its place in the layout, one telling its exits. A list's row had a fourth, the list's, watching for the row's end. And as it was wired, a `show` ward made everything its place in the layout might ever do, a dozen closures, whether or not it ever popped, handed a twin home or left. Now its place in the layout has one effect, over whether it's shown and whether it's mounted at once; what a change does is made the first time something changes, so a ward that only ever mounts makes none of it; its exits are told from that effect, which they go by the same two things as; and so is its row's end, last, as the list's own effect came last. A presence's ward keeps an effect of its own for its exits, which go by that presence's word and value, and a Stage's row is still watched by its list.
+
+The paired run, nothing else timing beside it:
+
+| 1,000 of | task | today | hooks | hooks over today | after step 2 |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.35 | 27.36 | −3.6% [−5.7 to −1.5] | −3.3% |
+| | firstFrame | 8.29 | 8.29 | +0.4% [−0.7 to +0.9] | +1.0% |
+| | retarget | 10.21 | 10.64 | +4.4% [+3.3 to +5.3] | +2.7% |
+| | restRetarget | 10.13 | 10.09 | −0.3% [−0.9 to +0.1] | +0.2% |
+| | unmount | 2.60 | 2.61 | −1.9% [−4.1 to +0.0] | +0.2% |
+| `createWard(a, b)` | mount | 28.35 | 28.28 | −1.3% [−1.8 to +2.2] | +2.8% |
+| | firstFrame | 8.29 | 8.45 | +2.0% [+0.8 to +2.8] | +1.9% |
+| | retarget | 10.21 | 11.11 | +8.8% [+7.7 to +9.7] | +8.8% |
+| | restRetarget | 10.13 | 10.43 | +3.3% [+2.8 to +4.6] | +4.9% |
+| | unmount | 2.60 | 2.68 | +2.9% [−1.1 to +5.4] | +6.6% |
+| `createWards(rows)` | enter | 31.75 | 32.78 | +2.6% [+0.8 to +4.2] | +7.6% |
+| | firstFrame | 7.33 | 7.76 | +5.9% [+3.6 to +6.8] | +8.1% |
+| | leave | 11.11 | 10.39 | −6.0% [−7.6 to −5.2] | −4.9% |
+| | until gone | 214.02 | 215.56 | +0.7% [+0.4 to +0.9] | +0.5% |
+
+- **A list's enter is inside the gate:** 2.6% over, from 7.6% a step ago, 11.4% at this work's baseline and 59.7% at the first run of all.
+- **Still over it:** a list's first frame, by a point (5.9%), and the two-rune ward's retarget (8.8%).
+- **What a row's first frame is paying for:** under the profiler, the stretch after a list's enter has 6 ms more garbage collected for the hooks than for today's, of 7.7 over in all. A row still allocates more than a `<AnimatePresence>` child does.
+
+**Step 3, its second part: a memo fewer for a ward with a `show`** (0b4f52c9, made right in cf4846f4, below). A ward with a `show` counted its `show`'s changes in a memo of its own over the memo of `show`, so that a landing could be checked against the count it landed in. The count is now part of the memo of `show` itself. The paired run of cf4846f4, nothing else timing beside it:
+
+| 1,000 of | task | today | hooks | hooks over today | after the first part |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.19 | 27.21 | −3.6% [−5.0 to −2.5] | −3.6% |
+| | firstFrame | 8.19 | 8.28 | +1.3% [−0.9 to +2.7] | +0.4% |
+| | retarget | 10.35 | 10.60 | +1.4% [−0.9 to +3.9] | +4.4% |
+| | restRetarget | 10.12 | 10.11 | −1.3% [−4.3 to −0.0] | −0.3% |
+| | unmount | 2.57 | 2.55 | +0.0% [−0.8 to +1.7] | −1.9% |
+| `createWard(a, b)` | mount | 28.19 | 28.28 | +0.2% [−0.5 to +1.1] | −1.3% |
+| | firstFrame | 8.19 | 8.49 | +2.7% [−0.3 to +4.5] | +2.0% |
+| | retarget | 10.35 | 11.03 | +7.2% [+4.3 to +7.4] | +8.8% |
+| | restRetarget | 10.12 | 10.57 | +3.5% [+0.9 to +4.0] | +3.3% |
+| | unmount | 2.57 | 2.69 | +4.3% [+0.6 to +6.4] | +2.9% |
+| `createWards(rows)` | enter | 31.70 | 32.31 | +1.7% [+0.4 to +2.4] | +2.6% |
+| | firstFrame | 7.35 | 7.72 | +5.8% [+3.4 to +6.6] | +5.9% |
+| | leave | 11.25 | 10.27 | −8.5% [−9.5 to −8.1] | −6.0% |
+| | until gone | 214.81 | 215.68 | +0.6% [+0.3 to +0.9] | +0.7% |
+
+- **A list's enter, leave and time until gone are inside the gate,** and it leaves 8.5% faster than under `<AnimatePresence>`.
+- **Its first frame is on the line:** 5.8% over here, and 2.0% [+1.3 to +2.1] in the run of 0b4f52c9 just before, the same memos in both. It's the one number that moves that much between runs, and what moves it is when the garbage of the rows' entering is collected.
+- **What a row still allocates over an `<AnimatePresence>` child,** by V8's sampling heap profile on the box: 5.4 KB a row a round, of 78. The most of it isn't the hooks' own wiring but the engine doing more for a hooks row: as a row's exit lands, its `animate` goes on to where it would rest while hidden, a target and a Retarget for a row that's dropped in that same flush. The rest is the row's own closures and the events its landing is heard through.
+- **Still over:** the two-rune ward's retarget (7.2%).
+
+**Several runes read through** (bf0f21dc, with 2528d5e4). A ward of two or more runes was still joined, a getter a key with each read looping over every rune; that's how a ward is made of runes, and the two-rune ward was the one pair over the gate. `joinedOver` (`hooks/rune.ts`) reads any number through: the first rune that gives the ward a key is the ward's config itself, and what the others give is fixed over it. Timed at bf0f21dc, nothing else beside it, it's a trade and not a plain gain:
+
+| 1,000 of | task | joined (cf4846f4) | read through (bf0f21dc) |
+| --- | --- | --- | --- |
+| `createWard(a, b)` | mount | +0.2% [−0.5 to +1.1] | +4.4% [+3.1 to +6.2] |
+| | firstFrame | +2.7% | +0.5% |
+| | retarget | +7.2% [+4.3 to +7.4] | +5.5% [−0.2 to +7.5] |
+| | restRetarget | +3.5% | +0.9% |
+| | unmount | +4.3% | +2.4% |
+| `createWards(rows)` | enter | +1.7% [+0.4 to +2.4] | +2.9% [+2.3 to +4.3] |
+| | firstFrame | +5.8% | +9.0% [+7.6 to +10.1] |
+
+- **A two-rune ward retargets and unmounts for less, and mounts for more.** What it gains is the getter and the loop at every read. What it pays is the ward's own: a config with anything fixed over it has that looked up at every key it reads, and a ward reads sixty or so as it's made. By the bench's own rule every task of it now passes (a median over 5% with a lower quartile over none fails; its retarget's lower quartile is under).
+- **A list's row lost a little,** its one rune's keys read across all three where they'd been read from the one: put right in 2528d5e4, which reads a key only one rune gives from that rune.
+- **That lookup is the base's to make cheaper,** and every ward with a `show` pays it too, a list's row among them: `valueAt`, `config-view.ts`. Not done here.
+
+**Step 3, its last part: what a row did for nothing** (bb595dd7). The heap profile's two finds. A row's landing was heard through a listener for `settled`, and a listener has the ward make its waits and read every landing for them: the lifecycle has one listener of the hooks' own now (`landingsHeardBy`). And as a row's exit landed, its `animate` went on to where it would rest while hidden and its `style` hid it, for a row dropped in that same flush: a ward that ends as it goes (`ShowState.ends`) does neither. The paired run, nothing else timing beside it:
+
+| 1,000 of | task | today | hooks | hooks over today |
+| --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.36 | 27.55 | −1.2% [−4.8 to +1.3] |
+| | firstFrame | 8.25 | 8.32 | +1.0% [−2.6 to +2.1] |
+| | retarget | 10.22 | 10.62 | +3.8% [+1.8 to +5.6] |
+| | restRetarget | 10.25 | 10.15 | −1.4% [−4.0 to +1.2] |
+| | unmount | 2.60 | 2.57 | −0.6% [−4.7 to +0.2] |
+| `createWard(a, b)` | mount | 28.36 | 28.78 | +1.6% [−1.3 to +4.6] |
+| | firstFrame | 8.25 | 8.34 | −0.1% [−0.4 to +1.1] |
+| | retarget | 10.22 | 10.97 | +7.8% [+6.2 to +8.1] |
+| | restRetarget | 10.25 | 10.34 | +0.8% [−1.9 to +2.5] |
+| | unmount | 2.60 | 2.66 | +2.6% [−2.6 to +3.5] |
+| `createWards(rows)` | enter | 31.89 | 31.97 | +0.6% [−1.8 to +0.9] |
+| | firstFrame | 7.38 | 7.61 | +2.8% [+1.2 to +3.0] |
+| | leave | 11.15 | 10.45 | −6.0% [−7.8 to −5.1] |
+| | until gone | 213.86 | 213.84 | −0.0% [−0.4 to +0.1] |
+
+- **A list is inside the gate on every task,** and level with `<AnimatePresence>` to enter (0.6% over, from 11.4% at this work's baseline and 59.7% at the first run of all) and until gone, with its leave 6% faster.
+- **A row allocates less than an `<AnimatePresence>` child now:** 70.3 KB a row a round against 72.7, where it was 78.0 against 72.6.
+- **One ward is inside it on every task.**
+- **The two-rune ward's retarget is the one number over it** (7.8% here, 5.5% the run before): the ward's own lookup of what's fixed over its config, at every key its target reads. Made a bit a key in the commit after this one.
+
+**An audit against Solid 2's rules and the Effect-first ones** (cf4846f4), at the owner's word, over every line this work added (910 of them). One thing was wrong: the memo of `show` had been made to add to a counter beside it as its answer changed (0b4f52c9, a memo fewer for every ward with a `show`). Solid reports no such thing, since it's no reactive write; but a memo that writes as it runs is wrong the moment it's run without its result being kept. The count is now part of the memo's own value, worked out from the value before and nothing else: still one memo where there were two. And one `?.` on a moved line is a guard. Nothing else to change: no ternary, `??`, loop or native array method in the added lines; every effect has its two functions and returns nothing or a cleanup; no write and no `refresh` in a component's body, a memo or an effect's compute; no `ownedWrite`; no test allows a diagnostic. What it shares with the files it's in, and the review named before: `let` in a callback where the Effect-first table has a `MutableRef`, and `&&` in a condition where it has a named predicate, on a path where each ward's cost is what's being timed.
+
+**A bit a key for what's fixed over a ward's config** (70ccd967). A view with anything fixed over it asked `fixed` at every read of every key whether the key was its own. I took that for what the two-rune ward's retarget paid, and made it a mask: a bit for each of a kind's keys, found once. A ward's `fixed` is whole as it's given, so a ward's view has one (`ConfigView.over`); a Reorder group's is filled in after it's handed to the view, as an element is given the group, so it's still asked at each read (`ConfigView.of`), which LW9 caught when every view had a mask. The paired run, nothing else timing beside it (cb3eb88e):
+
+| 1,000 of | task | today | hooks | hooks over today |
+| --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.24 | 27.32 | −2.2% [−6.8 to −0.5] |
+| | firstFrame | 8.29 | 8.18 | +0.2% [−2.1 to +0.4] |
+| | retarget | 10.41 | 10.74 | +2.9% [+0.7 to +3.9] |
+| | restRetarget | 10.18 | 10.07 | −1.5% [−2.0 to −0.0] |
+| | unmount | 2.59 | 2.64 | +1.5% [−1.0 to +1.8] |
+| `createWard(a, b)` | mount | 28.24 | 29.08 | +3.2% [−1.8 to +5.9] |
+| | firstFrame | 8.29 | 8.28 | +1.3% [−1.0 to +3.3] |
+| | retarget | 10.41 | 11.13 | +6.5% [+5.3 to +6.8] |
+| | restRetarget | 10.18 | 10.37 | +2.8% [+1.2 to +5.9] |
+| | unmount | 2.59 | 2.72 | +5.7% [+2.1 to +7.6] |
+| `createWards(rows)` | enter | 32.07 | 32.23 | +0.7% [+0.2 to +1.8] |
+| | firstFrame | 7.41 | 7.50 | +2.0% [−0.3 to +2.3] |
+| | leave | 11.21 | 10.21 | −9.2% [−9.4 to −8.1] |
+| | until gone | 213.87 | 214.51 | +0.1% [−0.2 to +0.4] |
+
+- **One ward and a list are inside the gate on every task.** A list enters level with `<AnimatePresence>` and leaves 9% faster.
+- **The mask didn't do what it was made for.** The two-rune ward's retarget is where it was (6.5%, after 5.5% and 7.8% in the two runs before), so the lookup wasn't what it paid for. I'd said it was without a profile of that pair, and was wrong.
+
+**Where the two-rune ward's retarget goes.** A CPU profile of the two-rune ward beside the one-rune one, both the hooks', the same config in both. Under the profiler the second rune costs 1.13 ms a thousand at the retarget (12.08 against 10.96), 1.79 at the mount and 0.46 at a retarget from rest. At the retarget, 0.75 of it is inside the engine's own retarget (`Spine.ts`: a superseded leg giving up its keys, 0.31; a key's velocity as it's let go, 0.25) and 0.30 in the target's equality check, which resolves the config again. The hooks' own code is 0.14 (`read`, `rune.ts`). So the engine does more for a two-rune ward that resolves the same target, and nothing of the hooks' on the stack says why. What differs on the way there is how `animate` is read: the engine reads it several times as it resolves a target, and a key a rune gave beside the first was read each time through a function that looks across every rune.
+
+**A key one rune alone gives is that rune's own value** (0b415386). Where no other rune gives the key and it's written plainly, what's fixed over the first rune is the rune's own accessor, called as the ward calls the first rune's own, or its value (`fixedFor`); a key several runes give, their `variants`, and a getter's are read across as before. Its first timing run isn't one: another session's test run started on the box partway through it, and its spreads are several times a clean run's. A clean one follows.
+
+**What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
+
+- **Standards** (cb3eb88e): the hooks add their members to the shared prototype as their module loads, which is module state and wasn't marked as it; a second interface with the shape of `waiters.ts`' `Listener`; a constant that was `constUndefined`; `poppedOf` with no word on what it's for. Left, and the probe's files have them throughout: `let` in callbacks, `&&` and `||` in conditions, the hooks branching on whether a ward keeps state in seven places.
+- **What a ward did before this work and didn't after** (a269cdce), none of it pinned by a test, so each has one now, written first and seen to fail:
+  - A callback on any rune but the first was never called (HY5): `onUpdate` on a second rune was asked for as an accessor and never told. Runes that give a callback beside the first are joined, as before bf0f21dc.
+  - A ward a presence took ran its exit for an `<AnimatePresence>` above it too (HP30): the effect that keeps what its exit resolves from read `exit` before the presence took it.
+  - A ward a presence took left without its exit on a component it was given to, `wardRef` (HP31): the component's driving ward was made over what the given ward was made with, and not what was fixed later.
+  - A colour only `colors` reads wasn't found in an `animate` that's an accessor, for a one-rune ward with nothing set up (HY6): the Feature wasn't loaded, and a change to a colour in another space jumped.
+- **Done and not asked for, taken back:** a row hidden with its item still in the list rests and is hidden again (`ShowState.ends` is asked as the row goes); the hooks' listener for a ward's landings stops at a failed one, as a listener for `settled` does.
+- **Done and not asked for, kept:** several runes read through (bf0f21dc, 2528d5e4, 0b415386) are outside the three steps. And step 3 was done as a row's own wiring made lean, not as one presence for a list's rows: a row is still a `show` ward of its own.
+
+**What it weighs** (`bun run size --base 59539da4`, the tip at 0b415386, gzip):
+
+| App | before | after | change |
+| --- | --- | --- | --- |
+| today's ward (`s2-instance-ward`) | 125.9 | 126.3 | +0.3% |
+| `createWard` (`h2-ward`) | 130.3 | 132.1 | +1.3% |
+| two runes (`h2-runes`) | 130.4 | 132.1 | +1.3% |
+| `show` (`h2-show`) | 130.3 | 132.1 | +1.3% |
+| `createWards` (`h2-wards`) | 132.3 | 134.0 | +1.2% |
+
+- **The speed cost 1.8 KB in a hooks app,** over the size script's line of 1% in all four. Minified, 3.9 KB of it is the binding's own (the hooks' wiring made lazy and taken later, the read-through, the mask) and 1.1 KB is more of Solid kept: `refresh`, which a taken ward's target is read again by, is the one thing of Solid's this work newly imports.
+- **An app on today's ward pays 0.4 KB** for what the base carries for the hooks: the shared members' hooks, the mask, what's fixed later.
+- Nothing was trimmed for size: it's the first thing to look at if this is kept.
+
 ## What was converted
 
 Wave 1: 12 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
