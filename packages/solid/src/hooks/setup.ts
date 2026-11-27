@@ -24,7 +24,7 @@ import { DomLive } from "@wardic/dom"
 import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { getOwner } from "solid-js"
-import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
+import { appearStyle, pageContextOf, preparePageAtIdle, setPageContext } from "../provider.tsx"
 import type { WardicContextValue } from "../runtime.ts"
 
 /**
@@ -86,6 +86,9 @@ export const setupDefaultPage = (): void => {
   setupPage({ env: DomLive })
 }
 
+// Module state (#460, Q7): how many setups the page has had, so one that's been replaced builds nothing at idle.
+let installed = 0
+
 const install = (options: PageOptions): void => {
   // A build-time flag in a plain `if`: a client build drops the server's half.
   if (isServer) {
@@ -109,8 +112,18 @@ const install = (options: PageOptions): void => {
     return
   }
   let page: WardicContextValue | undefined
-  setPageContext(() => {
+  const pageNow = (): WardicContextValue => {
     if (Predicate.isUndefined(page)) page = pageContextOf(options)
     return page
+  }
+  setPageContext(pageNow)
+  // Built at the browser's idle time, as a provider's is once it has mounted: a page set up with
+  // none had its first ward build it all, and nothing of it warmed. Not for a setup another has
+  // taken the place of by then: the default page's, where a `makeWard` follows it.
+  installed += 1
+  const mine = installed
+  preparePageAtIdle(() => {
+    if (mine !== installed) return undefined
+    return pageNow()
   })
 }

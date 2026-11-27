@@ -342,6 +342,22 @@ export const pageContextOf = (props: Omit<Parameters<typeof WardicProvider>[0], 
   return value
 }
 
+/**
+ * A page's context built at the browser's idle time (probe: hooks-first), as a provider's is once it
+ * has mounted (#535): its gate, its interpolators warmed and its root section's Features, which its
+ * first ward would build. `read` gives the page's context then, or none where another has taken
+ * its place. On the client alone. Internal.
+ */
+export const preparePageAtIdle = (read: () => WardicContextValue | undefined): void => {
+  whenIdle(() => {
+    const value = read()
+    if (Predicate.isUndefined(value)) return
+    const section = sections.get(value)
+    if (Predicate.isUndefined(section)) return
+    prepareIdle(value, section)
+  })
+}
+
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
 const pageValueOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
   if (isServer) return serverContext(props.env, WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
