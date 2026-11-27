@@ -3,7 +3,7 @@ import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, refresh, Show } from "solid-js"
-import { modal } from "~/lib/behaviours.ts"
+import { inertAsItLeaves, modal } from "~/lib/behaviours.ts"
 import { cart, products } from "~/lib/store.ts"
 import { addToCart, setCartQuantity } from "~/server/store.ts"
 
@@ -24,13 +24,14 @@ const MAX_QUANTITY = 99
  * A drawer's motion and state, with no markup: `show()` and `close()` open and shut it, and Escape
  * shuts it too. Its backdrop fades and the drawer slides, each shown while it's open; `mounted()` stays
  * true until both have left, for the `<Show>` that takes them off the page. Spread `backdrop` and
- * `drawer` on their elements: the drawer's says it's a dialog too, by its ward's `modal` rune.
+ * `drawer` on their elements: the drawer's says it's a dialog too, by its ward's `modal` rune, and is
+ * out of reach as it slides away, by `inertAsItLeaves`.
  */
 export function createDrawer() {
   const [open, setOpen] = createSignal(false)
   const close = () => setOpen(false)
   const backdrop = createWard({ show: open }, fade)
-  const drawer = createWard({ show: open }, slide, modal(close))
+  const drawer = createWard({ show: open }, slide, modal(close), inertAsItLeaves)
   return { open, show: () => setOpen(true), close, mounted: () => backdrop.mounted() || drawer.mounted(), backdrop, drawer }
 }
 

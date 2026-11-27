@@ -31,6 +31,13 @@ export const closesOnEscape = (close: () => void) =>
   })
 
 /**
+ * Out of reach while it leaves: its Subject is `inert` from the moment its ward starts to go until it
+ * has gone, so what's sliding away takes no click and no focus. A function rune, since it reads the
+ * ward it's part of: `ward.exiting()` is true for just that long.
+ */
+export const inertAsItLeaves = createRune((ward) => ({ props: { inert: ward.exiting } }))
+
+/**
  * A dialog that Escape closes: what it's said to be ({@link dialog}) and what it does
  * ({@link closesOnEscape}), in one rune, for a ward that's the dialog's own and ends as the dialog
  * goes. Where the dialog's ward is a follower of what comes and goes, with no end of its own, each
