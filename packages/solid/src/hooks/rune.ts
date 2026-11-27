@@ -720,6 +720,17 @@ export interface Joined {
   readonly own: (key: "pop" | "popBox" | "subject") => unknown
   /** Whether any rune gives `key`. */
   readonly has: (key: string) => boolean
+  /**
+   * The keys the ward's wiring reads, as values fixed over `config`'s (a ward's `fixed`): where
+   * `config` is a rune read through as it's written ({@link joinedOne}), which gets no getter of
+   * its own. None where the runes were joined, whose config's getters read through the wiring.
+   */
+  readonly fixed?: Readonly<Record<string, () => unknown>> | undefined
+  /**
+   * Its config as its keys read now, an accessor's called: what a ward's Features are found by
+   * (`auto.ts`). A joined config, whose getters read that way; a rune read through, read key by key.
+   */
+  readonly asRead: () => WardConfig
 }
 
 /** What a `show` ward's `animate` and `style` are read through. */
@@ -790,10 +801,11 @@ export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough |
 
 /**
  * One plain rune as a ward's config, with the keys of the hooks' own that the runes beside it give:
- * what {@link joined} gives for them ({@link readThroughOf}), with no key joined. Its config is an
- * object over the rune, which reads every key through as the ward reads any config's, the keys the
- * ward's wiring reads its own. Nothing is copied, and no getter is made for a key read as it is.
- * Never the rune itself: a binding adds to the config it's given (a Reorder row's `value`).
+ * what {@link joined} gives for them ({@link readThroughOf}), with no key joined. Its config is the
+ * rune itself, read as a ward reads any config, and the keys the ward's wiring reads are `fixed`
+ * over it, the ward's own way to read a key from somewhere else. So nothing is copied, no getter is
+ * made, and the rune is no object's prototype: one over each rune was tried first, and a ward's
+ * reads of its config cost more through it than the join had (`docs/research/hooks-first-probe.md`).
  */
 export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = only as Loose
@@ -808,28 +820,38 @@ export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) 
       return next
     }, undefined)
   const has = (key: string): boolean => Object.keys(loose).includes(key) || others.some((config) => Object.keys(config).includes(key))
-  const config = Object.create(loose) as Record<string, unknown>
-  const self: Joined = { config: config as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has }
+  const fixed: Record<string, () => unknown> = {}
+  // Made when it's asked for: only a ward whose Features are found by its config asks. A wired key
+  // reads through its wiring, as a joined config's getter does.
+  const asRead = (): WardConfig =>
+    new Proxy(loose, {
+      get: (_rune, key) => {
+        if (Object.hasOwn(fixed, key)) return (fixed[key as string] as () => unknown)()
+        return value(key as string)
+      },
+    }) as unknown as WardConfig
+  const self: Joined = { config: only as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, asRead }
   const wiring = shown(self)
-  const wired = (key: string, get: () => unknown): void => void Object.defineProperty(config, key, { get, enumerable: true })
+  const unentered = own("enter") === false
+  if (Predicate.isUndefined(wiring) && !unentered) return self
   // No entrance: its Starting style is its `animate`; its own `initial` for an element that enters afresh later.
-  if (own("enter") === false) {
-    wired("initial", () => {
+  if (unentered) {
+    fixed["initial"] = () => {
       if (Predicate.isUndefined(wiring)) return false
       if (Predicate.isUndefined(wiring.reenters)) return false
       if (wiring.reenters()) return value("initial")
       return false
-    })
+    }
   }
-  if (Predicate.isUndefined(wiring)) return self
-  wired("animate", () => wiring.animate(value("animate")))
+  if (Predicate.isUndefined(wiring)) return { ...self, fixed }
+  fixed["animate"] = () => wiring.animate(value("animate"))
   const hidden = wiring.exit
-  if (Predicate.isNotUndefined(hidden) && has("exit")) wired("exit", () => hidden(value("exit")))
+  if (Predicate.isNotUndefined(hidden) && has("exit")) fixed["exit"] = () => hidden(value("exit"))
   const kept = wiring.custom
-  if (Predicate.isNotUndefined(kept) && has("custom")) wired("custom", () => kept(() => value("custom")))
+  if (Predicate.isNotUndefined(kept) && has("custom")) fixed["custom"] = () => kept(() => value("custom"))
   const styled = wiring.style
-  if (Predicate.isNotUndefined(styled)) wired("style", () => styled(value("style")))
-  return self
+  if (Predicate.isNotUndefined(styled)) fixed["style"] = () => styled(value("style"))
+  return { ...self, fixed }
 }
 
 /**
@@ -880,7 +902,8 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
     return across(key)
   }
 
-  const self: Joined = { config: {} as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key) }
+  const config: Record<string, unknown> = {}
+  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), asRead: () => config as WardConfig }
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
@@ -896,7 +919,6 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
     if (wiring.reenters()) return value("initial")
     return false
   }
-  const config: Record<string, unknown> = {}
   for (const key of keys) {
     if (OWN_KEYS.has(key)) continue
     if (omitted.has(key)) continue
@@ -912,5 +934,5 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
     }
     Object.defineProperty(config, key, { get, enumerable: true })
   }
-  return { ...self, config: config as WardConfig }
+  return self
 }

@@ -847,7 +847,8 @@ const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBefo
  */
 export interface Begun {
   readonly kind: WardInternals
-  readonly config: (config: WardConfig) => void
+  /** Told its config before it's made, as its keys read then: asked for only by one whose Features are found by it. */
+  readonly config: (config: () => WardConfig) => void
   readonly made: (ward: Ward) => Ward
   /**
    * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
@@ -974,7 +975,7 @@ export const auto = (): Begun => {
   const features = asking()
   return {
     kind: { ...SLIM, instance: features.instance },
-    config: (config) => features.want(wantedBy(config as Readonly<Record<string, unknown>>)),
+    config: (config) => features.want(wantedBy(config() as Readonly<Record<string, unknown>>)),
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
       if (isServer) return ward
@@ -1133,11 +1134,20 @@ export const letGo = (ward: object): void => {
  * nothing beside it but keys of the hooks' own, is read through as it is (`joinedOne`), where there's
  * nothing to join; anything else is joined, key by key. A `createRune(fn)`'s config is joined.
  */
-const configOf = (runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
+const configOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
   if (Arr.some(runes, isFunctionRune)) return joined(configs, wired)
+  // A binding that makes the ward itself adds to the config it's given (a Reorder row's `value`): a
+  // config of its own, then, and not the rune.
+  if (Predicate.isNotUndefined(begun.make)) return joined(configs, wired)
   const through = readThroughOf(configs)
   if (Predicate.isUndefined(through)) return joined(configs, wired)
   return joinedOne(through, wired)
+}
+
+/** `internal` with a rune's wired keys fixed over its config (`joinedOne`), over what its kind fixes already. */
+const fixing = (internal: WardInternals, fixed: Joined["fixed"]): WardInternals => {
+  if (Predicate.isUndefined(fixed)) return internal
+  return { ...internal, fixed: { ...internal.fixed, ...fixed } as WardInternals["fixed"] }
 }
 
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
@@ -1173,7 +1183,7 @@ const wardOf =
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is, unless a presence may have its `animate` to wire.
       if (!isFunctionRune(only) && isPlainConfig(only) && !(open && animates([only]))) {
-        begun.config(only as WardConfig)
+        begun.config(() => only as WardConfig)
         return plain(begun.made(wardFor([only], () => wardWith(only as WardConfig, kind))))
       }
     }
@@ -1193,7 +1203,7 @@ const wardOf =
     })
     // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
     let latent: Latent | undefined
-    const made = configOf(runes, configs, (all) => {
+    const made = configOf(begun, runes, configs, (all) => {
       const own = showing(state)(all)
       if (Predicate.isNotUndefined(own)) return own
       if (!open) return undefined
@@ -1201,11 +1211,13 @@ const wardOf =
       latent = latentOf(state)
       return latentWiring(latent)
     })
-    begun.config(made.config)
+    begun.config(made.asRead)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
+    // A rune read through as it's written: its wired keys are fixed over it.
+    internal = fixing(internal, made.fixed)
     // What its runes' `props` set on its Subject, name by name (`props.ts`).
     const given = propKeysOf(runePropsOf(configs))
     const ward = begun.made(
