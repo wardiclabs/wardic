@@ -106,8 +106,8 @@ const elementOf = (ward: AnyWard): HTMLElement | undefined => {
   return sensed.element()
 }
 
-/** A ward event's listener for a read: each told as `on` has it, the ward's end ending nothing more. */
-const heard = <E>(on: (event: E) => void): Listener<E> => ({ next: on, error: constVoid })
+/** A ward event's listener, for a read or for the ward's own wiring: each told as `on` has it, the ward's end ending nothing more. */
+export const heard =<E>(on: (event: E) => void): Listener<E> => ({ next: on, error: constVoid })
 
 /** `ward`'s `name`, made by `make` the first time it's read and kept. */
 const kept = (ward: object, name: Read, make: () => Accessor<boolean>): Accessor<boolean> => {

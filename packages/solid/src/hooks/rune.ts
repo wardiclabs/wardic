@@ -29,6 +29,7 @@
  */
 import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
+import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
@@ -706,9 +707,15 @@ export const isPlainConfig = (config: RuneConfig): boolean => {
   return !anyTiming(descriptor.value)
 }
 
-/** What {@link joined} gives: the ward's config, and what the hooks read of the runes themselves. */
+/** A config read by its keys alone, each as it reads now: no `in` and no list of its keys is answered by one that's a view. */
+export type ReadByKey = Readonly<Record<string, unknown>>
+
+/** What {@link joined} and {@link joinedOne} give: the ward's config, and what the hooks read of the runes themselves. */
 export interface Joined {
-  /** The ward's config: each key a getter over the runes', read where the ward reads it. */
+  /**
+   * The ward's config, read where the ward reads it: joined, each key a getter over the runes'; read
+   * through ({@link joinedOne}), the one rune itself, with its `wired` keys to fix over it.
+   */
   readonly config: WardConfig
   /** Its `follow`, read once. */
   readonly follow: AnyWard | undefined
@@ -721,17 +728,20 @@ export interface Joined {
   /** Whether any rune gives `key`. */
   readonly has: (key: string) => boolean
   /**
-   * The keys the ward's wiring reads, as values fixed over `config`'s (a ward's `fixed`): where
-   * `config` is a rune read through as it's written ({@link joinedOne}), which gets no getter of
-   * its own. None where the runes were joined, whose config's getters read through the wiring.
+   * The keys the ward's wiring reads ({@link wiredOf}), for the ward to fix over `config`'s (its
+   * internals' `fixed`): where `config` is a rune read through as it's written, which gets no getter
+   * of its own. None where the runes were joined, whose config's getters read through the wiring.
    */
-  readonly fixed?: Readonly<Record<string, () => unknown>> | undefined
+  readonly wired?: Wired | undefined
   /**
    * Its config as its keys read now, an accessor's called: what a ward's Features are found by
    * (`auto.ts`). A joined config, whose getters read that way; a rune read through, read key by key.
    */
-  readonly asRead: () => WardConfig
+  readonly asRead: () => ReadByKey
 }
+
+/** A ward's wired keys, each as how it's read through its wiring. */
+export type Wired = Readonly<Record<string, () => unknown>>
 
 /** What a `show` ward's `animate` and `style` are read through. */
 export interface Shown {
@@ -767,16 +777,16 @@ const NONE_OMITTED: ReadonlySet<string> = new Set()
  * ({@link isPlainConfig}) whose `variants` aren't an accessor's. Joined, an accessor's variants have
  * their followers' timing found as they're read, which a rune read through doesn't.
  */
-export const readsThrough = (config: RuneConfig): boolean => isPlainConfig(config) && !Predicate.isFunction((config as Loose)["variants"])
+const readsThrough = (config: RuneConfig): boolean => isPlainConfig(config) && !Predicate.isFunction((config as Loose)["variants"])
 
 /**
  * The hooks' own keys a rune may give beside one that's read through ({@link joinedOne}): each read by
- * the hooks, a later rune's winning, and none of them in the ward's config. Not `follow` or
- * `followers`: a follower's names are resolved, and its leader's timing merged, key by key.
+ * the hooks, a later rune's winning, and none of them in the ward's config. Every one of them but
+ * `follow` and `followers`: a follower's names are resolved, and its leader's timing merged, key by key.
  */
-const BESIDE_KEYS: ReadonlySet<string> = new Set(["show", "pop", "enter", "popBox", "subject", "ref", "props"])
+const BESIDE_KEYS: ReadonlySet<string> = new Set(Arr.filter(Arr.fromIterable(OWN_KEYS), (key) => key !== "follow" && key !== "followers"))
 
-const givesOnlyTheHooksOwn = (config: RuneConfig): boolean => Object.keys(config).every((key) => BESIDE_KEYS.has(key))
+const givesOnlyTheHooksOwn = (config: RuneConfig): boolean => Arr.every(Object.keys(config), (key) => BESIDE_KEYS.has(key))
 
 /** Runes that need no joining: `only`, read through as it's written, and those `beside` it, which give keys of the hooks' own and nothing else. */
 export interface ReadThrough {
@@ -791,21 +801,51 @@ export interface ReadThrough {
  * ward's keys, or one of them follows: those are joined.
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
-  const beside = configs.filter(givesOnlyTheHooksOwn)
-  if (beside.length !== configs.length - 1) return undefined
-  const only = configs.find((config) => !givesOnlyTheHooksOwn(config))
-  if (Predicate.isUndefined(only)) return undefined
+  const giving = Arr.filter(configs, (config) => !givesOnlyTheHooksOwn(config))
+  if (giving.length !== 1) return undefined
+  const only = giving[0] as RuneConfig
   if (!readsThrough(only)) return undefined
-  return { only, beside }
+  return { only, beside: Arr.filter(configs, givesOnlyTheHooksOwn) }
+}
+
+const NOTHING_WIRED: Wired = {}
+
+/**
+ * The keys a ward's wiring reads, each as how it's read through that wiring: `initial` where the
+ * ward has no entrance, `animate`, and `exit`, `custom` and `style` where the wiring has one for it
+ * and, for the first two, a rune gives the key (`has`). The one set, for a joined config's getters
+ * and for a rune read through.
+ */
+const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (key: string) => unknown, has: (key: string) => boolean): Wired => {
+  const wired: Record<string, () => unknown> = {}
+  // No entrance: none, so it starts at its `animate`; its own `initial` for an element that enters afresh later.
+  if (unentered) {
+    wired["initial"] = () => {
+      if (Predicate.isUndefined(wiring)) return false
+      if (Predicate.isUndefined(wiring.reenters)) return false
+      if (wiring.reenters()) return value("initial")
+      return false
+    }
+  }
+  if (Predicate.isUndefined(wiring)) return wired
+  wired["animate"] = () => wiring.animate(value("animate"))
+  const hidden = wiring.exit
+  if (Predicate.isNotUndefined(hidden) && has("exit")) wired["exit"] = () => hidden(value("exit"))
+  const kept = wiring.custom
+  if (Predicate.isNotUndefined(kept) && has("custom")) wired["custom"] = () => kept(() => value("custom"))
+  const styled = wiring.style
+  if (Predicate.isNotUndefined(styled)) wired["style"] = () => styled(value("style"))
+  return wired
 }
 
 /**
  * One plain rune as a ward's config, with the keys of the hooks' own that the runes beside it give:
  * what {@link joined} gives for them ({@link readThroughOf}), with no key joined. Its config is the
- * rune itself, read as a ward reads any config, and the keys the ward's wiring reads are `fixed`
- * over it, the ward's own way to read a key from somewhere else. So nothing is copied, no getter is
- * made, and the rune is no object's prototype: one over each rune was tried first, and a ward's
- * reads of its config cost more through it than the join had (`docs/research/hooks-first-probe.md`).
+ * rune itself, read as a ward reads any config, and the keys the ward's wiring reads are handed
+ * back (`wired`) for the ward to fix over it, its own way to read a key from somewhere else. So
+ * nothing is copied, no getter is made, and the rune is no object's prototype: one over each rune
+ * was tried first, and a ward's reads of its config cost more through it than the join had
+ * (`docs/research/hooks-first-probe.md`, *The trims*).
  */
 export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = only as Loose
@@ -813,45 +853,29 @@ export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) 
   const value = (key: string): unknown => read(loose, key)
   /** One of the hooks' own keys, as the runes beside it give it: the last that does. */
   const own = (key: string): unknown =>
-    others.reduce<unknown>((found, config) => {
+    Arr.reduce(others, undefined as unknown, (found, config) => {
       if (!(key in config)) return found
       const next = read(config, key)
       if (Predicate.isUndefined(next)) return found
       return next
-    }, undefined)
-  const has = (key: string): boolean => Object.keys(loose).includes(key) || others.some((config) => Object.keys(config).includes(key))
-  const fixed: Record<string, () => unknown> = {}
+    })
+  const has = (key: string): boolean => Arr.contains(Object.keys(loose), key) || Arr.some(others, (config) => Arr.contains(Object.keys(config), key))
+  let wired = NOTHING_WIRED
   // Made when it's asked for: only a ward whose Features are found by its config asks. A wired key
   // reads through its wiring, as a joined config's getter does.
-  const asRead = (): WardConfig =>
+  const asRead = (): ReadByKey =>
     new Proxy(loose, {
       get: (_rune, key) => {
-        if (Object.hasOwn(fixed, key)) return (fixed[key as string] as () => unknown)()
+        if (Object.hasOwn(wired, key)) return (wired[key as string] as () => unknown)()
         return value(key as string)
       },
-    }) as unknown as WardConfig
+    })
   const self: Joined = { config: only as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, asRead }
   const wiring = shown(self)
   const unentered = own("enter") === false
   if (Predicate.isUndefined(wiring) && !unentered) return self
-  // No entrance: its Starting style is its `animate`; its own `initial` for an element that enters afresh later.
-  if (unentered) {
-    fixed["initial"] = () => {
-      if (Predicate.isUndefined(wiring)) return false
-      if (Predicate.isUndefined(wiring.reenters)) return false
-      if (wiring.reenters()) return value("initial")
-      return false
-    }
-  }
-  if (Predicate.isUndefined(wiring)) return { ...self, fixed }
-  fixed["animate"] = () => wiring.animate(value("animate"))
-  const hidden = wiring.exit
-  if (Predicate.isNotUndefined(hidden) && has("exit")) fixed["exit"] = () => hidden(value("exit"))
-  const kept = wiring.custom
-  if (Predicate.isNotUndefined(kept) && has("custom")) fixed["custom"] = () => kept(() => value("custom"))
-  const styled = wiring.style
-  if (Predicate.isNotUndefined(styled)) fixed["style"] = () => styled(value("style"))
-  return { ...self, fixed }
+  wired = wiredOf(wiring, unentered, value, has)
+  return { ...self, wired }
 }
 
 /**
@@ -903,7 +927,7 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   }
 
   const config: Record<string, unknown> = {}
-  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), asRead: () => config as WardConfig }
+  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), asRead: () => config }
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
@@ -912,26 +936,13 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   const styled = wiring?.style
   if (Predicate.isNotUndefined(wiring)) keys.add("animate")
   if (Predicate.isNotUndefined(styled)) keys.add("style")
-  /** `initial` with no entrance: none, so it starts at its `animate`; its own for an element that enters afresh later. */
-  const unenteredInitial = (): unknown => {
-    if (Predicate.isUndefined(wiring)) return false
-    if (Predicate.isUndefined(wiring.reenters)) return false
-    if (wiring.reenters()) return value("initial")
-    return false
-  }
+  // The keys its wiring reads are read through it; every other, as the runes give it.
+  const wired = wiredOf(wiring, unentered, value, self.has)
   for (const key of keys) {
     if (OWN_KEYS.has(key)) continue
     if (omitted.has(key)) continue
     let get = (): unknown => value(key)
-    if (unentered && key === "initial") get = unenteredInitial
-    if (Predicate.isNotUndefined(wiring)) {
-      const hidden = wiring.exit
-      if (key === "exit" && Predicate.isNotUndefined(hidden)) get = () => hidden(value("exit"))
-      const kept = wiring.custom
-      if (key === "custom" && Predicate.isNotUndefined(kept)) get = () => kept(() => value("custom"))
-      if (key === "animate") get = () => wiring.animate(value("animate"))
-      if (key === "style" && Predicate.isNotUndefined(styled)) get = () => styled(value("style"))
-    }
+    if (Object.hasOwn(wired, key)) get = wired[key] as () => unknown
     Object.defineProperty(config, key, { get, enumerable: true })
   }
   return self

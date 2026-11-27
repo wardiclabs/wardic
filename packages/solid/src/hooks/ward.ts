@@ -41,8 +41,8 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
-import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
+import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
+import { drivenBy, heard, READS, readsOf, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 
@@ -848,7 +848,7 @@ const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBefo
 export interface Begun {
   readonly kind: WardInternals
   /** Told its config before it's made, as its keys read then: asked for only by one whose Features are found by it. */
-  readonly config: (config: () => WardConfig) => void
+  readonly config: (config: () => ReadByKey) => void
   readonly made: (ward: Ward) => Ward
   /**
    * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
@@ -975,7 +975,7 @@ export const auto = (): Begun => {
   const features = asking()
   return {
     kind: { ...SLIM, instance: features.instance },
-    config: (config) => features.want(wantedBy(config() as Readonly<Record<string, unknown>>)),
+    config: (config) => features.want(wantedBy(config())),
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
       if (isServer) return ward
@@ -1134,7 +1134,7 @@ export const letGo = (ward: object): void => {
  * nothing beside it but keys of the hooks' own, is read through as it is (`joinedOne`), where there's
  * nothing to join; anything else is joined, key by key. A `createRune(fn)`'s config is joined.
  */
-const configOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
+const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
   if (Arr.some(runes, isFunctionRune)) return joined(configs, wired)
   // A binding that makes the ward itself adds to the config it's given (a Reorder row's `value`): a
   // config of its own, then, and not the rune.
@@ -1144,14 +1144,14 @@ const configOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArr
   return joinedOne(through, wired)
 }
 
-/** `internal` with a rune's wired keys fixed over its config (`joinedOne`), over what its kind fixes already. */
-const fixing = (internal: WardInternals, fixed: Joined["fixed"]): WardInternals => {
-  if (Predicate.isUndefined(fixed)) return internal
-  return { ...internal, fixed: { ...internal.fixed, ...fixed } as WardInternals["fixed"] }
+/** `internal` with a rune's `wired` keys fixed over its config (`joinedOne`), over what its kind fixes already. */
+const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInternals => {
+  if (Predicate.isUndefined(wired)) return internal
+  return { ...internal, fixed: { ...internal.fixed, ...wired } as WardInternals["fixed"] }
 }
 
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
-const animates =(configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
+const animates = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
 
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
@@ -1183,7 +1183,7 @@ const wardOf =
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is, unless a presence may have its `animate` to wire.
       if (!isFunctionRune(only) && isPlainConfig(only) && !(open && animates([only]))) {
-        begun.config(() => only as WardConfig)
+        begun.config(() => only as ReadByKey)
         return plain(begun.made(wardFor([only], () => wardWith(only as WardConfig, kind))))
       }
     }
@@ -1203,7 +1203,7 @@ const wardOf =
     })
     // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
     let latent: Latent | undefined
-    const made = configOf(begun, runes, configs, (all) => {
+    const made = joinedOf(begun, runes, configs, (all) => {
       const own = showing(state)(all)
       if (Predicate.isNotUndefined(own)) return own
       if (!open) return undefined
@@ -1217,7 +1217,7 @@ const wardOf =
     const waiting = latent as Latent | undefined
     if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     // A rune read through as it's written: its wired keys are fixed over it.
-    internal = fixing(internal, made.fixed)
+    internal = wiredOver(internal, made.wired)
     // What its runes' `props` set on its Subject, name by name (`props.ts`).
     const given = propKeysOf(runePropsOf(configs))
     const ward = begun.made(
@@ -1263,7 +1263,7 @@ const wardOf =
       // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
       // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
       const sensed = sensedOf(ward)
-      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: constVoid }))
+      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", heard(() => state.landed())))
       popping(ward, runes, state)
     }
     if (Predicate.isNotUndefined(made.show)) {
