@@ -141,7 +141,9 @@ const batchFramesMode = process.argv.includes("--batch-frames")
 const reorderBatchMode = process.argv.includes("--reorder-batch")
 const v2Mode = process.argv.includes("--v2")
 // `--hooks` (probe: hooks-first): the hooks' pages against today's, on the head's Solid 2 page alone.
-const hooksMode = process.argv.includes("--hooks")
+// `--runes` (probe: hooks-first): what the number of runes costs a ward, the same keys in today's one config.
+const runesMode = process.argv.includes("--runes")
+const hooksMode = Bool.or(process.argv.includes("--hooks"), runesMode)
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
@@ -162,6 +164,12 @@ type Kind =
   | "instance-ward"
   | "hook-ward"
   | "hook-parts"
+  | "instance-ward-5"
+  | "instance-ward-10"
+  | "hook-ward-5"
+  | "hook-parts-5"
+  | "hook-parts-5-shared"
+  | "hook-parts-10"
   | "presence"
   | "hook-rows"
   | "wardic"
@@ -504,20 +512,55 @@ if (reorderBatchMode) {
 
 if (hooksMode) {
   // Head alone (probe: hooks-first): each hooks page against today's, on the Solid 2 page, paired per rep.
-  console.log(`bench:solid --hooks: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
+  const mode = Bool.match(runesMode, { onTrue: () => "--runes", onFalse: () => "--hooks" })
+  console.log(`bench:solid ${mode}: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
   if (Bool.not(runSolid2)) throw new Error("bench:solid --hooks: the head has no Solid 2 binding")
-  type HookKind = "instance-ward" | "hook-ward" | "hook-parts" | "presence" | "hook-rows"
+  type HookKind =
+    | "instance-ward"
+    | "hook-ward"
+    | "hook-parts"
+    | "presence"
+    | "hook-rows"
+    | "instance-ward-5"
+    | "instance-ward-10"
+    | "hook-ward-5"
+    | "hook-parts-5"
+    | "hook-parts-5-shared"
+    | "hook-parts-10"
   const WARD_TASKS = ["mount", "firstFrame", "retarget", "restRetarget", "unmount"] as const
   // A rows page's round in a round's shape (`page-v2.tsx`'s `rowsRound`): its tasks, as they're named here.
   const ROW_TASKS = ["mount", "firstFrame", "retarget", "restRetarget"] as const
   const ROW_LABELS: Record<(typeof ROW_TASKS)[number], string> = { mount: "enter", firstFrame: "firstFrame", retarget: "leave", restRetarget: "until gone" }
-  const PAIRS: ReadonlyArray<{ readonly title: string; readonly base: HookKind; readonly head: HookKind; readonly tasks: ReadonlyArray<(typeof WARD_TASKS)[number]>; readonly label: (task: string) => string }> = [
+  type Pair = { readonly title: string; readonly base: HookKind; readonly head: HookKind; readonly tasks: ReadonlyArray<(typeof WARD_TASKS)[number]>; readonly label: (task: string) => string }
+  // `--runes`: the hooks' ward of the same keys, as one rune, as a rune a key, and with keys two runes share.
+  const RUNE_PAIRS: ReadonlyArray<Pair> = [
+    { title: "five keys, one rune: createWard(config) / w.ward(config)", base: "instance-ward-5", head: "hook-ward-5", tasks: WARD_TASKS, label: (task) => task },
+    { title: "five keys, five runes, a key each: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5", tasks: WARD_TASKS, label: (task) => task },
+    { title: "five keys, five runes, `initial` and `animate` each given by two: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5-shared", tasks: WARD_TASKS, label: (task) => task },
+    { title: "ten keys, ten runes, a key each: createWard(...ten) / w.ward(config)", base: "instance-ward-10", head: "hook-parts-10", tasks: WARD_TASKS, label: (task) => task },
+  ]
+  const RUNE_KINDS: ReadonlyArray<HookKind> = ["instance-ward-5", "hook-ward-5", "hook-parts-5", "hook-parts-5-shared", "instance-ward-10", "hook-parts-10"]
+  const HOOK_PAIRS: ReadonlyArray<Pair> = [
     { title: "createWard(config), no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWard(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWards(rows) / <AnimatePresence> over a <For>", base: "presence", head: "hook-rows", tasks: ROW_TASKS, label: (task) => ROW_LABELS[task as (typeof ROW_TASKS)[number]] },
   ]
-  const kinds: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "presence", "hook-rows"]
-  const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = { "instance-ward": [], "hook-ward": [], "hook-parts": [], presence: [], "hook-rows": [] }
+  const HOOK_KINDS: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "presence", "hook-rows"]
+  const PAIRS = Bool.match(runesMode, { onTrue: () => RUNE_PAIRS, onFalse: () => HOOK_PAIRS })
+  const kinds = Bool.match(runesMode, { onTrue: () => RUNE_KINDS, onFalse: () => HOOK_KINDS })
+  const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = {
+    "instance-ward": [],
+    "hook-ward": [],
+    "hook-parts": [],
+    presence: [],
+    "hook-rows": [],
+    "instance-ward-5": [],
+    "instance-ward-10": [],
+    "hook-ward-5": [],
+    "hook-parts-5": [],
+    "hook-parts-5-shared": [],
+    "hook-parts-10": [],
+  }
   for (let r = 0; r < reps; r++) {
     // Today's pages first on even reps, the hooks' first on odd ones.
     const order = Bool.match(r % 2 === 0, { onTrue: () => kinds, onFalse: () => [...kinds].reverse() })

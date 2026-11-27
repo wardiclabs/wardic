@@ -315,6 +315,106 @@ const HookParts = () => (
     <For each={items}>{() => <HookPartsBox />}</For>
   </Show>
 )
+// `--runes` (probe: hooks-first): what the number of runes costs a ward. The same keys every way: a
+// fade's two, which the round animates, and gestures' targets, an exit, variants and settings, which
+// nothing on the page ever turns on. Today's ward has them in its one config.
+const HOVERS = { whileHover: { scale: 1.05 } } as const
+const PRESSES = { whileTap: { scale: 0.95 } } as const
+const FOCUSES = { whileFocus: { scale: 1.02 } } as const
+const KEYED = { custom: 0 } as const
+const LEAVES = { exit: { opacity: 0 } } as const
+const VIEWS = { viewport: { once: true } } as const
+const STYLED = { style: { "outline-width": "0px" } } as const
+const NAMED = { variants: { dim: { opacity: 0.5 } } } as const
+const fiveKeys = () => ({ ...boxConfig(), ...HOVERS, ...PRESSES, ...FOCUSES })
+const tenKeys = () => ({ ...fiveKeys(), ...KEYED, ...LEAVES, ...VIEWS, ...STYLED, ...NAMED })
+/** `?kind=instance-ward-5`: today's kept ward, five keys in its one config. */
+const InstanceWard5Box = () => {
+  const card = today.w.ward(fiveKeys())
+  return <div class="b" {...card()} />
+}
+const InstanceWards5 = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <For each={items}>{() => <InstanceWard5Box />}</For>
+    </Show>
+  </WardicProvider>
+)
+/** `?kind=instance-ward-10`: the same, of ten keys. */
+const InstanceWard10Box = () => {
+  const card = today.w.ward(tenKeys())
+  return <div class="b" {...card()} />
+}
+const InstanceWards10 = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <For each={items}>{() => <InstanceWard10Box />}</For>
+    </Show>
+  </WardicProvider>
+)
+/** `?kind=hook-ward-5`: the hooks' ward of one rune, the five keys in it. */
+const HookWard5Box = () => {
+  const card = hooks.createWard(fiveKeys())
+  return <div class="b" {...card()} />
+}
+const HookWards5 = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookWard5Box />}</For>
+  </Show>
+)
+/** `?kind=hook-parts-5`: five runes, a key each. */
+const HookParts5Box = () => {
+  const card = hooks.createWard(
+    { initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } },
+    { animate: () => ({ opacity: target().o, "background-color": target().c }) },
+    HOVERS,
+    PRESSES,
+    FOCUSES,
+  )
+  return <div class="b" {...card()} />
+}
+const HookParts5 = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookParts5Box />}</For>
+  </Show>
+)
+/** `?kind=hook-parts-5-shared`: five runes, two of them each giving half of `initial` and half of `animate`: keys read across runes, and merged at each read. */
+const HookParts5SharedBox = () => {
+  const card = hooks.createWard(
+    { initial: { opacity: 0 }, animate: () => ({ opacity: target().o }) },
+    { initial: { "background-color": "rgb(0, 0, 0)" }, animate: () => ({ "background-color": target().c }) },
+    HOVERS,
+    PRESSES,
+    FOCUSES,
+  )
+  return <div class="b" {...card()} />
+}
+const HookParts5Shared = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookParts5SharedBox />}</For>
+  </Show>
+)
+/** `?kind=hook-parts-10`: ten runes, a key each. */
+const HookParts10Box = () => {
+  const card = hooks.createWard(
+    { initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } },
+    { animate: () => ({ opacity: target().o, "background-color": target().c }) },
+    HOVERS,
+    PRESSES,
+    FOCUSES,
+    KEYED,
+    LEAVES,
+    VIEWS,
+    STYLED,
+    NAMED,
+  )
+  return <div class="b" {...card()} />
+}
+const HookParts10 = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookParts10Box />}</For>
+  </Show>
+)
 // The rows that enter and leave: all `n`, then none.
 const [rows, setRows] = createSignal<ReadonlyArray<number>>([])
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } } as const
@@ -335,6 +435,12 @@ const pages = {
   "instance-ward": InstanceWards,
   "hook-ward": HookWards,
   "hook-parts": HookParts,
+  "instance-ward-5": InstanceWards5,
+  "instance-ward-10": InstanceWards10,
+  "hook-ward-5": HookWards5,
+  "hook-parts-5": HookParts5,
+  "hook-parts-5-shared": HookParts5Shared,
+  "hook-parts-10": HookParts10,
   presence: Presence,
   "hook-rows": HookRows,
   wardic: Wardic,
