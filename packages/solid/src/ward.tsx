@@ -1204,13 +1204,16 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // What its exit resolves from under an <AnimatePresence> (#277: its `exit`, `variants`, `custom` and
   // transition), kept current while it's alive: the presence resolves it as the ward leaves (ADR-0007).
   const exitConfig = { current: Spine.NO_EXIT_CONFIG }
-  // How it's read of its config, under a presence: none with no presence above it.
-  const exitNow = UndefinedOr.map(presence, () => (): Spine.ExitConfig => Spine.exitConfigOf(cfg(), node.inherited))
-  if (Predicate.isNotUndefined(exitNow)) {
+  // How it's read of its config, under a presence: none with no presence above it, and nothing
+  // made for it then. Mapped from the presence, a function was made for every ward to make it by.
+  let exitNow: (() => Spine.ExitConfig) | undefined
+  if (Predicate.isNotUndefined(presence)) {
+    const now = (): Spine.ExitConfig => Spine.exitConfigOf(cfg(), node.inherited)
+    exitNow = now
     // Its inherited transition is read untracked here: the effect keeps it current.
     exitConfig.current = untrack(() => Spine.exitConfigOf(initialConfig, node.inherited))
     createEffect(
-      exitNow,
+      now,
       (config) => {
         exitConfig.current = config
       },
