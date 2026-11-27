@@ -758,31 +758,78 @@ const NONE_OMITTED: ReadonlySet<string> = new Set()
  */
 export const readsThrough = (config: RuneConfig): boolean => isPlainConfig(config) && !Predicate.isFunction((config as Loose)["variants"])
 
-const NOTHING_OF_ITS_OWN = (): undefined => undefined
+/**
+ * The hooks' own keys a rune may give beside one that's read through ({@link joinedOne}): each read by
+ * the hooks, a later rune's winning, and none of them in the ward's config. Not `follow` or
+ * `followers`: a follower's names are resolved, and its leader's timing merged, key by key.
+ */
+const BESIDE_KEYS: ReadonlySet<string> = new Set(["show", "pop", "enter", "popBox", "subject", "ref", "props"])
+
+const givesOnlyTheHooksOwn = (config: RuneConfig): boolean => Object.keys(config).every((key) => BESIDE_KEYS.has(key))
+
+/** Runes that need no joining: `only`, read through as it's written, and those `beside` it, which give keys of the hooks' own and nothing else. */
+export interface ReadThrough {
+  readonly only: RuneConfig
+  readonly beside: ReadonlyArray<RuneConfig>
+}
 
 /**
- * One plain rune as a ward's config, where the ward's wiring reads some of its keys: what
- * {@link joined} gives for that one rune ({@link readsThrough}), with no key joined. Its config is the
- * rune itself where nothing is wired; wired, an object over the rune, which reads every key through
- * as the ward reads it, the wired keys alone its own. Nothing is copied, and no getter is made for
- * a key that's read as it is.
+ * `configs` as runes that need no joining ({@link joinedOne}), when that's what they are: one rune
+ * that {@link readsThrough}, and every other giving keys of the hooks' own alone, as a list's row
+ * is made (`{ show }`, the row's one rune, and where it popped). None where two runes give the
+ * ward's keys, or one of them follows: those are joined.
  */
-export const joinedOne = (only: RuneConfig, shown: (runes: Joined) => Shown | undefined): Joined => {
+export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
+  const beside = configs.filter(givesOnlyTheHooksOwn)
+  if (beside.length !== configs.length - 1) return undefined
+  const only = configs.find((config) => !givesOnlyTheHooksOwn(config))
+  if (Predicate.isUndefined(only)) return undefined
+  if (!readsThrough(only)) return undefined
+  return { only, beside }
+}
+
+/**
+ * One plain rune as a ward's config, with the keys of the hooks' own that the runes beside it give:
+ * what {@link joined} gives for them ({@link readThroughOf}), with no key joined. Its config is an
+ * object over the rune, which reads every key through as the ward reads any config's, the keys the
+ * ward's wiring reads its own. Nothing is copied, and no getter is made for a key read as it is.
+ * Never the rune itself: a binding adds to the config it's given (a Reorder row's `value`).
+ */
+export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = only as Loose
+  const others = beside as ReadonlyArray<Loose>
   const value = (key: string): unknown => read(loose, key)
-  const has = (key: string): boolean => Object.keys(loose).includes(key)
-  const self: Joined = { config: only as WardConfig, follow: undefined, show: undefined, value, own: NOTHING_OF_ITS_OWN, has }
-  const wiring = shown(self)
-  if (Predicate.isUndefined(wiring)) return self
+  /** One of the hooks' own keys, as the runes beside it give it: the last that does. */
+  const own = (key: string): unknown =>
+    others.reduce<unknown>((found, config) => {
+      if (!(key in config)) return found
+      const next = read(config, key)
+      if (Predicate.isUndefined(next)) return found
+      return next
+    }, undefined)
+  const has = (key: string): boolean => Object.keys(loose).includes(key) || others.some((config) => Object.keys(config).includes(key))
   const config = Object.create(loose) as Record<string, unknown>
-  Object.defineProperty(config, "animate", { get: () => wiring.animate(value("animate")), enumerable: true })
+  const self: Joined = { config: config as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has }
+  const wiring = shown(self)
+  const wired = (key: string, get: () => unknown): void => void Object.defineProperty(config, key, { get, enumerable: true })
+  // No entrance: its Starting style is its `animate`; its own `initial` for an element that enters afresh later.
+  if (own("enter") === false) {
+    wired("initial", () => {
+      if (Predicate.isUndefined(wiring)) return false
+      if (Predicate.isUndefined(wiring.reenters)) return false
+      if (wiring.reenters()) return value("initial")
+      return false
+    })
+  }
+  if (Predicate.isUndefined(wiring)) return self
+  wired("animate", () => wiring.animate(value("animate")))
   const hidden = wiring.exit
-  if (Predicate.isNotUndefined(hidden) && has("exit")) Object.defineProperty(config, "exit", { get: () => hidden(value("exit")), enumerable: true })
+  if (Predicate.isNotUndefined(hidden) && has("exit")) wired("exit", () => hidden(value("exit")))
   const kept = wiring.custom
-  if (Predicate.isNotUndefined(kept) && has("custom")) Object.defineProperty(config, "custom", { get: () => kept(() => value("custom")), enumerable: true })
+  if (Predicate.isNotUndefined(kept) && has("custom")) wired("custom", () => kept(() => value("custom")))
   const styled = wiring.style
-  if (Predicate.isNotUndefined(styled)) Object.defineProperty(config, "style", { get: () => styled(value("style")), enumerable: true })
-  return { ...self, config: config as WardConfig }
+  if (Predicate.isNotUndefined(styled)) wired("style", () => styled(value("style")))
+  return self
 }
 
 /**

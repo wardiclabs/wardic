@@ -41,7 +41,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, readsThrough, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
+import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
 import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
@@ -1129,13 +1129,15 @@ export const letGo = (ward: object): void => {
 }
 
 /**
- * `configs` as one ward's config, its wired keys read through `wired`: one rune written plain is read
- * through as it is (`joinedOne`), where there's nothing to join; anything else is joined, key by key.
+ * `configs` as one ward's config, its wired keys read through `wired`: one rune written plain, with
+ * nothing beside it but keys of the hooks' own, is read through as it is (`joinedOne`), where there's
+ * nothing to join; anything else is joined, key by key. A `createRune(fn)`'s config is joined.
  */
 const configOf = (runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
-  const only = configs[0]
-  if (configs.length === 1 && Predicate.isNotUndefined(only) && !isFunctionRune(runes[0]) && readsThrough(only)) return joinedOne(only, wired)
-  return joined(configs, wired)
+  if (Arr.some(runes, isFunctionRune)) return joined(configs, wired)
+  const through = readThroughOf(configs)
+  if (Predicate.isUndefined(through)) return joined(configs, wired)
+  return joinedOne(through, wired)
 }
 
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
