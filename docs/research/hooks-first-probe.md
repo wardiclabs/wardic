@@ -1311,6 +1311,54 @@ Settled with the owner in a grill on 2026-11-26 and 27, twenty-two answers:
 
 Taken alone, the speed work reads better than it did beside the other session's bench: one ward's mount is 6.9% over where that run had 13.2%, and its retarget, 4.7%, is inside the gate. So reading one plain rune through did pay for one ward, which that run couldn't show. What's over the gate from here: a mount (6.9%), a list's enter (11.4%) and its first frame (6.7%), and the two-rune ward, which is still joined.
 
+**Step 1: a ward has its members built in** (8aef7d4f). The hooks gave each ward twelve properties of its own as they made it: `mounted`, `shown` and `exiting`, its six reads, and its own `when`, `next` and `each`. They're now on the prototype every client ward shares, where the base's own members have been since #525, each a getter over one record the hooks keep of the ward on the ward's own state (`hooks/kept.ts`). How a presence takes a ward, what brings its exits up to date and its `show` state are in that record too, where each was a symbol on the ward or an entry in a WeakMap. `ward.tsx` gained the slot, a way to give the prototype more members, and three of its own that can be given again. A ward built for a real page carries `ref` and `style` as its own and nothing else, read off a production build. A ward the hooks didn't make reads as one with no `show`; a ward with no state of its own, a server's or a Stage's, is given its members as it was.
+
+The paired run, nothing else timing beside it:
+
+| 1,000 of | task | today | hooks | hooks over today | the baseline |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.26 | 29.70 | +5.8% [+2.4 to +7.9] | +6.9% |
+| | firstFrame | 8.30 | 8.39 | +0.7% [−0.2 to +2.4] | +1.3% |
+| | retarget | 10.21 | 10.60 | +2.8% [+2.3 to +4.6] | +4.7% |
+| | restRetarget | 10.13 | 10.30 | +0.2% [−0.5 to +1.5] | +0.2% |
+| | unmount | 2.59 | 2.76 | +6.2% [+2.3 to +8.2] | +5.4% |
+| `createWard(a, b)` | mount | 28.26 | 29.71 | +5.8% [+2.6 to +8.0] | +7.9% |
+| | firstFrame | 8.30 | 8.39 | +1.5% [−0.2 to +2.5] | +5.2% |
+| | retarget | 10.21 | 10.85 | +6.5% [+4.5 to +8.1] | +7.4% |
+| | restRetarget | 10.13 | 10.55 | +3.8% [+2.3 to +4.6] | +4.7% |
+| | unmount | 2.59 | 2.77 | +4.7% [+3.0 to +8.9] | +10.6% |
+| `createWards(rows)` | enter | 31.60 | 33.89 | +7.2% [+4.9 to +8.5] | +11.4% |
+| | firstFrame | 7.33 | 7.93 | +8.2% [+5.6 to +10.9] | +6.7% |
+| | leave | 11.20 | 10.66 | −5.5% [−6.9 to −3.5] | −2.4% |
+| | until gone | 213.74 | 214.57 | +0.5% [−0.2 to +1.0] | +1.0% |
+
+A list's enter is where it shows most, 11.4% over to 7.2%: a row was two wards' worth of members. One ward's mount is 5.8% over from 6.9%, and its retarget 2.8% from 4.7%. Still over the gate: a mount by a point, a list's enter and first frame, the two-rune ward's retarget.
+
+**Step 2: a presence takes a ward as it is** (3d4d62c4). A base ward learns of its presence once, from context, as it's made, and `createPresence(ward, value)` comes after; so the hooks set every ward with an `animate` up for one ahead of time, its `animate` read through a wrapper that followed a signal of the ward's own. Now nothing is set up as a ward is made: one plain rune is the ward's config as it's written, whether or not a presence may take it. When one does, `show`'s wiring is made then, and the base is told two things it couldn't be before: more of the ward's config is fixed from here on (`fixLater`), and its target is worked out again at the settle (`targetAgain`), since it read `animate` before any presence was and follows nothing that says one has it. The tests found what the first cut missed: a leader's followers stayed on the page as it left (HP7, HP24, HP10's twin), because the names a leader hands down are worked out from the same `animate` in a memo of their own, which is now read again with the target.
+
+The paired run, nothing else timing beside it:
+
+| 1,000 of | task | today | hooks | hooks over today | after step 1 |
+| --- | --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.16 | 27.31 | −3.3% [−4.4 to −3.2] | +5.8% |
+| | firstFrame | 8.25 | 8.32 | +1.0% [−1.1 to +1.8] | +0.7% |
+| | retarget | 10.32 | 10.60 | +2.7% [−0.2 to +4.5] | +2.8% |
+| | restRetarget | 10.07 | 10.21 | +0.2% [−1.6 to +0.8] | +0.2% |
+| | unmount | 2.56 | 2.61 | +0.2% [−1.4 to +2.6] | +6.2% |
+| `createWard(a, b)` | mount | 28.16 | 29.05 | +2.8% [+1.5 to +3.6] | +5.8% |
+| | firstFrame | 8.25 | 8.44 | +1.9% [+1.1 to +3.9] | +1.5% |
+| | retarget | 10.32 | 11.21 | +8.8% [+7.4 to +9.4] | +6.5% |
+| | restRetarget | 10.07 | 10.49 | +4.9% [+1.6 to +6.1] | +3.8% |
+| | unmount | 2.56 | 2.70 | +6.6% [+2.1 to +7.6] | +4.7% |
+| `createWards(rows)` | enter | 31.86 | 33.99 | +7.6% [+5.4 to +8.3] | +7.2% |
+| | firstFrame | 7.34 | 7.92 | +8.1% [+7.0 to +8.7] | +8.2% |
+| | leave | 11.20 | 10.64 | −4.9% [−5.7 to −3.5] | −5.5% |
+| | until gone | 213.65 | 215.25 | +0.5% [+0.3 to +0.8] | +0.5% |
+
+- **One ward now mounts 3.3% faster than today's `w.ward(config)` under a provider,** where it was 5.8% slower a step ago and 8.6% slower at the first run. Every task of one ward is inside the gate.
+- **A list's rows are as they were,** which this step didn't touch: a row has a `show` of its own.
+- **The two-rune ward** mounts inside the gate (2.8% over), and is over it to retarget (8.8%) and to unmount (6.6%): its config is still a getter a key over both runes.
+
 ## What was converted
 
 Wave 1: 12 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
