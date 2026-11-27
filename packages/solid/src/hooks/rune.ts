@@ -31,6 +31,7 @@ import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
+import { $PROXY, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import type { HookWard } from "./ward.ts"
@@ -562,7 +563,12 @@ export function createRune(given: RuneConfig | Make): object {
 }
 
 /** Whether `value` is a `createRune(fn)`. */
-export const isFunctionRune = (value: unknown): value is FunctionRune => Predicate.hasProperty(value, RUNE)
+export const isFunctionRune = (value: unknown): value is FunctionRune => {
+  // Asked of every rune of every ward as it's made: plain checks, where `Predicate.hasProperty` is a
+  // `dual` call with what it allocates for one (188 bytes a ward of five runes, by a heap profile).
+  if (!Predicate.isObject(value)) return false
+  return RUNE in value
+}
 
 /** `value`'s function: what `createRune(fn)` holds. */
 export const functionOf = (value: FunctionRune): ((ward: RuneWard) => RuneConfig) => value[RUNE]
@@ -808,6 +814,10 @@ const givenBy = (config: Loose, key: string): boolean => Object.prototype.proper
  * A key a later rune gives too is found as that rune is read, and fixed again, across them.
  */
 const besideOf = (runes: ReadonlyArray<Loose>, source: Loose, beside: Record<string, unknown>, config: Loose, key: string): unknown => {
+  // A store's key reads as a plain value where it's looked up (Solid 2's answers with the value
+  // itself, where Solid 1's answered with a getter), and is to be followed: read as the ward reads
+  // it, through the store (HY7).
+  if ($PROXY in config) return () => acrossIn(runes, key)
   if (key === "variants") return () => acrossIn(runes, key)
   if (key in source) return () => acrossIn(runes, key)
   if (key in beside) return () => acrossIn(runes, key)
@@ -833,11 +843,11 @@ export interface ReadThrough {
 
 /**
  * Keys only some wards' runes give, each with work of the hooks' own behind it: a rune's `props`
- * and `ref`, a ward's `subject`, a twin's `layoutId`, and the `animate` a presence takes a ward by.
- * The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
+ * and `ref`, a ward's `subject`, a twin's `layoutId`, the `animate` a presence takes a ward by, and
+ * a ward's `show` and `enter`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
  * be looked for across the runes again: a pass apiece, for every ward, most with none of them.
  */
-export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16 } as const
+export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64 } as const
 const SEEN_BIT: ReadonlyMap<string, number> = new Map(Object.entries(SEEN))
 
 /** What one pass over a ward's runes has found so far ({@link readThroughOf}). */
@@ -900,6 +910,17 @@ const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose):
     reading.joined = true
     return
   }
+  // A store's keys and names are read once here, as any rune's are, and said to be: what the ward
+  // reads of it afterwards it reads through the store, and follows.
+  if ($PROXY in config) {
+    untrack(() => readKeys(reading, runes, config))
+    return
+  }
+  readKeys(reading, runes, config)
+}
+
+/** A rune's own keys, each read once ({@link readRune}). */
+const readKeys = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose): void => {
   let names = false
   let variants = false
   Arr.forEach(Object.keys(config), (key) => {
@@ -977,7 +998,7 @@ export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (k
  * over each rune was tried first, and a ward's reads of its config cost more through it than the
  * join had (`docs/research/hooks-first-probe.md`, *The trims*).
  */
-export const joinedOver = ({ source, configs, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
+export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const first = source as Loose
   const own = (key: string): unknown => acrossIn(loose, key)
@@ -1006,9 +1027,14 @@ export const joinedOver = ({ source, configs, beside }: ReadThrough, shown: (run
         return fixed
       },
     })
-  const unentered = own("enter") === false
+  // Its `enter` and its `show`, looked for across the runes only where one of them gives it.
+  let enter: unknown
+  if ((seen & SEEN.enter) !== 0) enter = own("enter")
+  const unentered = enter === false
+  let show: Accessor<boolean> | undefined
+  if ((seen & SEEN.show) !== 0) show = own("show") as Accessor<boolean> | undefined
   // One record, its `wired` said once its wiring is known: what reads it later reads this one.
-  const self: { -readonly [K in keyof Joined]: Joined[K] } = { config: source as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, unentered, asRead }
+  const self: { -readonly [K in keyof Joined]: Joined[K] } = { config: source as WardConfig, follow: undefined, show, value, own, has, unentered, asRead }
   const wiring = shown(self)
   // No wiring of its own, and an entrance: what's fixed over it is what the runes beside the source
   // give, as it is. A ward of several runes with no `show`, most of them.

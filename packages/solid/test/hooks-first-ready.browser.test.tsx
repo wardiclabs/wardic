@@ -13,10 +13,12 @@
 //   it: called by the ward, and not read as an accessor of its value.
 // - HY6: with nothing set up, a colour only `colors` reads is found in an `animate` that's an
 //   accessor: the Feature is loaded, and a change to a colour in another space is animated.
+// - HY7: a store given as a rune beside another is read where the ward reads it, so a write to it
+//   is followed: its keys aren't taken as plain values when the ward is made.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, drag } from "@wardic/solid"
-import { createEffect, createSignal, flush } from "solid-js"
+import { createEffect, createSignal, createStore, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { createWard as createWardWithNothingSetUp, type HookWard, makeWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
@@ -184,5 +186,19 @@ describe("hooks-first: a ward's `ready` (probe)", () => {
       return false
     })
     expect(seen.size, `colours drawn on the way: ${[...seen].join(" | ")}`).toBeGreaterThan(3)
+  })
+
+  it("HY7: a store given as a rune beside another is read where the ward reads it: a write to it is followed", async () => {
+    const { createWard } = makeWard({ env: DomLive, features: [domAnimation, drag] })
+    const [moves, setMoves] = createStore({ animate: { x: 0 } })
+    // The first rune is the ward's config itself, and the store is read beside it.
+    const scene = mountPiece(() => createWard({ transition: { type: "tween", duration: 0.05 } }, moves))
+    await settle()
+    const from = leftOf(scene.piece())
+    setMoves((draft) => {
+      draft.animate = { x: 40 }
+    })
+    flush()
+    await until(() => Math.abs(leftOf(scene.piece()) - from - 40) < 1, 2000, "the ward at the store's new `animate`")
   })
 })
