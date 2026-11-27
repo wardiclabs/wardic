@@ -19,8 +19,9 @@
  *
  * On a server each is `false`.
  *
- * Throwaway: the six getters are defined on each ward. A real one puts them on the prototype every
- * ward shares, where `settled` and `tapped` are, and a ward carries nothing for them.
+ * The six getters are on the prototype every client ward shares, where `settled` and `tapped` are
+ * (`SHARED`, `ward.ts`), and a ward carries nothing for them. A ward with no state of its own, a
+ * server's or a Stage's, is given them as its own.
  *
  * @module
  */
@@ -41,6 +42,7 @@ import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { Listener } from "../waiters.ts"
 import { type AnyWard, sensedOf, type Ward } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
+import { keptFor } from "./kept.ts"
 
 /** The reads a hook ward has, by name. */
 export interface WardReads {
@@ -64,24 +66,30 @@ export interface WardReads {
 type Read = keyof WardReads
 
 /** What a read needs of the ward the hooks made: how it asks for a Feature, its own Features, and its owner. */
-export interface ReadsOf {
+interface ReadsOf {
   readonly ask: (name: AutoFeature) => void
   readonly instance: Feature.InstanceFeatures
   readonly owner: Owner | null
 }
 
-// Module state (#460, Q7): what each hook ward's reads need of it, held weakly by the ward.
-const OF = new WeakMap<object, ReadsOf>()
+/**
+ * What `ward`'s reads go by, of what the hooks keep of it (`kept.ts`): none for a ward they didn't
+ * make, or one with no Features of its own. For a ward with a state of its own, a client's.
+ */
+const readsOf = (ward: object): ReadsOf | undefined => {
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept)) return undefined
+  const ask = kept.ask
+  const instance = kept.instance
+  if (Predicate.isUndefined(ask) || Predicate.isUndefined(instance)) return undefined
+  return { ask, instance, owner: kept.owner }
+}
+
 // Module state (#460, Q7): each ward's reads made so far, held weakly by the ward.
 const MADE = new WeakMap<object, Partial<Record<Read, Accessor<boolean>>>>()
 
 // Module state (#460, Q7): the finished ward each function rune's ward is part of, held weakly by the rune's.
 const DRIVEN = new WeakMap<object, AnyWard>()
-
-/** Says what `ward`'s reads go by: told as the hooks make it, in a browser. */
-export const readsOf = (ward: object, of: ReadsOf): void => {
-  OF.set(ward, of)
-}
 
 /**
  * Says which ward a function rune's ward is part of. The two share a lifecycle, so the rune's hears
@@ -131,7 +139,7 @@ const gesture = (ward: AnyWard, name: Read, feature: AutoFeature | undefined, li
   return kept(ward, name, () => {
     const sensed = sensedOf(ward)
     if (Predicate.isUndefined(sensed)) return constFalse
-    const of = OF.get(ward)
+    const of = readsOf(ward)
     if (Predicate.isNotUndefined(of) && Predicate.isNotUndefined(feature)) of.ask(feature)
     const [value, setValue] = createSignal(false)
     listen(sensed.lifecycle, (now) => void setValue(now))
@@ -220,8 +228,8 @@ function viewing(this: AnyWard): Accessor<boolean> {
 function focusing(this: AnyWard): Accessor<boolean> {
   if (isServer) return constFalse
   return kept(this, "focusing", () => {
-    const of = OF.get(this)
     if (Predicate.isUndefined(sensedOf(this))) return constFalse
+    const of = readsOf(this)
     // A ward with no Features of its own to ask (a Reorder's row): not read in this probe.
     if (Predicate.isUndefined(of)) return constFalse
     return focus(this, of)
@@ -236,12 +244,15 @@ function animating(this: AnyWard): Accessor<boolean> {
   })
 }
 
-/** The six reads as a ward's own properties: getters, not enumerable, so a spread never sees them. */
+/**
+ * The six reads, as getters: shared by every client ward (`SHARED`, `ward.ts`), and a ward's own
+ * properties where it has no state to share them by. Not enumerable, so a spread never sees them.
+ */
 export const READS: { readonly [K in Read]: PropertyDescriptor } = {
-  hovering: { get: hovering },
-  pressing: { get: pressing },
-  dragging: { get: dragging },
-  viewing: { get: viewing },
-  focusing: { get: focusing },
-  animating: { get: animating },
+  hovering: { get: hovering, configurable: true },
+  pressing: { get: pressing, configurable: true },
+  dragging: { get: dragging, configurable: true },
+  viewing: { get: viewing, configurable: true },
+  focusing: { get: focusing, configurable: true },
+  animating: { get: animating, configurable: true },
 }

@@ -41,10 +41,11 @@ import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
-import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
-import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
+import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
+import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 
@@ -124,7 +125,6 @@ export type HookWard = Ward & WardReads & {
 export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: RunesGiven<P, OnThePage>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
-const ALWAYS: Accessor<boolean> = () => true
 const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
 const NO_EXIT = (): undefined => undefined
@@ -132,9 +132,21 @@ const NAME = "createWard(...runes)"
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** `ward` with `mounted`, `shown` and `exiting`, and its reads (`reads.ts`): not enumerable, so a spread never sees them. */
-export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard =>
-  Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() }, ...READS }) as HookWard
+/**
+ * `ward` with `mounted`, `shown` and `exiting`, and its reads (`reads.ts`). A client's ward shares
+ * them with every other ({@link SHARED}) and is only told whether it's mounted and shown (`kept.ts`).
+ * A ward with no state of its own, a server's or a Stage's, is given each as a property of its
+ * own, not enumerable, so a spread never sees them.
+ */
+export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard => {
+  if (!keepsState(ward)) {
+    return Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() }, ...READS }) as HookWard
+  }
+  const kept = keptOf(ward)
+  kept.mounted = mounted
+  kept.shown = shown
+  return ward as HookWard
+}
 
 /** A `show` ward's state: what its config reads through, and what the finished ward tells it. */
 export interface ShowState {
@@ -292,8 +304,19 @@ interface Seen {
 /** Whether `on` is something on the page: a presence's value, or a `show` ward that's mounted. */
 const isOn = (on: unknown): boolean => Predicate.isNotUndefined(on) && on !== false
 
-/** Where a ward a hook shows keeps what brings its exits up to date. */
+/** Where a ward a hook shows keeps what brings its exits up to date, when it has no state to keep it by. */
 const EXITS = Symbol("wardic.hooks.exits")
+
+/**
+ * Something the hooks keep of `ward`: `of` what they keep of a client's (`kept.ts`), none where
+ * they've kept nothing of it; `own` for a ward with no state of its own, which carries it itself.
+ */
+const keptElse = <A,>(ward: object, of: (kept: Kept) => A | undefined, own: () => A | undefined): A | undefined => {
+  if (!keepsState(ward)) return own()
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept)) return undefined
+  return of(kept)
+}
 
 /**
  * Tells `ward` of its own exits, as a hook shows it and takes it away: `exitStart` as it starts to
@@ -338,8 +361,14 @@ export const tellingExits = (ward: Ward, state: ShowState): void => {
   }
   const seen = (): Seen => ({ shown: state.shown(), on: state.onPage() })
   createEffect(seen, settle)
-  // Not enumerable, so a spread never sees it.
-  Object.defineProperty(ward, EXITS, { value: () => settle(untrack(seen)) })
+  const sync = (): void => settle(untrack(seen))
+  // Kept of a client's ward (`kept.ts`); its own property on one with no state to keep it by, not
+  // enumerable, so a spread never sees it.
+  if (keepsState(ward)) {
+    keptOf(ward).exits = sync
+    return
+  }
+  Object.defineProperty(ward, EXITS, { value: sync })
 }
 
 /**
@@ -347,7 +376,7 @@ export const tellingExits = (ward: Ward, state: ShowState): void => {
  * flush its exit lands in, and its end is told first. Nothing for a ward whose exits aren't told.
  */
 export const exitsNow = (ward: object): void => {
-  const sync = (ward as { readonly [EXITS]?: () => void })[EXITS]
+  const sync = keptElse(ward, (kept) => kept.exits, () => (ward as { readonly [EXITS]?: () => void })[EXITS])
   if (Predicate.isUndefined(sync)) return
   sync()
 }
@@ -868,7 +897,7 @@ const bindingWardOf = (begun: Begun, config: WardConfig, internal: WardInternals
 }
 
 /** A ward's readiness, as its `next` and its `when` give it. */
-interface Ready {
+export interface Ready {
   readonly next: () => Promise<undefined>
   readonly when: () => Accessor<undefined>
 }
@@ -920,44 +949,104 @@ const READY = "ready"
  * of the Features `instance` brings.
  */
 const withOwnEvents = (ward: Ward, ask: (name: AutoFeature) => void, instance: Feature.InstanceFeatures): Ward => {
-  // The members every ward shares (#525), read at each call: a ward that never listens makes none of them.
-  const shared = Object.getPrototypeOf(ward) as object
-  const owner = getOwner()
-  // What its reads go by, once one is read (`reads.ts`).
-  readsOf(ward, { ask, instance, owner })
-  let ready: Ready | undefined
-  const readiness = (): Ready => {
-    if (Predicate.isNotUndefined(ready)) return ready
-    const made = readyOf(instance, owner)
-    ready = made
-    return made
-  }
-  const through =
-    (member: "when" | "next" | "each") =>
-    (event: string): unknown => {
-      const feature = featureOfEvent(event)
-      if (Predicate.isNotUndefined(feature)) ask(feature)
-      return (Reflect.get(shared, member, ward) as (event: string) => unknown)(event)
-    }
-  const when = through("when")
-  const next = through("next")
-  // Its own, over the shared ones: not enumerable, so a spread never sees them.
-  return Object.defineProperties(ward, {
-    when: {
-      value: (event: string): unknown => {
-        if (event === READY) return readiness().when()
-        return when(event)
-      },
-    },
-    next: {
-      value: (event: string): unknown => {
-        if (event === READY) return readiness().next()
-        return next(event)
-      },
-    },
-    each: { value: through("each") },
-  })
+  // Told what they go by, and no more: its `when`, `next` and `each` are every ward's ({@link SHARED}),
+  // each made for this ward the first time it's read. What its reads go by too (`reads.ts`).
+  const kept = keptOf(ward)
+  kept.ask = ask
+  kept.instance = instance
+  kept.owner = getOwner()
+  return ward
 }
+
+/** `kept`'s ward's readiness, made the first time it's asked for. */
+const readinessOf = (kept: Kept, instance: Feature.InstanceFeatures): Ready => {
+  const known = kept.ready
+  if (Predicate.isNotUndefined(known)) return known
+  const made = readyOf(instance, kept.owner)
+  kept.ready = made
+  return made
+}
+
+/** The members every ward shares as they were, before the hooks' own took their place: what a ward the hooks didn't make still reads, and what theirs listen through. */
+const SHARED_BEFORE = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each") }
+
+/**
+ * One of a hooks ward's `when`, `next` and `each`, for `kept`'s ward: `shared` with a gesture's
+ * Feature asked for as its event is first listened to, and `"ready"` told by the hooks. `each` has
+ * no `"ready"`: it's a moment, not a stream.
+ */
+const listening = (member: "when" | "next" | "each", kept: Kept, ask: (name: AutoFeature) => void, instance: Feature.InstanceFeatures, shared: Listening): Listening => {
+  const through = (event: string): unknown => {
+    const feature = featureOfEvent(event)
+    if (Predicate.isNotUndefined(feature)) ask(feature)
+    return shared(event)
+  }
+  if (member === "each") return through
+  return (event) => {
+    if (event === READY) return readinessOf(kept, instance)[member]()
+    return through(event)
+  }
+}
+
+/** `member` as every ward shares it: the hooks' own for a ward with Features of its own, made at its first read and kept; as it was for any other. */
+const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor => ({
+  configurable: true,
+  get(this: object): Listening {
+    const shared = SHARED_BEFORE[member].call(this)
+    const kept = keptFor(this)
+    if (Predicate.isUndefined(kept)) return shared
+    const ask = kept.ask
+    const instance = kept.instance
+    if (Predicate.isUndefined(ask) || Predicate.isUndefined(instance)) return shared
+    const made = kept[member]
+    if (Predicate.isNotUndefined(made)) return made
+    const own = listening(member, kept, ask, instance, shared)
+    kept[member] = own
+    return own
+  },
+})
+
+/**
+ * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as they load:
+ * whether it's mounted, shown and leaving, its six reads, and their own `when`, `next` and `each`.
+ * Each reads what the hooks keep of the ward it's read on (`kept.ts`), so a ward carries nothing
+ * for them. A ward the hooks didn't make reads as one with no `show`: on the page, shown, not leaving.
+ */
+const SHARED: PropertyDescriptorMap = {
+  mounted: {
+    configurable: true,
+    get(this: object): Accessor<boolean> {
+      const kept = keptFor(this)
+      if (Predicate.isUndefined(kept)) return ALWAYS
+      return kept.mounted
+    },
+  },
+  shown: {
+    configurable: true,
+    get(this: object): Accessor<boolean> {
+      const kept = keptFor(this)
+      if (Predicate.isUndefined(kept)) return ALWAYS
+      return kept.shown
+    },
+  },
+  exiting: {
+    configurable: true,
+    get(this: object): Accessor<boolean> {
+      const kept = keptFor(this)
+      if (Predicate.isUndefined(kept)) return NEVER
+      const made = kept.exiting
+      if (Predicate.isNotUndefined(made)) return made
+      const exiting = (): boolean => !kept.shown() && kept.mounted()
+      kept.exiting = exiting
+      return exiting
+    },
+  },
+  ...READS,
+  when: sharedListening("when"),
+  next: sharedListening("next"),
+  each: sharedListening("each"),
+}
+shareMembers(SHARED)
 
 /** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
 export const fixed = (kind: WardInternals): (() => Begun) => {
@@ -1075,12 +1164,15 @@ const TAKEN_TWICE = "createPresence(ward, value): this ward already has a presen
  * row's, another library's), or that has a `show` of its own and comes and goes by that.
  */
 export const takenOf = (ward: object): Taken | undefined => {
-  const take = (ward as { readonly [TAKE]?: () => Taken })[TAKE]
+  const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: () => Taken })[TAKE])
   if (Predicate.isUndefined(take)) return undefined
   return take()
 }
 
-/** `ward` with how a presence takes it: `take`, called once. Not enumerable, so a spread never sees it. */
+/**
+ * `ward` with how a presence takes it: `take`, called once. Kept of a client's ward (`kept.ts`); its
+ * own property on one with no state to keep it by, not enumerable, so a spread never sees it.
+ */
 const takeable = (ward: HookWard, take: () => Taken): HookWard => {
   let taken = false
   const once = (): Taken => {
@@ -1088,7 +1180,9 @@ const takeable = (ward: HookWard, take: () => Taken): HookWard => {
     taken = true
     return take()
   }
-  return Object.defineProperty(ward, TAKE, { value: once })
+  if (!keepsState(ward)) return Object.defineProperty(ward, TAKE, { value: once })
+  keptOf(ward).take = once
+  return ward
 }
 
 /** A ward with nowhere to leave to, taken: on the page while its presence says so, and gone at once. */
@@ -1107,8 +1201,21 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
   }
 }
 
-// Module state (#460, Q7): each `show` ward's state, held weakly by the ward, for the list that made it to read.
+// Module state (#460, Q7): the `show` state of each ward with no state of its own to keep it by (a
+// server's), held weakly by the ward, for the list that made it to read. A client's is kept of the ward (`kept.ts`).
 const SHOWN = new WeakMap<object, ShowState>()
+
+/** `ward`'s `show` state, where it has one: what the list that made it reads. */
+const showOf = (ward: object): ShowState | undefined => keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+
+/** Keeps `state` as `ward`'s `show` state. */
+const showIs = (ward: object, state: ShowState): void => {
+  if (!keepsState(ward)) {
+    SHOWN.set(ward, state)
+    return
+  }
+  keptOf(ward).show = state
+}
 
 /**
  * Whether `ward`'s leave can't be turned round: the wards of the twins it handed home as it left have
@@ -1116,7 +1223,7 @@ const SHOWN = new WeakMap<object, ShowState>()
  * goes on leaving, and the item has a row of its own, on a new element. False for any other ward.
  */
 export const leaveCommitted = (ward: object): boolean => {
-  const state = SHOWN.get(ward)
+  const state = showOf(ward)
   if (Predicate.isUndefined(state)) return false
   return state.committed
 }
@@ -1126,7 +1233,7 @@ export const leaveCommitted = (ward: object): boolean => {
  * whose item has come back to a row of its own. Nothing for any other ward.
  */
 export const letGo = (ward: object): void => {
-  const state = SHOWN.get(ward)
+  const state = showOf(ward)
   if (Predicate.isUndefined(state)) return
   state.letGo()
 }
@@ -1283,7 +1390,7 @@ const wardOf =
     if (Predicate.isNotUndefined(made.show)) {
       wire(made)
       tellingExits(ward, state)
-      SHOWN.set(ward, state)
+      showIs(ward, state)
       // Its word is its `show`, here now. What a function rune read before it is told, unless what
       // it read was this `show` already, wired early: that read was right, and follows it.
       if (Predicate.isUndefined(wiredEarlyFor(state, made.show))) tell(state)

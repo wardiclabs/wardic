@@ -317,6 +317,11 @@ interface WardState {
   next: (<E extends WardEvent>(name: E) => Promise<WardEvents[E]>) | undefined
   each: (<E extends WardEvent>(name: E) => AsyncIterable<WardEvents[E]>) | undefined
   when: (<E extends WardEvent>(name: E) => Accessor<WardEvents[E]>) | undefined
+  /**
+   * What the hooks keep of a ward they made (probe: hooks-first): theirs to write and to read, by
+   * the members they share ({@link shareMembers}). None for a ward they didn't make.
+   */
+  hooks: unknown
 }
 
 /** Where a ward keeps its {@link WardState}: on itself, not enumerable, so a spread never sees it. */
@@ -407,7 +412,9 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
       return state.tapped
     },
   },
+  // `next`, `each` and `when` can be given again: the hooks' own take their place ({@link shareMembers}).
   next: {
+    configurable: true,
     get(this: object): NonNullable<WardState["next"]> {
       const state = stateOf(this)
       if (Predicate.isNotUndefined(state.next)) return state.next
@@ -418,6 +425,7 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
     },
   },
   each: {
+    configurable: true,
     get(this: object): NonNullable<WardState["each"]> {
       const state = stateOf(this)
       if (Predicate.isNotUndefined(state.each)) return state.each
@@ -428,6 +436,7 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
     },
   },
   when: {
+    configurable: true,
     get(this: object): NonNullable<WardState["when"]> {
       const state = stateOf(this)
       if (Predicate.isNotUndefined(state.when)) return state.when
@@ -441,6 +450,36 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
 
 /** {@link WARD_MEMBER_KEYS} on one prototype over `Function.prototype`. */
 const WARD_MEMBERS: object = /*#__PURE__*/ Object.create(Function.prototype, WARD_MEMBER_KEYS)
+
+/**
+ * Whether `ward` has a state of its own, as a client's has and a server's hasn't: where the hooks
+ * keep what they know of it (probe: hooks-first). True of nothing but a ward made here.
+ */
+export const keepsState = (ward: object): boolean => Predicate.hasProperty(ward, WARD_STATE)
+
+/** What the hooks keep of `ward`, one with a state of its own ({@link keepsState}): none until they've kept something. */
+export const hooksOf = (ward: object): unknown => stateOf(ward).hooks
+
+/** Keeps `kept` of `ward` for the hooks, one with a state of its own ({@link keepsState}). */
+export const keepForHooks = (ward: object, kept: unknown): void => {
+  stateOf(ward).hooks = kept
+}
+
+/**
+ * More members for the prototype every client ward shares (probe: hooks-first): the hooks' own, a
+ * ward's reads and whether it's shown, given once as the hooks load. Each a getter over what the
+ * hooks keep of the ward ({@link hooksOf}), as the members here are over its state, so a ward
+ * carries nothing for them. One given a name that's here already takes its place.
+ */
+export const shareMembers = (keys: PropertyDescriptorMap): void => {
+  Object.defineProperties(WARD_MEMBERS, keys)
+}
+
+/** A member every client ward shares, as it's read of `ward`: for one that takes its place for some wards ({@link shareMembers}). */
+export const sharedMember = (name: "when" | "next" | "each"): ((this: object) => (event: string) => unknown) => {
+  const descriptor = Object.getOwnPropertyDescriptor(WARD_MEMBERS, name) as PropertyDescriptor
+  return descriptor.get as (this: object) => (event: string) => unknown
+}
 
 /** `ward(config, options)`'s options. */
 export interface WardOptions {
@@ -1970,6 +2009,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     next: undefined,
     each: undefined,
     when: undefined,
+    hooks: undefined,
   }
   Object.setPrototypeOf(self, WARD_MEMBERS)
   Object.defineProperties(self, {

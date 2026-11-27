@@ -1,0 +1,80 @@
+/**
+ * What the hooks keep of a ward they made (probe: hooks-first): one record a ward, on the ward's own
+ * state, read by the members every ward shares.
+ *
+ * A ward was given each of those members as a property of its own, twelve to a ward, by whichever
+ * hook made it: `mounted`, `shown` and `exiting`, its six reads, and its own `when`, `next` and
+ * `each`. They're now on the prototype every client ward has (`shareMembers`, `ward.tsx`), each a
+ * getter over this record, so a ward carries nothing for them and what's never read is never made.
+ *
+ * A ward with no state of its own has no record and keeps them as its own properties, as every
+ * ward did: a server's, and a Stage's.
+ *
+ * @module
+ */
+import type * as Feature from "@wardic/dom/unstable/Feature"
+import * as Predicate from "effect/Predicate"
+import type { Accessor, Owner } from "solid-js"
+import { hooksOf, keepForHooks } from "../ward.tsx"
+import type { AutoFeature } from "./auto.ts"
+import type { Ready, ShowState, Taken } from "./ward.ts"
+
+/** A ward with no `show` that no presence has taken: on the page, and shown. */
+export const ALWAYS: Accessor<boolean> = () => true
+
+/** One of a ward's `when`, `next` and `each`, as the hooks give it. */
+export type Listening = (event: string) => unknown
+
+/** What the hooks keep of one ward. Every field is there from the start, so every record has one shape. */
+export interface Kept {
+  /** Whether its element belongs on the page. */
+  mounted: Accessor<boolean>
+  /** Whether it's shown. */
+  shown: Accessor<boolean>
+  /** `exiting`, made at its first read. */
+  exiting: Accessor<boolean> | undefined
+  /** How it asks for a Feature as one is first used: none for a ward with no Features of its own (a Reorder's row). */
+  ask: ((name: AutoFeature) => void) | undefined
+  /** Its own Features, with `ask`. */
+  instance: Feature.InstanceFeatures | undefined
+  /** The owner it was made under: what a read or its readiness makes later goes under it. */
+  owner: Owner | null
+  /** Its own `when`, made at its first read; `next` and `each` the same. */
+  when: Listening | undefined
+  next: Listening | undefined
+  each: Listening | undefined
+  /** Its readiness, made the first time `"ready"` is asked for. */
+  ready: Ready | undefined
+  /** How a presence takes it, once: for a ward one may take. */
+  take: (() => Taken) | undefined
+  /** Brings its exits up to date, where they're told. */
+  exits: (() => void) | undefined
+  /** Its `show`'s state, where it has one. */
+  show: ShowState | undefined
+}
+
+/** What the hooks keep of `ward`, one with a state of its own: none for a ward they didn't make. */
+export const keptFor = (ward: object): Kept | undefined => hooksOf(ward) as Kept | undefined
+
+/** What the hooks keep of `ward`, one with a state of its own: begun here the first time, for a ward they're making. */
+export const keptOf = (ward: object): Kept => {
+  const known = keptFor(ward)
+  if (Predicate.isNotUndefined(known)) return known
+  const kept: Kept = {
+    mounted: ALWAYS,
+    shown: ALWAYS,
+    exiting: undefined,
+    ask: undefined,
+    instance: undefined,
+    owner: null,
+    when: undefined,
+    next: undefined,
+    each: undefined,
+    ready: undefined,
+    take: undefined,
+    exits: undefined,
+    show: undefined,
+  }
+  keepForHooks(ward, kept)
+  return kept
+}
