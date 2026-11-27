@@ -185,6 +185,12 @@ export interface ShowState {
    */
   letGo: () => void
   /**
+   * Told once it has gone, its `mounted` false, after its place in the layout and its exits have
+   * been seen to, in the one effect they share ({@link popping}). What a list does with a row then
+   * ({@link whenLeft}).
+   */
+  left: () => void
+  /**
    * What's on the page, by identity: another once what was there has gone. Whether it's mounted, for a
    * `show` ward; a presence's value, which one value takes over from another with nothing between.
    * What its exits' ends are told by ({@link tellingExits}).
@@ -216,6 +222,7 @@ export const showState = (): ShowState => {
     committed: false,
     gone: constVoid,
     letGo: constVoid,
+    left: constVoid,
     // Read late: `show`'s wiring gives it its `mounted`.
     onPage: () => state.mounted(),
     awaited: true,
@@ -333,6 +340,18 @@ const keptElse = <A,>(ward: object, of: (kept: Kept) => A | undefined, own: () =
  * already tracks, with no effect of its own.
  */
 export const tellingExits = (ward: Ward, state: ShowState): void => {
+  const settle = exitsOf(ward)
+  const seen = (): Seen => ({ shown: state.shown(), on: state.onPage() })
+  createEffect(seen, settle)
+  exitsBy(ward, () => settle(untrack(seen)))
+}
+
+/**
+ * What tells `ward` of its own exits, given where it is each time it's shown, hidden or gone
+ * ({@link tellingExits}'s rules). With no effect of its own: {@link tellingExits} gives it one, and a
+ * ward with a `show` of its own has it called from the one its place in the layout has ({@link popping}).
+ */
+const exitsOf = (ward: Ward): ((now: Seen) => void) => {
   const sensed = sensedOf(ward)
   let was: Seen | undefined
   let leaving = false
@@ -359,11 +378,15 @@ export const tellingExits = (ward: Ward, state: ShowState): void => {
     if (leavingNow && !leaving) tell("exitStart")
     leaving = leavingNow
   }
-  const seen = (): Seen => ({ shown: state.shown(), on: state.onPage() })
-  createEffect(seen, settle)
-  const sync = (): void => settle(untrack(seen))
-  // Kept of a client's ward (`kept.ts`); its own property on one with no state to keep it by, not
-  // enumerable, so a spread never sees it.
+  return settle
+}
+
+/**
+ * Keeps `sync` as what brings `ward`'s exits up to date now ({@link exitsNow}): of a client's ward
+ * (`kept.ts`); its own property on one with no state to keep it by, not enumerable, so a spread
+ * never sees it.
+ */
+const exitsBy = (ward: Ward, sync: () => void): void => {
   if (keepsState(ward)) {
     keptOf(ward).exits = sync
     return
@@ -677,16 +700,86 @@ const popTogether = (pop: Pop): void => {
  * says so, and the layout projection told as it comes, pops and goes (a presence tells it the same,
  * `PresenceController`'s `projection.notify()`). Nothing with no `layout` Feature built, or on a server.
  */
-const popping = (ward: Ward, made: Joined, state: ShowState): void => {
+const popping = (ward: Ward, made: Joined, state: ShowState, exits: ((now: Seen) => void) | undefined): void => {
   if (Predicate.isUndefined(made.show)) return
   const show = state.shown
-  const sensed = sensedOf(ward)
+  const mounted = state.mounted
   const projection = useBuiltProjection()
+  const anchors = popAnchorsOf(made.own("pop"))
+  if (Predicate.isNotUndefined(anchors)) POPS.set(ward, anchors)
+  // What it does as it's hidden, shown again, gone or let go, made the first time one of those
+  // happens: a ward that only ever mounts makes none of it. Every `show` ward made all of it as it
+  // was wired, a dozen closures a ward, a list's row among them.
+  let done: Popped | undefined
+  const popped = (): Popped => {
+    if (Predicate.isNotUndefined(done)) return done
+    const now = poppedOf(ward, made, state, show, projection, anchors)
+    done = now
+    return now
+  }
+  onCleanup(() => {
+    if (Predicate.isNotUndefined(done)) done.ended()
+  })
+  state.letGo = () => popped().letGo()
+  let wasShown: boolean | undefined
+  const shownIs = (shown: boolean): void => {
+    const before = wasShown
+    wasShown = shown
+    // Its first run is its mount, which the projection hears of itself.
+    if (Predicate.isUndefined(before)) return
+    if (before === shown) return
+    popped().shown(shown)
+  }
+  let wasMounted = untrack(mounted)
+  /** Whether it has just gone. */
+  const mountedIs = (now: boolean): boolean => {
+    if (now === wasMounted) return false
+    wasMounted = now
+    if (now) return false
+    popped().gone()
+    return true
+  }
+  // One effect for whether it's shown and whether it's mounted, where there were two, and its exits
+  // told from it too where they go by the same two (`exits`: a ward with a `show` of its own, a
+  // list's row), where that was a third. In the order the three ran in: shown, mounted, its exits.
+  createEffect(
+    () => Number(show()) + 2 * Number(mounted()),
+    (now) => {
+      const shown = now % 2 === 1
+      const on = now >= 2
+      shownIs(shown)
+      const went = mountedIs(on)
+      if (Predicate.isNotUndefined(exits)) exits({ shown, on })
+      // Last, as a list's own effect over its row came last: its row is dropped, and its ward ended.
+      if (went) state.left()
+    },
+  )
+}
+
+/** What a `show` ward's place in the layout does, as each thing happens to it ({@link popping}). */
+interface Popped {
+  /** It's shown again, or hidden: after its mount. */
+  readonly shown: (shown: boolean) => void
+  /** It's gone: hidden by its `style`. */
+  readonly gone: () => void
+  /** What it handed on holds it no more ({@link ShowState.letGo}). */
+  readonly letGo: () => void
+  /** Its ward has ended. */
+  readonly ended: () => void
+}
+
+const poppedOf = (
+  ward: Ward,
+  made: Joined,
+  state: ShowState,
+  show: Accessor<boolean>,
+  projection: ReturnType<typeof useBuiltProjection>,
+  anchors: PopAnchors | undefined,
+): Popped => {
+  const sensed = sensedOf(ward)
   const told = (): void => {
     projection()?.notify()
   }
-  const anchors = popAnchorsOf(made.own("pop"))
-  if (Predicate.isNotUndefined(anchors)) POPS.set(ward, anchors)
   let pinned: HTMLElement | undefined
   const back = (): void => {
     if (Predicate.isUndefined(pinned)) return
@@ -764,18 +857,18 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
   }
   // The handovers of what it handed back, dropped at once: as its ward ends with any still running.
   let dropHeld: (() => void) | undefined
-  onCleanup(() => {
+  const ended = (): void => {
     // A leave still to be asked about at its task's end is nobody's once its ward has ended.
     leaves += 1
     const drop = dropHeld
     dropHeld = undefined
     if (Predicate.isNotUndefined(drop)) drop()
     forgetKept()
-  })
+  }
   // What it handed on holds it no more (a list's row whose item has a row of its own): the handovers
   // run on, hidden or drawn by the projection, until its ward ends; a twin that comes later isn't its
   // to wait for; and it's gone as its own exit lands, or now if that has.
-  state.letGo = () => {
+  const letGo = (): void => {
     leaves += 1
     state.holds = 0
     forgetKept()
@@ -797,13 +890,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
     if (Predicate.isUndefined(sensed)) return undefined
     return untrack(() => sensed.element())
   }
-  // Its first run is its mount, which the projection hears of itself.
-  let first = true
-  createEffect(show, (shown) => {
-    if (first) {
-      first = false
-      return
-    }
+  const shownTo = (shown: boolean): void => {
     if (shown) takeBack()
     if (!shown && untrack(state.leaves)) {
       const leaving = elementNow()
@@ -830,17 +917,14 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
       }
     }
     told()
-  })
+  }
   // Gone: hidden by its `style`, so its pin comes off, and what's beside it closes up if it wasn't popped.
-  let wasMounted = untrack(state.mounted)
-  createEffect(state.mounted, (mounted) => {
-    if (mounted === wasMounted) return
-    wasMounted = mounted
-    if (mounted) return
+  const gone = (): void => {
     back()
     forgetKept()
     told()
-  })
+  }
+  return { shown: shownTo, gone, letGo, ended }
 }
 
 /** A rune that's a config as it's written: not a `createRune(fn)`, whose config isn't known until it has run. */
@@ -1154,9 +1238,12 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
 
 /**
  * `show`'s other half, once its ward is made: its followers' landings and its own, and its place in
- * the layout. Made where its `show` is wired: as the ward is made, or as a presence takes it.
+ * the layout. Made where its `show` is wired: as the ward is made, or as a presence takes it. Its
+ * exits are told from here too where `exits` is given ({@link exitsOf}): a ward with a `show` of its
+ * own. A presence's ward has them told once that presence's word and value are its state's
+ * ({@link tellingExits}).
  */
-const wiredFor = (ward: Ward, state: ShowState, runes: Joined): void => {
+const wiredFor = (ward: Ward, state: ShowState, runes: Joined, exits: ((now: Seen) => void) | undefined): void => {
   const provided = shareOf(ward)?.provided
   if (Predicate.isNotUndefined(provided)) {
     state.followersLanded = provided.allChildrenSettled
@@ -1179,7 +1266,7 @@ const wiredFor = (ward: Ward, state: ShowState, runes: Joined): void => {
   // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
   const sensed = sensedOf(ward)
   if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: landingFailed(getOwner()) }))
-  popping(ward, runes, state)
+  popping(ward, runes, state, exits)
 }
 
 /** `show`'s wiring as a presence's ward reads it: its `animate`, `exit` and `custom`, and whether an element enters afresh. Not its `style`: a presence takes its element off the page itself. */
@@ -1213,7 +1300,7 @@ const takenLater =
     const made = runes()
     const driven: Joined = { ...made, show: present }
     const built = showing(state)(driven)
-    wiredFor(ward, state, driven)
+    wiredFor(ward, state, driven, undefined)
     // A server's ward animates nothing and stays as it was made: it has no state to fix more over.
     if (keepsState(ward)) {
       fixLater(ward, wiredOf(takenWiring(built, keptOf(ward)), made.unentered, made.value, made.has))
@@ -1270,6 +1357,17 @@ export const letGo = (ward: object): void => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return
   state.letGo()
+}
+
+/**
+ * Has `then` called once `ward` has gone ({@link ShowState.left}): a list's, for its row. False for
+ * a ward that tells no such thing, which the list watches for itself: a Stage's.
+ */
+export const whenLeft = (ward: object, then: () => void): boolean => {
+  const state = showOf(ward)
+  if (Predicate.isUndefined(state)) return false
+  state.left = then
+  return true
 }
 
 /**
@@ -1402,8 +1500,11 @@ const wardOf =
     const subject = made.own("subject")
     if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
     if (Predicate.isNotUndefined(made.show)) {
-      wiredFor(ward, state, made)
-      tellingExits(ward, state)
+      // Its exits are told by the one effect its place in the layout has: they go by the same two
+      // things, whether it's shown and whether it's mounted.
+      const settle = exitsOf(ward)
+      wiredFor(ward, state, made, settle)
+      exitsBy(ward, () => settle({ shown: untrack(state.shown), on: untrack(state.onPage) }))
       showIs(ward, state)
       // Its word is its `show`, here now. What a function rune read before it is told, unless what
       // it read was this `show` already, wired early: that read was right, and follows it.

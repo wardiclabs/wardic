@@ -53,7 +53,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
 import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
-import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
+import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -274,27 +274,34 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         Object.defineProperty(made, "index", { value: index })
         const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped, fate, shownFor }
         // Its exit landed: it leaves what's rendered, and its ward goes with it.
-        createEffect(
-          () => made.mounted(),
-          (mounted) => {
-            if (mounted) return
-            // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
-            if (!fate.over && untrack(present).has(key)) return
-            if (kept.get(key) === entry) kept.delete(key)
-            // Marked, not taken out of the order here: the list's next read leaves it out, once for
-            // every row that landed with it. Filtered out one row at a time, a list's leaving grew
-            // with the square of its rows.
-            fate.gone = true
-            landed = true
-            // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
-            // function rune is among its runes, the root ends once this flush is done, not in it: what
-            // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
-            // is under this root too, and ended here it never ran for the end it was made to hear.
-            exitsNow(made)
-            Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
-            drop(1)
-          },
-        )
+        const left = (): void => {
+          // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
+          if (!fate.over && untrack(present).has(key)) return
+          if (kept.get(key) === entry) kept.delete(key)
+          // Marked, not taken out of the order here: the list's next read leaves it out, once for
+          // every row that landed with it. Filtered out one row at a time, a list's leaving grew
+          // with the square of its rows.
+          fate.gone = true
+          landed = true
+          // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
+          // function rune is among its runes, the root ends once this flush is done, not in it: what
+          // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
+          // is under this root too, and ended here it never ran for the end it was made to hear.
+          exitsNow(made)
+          Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
+          drop(1)
+        }
+        // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
+        // one of its own for it. Watched here for a ward that tells no such thing, a Stage's.
+        if (!whenLeft(made, left)) {
+          createEffect(
+            () => made.mounted(),
+            (mounted) => {
+              if (mounted) return
+              left()
+            },
+          )
+        }
         return entry
       }),
     ) as Kept<T>
