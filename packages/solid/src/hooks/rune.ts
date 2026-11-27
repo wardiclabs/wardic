@@ -470,7 +470,9 @@ type CheckedProps<T, Own, Whose extends string> = T extends (...args: never) => 
  * inferred as a union, lost an editor's completions: with a rune's keys taken from those written so
  * far, there were no others to offer.
  */
-export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & keyof Taken["config"]]: K extends ValuedKey | "subject" ? P[K] : Taken["config"][K] }
+// A key the config has as optional reads as its type `| undefined` (`Config["viewport"]`), which a
+// key the rune has isn't: under `exactOptionalPropertyTypes` a ward refused a rune made of one.
+export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & keyof Taken["config"]]: K extends ValuedKey | "subject" ? P[K] : Exclude<Taken["config"][K], undefined> }
 
 /**
  * A config as a `createWard` takes it given, and a `createRune` written: a rune's where `Taken` is,

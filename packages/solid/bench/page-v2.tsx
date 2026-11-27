@@ -436,9 +436,7 @@ const MADE = {
   focuses: createRune(FOCUSES),
   keyed: createRune(KEYED),
   leaves: createRune(LEAVES),
-  // Typed as the constant: `createRune`'s type for a `viewport` isn't one `createWard` takes under
-  // `exactOptionalPropertyTypes` (a probe type bug, not this page's). The same object either way.
-  views: createRune(VIEWS) as unknown as typeof VIEWS,
+  views: createRune(VIEWS),
   styled: createRune(STYLED),
   named: createRune(NAMED),
 }

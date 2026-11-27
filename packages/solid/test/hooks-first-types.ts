@@ -122,6 +122,12 @@ export const misspeltType = createRune({ transition: { type: "sprong", stiffness
 // A function rune's config is checked the same way.
 // @ts-expect-error `animte` again, in what a function rune returns.
 export const misspeltReturn = createRune(() => ({ animte: { opacity: 1 } }))
+// A rune `createRune` made is one a ward takes, whatever its keys: one typed by the ward's own config
+// (`viewport`, `custom`, `layoutId`, `dragElastic`) as well as one that keeps what it's written as.
+const views = createRune({ viewport: { once: true, amount: 0.5 } })
+const keyed = createRune({ custom: 3, layoutId: "card" })
+const springsBack = createRune({ dragElastic: 0.2, dragSnapToOrigin: true })
+export const madeRunesTaken = createWard(views, keyed, springsBack, springy)
 
 // T4: the built `<Presence>`'s props, and a hook ward's exits. As T3, the hooks' own types.
 export const pops: PresenceProps = { pop: "bottom-right", enter: false }
