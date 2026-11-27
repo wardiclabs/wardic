@@ -809,6 +809,8 @@ export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough |
 }
 
 const NOTHING_WIRED: Wired = {}
+/** What a rune read through is viewed over, for its keys as they read ({@link Joined.asRead}): every answer is the view's. */
+const NO_KEYS: ReadByKey = {}
 
 /**
  * The keys a ward's wiring reads, each as how it's read through that wiring: `initial` where the
@@ -862,9 +864,11 @@ export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) 
   const has = (key: string): boolean => Arr.contains(Object.keys(loose), key) || Arr.some(others, (config) => Arr.contains(Object.keys(config), key))
   let wired = NOTHING_WIRED
   // Made when it's asked for: only a ward whose Features are found by its config asks. A wired key
-  // reads through its wiring, as a joined config's getter does.
+  // reads through its wiring, as a joined config's getter does. Over an object with no keys, not
+  // over the rune: a view must answer a frozen object's key with that object's own value, and a
+  // frozen rune's accessor reads as its result.
   const asRead = (): ReadByKey =>
-    new Proxy(loose, {
+    new Proxy(NO_KEYS, {
       get: (_rune, key) => {
         if (Object.hasOwn(wired, key)) return (wired[key as string] as () => unknown)()
         return value(key as string)

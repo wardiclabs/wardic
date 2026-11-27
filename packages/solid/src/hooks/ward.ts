@@ -29,10 +29,12 @@
  */
 import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
+import * as Cause from "effect/Cause"
 import { constVoid } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import * as Report from "@wardic/dom/Report"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
@@ -42,7 +44,7 @@ import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { internalsOf, sensedOf, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
-import { drivenBy, heard, READS, readsOf, type WardReads } from "./reads.ts"
+import { drivenBy, READS, readsOf, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 
@@ -1144,6 +1146,18 @@ const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArr
   return joinedOne(through, wired)
 }
 
+/**
+ * A landing that failed, reported as the binding reports any failure. An effect over
+ * `ward.when("settled")` had Solid log it; heard from the lifecycle, it's the listener's to report.
+ * Its runtime is found then, under the `owner` the ward was wired under: nothing is read for it for
+ * a ward whose landings never fail.
+ */
+const landingFailed =
+  (owner: Owner | null) =>
+  (error: unknown): void => {
+    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
+  }
+
 /** `internal` with a rune's `wired` keys fixed over its config (`joinedOne`), over what its kind fixes already. */
 const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInternals => {
   if (Predicate.isUndefined(wired)) return internal
@@ -1263,7 +1277,7 @@ const wardOf =
       // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
       // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
       const sensed = sensedOf(ward)
-      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", heard(() => state.landed())))
+      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: landingFailed(getOwner()) }))
       popping(ward, runes, state)
     }
     if (Predicate.isNotUndefined(made.show)) {

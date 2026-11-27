@@ -1092,11 +1092,14 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
-  it("HP28: rows whose exits land together leave the list in one change, the rows that stay in their order, and a longer exit in a change of its own", async () => {
+  /**
+   * Seven rows, `a` to `g`, landed, then cut to `a`, `c` and `e`: the other four leave, `slow` more
+   * slowly than the rest. With the list each time it's handed out since the cut (its rows' items, in
+   * their order), and what's on the page.
+   */
+  const cutToThree = async (slow: string) => {
     const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d", "e", "f", "g"])
-    // `g` leaves more slowly than the rest.
-    const exitSeconds = (name: string): number => [0.1, 0.4][Number(name === "g")]!
-    // The list each time it's handed out: its rows' items, in their order.
+    const exitSeconds = (name: string): number => [0.1, 0.4][Number(name === slow)]!
     const changes: Array<string> = []
     const List = (): JSX.Element => {
       const rows = createWards(list, (row) => ({
@@ -1127,10 +1130,25 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     flush()
     expect(onPage(), "the leaving rows are kept where they were").toBe("abcdefg")
     const left = changes.length
+    return { onPage, since: () => changes.slice(left), unmount }
+  }
+
+  it("HP28: rows whose exits land together leave the list in one change, the rows that stay in their order, and a longer exit in a change of its own", async () => {
+    const { onPage, since, unmount } = await cutToThree("g")
     await until(() => onPage() === "aceg", 2000, "the three quick rows off the page")
-    expect(changes.slice(left), "b, d and f landed together: one change, the rows that stay in their order").toEqual(["aceg"])
+    expect(since(), "b, d and f landed together: one change, the rows that stay in their order").toEqual(["aceg"])
     await until(() => onPage() === "ace", 2000, "the slow row off the page")
-    expect(changes.slice(left), "g landed later: a change of its own").toEqual(["aceg", "ace"])
+    expect(since(), "g landed later: a change of its own").toEqual(["aceg", "ace"])
+    unmount()
+  })
+
+  it("HP29: a row still leaving keeps its place as the rows around it land", async () => {
+    const { onPage, since, unmount } = await cutToThree("d")
+    await until(() => onPage().length === 4, 2000, "the three quick rows off the page")
+    expect(onPage(), "d is where it was, between c and e").toBe("acde")
+    expect(since(), "handed out with it there").toEqual(["acde"])
+    await until(() => onPage() === "ace", 2000, "the slow row off the page")
+    expect(since(), "d landed later: a change of its own").toEqual(["acde", "ace"])
     unmount()
   })
 

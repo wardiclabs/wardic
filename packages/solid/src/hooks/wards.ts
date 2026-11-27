@@ -204,6 +204,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   })
   const kept = new Map<unknown, Kept<T>>()
   let order: ReadonlyArray<Kept<T>> = []
+  // Whether a row has landed since the order was last read: it's still in it, marked gone.
+  let landed = false
   // Written as a row's exit lands, from an effect's apply: the list is read again without it.
   const [dropped, drop] = createSignal(0, VERSION_SIGNAL)
 
@@ -283,6 +285,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
             // every row that landed with it. Filtered out one row at a time, a list's leaving grew
             // with the square of its rows.
             fate.gone = true
+            landed = true
             // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
             // function rune is among its runes, the root ends once this flush is done, not in it: what
             // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
@@ -306,6 +309,13 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   const rows = createMemo<ReadonlyArray<Kept<T>>>(() => {
     dropped()
     const now = present()
+    // The rows that have landed leave the order here, once for all of them, before anything goes by
+    // it: a row still leaving goes back by its place in the order, and a landed row left in it
+    // moved every leaving row after it a place down the list.
+    if (landed) {
+      order = Arr.filter(order, (entry) => !entry.fate.gone)
+      landed = false
+    }
     // A row whose item is back, and which can't turn round: it's the list's no longer under that key,
     // so the item gets a row of its own below. It stays among the rows until it has gone.
     Iter.forEach(now.keys(), (key) => {

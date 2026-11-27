@@ -318,4 +318,23 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(attrs, "read as it's rendered, it's right").not.toEqual(expect.arrayContaining(["data-shown"]))
     expect(attrs, "the limit: the memo was made, and ran, before its ward's `show` was known").toEqual(expect.arrayContaining(["data-memoed-shown"]))
   })
+
+  it("HF16: a frozen rune is a ward's as any other: its accessor read, and its `show` hiding it", () => {
+    // Read through as it's written, its Features found by its keys as they read: an accessor's
+    // result, and a hidden ward's `animate`, aren't what the frozen rune holds under those keys.
+    const fades = Object.freeze({ initial: { opacity: 0 }, animate: () => ({ opacity: 1 }) })
+    const Page = () => {
+      const shown = createWard(fades)
+      const hidden = createWard({ show: () => false }, fades)
+      return (
+        <>
+          <b data-k="shown" {...shown} />
+          <b data-k="hidden" {...hidden} />
+        </>
+      )
+    }
+    const html = page(() => <Page />)
+    expect(tag(html, "shown")?.style.opacity, "its entrance, from its initial").toBe("0")
+    expect(tag(html, "hidden")?.style.display, "hidden where it is").toBe("none")
+  })
 })
