@@ -1138,7 +1138,65 @@ Both waves add 3.2 KB gzip to the whole app, 0.5%. The hooks land in the shared 
 
 ### Timing
 
-Not run. `bun run bench:solid --hooks` is ready on this branch, and was tried once here at 100 elements and one rep to see that every page mounts, moves and leaves; that trial is no measurement. It compares: 1,000 hook wards against 1,000 of today's kept wards, the same with two parts joined, and 1,000 `createWards` rows entering and leaving against 1,000 children under `<AnimatePresence>`. It needs the bench box.
+Run once, on the bench box, at the owner's word (2026-11-26): `bun run bench:solid --hooks` at 849f8dc5, the branch as it stands after `props` and a function rune's reads, in a worktree of its own beside the bench clone. The box passed its quiet check before the run (0.4% busy). Chromium 147, 1,000 elements, 4 rounds a page, 11 paired reps, each hooks page against today's on the same Solid 2 build. Warm, in ms, the median across reps; the ratio is hooks over today's, paired per rep, its median and its quartiles.
+
+| 1,000 of | task | today | hooks | hooks over today |
+| --- | --- | --- | --- | --- |
+| `createWard(config)`, no provider, against `w.ward(config)` under one | mount | 27.61 | 29.87 | +8.6% [+5.0 to +12.2] |
+| | firstFrame | 8.49 | 8.56 | +2.2% [−0.4 to +2.5] |
+| | retarget | 10.47 | 11.20 | +8.9% [+5.9 to +10.4] |
+| | restRetarget | 10.38 | 10.75 | +5.0% [+0.7 to +8.1] |
+| | unmount | 2.63 | 2.85 | +2.4% [−0.7 to +10.6] |
+| `createWard(a, b)`, two runes joined, against the same | mount | 27.61 | 30.10 | +8.3% [+5.7 to +12.2] |
+| | firstFrame | 8.49 | 8.59 | +2.1% [−0.1 to +3.0] |
+| | retarget | 10.47 | 11.29 | +8.0% [+3.8 to +9.1] |
+| | restRetarget | 10.38 | 10.83 | +5.5% [+2.2 to +6.6] |
+| | unmount | 2.63 | 2.82 | +6.9% [−0.4 to +7.4] |
+| `createWards(rows)` against `<AnimatePresence>` over a `<For>` | enter | 31.72 | 50.81 | +59.7% [+56.9 to +60.8] |
+| | firstFrame | 7.38 | 8.23 | +13.0% [+11.0 to +14.2] |
+| | leave | 11.30 | 12.51 | +10.7% [+8.0 to +11.4] |
+| | until gone | 214.84 | 262.47 | +22.3% [+21.8 to +23.0] |
+
+What it says, and no more:
+
+- **One ward costs 5 to 9% more to mount and to retarget,** about 2 µs each to mount, and nothing measurable on its first frame.
+- **Joining two runes costs nothing over one:** the two pages read the same within their quartiles.
+- **A list is where the hooks cost:** 1,000 rows take 60% longer to enter, 19 µs a row, and 22% longer from leaving to gone, 48 ms in all, which is three frames at 60 Hz and may be frames waited more than work done.
+- **Not known:** where a row's cost is. Each row is a root of its own with `show`'s memos and effects beside its ward's, the probe's quick wiring (*`createWards`*); which of those is the 19 µs wasn't looked at. And what the four steps since `ref` added: this is the branch's first timing run, so there's no earlier one to set it beside.
+
+It's one run. The numbers are findings, as the plan had them, and no gate.
+
+### Where the time is
+
+Profiled on the bench box the same day, at the same commit, the box quiet: `.tmp/hooks-first/profile-hooks.ts`, a throwaway beside the bench. It builds the bench's Solid 2 page unminified, samples each page with V8's profiler every 100 µs, cuts the profile at the page's own timed tasks and at the stretch after each, and drops the cold round: three pages of four rounds a kind, nine warm rounds. Its ms are a profiled page's, a little over a timed one's, for 1,000 elements; run again at 500 to see what grows how.
+
+**A list's rows, entering** (34.1 today, 53.0 the hooks, +19.0):
+
+- **14.2 of the 19.0 is one line:** `createEffect(ward.when("settled"), …)` in `show`'s wiring (`wire`, `hooks/ward.ts`). `when` is a memo that's pending until its event (`whenOf`, `waiters.ts`), and a pending memo makes Solid's `NotReadyError`: 12.3 ms is in that error's making, 12 µs a row. Every ward with a `show`, or one a presence takes, pays it, not a row alone. It grows with the rows, no faster (6.4 at 500).
+- **The rest is small and spread:** the runes joined (1.8), the row's own root and memo (1.0), `withMounted` (0.7), the exits' telling (0.6), `pop`'s wiring (0.6), `show`'s memos (0.5). Against it, the hooks have no `w.div` component to run, about 5 ms of today's.
+- **Until the rows have landed,** after the task: +11.7, of which 6.8 is garbage collected.
+
+**A list's rows, from leaving to gone** (the stretch after the task: 28.2 today, 88.7 the hooks, +60.5):
+
+- **About 30 is the list's own bookkeeping** as its rows land, in `hooks/wards.ts`: the list read again (`rows`, 8.4, and `leavingIn` under it, 8.4), every row's place worked out again (`positions`, 9.5), each landed row filtered out of the order (4.0), the wards handed out again (2.2). Solid's own work on the list each time, its `<For>` and its scheduler, is some 14 more.
+- **It grows with the square of the rows.** At 500 the same stretch has 8.2 ms in `hooks/wards.ts`, against 30.4 at 1,000: 3.7 times, for twice the rows. The page's "until gone" is 7 ms over today's at 500 and 48 at 1,000. So the 48 ms was work done, not frames waited, as the timing run alone couldn't say.
+
+**One ward** (mount: 28.6 today, 31.9 the hooks, +3.3; retarget: 10.8, 12.3, +1.4): nothing stands out. Mounting, it's the runes joined as getters (1.5), `withMounted` (0.8), `bindingWardOf` (0.9) and `withOwnEvents` (0.4); a retarget's is thinner still, the reads through the join.
+
+`ward.when(name)` costs the same 12 µs for anyone who calls it, today's API included: noted here, and no more (whether it's an issue to file is the owner's).
+
+### What's settled for the hooks' speed
+
+Settled with the owner in a grill on 2026-11-26, sixteen answers, before anything was changed.
+
+- **The target is the bench's own gate:** every task of the hooks' no more than 5% over today's at the median, on all three pairs, at 1,000 elements.
+- **The hooks alone change** (`packages/solid/src/hooks/`): the main entry, core and dom are untouched, and a fix that needs one of them goes back to the owner first.
+- **Nothing is written for speed:** no `createWard` that says a presence will take it, no flag. If one ward can't reach the gate without it, the numbers go back to the owner.
+- **Fix 1, the landing heard directly:** `show`'s wiring listens for `settled` on the ward's lifecycle, as its reads do (`hooks/reads.ts`), in place of an effect over `ward.when("settled")`. It's heard as the frame commits, a microtask sooner; if a test shows that moment matters, the moment is kept by one deferred call a ward, not by a memo. `ward.when` itself is as it was. A Stage's ward has the same line (`hooks/stage.ts`), and it stays: what a Stage's ward is waits for the owner (*What's next*, 4).
+- **Fix 2, rows leave in one read:** rows whose exits land in one flush leave the list in one change, each row's bookkeeping constant. Today the list is handed out once for every row that lands: 60 rows landing together, 60 changes (a throwaway test, removed). Pinned by one test, written first: rows landed together leave in one change, the rows that stay keep their order, and a row with a longer exit leaves later in a change of its own.
+- **No list of another shape yet:** each row stays a root with its own ward. One presence for the whole list, as `<AnimatePresence>` has, is raised only if the gate isn't met once the fixes and the trims below have run out.
+- **Then the trims,** a row's and one ward's, which are the same work: what a ward doesn't use isn't wired (`pop`'s two effects where no rune names `pop`), its exits told from its landing and not by an effect of their own, its reads defined once, a cheaper join. Each a commit of its own, kept only if the profile shows it paid.
+- **How it's accepted:** the paired run and the profile on the box, after the two fixes and after the trims, their numbers here; the bench isn't changed to pass. The whole suite with no test of today's edited, both compilers, no Solid diagnostic allowed, and the bundle's size before and after.
 
 ## What was converted
 
@@ -1391,4 +1449,4 @@ The order is the owner's from 2026-11-24, once the aim became hooks in the compo
 2. **Components an app doesn't own, and `Reorder`.** Done: the three Kobalte examples, a ward spread on each part, `createReorder` (`wishlist`), `saved` with the cart's fly-in, the two Batches under `<Presence>`, and `rearrange` on a ward's `"ready"`. Left: a hook form of a Batch's leaving members, and, if the owner wants it tried, a part that carries its element's own handlers.
 3. **The new ideas** (the plan's stage 2): the scenes without `<WardicStage>`, the `frame` key, and one ward that flies for the tab indicators. State reads are done (*Reads on the ward*). The review's list is the owner's to pick from next (*A review of the whole branch*).
 4. **The part API,** the owner's from 2026-11-25, a step at a time: a part's keys split in its types, and a list's rows checked by them as a ward's parts are (both done: *A part's keys: Wardic's, and each Environment's*); `ref` in a part (done: *`ref` in a part*, under the same heading); the rename to a rune (done: *A part is a rune*); the value names a target may animate, per Environment (done, in the types: *A target's values, by Environment*); `props` (done: *`props` in a rune*); then what a function rune's ward reads and hears, on the page (done: *What a function rune's ward reads*); a function rune in a scene. **To discuss with the owner before anything of a Stage's is built:** what a Stage-based ward should be in the hooks. Left out of the reads' step at their word ("I'd like to discuss what we do with stage based wards"). What's open there: a Stage's hook ward is typed as the page's and tells neither its exits nor `ready`; it carries no function rune, no `props`, and its `ref` is handed any Stage's Subject by its type. A rune has no `on` key and isn't to get one: its events are its `ref`'s (the owner's, 2026-11-26, when a grill on `on` was begun and stopped at its first round). What that round's reading found is worth a `ref`'s author knowing, and was run in a browser: a listener a `ref` adds to its Subject hears an event before every handler in the page's markup; one it adds to its Subject's document, in the bubble phase, hears it after them all, with their `preventDefault()` there to read, and not at all once one of them has called `stopPropagation()`.
-5. **The timing run,** on the bench box, once the API's design has settled (the owner's, 2026-11-25): `bun run bench:solid --hooks`, which this branch adds.
+5. **The timing run,** on the bench box: run once (2026-11-26, *Timing*). Profiled the same day (*Where the time is*): a row's 19 µs is mostly one line, and a list's leaving grows with the square of its rows. What it leaves to do: settle with the owner what to change, then change it and time it again; and run it at a commit before `ref` to see what the four steps since have cost.
