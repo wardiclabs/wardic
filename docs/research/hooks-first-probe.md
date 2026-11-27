@@ -1503,6 +1503,89 @@ The paired run, nothing else timing beside it:
 - **Two runes: inside on every task in one run, its retarget over in the other** (3.9% and 6.3%), a point over one rune's where it was four.
 - **A list: inside for its enter, its leave and its time until gone; its first frame over** (10 to 12%), the collector's, and 2% a commit before.
 
+**After the three steps: whatever is still slower than today's, one at a time.** The owner's ask: the hooks as fast as components, or faster.
+
+**A list's first frame was my own doing, and not the collector's** (1c40fec0). The paragraph above put its 10 to 12% down to where a collection falls. A profile of the stretch after a list's enter says otherwise: at the tip every row's `style` is worked out there through the hooks' wiring (`style`, `wired.style`: a millisecond a thousand in the ward's own style), and a commit before, none of it. a269cdce had a row asked, as its `animate` and `style` are read, whether it ends as it goes: whether its item is still in the list, and then whether it's mounted, each row reading both as it was made. The collection was that work's garbage. Whether a row can be hidden with its item still in the list is known for the whole list: only a `show` of the row's own does it. A row of any other list answers with a constant again; one with a `show` of its own is asked, and has a test now (HP32). Timed clean (2e9493de):
+
+| 1,000 of | task | today | hooks | hooks over today |
+| --- | --- | --- | --- | --- |
+| `createWards(rows)` | enter | 32.24 | 32.07 | −0.2% [−2.2 to +0.9] |
+| | firstFrame | 7.47 | 7.59 | +1.6% [+0.1 to +2.1] |
+| | leave | 11.26 | 10.11 | −10.6% [−11.1 to −9.7] |
+| | until gone | 213.67 | 214.53 | +0.4% [+0.2 to +0.5] |
+
+A list is level with `<AnimatePresence>` or ahead of it on every task. And a number that moves ten points between two builds is to be profiled before it's explained: I explained this one by its history.
+
+**One rune's retarget is the page's setup, and not the ward** (2e9493de). The hooks' ward under a provider, as today's is, against today's ward, in the same run as the pair with none:
+
+| 1,000 of | task | hooks, no provider | hooks, under a provider |
+| --- | --- | --- | --- |
+| `createWard(config)` | mount | −2.9% [−6.3 to −2.1] | +0.9% [−0.9 to +2.5] |
+| | firstFrame | +0.7% | −0.3% |
+| | retarget | +3.4% [−0.3 to +4.3] | +0.8% [−1.5 to +1.4] |
+| | restRetarget | −0.4% | +1.4% |
+| | unmount | −0.7% | +0.7% |
+
+Under a provider the ward is level with today's on every task. With none it mounts four points faster and retargets two and a half slower: a quarter of a microsecond a ward, which a sampled profile of the two can't place (its samples have them level). Not found.
+
+**What more runes cost** (`bench:solid --runes`, 9493ab9c), asked by the owner. The hooks' ward against today's with the same keys in its one config: a fade's two, which the round animates, and gestures' targets (and for ten: `custom`, `exit`, `viewport`, `style`, `variants`), which nothing turns on. Before anything was done about it:
+
+| 1,000 of | mount | retarget | restRetarget | unmount |
+| --- | --- | --- | --- | --- |
+| five keys, one rune | −1.3% [−3.2 to −0.8] | +4.2% [+0.8 to +4.5] | +0.6% | −2.6% |
+| five runes, a key each | +14.4% [+11.6 to +16.7] | +6.4% [+4.9 to +7.0] | +1.1% | +0.4% |
+| five runes, `initial` and `animate` each given by two | +17.7% [+14.5 to +18.5] | +12.8% [+10.5 to +13.8] | +6.5% | +1.6% |
+| ten runes, a key each | +9.4% [+7.4 to +9.6] | +3.7% [+2.6 to +7.3] | +5.8% | +0.1% |
+
+- **Runes cost as the ward is made:** about 6 µs a ward for five (47.65 ms a thousand against 41.09 for one rune of the same keys), where the keys themselves cost nothing over today's.
+- **A read costs nothing more unless runes share a key:** two points at the retarget with a key each; thirteen where two runes each give half of `animate`, which is merged across them at every read, and the engine reads `animate` three times as it resolves a target.
+- **The first frame isn't read here:** on these pages it ran from −26% to +33% within one run.
+- **Where the 6 µs is** (a profile of the five-rune ward beside the one-rune one, 4 µs under it): 1.2 in working out how the runes are read through, four passes over them; 1.1 in the element's mount, where the gestures read their keys through a function made for each plain value; the rest in a pass over the runes for each thing only some wards have (a function rune, a follow, `props`, a `ref`, a `layoutId`, a `subject`, an `animate` to be taken by).
+
+**What a ward's runes cost, less** (a44f5f2f, 130c573f, 5cddaa5b). One pass over the runes where there were four, each rune's keys listed once; a rune's plain value fixed over the first rune as it is, where it was a function called at every read; the pass notes which of the rarer keys it saw, so nothing looks across the runes for them again; and `isFunctionRune`, asked of every rune of every ward, is plain checks where it was a `dual` call. Three clean runs, hooks over today's ward of the same keys:
+
+| 1,000 of | task | before (9493ab9c) | 130c573f | 5cddaa5b |
+| --- | --- | --- | --- | --- |
+| five runes, a key each | mount | +14.4% | +12.1% | +11.3% [+10.5 to +13.3] |
+| | retarget | +6.4% | +5.4% | +6.2% |
+| five runes, two keys shared | mount | +17.7% | +15.5% | +15.0% |
+| | retarget | +12.8% | +9.8% | +12.8% |
+| | restRetarget | +6.5% | +4.9% | +6.6% |
+| ten runes, a key each | mount | +9.4% | +5.8% | +3.6% [+1.7 to +5.0] |
+| | retarget | +3.7% | +4.9% | +3.4% |
+| | restRetarget | +5.8% | +2.8% | +3.4% |
+
+- **Ten runes are inside the gate on every task.** Five aren't at the mount, and that number isn't the runes' alone: on the five-key pages a collection falls in the frame after the mount for today's ward and for one rune (their first frame is 12.6 ms), and inside the mount for five runes (theirs is 9.5). A profile of the pair has it: 1.68 ms more of the collector in the five-rune ward's mount, and 2.10 less in the stretch after it. The two tasks together say what the runes cost: 56.18 ms against today's 54.18 for five runes (+3.7%, from +6.4% before), 67.45 against 65.04 for ten (+3.7%, from +8.5%).
+- **It's the collector's because of what a ward of several runes allocates:** 2.2 KB a ward more than one rune of the same keys, by a heap profile, and it's enough to bring a collection forward. 1.5 KB is in reading the runes (a list of each rune's keys, a closure a rune, a descriptor a key), 0.4 in Effect's array functions behind them, 0.25 in the record of the runes, 0.2 in the mask. That's what's left to take: the runes read with no list or closure made (a plain loop, which lint keeps to the per-frame and mount-path files it lists), or not read at all for a rune `createRune` made, read once as it's made.
+- **Runes that share a key are where they were:** `animate` given by two is merged at every read, and read three times a resolution by the engine. Nothing in the hooks changes that short of a memo a shared key; the engine reading it once would, for today's ward too, and that's core's.
+- **A list gained by it too:** every row is a ward of three runes. Its enter is 1.9 to 4.5% faster than `<AnimatePresence>`'s in the two runs since, where it was level.
+
+**A store given as a rune stopped being followed, and is again** (5cddaa5b). A key one rune alone gives beside the first is fixed as the rune's own value where it's written plainly, found by looking the key up. A Solid 2 store answers that lookup with the value itself (Solid 1's answered with a getter), so its value was taken once as the ward was made: 0b415386's doing, and no test had a store for a rune. HY7 has one now, written first and seen to fail. A store's keys are read where the ward reads them, as a getter's are.
+
+**The standard pairs at 5cddaa5b,** clean:
+
+| 1,000 of | task | hooks over today |
+| --- | --- | --- |
+| `createWard(config)` | mount | −4.6% [−6.7 to −4.0] |
+| | firstFrame | +1.6% |
+| | retarget | +4.6% [+3.5 to +6.7] |
+| | restRetarget | +0.7% |
+| | unmount | +0.0% |
+| `createWard(a, b)` | mount | +1.7% [+0.3 to +6.0] |
+| | firstFrame | +1.2% |
+| | retarget | +6.2% [+4.8 to +7.6] |
+| | restRetarget | +0.1% |
+| | unmount | +2.5% |
+| `createWards(rows)` | enter | −1.9% [−2.7 to −1.3] |
+| | firstFrame | +1.5% [+0.9 to +2.0] |
+| | leave | −10.9% [−12.0 to −10.7] |
+| | until gone | +0.6% |
+| `createWard(config)`, under a provider | mount | +0.9% |
+| | retarget | +2.1% [+0.4 to +6.1] |
+
+- **What's slower than today's now is the retarget with no provider:** 3.4, 5.9 and 4.6% for one rune in the three runs with the pair, against 0.8, −0.3 and 2.1% under a provider, and two runes are that and a point or two. Everything else of one ward, two runes and a list is level or faster.
+- **Size:** a hooks app is 2.2 KB heavier (gzip) than at the baseline (130.3 to 132.5, +1.7%), from 1.8 before these; today's 0.4.
+
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
 
 - **Standards** (cb3eb88e): the hooks add their members to the shared prototype as their module loads, which is module state and wasn't marked as it; a second interface with the shape of `waiters.ts`' `Listener`; a constant that was `constUndefined`; `poppedOf` with no word on what it's for. Left, and the probe's files have them throughout: `let` in callbacks, `&&` and `||` in conditions, the hooks branching on whether a ward keeps state in seven places.
