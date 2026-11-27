@@ -1584,6 +1584,7 @@ Under a provider the ward is level with today's on every task. With none it moun
 | | retarget | +2.1% [+0.4 to +6.1] |
 
 - **What's slower than today's now is the retarget with no provider:** 3.4, 5.9 and 4.6% for one rune in the three runs with the pair, against 0.8, −0.3 and 2.1% under a provider, and two runes are that and a point or two. Everything else of one ward, two runes and a list is level or faster.
+- **It isn't what a provider builds at idle** (b24c7af7, backed out in fc3e7b73). A provider, once mounted, builds at the browser's idle time what its first element would: its gate, three interpolators warmed, its root section's Features. A page with no provider was given the same: its retarget read +6.1%, and its mount, 3 to 5% faster than today's before, +2.3%. Not found yet.
 - **Size:** a hooks app is 2.2 KB heavier (gzip) than at the baseline (130.3 to 132.5, +1.7%), from 1.8 before these; today's 0.4.
 
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
