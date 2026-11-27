@@ -1152,6 +1152,107 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  it("HP30: a ward a presence takes keeps its exit for that presence: a boundary above it runs none for it, as for a ward with a `show` of its own", async () => {
+    const [open, setOpen] = createSignal(true)
+    const quick = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
+    const Page = (): JSX.Element => {
+      // The page's own exit keeps it there for long enough to see what's inside it.
+      const page = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      const shown = createWard(quick, { show: () => true })
+      const taken = createWard(quick)
+      const there = createPresence(taken, () => "a")
+      return (
+        <article data-page {...page}>
+          <p data-shown {...shown}>
+            shown
+          </p>
+          <Show when={there()} keyed>
+            {(name) => (
+              <p data-taken={name} {...taken}>
+                taken
+              </p>
+            )}
+          </Show>
+        </article>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <AnimatePresence>
+          <Show when={open()}>
+            <Page />
+          </Show>
+        </AnimatePresence>
+      </section>
+    ))
+    const page = host.querySelector<HTMLElement>("[data-page]")!
+    const shown = host.querySelector<HTMLElement>("[data-shown]")!
+    const taken = host.querySelector<HTMLElement>("[data-taken]")!
+    await until(() => opacityOf(page) >= 0.99 && opacityOf(shown) >= 0.99 && opacityOf(taken) >= 0.99, 3000, "the page and both wards inside it in")
+    setOpen(false)
+    flush()
+    let pageFaded = false
+    let shownLeft = false
+    let takenLeft = false
+    await until(
+      () => {
+        if (page.isConnected) {
+          if (opacityOf(page) < 0.9) pageFaded = true
+          if (opacityOf(shown) < 0.9) shownLeft = true
+          if (opacityOf(taken) < 0.9) takenLeft = true
+        }
+        return !page.isConnected
+      },
+      5000,
+      "the page gone",
+    )
+    expect(pageFaded, "the page's root ran its exit").toBe(true)
+    expect(shownLeft, "a ward with a `show` of its own leaves by its `show` alone").toBe(false)
+    expect(takenLeft, "and so does one a presence took: its exit is that presence's to run").toBe(false)
+    unmount()
+  })
+
+  it("HP31: a ward a presence takes leaves and enters on a component it's given to (`wardRef`), as on an element it's spread on", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Tabs = (): JSX.Element => {
+      const panel = createWard(fadeUp)
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <wardic.p data-tab={name} wardRef={panel}>
+                {name}
+              </wardic.p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <Tabs />
+      </WardicProvider>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    setTab("b")
+    flush()
+    let sawMid = false
+    await until(
+      () => {
+        if (a.isConnected && opacityOf(a) > 0.05 && opacityOf(a) < 0.95) sawMid = true
+        return !a.isConnected && node("b") !== null
+      },
+      3000,
+      "b on the page, a off it",
+    )
+    expect(sawMid, "a animated out").toBe(true)
+    await until(() => opacityOf(node("b")!) >= 0.99, 2000, "b landed")
+    unmount()
+  })
+
   it("HP21: <Presence pop> has the next page in at once, the leaving one out of the flow by the corner it names", async () => {
     const [tab, setTab] = createSignal("a")
     const { host, unmount } = mount(() => (

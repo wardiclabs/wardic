@@ -282,9 +282,11 @@ export interface Driven {
 export const drivenWard = (name: string, props: object, share: WardShare, internal: WardInternals, keys: ReadonlyArray<string>): Driven => {
   const beside = besideOf(name, props, share, keys)
   checkParent(name, share)
+  // What's fixed over the given ward's config as it is now: what was fixed since it was made too.
+  const under = share.fixed()
   // Plain checks: a match's objects would cost every given ward's element (#349).
-  if (beside.length === 0) return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share }), setup: share.setup }
-  const fixed = fixedOf(props, beside, share.internal.fixed) as WardInternals["fixed"]
+  if (beside.length === 0) return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed: under }), setup: share.setup }
+  const fixed = fixedOf(props, beside, under) as WardInternals["fixed"]
   return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed }), setup: setupWith(share.setup, props, beside) }
 }
 

@@ -804,23 +804,55 @@ const givenBy = (config: Loose, key: string): boolean => Object.prototype.proper
 export interface ReadThrough {
   readonly source: RuneConfig
   readonly configs: ReadonlyArray<RuneConfig>
+  /** What the runes beside the source give the ward, to fix over the source's own: each read across them all, as it's read. */
+  readonly beside: Record<string, () => unknown>
+  /** Whether they give it anything. */
+  readonly givesMore: boolean
 }
 
 /**
  * `configs` as runes read through as they're written ({@link joinedOver}), when they can be: none of
- * them {@link needsJoining}, and one gives the ward a key. A list's row (`{ show }`, the row's own
- * runes, and where it popped), a ward of one rune, a ward of several.
+ * them {@link needsJoining}, one gives the ward a key, and none beside that one gives it a callback.
+ * A list's row (`{ show }`, the row's own runes, and where it popped), a ward of one rune, a ward
+ * of several.
+ *
+ * A callback beside the source is joined. What's fixed over a config is a function the ward calls
+ * for a key's value, and a callback's value is the function itself, which the ward calls with what
+ * it tells: fixed that way, `onUpdate` was asked for and never told (HY5). A callback of the
+ * source's own is the ward's as it's written.
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
   if (Arr.some(configs, needsJoining)) return undefined
   const source = Option.getOrUndefined(Arr.findFirst(configs, (config) => Arr.some(Object.keys(config), givesTheWard)))
   if (Predicate.isUndefined(source)) return undefined
-  return { source, configs }
+  const loose = configs as ReadonlyArray<Loose>
+  const beside: Record<string, () => unknown> = {}
+  let givesMore = false
+  let aCallback = false
+  Arr.forEach(loose, (config) => {
+    if (config === source) return
+    Arr.forEach(Object.keys(config), (key) => {
+      if (OWN_KEYS.has(key)) return
+      if (AS_GIVEN.has(key)) aCallback = true
+      // A key across the runes is the runes' own: none of them follows, times its followers or
+      // carries timing in its variants, which is all a joined read adds.
+      beside[key] = () => acrossIn(loose, key)
+      givesMore = true
+    })
+  })
+  if (aCallback) return undefined
+  return { source, configs, beside, givesMore }
 }
 
 const NOTHING_WIRED: Wired = {}
 /** What a rune read through is viewed over, for its keys as they read ({@link Joined.asRead}): every answer is the view's. */
 const NO_KEYS: ReadByKey = {}
+
+/**
+ * One plain rune's keys as its ward reads them, an accessor's as its result: what {@link Joined.asRead}
+ * is for runes that are joined, for a rune that's its ward's config as it is.
+ */
+export const asReadOf = (config: RuneConfig): ReadByKey => new Proxy(NO_KEYS, { get: (_none, key) => read(config as Loose, key as string) })
 
 /**
  * The keys a ward's wiring reads, each as how it's read through that wiring: `initial` where the
@@ -860,24 +892,11 @@ export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (k
  * over each rune was tried first, and a ward's reads of its config cost more through it than the
  * join had (`docs/research/hooks-first-probe.md`, *The trims*).
  */
-export const joinedOver = ({ source, configs }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
+export const joinedOver = ({ source, configs, beside: over, givesMore: any }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const first = source as Loose
-  // A key across the runes is the runes' own: none of them follows, times its followers or carries
-  // timing in its variants, which is all a joined read adds.
   const own = (key: string): unknown => acrossIn(loose, key)
   const has = (key: string): boolean => Arr.some(loose, (config) => givenBy(config, key))
-  // What the runes beside the source give the ward: fixed over the source's own, each read across them all.
-  const over: Record<string, () => unknown> = {}
-  let any = false
-  Arr.forEach(loose, (config) => {
-    if (config === source) return
-    Arr.forEach(Object.keys(config), (key) => {
-      if (OWN_KEYS.has(key)) return
-      over[key] = () => own(key)
-      any = true
-    })
-  })
   // A key of the ward's that no rune beside the source gives is the source's own, read straight
   // from it: a list's row, whose other runes give keys of the hooks' own alone.
   const value = (key: string): unknown => {

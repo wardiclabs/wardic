@@ -381,7 +381,8 @@ export class Lifecycle implements Spine.AnimationHooks {
 
   /**
    * The hooks' own word of each landing, and of one that failed (probe: hooks-first), until the
-   * returned stop: one listener, called as each is told, and after any `next`, `each` or `when`.
+   * returned stop or a failure, as a listener for `settled` is heard: one listener, called as each
+   * is told, and after any `next`, `each` or `when`.
    * `show`'s wiring hears a ward's landings this way, a list's row among them. A listener for
    * `settled` ({@link listen}) had the ward make its waits and read each landing for it, a ward at a
    * time, to tell a wiring that reads neither.
@@ -407,8 +408,11 @@ export class Lifecycle implements Spine.AnimationHooks {
     this.waiting = undefined
     if (Predicate.isNotUndefined(resolve)) resolve(failure)
     UndefinedOr.map(this.events, (events) => events.fail("settled", error))
+    // Told once, and no landing after it: as a listener for `settled` hears nothing past a failure.
     const heard = this.heard
-    if (Predicate.isNotUndefined(heard)) heard.error(error)
+    if (Predicate.isUndefined(heard)) return
+    this.heard = undefined
+    heard.error(error)
   }
 
   /** A hover's start or end on `element` (#257): its start is the first `hover` too (#397). */

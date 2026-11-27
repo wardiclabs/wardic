@@ -273,10 +273,12 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         Object.defineProperty(made, "item", { get: item })
         Object.defineProperty(made, "index", { value: index })
         const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped, fate, shownFor }
+        // Whether its exit's landing is its end. Hidden with its item still in the list isn't gone,
+        // unless it's the row that went on leaving: it rests where it's hidden, to be shown again.
+        const ends = (): boolean => fate.over || !untrack(present).has(key)
         // Its exit landed: it leaves what's rendered, and its ward goes with it.
         const left = (): void => {
-          // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
-          if (!fate.over && untrack(present).has(key)) return
+          if (!ends()) return
           if (kept.get(key) === entry) kept.delete(key)
           // Marked, not taken out of the order here: the list's next read leaves it out, once for
           // every row that landed with it. Filtered out one row at a time, a list's leaving grew
@@ -293,7 +295,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         }
         // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
         // one of its own for it. Watched here for a ward that tells no such thing, a Stage's.
-        if (!whenLeft(made, left)) {
+        if (!whenLeft(made, left, ends)) {
           createEffect(
             () => made.mounted(),
             (mounted) => {

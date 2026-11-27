@@ -130,7 +130,7 @@ import * as Feature from "@wardic/dom/unstable/Feature"
 import type * as All from "@wardic/dom/unstable/features/All"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, CLIENT_ONLY_SYNC, CLIENT_ONLY_SYNC_DEFERRED, firstCallOwnerHere, reactivityIn } from "./solid-reactivity.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
-import { configView, type Fixed, fixMore, type PerKey, type PerKeyApart } from "./config-view.ts"
+import { configView, type Fixed, fixedOver, fixMore, type PerKey, type PerKeyApart } from "./config-view.ts"
 import { type EventNeeds, Lifecycle, type WardEvent, type WardEvents, type WardPressInfo, type WardSettled } from "./lifecycle.ts"
 import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
@@ -319,6 +319,12 @@ interface WardState {
   readonly target: Parameters<typeof refresh>[0]
   /** The names it hands its Variant children, where it hands any down: read from its config's `animate` too, and read again with its target. */
   readonly handsDown: Parameters<typeof refresh>[0] | undefined
+  /**
+   * What its exit resolves from under a presence above it, and how that's read of its config: read
+   * again with its target ({@link targetAgain}). No reader with no presence above it.
+   */
+  readonly exitConfig: { current: Spine.ExitConfig }
+  readonly exitNow: (() => Spine.ExitConfig) | undefined
   settled: Accessor<WardSettled | undefined> | undefined
   tapped: Accessor<WardPressInfo | undefined> | undefined
   next: (<E extends WardEvent>(name: E) => Promise<WardEvents[E]>) | undefined
@@ -500,6 +506,12 @@ export const targetAgain = (ward: object): void => {
   // down the name it leaves by.
   const handsDown = state.handsDown
   if (Predicate.isNotUndefined(handsDown)) void refresh(handsDown)
+  // And what a presence above it leaves it by: its `exit`, kept current by an effect that read it
+  // before more was fixed, and isn't told. A ward a presence of the hooks takes keeps its `exit` for
+  // that presence, so one above it runs none for it (HP30). Read here; the effect follows whatever it
+  // followed, and reads through what's fixed the next time it runs.
+  const exitNow = state.exitNow
+  if (Predicate.isNotUndefined(exitNow)) state.exitConfig.current = untrack(exitNow)
 }
 
 /**
@@ -742,6 +754,12 @@ export interface WardShare {
   readonly setup: WardConfigValues
   /** What made it adds (a `<Reorder>` item's), and its parent. */
   readonly internal: WardInternals
+  /**
+   * What's fixed over its config as it is now: what made it fixed (`internal.fixed`), and whatever
+   * was fixed over it since ({@link fixLater}). A ward driving an element for it reads through the
+   * same: a ward a presence of the hooks took leaves by its `animate` on a component too (HP31).
+   */
+  readonly fixed: () => WardInternals["fixed"]
   /** The variant context it was made under, or its given parent's. */
   readonly parent: VariantTree.WardicVariantContextValue | undefined
   /** Whether its parent was given (`ward(config, { parent })`). */
@@ -1186,11 +1204,13 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // What its exit resolves from under an <AnimatePresence> (#277: its `exit`, `variants`, `custom` and
   // transition), kept current while it's alive: the presence resolves it as the ward leaves (ADR-0007).
   const exitConfig = { current: Spine.NO_EXIT_CONFIG }
-  if (Predicate.isNotUndefined(presence)) {
+  // How it's read of its config, under a presence: none with no presence above it.
+  const exitNow = UndefinedOr.map(presence, () => (): Spine.ExitConfig => Spine.exitConfigOf(cfg(), node.inherited))
+  if (Predicate.isNotUndefined(exitNow)) {
     // Its inherited transition is read untracked here: the effect keeps it current.
     exitConfig.current = untrack(() => Spine.exitConfigOf(initialConfig, node.inherited))
     createEffect(
-      () => Spine.exitConfigOf(cfg(), node.inherited),
+      exitNow,
       (config) => {
         exitConfig.current = config
       },
@@ -1990,6 +2010,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       config,
       setup: initialConfig,
       internal,
+      fixed: () => fixedOver(written),
       parent,
       chosen: Predicate.isNotUndefined(internal.parent),
       carries: carriesVariants(initialConfig),
@@ -2050,6 +2071,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     written,
     target,
     handsDown: node.handsDown as Parameters<typeof refresh>[0] | undefined,
+    exitConfig,
+    exitNow,
     settled: undefined,
     tapped: undefined,
     next: undefined,
@@ -2236,6 +2259,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     config,
     setup: atSetup,
     internal,
+    fixed: () => internal.fixed,
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: carriesVariants(atSetup),

@@ -43,7 +43,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
+import { asReadOf, functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -191,11 +191,12 @@ export interface ShowState {
    */
   left: () => void
   /**
-   * Whether its ward ends as it goes, never to be shown again: a list's row ({@link whenLeft}). It
-   * has nowhere to rest while hidden, then, and isn't hidden. Read as its `animate` and its `style`
-   * are, after whoever made it has said so.
+   * Whether its ward ends as it goes, never to be shown again: a list's row whose item has left the
+   * list ({@link whenLeft}). It has nowhere to rest while hidden, then, and isn't hidden. Asked as its
+   * `animate` and its `style` are read, after whoever made it has said how: a row hidden with its
+   * item still in the list doesn't end, and rests and is hidden as any `show` ward is.
    */
-  ends: boolean
+  ends: () => boolean
   /**
    * What's on the page, by identity: another once what was there has gone. Whether it's mounted, for a
    * `show` ward; a presence's value, which one value takes over from another with nothing between.
@@ -229,7 +230,7 @@ export const showState = (): ShowState => {
     gone: constVoid,
     letGo: constVoid,
     left: constVoid,
-    ends: false,
+    ends: NEVER,
     // Read late: `show`'s wiring gives it its `mounted`.
     onPage: () => state.mounted(),
     awaited: true,
@@ -507,13 +508,13 @@ export const showing =
         if (Predicate.isUndefined(leaving)) return shown
         // A ward that ends as it goes has nowhere to rest: it stays where it left to, and whether
         // it's mounted isn't read for it, so nothing is worked out again as it goes.
-        if (state.ends) return leaving
+        if (state.ends()) return leaving
         if (mounted()) return leaving
         return rest(leaving)
       },
       style: (style) => {
         // Nor is it hidden: it's off the page in the flush it goes in.
-        if (state.ends) return style
+        if (state.ends()) return style
         if (mounted()) return style
         if (Predicate.isString(style)) return `${style};display:none`
         if (isPlain(style)) return { ...style, display: "none" }
@@ -1415,14 +1416,14 @@ export const letGo = (ward: object): void => {
 
 /**
  * Has `then` called once `ward` has gone ({@link ShowState.left}): a list's, for its row, which is
- * dropped then and its ward ended ({@link ShowState.ends}). False for a ward that tells no such
- * thing, which the list watches for itself: a Stage's.
+ * dropped then and its ward ended where `ends` says so as it goes ({@link ShowState.ends}). False
+ * for a ward that tells no such thing, which the list watches for itself: a Stage's.
  */
-export const whenLeft = (ward: object, then: () => void): boolean => {
+export const whenLeft = (ward: object, then: () => void, ends: () => boolean): boolean => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return false
   state.left = then
-  state.ends = true
+  state.ends = ends
   return true
 }
 
@@ -1462,6 +1463,19 @@ const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInterna
 
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
 const animates = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
+
+/**
+ * One plain rune's keys, for its ward's Features to be found by. As they read, an accessor's as its
+ * result, for a ward a presence may take by its `animate`: such a ward was joined in case one did,
+ * and its Features found that way, so a colour only `colors` reads was found in an `animate` that's
+ * an accessor (HY6). Any other is read as it's written, as it was.
+ */
+const featureKeysOf =
+  (only: RuneConfig, open: boolean) =>
+  (): ReadByKey => {
+    if (open && animates([only])) return asReadOf(only)
+    return only as ReadByKey
+  }
 
 /** The runes a presence takes a ward by (`takenLater`), given when it does: none for a ward with no `animate` to leave by, which leaves at once. */
 const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): (() => Joined) | undefined => {
@@ -1505,7 +1519,7 @@ const wardOf =
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
       if (!isFunctionRune(only) && isPlainConfig(only)) {
-        begun.config(() => only as ReadByKey)
+        begun.config(featureKeysOf(only, open))
         const ward = begun.made(wardFor([only], () => wardWith(only as WardConfig, kind)))
         return plain(ward, takingOf([only], () => joinedOf(begun, runes, [only], constUndefined)))
       }

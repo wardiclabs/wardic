@@ -108,6 +108,9 @@ export const fixMore = <C,>(view: C, fixed: Fixed<C>): void => {
   state.mask = maskOf(placesOf(state), all)
 }
 
+/** What's fixed over a view as it is now: what it was given, and whatever was fixed over it since ({@link fixMore}). */
+export const fixedOver = <C,>(view: C): Fixed<C> | undefined => (view as unknown as View).fixed as Fixed<C> | undefined
+
 /**
  * `key`'s value in a view: its fixed one, else its source's. Whether it's fixed is the key's bit in
  * the view's mask, where the view has one; a `fixed` that may still be added to is asked itself.

@@ -9,10 +9,14 @@
 //   because the ward asked for it, and a ward that asks for no Feature is ready as it's made.
 // - HY4: a ward nobody asks tells nothing and makes nothing: its `when` and `next` of another event
 //   are the ward's own, as before.
+// - HY5: a callback (`onUpdate`, `transformTemplate`) is the ward's own whichever of its runes gives
+//   it: called by the ward, and not read as an accessor of its value.
+// - HY6: with nothing set up, a colour only `colors` reads is found in an `animate` that's an
+//   accessor: the Feature is loaded, and a change to a colour in another space is animated.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, drag } from "@wardic/solid"
-import { createEffect, flush } from "solid-js"
+import { createEffect, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { createWard as createWardWithNothingSetUp, type HookWard, makeWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
@@ -136,5 +140,49 @@ describe("hooks-first: a ward's `ready` (probe)", () => {
     expect(await waitAtMost(200, () => false)).toBe(false)
     const hover = await Promise.race([ward.next("hoverStart").then(() => "told"), wait(200).then(() => "waiting")])
     expect(hover).toBe("waiting")
+  })
+
+  it("HY5: a callback is the ward's own whichever of its runes gives it: called, and not read as an accessor", async () => {
+    const { createWard } = makeWard({ env: DomLive, features: [domAnimation, drag] })
+    let updates = 0
+    let latestX: number | string | undefined
+    const scene = mountPiece(() =>
+      createWard(
+        { initial: { x: 0 }, animate: { x: 40 }, transition: { type: "tween", duration: 0.1, ease: "linear" } },
+        {
+          onUpdate: (latest) => {
+            updates += 1
+            latestX = latest["x"]
+          },
+          transformTemplate: (_values, generated) => `${generated} rotate(0deg)`,
+        },
+      ),
+    )
+    await until(() => latestX === 40, 2000, "`onUpdate`, given by the second rune, told of the landing")
+    expect(updates, "told of each step").toBeGreaterThan(0)
+    expect(scene.piece().style.transform, "`transformTemplate`, given by the second rune, writes the transform").toContain("rotate(0deg)")
+  })
+
+  it("HY6: with nothing set up, a colour only `colors` reads is found in an `animate` that's an accessor, and animated", async () => {
+    // Named by an accessor alone: a colour given plainly is found as the rune is written.
+    const [plain, setPlain] = createSignal(false)
+    const colour = (): string => {
+      if (plain()) return "rgb(200, 80, 80)"
+      return "oklch(0.7 0.15 250)"
+    }
+    const scene = mountPiece(() => createWardWithNothingSetUp({ animate: () => ({ "background-color": colour() }), transition: { type: "tween", duration: 0.4, ease: "linear" } }))
+    await until(() => scene.told() === 1, 5000, "ready")
+    // Past the load of `colors`, where the ward asked for it.
+    await wait(400)
+    setPlain(true)
+    flush()
+    // From a colour in one space to a colour in another: only `colors` reads both, and without it
+    // there's the one jump.
+    const seen = new Set<string>()
+    await waitAtMost(700, () => {
+      seen.add(getComputedStyle(scene.piece()).backgroundColor)
+      return false
+    })
+    expect(seen.size, `colours drawn on the way: ${[...seen].join(" | ")}`).toBeGreaterThan(3)
   })
 })
