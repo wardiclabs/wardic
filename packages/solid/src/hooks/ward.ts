@@ -1458,7 +1458,10 @@ const landingFailed =
 /** `internal` with a rune's `wired` keys fixed over its config (`joinedOver`), over what its kind fixes already. */
 const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInternals => {
   if (Predicate.isUndefined(wired)) return internal
-  return { ...internal, fixed: { ...internal.fixed, ...wired } as WardInternals["fixed"] }
+  const fixed = internal.fixed
+  // Its kind fixes nothing, most do: what's wired is what's fixed, as it is. Nothing writes to either.
+  if (Predicate.isUndefined(fixed)) return { ...internal, fixed: wired as WardInternals["fixed"] }
+  return { ...internal, fixed: { ...fixed, ...wired } as WardInternals["fixed"] }
 }
 
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */

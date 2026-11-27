@@ -30,7 +30,6 @@
 import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
-import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
@@ -744,8 +743,11 @@ export interface Joined {
   readonly asRead: () => ReadByKey
 }
 
-/** A ward's wired keys, each as how it's read through its wiring. */
-export type Wired = Readonly<Record<string, () => unknown>>
+/**
+ * A ward's wired keys, each as it's fixed over the ward's config: a function the ward calls for the
+ * key's value (how it's read through its wiring, or across its runes), or a rune's own value for it.
+ */
+export type Wired = Readonly<Record<string, unknown>>
 
 /** What a `show` ward's `animate` and `style` are read through. */
 export interface Shown {
@@ -777,94 +779,143 @@ export interface Shown {
 const NONE_OMITTED: ReadonlySet<string> = new Set()
 
 /**
- * Whether a rune has to be joined key by key ({@link joined}), and can't be read through as it's
- * written ({@link joinedOver}): it follows, or times its followers, whose names and timing are
- * resolved as each key is read; it names states and has no variants; or its `variants` carry
- * timing, or are an accessor's or a getter's, where that's found as they're read.
+ * Whether a rune's `variants` have to be joined ({@link joined}), and can't be read as they're
+ * written: they carry timing for its followers, or they're an accessor's or a getter's, where that's
+ * found as they're read.
  */
-const needsJoining = (config: RuneConfig): boolean => {
-  const loose = config as Loose
-  if ("follow" in loose) return true
-  if ("followers" in loose) return true
-  if (namesWithoutVariants(loose)) return true
-  const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
+const variantsNeedJoining = (config: Loose): boolean => {
+  const descriptor = Object.getOwnPropertyDescriptor(config, "variants")
   if (Predicate.isUndefined(descriptor)) return false
   if (Predicate.isNotUndefined(descriptor.get)) return true
   if (Predicate.isFunction(descriptor.value)) return true
   return anyTiming(descriptor.value)
 }
 
-/** Whether `key` is one of the ward's config's, and not one the hooks read themselves. */
-const givesTheWard = (key: string): boolean => !OWN_KEYS.has(key)
-
 /** Whether `config` gives `key`: one of its own, as its keys are listed, with no list made of them. */
 const givenBy = (config: Loose, key: string): boolean => Object.prototype.propertyIsEnumerable.call(config, key)
 
 /**
- * What's fixed over the source for `key`, which `config` gives beside it: a function the ward calls
- * for the key's value.
+ * What's fixed over the source for `key`, which `config` gives beside it.
  *
- * Where no other rune gives the key and it's written plainly, that's the rune's own: its accessor
- * as it is, called as the ward calls the source's own, or its value. Otherwise the key is read
- * across the runes as it's read: one several of them give (a later one wins, objects merge), their
- * `variants`, and a getter's, which is read where the ward reads it and not here. A key across the
- * runes is the runes' own: none of them follows, times its followers or carries timing in its
- * variants, which is all a joined read adds.
+ * Where no rune before it gives the key and it's written plainly, that's the rune's own: its value,
+ * or its accessor, called as the ward calls the source's own. Nothing stands between the ward and
+ * it: a function for each, read at every read, cost a ward of five runes a microsecond as it
+ * mounted. Otherwise it's a function that reads the key across the runes as it's read: one several
+ * of them give (a later one wins, objects merge), their `variants`, and a getter's, which is read
+ * where the ward reads it and not here. A key across the runes is the runes' own: none of them
+ * follows, times its followers or carries timing in its variants, which is all a joined read adds.
+ *
+ * A key a later rune gives too is found as that rune is read, and fixed again, across them.
  */
-const fixedFor = (runes: ReadonlyArray<Loose>, config: Loose, key: string): (() => unknown) => {
+const besideOf = (runes: ReadonlyArray<Loose>, source: Loose, beside: Record<string, unknown>, config: Loose, key: string): unknown => {
   if (key === "variants") return () => acrossIn(runes, key)
-  if (Arr.some(runes, (other) => other !== config && key in other)) return () => acrossIn(runes, key)
+  if (key in source) return () => acrossIn(runes, key)
+  if (key in beside) return () => acrossIn(runes, key)
   const descriptor = Object.getOwnPropertyDescriptor(config, key)
   if (Predicate.isUndefined(descriptor)) return () => acrossIn(runes, key)
   if (Predicate.isNotUndefined(descriptor.get)) return () => acrossIn(runes, key)
-  const written: unknown = descriptor.value
-  if (Predicate.isFunction(written)) return written as () => unknown
-  return () => written
+  return descriptor.value
 }
 
 /** Runes that need no joining: `source`, the first that gives the ward a key, and all of them, which the rest of what they give is read across. */
 export interface ReadThrough {
   readonly source: RuneConfig
   readonly configs: ReadonlyArray<RuneConfig>
-  /** What the runes beside the source give the ward, to fix over the source's own: each a function the ward calls for the key's value ({@link fixedFor}). */
-  readonly beside: Record<string, () => unknown>
-  /** Whether they give it anything. */
-  readonly givesMore: boolean
+  /**
+   * What the runes beside the source give the ward, to fix over the source's own ({@link besideOf}):
+   * a key's value, an accessor of it, or a function that reads it across the runes. None where they
+   * give it nothing: a list's row, a ward with a `show` and one rune more.
+   */
+  readonly beside: Record<string, unknown> | undefined
+}
+
+/** What one pass over a ward's runes has found so far ({@link readThroughOf}). */
+interface Reading {
+  source: Loose | undefined
+  beside: Record<string, unknown> | undefined
+  /** One of them has to be joined, key by key. */
+  joined: boolean
 }
 
 /**
- * `configs` as runes read through as they're written ({@link joinedOver}), when they can be: none of
- * them {@link needsJoining}, one gives the ward a key, and none beside that one gives it a callback.
- * A list's row (`{ show }`, the row's own runes, and where it popped), a ward of one rune, a ward
- * of several.
+ * `configs` as runes read through as they're written ({@link joinedOver}), when they can be: one
+ * gives the ward a key, and none has to be joined key by key ({@link joined}). A list's row
+ * (`{ show }`, the row's own runes, and where it popped), a ward of one rune, a ward of several.
  *
- * A callback beside the source is joined. What's fixed over a config is a function the ward calls
- * for a key's value, and a callback's value is the function itself, which the ward calls with what
- * it tells: fixed that way, `onUpdate` was asked for and never told (HY5). A callback of the
- * source's own is the ward's as it's written.
+ * A rune has to be joined that follows, or times its followers, whose names and timing are
+ * resolved as each key is read; that names states and has no variants of its own; whose `variants`
+ * carry timing, or are an accessor's or a getter's ({@link variantsNeedJoining}); or that gives a
+ * callback beside the source. What's fixed over a config is a function the ward calls for a key's
+ * value, and a callback's value is the function itself, which the ward calls with what it tells:
+ * fixed that way, `onUpdate` was asked for and never told (HY5). A callback of the source's own is
+ * the ward's as it's written.
+ *
+ * In one pass over the runes, each one's keys listed once ({@link readRune}). It was four: one for
+ * what has to be joined, reading eight keys of every rune, one to find the source, one for what's
+ * beside it, and for each key there a pass over every rune. A ward of five runes paid a microsecond
+ * for it as it was made.
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
-  if (Arr.some(configs, needsJoining)) return undefined
-  const source = Option.getOrUndefined(Arr.findFirst(configs, (config) => Arr.some(Object.keys(config), givesTheWard)))
+  const runes = configs as ReadonlyArray<Loose>
+  const reading: Reading = { source: undefined, beside: undefined, joined: false }
+  Arr.forEach(runes, (config) => readRune(reading, runes, config))
+  if (reading.joined) return undefined
+  const source = reading.source
   if (Predicate.isUndefined(source)) return undefined
-  const loose = configs as ReadonlyArray<Loose>
-  const beside: Record<string, () => unknown> = {}
-  let givesMore = false
-  let aCallback = false
-  Arr.forEach(loose, (config) => {
-    if (config === source) return
-    Arr.forEach(Object.keys(config), (key) => {
-      if (OWN_KEYS.has(key)) return
-      if (AS_GIVEN.has(key)) aCallback = true
-      beside[key] = fixedFor(loose, config, key)
-      givesMore = true
-    })
-  })
-  if (aCallback) return undefined
-  return { source, configs, beside, givesMore }
+  return { source, configs, beside: reading.beside }
 }
 
-const NOTHING_WIRED: Wired = {}
+/** Where what's beside the source is kept, made at the first key there. */
+const besideIn = (reading: Reading): Record<string, unknown> => {
+  const made = reading.beside
+  if (Predicate.isNotUndefined(made)) return made
+  const beside: Record<string, unknown> = {}
+  reading.beside = beside
+  return beside
+}
+
+/**
+ * One rune's own keys, read once ({@link readThroughOf}): whether it has to be joined, whether it's
+ * the source, the first to give the ward a key, and what it gives beside the source.
+ */
+const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose): void => {
+  if (reading.joined) return
+  if ("follow" in config) {
+    reading.joined = true
+    return
+  }
+  if ("followers" in config) {
+    reading.joined = true
+    return
+  }
+  let names = false
+  let variants = false
+  Arr.forEach(Object.keys(config), (key) => {
+    // The hooks' own: never the ward's config's.
+    if (OWN_KEYS.has(key)) return
+    if (key === "variants") {
+      variants = true
+      if (variantsNeedJoining(config)) reading.joined = true
+    }
+    // Its names as they're written: one behind an accessor isn't seen here.
+    if (TARGET_KEYS.has(key) && isLabels(config[key])) names = true
+    const source = reading.source
+    if (Predicate.isUndefined(source)) {
+      reading.source = config
+      return
+    }
+    if (source === config) return
+    if (AS_GIVEN.has(key)) {
+      reading.joined = true
+      return
+    }
+    const beside = besideIn(reading)
+    beside[key] = besideOf(runes, source, beside, config, key)
+  })
+  // It names states and has no variants of its own: a ward given as a parent has to carry them.
+  if (names && !variants) reading.joined = true
+}
+
 /** What a rune read through is viewed over, for its keys as they read ({@link Joined.asRead}): every answer is the view's. */
 const NO_KEYS: ReadByKey = {}
 
@@ -912,7 +963,7 @@ export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (k
  * over each rune was tried first, and a ward's reads of its config cost more through it than the
  * join had (`docs/research/hooks-first-probe.md`, *The trims*).
  */
-export const joinedOver = ({ source, configs, beside: over, givesMore: any }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
+export const joinedOver = ({ source, configs, beside }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const first = source as Loose
   const own = (key: string): unknown => acrossIn(loose, key)
@@ -921,10 +972,10 @@ export const joinedOver = ({ source, configs, beside: over, givesMore: any }: Re
   // from it: a list's row, whose other runes give keys of the hooks' own alone.
   const value = (key: string): unknown => {
     if (OWN_KEYS.has(key)) return own(key)
-    if (Object.hasOwn(over, key)) return own(key)
+    if (Predicate.isUndefined(beside)) return read(first, key)
+    if (Object.hasOwn(beside, key)) return own(key)
     return read(first, key)
   }
-  let wired: Wired = NOTHING_WIRED
   // Made when it's asked for: only a ward whose Features are found by its config asks. A key fixed
   // over the source reads as it's fixed, as a joined config's getter does. Over an object with no
   // keys, not over the rune: a view must answer a frozen object's key with that object's own value,
@@ -932,16 +983,27 @@ export const joinedOver = ({ source, configs, beside: over, givesMore: any }: Re
   const asRead = (): ReadByKey =>
     new Proxy(NO_KEYS, {
       get: (_rune, key) => {
-        if (Object.hasOwn(wired, key)) return (wired[key as string] as () => unknown)()
-        return value(key as string)
+        const wired = self.wired
+        if (Predicate.isUndefined(wired)) return value(key as string)
+        if (!Object.hasOwn(wired, key)) return value(key as string)
+        // As the ward reads what's fixed: a value, or a function called for it.
+        const fixed = wired[key as string]
+        if (Predicate.isFunction(fixed)) return (fixed as () => unknown)()
+        return fixed
       },
     })
   const unentered = own("enter") === false
-  const self: Joined = { config: source as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, unentered, asRead }
+  // One record, its `wired` said once its wiring is known: what reads it later reads this one.
+  const self: { -readonly [K in keyof Joined]: Joined[K] } = { config: source as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, unentered, asRead }
   const wiring = shown(self)
-  if (Predicate.isUndefined(wiring) && !unentered && !any) return self
-  wired = { ...over, ...wiredOf(wiring, unentered, value, has) }
-  return { ...self, wired }
+  // No wiring of its own, and an entrance: what's fixed over it is what the runes beside the source
+  // give, as it is. A ward of several runes with no `show`, most of them.
+  if (Predicate.isUndefined(wiring) && !unentered) {
+    self.wired = beside
+    return self
+  }
+  self.wired = { ...beside, ...wiredOf(wiring, unentered, value, has) }
+  return self
 }
 
 /** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give. */
