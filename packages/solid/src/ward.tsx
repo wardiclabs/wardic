@@ -693,7 +693,11 @@ export interface WardInternals {
    * `onDefect`: closed at the unmount. What it returns is called at unmount.
    */
   readonly onMount?: ((element: HTMLElement, watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void) => () => void) | undefined
-  /** Values fixed over the config's, read as its own are: a `<Reorder>` item's `layout`, its Layout mode. */
+  /**
+   * Values fixed over the config's, read as its own are: a `<Reorder>` item's `layout`, its Layout mode.
+   * Whole as it's given: the ward notes its keys once (`WARD_VIEW.over`), so one added to it afterwards
+   * isn't read. More is fixed over a ward that's made with {@link fixLater}.
+   */
   readonly fixed?: Fixed<WardConfigValues> | undefined
   /** A `<Reorder>` item's group, which `Reorder.Item` checks a given item against (#349). */
   readonly group?: unknown
@@ -1069,7 +1073,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // Its config, read per key where it's read (#259): a change re-runs only what reads the key. With
   // Animation controls for its `animate` (#433), read once, each change they make is its entry.
   // Under a `WardicConfig`, its Config transition is its own when it gives none (#434).
-  const written = WARD_VIEW.of(config, internal.fixed)
+  const written = WARD_VIEW.over(config, internal.fixed)
   const asGiven = configuredView(written, useWardicConfig())
   // The config at setup, a plain copy read untracked: what setup reads, the keys read once among it.
   // A key still loading (#257 item 1) is left out of it: one the ward reads as it goes holds its
@@ -2169,7 +2173,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   // A server's own values: the DOM's, its context's constant (#672).
   const ownValues = ElementSetup.valueReadsOf(useWardicValueReads()).ownValues
   createUniqueId()
-  const view = configuredView(WARD_VIEW.of(config, internal.fixed), useWardicConfig())
+  const view = configuredView(WARD_VIEW.over(config, internal.fixed), useWardicConfig())
   // A key still loading (#257 item 1): one setup fixes is the client's error here too. One the ward
   // reads as it goes is read again, throwing Solid's `NotReadyError`: a server waits for it and
   // renders the component again, so its region streams once the data is in, Appear and all.
