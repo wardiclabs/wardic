@@ -47,7 +47,7 @@
 import { type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constFalse, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
@@ -175,8 +175,20 @@ const runeFor = <T>(rune: RowRune<T>, row: Row<T>): Rune => {
   return rune
 }
 
+/**
+ * Whether a list's rune may give its rows a `show` of their own, over the list's: it does, written
+ * plainly, or it's a function, of the row or of its ward, which may.
+ */
+const mayShow = <T>(rune: RowRune<T>): boolean => {
+  if (Predicate.isFunction(rune)) return true
+  if (isFunctionRune(rune)) return true
+  return "show" in rune
+}
+
 /** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed. */
 export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+  // Known once for the list: whether any of its rows can be hidden with its item still in the list.
+  const ownShow = Arr.some(runes, mayShow)
   /** The function a row's ward is made by: the list's, or its item's own. */
   const makerOf = (item: T): HookWardOf => {
     const own = keeping.wardFor
@@ -273,12 +285,10 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         Object.defineProperty(made, "item", { get: item })
         Object.defineProperty(made, "index", { value: index })
         const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped, fate, shownFor }
-        // Whether its exit's landing is its end. Hidden with its item still in the list isn't gone,
-        // unless it's the row that went on leaving: it rests where it's hidden, to be shown again.
-        const ends = (): boolean => fate.over || !untrack(present).has(key)
         // Its exit landed: it leaves what's rendered, and its ward goes with it.
         const left = (): void => {
-          if (!ends()) return
+          // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
+          if (!fate.over && untrack(present).has(key)) return
           if (kept.get(key) === entry) kept.delete(key)
           // Marked, not taken out of the order here: the list's next read leaves it out, once for
           // every row that landed with it. Filtered out one row at a time, a list's leaving grew
@@ -295,6 +305,14 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         }
         // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
         // one of its own for it. Watched here for a ward that tells no such thing, a Stage's.
+        // Whether it ends as it goes, with nowhere to rest: what its `animate` and its `style` ask as
+        // they're read. A row whose only `show` is the list's always does: hidden, its item has left
+        // or it went on leaving. Asked each time, a row read whether it's mounted for its style as
+        // it was made, and the list every row's item, where nothing of either is wanted while the
+        // row is shown: a list's first frame cost a tenth more for it. One with a `show` of its own
+        // may be hidden with its item still there, and rests and is hidden then: that one is asked.
+        let ends: () => boolean = constTrue
+        if (ownShow) ends = () => fate.over || !untrack(present).has(key)
         if (!whenLeft(made, left, ends)) {
           createEffect(
             () => made.mounted(),

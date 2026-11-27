@@ -1152,6 +1152,47 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  it("HP32: a row hidden by a `show` of its own, its item still in the list, stays a row: it's hidden where it is, and shown again", async () => {
+    const [hidden, setHidden] = createSignal<string | undefined>(undefined)
+    const List = (): JSX.Element => {
+      const rows = createWards(
+        () => ["a", "b", "c"] as const,
+        (row) => ({
+          show: () => hidden() !== row.item,
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          exit: { opacity: 0 },
+          transition: { type: "tween", duration: 0.1 },
+        }),
+      )
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                {row.item}
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const row = (name: string): HTMLElement => host.querySelector<HTMLElement>(`[data-row="${name}"]`)!
+    await until(() => host.querySelectorAll("li").length === 3 && opacityOf(row("c")) >= 0.99, 2000, "every row landed")
+    const b = row("b")
+    setHidden("b")
+    flush()
+    await until(() => getComputedStyle(b).display === "none", 2000, "b hidden once its exit has landed")
+    expect(b.isConnected, "still a row of the list").toBe(true)
+    expect(host.querySelectorAll("li").length, "and the list still has its three").toBe(3)
+    setHidden(undefined)
+    flush()
+    await until(() => getComputedStyle(b).display !== "none" && opacityOf(b) >= 0.99, 2000, "b shown again, on the element it had")
+    expect(row("b"), "the same element").toBe(b)
+    unmount()
+  })
+
   it("HP30: a ward a presence takes keeps its exit for that presence: a boundary above it runs none for it, as for a ward with a `show` of its own", async () => {
     const [open, setOpen] = createSignal(true)
     const quick = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
