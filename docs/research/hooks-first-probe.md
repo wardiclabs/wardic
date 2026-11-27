@@ -1474,7 +1474,34 @@ The paired run, nothing else timing beside it:
 
 **Where the two-rune ward's retarget goes.** A CPU profile of the two-rune ward beside the one-rune one, both the hooks', the same config in both. Under the profiler the second rune costs 1.13 ms a thousand at the retarget (12.08 against 10.96), 1.79 at the mount and 0.46 at a retarget from rest. At the retarget, 0.75 of it is inside the engine's own retarget (`Spine.ts`: a superseded leg giving up its keys, 0.31; a key's velocity as it's let go, 0.25) and 0.30 in the target's equality check, which resolves the config again. The hooks' own code is 0.14 (`read`, `rune.ts`). So the engine does more for a two-rune ward that resolves the same target, and nothing of the hooks' on the stack says why. What differs on the way there is how `animate` is read: the engine reads it several times as it resolves a target, and a key a rune gave beside the first was read each time through a function that looks across every rune.
 
-**A key one rune alone gives is that rune's own value** (0b415386). Where no other rune gives the key and it's written plainly, what's fixed over the first rune is the rune's own accessor, called as the ward calls the first rune's own, or its value (`fixedFor`); a key several runes give, their `variants`, and a getter's are read across as before. Its first timing run isn't one: another session's test run started on the box partway through it, and its spreads are several times a clean run's. A clean one follows.
+**A key one rune alone gives is that rune's own value** (0b415386). Where no other rune gives the key and it's written plainly, what's fixed over the first rune is the rune's own accessor, called as the ward calls the first rune's own, or its value (`fixedFor`); a key several runes give, their `variants`, and a getter's are read across as before. Its first timing run isn't one: another session's test run started on the box partway through it, and its spreads are several times a clean run's. Two clean ones since, the second with one closure fewer for every ward (1e9ed09f, which a269cdce had added):
+
+| 1,000 of | task | hooks over today, 0b415386 | hooks over today, 1e9ed09f | before (cb3eb88e) |
+| --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | −3.4% [−5.0 to −0.3] | −1.9% [−5.5 to −1.4] | −2.2% |
+| | firstFrame | −0.2% [−2.3 to +2.0] | +0.7% [−1.5 to +1.0] | +0.2% |
+| | retarget | +3.4% [−0.9 to +4.1] | +4.9% [+3.9 to +5.8] | +2.9% |
+| | restRetarget | −1.2% [−3.1 to −0.7] | −1.1% [−4.1 to −0.2] | −1.5% |
+| | unmount | −2.4% [−4.3 to −1.5] | −0.2% [−2.5 to +2.9] | +1.5% |
+| `createWard(a, b)` | mount | +0.9% [−1.0 to +1.5] | +2.9% [+1.4 to +4.7] | +3.2% |
+| | firstFrame | +0.4% [−1.3 to +2.1] | +1.0% [−0.3 to +1.6] | +1.3% |
+| | retarget | +3.9% [−0.1 to +4.7] | +6.3% [+5.3 to +7.1] | +6.5% |
+| | restRetarget | −0.7% [−2.1 to +0.5] | −1.0% [−2.1 to +0.3] | +2.8% |
+| | unmount | −0.6% [−3.0 to +1.9] | +1.9% [−1.0 to +2.2] | +5.7% |
+| `createWards(rows)` | enter | +1.3% [−0.1 to +1.8] | +0.0% [−0.4 to +3.0] | +0.7% |
+| | firstFrame | +12.3% [+10.8 to +12.9] | +10.3% [+9.2 to +11.8] | +2.0% |
+| | leave | −8.9% [−10.0 to −8.2] | −7.6% [−8.1 to −4.5] | −9.2% |
+| | until gone | +0.1% [−0.3 to +0.3] | −0.2% [−0.8 to +0.4] | +0.1% |
+
+- **The second rune costs about a point at the retarget now, where it cost four.** The two-rune ward's retarget over the one-rune ward's: 3.6, 4.0 and 4.1 points in the three runs before, 0.5 and 1.4 in these two. Its unmount and its retarget from rest are level with one rune's. So that was it: the read across every rune, at each of the engine's reads of `animate`. Kept.
+- **Against today's it's at the gate's edge, because one rune is.** A ward of one rune retargets 1.4 to 5.0% over today's ward across this work's runs, the same ward underneath, and 3.4 and 4.9% in these two; two runes are that and a point. The first of these runs has both inside the gate, the second has two runes over it (6.3%). What one rune's few per cent is hasn't been looked for.
+- **A list's first frame reads 10 to 12% over in both, and 2% the run before.** Nothing a row does in its first frame changed between them: what a269cdce added to a row is made as the row is, or asked as it leaves. The time over is the collector's. In a profile, the stretch after a list's enter has more garbage collected for the hooks than for today's, and the stretch after its leave less: 2.24 ms more of 2.31 over in all at cb3eb88e, and 1.43 less; 3.78 more of 4.58 at the tip, and 1.22 less. The hooks' rows have the garbage of their entering collected sooner. How much of that falls inside the one frame the bench times is what this number reads, and it's on a knife's edge: a row allocates about 1 KB more a round at the tip than at cb3eb88e (71.1 KB against 70.1, by a sampled profile), a seventieth, and the first frame reads ten points worse. It has read 2.0, 2.0, 2.8, 5.8, 5.9, 6.7, 8.1, 8.2, 9.0, 10.3 and 12.3% across this work's builds with nothing else moving with it. A row still allocates less than an `<AnimatePresence>` child over a round (71.1 KB against 72.6), and a list's enter, its first frame and its leave together are level with today's (50.98 ms against 50.61). What would settle it is less garbage as a row is made: how a row's runes are read through is worked out for every row (about 0.7 KB of lists, closures and the record of it), where it's the same for every row of a list.
+
+**Where it stands against the gate,** at the tip (1e9ed09f), by the two clean runs:
+
+- **One ward: inside on every task.** It mounts 2 to 3% faster than today's.
+- **Two runes: inside on every task in one run, its retarget over in the other** (3.9% and 6.3%), a point over one rune's where it was four.
+- **A list: inside for its enter, its leave and its time until gone; its first frame over** (10 to 12%), the collector's, and 2% a commit before.
 
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
 
