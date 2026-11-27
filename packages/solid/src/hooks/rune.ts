@@ -752,6 +752,40 @@ export interface Shown {
 const NONE_OMITTED: ReadonlySet<string> = new Set()
 
 /**
+ * Whether one plain rune is read through as it's written ({@link joinedOne}): a plain config
+ * ({@link isPlainConfig}) whose `variants` aren't an accessor's. Joined, an accessor's variants have
+ * their followers' timing found as they're read, which a rune read through doesn't.
+ */
+export const readsThrough = (config: RuneConfig): boolean => isPlainConfig(config) && !Predicate.isFunction((config as Loose)["variants"])
+
+const NOTHING_OF_ITS_OWN = (): undefined => undefined
+
+/**
+ * One plain rune as a ward's config, where the ward's wiring reads some of its keys: what
+ * {@link joined} gives for that one rune ({@link readsThrough}), with no key joined. Its config is the
+ * rune itself where nothing is wired; wired, an object over the rune, which reads every key through
+ * as the ward reads it, the wired keys alone its own. Nothing is copied, and no getter is made for
+ * a key that's read as it is.
+ */
+export const joinedOne = (only: RuneConfig, shown: (runes: Joined) => Shown | undefined): Joined => {
+  const loose = only as Loose
+  const value = (key: string): unknown => read(loose, key)
+  const has = (key: string): boolean => Object.keys(loose).includes(key)
+  const self: Joined = { config: only as WardConfig, follow: undefined, show: undefined, value, own: NOTHING_OF_ITS_OWN, has }
+  const wiring = shown(self)
+  if (Predicate.isUndefined(wiring)) return self
+  const config = Object.create(loose) as Record<string, unknown>
+  Object.defineProperty(config, "animate", { get: () => wiring.animate(value("animate")), enumerable: true })
+  const hidden = wiring.exit
+  if (Predicate.isNotUndefined(hidden) && has("exit")) Object.defineProperty(config, "exit", { get: () => hidden(value("exit")), enumerable: true })
+  const kept = wiring.custom
+  if (Predicate.isNotUndefined(kept) && has("custom")) Object.defineProperty(config, "custom", { get: () => kept(() => value("custom")), enumerable: true })
+  const styled = wiring.style
+  if (Predicate.isNotUndefined(styled)) Object.defineProperty(config, "style", { get: () => styled(value("style")), enumerable: true })
+  return { ...self, config: config as WardConfig }
+}
+
+/**
  * `configs` as one ward's config. Each key is a getter that reads the runes' as the ward reads it, so
  * a rune's accessor or getter is tracked there, and nothing is read before the ward asks. `omitted`
  * are keys its ward doesn't take, though the hooks still read them: a Stage ward's `exit`.
