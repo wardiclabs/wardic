@@ -11,7 +11,7 @@
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
 import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowRune } from "../src/hooks/index.ts"
-import { createRune, type Followers, type Rune, type RuneConfig } from "../src/hooks/rune.ts"
+import { createRune, type Followers, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
@@ -702,3 +702,29 @@ export const propsInASceneRow = scene.createWards(crates, (row) => ({ subject: r
 export const whyNotInAScene: '"props" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<StageSubject, [typeof modal]>>[1]>["props"]>()
 // No attribute's name is one of a ward's own members: a ward carries its runes' props as keys of its own.
 export const noMemberIsAnAttribute: never = typeOf<Extract<keyof NonNullable<RuneConfig["props"]>, keyof HookWard>>()
+
+// T13: the ward a function rune is handed is its ward, by its type too: the finished ward's own (the
+// reads' grill, 2026-11-26). So it reads whether it's shown, mounted and leaving, and hears its exits
+// and its readiness, beside the six reads and the events it had.
+export const handedItsWard: HookWard = typeOf<RuneWard>()
+export const handedItsWardBack: RuneWard = typeOf<HookWard>()
+export const leavesInert = createRune((ward) => ({ props: { inert: ward.exiting, "data-shown": ward.shown, "data-mounted": ward.mounted } }))
+export const readsItsState = createRune((ward) => {
+  const reads: ReadonlyArray<Accessor<boolean>> = [ward.mounted, ward.shown, ward.exiting, ward.hovering, ward.animating]
+  const gone: Promise<undefined> = ward.next("exitComplete")
+  const started: Accessor<undefined> = ward.when("exitStart")
+  const arrived: Promise<undefined> = ward.next("ready")
+  const whenArrived: Accessor<undefined> = ward.when("ready")
+  // A ward's other events are still its own.
+  const landed = ward.next("settled")
+  void [reads, gone, started, arrived, whenArrived, landed]
+  return {}
+})
+// A row's function rune and a presence's ward's are handed the same.
+export const rowsLeaveInert = createWards(pieces, () => leavesInert, (row) => createRune((ward) => ({ custom: row.index(), props: { inert: ward.exiting } })))
+// @ts-expect-error `exitng` is no read of a ward's.
+export const misspeltRead = createRune((ward) => ({ props: { inert: ward.exitng } }))
+// @ts-expect-error "exitComplet" is neither an exit's name nor a ward's event.
+export const misspeltRuneExit = createRune((ward) => ({ custom: ward.next("exitComplet") }))
+// @ts-expect-error it has no read of its Subject: a rune's `ref` is handed that.
+export const readsItsSubject = createRune((ward) => ({ custom: ward.subject }))

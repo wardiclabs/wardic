@@ -46,12 +46,13 @@
  */
 import { type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
 import { constFalse, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { sensedOf } from "../ward.tsx"
-import type { FitRune, OnThePage, Rune, RuneIn, RunesTaken } from "./rune.ts"
+import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
 import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -254,7 +255,11 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           fate.away = false
           return true
         }
-        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...runes.map((rune) => runeFor(rune, row)), listRune(inFirstList, popped))
+        const given = runes.map((rune) => runeFor(rune, row))
+        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
+        // Whether a function rune is among its runes: what it made of its own is under this root, and
+        // hears its row's end only if the root outlasts the flush that end is told in (below).
+        const listens = Arr.some(given, isFunctionRune)
         committed = () => leaveCommitted(made)
         release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
@@ -269,9 +274,12 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
             if (!fate.over && untrack(present).has(key)) return
             if (kept.get(key) === entry) kept.delete(key)
             order = order.filter((other) => other !== entry)
-            // Its exit's end is told while it can still be heard: its ward ends with this root.
+            // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
+            // function rune is among its runes, the root ends once this flush is done, not in it: what
+            // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
+            // is under this root too, and ended here it never ran for the end it was made to hear.
             exitsNow(made)
-            dispose()
+            Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
             drop(1)
           },
         )

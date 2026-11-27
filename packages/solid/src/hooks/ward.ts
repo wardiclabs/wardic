@@ -176,6 +176,16 @@ export interface ShowState {
    * What its exits' ends are told by ({@link tellingExits}).
    */
   onPage: Accessor<unknown>
+  /**
+   * Whether what says it's shown may still arrive: a `show` a rune hasn't given yet, a presence that
+   * hasn't taken it. A read of `shown` or `mounted` made meanwhile is told when it does
+   * ({@link hearing}). Not reactive: read as each of those is.
+   */
+  awaited: boolean
+  /** The signal that tells those reads, made at the first of them: none for a ward nothing read early. */
+  told: readonly [get: Accessor<number>, set: (turn: (now: number) => number) => void] | undefined
+  /** A `show` wired before a function rune ran ({@link showingEarly}): the accessor a plain rune gave, and its memo. */
+  early: { readonly given: Accessor<boolean>; readonly show: Accessor<boolean> } | undefined
 }
 
 /** A ward's state before any `show` is wired: always shown, always there. */
@@ -194,8 +204,81 @@ export const showState = (): ShowState => {
     letGo: constVoid,
     // Read late: `show`'s wiring gives it its `mounted`.
     onPage: () => state.mounted(),
+    awaited: true,
+    told: undefined,
+    early: undefined,
   }
   return state
+}
+
+/**
+ * Read with a ward's `shown` and `mounted`, and with what a presence says of it, where they're
+ * tracked: has what reads them told once the ward's word arrives, if it hasn't yet ({@link tell}).
+ *
+ * A ward says whether it's shown by its `show`, or by a presence that takes it, and both can come
+ * after something has read it. A function rune's body runs before its ward's config is known, and an
+ * effect or a memo made there runs at once; a presence takes a ward after `createWard` has handed it
+ * out, and after the ward's own target has read its `animate`. What read then read a ward with
+ * nothing wired, always shown, and followed nothing: it never heard the `show` or the presence that
+ * came after.
+ *
+ * So such a read follows one signal of its ward's, made at the first of them, and written at most
+ * once: as the page settles after the word has arrived, which is where Solid 2 allows the write (none
+ * while a component's body runs). The read runs again and finds what's wired by then. Nothing is
+ * made for a ward read only after its word is settled, which is every read made as it's rendered.
+ */
+const hearing = (state: ShowState): void => {
+  // A server reads as it renders, after every ward of the page is made, and nothing settles there.
+  if (isServer) return
+  if (!state.awaited) return
+  if (Predicate.isUndefined(state.told)) state.told = createSignal(0)
+  state.told[0]()
+}
+
+/**
+ * Says `state`'s word has arrived, or that none ever will: reads from here on make nothing more, and
+ * whoever read before is told once the page has settled ({@link hearing}). Called under the owner
+ * the ward was made under, or the presence's.
+ */
+const tell = (state: ShowState): void => {
+  state.awaited = false
+  const told = state.told
+  if (isServer) return
+  if (Predicate.isUndefined(told)) return
+  // The one write, where Solid 2 has one made. `void`: what a settle returns is its cleanup.
+  onSettledClientOnly(() => void told[1]((turn) => turn + 1))
+}
+
+/** `given` as a ward's `show` is read, through a memo: only a new answer is a change. */
+const shownBy = (given: Accessor<boolean>): Accessor<boolean> => createMemo<boolean>(() => given() === true)
+
+/**
+ * A plain rune's `show` wired before any function rune of the ward runs, so what one reads of its
+ * ward in its own body is right from that first read: `shown()` is the memo `show`'s wiring then
+ * takes for its own ({@link showing}), and `mounted()` the same until that wiring makes its own, the
+ * two agreeing until the ward first leaves. A read made here follows the memo, runs again as `show`
+ * changes, and finds the wired `mounted` then.
+ */
+const showingEarly = (state: ShowState, given: Accessor<boolean>): void => {
+  const show = shownBy(given)
+  state.early = { given, show }
+  state.shown = show
+  state.mounted = show
+}
+
+/** The memo wired early for `given`: none where no `show` was wired early, or another was. */
+const wiredEarlyFor = (state: ShowState, given: Accessor<boolean> | undefined): Accessor<boolean> | undefined => {
+  const early = state.early
+  if (Predicate.isUndefined(early)) return undefined
+  if (early.given !== given) return undefined
+  return early.show
+}
+
+/** `given` through a memo, as a ward's `show` is read: the one made early for it, where there is one. */
+const showMemoOf = (state: ShowState, given: Accessor<boolean>): Accessor<boolean> => {
+  const early = wiredEarlyFor(state, given)
+  if (Predicate.isUndefined(early)) return shownBy(given)
+  return early
 }
 
 /** What a ward's exits are told by: whether it's shown, and what's on the page. */
@@ -275,7 +358,8 @@ export const showing =
     if (Predicate.isUndefined(given)) return undefined
     // Its value, through a memo: an accessor such as `() => open().has(id)` runs again whenever what
     // it reads changes, with the same answer most times, and only a new answer is a change here.
-    const show = createMemo<boolean>(() => given() === true)
+    // The memo made early for it, where a function rune ran before this (`showingEarly`).
+    const show = showMemoOf(state, given)
     state.shown = show
     // Counts `show`'s changes, and each exit records the count it landed in: a later change of `show`
     // makes an earlier landing stale with nothing to reset (as @solid-primitives/presence does).
@@ -728,15 +812,35 @@ const popping = (ward: Ward, made: Joined, state: ShowState): void => {
   })
 }
 
-/** The first `follow` among the plain runes: a `createRune(fn)`'s ward is made before its config is known. */
-const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => {
-  let follow: RuneConfig["follow"]
-  for (const each of runes) {
-    if (isFunctionRune(each)) continue
-    if (Predicate.isNotUndefined(each.follow)) follow = each.follow
-  }
-  return follow
+/** A rune that's a config as it's written: not a `createRune(fn)`, whose config isn't known until it has run. */
+const isWrittenConfig = (rune: Rune): rune is RuneConfig => !isFunctionRune(rune)
+
+/**
+ * `key` as the runes written as configs give it, the last of them that gives one, as a later rune's
+ * wins when they join: what's known of it before a `createRune(fn)` among them has run, whose ward is
+ * made before its config is known.
+ */
+const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyArray<Rune>, key: K): RuneConfig[K] | undefined =>
+  Option.getOrUndefined(
+    Arr.last(
+      Arr.filter(
+        Arr.map(Arr.filter(runes, isWrittenConfig), (each): RuneConfig[K] | undefined => each[key]),
+        Predicate.isNotUndefined,
+      ),
+    ),
+  )
+
+/**
+ * The `show` known before a function rune of the ward has run: what's wired early for it
+ * ({@link showingEarly}). None where no function rune is there to read it early.
+ */
+const showKnownEarly = (runes: ReadonlyArray<Rune>): RuneConfig["show"] => {
+  if (!Arr.some(runes, isFunctionRune)) return undefined
+  return knownBeforeFunctionRunes(runes, "show")
 }
+
+/** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
+const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
 
 /**
  * Where one ward's Features come from: its internals, what's told its config before it's made, and
@@ -882,10 +986,10 @@ export const auto = (): Begun => {
 
 /** A ward a presence may take: on the page until one says otherwise, and `show`'s wiring made when one does. */
 interface Latent {
-  /** Whether its presence has it on the page: true until it has heard one. */
+  /** Whether its presence has it on the page: true until one has taken it and that's been told. */
   readonly present: Accessor<boolean>
-  /** Gives it its presence's word: the one write, made once the page has settled. */
-  readonly hear: (shown: Accessor<boolean>) => void
+  /** Its presence's word, once one has taken it: not reactive, and read behind what tells of it ({@link hearing}). */
+  by: Accessor<boolean> | undefined
   /** `show`'s wiring over its runes, once a presence has taken it. */
   built: Shown | undefined
   /** Whether the next element it's given enters afresh, from its `initial`. */
@@ -894,17 +998,24 @@ interface Latent {
 
 /**
  * A ward a presence may take, as it's made. Its `animate` is read as it's made, by the ward's own
- * target, before any presence exists: so it reads a signal of whose word it goes by, none at first,
- * and what read it then hears the presence it's later given. Written once, as the page settles.
+ * target, before any presence exists: so it's read as every read of a ward made before its word has
+ * arrived is ({@link hearing}), shown at first, and run again once the page has settled after a
+ * presence has taken the ward, to find that presence's word. The one signal, and its one write, are
+ * the ward's own: what reads `shown()` early hears by the same.
  */
-const latentOf = (): Latent => {
-  const [heard, setHeard] = createSignal<Accessor<boolean> | undefined>(undefined)
-  const present = (): boolean => {
-    const by = heard()
-    if (Predicate.isUndefined(by)) return true
-    return by()
+const latentOf = (state: ShowState): Latent => {
+  const latent: Latent = {
+    present: () => {
+      hearing(state)
+      const by = latent.by
+      if (Predicate.isUndefined(by)) return true
+      return by()
+    },
+    by: undefined,
+    built: undefined,
+    fresh: false,
   }
-  return { present, hear: (shown) => void setHeard(() => shown), built: undefined, fresh: false }
+  return latent
 }
 
 /** A latent ward's wiring: its runes' own `animate` until a presence takes it, then `show`'s. */
@@ -942,8 +1053,8 @@ const latentWiring = (latent: Latent): Shown => ({
 export interface Taken {
   /**
    * Gives the ward its presence's word, an accessor: called once, as the presence is made. The word is
-   * derived, and nothing is written as it's made: a ward read before its presence was hears of it once
-   * the page has settled, by its one write.
+   * derived, and nothing is written as it's made: what read the ward before its presence was hears of
+   * it once the page has settled, by the ward's one write ({@link tell}).
    */
   readonly drive: (shown: Accessor<boolean>) => void
   /** The ward's state: whether it's shown, whether it leaves by an exit, and what's told as that lands. */
@@ -982,10 +1093,12 @@ const takeable = (ward: HookWard, take: () => Taken): HookWard => {
 const takenAtOnce = (state: ShowState) => (): Taken => {
   state.leaves = NEVER
   return {
-    // Nothing of its own reads its presence's word, so it's given at once, with nothing written.
+    // Nothing of its own reads its presence's word, so it's given at once, with nothing written. What
+    // read the ward before this presence had it is told at the settle (`hearing`).
     drive: (shown) => {
       state.shown = shown
       state.mounted = shown
+      tell(state)
     },
     state,
     fresh: constVoid,
@@ -1026,13 +1139,22 @@ const wardOf =
     const begun = begin()
     const kind = begun.kind
     const state = showState()
-    // Read late: a presence that takes the ward gives it a state of its own.
-    const mounted = (): boolean => state.mounted()
-    const shown = (): boolean => state.shown()
+    // Read late: a presence that takes the ward gives it a state of its own. And heard, by whatever
+    // reads before the ward's word has arrived: a function rune's body, a read made before a presence.
+    const mounted = (): boolean => {
+      hearing(state)
+      return state.mounted()
+    }
+    const shown = (): boolean => {
+      hearing(state)
+      return state.shown()
+    }
     /** A ward with nothing wired, as it's handed out: taken, it leaves at once. */
     const plain = (ward: Ward): HookWard => {
       const made = withMounted(ward, mounted, shown)
       if (open) return takeable(made, takenAtOnce(state))
+      // No presence takes it, and it has no `show`: nothing more is to come.
+      tell(state)
       return made
     }
     if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)))
@@ -1046,12 +1168,16 @@ const wardOf =
     }
     const follow = followOf(runes)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
+    // Whether it's shown, where a plain rune says so, before any function rune reads it.
+    const known = showKnownEarly(runes)
+    if (Predicate.isNotUndefined(known)) showingEarly(state, known)
     // A createRune(fn)'s ward: one that listens, which the finished ward drives.
     let handle: RuneWard | undefined
     const configs = runes.map((each) => {
       if (!isFunctionRune(each)) return each
-      // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read.
-      if (Predicate.isUndefined(handle)) handle = Object.defineProperties(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), READS) as RuneWard
+      // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
+      // and whether it's shown, mounted and leaving are the finished ward's own accessors.
+      if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
       return functionOf(each)(handle)
     })
     // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
@@ -1061,7 +1187,7 @@ const wardOf =
       if (Predicate.isNotUndefined(own)) return own
       if (!open) return undefined
       if (!animates(configs)) return undefined
-      latent = latentOf()
+      latent = latentOf(state)
       return latentWiring(latent)
     })
     begun.config(made.config)
@@ -1119,9 +1245,17 @@ const wardOf =
       wire(made)
       tellingExits(ward, state)
       SHOWN.set(ward, state)
+      // Its word is its `show`, here now. What a function rune read before it is told, unless what
+      // it read was this `show` already, wired early: that read was right, and follows it.
+      if (Predicate.isUndefined(wiredEarlyFor(state, made.show))) tell(state)
+      state.awaited = false
       return withMounted(ward, mounted, shown)
     }
-    if (!open) return withMounted(ward, mounted, shown)
+    if (!open) {
+      // No `show`, and no presence takes it: nothing more is to come.
+      tell(state)
+      return withMounted(ward, mounted, shown)
+    }
     if (Predicate.isUndefined(waiting)) return plain(ward)
     // Taken: `show`'s wiring over its runes, its `show` the presence's word, made where the presence is.
     return takeable(withMounted(ward, mounted, shown), () => {
@@ -1129,12 +1263,14 @@ const wardOf =
       waiting.built = showing(state)(driven)
       wire(driven)
       return {
-        // In a browser alone: a server's ward animates nothing, and the settled effect is client-only
-        // code's, which takes a hydration id on a server and none in a browser. Called on both, every
-        // element after a presence missed its key.
+        // Its presence's word, and what read the ward before this presence had it told of it at the
+        // settle: its own `animate` among them, read as the ward was made (`hearing`). In a browser
+        // alone: a server's ward animates nothing and stays as it was made, and what's told at a
+        // settle is client-only code's, which takes a hydration id on a server and none in a browser.
         drive: (shown) => {
+          tell(state)
           if (isServer) return
-          onSettledClientOnly(() => waiting.hear(shown))
+          waiting.by = shown
         },
         state,
         fresh: () => {

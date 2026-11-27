@@ -31,8 +31,8 @@ import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
-import type { AnyWard, Ward, WardConfig } from "../ward.tsx"
-import type { WardReads } from "./reads.ts"
+import type { AnyWard, WardConfig } from "../ward.tsx"
+import type { HookWard } from "./ward.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -201,10 +201,22 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
 export interface RuneConfig extends WardicKeys, PageKeys {}
 
 /**
- * The ward a function rune is handed: what it listens to and reads, its gestures and its motion among
- * them (`ward.hovering()`, `reads.ts`). They're the finished ward's own: the two share one lifecycle.
+ * The ward a function rune is handed: its ward, by its type too (`HookWard`, `ward.ts`). What it
+ * listens to and reads is the finished ward's own, the two sharing one lifecycle: its gestures and
+ * its motion (`ward.hovering()`, `reads.ts`); whether it's shown, on the page and leaving
+ * (`ward.shown()`, `ward.mounted()`, `ward.exiting()`); and its exits and its readiness
+ * (`ward.when("exitComplete")`, `ward.next("ready")`).
+ *
+ * - **Read where it's followed:** in a value (a `props`', a target's accessor), a memo, an effect.
+ *   One made in the rune's own body runs at once, before the ward is finished, and is still right:
+ *   from its first read where the ward's `show` is a plain rune's, and once the page has settled
+ *   where a presence takes the ward later, or its `show` is a function rune's, whichever comes first
+ *   among its runes. On a server nothing settles: there, a memo made in the body is right for a
+ *   plain rune's `show` alone, and a value read as it's rendered is right for any.
+ * - **Read bare in the body,** it's read once, and Solid says so, as it does of a signal read at the
+ *   top of a component's body. Its `ref` is handed its Subject: the ward has no read of that.
  */
-export type RuneWard = Ward & WardReads
+export type RuneWard = HookWard
 
 const RUNE: unique symbol = Symbol("wardic.rune")
 

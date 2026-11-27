@@ -13,12 +13,28 @@
 //   a ward's spread carries none of them.
 // - HD8: a `createRune(fn)` reads the ward it's handed: its hover dims the element with no listener and
 //   no signal of the rune's own, and its press, its focus and its motion are the finished ward's.
+//
+// Whether it's shown, on the page and leaving (`shown()`, `mounted()`, `exiting()`), right wherever
+// they're read; and what a function rune is handed of them, its ward's own:
+//
+// - HD10: read before the ward's presence takes it, they hear the presence once the page has settled.
+// - HD11: a function rune's set its Subject's attributes: `inert` only while it leaves.
+// - HD12: an effect and a memo made in a function rune's body, which run before the ward is finished,
+//   are right from their first reading where its `show` is a plain rune's, and follow it.
+// - HD13: a function rune acts once its ward has gone, on `exitComplete`: the focus handed back.
+// - HD14: a list's row and a presence's ward hand their function runes the same.
+// - HD15: a `show` given by a rune after the one that read is heard once the page has settled.
+// - HD17: on a row and under a presence, a function rune's effect follows its ward to the end, and it
+//   acts on `exitComplete`: a row's root, which ends with its row, ends after the flush that told it.
+//
+// HD16 is the hydrated one (`hooks-first-reads.hydrate.browser.test.tsx`).
 import type { JSX } from "@solidjs/web"
-import { createEffect, createSignal, flush, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createRune, createWard, type HookWard } from "../src/hooks/index.ts"
+import { createPresence, createRune, createWard, createWards, type HookWard, type Row } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
-import { until } from "./browser-helpers.ts"
+import { opacityOf, until } from "./browser-helpers.ts"
+import { distinct, GONE, last, LEAVING, said, SHOWN } from "./hook-ward-states.ts"
 import { mount } from "./mount.tsx"
 import { add, again, centreOf, glide, hover, mouse, OFF, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -54,7 +70,8 @@ const mountPiece = (made: () => HookWard, read: (ward: HookWard) => boolean, tag
   return { piece: () => host.querySelector<HTMLElement>("[data-piece]")!, ward: () => ward, seen }
 }
 
-const last = (seen: ReadonlyArray<boolean>): boolean | undefined => seen[seen.length - 1]
+/** A fade slow enough to be caught part way: 300 ms each way. */
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
 
 /** A press held at `at`: let go first, if the last one was lost. */
 const press = (at: { readonly x: number; readonly y: number }) => async (): Promise<void> => {
@@ -281,5 +298,237 @@ describe("hooks-first: a ward's reads (probe)", () => {
     await mouse.move(OFF)
     await until(() => opacity() > 0.99, 3000, "whole again once the pointer has left")
     await until(() => last(seen.animating) === false, 3000, "at rest")
+  })
+
+  it("HD10: a ward's shown, mounted and exiting, read before its presence takes it, hear the presence once the page has settled", async () => {
+    const early: Array<string> = []
+    const late: Array<string> = []
+    // No value as the page opens: what's read before the presence exists says shown, and isn't.
+    const [tab, setTab] = createSignal<string | undefined>(undefined)
+    const Tabs = (): JSX.Element => {
+      const panel = createWard(fades)
+      createEffect(said(panel), (now) => void early.push(now))
+      const shown = createPresence(panel, tab)
+      createEffect(said(panel), (now) => void late.push(now))
+      return (
+        <Show when={shown()} keyed>
+          {(name) => <p data-tab={name} {...panel} />}
+        </Show>
+      )
+    }
+    mount(() => <Tabs />)
+    await until(() => last(early) === GONE, 3000, "the read made before the presence has heard it")
+    expect(early[0], "what it read first: the ward before any presence had it").toBe(SHOWN)
+    expect(last(late), "as the read made after it").toBe(GONE)
+    setTab("a")
+    flush()
+    await until(() => last(early) === SHOWN && last(late) === SHOWN, 3000, "both hear its value come")
+    setTab(undefined)
+    flush()
+    await until(() => last(early) === LEAVING && last(late) === LEAVING, 3000, "both hear it start to leave")
+    await until(() => last(early) === GONE && last(late) === GONE, 3000, "and go")
+    expect(distinct(early).slice(1), "from the settle on, the two heard the same").toEqual(distinct(late))
+  })
+
+  it("HD11: a function rune's exiting, shown and mounted set its Subject's attributes: inert only while it leaves", async () => {
+    const [open, setOpen] = createSignal(true)
+    const marks = createRune((ward) => ({ props: { inert: ward.exiting, "data-shown": ward.shown, "data-mounted": ward.mounted } }))
+    let ward!: HookWard
+    const Drawer = (): JSX.Element => {
+      ward = createWard({ show: open }, fades, marks)
+      return <aside data-drawer {...ward} />
+    }
+    const { host } = mount(() => <Drawer />)
+    const drawer = host.querySelector<HTMLElement>("[data-drawer]") as HTMLElement
+    const marked = (): string => ["inert", "data-shown", "data-mounted"].filter((name) => drawer.hasAttribute(name)).join(" ")
+    expect(marked(), "shown as it's rendered").toBe("data-shown data-mounted")
+    await until(() => opacityOf(drawer) >= 0.99, 2000, "it landed")
+    setOpen(false)
+    flush()
+    expect(marked(), "inert from the moment it starts to leave, and on the page still").toBe("inert data-mounted")
+    await until(() => !ward.mounted(), 3000, "its exit landed")
+    await until(() => marked() === "", 2000, "gone: neither inert nor mounted")
+    setOpen(true)
+    flush()
+    expect(marked(), "shown again").toBe("data-shown data-mounted")
+  })
+
+  it("HD12: an effect and a memo made in a function rune's body are right from their first reading, and follow the ward", async () => {
+    const [open, setOpen] = createSignal(false)
+    const seen: Array<string> = []
+    // Both run at once, inside the rune's body, before the ward they read is finished.
+    const follows = createRune((ward) => {
+      const leaving = createMemo(() => ward.exiting())
+      createEffect(
+        () => `shown=${String(ward.shown())} mounted=${String(ward.mounted())} exiting=${String(leaving())}`,
+        (now) => void seen.push(now),
+      )
+      return {}
+    })
+    const Piece = (): JSX.Element => {
+      const piece = createWard({ show: open }, fades, follows)
+      return <div data-piece {...piece} />
+    }
+    mount(() => <Piece />)
+    await until(() => seen.length > 0, 2000, "its first reading")
+    await settle()
+    expect(distinct(seen), "not shown as the page opens, and never told it was").toEqual([GONE])
+    setOpen(true)
+    flush()
+    await until(() => last(seen) === SHOWN, 2000, "shown")
+    setOpen(false)
+    flush()
+    await until(() => last(seen) === GONE, 3000, "gone again")
+    expect(distinct(seen), "each state it was in, in turn").toEqual([GONE, SHOWN, LEAVING, GONE])
+  })
+
+  it("HD13: a function rune acts once its ward has gone: the focus handed back to what had it, on exitComplete", async () => {
+    const [open, setOpen] = createSignal(false)
+    // What had the focus as its Subject came, kept by its `ref`; given it back once the exit has landed.
+    const returnsFocus = createRune((ward) => {
+      let opener: Element | null = null
+      createEffect(ward.when("exitComplete"), () => {
+        if (opener instanceof HTMLElement) opener.focus()
+      })
+      return {
+        ref: () => {
+          opener = document.activeElement
+        },
+      }
+    })
+    let ward!: HookWard
+    const Page = (): JSX.Element => {
+      ward = createWard({ show: open }, fades, returnsFocus, { props: { tabindex: -1 }, ref: (subject) => void subject.focus() })
+      return (
+        <section>
+          <button data-opener>Open</button>
+          <Show when={ward.mounted()}>
+            <div data-panel {...ward} />
+          </Show>
+        </section>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    const opener = host.querySelector<HTMLElement>("[data-opener]") as HTMLElement
+    opener.focus()
+    setOpen(true)
+    flush()
+    await until(() => document.activeElement === host.querySelector("[data-panel]"), 3000, "the panel took the focus as it came")
+    setOpen(false)
+    flush()
+    expect(document.activeElement, "not handed back as it starts to leave").toBe(host.querySelector("[data-panel]"))
+    await until(() => !ward.mounted(), 3000, "its exit landed")
+    await until(() => document.activeElement === opener, 2000, "the focus is back where it was")
+  })
+
+  it("HD14: a list's row and a presence's ward hand their function runes the same: each row's own leaving, and a presence's word", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const [tab, setTab] = createSignal<string | undefined>(undefined)
+    const seen: Array<string> = []
+    const marksRow = (row: Row<string>) => createRune((ward) => ({ props: { "data-row": row.item, inert: ward.exiting } }))
+    // Its effect reads before its ward is finished, and before any presence has it.
+    const tells = createRune((ward) => {
+      createEffect(said(ward), (now) => void seen.push(now))
+      return { props: { inert: ward.exiting } }
+    })
+    const Page = (): JSX.Element => {
+      const rows = createWards(items, fades, marksRow)
+      const panel = createWard(fades, tells)
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <ul>
+            <For each={rows()}>{(row) => <li {...row} />}</For>
+          </ul>
+          <Show when={shown()} keyed>
+            {(name) => <p data-tab={name} {...panel} />}
+          </Show>
+        </section>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    const row = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    await until(() => row("a") !== null && row("b") !== null, 2000, "both rows on the page")
+    await until(() => opacityOf(row("a") as HTMLElement) >= 0.99, 2000, "landed")
+    setItems(["b"])
+    flush()
+    expect([row("a")?.hasAttribute("inert"), row("b")?.hasAttribute("inert")], "the row that leaves is inert, the one that stays isn't").toEqual([true, false])
+    await until(() => row("a") === null, 3000, "the row has gone")
+    // The presence's ward: its rune's effect read "shown" before the presence existed, with no value.
+    await until(() => last(seen) === GONE, 3000, "the rune's effect has heard the presence")
+    setTab("first")
+    flush()
+    await until(() => last(seen) === SHOWN, 3000, "and hears its value come")
+    const panel = host.querySelector<HTMLElement>('[data-tab="first"]') as HTMLElement
+    expect(panel.hasAttribute("inert")).toBe(false)
+    setTab(undefined)
+    flush()
+    await until(() => last(seen) === LEAVING, 3000, "and start to leave")
+    expect(panel.hasAttribute("inert"), "inert as it leaves").toBe(true)
+    await until(() => last(seen) === GONE, 3000, "and go")
+  })
+
+  it("HD17: on a list's row and under a presence, a function rune's effect follows its ward to the end, and it acts on exitComplete", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const [tab, setTab] = createSignal<string | undefined>("first")
+    const seen: Array<string> = []
+    const gone: Array<string> = []
+    // An effect made in its body, and what it does once its ward has gone: on a row, for that row.
+    const follows = (name: string) =>
+      createRune((ward) => {
+        createEffect(said(ward), (now) => void seen.push(`${name}: ${now}`))
+        createEffect(ward.when("exitComplete"), () => void gone.push(name))
+        return {}
+      })
+    const Page = (): JSX.Element => {
+      const rows = createWards(items, fades, (row) => follows(`row ${row.item}`))
+      const panel = createWard(fades, follows("panel"))
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <ul>
+            <For each={rows()}>{(row) => <li data-row={row.item} {...row} />}</For>
+          </ul>
+          <Show when={shown()} keyed>
+            {(name) => <p data-tab={name} {...panel} />}
+          </Show>
+        </section>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    const of = (name: string): ReadonlyArray<string> => distinct(seen.filter((one) => one.startsWith(`${name}: `)).map((one) => one.slice(name.length + 2)))
+    await until(() => host.querySelector('[data-row="a"]') !== null, 2000, "the rows on the page")
+    await settle()
+    expect(of("row a"), "a row's rune is told its row is shown, from its first reading").toEqual([SHOWN])
+    setItems(["b"])
+    flush()
+    await until(() => host.querySelector('[data-row="a"]') === null, 3000, "the row has gone")
+    await settle()
+    expect(of("row a"), "each state its row was in, to the end").toEqual([SHOWN, LEAVING, GONE])
+    expect(of("row b"), "the row that stayed heard nothing more").toEqual([SHOWN])
+    expect(gone, "and it acted once its row had gone").toEqual(["row a"])
+    setTab(undefined)
+    flush()
+    await until(() => gone.includes("panel"), 3000, "the presence's ward's rune acted once its value had gone")
+    expect(last(of("panel")), "having followed it there").toBe(GONE)
+  })
+
+  it("HD15: a `show` given by a rune after the one that read is heard once the page has settled", async () => {
+    const [open, setOpen] = createSignal(false)
+    const seen: Array<string> = []
+    const tells = createRune((ward) => {
+      createEffect(said(ward), (now) => void seen.push(now))
+      return {}
+    })
+    const shows = createRune(() => ({ show: open }))
+    const Piece = (): JSX.Element => {
+      const piece = createWard(fades, tells, shows)
+      return <div data-piece {...piece} />
+    }
+    mount(() => <Piece />)
+    await until(() => last(seen) === GONE, 3000, "the earlier rune's read has heard the `show` given after it")
+    setOpen(true)
+    flush()
+    await until(() => last(seen) === SHOWN, 2000, "and follows it from there")
   })
 })

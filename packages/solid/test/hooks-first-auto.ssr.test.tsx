@@ -11,8 +11,11 @@
 //   function of its ward, what the function returns joins, once for each ward that takes the rune.
 // - HF11: a rune's `ref` never runs on a server, whichever rune gives it, and nothing of it is in the
 //   markup: its Subject is on show in a browser alone.
+// - HF12, HF13: a rune's `props` are in a server's markup, through `ward.with()` too.
+// - HF14: what a function rune reads of whether its ward is shown is right in a server's markup.
+// - HF15: its limit: a memo made in a rune's body, of a ward whose `show` is a function rune's.
 import { type JSX, renderToString } from "@solidjs/web"
-import { For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf, timing } from "./appear-markup.ts"
@@ -266,5 +269,53 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(tag(html, "through")?.style.opacity, "over its ward's Starting style").toBe("0")
     expect([tag(html, "through")?.attrs.role, tag(html, "through")?.attrs["data-kind"]], "with its runes' attributes").toEqual(["dialog", "panel"])
     expect([tag(html, "plain")?.style.color, tag(html, "plain")?.attrs.role], "and a ward with no props is as it was").toEqual(["red", undefined])
+  })
+
+  it("HF14: what a function rune reads of whether its ward is shown is right in a server's markup: by its `show`, and under a presence", () => {
+    const marks = createRune((ward) => {
+      // A memo made in its body runs at once, before its ward is finished, on a server as in a browser.
+      const leaving = createMemo(() => ward.exiting())
+      return { props: { "data-shown": ward.shown, "data-mounted": ward.mounted, inert: leaving } }
+    })
+    const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+    const Page = () => {
+      const there = createWard({ show: () => true }, fades, marks)
+      const hidden = createWard({ show: () => false }, fades, marks)
+      const panel = createWard(fades, marks)
+      const shown = createPresence(panel, () => "a")
+      return (
+        <section>
+          <b data-k="there" {...there} />
+          <b data-k="hidden" {...hidden} />
+          <Show when={shown()} keyed>
+            {(name) => <p data-k={`panel-${name}`} {...panel} />}
+          </Show>
+        </section>
+      )
+    }
+    const html = page(() => <Page />)
+    const marked = (k: string): string => ["data-shown", "data-mounted", "inert"].filter((name) => name in (tag(html, k)?.attrs ?? {})).join(" ")
+    expect(marked("there"), "shown").toBe("data-shown data-mounted")
+    expect(marked("hidden"), "not shown: neither, and never inert").toBe("")
+    expect(tag(html, "hidden")?.style.display, "hidden where it is").toBe("none")
+    expect(marked("panel-a"), "a presence's ward, its value there").toBe("data-shown data-mounted")
+  })
+
+  it("HF15: a limit: where a ward's `show` is a function rune's, a memo made in a rune's body says shown in a server's markup; read as a value, it's right", () => {
+    // A memo runs once on a server, as it's made: before the rune that gives `show` has been asked.
+    const marks = createRune((ward) => {
+      const memoed = createMemo(() => ward.shown())
+      return { props: { "data-shown": ward.shown, "data-memoed-shown": memoed } }
+    })
+    const hides = createRune(() => ({ show: () => false }))
+    const Page = () => {
+      const hidden = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, marks, hides)
+      return <b data-k="hidden" {...hidden} />
+    }
+    const html = page(() => <Page />)
+    const attrs = Object.keys(tag(html, "hidden")?.attrs ?? {})
+    expect(tag(html, "hidden")?.style.display, "not shown: hidden where it is").toBe("none")
+    expect(attrs, "read as it's rendered, it's right").not.toEqual(expect.arrayContaining(["data-shown"]))
+    expect(attrs, "the limit: the memo was made, and ran, before its ward's `show` was known").toEqual(expect.arrayContaining(["data-memoed-shown"]))
   })
 })

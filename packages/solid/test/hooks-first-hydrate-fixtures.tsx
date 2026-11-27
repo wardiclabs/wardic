@@ -2,8 +2,9 @@
 // a browser by `./hydrate.ts`. The server loads this module too: what a `ref` writes here it writes on
 // whichever side it ran, and a server's stays empty.
 import type { JSX } from "@solidjs/web"
-import { createSignal } from "solid-js"
+import { createEffect, createMemo, createSignal } from "solid-js"
 import { createRune, createWard } from "../src/hooks/index.ts"
+import { stateOf } from "./hook-ward-states.ts"
 
 /** What each `ref` was handed, on this side. */
 export const handed: Array<{ readonly rune: string; readonly subject: HTMLElement; readonly connected: boolean }> = []
@@ -47,6 +48,39 @@ export const HGiven = (): JSX.Element => {
   return (
     <section>
       {page}
+      <span data-k="plain">plain</span>
+    </section>
+  )
+}
+
+/** How a test shows and hides `HReads`' ward once the page has hydrated: the component's own signal's setter, on this side. */
+export const showing: { set: (shown: boolean) => void } = { set: () => undefined }
+
+/** What `HReads`' function rune's effect was told, on this side: a server runs no effect, and tells nothing. */
+export const told: Array<string> = []
+
+/**
+ * A ward shown as the page opens, with a function rune that reads whether it's shown, mounted and
+ * leaving: in its `props`, in a memo and in an effect made in its body. The server's markup says
+ * shown; hydrated, the same element says so still, and follows the ward as it leaves.
+ */
+export const HReads = (): JSX.Element => {
+  const [open, setOpen] = createSignal(true)
+  showing.set = setOpen
+  const marks = createRune((ward) => {
+    const leaving = createMemo(() => ward.exiting())
+    createEffect(
+      () => stateOf(ward.shown(), ward.mounted(), leaving()),
+      (now) => void told.push(now),
+    )
+    return { props: { "data-shown": ward.shown, inert: leaving } }
+  })
+  const drawer = createWard({ show: open }, { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } }, marks)
+  return (
+    <section>
+      <aside data-k="drawer" {...drawer}>
+        drawer
+      </aside>
       <span data-k="plain">plain</span>
     </section>
   )
