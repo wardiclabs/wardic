@@ -164,6 +164,7 @@ type Kind =
   | "instance-ward"
   | "hook-ward"
   | "hook-parts"
+  | "hook-ward-provided"
   | "instance-ward-5"
   | "instance-ward-10"
   | "hook-ward-5"
@@ -521,6 +522,7 @@ if (hooksMode) {
     | "hook-parts"
     | "presence"
     | "hook-rows"
+    | "hook-ward-provided"
     | "instance-ward-5"
     | "instance-ward-10"
     | "hook-ward-5"
@@ -544,8 +546,10 @@ if (hooksMode) {
     { title: "createWard(config), no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWard(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWards(rows) / <AnimatePresence> over a <For>", base: "presence", head: "hook-rows", tasks: ROW_TASKS, label: (task) => ROW_LABELS[task as (typeof ROW_TASKS)[number]] },
+    // The hooks' ward with the page set up as today's is, by a provider: what's the ward's, and what's the setup's.
+    { title: "createWard(config) under a provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward-provided", tasks: WARD_TASKS, label: (task) => task },
   ]
-  const HOOK_KINDS: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "presence", "hook-rows"]
+  const HOOK_KINDS: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "hook-ward-provided", "presence", "hook-rows"]
   const PAIRS = Bool.match(runesMode, { onTrue: () => RUNE_PAIRS, onFalse: () => HOOK_PAIRS })
   const kinds = Bool.match(runesMode, { onTrue: () => RUNE_KINDS, onFalse: () => HOOK_KINDS })
   const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = {
@@ -554,6 +558,7 @@ if (hooksMode) {
     "hook-parts": [],
     presence: [],
     "hook-rows": [],
+    "hook-ward-provided": [],
     "instance-ward-5": [],
     "instance-ward-10": [],
     "hook-ward-5": [],

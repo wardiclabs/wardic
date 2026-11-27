@@ -305,6 +305,17 @@ const HookWards = () => (
     <For each={items}>{() => <HookWardBox />}</For>
   </Show>
 )
+/**
+ * `?kind=hook-ward-provided`: the hooks' ward under a provider, as today's is. What a hooks ward
+ * costs over today's with the page set up the same way: the provider's, not `makeWard`'s own.
+ */
+const HookWardsProvided = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <For each={items}>{() => <HookWardBox />}</For>
+    </Show>
+  </WardicProvider>
+)
 /** `?kind=hook-parts`: the same ward of two parts, joined. */
 const HookPartsBox = () => {
   const card = hooks.createWard({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }, { animate: () => ({ opacity: target().o, "background-color": target().c }) })
@@ -435,6 +446,7 @@ const pages = {
   "instance-ward": InstanceWards,
   "hook-ward": HookWards,
   "hook-parts": HookParts,
+  "hook-ward-provided": HookWardsProvided,
   "instance-ward-5": InstanceWards5,
   "instance-ward-10": InstanceWards10,
   "hook-ward-5": HookWards5,
