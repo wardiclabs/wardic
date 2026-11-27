@@ -150,8 +150,8 @@ interface Kept<T> {
   readonly dispose: () => void
   /** Where it was as it started to leave, measured before the list's change reached the page: its pop's place. */
   readonly popped: { box: PopBox | undefined; leaving: boolean }
-  /** Whether it has been out of the list, and whether it's leaving with no way back. */
-  readonly fate: { away: boolean; over: boolean }
+  /** Whether it has been out of the list, whether it's leaving with no way back, and whether its exit has landed: it's the list's no longer. */
+  readonly fate: { away: boolean; over: boolean; gone: boolean }
   /**
    * Whether it's shown, for whether its item is in the list now. Asked by its own ward and by the list,
    * in whichever order Solid runs them: the same answer either way.
@@ -231,7 +231,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           index,
         }
         const popped: Kept<T>["popped"] = { box: undefined, leaving: false }
-        const fate: Kept<T>["fate"] = { away: false, over: false }
+        const fate: Kept<T>["fate"] = { away: false, over: false, gone: false }
         // Read late: its ward isn't made yet as its `show` is.
         let committed: () => boolean = constFalse
         let release: () => void = constVoid
@@ -273,7 +273,10 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
             // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
             if (!fate.over && untrack(present).has(key)) return
             if (kept.get(key) === entry) kept.delete(key)
-            order = order.filter((other) => other !== entry)
+            // Marked, not taken out of the order here: the list's next read leaves it out, once for
+            // every row that landed with it. Filtered out one row at a time, a list's leaving grew
+            // with the square of its rows.
+            fate.gone = true
             // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
             // function rune is among its runes, the root ends once this flush is done, not in it: what
             // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
@@ -289,6 +292,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
 
   /** Whether `entry` is on its way out: its item out of the list, or back in it with a row of its own. */
   const leavingIn = (entry: Kept<T>, now: ReadonlyMap<unknown, T>): boolean => {
+    if (entry.fate.gone) return false
     if (entry.fate.over) return true
     return !now.has(entry.key) && kept.get(entry.key) === entry
   }
