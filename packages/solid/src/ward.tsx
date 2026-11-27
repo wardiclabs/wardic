@@ -79,6 +79,7 @@ import {
   isHydrating,
   type Owner,
   onCleanup,
+  refresh,
   runWithOwner,
   type Signal,
   untrack,
@@ -129,7 +130,7 @@ import * as Feature from "@wardic/dom/unstable/Feature"
 import type * as All from "@wardic/dom/unstable/features/All"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, CLIENT_ONLY_SYNC, CLIENT_ONLY_SYNC_DEFERRED, firstCallOwnerHere, reactivityIn } from "./solid-reactivity.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
-import { configView, type Fixed, type PerKey, type PerKeyApart } from "./config-view.ts"
+import { configView, type Fixed, fixMore, type PerKey, type PerKeyApart } from "./config-view.ts"
 import { type EventNeeds, Lifecycle, type WardEvent, type WardEvents, type WardPressInfo, type WardSettled } from "./lifecycle.ts"
 import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
@@ -312,6 +313,12 @@ interface WardState {
   readonly element: Accessor<HTMLElement | undefined>
   /** Reads its config's keys still loading at setup: a `held` read holds its boundary while one is (#884). */
   readonly hold: () => void
+  /** Its config as it's written, before a Config transition or Animation controls are over it: where more is fixed later ({@link fixLater}). */
+  readonly written: WardConfigValues
+  /** Its target, worked out from its config: worked out again when more of that is fixed later ({@link targetAgain}). */
+  readonly target: Parameters<typeof refresh>[0]
+  /** The names it hands its Variant children, where it hands any down: read from its config's `animate` too, and read again with its target. */
+  readonly handsDown: Parameters<typeof refresh>[0] | undefined
   settled: Accessor<WardSettled | undefined> | undefined
   tapped: Accessor<WardPressInfo | undefined> | undefined
   next: (<E extends WardEvent>(name: E) => Promise<WardEvents[E]>) | undefined
@@ -463,6 +470,31 @@ export const hooksOf = (ward: object): unknown => stateOf(ward).hooks
 /** Keeps `kept` of `ward` for the hooks, one with a state of its own ({@link keepsState}). */
 export const keepForHooks = (ward: object, kept: unknown): void => {
   stateOf(ward).hooks = kept
+}
+
+/**
+ * Fixes more of `ward`'s config from here on (probe: hooks-first), a ward with a state of its own:
+ * what a presence that takes it after it's made has its `animate`, `exit` and `custom` read
+ * through, with nothing set up for it on a ward no presence takes. Read in the config's place at
+ * the next read of each key; {@link targetAgain} makes that read happen.
+ */
+export const fixLater = (ward: object, fixed: Readonly<Record<string, unknown>>): void => {
+  fixMore(stateOf(ward).written, fixed as Fixed<WardConfigValues>)
+}
+
+/**
+ * Works `ward`'s target out again (probe: hooks-first): after {@link fixLater}, since what read those
+ * keys read them before they were fixed, and follows nothing that says so. From then on it follows
+ * whatever the fixed values read. Not in a component's body or a computation, where Solid allows no
+ * refresh: at the settle.
+ */
+export const targetAgain = (ward: object): void => {
+  const state = stateOf(ward)
+  void refresh(state.target)
+  // The names it hands its followers come from its `animate` too: a leader a presence takes hands
+  // down the name it leaves by.
+  const handsDown = state.handsDown
+  if (Predicate.isNotUndefined(handsDown)) void refresh(handsDown)
 }
 
 /**
@@ -683,9 +715,10 @@ export interface WardInternals {
   /**
    * Whether an element given to it now enters afresh, from its config's `initial` as it is then, as
    * one given after the last left the page does (#414). The hooks' presence (probe: hooks-first), for
-   * a value that came after the page opened or after another: read as its ref is called.
+   * a value that came after the page opened or after another: read as its ref is called, of the ward
+   * itself, so one function answers for every ward and none is made ward by ward.
    */
-  readonly entersFresh?: (() => boolean) | undefined
+  readonly entersFresh?: ((ward: object) => boolean) | undefined
 }
 
 
@@ -1036,7 +1069,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // Its config, read per key where it's read (#259): a change re-runs only what reads the key. With
   // Animation controls for its `animate` (#433), read once, each change they make is its entry.
   // Under a `WardicConfig`, its Config transition is its own when it gives none (#434).
-  const asGiven = configuredView(WARD_VIEW.of(config, internal.fixed), useWardicConfig())
+  const written = WARD_VIEW.of(config, internal.fixed)
+  const asGiven = configuredView(written, useWardicConfig())
   // The config at setup, a plain copy read untracked: what setup reads, the keys read once among it.
   // A key still loading (#257 item 1) is left out of it: one the ward reads as it goes holds its
   // region until it lands; one setup fixes is an error, naming it. Its `animate` there tells
@@ -1890,7 +1924,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const presenceSaysFresh = (): boolean => {
     const enters = internal.entersFresh
     if (Predicate.isUndefined(enters)) return false
-    return enters()
+    return enters(self)
   }
   // Whether the element a first read of its style is for enters fresh (#414), told before its mount
   // begins it: its ref has decided it for one given and not yet mounted, and will say this of the next.
@@ -2004,6 +2038,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     lifecycle,
     element,
     hold: holdWhileLoading,
+    written,
+    target,
+    handsDown: node.handsDown as Parameters<typeof refresh>[0] | undefined,
     settled: undefined,
     tapped: undefined,
     next: undefined,

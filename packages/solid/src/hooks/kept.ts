@@ -51,6 +51,8 @@ export interface Kept {
   exits: (() => void) | undefined
   /** Its `show`'s state, where it has one. */
   show: ShowState | undefined
+  /** Whether the next element it's given enters afresh, from its `initial`: said by the presence that took it. */
+  fresh: boolean
 }
 
 /** What the hooks keep of `ward`, one with a state of its own: none for a ward they didn't make. */
@@ -74,6 +76,7 @@ export const keptOf = (ward: object): Kept => {
     take: undefined,
     exits: undefined,
     show: undefined,
+    fresh: false,
   }
   keepForHooks(ward, kept)
   return kept

@@ -41,9 +41,9 @@ import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
-import { internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown } from "./rune.ts"
+import { functionOf, isFunctionRune, isPlainConfig, joined, joinedOne, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -1057,7 +1057,8 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
     if (Predicate.isUndefined(instance)) return ward
     return withOwnEvents(ward, constVoid, instance)
   }
-  const begun: Begun = { kind, config: constVoid, made }
+  // Once for every ward made with them: whether an element enters afresh is asked of the ward itself.
+  const begun: Begun = { kind: { ...kind, entersFresh: saidFresh }, config: constVoid, made }
   return () => begun
 }
 
@@ -1065,7 +1066,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
 export const auto = (): Begun => {
   const features = asking()
   return {
-    kind: { ...SLIM, instance: features.instance },
+    kind: { ...SLIM, instance: features.instance, entersFresh: saidFresh },
     config: (config) => features.want(wantedBy(config())),
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
@@ -1075,66 +1076,16 @@ export const auto = (): Begun => {
   }
 }
 
-/** A ward a presence may take: on the page until one says otherwise, and `show`'s wiring made when one does. */
-interface Latent {
-  /** Whether its presence has it on the page: true until one has taken it and that's been told. */
-  readonly present: Accessor<boolean>
-  /** Its presence's word, once one has taken it: not reactive, and read behind what tells of it ({@link hearing}). */
-  by: Accessor<boolean> | undefined
-  /** `show`'s wiring over its runes, once a presence has taken it. */
-  built: Shown | undefined
-  /** Whether the next element it's given enters afresh, from its `initial`. */
-  fresh: boolean
-}
-
 /**
- * A ward a presence may take, as it's made. Its `animate` is read as it's made, by the ward's own
- * target, before any presence exists: so it's read as every read of a ward made before its word has
- * arrived is ({@link hearing}), shown at first, and run again once the page has settled after a
- * presence has taken the ward, to find that presence's word. The one signal, and its one write, are
- * the ward's own: what reads `shown()` early hears by the same.
+ * Whether the next element `ward` is given enters afresh, from its `initial`: its presence said so
+ * ({@link Taken.fresh}). The one function every hooks ward's internals carry (`entersFresh`), asked
+ * of the ward itself, so nothing is made for it ward by ward.
  */
-const latentOf = (state: ShowState): Latent => {
-  const latent: Latent = {
-    present: () => {
-      hearing(state)
-      const by = latent.by
-      if (Predicate.isUndefined(by)) return true
-      return by()
-    },
-    by: undefined,
-    built: undefined,
-    fresh: false,
-  }
-  return latent
+const saidFresh = (ward: object): boolean => {
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept)) return false
+  return kept.fresh
 }
-
-/** A latent ward's wiring: its runes' own `animate` until a presence takes it, then `show`'s. */
-const latentWiring = (latent: Latent): Shown => ({
-  animate: (shown) => {
-    // Heard from the start: what read it before a presence took the ward hears that presence's word.
-    latent.present()
-    const built = latent.built
-    if (Predicate.isUndefined(built)) return shown
-    return built.animate(shown)
-  },
-  reenters: () => latent.fresh,
-  // Its own until a presence takes it: a plain ward's exit is the presence's above it, a component's.
-  exit: (own) => {
-    latent.present()
-    if (Predicate.isUndefined(latent.built)) return own
-    return undefined
-  },
-  // Its own until a presence takes it, then `show`'s: the one it started to leave with, as it leaves.
-  custom: (own) => {
-    latent.present()
-    const built = latent.built
-    if (Predicate.isUndefined(built)) return own()
-    const kept = built.custom
-    if (Predicate.isUndefined(kept)) return own()
-    return kept(own)
-  },
-})
 
 /**
  * What a presence takes a ward by (`createPresence(ward, value)`): how it gives the ward its word on
@@ -1200,6 +1151,89 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
     fresh: constVoid,
   }
 }
+
+/**
+ * `show`'s other half, once its ward is made: its followers' landings and its own, and its place in
+ * the layout. Made where its `show` is wired: as the ward is made, or as a presence takes it.
+ */
+const wiredFor = (ward: Ward, state: ShowState, runes: Joined): void => {
+  const provided = shareOf(ward)?.provided
+  if (Predicate.isNotUndefined(provided)) {
+    state.followersLanded = provided.allChildrenSettled
+    // In a browser alone: nothing lands on a server.
+    if (!isServer) {
+      const runtime = useWardicRuntime()
+      state.counted = (count) => {
+        // Called detached, as core calls it: the web's is `requestAnimationFrame` itself.
+        const { requestFrame } = runtime.runSync(RefreshFrameSource.RefreshFrameSource)
+        // Two frames on. A follower says it's moving as its spine is stepped, the frame after it's
+        // told to leave, and this frame's own callback may come before that step: one frame on, a
+        // view closed from rest read its followers as landed and went before any had moved.
+        requestFrame(() => requestFrame(count))
+      }
+    }
+  }
+  // Each landing, heard from its lifecycle as it's told, as its reads hear its gestures: not an
+  // effect over `ward.when("settled")`, a memo that pends until the first, with an error of
+  // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
+  // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
+  const sensed = sensedOf(ward)
+  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: landingFailed(getOwner()) }))
+  popping(ward, runes, state)
+}
+
+/** `show`'s wiring as a presence's ward reads it: its `animate`, `exit` and `custom`, and whether an element enters afresh. Not its `style`: a presence takes its element off the page itself. */
+const takenWiring = (built: Shown | undefined, kept: Kept): Shown | undefined => {
+  if (Predicate.isUndefined(built)) return undefined
+  return { animate: built.animate, exit: built.exit, custom: built.custom, reenters: () => kept.fresh }
+}
+
+/**
+ * How a presence takes a ward that has an `animate` to leave by and no `show` of its own
+ * (`createPresence(ward, value)`): `show`'s wiring over its `runes`, made as the presence takes it
+ * and where the presence is, its `show` the presence's word.
+ *
+ * Nothing is set up for this as a ward is made, so a ward no presence takes carries none of it.
+ * Every animated ward used to: its `animate` read through a wrapper that followed a signal of its
+ * own, in case. The keys the wiring reads are fixed over the ward's config now (`fixLater`), and
+ * its target is worked out again once the page has settled (`targetAgain`): it read its `animate`
+ * as the ward was made, before any presence was, and follows nothing that says one has it.
+ */
+const takenLater =
+  (ward: Ward, state: ShowState, runes: () => Joined) =>
+  (): Taken => {
+    // Its presence's word, given in `drive`: on the page until then. Not reactive itself, so what
+    // read it before it was given is told at the settle (`hearing`).
+    let by: Accessor<boolean> | undefined
+    const present = (): boolean => {
+      hearing(state)
+      if (Predicate.isUndefined(by)) return true
+      return by()
+    }
+    const made = runes()
+    const driven: Joined = { ...made, show: present }
+    const built = showing(state)(driven)
+    wiredFor(ward, state, driven)
+    // A server's ward animates nothing and stays as it was made: it has no state to fix more over.
+    if (keepsState(ward)) {
+      fixLater(ward, wiredOf(takenWiring(built, keptOf(ward)), made.unentered, made.value, made.has))
+      onSettledClientOnly(() => targetAgain(ward))
+    }
+    return {
+      // Its presence's word. What read the ward before this presence had it is told of it at the
+      // settle (`hearing`). In a browser alone: a server's ward animates nothing, and what's told at
+      // a settle is client-only code's, which takes a hydration id on a server and none in a browser.
+      drive: (shown) => {
+        tell(state)
+        if (isServer) return
+        by = shown
+      },
+      state,
+      fresh: () => {
+        if (keepsState(ward)) keptOf(ward).fresh = true
+      },
+    }
+  }
 
 // Module state (#460, Q7): the `show` state of each ward with no state of its own to keep it by (a
 // server's), held weakly by the ward, for the list that made it to read. A client's is kept of the ward (`kept.ts`).
@@ -1274,6 +1308,15 @@ const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInterna
 /** The key a ward's exit is told through: with none in its runes, it leaves at once, and nothing is wired. */
 const animates = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "animate" in config)
 
+/** The runes a presence takes a ward by (`takenLater`), given when it does: none for a ward with no `animate` to leave by, which leaves at once. */
+const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): (() => Joined) | undefined => {
+  if (!animates(configs)) return undefined
+  return joinedNow
+}
+
+/** No wiring of a ward's own: one with no `show`. */
+const NOT_SHOWN = (): undefined => undefined
+
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
   (begin: () => Begun, open: boolean): HookWardOf =>
@@ -1291,21 +1334,28 @@ const wardOf =
       hearing(state)
       return state.shown()
     }
-    /** A ward with nothing wired, as it's handed out: taken, it leaves at once. */
-    const plain = (ward: Ward): HookWard => {
+    /**
+     * A ward with no `show`, as it's handed out. One a presence may take is taken by `taking`'s
+     * runes, where it has an `animate` to leave by (`takenLater`); with none, it leaves at once.
+     */
+    const plain = (ward: Ward, taking: (() => Joined) | undefined): HookWard => {
       const made = withMounted(ward, mounted, shown)
-      if (open) return takeable(made, takenAtOnce(state))
-      // No presence takes it, and it has no `show`: nothing more is to come.
-      tell(state)
-      return made
+      if (!open) {
+        // No presence takes it, and it has no `show`: nothing more is to come.
+        tell(state)
+        return made
+      }
+      if (Predicate.isUndefined(taking)) return takeable(made, takenAtOnce(state))
+      return takeable(made, takenLater(ward, state, taking))
     }
-    if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)))
+    if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)), undefined)
     if (runes.length === 1) {
       const only = runes[0] as Rune
-      // One plain rune is the ward's config as it is, unless a presence may have its `animate` to wire.
-      if (!isFunctionRune(only) && isPlainConfig(only) && !(open && animates([only]))) {
+      // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
+      if (!isFunctionRune(only) && isPlainConfig(only)) {
         begun.config(() => only as ReadByKey)
-        return plain(begun.made(wardFor([only], () => wardWith(only as WardConfig, kind))))
+        const ward = begun.made(wardFor([only], () => wardWith(only as WardConfig, kind)))
+        return plain(ward, takingOf([only], () => joinedOf(begun, runes, [only], NOT_SHOWN)))
       }
     }
     const follow = followOf(runes)
@@ -1322,21 +1372,11 @@ const wardOf =
       if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
       return functionOf(each)(handle)
     })
-    // What a presence would drive it by: made only for a ward one may take, with no `show` of its own.
-    let latent: Latent | undefined
-    const made = joinedOf(begun, runes, configs, (all) => {
-      const own = showing(state)(all)
-      if (Predicate.isNotUndefined(own)) return own
-      if (!open) return undefined
-      if (!animates(configs)) return undefined
-      latent = latentOf(state)
-      return latentWiring(latent)
-    })
+    // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
+    const made = joinedOf(begun, runes, configs, showing(state))
     begun.config(made.asRead)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
-    const waiting = latent as Latent | undefined
-    if (Predicate.isNotUndefined(waiting)) internal = { ...internal, entersFresh: () => waiting.fresh }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
     // What its runes' `props` set on its Subject, name by name (`props.ts`).
@@ -1361,34 +1401,8 @@ const wardOf =
     // Given its Subject, it's put on that element here: nothing spreads it.
     const subject = made.own("subject")
     if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
-    /** `show`'s other half, once the ward is made: its followers' landings and its own, and its place in the layout. */
-    const wire = (runes: Joined): void => {
-      const provided = shareOf(ward)?.provided
-      if (Predicate.isNotUndefined(provided)) {
-        state.followersLanded = provided.allChildrenSettled
-        // In a browser alone: nothing lands on a server.
-        if (!isServer) {
-          const runtime = useWardicRuntime()
-          state.counted = (count) => {
-            // Called detached, as core calls it: the web's is `requestAnimationFrame` itself.
-            const { requestFrame } = runtime.runSync(RefreshFrameSource.RefreshFrameSource)
-            // Two frames on. A follower says it's moving as its spine is stepped, the frame after it's
-            // told to leave, and this frame's own callback may come before that step: one frame on, a
-            // view closed from rest read its followers as landed and went before any had moved.
-            requestFrame(() => requestFrame(count))
-          }
-        }
-      }
-      // Each landing, heard from its lifecycle as it's told, as its reads hear its gestures: not an
-      // effect over `ward.when("settled")`, a memo that pends until the first, with an error of
-      // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
-      // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
-      const sensed = sensedOf(ward)
-      if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: landingFailed(getOwner()) }))
-      popping(ward, runes, state)
-    }
     if (Predicate.isNotUndefined(made.show)) {
-      wire(made)
+      wiredFor(ward, state, made)
       tellingExits(ward, state)
       showIs(ward, state)
       // Its word is its `show`, here now. What a function rune read before it is told, unless what
@@ -1397,33 +1411,8 @@ const wardOf =
       state.awaited = false
       return withMounted(ward, mounted, shown)
     }
-    if (!open) {
-      // No `show`, and no presence takes it: nothing more is to come.
-      tell(state)
-      return withMounted(ward, mounted, shown)
-    }
-    if (Predicate.isUndefined(waiting)) return plain(ward)
-    // Taken: `show`'s wiring over its runes, its `show` the presence's word, made where the presence is.
-    return takeable(withMounted(ward, mounted, shown), () => {
-      const driven: Joined = { ...made, show: waiting.present }
-      waiting.built = showing(state)(driven)
-      wire(driven)
-      return {
-        // Its presence's word, and what read the ward before this presence had it told of it at the
-        // settle: its own `animate` among them, read as the ward was made (`hearing`). In a browser
-        // alone: a server's ward animates nothing and stays as it was made, and what's told at a
-        // settle is client-only code's, which takes a hydration id on a server and none in a browser.
-        drive: (shown) => {
-          tell(state)
-          if (isServer) return
-          waiting.by = shown
-        },
-        state,
-        fresh: () => {
-          waiting.fresh = true
-        },
-      }
-    })
+    // No `show` of its own: a presence may take it, by the runes it was made of.
+    return plain(ward, takingOf(configs, () => made))
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */

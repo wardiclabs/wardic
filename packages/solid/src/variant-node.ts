@@ -76,6 +76,12 @@ export interface VariantNode {
    * settles. Only an element that joins a provider or provides has one.
    */
   readonly names: VariantTree.NameOrchestration | undefined
+  /**
+   * The names it hands its Variant children, worked out from its config's `animate`: its own, none
+   * for an element that provides nothing. Read again when more of that config is fixed after the
+   * ward is made (probe: hooks-first; `targetAgain`, `ward.tsx`).
+   */
+  readonly handsDown: VariantTree.WardicVariantContextValue["variant"] | undefined
 }
 
 /** The orchestration an element with variants of its own runs for its Variant children. */
@@ -364,6 +370,7 @@ export const createVariantNode = (
     },
     bindGestures: bindOf(own),
     names: namesOf(joined, own),
+    handsDown: UndefinedOr.map(own, (o) => o.context.variant),
   }
 }
 
@@ -384,6 +391,7 @@ const PLAIN_NODE: VariantNode = Object.freeze({
   onFrame: constVoid,
   bindGestures: undefined,
   names: undefined,
+  handsDown: undefined,
 })
 
 /**

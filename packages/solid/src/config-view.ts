@@ -47,12 +47,23 @@ export type PerKeyApart<C, K extends keyof C = never> = {
   readonly [P in keyof C]: P extends K ? C[P] : C[P] | (() => C[P])
 }
 
-/** A view's state: the source it reads, and the values it fixes over it. */
+/** A view's state: the source it reads, and the values it fixes over it, which can be added to later ({@link fixMore}). */
 class View {
   constructor(
     readonly source: Readonly<Record<string, unknown>>,
-    readonly fixed: Readonly<Record<string, unknown>> | undefined,
+    public fixed: Readonly<Record<string, unknown>> | undefined,
   ) {}
+}
+
+/**
+ * More values fixed over a view's source, after it's made (probe: hooks-first): over the ones it
+ * fixes already, and read in their place from here on, as a `fixed` given at the start is. A view
+ * made over this one reads them too. What read those keys before isn't told: whoever fixes them sees
+ * to that, since a key fixed later is one its readers followed nothing for.
+ */
+export const fixMore = <C,>(view: C, fixed: Fixed<C>): void => {
+  const state = view as unknown as View
+  state.fixed = { ...state.fixed, ...(fixed as Readonly<Record<string, unknown>>) }
 }
 
 /** `key`'s value in a view: its fixed one, else its source's. */

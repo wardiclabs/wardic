@@ -727,6 +727,8 @@ export interface Joined {
   readonly own: (key: "pop" | "popBox" | "subject") => unknown
   /** Whether any rune gives `key`. */
   readonly has: (key: string) => boolean
+  /** Whether it has no entrance (`enter: false`): its `initial` is then one of its wired keys ({@link wiredOf}). */
+  readonly unentered: boolean
   /**
    * The keys the ward's wiring reads ({@link wiredOf}), for the ward to fix over `config`'s (its
    * internals' `fixed`): where `config` is a rune read through as it's written, which gets no getter
@@ -818,7 +820,7 @@ const NO_KEYS: ReadByKey = {}
  * and, for the first two, a rune gives the key (`has`). The one set, for a joined config's getters
  * and for a rune read through.
  */
-const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (key: string) => unknown, has: (key: string) => boolean): Wired => {
+export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (key: string) => unknown, has: (key: string) => boolean): Wired => {
   const wired: Record<string, () => unknown> = {}
   // No entrance: none, so it starts at its `animate`; its own `initial` for an element that enters afresh later.
   if (unentered) {
@@ -874,9 +876,9 @@ export const joinedOne = ({ only, beside }: ReadThrough, shown: (runes: Joined) 
         return value(key as string)
       },
     })
-  const self: Joined = { config: only as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, asRead }
-  const wiring = shown(self)
   const unentered = own("enter") === false
+  const self: Joined = { config: only as WardConfig, follow: undefined, show: own("show") as Accessor<boolean> | undefined, value, own, has, unentered, asRead }
+  const wiring = shown(self)
   if (Predicate.isUndefined(wiring) && !unentered) return self
   wired = wiredOf(wiring, unentered, value, has)
   return { ...self, wired }
@@ -931,11 +933,11 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   }
 
   const config: Record<string, unknown> = {}
-  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), asRead: () => config }
-  const wiring = shown(self)
-  if (keys.has("followers")) keys.add("transition")
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
   const unentered = across("enter") === false
+  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), unentered, asRead: () => config }
+  const wiring = shown(self)
+  if (keys.has("followers")) keys.add("transition")
   if (unentered) keys.add("initial")
   const styled = wiring?.style
   if (Predicate.isNotUndefined(wiring)) keys.add("animate")
