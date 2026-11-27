@@ -587,13 +587,14 @@ export const madeRune = (config: object): object =>
 
 /**
  * Each of `runes` fixed as a ward is made of them ({@link fixedRune}), one `createRune` made as it is:
- * an object given straight to `createWard`, a function rune's config, a list's row's own. The plain
- * data inside one is frozen in development alone, where it's walked at every ward made: in a build,
- * the rune itself is frozen and its keys fixed. The runes themselves, but for a store or Solid's
- * merged props, which are read through an object of their keys as they are now.
+ * an object given straight to `createWard`, a function rune's config, a list's row's own. Frozen, the
+ * plain data inside it too, in development alone: a write to one throws there, where an app is made,
+ * and a build doesn't pay to freeze a literal for every ward. A rune `createRune` made is frozen in
+ * a build too, once. The runes themselves, but for a store or Solid's merged props, which are read
+ * through an object of their keys as they are now, in a build as in development.
  */
 export const fixedRunes = <R extends ReadonlyArray<unknown>>(runes: R): R => {
-  Arr.forEach(runes, fixInPlace)
+  if (DEV) Arr.forEach(runes, fixInPlace)
   if (!Arr.some(runes, isProxied)) return runes
   return untrack(() => Arr.map(runes, (rune) => fixedRune(rune, Boolean(DEV)))) as unknown as R
 }
@@ -652,11 +653,11 @@ const fixedRune = (rune: unknown, deep: boolean): unknown => {
   return rune
 }
 
-/** One of a ward's runes fixed as it's made, where it isn't one {@link createRune} made: frozen where it's plain. */
+/** One of a ward's runes fixed as it's made, where it isn't one {@link createRune} made: frozen where it's plain, the data inside it too. In development ({@link fixedRunes}). */
 const fixInPlace = (rune: unknown): void => {
   if (!isPlainData(rune)) return
   if (FACTS.has(rune)) return
-  if (DEV) freezeValues(rune)
+  freezeValues(rune)
   if (!Object.isFrozen(rune)) Object.freeze(rune)
 }
 
