@@ -43,7 +43,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { asReadOf, functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
+import { asReadOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -992,11 +992,14 @@ const isWrittenConfig = (rune: Rune): rune is RuneConfig => !isFunctionRune(rune
  * made before its config is known.
  */
 const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyArray<Rune>, key: K): RuneConfig[K] | undefined =>
-  // Found from the last rune back, with no list made on the way: asked twice of every ward.
-  Option.getOrUndefined(
-    Option.map(
-      Arr.findLast(runes, (rune): rune is RuneConfig => isWrittenConfig(rune) && Predicate.isNotUndefined(rune[key])),
-      (rune) => rune[key],
+  // Found from the last rune back, with no list made on the way. Read untracked, as the ward's made:
+  // a getter's is read for what it is now, not followed.
+  untrack(() =>
+    Option.getOrUndefined(
+      Option.map(
+        Arr.findLast(runes, (rune): rune is RuneConfig => isWrittenConfig(rune) && Predicate.isNotUndefined(rune[key])),
+        (rune) => rune[key],
+      ),
     ),
   )
 
@@ -1504,7 +1507,10 @@ const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): 
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
   (begin: () => Begun, open: boolean): HookWardOf =>
-  (...runes) => {
+  (...written) => {
+    // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
+    // and a plain value in it can't change. One `createRune` made is fixed already.
+    const runes = fixedRunes(written)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -1536,7 +1542,7 @@ const wardOf =
     if (runes.length === 1) {
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
-      if (!isFunctionRune(only) && isPlainConfig(only)) {
+      if (!isFunctionRune(only) && isPlainRune(only)) {
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
@@ -1570,7 +1576,8 @@ const wardOf =
         // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
         // and whether it's shown, mounted and leaving are the finished ward's own accessors.
         if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
-        return functionOf(each)(handle)
+        // Its config fixed once it's made, as a rune written as one is.
+        return fixedRunes([functionOf(each)(handle)])[0] as RuneConfig
       })
     }
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).

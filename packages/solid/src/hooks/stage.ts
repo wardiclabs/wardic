@@ -40,7 +40,7 @@ import { type Accessor, createEffect } from "solid-js"
 import type * as Config from "@wardic/core/unstable/Config"
 import type { Stage, StageDragConfig, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
-import { type FitRune, type GivenRune, isFunctionRune, joined, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesGiven, type RunesTaken, type TransitionKey, type WardicKeys } from "./rune.ts"
+import { fixedRunes, type FitRune, type GivenRune, isFunctionRune, joined, madeRune, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesGiven, type RunesTaken, type TransitionKey, type WardicKeys } from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 import { type HookWard, type HookWardOf, showing, type ShowState, showState, withMounted } from "./ward.ts"
 import { hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
@@ -187,8 +187,8 @@ export type OnAStageOf<S> = OnAStageWith<SubjectValues<S>, EveryStageName>
  */
 export type StageRuneOf = <P extends object>(config: GivenRune<P, OnAStage>) => MadeRune<P, OnAStage>
 
-/** The config itself, as the page's `createRune(config)` is: only its type is a Stage's. */
-const stageRune = ((config: object): object => config) as StageRuneOf
+/** The config itself, fixed once made, as the page's `createRune(config)` is: only its type is a Stage's. */
+const stageRune = ((config: object): object => madeRune(config)) as StageRuneOf
 
 /**
  * What a Stage's ward is given first: its Subject as it is, else a rune. Not an accessor of its
@@ -273,7 +273,9 @@ const subjectOnShow =
 /** `createWard(...runes)` over `stage`'s own ward, a rune's `subject` its Subject. */
 const stageWardOf =
   (stage: HookStage): HookWardOf =>
-  (...runes) => {
+  (...written) => {
+    // Each rune fixed as the ward is made of it, as the page's are.
+    const runes = fixedRunes(written)
     if (runes.some(isFunctionRune)) throw new Error(NO_FUNCTION_RUNE)
     const state = showState()
     // `show`'s wiring without the page's half: a Stage's Subject has no style to hide by.

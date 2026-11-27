@@ -1128,7 +1128,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // `animate` with `initial={false}` (its own, inherited, or its presence's first render, #134).
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
   if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(initialConfig, node.inherited, presenceBlocks))) throw new Error(STARTS_AT_PENDING)
-  const start = Spine.startOf(initialConfig, node.inherited, presenceBlocks, untrack)
+  // Untracked as a whole: a target that's a store's (a store given as a hook's rune) is read here,
+  // in the component's body, for its values now.
+  const start = untrack(() => Spine.startOf(initialConfig, node.inherited, presenceBlocks, untrack))
   // Read once by the provider (#618, M1).
   const { project } = useWardicRenderer()
 

@@ -31,7 +31,7 @@ import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import { $PROXY, untrack } from "solid-js"
+import { $PROXY, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import type { HookWard } from "./ward.ts"
@@ -553,13 +553,218 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  *
  *     const lift = createRune({ whileHover: { y: -4 } })
  *     const spring = (stiffness: number) => createRune({ transition: { type: "spring", stiffness, damping: 28 } })
+ *
+ * **A rune is fixed once made.** Its keys are the ones it has as it's made, and a plain value in it
+ * (a target, a transition, its variants) can't change: the object given is frozen, the data inside it
+ * too, and setting, adding or deleting a key throws. What changes is an accessor, a function or a
+ * getter, read where the ward reads it (`animate: () => ({ x: x() })`), or a store, whose keys are
+ * the ones it has as the rune is made, each read through the store. What depends on the ward itself
+ * is a function rune. What's under `custom`, `layoutDependency`, `dragControls` and `subject` is the
+ * app's own: the key is fixed, and what's inside it isn't touched.
+ *
+ * So what every ward that takes it would work out of it is worked out once, here ({@link factsOf}),
+ * and a ward of runes made this way reads none of them: a list's rows, a component used many times.
  */
 export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRune
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
-  if (isMake(given)) return { [RUNE]: given }
-  return given
+  if (isMake(given)) return Object.freeze({ [RUNE]: given })
+  return madeRune(given)
+}
+
+/**
+ * `config` made a rune ({@link createRune}): fixed, the data inside it too, and what a ward works out
+ * of it worked out now and kept with it. Read untracked, as it may be made in a component's body: its
+ * getters, and a store's keys, are read for what they are, not followed. A Stage's `createRune` too.
+ */
+export const madeRune = (config: object): object =>
+  untrack(() => {
+    const rune = fixedRune(config, true) as Loose
+    FACTS.set(rune, factsOf(rune, true))
+    return rune
+  })
+
+/**
+ * Each of `runes` fixed as a ward is made of them ({@link fixedRune}), one `createRune` made as it is:
+ * an object given straight to `createWard`, a function rune's config, a list's row's own. The plain
+ * data inside one is frozen in development alone, where it's walked at every ward made: in a build,
+ * the rune itself is frozen and its keys fixed. The runes themselves, but for a store or Solid's
+ * merged props, which are read through an object of their keys as they are now.
+ */
+export const fixedRunes = <R extends ReadonlyArray<unknown>>(runes: R): R => {
+  Arr.forEach(runes, fixInPlace)
+  if (!Arr.some(runes, isProxied)) return runes
+  return untrack(() => Arr.map(runes, (rune) => fixedRune(rune, Boolean(DEV)))) as unknown as R
+}
+
+/**
+ * Keys whose values are the app's own: a rune fixes the key, and leaves what's inside it to the app.
+ * `custom` is handed to its variants, `layoutDependency` compared, `dragControls` driven, and a
+ * Subject is the app's object.
+ */
+const KEPT_AS_GIVEN: ReadonlySet<string> = new Set(["custom", "layoutDependency", "dragControls", "subject"])
+
+/** A store, or Solid's merged or omitted props: read through, never frozen. */
+const isProxied = (value: unknown): boolean => Predicate.isObject(value) && $PROXY in value
+
+/** Plain data a rune holds: an array, or an object of no class, and no store or Solid's merged props. */
+const isPlainData = (value: unknown): value is Readonly<Record<string, unknown>> => {
+  if (!Predicate.isObject(value)) return false
+  if (Predicate.isFunction(value)) return false
+  if ($PROXY in value) return false
+  if (Array.isArray(value)) return true
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (prototype === Object.prototype) return true
+  return prototype === null
+}
+
+/** `value` frozen, and every piece of plain data under it: a getter's value isn't read. */
+const freezeData = (value: unknown): void => {
+  if (!isPlainData(value)) return
+  if (Object.isFrozen(value)) return
+  Object.freeze(value)
+  Arr.forEach(Object.values(Object.getOwnPropertyDescriptors(value)), freezeHeld)
+}
+
+const freezeHeld = (descriptor: PropertyDescriptor): void => freezeData(descriptor.value)
+
+/** The plain data under each of `rune`'s keys frozen, but for what's the app's own ({@link KEPT_AS_GIVEN}). */
+const freezeValues = (rune: Readonly<Record<string, unknown>>): void => {
+  Arr.forEach(Object.keys(rune), (key) => {
+    if (KEPT_AS_GIVEN.has(key)) return
+    const descriptor = Object.getOwnPropertyDescriptor(rune, key)
+    if (Predicate.isUndefined(descriptor)) return
+    freezeData(descriptor.value)
+  })
+}
+
+/**
+ * `rune` fixed: frozen, its plain data too where `deep`, and given back. A store or Solid's merged
+ * props, which change by their own rules and aren't ours to freeze, as an object of the keys they have
+ * now, frozen, each a getter read through them. An object of a class is given back as it is.
+ */
+const fixedRune = (rune: unknown, deep: boolean): unknown => {
+  if (isProxied(rune)) return keysThrough(rune as Readonly<Record<string, unknown>>)
+  if (!isPlainData(rune)) return rune
+  if (deep) freezeValues(rune)
+  if (!Object.isFrozen(rune)) Object.freeze(rune)
+  return rune
+}
+
+/** One of a ward's runes fixed as it's made, where it isn't one {@link createRune} made: frozen where it's plain. */
+const fixInPlace = (rune: unknown): void => {
+  if (!isPlainData(rune)) return
+  if (FACTS.has(rune)) return
+  if (DEV) freezeValues(rune)
+  if (!Object.isFrozen(rune)) Object.freeze(rune)
+}
+
+/** `source`'s keys as they are now, frozen, each read through `source` where it's read. Called untracked. */
+const keysThrough = (source: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
+  const through: Record<string, unknown> = {}
+  Arr.forEach(Object.keys(source), (key) => {
+    Object.defineProperty(through, key, { enumerable: true, get: () => source[key] })
+  })
+  return Object.freeze(through)
+}
+
+/**
+ * What a ward works out of one rune of its own, the same for every ward that takes it: worked out
+ * once for a rune `createRune` made, and kept with it ({@link FACTS}), and for any other as a ward is
+ * made of it.
+ */
+export interface RuneFacts {
+  /** Whether it can be a ward's config as it is, alone ({@link isPlainConfig}). */
+  readonly plain: boolean
+  /** Whether it gives the ward a key: one of the ward config's, and not the hooks' own. */
+  readonly givesTheWard: boolean
+  /**
+   * Whether it has to be joined, key by key ({@link joined}): it follows, or times its followers; it
+   * names states and has no variants of its own; or its `variants` carry timing, or are an
+   * accessor's or a getter's ({@link variantsNeedJoining}).
+   */
+  readonly joins: boolean
+  /** Whether it gives a callback, which the ward calls with what it tells: joined where it's beside another rune. */
+  readonly callback: boolean
+  /** Which of {@link SEEN}'s keys it gives, a bit for each. */
+  readonly seen: number
+  /** The keys it gives the ward, in the order it has them. */
+  readonly keys: ReadonlyArray<string>
+  /**
+   * What each of {@link keys} is fixed as over another rune's, where this one gives it alone: its
+   * value, or its accessor, or {@link ACROSS} for a getter's, read across the runes. Kept for a rune
+   * `createRune` made; for any other it's looked up as it's needed ({@link besideOf}).
+   */
+  readonly fixes: Readonly<Record<string, unknown>> | undefined
+}
+
+/** What's fixed for a getter's key: read across the runes, where it's read. */
+const ACROSS: unique symbol = Symbol("wardic.rune.across")
+
+/**
+ * What's worked out of each rune `createRune` made, held by the rune: the same for every ward made of it.
+ *
+ * Module state (#460, Q7): a cache held weakly by the rune it's for, so it goes with it.
+ */
+const FACTS = new WeakMap<object, RuneFacts>()
+
+/**
+ * `rune`'s facts ({@link RuneFacts}), worked out of its keys, each read once. Read untracked: a getter
+ * is called for whether it names states, and not followed. With `fixes` for a rune that keeps them.
+ */
+const factsOf = (rune: Loose, withFixes: boolean): RuneFacts => {
+  const keys = Object.keys(rune)
+  const own: Array<string> = []
+  let fixes: Record<string, unknown> | undefined
+  if (withFixes) fixes = {}
+  let seen = 0
+  let names = false
+  let variants = false
+  let joins = false
+  let callback = false
+  Arr.forEach(keys, (key) => {
+    const bit = SEEN_BIT.get(key)
+    if (Predicate.isNotUndefined(bit)) seen |= bit
+    if (key === "follow") joins = true
+    if (key === "followers") joins = true
+    // The hooks' own: never the ward's config's.
+    if (OWN_KEYS.has(key)) return
+    own.push(key)
+    if (key === "variants") {
+      variants = true
+      if (variantsNeedJoining(rune)) joins = true
+    }
+    // Its names as they're written: one behind an accessor isn't seen here.
+    if (TARGET_KEYS.has(key) && isLabels(rune[key])) names = true
+    if (AS_GIVEN.has(key)) callback = true
+    if (Predicate.isNotUndefined(fixes)) fixes[key] = fixOf(rune, key)
+  })
+  // It names states and has no variants of its own: a ward given as a parent has to carry them.
+  if (names && !variants) joins = true
+  return { plain: isPlainConfig(rune), givesTheWard: own.length > 0, joins, callback, seen, keys: own, fixes }
+}
+
+/** What's fixed for `key` of `rune` over another rune's, where it alone gives it: its value, or its accessor, or {@link ACROSS} for a getter's. */
+const fixOf = (rune: Loose, key: string): unknown => {
+  const descriptor = Object.getOwnPropertyDescriptor(rune, key)
+  if (Predicate.isUndefined(descriptor)) return ACROSS
+  if (Predicate.isNotUndefined(descriptor.get)) return ACROSS
+  return descriptor.value
+}
+
+/** A rune's facts: kept, for one `createRune` made, or worked out now, as a ward is made of it. */
+const factsFor = (rune: Loose): RuneFacts => {
+  const kept = FACTS.get(rune)
+  if (Predicate.isNotUndefined(kept)) return kept
+  return factsOf(rune, false)
+}
+
+/** Whether one rune can be a ward's config as it is ({@link isPlainConfig}): kept, for one `createRune` made, or worked out now, untracked. */
+export const isPlainRune = (rune: RuneConfig): boolean => {
+  const kept = FACTS.get(rune)
+  if (Predicate.isNotUndefined(kept)) return kept.plain
+  return untrack(() => isPlainConfig(rune))
 }
 
 /** Whether `value` is a `createRune(fn)`. */
@@ -813,18 +1018,22 @@ const givenBy = (config: Loose, key: string): boolean => Object.prototype.proper
  *
  * A key a later rune gives too is found as that rune is read, and fixed again, across them.
  */
-const besideOf = (runes: ReadonlyArray<Loose>, source: Loose, beside: Record<string, unknown>, config: Loose, key: string): unknown => {
-  // A store's key reads as a plain value where it's looked up (Solid 2's answers with the value
-  // itself, where Solid 1's answered with a getter), and is to be followed: read as the ward reads
-  // it, through the store (HY7).
-  if ($PROXY in config) return () => acrossIn(runes, key)
+const besideOf = (runes: ReadonlyArray<Loose>, source: Loose, beside: Record<string, unknown>, config: Loose, facts: RuneFacts, key: string): unknown => {
   if (key === "variants") return () => acrossIn(runes, key)
   if (key in source) return () => acrossIn(runes, key)
   if (key in beside) return () => acrossIn(runes, key)
-  const descriptor = Object.getOwnPropertyDescriptor(config, key)
-  if (Predicate.isUndefined(descriptor)) return () => acrossIn(runes, key)
-  if (Predicate.isNotUndefined(descriptor.get)) return () => acrossIn(runes, key)
-  return descriptor.value
+  // A store is read through an object of its keys' getters (`fixedRunes`), so its keys are getters
+  // here: read as the ward reads them, through the store (HY7).
+  const fixed = fixedIn(facts, config, key)
+  if (fixed === ACROSS) return () => acrossIn(runes, key)
+  return fixed
+}
+
+/** What's fixed for `key` of `config`: kept in its facts, for a rune `createRune` made, else looked up now. */
+const fixedIn = (facts: RuneFacts, config: Loose, key: string): unknown => {
+  const fixes = facts.fixes
+  if (Predicate.isUndefined(fixes)) return fixOf(config, key)
+  return fixes[key]
 }
 
 /** Runes that need no joining: `source`, the first that gives the ward a key, and all of them, which the rest of what they give is read across. */
@@ -857,6 +1066,39 @@ interface Reading {
   seen: number
   /** One of them has to be joined, key by key. */
   joined: boolean
+  /** Whether each so far is one `createRune` made, whose facts are kept: the answer for them all can be kept too. */
+  made: boolean
+}
+
+/**
+ * What runes `createRune` made are read through as, given together in this order: the same for every
+ * ward made of them, so kept, a step a rune ({@link readThroughOf}). `known` once it's been worked out;
+ * `through` is then the answer, none where they're joined.
+ */
+interface Combined {
+  known: boolean
+  through: ReadThrough | undefined
+  readonly next: WeakMap<object, Combined>
+}
+
+/**
+ * The answers for runes `createRune` made, by the runes in the order they're given, from the first.
+ *
+ * Module state (#460, Q7): a cache held weakly by the runes it's for, so it goes with them.
+ */
+const COMBINED = new WeakMap<object, Combined>()
+
+/** The step for `configs` from `at` on, made as it's first asked for; none where one isn't a rune `createRune` made. */
+const combinedAt = (configs: ReadonlyArray<object>, at: number, steps: WeakMap<object, Combined>): Combined | undefined => {
+  const rune = configs[at] as object
+  if (!FACTS.has(rune)) return undefined
+  let step = steps.get(rune)
+  if (Predicate.isUndefined(step)) {
+    step = { known: false, through: undefined, next: new WeakMap() }
+    steps.set(rune, step)
+  }
+  if (at === configs.length - 1) return step
+  return combinedAt(configs, at + 1, step.next)
 }
 
 /**
@@ -872,14 +1114,25 @@ interface Reading {
  * fixed that way, `onUpdate` was asked for and never told (HY5). A callback of the source's own is
  * the ward's as it's written.
  *
- * In one pass over the runes, each one's keys listed once ({@link readRune}). It was four: one for
- * what has to be joined, reading eight keys of every rune, one to find the source, one for what's
- * beside it, and for each key there a pass over every rune. A ward of five runes paid a microsecond
- * for it as it was made.
+ * In one pass over the runes, each one's facts read once ({@link readRune}): kept with a rune
+ * `createRune` made, and worked out for any other. Where every rune is one `createRune` made, the
+ * answer is the same each time they're given together in that order, and kept too ({@link COMBINED}):
+ * a component that makes its ward of runes kept in constants works none of it out again.
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
+  const step = combinedAt(configs, 0, COMBINED)
+  if (Predicate.isUndefined(step)) return untrack(() => readAll(configs))
+  if (step.known) return step.through
+  const through = readAll(configs)
+  step.through = through
+  step.known = true
+  return through
+}
+
+/** {@link readThroughOf}, worked out: one pass over `configs`. */
+const readAll = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
   const runes = configs as ReadonlyArray<Loose>
-  const reading: Reading = { source: undefined, beside: undefined, seen: 0, joined: false }
+  const reading: Reading = { source: undefined, beside: undefined, seen: 0, joined: false, made: true }
   Arr.forEach(runes, (config) => readRune(reading, runes, config))
   if (reading.joined) return undefined
   const source = reading.source
@@ -897,58 +1150,31 @@ const besideIn = (reading: Reading): Record<string, unknown> => {
 }
 
 /**
- * One rune's own keys, read once ({@link readThroughOf}): whether it has to be joined, whether it's
- * the source, the first to give the ward a key, and what it gives beside the source.
+ * One rune, by its facts ({@link readThroughOf}): whether it has to be joined, whether it's the
+ * source, the first to give the ward a key, and what it gives beside the source.
  */
 const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose): void => {
   if (reading.joined) return
-  if ("follow" in config) {
+  const facts = factsFor(config)
+  reading.seen |= facts.seen
+  if (facts.joins) {
     reading.joined = true
     return
   }
-  if ("followers" in config) {
+  if (!facts.givesTheWard) return
+  const source = reading.source
+  if (Predicate.isUndefined(source)) {
+    reading.source = config
+    return
+  }
+  if (facts.callback) {
     reading.joined = true
     return
   }
-  // A store's keys and names are read once here, as any rune's are, and said to be: what the ward
-  // reads of it afterwards it reads through the store, and follows.
-  if ($PROXY in config) {
-    untrack(() => readKeys(reading, runes, config))
-    return
-  }
-  readKeys(reading, runes, config)
-}
-
-/** A rune's own keys, each read once ({@link readRune}). */
-const readKeys = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose): void => {
-  let names = false
-  let variants = false
-  Arr.forEach(Object.keys(config), (key) => {
-    const bit = SEEN_BIT.get(key)
-    if (Predicate.isNotUndefined(bit)) reading.seen |= bit
-    // The hooks' own: never the ward's config's.
-    if (OWN_KEYS.has(key)) return
-    if (key === "variants") {
-      variants = true
-      if (variantsNeedJoining(config)) reading.joined = true
-    }
-    // Its names as they're written: one behind an accessor isn't seen here.
-    if (TARGET_KEYS.has(key) && isLabels(config[key])) names = true
-    const source = reading.source
-    if (Predicate.isUndefined(source)) {
-      reading.source = config
-      return
-    }
-    if (source === config) return
-    if (AS_GIVEN.has(key)) {
-      reading.joined = true
-      return
-    }
-    const beside = besideIn(reading)
-    beside[key] = besideOf(runes, source, beside, config, key)
+  const beside = besideIn(reading)
+  Arr.forEach(facts.keys, (key) => {
+    beside[key] = besideOf(runes, source, beside, config, facts, key)
   })
-  // It names states and has no variants of its own: a ward given as a parent has to carry them.
-  if (names && !variants) reading.joined = true
 }
 
 /** What a rune read through is viewed over, for its keys as they read ({@link Joined.asRead}): every answer is the view's. */
