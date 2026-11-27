@@ -17,7 +17,7 @@ import { DomLive } from "@wardic/dom"
 import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
-import { makeWard } from "@wardic/solid/hooks/index"
+import { createRune, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import { createSignal, flush, For, isPending, Show } from "solid-js"
 
@@ -426,6 +426,42 @@ const HookParts10 = () => (
     <For each={items}>{() => <HookParts10Box />}</For>
   </Show>
 )
+// The same runes, made by `createRune` as constants, as runes are written to be: each fixed and worked
+// out once, and a ward made of them works none of it out again.
+const MADE = {
+  fades: createRune({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }),
+  moves: createRune({ animate: () => ({ opacity: target().o, "background-color": target().c }) }),
+  hovers: createRune(HOVERS),
+  presses: createRune(PRESSES),
+  focuses: createRune(FOCUSES),
+  keyed: createRune(KEYED),
+  leaves: createRune(LEAVES),
+  // Typed as the constant: `createRune`'s type for a `viewport` isn't one `createWard` takes under
+  // `exactOptionalPropertyTypes` (a probe type bug, not this page's). The same object either way.
+  views: createRune(VIEWS) as unknown as typeof VIEWS,
+  styled: createRune(STYLED),
+  named: createRune(NAMED),
+}
+/** `?kind=hook-parts-5-made`: five runes, a key each, every one made by `createRune`. */
+const HookParts5MadeBox = () => {
+  const card = hooks.createWard(MADE.fades, MADE.moves, MADE.hovers, MADE.presses, MADE.focuses)
+  return <div class="b" {...card()} />
+}
+const HookParts5Made = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookParts5MadeBox />}</For>
+  </Show>
+)
+/** `?kind=hook-parts-10-made`: ten runes, a key each, every one made by `createRune`. */
+const HookParts10MadeBox = () => {
+  const card = hooks.createWard(MADE.fades, MADE.moves, MADE.hovers, MADE.presses, MADE.focuses, MADE.keyed, MADE.leaves, MADE.views, MADE.styled, MADE.named)
+  return <div class="b" {...card()} />
+}
+const HookParts10Made = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookParts10MadeBox />}</For>
+  </Show>
+)
 // The rows that enter and leave: all `n`, then none.
 const [rows, setRows] = createSignal<ReadonlyArray<number>>([])
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } } as const
@@ -453,6 +489,8 @@ const pages = {
   "hook-parts-5": HookParts5,
   "hook-parts-5-shared": HookParts5Shared,
   "hook-parts-10": HookParts10,
+  "hook-parts-5-made": HookParts5Made,
+  "hook-parts-10-made": HookParts10Made,
   presence: Presence,
   "hook-rows": HookRows,
   wardic: Wardic,

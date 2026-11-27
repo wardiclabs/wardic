@@ -171,6 +171,8 @@ type Kind =
   | "hook-parts-5"
   | "hook-parts-5-shared"
   | "hook-parts-10"
+  | "hook-parts-5-made"
+  | "hook-parts-10-made"
   | "presence"
   | "hook-rows"
   | "wardic"
@@ -529,6 +531,8 @@ if (hooksMode) {
     | "hook-parts-5"
     | "hook-parts-5-shared"
     | "hook-parts-10"
+    | "hook-parts-5-made"
+    | "hook-parts-10-made"
   const WARD_TASKS = ["mount", "firstFrame", "retarget", "restRetarget", "unmount"] as const
   // A rows page's round in a round's shape (`page-v2.tsx`'s `rowsRound`): its tasks, as they're named here.
   const ROW_TASKS = ["mount", "firstFrame", "retarget", "restRetarget"] as const
@@ -540,8 +544,11 @@ if (hooksMode) {
     { title: "five keys, five runes, a key each: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5", tasks: WARD_TASKS, label: (task) => task },
     { title: "five keys, five runes, `initial` and `animate` each given by two: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5-shared", tasks: WARD_TASKS, label: (task) => task },
     { title: "ten keys, ten runes, a key each: createWard(...ten) / w.ward(config)", base: "instance-ward-10", head: "hook-parts-10", tasks: WARD_TASKS, label: (task) => task },
+    // The same, each rune made by `createRune` and kept in a constant, as runes are written to be.
+    { title: "five keys, five runes made by createRune: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5-made", tasks: WARD_TASKS, label: (task) => task },
+    { title: "ten keys, ten runes made by createRune: createWard(...ten) / w.ward(config)", base: "instance-ward-10", head: "hook-parts-10-made", tasks: WARD_TASKS, label: (task) => task },
   ]
-  const RUNE_KINDS: ReadonlyArray<HookKind> = ["instance-ward-5", "hook-ward-5", "hook-parts-5", "hook-parts-5-shared", "instance-ward-10", "hook-parts-10"]
+  const RUNE_KINDS: ReadonlyArray<HookKind> = ["instance-ward-5", "hook-ward-5", "hook-parts-5", "hook-parts-5-shared", "hook-parts-5-made", "instance-ward-10", "hook-parts-10", "hook-parts-10-made"]
   const HOOK_PAIRS: ReadonlyArray<Pair> = [
     { title: "createWard(config), no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWard(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
@@ -565,6 +572,8 @@ if (hooksMode) {
     "hook-parts-5": [],
     "hook-parts-5-shared": [],
     "hook-parts-10": [],
+    "hook-parts-5-made": [],
+    "hook-parts-10-made": [],
   }
   for (let r = 0; r < reps; r++) {
     // Today's pages first on even reps, the hooks' first on odd ones.
