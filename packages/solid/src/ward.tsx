@@ -455,7 +455,12 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
   },
 }
 
-/** {@link WARD_MEMBER_KEYS} on one prototype over `Function.prototype`. */
+/**
+ * {@link WARD_MEMBER_KEYS} on one prototype over `Function.prototype`.
+ *
+ * Module state (#460, Q7): made once, and added to once more where the hooks are loaded
+ * ({@link shareMembers}), with their own members for every ward.
+ */
 const WARD_MEMBERS: object = /*#__PURE__*/ Object.create(Function.prototype, WARD_MEMBER_KEYS)
 
 /**

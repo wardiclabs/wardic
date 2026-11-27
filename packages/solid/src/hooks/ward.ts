@@ -30,7 +30,7 @@
 import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
-import { constVoid } from "effect/Function"
+import { constUndefined, constVoid } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
@@ -805,6 +805,11 @@ interface Popped {
   readonly ended: () => void
 }
 
+/**
+ * What a `show` ward's place in the layout does ({@link Popped}), made the first time something
+ * happens to it past its mount: it's hidden, shown again, let go of or ended. A ward that's shown
+ * from its mount to its end makes none of it.
+ */
 const poppedOf = (
   ward: Ward,
   made: Joined,
@@ -1167,6 +1172,10 @@ const SHARED: PropertyDescriptorMap = {
   next: sharedListening("next"),
   each: sharedListening("each"),
 }
+// Module state (#460, Q7): the one prototype every client ward shares has the hooks' members added
+// to it, once, as this module loads. Nothing a ward made before it reads differently: the members
+// here are the hooks' own, and the three that take a base member's place answer as it did for a
+// ward the hooks keep nothing of.
 shareMembers(SHARED)
 
 /** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
@@ -1310,7 +1319,7 @@ const wiredFor = (ward: Ward, state: ShowState, runes: Joined, exits: ((now: See
   // landing for a wiring that reads none. Read at each landing: a presence that takes the ward adds
   // what it's told to. A server's ward has no lifecycle, and nothing lands there.
   const sensed = sensedOf(ward)
-  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.landingsHeardBy({ landed: () => state.landed(), failed: landingFailed(getOwner()) }))
+  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.landingsHeardBy({ next: () => state.landed(), error: landingFailed(getOwner()) }))
   popping(ward, runes, state, exits)
 }
 
@@ -1460,9 +1469,6 @@ const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): 
   return joinedNow
 }
 
-/** No wiring of a ward's own: one with no `show`. */
-const NOT_SHOWN = (): undefined => undefined
-
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
   (begin: () => Begun, open: boolean): HookWardOf =>
@@ -1501,7 +1507,7 @@ const wardOf =
       if (!isFunctionRune(only) && isPlainConfig(only)) {
         begun.config(() => only as ReadByKey)
         const ward = begun.made(wardFor([only], () => wardWith(only as WardConfig, kind)))
-        return plain(ward, takingOf([only], () => joinedOf(begun, runes, [only], NOT_SHOWN)))
+        return plain(ward, takingOf([only], () => joinedOf(begun, runes, [only], constUndefined)))
       }
     }
     const follow = followOf(runes)
