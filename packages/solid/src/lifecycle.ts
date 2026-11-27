@@ -265,6 +265,12 @@ const PAN_EVENT: Record<Drag.Sample["phase"], MovementEvent | undefined> = {
   end: "panEnd",
 }
 
+/** What hears a ward's landings for the hooks ({@link Lifecycle.landingsHeardBy}): each one, and one that failed. */
+export interface Landings {
+  readonly landed: () => void
+  readonly failed: (error: unknown) => void
+}
+
 /**
  * A ward's lifecycle, made under its `owner`. It's the spine's {@link AnimationHooks}; the ward
  * hands over {@link Lifecycle.read} as `settled` and {@link Lifecycle.wait} as `next`, and calls
@@ -299,6 +305,8 @@ export class Lifecycle implements Spine.AnimationHooks {
   private tapWaiting: ((tap: WardPressInfo | undefined) => void) | undefined = undefined
   // The `next(name)` calls waiting, made at the first; and whether the ward is gone.
   private events: Waiters<WardEvents> | undefined = undefined
+  // The hooks' own word of each landing ({@link Lifecycle.landingsHeardBy}): none for a ward whose `show` isn't theirs.
+  private heard: Landings | undefined = undefined
   // The drag sensors given the ward (#884), made at the first.
   private samples: Set<(sample: Drag.Sample) => void> | undefined = undefined
   private disposed = false
@@ -362,11 +370,32 @@ export class Lifecycle implements Spine.AnimationHooks {
     // In the landing's own flush, not a start's microtask after: the count equals the landings, so
     // `settled()` reads the landing, never pending (SE6, a Retarget with nothing to animate).
     this.tellStarts()
+    this.tellWaiting()
+    // After the waits and the listeners, where a listener for `settled` was told.
+    UndefinedOr.map(this.heard, (heard) => heard.landed())
+  }
+
+  /** A landing told to whatever waits or listens for `settled`: nothing is read of it where nothing does. */
+  private tellWaiting(): void {
     const resolve = this.waiting
     if (Bool.and(Predicate.isUndefined(resolve), Predicate.isUndefined(this.events))) return
     this.waiting = undefined
     if (Predicate.isNotUndefined(resolve)) resolve(this.lastLanding() as WardSettled)
     this.tell("settled", this.landing)
+  }
+
+  /**
+   * The hooks' own word of each landing, and of one that failed (probe: hooks-first), until the
+   * returned stop: one listener, called as each is told, and after any `next`, `each` or `when`.
+   * `show`'s wiring hears a ward's landings this way, a list's row among them. A listener for
+   * `settled` ({@link listen}) had the ward make its waits and read each landing for it, a ward at a
+   * time, to tell a wiring that reads neither.
+   */
+  landingsHeardBy(heard: Landings): () => void {
+    this.heard = heard
+    return () => {
+      if (this.heard === heard) this.heard = undefined
+    }
   }
 
   /**
@@ -383,6 +412,7 @@ export class Lifecycle implements Spine.AnimationHooks {
     this.waiting = undefined
     if (Predicate.isNotUndefined(resolve)) resolve(failure)
     UndefinedOr.map(this.events, (events) => events.fail("settled", error))
+    UndefinedOr.map(this.heard, (heard) => heard.failed(error))
   }
 
   /** A hover's start or end on `element` (#257): its start is the first `hover` too (#397). */

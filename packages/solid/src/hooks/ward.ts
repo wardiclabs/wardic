@@ -191,6 +191,12 @@ export interface ShowState {
    */
   left: () => void
   /**
+   * Whether its ward ends as it goes, never to be shown again: a list's row ({@link whenLeft}). It
+   * has nowhere to rest while hidden, then, and isn't hidden. Read as its `animate` and its `style`
+   * are, after whoever made it has said so.
+   */
+  ends: boolean
+  /**
    * What's on the page, by identity: another once what was there has gone. Whether it's mounted, for a
    * `show` ward; a presence's value, which one value takes over from another with nothing between.
    * What its exits' ends are told by ({@link tellingExits}).
@@ -223,6 +229,7 @@ export const showState = (): ShowState => {
     gone: constVoid,
     letGo: constVoid,
     left: constVoid,
+    ends: false,
     // Read late: `show`'s wiring gives it its `mounted`.
     onPage: () => state.mounted(),
     awaited: true,
@@ -498,10 +505,15 @@ export const showing =
         if (show()) return shown
         const leaving = exit()
         if (Predicate.isUndefined(leaving)) return shown
+        // A ward that ends as it goes has nowhere to rest: it stays where it left to, and whether
+        // it's mounted isn't read for it, so nothing is worked out again as it goes.
+        if (state.ends) return leaving
         if (mounted()) return leaving
         return rest(leaving)
       },
       style: (style) => {
+        // Nor is it hidden: it's off the page in the flush it goes in.
+        if (state.ends) return style
         if (mounted()) return style
         if (Predicate.isString(style)) return `${style};display:none`
         if (isPlain(style)) return { ...style, display: "none" }
@@ -1292,12 +1304,13 @@ const wiredFor = (ward: Ward, state: ShowState, runes: Joined, exits: ((now: See
       }
     }
   }
-  // Each landing, heard from its lifecycle as it's told, as its reads hear its gestures: not an
-  // effect over `ward.when("settled")`, a memo that pends until the first, with an error of
-  // Solid's made for each, a row's or a ward's. Read at each landing: a presence that takes the
-  // ward adds what it's told to. A server's ward has no lifecycle, and nothing lands there.
+  // Each landing, told by its lifecycle to the one listener the hooks have there: not an effect over
+  // `ward.when("settled")`, a memo that pends until the first, with an error of Solid's made for
+  // each; and not a listener for `settled`, which had the ward make its waits and read every
+  // landing for a wiring that reads none. Read at each landing: a presence that takes the ward adds
+  // what it's told to. A server's ward has no lifecycle, and nothing lands there.
   const sensed = sensedOf(ward)
-  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.listen("settled", { next: () => state.landed(), error: landingFailed(getOwner()) }))
+  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.landingsHeardBy({ landed: () => state.landed(), failed: landingFailed(getOwner()) }))
   popping(ward, runes, state, exits)
 }
 
@@ -1392,13 +1405,15 @@ export const letGo = (ward: object): void => {
 }
 
 /**
- * Has `then` called once `ward` has gone ({@link ShowState.left}): a list's, for its row. False for
- * a ward that tells no such thing, which the list watches for itself: a Stage's.
+ * Has `then` called once `ward` has gone ({@link ShowState.left}): a list's, for its row, which is
+ * dropped then and its ward ended ({@link ShowState.ends}). False for a ward that tells no such
+ * thing, which the list watches for itself: a Stage's.
  */
 export const whenLeft = (ward: object, then: () => void): boolean => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return false
   state.left = then
+  state.ends = true
   return true
 }
 
