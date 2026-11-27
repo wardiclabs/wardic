@@ -1277,6 +1277,40 @@ What it says, against the gate (no more than 5% over):
 
 **Where that leaves the gate.** What's left of one ward's 3 µs is what a hooks ward is: its three reads of its own and its six gesture reads defined on it (`withMounted`, 0.6), its own `when`, `next` and `each` (`withOwnEvents`, 0.5), and being ready for a presence to take it, its `animate` read through a signal of its own. A row adds its root, `show`'s two memos and signal, and four effects (the exits' telling, `pop`'s two, its own end). None is a defect of the kind the two fixes were, and trimming them further is no longer a trim: it's fewer effects doing the same work in one, the members moved to a prototype of the hooks' own, or, for a list, one presence for its rows. Those are the owner's to choose between, with these numbers (*What's next*, 5).
 
+### The hooks as the base
+
+The owner asked why the hooks cost what they do, and whether taking the components out of the base would end it. The answer the profile gives: `w.div` and `createWard` both make the same ward (`wardWith`, `ward.tsx`), and `createWard` runs none of `w.*`'s code, so cutting `w.*` can't make it faster. What costs is that the hooks wrap that ward from outside: members defined on every ward, every ward with an `animate` wired in case a presence takes it, and a list's row a `show` ward of its own. A hooks-only app already ships no `w.*`.
+
+Settled with the owner in a grill on 2026-11-26 and 27, twenty-two answers:
+
+- **There is one ward, and it's `createWard`'s,** with no wrapper around it. "Cut the ward" meant the `w.*` component, not the ward. Solid 2 only; nothing a developer writes changes.
+- **Speed first, in three steps,** each timed and each a place to stop: the ward's reads, `mounted`, `shown`, `exiting` and `"ready"` built in, on the one prototype every Solid 2 ward shares; a ward handed to `createPresence` directly, with nothing wired on every animated ward in case; one presence for a list's rows.
+- **The hooks' way of leaving stays as it is.** The steps move where its bookkeeping lives, and nothing else.
+- **The Solid 2 library files may be edited;** core and dom are added to, no more, and anything more is discussed with the owner first.
+- **Checked by** every test as it stands, both compilers, and after each step the paired run against today's API with the 5% gate, the hooks before against after, and the bundle's size.
+- **Then the components go,** all of them in the end, which of the last few are needed being the owner's to discuss with the list above (*What a component does that its hook doesn't*). Their tests are rewritten as a ward's and a rune's, the same assertions, an area at a time; one for what the hooks can't do yet goes on that list. No file is deleted without the owner's word.
+
+**The baseline,** the paired run of the finished speed work (59539da4) that was owed, taken on 2026-11-27 with nothing else timing on the box, checked at every poll:
+
+| 1,000 of | task | today | hooks | hooks over today |
+| --- | --- | --- | --- | --- |
+| `createWard(config)` | mount | 28.23 | 30.36 | +6.9% [+4.4 to +12.0] |
+| | firstFrame | 8.24 | 8.33 | +1.3% [−0.7 to +4.4] |
+| | retarget | 10.38 | 10.80 | +4.7% [+1.3 to +5.4] |
+| | restRetarget | 10.20 | 10.24 | +0.2% [−1.2 to +1.0] |
+| | unmount | 2.59 | 2.79 | +5.4% [+4.3 to +9.8] |
+| `createWard(a, b)` | mount | 28.23 | 30.60 | +7.9% [+7.7 to +10.3] |
+| | firstFrame | 8.24 | 8.67 | +5.2% [+2.9 to +6.8] |
+| | retarget | 10.38 | 11.18 | +7.4% [+1.1 to +8.6] |
+| | restRetarget | 10.20 | 10.65 | +4.7% [+1.1 to +7.2] |
+| | unmount | 2.59 | 2.82 | +10.6% [+3.9 to +12.6] |
+| `createWards(rows)` | enter | 31.64 | 35.21 | +11.4% [+8.5 to +12.9] |
+| | firstFrame | 7.32 | 7.94 | +6.7% [+4.4 to +9.2] |
+| | leave | 11.14 | 10.86 | −2.4% [−3.9 to −0.9] |
+| | until gone | 213.87 | 215.51 | +1.0% [−0.2 to +1.1] |
+
+Taken alone, the speed work reads better than it did beside the other session's bench: one ward's mount is 6.9% over where that run had 13.2%, and its retarget, 4.7%, is inside the gate. So reading one plain rune through did pay for one ward, which that run couldn't show. What's over the gate from here: a mount (6.9%), a list's enter (11.4%) and its first frame (6.7%), and the two-rune ward, which is still joined.
+
 ## What was converted
 
 Wave 1: 12 examples and the shell. Each keeps the class names and attributes the smoke test looks for.
@@ -1496,6 +1530,73 @@ Each was made for a reason. This table is for whoever proposes the idea: nothing
 | A function as a part | ADR-0045 (#259) refuses a whole config given as a function. | `createPart(fn)` marks one; a bare function is still refused. |
 | A `frame` value against `animate` | ADR-0043: "the entry wins." | The plan follows it. |
 | The names `follow` and `followers` | `CONTEXT.md` uses Lead and Follower for the two `layoutId` twins. | For the naming round. |
+
+## What a component does that its hook doesn't
+
+Read out of the code on 2026-11-27, at the owner's word, before anything is built from it: the owner's aim is a Solid 2 binding with no components, and this is what stands between. Each line was read in the file named, unless it says it's inferred. Nothing here is decided; the owner picks.
+
+**`w.*`, `wardic.*` and `create(Component)`** are covered by `createWard(...runes)` spread on an element or on a library's part, and all 36 storefront examples run on it. Not covered:
+
+- **SVG on a server:** an attribute key renders as an attribute only by the component's tag (`element.tsx`, `ward.tsx`'s `tag`); no hook passes one.
+- **`subject`** takes an HTML element only, and has no Starting style on a server.
+- **Variants through the tree:** an element wraps its children in its ward's Provider; the hooks have `follow`, said by name, and a follower's own name stops there.
+- **`create(Component)`'s checks:** the error for a `ref` that isn't forwarded, and a drag's defaults set on the element (inferred: nothing in the hooks matches).
+- **With nothing set up, a Feature arrives after its ward is made;** `wardic.*` has every one at once.
+- Not determined: a dynamic tag (`<Dynamic>`, `as`).
+
+**`<AnimatePresence>`** is covered by `show`, `createPresence(ward, value)` (its `wait`), `createWards` (its `sync`, and `popLayout` by `pop`), `enter: false`, the ward's own `custom`, and `exiting()` with its exit events. Not covered:
+
+- **What its author doesn't remove,** a router's page or children handed in: `<Presence>` is `<AnimatePresence>` itself. The hook route is `subject` rows, one root, in a browser only.
+- **`wait` over a list:** `createWards` never waits.
+- **`initial={false}` for every ward below:** the hooks say it ward by ward (inferred).
+- **`propagate`:** `follow` goes by variant names, and an inner ward's own `exit` isn't run.
+- **One handle for every leaver:** `createWards` hands out rows only.
+- **`presenceAffectsLayout={false}`:** a hook ward always tells the projection.
+- **`usePresence()`'s `safeToRemove`:** none (inferred).
+- **A Batch's leaving members** read the presence's context: no hook form.
+- **A presence's ward with an `exit` and no `animate`** leaves at once; and a view opened again waits out its close.
+- Not determined: SVG children. Nested presences are tested only as a leader and its followers.
+
+**`<Reorder>`** (`Group`, `Item`, and the Batch pair) is covered by `createReorder`, auto-scroll with it. Not covered:
+
+- **Batch reorder:** no hook form at all (35 tests of today's).
+- **`key`,** for items made again.
+- **The list's own element takes no runes:** a ref and a style, where `Reorder.Group` is a `w.*`.
+- **A function rune and `follow` on a row;** `"ready"` and `focusing()` on a row.
+- **Untested on the hooks:** drag handles, `axis` `"x"` and `"xy"`, values in a store, a server, hydration.
+
+**`<WardicConfig>`:** `makeWard({ reducedMotion })` covers that one, for the whole page. Not covered: the Config transition, `skipAnimations`, `transformPagePoint`, and any scope smaller than the page.
+
+**`<LayoutGroup>`:** `layoutDependency` is a ward's key. Not covered: the `id` that namespaces `layoutId`s. A hook ward reads the group it's made under, and one made in a component's body is above the JSX that would have put it in one.
+
+**`<WardicProvider>`** is unnecessary for an app: a context read falls back to the page's own, and every storefront route runs with none. What it still does: idle prewarm; disposal (the page's runtime never ends); and a second Environment, or one a test, since `makeWard` is module state and its last call wins.
+
+**`<LazyWardic>`** is unnecessary: a ward loads what its config uses. Two edges: a colour only an accessor gives later isn't seen, and a drag set up before `layout` has arrived misplaces a reordered row.
+
+**`<WardicStage>`** is parked (*What's next*, 4): five readers still need its context, and a Stage's hooks have no `follow`, `pop`, function rune, `props`, exit events or `"ready"`.
+
+**`<Presence>`** is the hooks' own, and is itself a component: it goes only with a hook form for what its author doesn't remove.
+
+**Made unnecessary by the hooks,** beside the two above: `createWardic` and its `w` (`makeWard`), `ward.Provider` and `WardicVariantContext` (`follow`, within its limit), `useIsPresent` and `usePresenceData` (`ward.shown()`, the ward's own `custom`).
+
+**The tests to rewrite,** 147 Solid 2 files that aren't the hooks' (grouped by file name, tests counted by `it(`):
+
+| Area | Files | Tests | Does a hooks test cover it? |
+| --- | --- | --- | --- |
+| Element basics | 40 | 236 | Partly: runes on a server, reads, `ref`, `props`; not retargets, keyframes, transitions, `settled`, errors |
+| Gestures | 15 | 110 | Partly: the reads, `"ready"`; not events, drag, controls, inertia, keys |
+| Layout | 11 | 64 | Partly: twins on a leave; not layout itself |
+| Presence | 13 | 67 | Partly: 30 tests; not SVG, `usePresence`, `key`, order |
+| Reorder | 6 | 78 | Partly: 8 tests; Batch reorder (35), no |
+| Variants | 6 | 35 | Thinly; no stagger |
+| Server and hydration | 24 | 150 | Partly: 18 server, 4 hydrate; not Appear frames, Reorder, Batch, SVG |
+| Stage | 2 | 14 | Partly: wards only |
+| Features, provider, config | 9 | 35 | Partly |
+| Batch | 5 | 27 | No |
+| Live values, imperative | 8 | 47 | No; components are scaffolding there |
+| Types, entries | 8 | 50 | Partly |
+
+111 of the 147 name a component other than the provider, and 118 name the provider. 32 give an Environment other than the plain one, which the hooks can't do test by test. Eight helper files use components.
 
 ## Running it
 
