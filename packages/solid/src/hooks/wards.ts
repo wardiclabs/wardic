@@ -207,17 +207,23 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   // Written as a row's exit lands, from an effect's apply: the list is read again without it.
   const [dropped, drop] = createSignal(0, VERSION_SIGNAL)
 
+  /** A row's item: the list's under its key, and the last one it had once it has left. */
+  const itemOf = (key: unknown, first: T): Accessor<T> => {
+    // Matched by identity, it's the item its row was made for, always: no memo follows the list for it.
+    if (keeping.key === identity) return () => first
+    let last = first
+    return createMemo<T>(() => {
+      const now = present()
+      if (now.has(key)) last = now.get(key) as T
+      return last
+    })
+  }
+
   /** A row for `key`: its ward under a root of its own, owned where the hook was called. */
   const rowFor = (key: unknown, first: T, inFirstList: boolean): Kept<T> =>
     runWithOwner(owner, () =>
       createRoot((dispose) => {
-        // Its item: the list's under its key, and the last one it had once it has left.
-        let last = first
-        const item = createMemo<T>(() => {
-          const now = present()
-          if (now.has(key)) last = now.get(key) as T
-          return last
-        })
+        const item = itemOf(key, first)
         // By its ward, not its key: an item back beside the row it left has two rows under one key.
         const index = (): number => {
           const at = positions().get(made)
