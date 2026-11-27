@@ -43,7 +43,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { asReadOf, functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, type Shown, wiredOf } from "./rune.ts"
+import { asReadOf, functionOf, isFunctionRune, isPlainConfig, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -683,8 +683,21 @@ const putOn = (ward: Ward, subject: unknown, propKeys: PropKeys): void => {
   spread(el, ward, true, isOneOf(propKeys))
 }
 
-/** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`. */
-const wardFor = (configs: ReadonlyArray<RuneConfig>, make: () => Ward): Ward => {
+/**
+ * Whether a pass over a ward's runes saw `what` among them (`SEEN`, `rune.ts`). Yes where there was
+ * no such pass, for runes that are joined: it's to be looked for then, as it was.
+ */
+const sawOf = (seen: number | undefined, what: number): boolean => {
+  if (Predicate.isUndefined(seen)) return true
+  return (seen & what) !== 0
+}
+
+/** No rune's `props`: most wards'. */
+const NO_PROP_KEYS: PropKeys = {}
+
+/** `make`'s ward: a twin's under its own root, when any of `configs` gives it a `layoutId`, which `seen` says where it's known. */
+const wardFor = (configs: ReadonlyArray<RuneConfig>, make: () => Ward, seen?: number): Ward => {
+  if (!sawOf(seen, SEEN.layoutId)) return make()
   if (hasLayoutId(configs)) return twinOf(make)
   return make()
 }
@@ -986,15 +999,6 @@ const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyAr
       (rune) => rune[key],
     ),
   )
-
-/**
- * The `show` known before a function rune of the ward has run: what's wired early for it
- * ({@link showingEarly}). None where no function rune is there to read it early.
- */
-const showKnownEarly = (runes: ReadonlyArray<Rune>): RuneConfig["show"] => {
-  if (!Arr.some(runes, isFunctionRune)) return undefined
-  return knownBeforeFunctionRunes(runes, "show")
-}
 
 /** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
 const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
@@ -1433,14 +1437,25 @@ export const whenLeft = (ward: object, then: () => void, ends: () => boolean): b
  * rune that follows, times its followers or carries timing in its variants is joined, key by key;
  * so is a `createRune(fn)`'s config.
  */
-const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
-  if (Arr.some(runes, isFunctionRune)) return joined(configs, wired)
-  // A binding that makes the ward itself adds to the config it's given (a Reorder row's `value`): a
-  // config of its own, then, and not the rune.
-  if (Predicate.isNotUndefined(begun.make)) return joined(configs, wired)
-  const through = readThroughOf(configs)
+const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined =>
+  madeBy(throughOf(begun, runes, Arr.some(runes, isFunctionRune)), configs, wired)
+
+/** A ward's runes as its one config: read through as they're written where they were found to be (`through`), else joined key by key. */
+const madeBy = (through: ReadThrough | undefined, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined => {
   if (Predicate.isUndefined(through)) return joined(configs, wired)
   return joinedOver(through, wired)
+}
+
+/**
+ * `runes` read through as they're written, where they can be (`readThroughOf`). Not with a function
+ * rune among them, whose config is made as it's called. Nor for a binding that makes the ward itself:
+ * it adds to the config it's given (a Reorder row's `value`), so that's a config of its own, and not
+ * the rune.
+ */
+const throughOf = (begun: Begun, runes: ReadonlyArray<Rune>, anyFunction: boolean): ReadThrough | undefined => {
+  if (anyFunction) return undefined
+  if (Predicate.isNotUndefined(begun.make)) return undefined
+  return readThroughOf(runes as ReadonlyArray<RuneConfig>)
 }
 
 /**
@@ -1523,53 +1538,81 @@ const wardOf =
       // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
       if (!isFunctionRune(only) && isPlainConfig(only)) {
         begun.config(featureKeysOf(only, open))
-        const ward = begun.made(wardFor([only], () => wardWith(only as WardConfig, kind)))
-        return plain(ward, takingOf([only], () => joinedOf(begun, runes, [only], constUndefined)))
+        // Its runes are its one config: the list of them is the one it was called with.
+        const configs = runes as ReadonlyArray<RuneConfig>
+        const ward = begun.made(wardFor(configs, () => wardWith(only as WardConfig, kind)))
+        return plain(ward, takingOf(configs, () => joinedOf(begun, runes, configs, constUndefined)))
       }
     }
-    const follow = followOf(runes)
+    // Whether any is a `createRune(fn)`: asked once here, where each step below asked it of them all.
+    const anyFunction = Arr.some(runes, isFunctionRune)
+    // Runes written plainly are read through as they're written, found in the one pass that reads
+    // them. What else that pass saw of them (`seen`) says which of the steps below this ward needs:
+    // each looked across the runes for itself, for every ward, and most wards need none of them.
+    const through = throughOf(begun, runes, anyFunction)
+    let seen: number | undefined
+    if (Predicate.isNotUndefined(through)) seen = through.seen
+    // A rune read through follows nothing: one that follows is joined.
+    let follow: RuneConfig["follow"]
+    if (Predicate.isUndefined(through)) follow = followOf(runes)
     const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
     // Whether it's shown, where a plain rune says so, before any function rune reads it.
-    const known = showKnownEarly(runes)
-    if (Predicate.isNotUndefined(known)) showingEarly(state, known)
+    if (anyFunction) {
+      const known = knownBeforeFunctionRunes(runes, "show")
+      if (Predicate.isNotUndefined(known)) showingEarly(state, known)
+    }
     // A createRune(fn)'s ward: one that listens, which the finished ward drives.
     let handle: RuneWard | undefined
-    const configs = runes.map((each) => {
-      if (!isFunctionRune(each)) return each
-      // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
-      // and whether it's shown, mounted and leaving are the finished ward's own accessors.
-      if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
-      return functionOf(each)(handle)
-    })
+    let configs = runes as ReadonlyArray<RuneConfig>
+    if (anyFunction) {
+      configs = runes.map((each) => {
+        if (!isFunctionRune(each)) return each
+        // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
+        // and whether it's shown, mounted and leaving are the finished ward's own accessors.
+        if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
+        return functionOf(each)(handle)
+      })
+    }
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
-    const made = joinedOf(begun, runes, configs, showing(state))
+    const made = madeBy(through, configs, showing(state))
     begun.config(made.asRead)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
-    // What its runes' `props` set on its Subject, name by name (`props.ts`).
-    const given = propKeysOf(runePropsOf(configs))
+    // What its runes' `props` set on its Subject, name by name (`props.ts`): none where no rune has any.
+    let given: PropKeys = NO_PROP_KEYS
+    if (sawOf(seen, SEEN.props)) given = propKeysOf(runePropsOf(configs))
+    const refs = sawOf(seen, SEEN.ref)
     const ward = begun.made(
-      wardFor(configs, () => {
-        const bound = bindingWardOf(begun, made.config, internal, given)
-        // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. Made with
-        // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
-        // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
-        // there. In a browser alone: nothing is on show on a server.
-        if (!isServer) refsAtWork(configs, bound, mounted)
-        return bound
-      }),
+      wardFor(
+        configs,
+        () => {
+          const bound = bindingWardOf(begun, made.config, internal, given)
+          // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. Made with
+          // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
+          // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
+          // there. In a browser alone: nothing is on show on a server.
+          if (!isServer && refs) refsAtWork(configs, bound, mounted)
+          return bound
+        },
+        seen,
+      ),
     )
     // A function rune's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
     // Those of them the binding doesn't set itself are carried on its spread, a server's too, and by
     // what `ward.with()` gives. Before anything spreads it.
-    const propKeys = addedTo(ward, given)
-    withCarrying(carrying(ward, propKeys), propKeys)
+    let propKeys = given
+    if (given !== NO_PROP_KEYS) {
+      propKeys = addedTo(ward, given)
+      withCarrying(carrying(ward, propKeys), propKeys)
+    }
     // Given its Subject, it's put on that element here: nothing spreads it.
-    const subject = made.own("subject")
-    if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
+    if (sawOf(seen, SEEN.subject)) {
+      const subject = made.own("subject")
+      if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
+    }
     if (Predicate.isNotUndefined(made.show)) {
       // Its exits are told by the one effect its place in the layout has: they go by the same two
       // things, whether it's shown and whether it's mounted.
@@ -1583,8 +1626,11 @@ const wardOf =
       state.awaited = false
       return withMounted(ward, mounted, shown)
     }
-    // No `show` of its own: a presence may take it, by the runes it was made of.
-    return plain(ward, takingOf(configs, () => made))
+    // No `show` of its own: a presence may take it, by the runes it was made of, where one gives it
+    // an `animate` to leave by.
+    let taking: (() => Joined) | undefined
+    if (sawOf(seen, SEEN.animate)) taking = takingOf(configs, () => made)
+    return plain(ward, taking)
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */

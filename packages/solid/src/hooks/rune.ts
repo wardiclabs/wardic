@@ -827,12 +827,24 @@ export interface ReadThrough {
    * give it nothing: a list's row, a ward with a `show` and one rune more.
    */
   readonly beside: Record<string, unknown> | undefined
+  /** Which of {@link SEEN}'s keys any of the runes gives, a bit for each. */
+  readonly seen: number
 }
+
+/**
+ * Keys only some wards' runes give, each with work of the hooks' own behind it: a rune's `props`
+ * and `ref`, a ward's `subject`, a twin's `layoutId`, and the `animate` a presence takes a ward by.
+ * The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
+ * be looked for across the runes again: a pass apiece, for every ward, most with none of them.
+ */
+export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16 } as const
+const SEEN_BIT: ReadonlyMap<string, number> = new Map(Object.entries(SEEN))
 
 /** What one pass over a ward's runes has found so far ({@link readThroughOf}). */
 interface Reading {
   source: Loose | undefined
   beside: Record<string, unknown> | undefined
+  seen: number
   /** One of them has to be joined, key by key. */
   joined: boolean
 }
@@ -857,12 +869,12 @@ interface Reading {
  */
 export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
   const runes = configs as ReadonlyArray<Loose>
-  const reading: Reading = { source: undefined, beside: undefined, joined: false }
+  const reading: Reading = { source: undefined, beside: undefined, seen: 0, joined: false }
   Arr.forEach(runes, (config) => readRune(reading, runes, config))
   if (reading.joined) return undefined
   const source = reading.source
   if (Predicate.isUndefined(source)) return undefined
-  return { source, configs, beside: reading.beside }
+  return { source, configs, beside: reading.beside, seen: reading.seen }
 }
 
 /** Where what's beside the source is kept, made at the first key there. */
@@ -891,6 +903,8 @@ const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose):
   let names = false
   let variants = false
   Arr.forEach(Object.keys(config), (key) => {
+    const bit = SEEN_BIT.get(key)
+    if (Predicate.isNotUndefined(bit)) reading.seen |= bit
     // The hooks' own: never the ward's config's.
     if (OWN_KEYS.has(key)) return
     if (key === "variants") {
