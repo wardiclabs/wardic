@@ -821,12 +821,11 @@ const isWrittenConfig = (rune: Rune): rune is RuneConfig => !isFunctionRune(rune
  * made before its config is known.
  */
 const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyArray<Rune>, key: K): RuneConfig[K] | undefined =>
+  // Found from the last rune back, with no list made on the way: asked twice of every ward.
   Option.getOrUndefined(
-    Arr.last(
-      Arr.filter(
-        Arr.map(Arr.filter(runes, isWrittenConfig), (each): RuneConfig[K] | undefined => each[key]),
-        Predicate.isNotUndefined,
-      ),
+    Option.map(
+      Arr.findLast(runes, (rune): rune is RuneConfig => isWrittenConfig(rune) && Predicate.isNotUndefined(rune[key])),
+      (rune) => rune[key],
     ),
   )
 
