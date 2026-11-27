@@ -675,7 +675,7 @@ const keysThrough = (source: Readonly<Record<string, unknown>>): Readonly<Record
  * made of it.
  */
 export interface RuneFacts {
-  /** Whether it can be a ward's config as it is, alone ({@link isPlainConfig}). */
+  /** Whether it can be a ward's config as it is, alone ({@link isPlainConfig}): worked out for a rune kept, and `false` for any other, which is asked where it's alone. */
   readonly plain: boolean
   /** Whether it gives the ward a key: one of the ward config's, and not the hooks' own. */
   readonly givesTheWard: boolean
@@ -689,7 +689,7 @@ export interface RuneFacts {
   readonly callback: boolean
   /** Which of {@link SEEN}'s keys it gives, a bit for each. */
   readonly seen: number
-  /** The keys it gives the ward, in the order it has them. */
+  /** Its own keys, in the order it has them: the hooks' own among them, which give the ward nothing. */
   readonly keys: ReadonlyArray<string>
   /**
    * What each of {@link keys} is fixed as over another rune's, where this one gives it alone: its
@@ -713,16 +713,16 @@ const FACTS = new WeakMap<object, RuneFacts>()
  * `rune`'s facts ({@link RuneFacts}), worked out of its keys, each read once. Read untracked: a getter
  * is called for whether it names states, and not followed. With `fixes` for a rune that keeps them.
  */
-const factsOf = (rune: Loose, withFixes: boolean): RuneFacts => {
+const factsOf = (rune: Loose, kept: boolean): RuneFacts => {
   const keys = Object.keys(rune)
-  const own: Array<string> = []
   let fixes: Record<string, unknown> | undefined
-  if (withFixes) fixes = {}
+  if (kept) fixes = {}
   let seen = 0
   let names = false
   let variants = false
   let joins = false
   let callback = false
+  let gives = false
   Arr.forEach(keys, (key) => {
     const bit = SEEN_BIT.get(key)
     if (Predicate.isNotUndefined(bit)) seen |= bit
@@ -730,7 +730,7 @@ const factsOf = (rune: Loose, withFixes: boolean): RuneFacts => {
     if (key === "followers") joins = true
     // The hooks' own: never the ward's config's.
     if (OWN_KEYS.has(key)) return
-    own.push(key)
+    gives = true
     if (key === "variants") {
       variants = true
       if (variantsNeedJoining(rune)) joins = true
@@ -742,7 +742,11 @@ const factsOf = (rune: Loose, withFixes: boolean): RuneFacts => {
   })
   // It names states and has no variants of its own: a ward given as a parent has to carry them.
   if (names && !variants) joins = true
-  return { plain: isPlainConfig(rune), givesTheWard: own.length > 0, joins, callback, seen, keys: own, fixes }
+  // Whether it's a ward's config alone is asked of a rune kept, as a ward may be made of it alone;
+  // of any other it's asked where it is, so it isn't worked out here for every rune of every ward.
+  let plain = false
+  if (kept) plain = isPlainConfig(rune)
+  return { plain, givesTheWard: gives, joins, callback, seen, keys, fixes }
 }
 
 /** What's fixed for `key` of `rune` over another rune's, where it alone gives it: its value, or its accessor, or {@link ACROSS} for a getter's. */
@@ -1173,6 +1177,8 @@ const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose):
   }
   const beside = besideIn(reading)
   Arr.forEach(facts.keys, (key) => {
+    // The hooks' own give the ward nothing.
+    if (OWN_KEYS.has(key)) return
     beside[key] = besideOf(runes, source, beside, config, facts, key)
   })
 }
