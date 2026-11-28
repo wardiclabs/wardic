@@ -24,7 +24,8 @@ export {
   useAnimateLayout,
 } from "./make-ward.ts"
 export { createRune, type Followers, type FunctionRune, type PageKeys, type Rune, type RuneConfig, type RuneVariant, type RuneWard, type PopCorner, type WardicKeys } from "./rune.ts"
-export { createPresenceRef, Presence, type PresenceProps, type PresenceRef } from "./presence.tsx"
+export { Presence, type PresenceProps } from "./presence.tsx"
+export { createPresenceRef, createPresenceScope, type PresenceRef, type PresenceScope, type PresenceScopeOptions } from "./presence-scope.tsx"
 export type { WardReads } from "./reads.ts"
 export { createReorder, type HookReorderOf, type ReorderList, type ReorderSource } from "./reorder.ts"
 export type { PageOptions } from "./setup.ts"

@@ -1,0 +1,112 @@
+// A presence scope (probe: hooks-first, the gap grill's Q9), in a real browser: `createPresenceScope()`,
+// a value an app holds, with `within(fn)` the boundary round what its author doesn't take away. The
+// wards made inside a child that leaves run their own exits, after Solid has ended that child, and the
+// scope says it: `exiting()` while one leaves, `exitComplete` once the last has gone.
+//
+// - HW2: the scope used by hand, round a router-like switch: `exiting()` from the old page's leave
+//   until it has gone, its ward's exit run meanwhile; `next` and `when` of `"exitComplete"` once it has.
+// - HW3: a scope made under no owner, as a module makes one, given to a `<Presence>` as its own: no
+//   diagnostic, and its exits heard there.
+import { DomLive } from "@wardic/dom"
+import { domAnimation } from "@wardic/solid"
+import type { JSX } from "@solidjs/web"
+import { createEffect, createSignal, flush, Show, untrack } from "solid-js"
+import { describe, expect, it } from "vitest"
+import { createPresenceScope, createRune, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
+import { opacityOf, until } from "./browser-helpers.ts"
+import { mount } from "./mount.tsx"
+
+const { createWard } = makeWard({ env: DomLive, features: [domAnimation] })
+
+const fade = createRune({
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { type: "tween", duration: 0.2, ease: "linear" },
+})
+
+/** A page, its motion its own: a ward on its own root. */
+const Page = (props: { readonly name: string }): JSX.Element => {
+  const name = untrack(() => props.name)
+  const page = createWard(fade)
+  return (
+    <p data-page={name} {...page}>
+      {name}
+    </p>
+  )
+}
+
+describe("createPresenceScope (probe: hooks-first)", () => {
+  it("HW2: used by hand: exiting() while the old page leaves, its ward's exit run, and exitComplete once it has gone", async () => {
+    const [tab, setTab] = createSignal("a")
+    let scope!: PresenceScope
+    let completes = 0
+    const Layout = (): JSX.Element => {
+      scope = createPresenceScope()
+      createEffect(scope.when("exitComplete"), () => {
+        completes += 1
+      })
+      return (
+        <section>
+          {scope.within(() => (
+            <Show when={tab()} keyed>
+              {(name) => <Page name={name} />}
+            </Show>
+          ))}
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Layout />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    expect(scope.exiting(), "nothing leaving").toBe(false)
+    const completed = scope.next("exitComplete")
+    setTab("b")
+    flush()
+    await until(() => scope.exiting(), 1000, "the scope says a page is leaving")
+    expect(a.isConnected, "the old page kept on the page as it leaves").toBe(true)
+    let faded = false
+    await until(
+      () => {
+        if (a.isConnected && opacityOf(a) > 0.05 && opacityOf(a) < 0.95) faded = true
+        return !a.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "its ward ran its exit, its owner ended").toBe(true)
+    await completed
+    expect(scope.exiting(), "nothing leaving now").toBe(false)
+    await until(() => completes === 1, 1000, "an effect over when('exitComplete') ran")
+    expect(node("b"), "the new page there").not.toBe(null)
+    unmount()
+  })
+
+  it("HW3: a scope made with no owner, as a module makes one, is a <Presence>'s own, with no diagnostic", async () => {
+    // Made here, in the test's own body, under no owner: as `src/lib/pages.ts` would make it.
+    const pages = createPresenceScope()
+    const [tab, setTab] = createSignal("a")
+    const { host, unmount } = mount(() => (
+      <section>
+        <Presence scope={pages}>
+          <Show when={tab()} keyed>
+            {(name) => <Page name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    const completed = pages.next("exitComplete")
+    setTab("b")
+    flush()
+    await until(() => pages.exiting(), 1000, "the module's scope says a page is leaving")
+    expect(a.isConnected, "kept on the page as it leaves").toBe(true)
+    await completed
+    await until(() => !a.isConnected, 1000, "a off the page")
+    expect(pages.exiting(), "nothing leaving now").toBe(false)
+    unmount()
+  })
+})

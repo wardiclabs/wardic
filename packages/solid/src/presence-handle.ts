@@ -29,7 +29,7 @@
 import { constUndefined } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { isServer } from "@solidjs/web"
-import { type Accessor, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createSignal, getOwner, onCleanup } from "solid-js"
 import type * as PresenceController from "@wardic/dom/unstable/PresenceController"
 import { eachOf, serverWhen, Waiters, whenOf } from "./waiters.ts"
 
@@ -121,8 +121,9 @@ export const makePresenceHandle = (): { readonly handle: Presence; readonly even
     },
   })
   // Its waits end with its owner. Its hearers stay: a presence's teardown, after, still tells them
-  // its exits are off.
-  onCleanup(() => waiters.dispose())
+  // its exits are off. One made under no owner, a presence scope a module makes (probe: hooks-first),
+  // lives as long as the page, with nothing to end it by.
+  if (Predicate.isNotNull(getOwner())) onCleanup(() => waiters.dispose())
   return { handle, events }
 }
 
@@ -144,13 +145,26 @@ export const createPresence = (): Presence => {
 }
 
 /** A server's handle: nothing exits there. */
-const SERVER_PRESENCE: Presence = Object.defineProperties((() => {}) as unknown as Presence, {
-  exiting: { value: () => false },
-  next: { value: (): Promise<never> => new Promise<never>(constUndefined) },
-  each: { value: () => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: undefined, done: true as const }) }) }) },
-  when: { value: serverWhen },
-  [HEAR]: { value: () => {} },
-})
+const serverHandle = (): Presence =>
+  Object.defineProperties((() => {}) as unknown as Presence, {
+    exiting: { value: () => false },
+    next: { value: (): Promise<never> => new Promise<never>(constUndefined) },
+    each: { value: () => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: undefined, done: true as const }) }) }) },
+    when: { value: serverWhen },
+    [HEAR]: { value: () => {} },
+  })
+
+/** The server's one handle, shared: it holds nothing. */
+const SERVER_PRESENCE: Presence = serverHandle()
+
+/**
+ * A handle of its own, for a presence scope to add to (probe: hooks-first): a fresh one on a server
+ * too, where {@link createPresence} hands out the one shared handle. Internal.
+ */
+export const ownPresenceHandle = (): Presence => {
+  if (isServer) return serverHandle()
+  return makePresenceHandle().handle
+}
 
 /** A server's `<AnimatePresence ref>`: handed the server's handle. Internal. */
 export const serverPresenceHandle = (): Presence => SERVER_PRESENCE

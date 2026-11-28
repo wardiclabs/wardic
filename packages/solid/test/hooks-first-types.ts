@@ -10,7 +10,8 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import { createReorder, createWard, createWards, type HookWard, type PresenceProps, type RowRune } from "../src/hooks/index.ts"
+import { createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
+import type { JSX } from "@solidjs/web"
 import { createRune, type Followers, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
@@ -746,3 +747,23 @@ export const runeHoldsItsLeave = createRune((ward) => {
 })
 // @ts-expect-error a release takes nothing.
 export const releaseTakesNothing = createRune((ward) => ({ custom: ward.hold()(true) }))
+
+// T15: a presence scope (the gap grill's Q9, 2026-11-28): its options are a `<Presence>`'s, `pop` or
+// `wait` and not both; its `within` builds what it's given and is what's rendered; its exits are a
+// ward's own words for its own; and a `<Presence>` takes one as its own.
+export const scope: PresenceScope = createPresenceScope({ pop: "bottom-right", enter: false, affectsLayout: false })
+export const waitingScope: PresenceScope = createPresenceScope({ wait: true })
+// @ts-expect-error one or the other, not both.
+export const bothScope = createPresenceScope({ pop: true, wait: true })
+export const rendered: JSX.Element = scope.within(() => null)
+// @ts-expect-error `within` is handed what builds the children, not the children.
+export const handedChildren = scope.within(null)
+export const leavingNow: boolean = scope.exiting()
+export const lastGone: Promise<undefined> = scope.next("exitComplete")
+export const heardStarting: Accessor<undefined> = scope.when("exitStart")
+// @ts-expect-error "exitComplet" is no exit's name.
+export const misspeltScopeExit = scope.next("exitComplet")
+export const givenTheScope: PresenceProps = { scope }
+export const optionsAreProps: PresenceScopeOptions = { pop: true, custom: 1, propagate: true }
+// @ts-expect-error a scope's leaving state is `exiting()`, a ward's word: there's no `leaving`.
+export const noLeaving = scope.leaving()
