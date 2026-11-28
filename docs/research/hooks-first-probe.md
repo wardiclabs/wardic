@@ -1611,7 +1611,7 @@ Under a provider the ward is level with today's on every task. With none it moun
 | one rune under a provider | +0.9% | +3.9% | +2.9% |
 
   Freezing a literal for every ward in a build costs a point or two at the mount; the tip freezes them in development alone (79dfaa1c), the owner's to keep or take back. What's left over 5cddaa5b, a point to three, is within how far these pairs have moved between runs of one build (one rune's mount from −4.6% to −1.7%, two runes' from +1.7% to +4.4%), and isn't separated from it. A list's rows gained nothing and lost nothing: each is three runes, two of them the list's own literals.
-- **A type bug found, not of this change:** `createRune({ viewport: { … } })` gives a rune `createWard` won't take under `exactOptionalPropertyTypes` (its `viewport` typed as possibly `undefined`). The bench page casts around it.
+- **A type bug found, not of this change, and fixed** (382f1349): a rune `createRune` made of any key typed by the ward's own config (`viewport`, `custom`, `layoutId`, `dragElastic`…) was one `createWard` refused under `exactOptionalPropertyTypes`, since the config's optional key read as its type `| undefined`. T3 gives a ward four such runes now.
 
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
 
