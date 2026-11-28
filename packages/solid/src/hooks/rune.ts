@@ -566,6 +566,11 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  *
  * So what every ward that takes it would work out of it is worked out once, here ({@link factsOf}),
  * and a ward of runes made this way reads none of them: a list's rows, a component used many times.
+ *
+ * **A key is best given by one rune.** A key several of a ward's runes give is merged across them
+ * (a target's values joined, a later rune's winning) each time it changes: both its accessors called
+ * and their objects merged, where one rune's is read as it is. A ward whose `animate` two runes give
+ * retargets several per cent slower for it.
  */
 export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRune
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
@@ -1019,14 +1024,19 @@ const givenBy = (config: Loose, key: string): boolean => Object.prototype.proper
  * or its accessor, called as the ward calls the source's own. Nothing stands between the ward and
  * it: a function for each, read at every read, cost a ward of five runes a microsecond as it
  * mounted. Otherwise it's a function that reads the key across the runes as it's read: one several
- * of them give (a later one wins, objects merge), their `variants`, and a getter's, which is read
- * where the ward reads it and not here. A key across the runes is the runes' own: none of them
- * follows, times its followers or carries timing in its variants, which is all a joined read adds.
+ * of them give (a later one wins, objects merge, their `variants` name by name), and a getter's,
+ * which is read where the ward reads it and not here. A key across the runes is the runes' own:
+ * none of them follows, times its followers or carries timing in its variants, which is all a joined
+ * read adds.
+ *
+ * One rune's `variants` are its own, as written, as any key it alone gives is: merged across the
+ * runes with nothing beside them, they were the same object, found by a pass over every rune at each
+ * read, which a ward of ten runes paid for a point or two at its Retarget. Ones that are an accessor's,
+ * a getter's or carry timing never come here: such a rune is joined.
  *
  * A key a later rune gives too is found as that rune is read, and fixed again, across them.
  */
 const besideOf = (runes: ReadonlyArray<Loose>, source: Loose, beside: Record<string, unknown>, config: Loose, facts: RuneFacts, key: string): unknown => {
-  if (key === "variants") return () => acrossIn(runes, key)
   if (key in source) return () => acrossIn(runes, key)
   if (key in beside) return () => acrossIn(runes, key)
   // A store is read through an object of its keys' getters (`fixedRunes`), so its keys are getters
