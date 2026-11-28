@@ -17,7 +17,7 @@ import * as Predicate from "effect/Predicate"
 import type { Accessor, Owner } from "solid-js"
 import { hooksOf, keepForHooks } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
-import type { Ready, ShowState, Taken } from "./ward.ts"
+import type { Ready, ShowState, Takeable } from "./ward.ts"
 
 /** A ward with no `show` that no presence has taken: on the page, and shown. */
 export const ALWAYS: Accessor<boolean> = () => true
@@ -45,8 +45,8 @@ export interface Kept {
   each: Listening | undefined
   /** Its readiness, made the first time `"ready"` is asked for. */
   ready: Ready | undefined
-  /** How a presence takes it, once: for a ward one may take. */
-  take: (() => Taken) | undefined
+  /** What a presence takes it by, once: for a ward one may take. */
+  take: Takeable | undefined
   /** Brings its exits up to date, where they're told. */
   exits: (() => void) | undefined
   /** Its `show`'s state, where it has one. */

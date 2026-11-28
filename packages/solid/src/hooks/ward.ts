@@ -1249,29 +1249,42 @@ const TAKE = Symbol("wardic.hooks.take")
 const TAKEN_TWICE = "createPresence(ward, value): this ward already has a presence. Make a ward for each."
 
 /**
+ * What a presence takes a ward `createWard` made by: the ward, its `show` state, and its runes as one
+ * config, where it has an `animate` to leave by (none: it leaves at once). Data alone, as the ward is
+ * made: what taking does with it is {@link takenOf}'s, so an app that never makes a presence ships
+ * none of it (`takenLater`, `fixLater`, `targetAgain` and Solid's `refresh`: 0.3 to 0.5 KB, gzip).
+ */
+export interface Takeable {
+  readonly ward: Ward
+  readonly state: ShowState
+  readonly runes: (() => Joined) | undefined
+  /** Whether a presence has taken it: one may, once. */
+  taken: boolean
+}
+
+/**
  * Takes `ward` for a presence, once: `undefined` for a ward that isn't one `createWard` handed out (a
  * row's, another library's), or that has a `show` of its own and comes and goes by that.
  */
 export const takenOf = (ward: object): Taken | undefined => {
-  const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: () => Taken })[TAKE])
+  const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: Takeable })[TAKE])
   if (Predicate.isUndefined(take)) return undefined
-  return take()
+  if (take.taken) throw new Error(TAKEN_TWICE)
+  take.taken = true
+  const runes = take.runes
+  if (Predicate.isUndefined(runes)) return takenAtOnce(take.state)()
+  return takenLater(take.ward, take.state, runes)()
 }
 
 /**
- * `ward` with how a presence takes it: `take`, called once. Kept of a client's ward (`kept.ts`); its
+ * `ward` with what a presence takes it by ({@link Takeable}). Kept of a client's ward (`kept.ts`); its
  * own property on one with no state to keep it by, not enumerable, so a spread never sees it.
  */
-const takeable = (ward: HookWard, take: () => Taken): HookWard => {
-  let taken = false
-  const once = (): Taken => {
-    if (taken) throw new Error(TAKEN_TWICE)
-    taken = true
-    return take()
-  }
-  if (!keepsState(ward)) return Object.defineProperty(ward, TAKE, { value: once })
-  keptOf(ward).take = once
-  return ward
+const takeable = (made: HookWard, ward: Ward, state: ShowState, runes: (() => Joined) | undefined): HookWard => {
+  const take: Takeable = { ward, state, runes, taken: false }
+  if (!keepsState(made)) return Object.defineProperty(made, TAKE, { value: take })
+  keptOf(made).take = take
+  return made
 }
 
 /** A ward with nowhere to leave to, taken: on the page while its presence says so, and gone at once. */
@@ -1535,8 +1548,8 @@ const wardOf =
         tell(state)
         return made
       }
-      if (Predicate.isUndefined(taking)) return takeable(made, takenAtOnce(state))
-      return takeable(made, takenLater(ward, state, taking))
+      // What a presence would take it by, and nothing of how: that's `takenOf`'s.
+      return takeable(made, ward, state, taking)
     }
     if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)), undefined)
     if (runes.length === 1) {
