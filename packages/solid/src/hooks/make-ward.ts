@@ -150,8 +150,19 @@ export function makeWard(options: MakeWardOptions<Feature.InstanceFeaturesProp>)
   return madeOf(options.features, options.elements)
 }
 
+/**
+ * Gives the page its own Environment or a setting a `<WardicProvider>` took, where its wards still
+ * bring the Features their own configs use: the hooks imported by name, nothing listed. Call it once,
+ * in a module that loads before anything renders, as a `makeWard` is. A page that sets nothing calls
+ * nothing; one that gives its Features at once gives them to `makeWard` with its settings instead.
+ *
+ *     // src/lib/wardic.ts
+ *     setupWard({ strict: true, reducedMotion: "user" })
+ */
+export const setupWard = (settings: MakeWardSettings): void => setupPage(pageOf(settings))
+
 // As this module loads: a page that only imports the hooks below has its context, the DOM's
-// Environment. A `makeWard` called after it gives the page's own.
+// Environment. A `setupWard` or a `makeWard` called after it gives the page's own.
 setupDefaultPage()
 
 /**

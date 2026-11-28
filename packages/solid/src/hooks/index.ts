@@ -20,6 +20,7 @@ export {
   makeWard,
   type MakeWardOptions,
   type MakeWardSettings,
+  setupWard,
   useAnimateLayout,
 } from "./make-ward.ts"
 export { createRune, type Followers, type FunctionRune, type PageKeys, type Rune, type RuneConfig, type RuneVariant, type RuneWard, type PopCorner, type WardicKeys } from "./rune.ts"
