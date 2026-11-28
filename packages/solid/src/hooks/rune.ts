@@ -557,8 +557,9 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  *     const spring = (stiffness: number) => createRune({ transition: { type: "spring", stiffness, damping: 28 } })
  *
  * **A rune is fixed once made.** Its keys are the ones it has as it's made, and a plain value in it
- * (a target, a transition, its variants) can't change: the object given is frozen, the data inside it
- * too, and setting, adding or deleting a key throws. What changes is an accessor, a function or a
+ * (a target, a transition, its variants) can't change: the object given is frozen, and setting,
+ * adding or deleting a key throws. In development the data inside it is frozen too, so changing a
+ * value inside a target throws there; a build doesn't ship that walk. What changes is an accessor, a function or a
  * getter, read where the ward reads it (`animate: () => ({ x: x() })`), or a store, whose keys are
  * the ones it has as the rune is made, each read through the store. What depends on the ward itself
  * is a function rune. What's under `custom`, `layoutDependency`, `dragControls` and `subject` is the
@@ -587,7 +588,10 @@ export function createRune(given: RuneConfig | Make): object {
  */
 export const madeRune = (config: object): object =>
   untrack(() => {
-    const rune = fixedRune(config, true) as Loose
+    // The data inside it frozen in development, as an object given straight to `createWard` is: in
+    // a build the rune itself is frozen and its keys fixed, and the walk isn't shipped.
+    if (DEV) freezeIfPlain(config)
+    const rune = fixedRune(config) as Loose
     FACTS.set(rune, factsOf(rune, true))
     return rune
   })
@@ -603,7 +607,7 @@ export const madeRune = (config: object): object =>
 export const fixedRunes = <R extends ReadonlyArray<unknown>>(runes: R): R => {
   if (DEV) Arr.forEach(runes, fixInPlace)
   if (!Arr.some(runes, isProxied)) return runes
-  return untrack(() => Arr.map(runes, (rune) => fixedRune(rune, Boolean(DEV)))) as unknown as R
+  return untrack(() => Arr.map(runes, fixedRune)) as unknown as R
 }
 
 /**
@@ -648,16 +652,21 @@ const freezeValues = (rune: Readonly<Record<string, unknown>>): void => {
 }
 
 /**
- * `rune` fixed: frozen, its plain data too where `deep`, and given back. A store or Solid's merged
- * props, which change by their own rules and aren't ours to freeze, as an object of the keys they have
- * now, frozen, each a getter read through them. An object of a class is given back as it is.
+ * `rune` fixed: frozen, and given back. A store or Solid's merged props, which change by their own
+ * rules and aren't ours to freeze, as an object of the keys they have now, frozen, each a getter read
+ * through them. An object of a class is given back as it is.
  */
-const fixedRune = (rune: unknown, deep: boolean): unknown => {
+const fixedRune = (rune: unknown): unknown => {
   if (isProxied(rune)) return keysThrough(rune as Readonly<Record<string, unknown>>)
   if (!isPlainData(rune)) return rune
-  if (deep) freezeValues(rune)
   if (!Object.isFrozen(rune)) Object.freeze(rune)
   return rune
+}
+
+/** The plain data under `rune`'s keys frozen, where it's a plain object: what development checks ({@link freezeValues}). */
+const freezeIfPlain = (rune: unknown): void => {
+  if (!isPlainData(rune)) return
+  freezeValues(rune)
 }
 
 /** One of a ward's runes fixed as it's made, where it isn't one {@link createRune} made: frozen where it's plain, the data inside it too. In development ({@link fixedRunes}). */
