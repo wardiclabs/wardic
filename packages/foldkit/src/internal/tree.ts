@@ -13,7 +13,7 @@ import type * as VariantTree from "@wardic/core/unstable/VariantTree"
 import * as LayoutGroup from "@wardic/dom/unstable/LayoutGroup"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constUndefined, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -96,7 +96,7 @@ const waiting = new WeakMap<Element, Array<Waiting>>()
 /** A start waiting its turn: a child's for its nearest `w.*` ancestor's here, or for its presence's delivery (`presence.ts`). */
 export interface Waiting {
   readonly element: Element
-  /** Starts the element; returns its release. */
+  /** Starts the element, never throwing: a start that fails is reported by `mountElement` (#997). Returns its release. */
   readonly begin: () => () => void
   /** The start's release, once it ran. */
   release: (() => void) | undefined
@@ -116,30 +116,21 @@ export const releaseWaiting = (entry: Waiting): void => {
 
 /**
  * `element`'s own start, `begin`, run now, then the starts of the children that waited for it, in their
- * Mounts' order. A start that fails is the one element's (decision 13): the parent's failing still starts
- * the children, and a child's failing starts its siblings, its defect thrown on a microtask for the
- * page's error handling, as nothing of the parent's Mount is to blame. Returns the release.
+ * Mounts' order. Returns the release.
  */
+// A start doesn't throw: one that fails is its own element's, reported and released by `mountElement`'s
+// guard (#997, ADR-0074; decision 13), so a parent's failing still starts its children, and a child's its
+// siblings. Before #997 a child's defect was thrown on a microtask, unreported, half of it still mounted.
 const startNow = (element: Element, begin: () => () => void): (() => void) => {
-  let release: () => void = constVoid
-  try {
-    release = begin()
-  } finally {
-    started.add(element)
-    UndefinedOr.map(waiting.get(element), (children) => {
-      waiting.delete(element)
-      Arr.forEach(children, (child) => {
-        if (child.gone) return
-        try {
-          child.release = startNow(child.element, child.begin)
-        } catch (defect) {
-          queueMicrotask(() => {
-            throw defect
-          })
-        }
-      })
+  const release = begin()
+  started.add(element)
+  UndefinedOr.map(waiting.get(element), (children) => {
+    waiting.delete(element)
+    Arr.forEach(children, (child) => {
+      if (child.gone) return
+      child.release = startNow(child.element, child.begin)
     })
-  }
+  })
   return () => {
     started.delete(element)
     release()

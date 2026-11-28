@@ -133,6 +133,9 @@ const GATE = 1.01
  * #975 raised `f-slim`'s to 199.4 by what it measured, 16 B gzip, though 7 B fewer minified: a function Segment's
  * second part read as its value when it's one (ADR-0061, *Amendment (#975)*), core's; the other apps as they were
  * (0, 0, 0 and −22 B).
+ * #997 raised `f-slim`'s to 199.6 by what it measured, 203 B gzip (388 B minified): a Foldkit element's start
+ * that throws released, settled and reported wherever it runs, and its Mount's one finalizer counting it out
+ * (ADR-0074, *Amendment (#997)*), Foldkit's; the other apps as they were, to the byte.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -153,7 +156,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 96.7, "s2-slim": 119.5, "f-slim": 199.4, "t2-stage": 246.5, "t2-features": 254.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 96.7, "s2-slim": 119.5, "f-slim": 199.6, "t2-stage": 246.5, "t2-features": 254.3 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
