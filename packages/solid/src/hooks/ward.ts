@@ -199,6 +199,13 @@ export interface ShowState {
    */
   sweeps: boolean
   /**
+   * Whether its coming and going tells the layout projection, so a `layout` element beside it moves
+   * into the space by animation, as a presence's `presenceAffectsLayout` has it. False for a list's row
+   * or a presence's ward whose list or presence says `affectsLayout: false` (the gap grill's Q14): what's
+   * beside it moves at once. Not reactive: read each time the projection would be told.
+   */
+  affectsLayout: boolean
+  /**
    * Whether this leave can't be turned round: what it held as it left has ended, the wards of the
    * twins it handed home. A presence then has its value wait and come back on a new element. Not
    * reactive: read when its value comes back.
@@ -255,6 +262,7 @@ export const showState = (): ShowState => {
     released: constVoid,
     turn: NO_TURN,
     sweeps: false,
+    affectsLayout: true,
     committed: false,
     gone: constVoid,
     letGo: constVoid,
@@ -902,6 +910,7 @@ const poppedOf = (
 ): Popped => {
   const sensed = sensedOf(ward)
   const told = (): void => {
+    if (!state.affectsLayout) return
     projection()?.notify()
   }
   let pinned: HTMLElement | undefined
@@ -1662,6 +1671,16 @@ export const letGo = (ward: object): void => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return
   state.letGo()
+}
+
+/**
+ * `ward`'s coming and going moves nothing beside it by animation ({@link ShowState.affectsLayout}): a
+ * list's row, its list saying `affectsLayout: false`. Nothing for a ward with no `show`.
+ */
+export const affectsNoLayout = (ward: object): void => {
+  const state = showOf(ward)
+  if (Predicate.isUndefined(state)) return
+  state.affectsLayout = false
 }
 
 /**

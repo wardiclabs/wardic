@@ -1600,6 +1600,118 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  // A `layout` element below what leaves, its layout taking 0.4s: it slides into the space a leaver
+  // leaves, unless what the leaver leaves says `affectsLayout: false`. What leaves is 40px tall.
+  const SLIDES = createRune({ layout: true, transition: { layout: { type: "tween", duration: 0.4, ease: "linear" } } })
+  const FADES = createRune({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.15 } })
+  const SIZED = ".hp-sized{display:block;height:40px;margin:0}"
+
+  /** Whether `el`, on its way `by` pixels up from where it is, was seen between the two before it got there. */
+  const slidUp = async (el: HTMLElement, by: number): Promise<boolean> => {
+    const from = el.getBoundingClientRect().top
+    const to = from - by
+    let between = false
+    await until(
+      () => {
+        const top = el.getBoundingClientRect().top
+        if (top > to + 3 && top < from - 3) between = true
+        return Math.abs(top - to) < 0.5
+      },
+      3000,
+      "it reached the place the leaver left",
+    )
+    return between
+  }
+
+  /** Rows `a` and `b` that fade out, over a `layout` element below them, the list given `affectsLayout`. */
+  const mountRowsAbove = (affectsLayout: boolean | undefined) => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const List = (): JSX.Element => {
+      const rows = createWards({ each: list, affectsLayout }, FADES)
+      const below = createWard(SLIDES)
+      return (
+        <section>
+          <style>{SIZED}</style>
+          <For each={rows()}>{(row) => <p data-row={row.item} class="hp-sized" {...row} />}</For>
+          <p data-below class="hp-sized" {...below} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const below = host.querySelector<HTMLElement>("[data-below]")!
+    const set = (items: ReadonlyArray<string>): void => {
+      setList(items)
+      flush()
+    }
+    return { below, set, unmount }
+  }
+
+  /** A presence's value, `a`, that fades out, over a `layout` element below it, the presence given `affectsLayout`. */
+  const mountValueAbove = (affectsLayout: boolean | undefined) => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Tabs = (): JSX.Element => {
+      const panel = createWard(FADES)
+      const view = createPresence(panel, { value: tab, affectsLayout })
+      const below = createWard(SLIDES)
+      return (
+        <section>
+          <style>{SIZED}</style>
+          <Show when={view()} keyed>
+            {(name) => <p data-tab={name} class="hp-sized" {...panel} />}
+          </Show>
+          <p data-below class="hp-sized" {...below} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    const below = host.querySelector<HTMLElement>("[data-below]")!
+    const set = (value: string | undefined): void => {
+      setTab(value)
+      flush()
+    }
+    return { below, set, unmount }
+  }
+
+  it("HP54: a layout element below a list's leaving row slides into the space it leaves", async () => {
+    const list = mountRowsAbove(undefined)
+    await raf()
+    await raf()
+    const going = slidUp(list.below, 40)
+    list.set(["a"])
+    expect(await going, "it slid").toBe(true)
+    list.unmount()
+  })
+
+  it("HP55: a list's affectsLayout false: the layout element below a leaving row moves into its space at once", async () => {
+    const list = mountRowsAbove(false)
+    await raf()
+    await raf()
+    const going = slidUp(list.below, 40)
+    list.set(["a"])
+    expect(await going, "it moved at once").toBe(false)
+    list.unmount()
+  })
+
+  it("HP56: a layout element below a presence's leaving value slides into the space it leaves", async () => {
+    const view = mountValueAbove(undefined)
+    await raf()
+    await raf()
+    const going = slidUp(view.below, 40)
+    view.set(undefined)
+    expect(await going, "it slid").toBe(true)
+    view.unmount()
+  })
+
+  it("HP57: a presence's affectsLayout false: the layout element below its leaving value moves into its space at once", async () => {
+    const view = mountValueAbove(false)
+    await raf()
+    await raf()
+    const going = slidUp(view.below, 40)
+    view.set(undefined)
+    expect(await going, "it moved at once").toBe(false)
+    view.unmount()
+  })
+
   it("HP49: a list that waits: a set swapped row by row leaves first, and the next set enters once the last has gone", async () => {
     const rows = mountSwapped(true)
     await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")

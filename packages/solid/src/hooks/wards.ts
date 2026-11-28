@@ -54,7 +54,7 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, getO
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
 import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
-import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { affectsNoLayout, type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -92,6 +92,18 @@ export interface PresenceSource<T> {
   readonly value: Accessor<T>
   /** What a value is matched by, when it's made again; left out, the value itself. */
   readonly key?: ((value: NonNullable<T>) => unknown) | undefined
+}
+
+/**
+ * What a list or a presence on the page says of the layout around it: a Stage has no layout to move.
+ * `<AnimatePresence>`'s `presenceAffectsLayout`.
+ */
+export interface AffectsLayout {
+  /**
+   * `false`: a `layout` element beside it moves at once as what it shows comes, pops and goes, where it
+   * would move into the space by animation (the gap grill's Q14). Left out, or `true`, it animates.
+   */
+  readonly affectsLayout?: boolean | undefined
 }
 
 /** A value for a Stage's `createPresence`, which makes a ward for each value and so can say how the first starts. */
@@ -142,12 +154,12 @@ export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends Run
  * a key a row's ward doesn't take read as the list not being a `{ value }`.
  */
 export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
-  source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
+  source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout),
   ...runes: RowRunesGiven<T, A, Taken>
 ) => Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
-export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined> & Leaving
+export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)) => Accessor<NonNullable<T> | undefined> & Leaving
 
 /**
  * What a list or a presence says of its own leaving (the gap grill's Q13), in a ward's words for its
@@ -190,6 +202,8 @@ export interface Keeping<T> {
   readonly initial: false | undefined
   /** A new item stays out while a row is still leaving: one thing at a time, `createPresence`'s. */
   readonly waits: boolean
+  /** `false`: its rows coming and going tell the layout projection nothing ({@link AffectsLayout}). */
+  readonly affectsLayout?: boolean | undefined
   /** What makes one item's ward, where a row's is made of its item: a Reorder group's item. Left out, `ward` for all. */
   readonly wardFor?: ((item: T) => HookWardOf) | undefined
 }
@@ -310,6 +324,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         const given = runes.map((rune) => runeFor(rune, row))
         const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
         ward = made
+        if (keeping.affectsLayout === false) affectsNoLayout(made)
         // Whether a function rune is among its runes: what it made of its own is under this root, and
         // hears its row's end only if the root outlasts the flush that end is told in (below).
         const listens = Arr.some(given, isFunctionRune)
@@ -453,11 +468,12 @@ export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWard
     if (Predicate.isUndefined(key)) return identity
     return key
   }
-  const wards = <T>(source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>, ...runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+  const wards = <T>(source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout), ...runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
     if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes)
+    const affectsLayout = source.affectsLayout
     // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
-    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false }, runes)
-    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: source.wait === true }, runes)
+    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false, affectsLayout }, runes)
+    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: source.wait === true, affectsLayout }, runes)
   }
   return wards as HookWardsOf<Taken>
 }
@@ -518,11 +534,12 @@ const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value:
  * where the ward's own is, as it settles. An effect that set these one from another re-ran on its own
  * writes, and took two flushes for one landing.
  */
-export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> & Leaving => {
+export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)): Accessor<NonNullable<T> | undefined> & Leaving => {
   const taken = takenOf(given)
   if (Predicate.isUndefined(taken)) throw new Error(NOT_MADE)
   const { value, key } = sourceOf(source)
   const state = taken.state
+  if (!Predicate.isFunction(source) && source.affectsLayout === false) state.affectsLayout = false
   /** The value now, as what would be on the page: none for `undefined`, `null` or `false`. */
   const wanted = (): On<NonNullable<T>> | undefined => {
     const now = value()

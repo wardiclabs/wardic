@@ -777,3 +777,13 @@ export const presenceGone: Promise<undefined> = createPresence(someWard, () => "
 export const misspeltListExit = createWards(pieces).when("exitComplet")
 // @ts-expect-error nor "settled": a list's events are its exits, not a ward's landings.
 export const listSettled = createWards(pieces).next("settled")
+
+// T17: `affectsLayout` (the gap grill's Q14) on the page's list and presence, both of a list's forms;
+// a Stage has no layout to move, and its list and presence don't take it.
+export const stillList = createWards({ each: pieces, affectsLayout: false })
+export const stillValue = createWards({ value: () => "a", affectsLayout: false })
+export const stillPresence = createPresence(someWard, { value: () => "a", affectsLayout: false })
+// @ts-expect-error a Stage's list doesn't take it.
+export const stillOnAStage = scene.createWards({ each: pieces, affectsLayout: false })
+// @ts-expect-error nor a Stage's presence.
+export const stillPresenceOnAStage = scene.createPresence({ value: () => "a", affectsLayout: false })
