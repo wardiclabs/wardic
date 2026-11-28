@@ -7,10 +7,14 @@
 //   until it has gone, its ward's exit run meanwhile; `next` and `when` of `"exitComplete"` once it has.
 // - HW3: a scope made under no owner, as a module makes one, given to a `<Presence>` as its own: no
 //   diagnostic, and its exits heard there.
+// - HW5: a Batch's members as a `<Presence>`'s own children run their exits before they go (the gap
+//   grill's Q19), as under `<AnimatePresence>`. Members inside a child that leaves don't: a Batch
+//   registers each member with the presence by its key, for its own leave, and that's left to the
+//   `createBatch` rework the owner wants to discuss.
 import { DomLive } from "@wardic/dom"
-import { domAnimation } from "@wardic/solid"
+import { createBatch, domAnimation } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
-import { createEffect, createSignal, flush, Show, untrack } from "solid-js"
+import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createPresenceScope, createRune, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
@@ -107,6 +111,47 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     await completed
     await until(() => !a.isConnected, 1000, "a off the page")
     expect(pages.exiting(), "nothing leaving now").toBe(false)
+    unmount()
+  })
+
+  it("HW5: a Batch's members, a <Presence>'s own children, run their exits before they go", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["x", "y"])
+    const Shelf = (): JSX.Element => {
+      const shelf = createBatch({
+        each: items,
+        key: (id: string) => id,
+        initial: { opacity: 0 },
+        animate: () => ({ opacity: 1 }),
+        exit: { opacity: 0 },
+        transition: { type: "tween", duration: 0.3, ease: "linear" },
+      })
+      return (
+        <section>
+          <Presence>
+            <For each={items()}>{(id) => <div data-member={id} style={{ width: "20px", height: "20px" }} {...shelf.member(id)} />}</For>
+          </Presence>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Shelf />)
+    const member = (id: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-member="${id}"]`)
+    await until(() => member("y") !== null && Number(getComputedStyle(member("y")!).opacity) >= 0.99, 2000, "the members landed")
+    const y = member("y")!
+    setItems(["x"])
+    flush()
+    expect(y.isConnected, "the member kept on the page as it leaves").toBe(true)
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(y).opacity)
+        if (y.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !y.isConnected
+      },
+      3000,
+      "y off the page",
+    )
+    expect(faded, "it ran its exit first").toBe(true)
+    expect(member("x"), "the member that stayed").not.toBe(null)
     unmount()
   })
 })

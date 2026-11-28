@@ -1920,7 +1920,7 @@ Read out of the code on 2026-11-27, at the owner's word. Read again on 2026-11-2
 | `usePresence()`'s `safeToRemove` | A public hold on a ward's leave, handing back its release, built on the hold the hooks keep already (Q15) |
 | What its author doesn't remove, a router's page; and, found on 2026-11-28, a hook ward under `<Presence>` never sees its own leave (`shown()` stays true, no exit events) | `createPresenceScope()`: a value with `within(fn)`, `leaving()`, `when("exitComplete")`, and `leave(element, release)` for a utility. A ward reads the scope it's made under, once. When a row leaves, the wards inside its element, found by containment so one made later is found too, run their own exits, see `shown()` false and hear their exit events, and the row waits for them. Made at module level if wanted (signals alone, needing no owner), keeping nothing on a server, one boundary a scope. `<Presence>` is a utility over it: `children()`, a `createWards` keyed by the element, `subject` rows (Q9, Q47) |
 | `subject` has no Starting style on a server | Closed with Q9 |
-| A Batch's leaving members | A member's handle reads the scope, as a ward does (Q19) |
+| A Batch's leaving members | Members that are a `<Presence>`'s own children leave by their exits, as under `<AnimatePresence>` (HW5). Members inside a child that leaves don't, under either: a Batch registers each member with the presence by its key, for that member's own leave (`memberFor`, dom's `BatchMembers`), so a page that leaves stays only for its own exit and goes with its members as they were. Moved to the `createBatch` rework, as dom's (Q19) |
 | Found on 2026-11-28: a ward inside a `createWards` row or a `createPresence` value, not following it, goes with it unexited | Every row, and every presence value, is a scope for its own element (Q20), measured against the 5% gate |
 | `propagate` | A follower's own `exit` runs when its leader leaves, and the leader waits for it (Q12) |
 | `wait` over a list | A `wait` option on `createWards`, tested on a set swapped row by row, staggered (Q10) |
@@ -1979,7 +1979,7 @@ The names stay in the domain's word (Q18): `createPresenceScope` and `<Presence>
 
 **The tests** (Q49): a utility, rebuilt, is accepted when today's tests of it pass unedited. The exceptions, each a decision above: `forwardMotionProps`, a key that first appears after its ward is made, and `create(Component)`'s drag defaults. `<AnimatePresence>`'s tests move to `<Presence>`, and `<LazyWardic>`'s become tests of loading at first use.
 
-**The order** (Q51): Presence, SVG, elements, Reorder, scopes. **Parked:** the `createBatch` rework (the owner's), Batch reorder with it; and the Stage. **Named as each is built:** the hold, `leave`, the scoped config hook, `createWardicScope`, `createLayoutGroup`. **Put to the owner once their gaps close:** deleting `<AnimatePresence>`, `<LazyWardic>`, `createWardic` and `wardic.*`, and the three presence hooks.
+**The order** (Q51): Presence, SVG, elements, Reorder, scopes. **Parked:** the `createBatch` rework (the owner's), with Batch reorder and a Batch's members inside a child that leaves (Q19); and the Stage. **Named as each is built:** the hold, `leave`, the scoped config hook, `createWardicScope`, `createLayoutGroup`. **Put to the owner once their gaps close:** deleting `<AnimatePresence>`, `<LazyWardic>`, `createWardic` and `wardic.*`, and the three presence hooks.
 
 **The inventory the grill read,** 147 Solid 2 test files that aren't the hooks' (grouped by file name, tests counted by `it(`):
 
