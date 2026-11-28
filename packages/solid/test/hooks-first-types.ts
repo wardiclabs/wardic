@@ -10,7 +10,7 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import { createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
+import { createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
 import { createRune, type Followers, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
@@ -767,3 +767,13 @@ export const givenTheScope: PresenceProps = { scope }
 export const optionsAreProps: PresenceScopeOptions = { pop: true, custom: 1, propagate: true }
 // @ts-expect-error a scope's leaving state is `exiting()`, a ward's word: there's no `leaving`.
 export const noLeaving = scope.leaving()
+
+// T16: a list's and a presence's own exits (the gap grill's Q13), in a ward's words for its own.
+declare const someWard: HookWard
+export const listGone: Promise<undefined> = createWards(pieces).next("exitComplete")
+export const listStarting: Accessor<undefined> = createWards(pieces).when("exitStart")
+export const presenceGone: Promise<undefined> = createPresence(someWard, () => "a").next("exitComplete")
+// @ts-expect-error "exitComplet" is no exit's name.
+export const misspeltListExit = createWards(pieces).when("exitComplet")
+// @ts-expect-error nor "settled": a list's events are its exits, not a ward's landings.
+export const listSettled = createWards(pieces).next("settled")

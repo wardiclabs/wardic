@@ -51,9 +51,10 @@ import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
+import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
 import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
-import { exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -143,10 +144,28 @@ export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends Run
 export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
   ...runes: RowRunesGiven<T, A, Taken>
-) => Accessor<ReadonlyArray<RowWard<T>>>
+) => Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
-export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
+export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined> & Leaving
+
+/**
+ * What a list or a presence says of its own leaving (the gap grill's Q13), in a ward's words for its
+ * own exit: `"exitStart"` as something starts to leave with nothing leaving before, and
+ * `"exitComplete"` once the last of what was leaving has gone, rows that left together counted as one
+ * leave. A row hears its own beside it, through its ward or a function rune.
+ *
+ * ```tsx
+ * const rows = createWards(items, fade)
+ * createEffect(rows.when("exitComplete"), () => restoreFocus())
+ * ```
+ */
+export interface Leaving {
+  /** The next `name`, from the call on. */
+  next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
+  /** Every `name`, as a memo for an effect: pending until the first. */
+  when<E extends ExitEvent>(name: E): Accessor<ExitEvents[E]>
+}
 
 const VERSION_SIGNAL = { equals: false } as const
 
@@ -405,7 +424,26 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     Arr.forEach(rows(), (entry, at) => places.set(entry.ward, at))
     return places
   })
-  return createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
+  // Its own exits (Q13): told as its rows leaving go from none to some, and back to none.
+  const { handle, events } = makePresenceHandle()
+  const leavingNow = createMemo(() => {
+    const now = present()
+    return Arr.filter(rows(), (entry) => leavingIn(entry, now)).length
+  })
+  let leavingBefore = 0
+  createEffect(leavingNow, (count) => {
+    if (leavingBefore === 0 && count > 0) {
+      events.exitStart()
+      events.exiting(true)
+    }
+    if (leavingBefore > 0 && count === 0) {
+      events.exiting(false)
+      events.exitComplete()
+    }
+    leavingBefore = count
+  })
+  const list = createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
+  return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 }
 
 /** `createWards` over a `createWard`: each row's ward is that function's. `Taken` is where its wards are, for its rows' types. */
@@ -480,7 +518,7 @@ const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value:
  * where the ward's own is, as it settles. An effect that set these one from another re-ran on its own
  * writes, and took two flushes for one landing.
  */
-export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> => {
+export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | PresenceSource<T>): Accessor<NonNullable<T> | undefined> & Leaving => {
   const taken = takenOf(given)
   if (Predicate.isUndefined(taken)) throw new Error(NOT_MADE)
   const { value, key } = sourceOf(source)
@@ -546,7 +584,7 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   state.onPage = on
   // Its exits, told by the presence's own word and value: after both are the state's.
   tellingExits(given, state)
-  return createMemo(() => {
+  const onThePage = createMemo(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return undefined
     // The latest value under its key: one made again (a refetch) is shown without leaving, and is
@@ -555,4 +593,9 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
     if (Predicate.isNotUndefined(latest) && latest.key === now.key) now.last = latest.last
     return now.last
   })
+  // Its own exits (Q13) are its one ward's: the value leaving is that ward's to leave by.
+  return Object.defineProperties(onThePage, {
+    next: { value: <E extends ExitEvent>(name: E) => given.next(name) },
+    when: { value: <E extends ExitEvent>(name: E) => given.when(name) },
+  }) as unknown as Accessor<NonNullable<T> | undefined> & Leaving
 }

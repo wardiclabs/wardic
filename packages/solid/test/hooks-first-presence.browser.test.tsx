@@ -1535,6 +1535,71 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  it("HP52: a list's own exitComplete: one, once the last of the rows leaving together has gone", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+    const seconds: Readonly<Record<string, number>> = { a: 0.1, b: 0.1, c: 0.5 }
+    let rowsNow!: ReturnType<typeof createWards<string, []>>
+    let completes = 0
+    const List = (): JSX.Element => {
+      const rows = createWards(list, (row) => ({ exit: { opacity: 0, transition: { type: "tween", duration: seconds[row.item]!, ease: "linear" } } }))
+      rowsNow = rows
+      createEffect(rows.when("exitComplete"), () => {
+        completes += 1
+      })
+      return (
+        <ul>
+          <For each={rows()}>{(row) => <li data-row={row.item} {...row} />}</For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    await until(() => node("c") !== null, 2000, "the rows on the page")
+    const all = rowsNow.next("exitComplete")
+    setList(["a"])
+    flush()
+    await until(() => node("b") === null, 2000, "b gone, its exit the shorter")
+    expect(node("c"), "c still leaving").not.toBe(null)
+    expect(completes, "nothing complete while c leaves").toBe(0)
+    await all
+    expect(node("c"), "c gone as the list's exits complete").toBe(null)
+    await until(() => completes === 1, 1000, "an effect over when('exitComplete') ran")
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(completes, "one, for the two that left together").toBe(1)
+    unmount()
+  })
+
+  it("HP53: a presence's own exitComplete: once the value that left has gone", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    let view!: ReturnType<typeof createPresence<string | undefined>>
+    const Tabs = (): JSX.Element => {
+      const panel = createWard(fadeUp)
+      view = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={view()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                {name}
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tab="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    const gone = view.next("exitComplete")
+    setTab("b")
+    flush()
+    await gone
+    await until(() => !a.isConnected, 1000, "a off the page")
+    await until(() => node("b") !== null, 1000, "b in its place")
+    unmount()
+  })
+
   it("HP49: a list that waits: a set swapped row by row leaves first, and the next set enters once the last has gone", async () => {
     const rows = mountSwapped(true)
     await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")
