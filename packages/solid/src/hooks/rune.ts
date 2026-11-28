@@ -31,7 +31,7 @@ import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import { $PROXY, DEV, untrack } from "solid-js"
+import { $PROXY, createMemo, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import type { HookWard } from "./ward.ts"
@@ -1055,6 +1055,8 @@ export interface ReadThrough {
   readonly beside: Record<string, unknown> | undefined
   /** Which of {@link SEEN}'s keys any of the runes gives, a bit for each. */
   readonly seen: number
+  /** The keys more than one of the runes gives, merged across them: each ward reads its own memo of each ({@link joinedOver}). None where no key is. */
+  readonly shared: ReadonlyArray<string> | undefined
 }
 
 /**
@@ -1075,6 +1077,8 @@ interface Reading {
   joined: boolean
   /** Whether each so far is one `createRune` made, whose facts are kept: the answer for them all can be kept too. */
   made: boolean
+  /** The keys found so far that more than one of them gives. */
+  shared: Array<string> | undefined
 }
 
 /**
@@ -1139,12 +1143,12 @@ export const readThroughOf = (configs: ReadonlyArray<RuneConfig>): ReadThrough |
 /** {@link readThroughOf}, worked out: one pass over `configs`. */
 const readAll = (configs: ReadonlyArray<RuneConfig>): ReadThrough | undefined => {
   const runes = configs as ReadonlyArray<Loose>
-  const reading: Reading = { source: undefined, beside: undefined, seen: 0, joined: false, made: true }
+  const reading: Reading = { source: undefined, beside: undefined, seen: 0, joined: false, made: true, shared: undefined }
   Arr.forEach(runes, (config) => readRune(reading, runes, config))
   if (reading.joined) return undefined
   const source = reading.source
   if (Predicate.isUndefined(source)) return undefined
-  return { source, configs, beside: reading.beside, seen: reading.seen }
+  return { source, configs, beside: reading.beside, seen: reading.seen, shared: reading.shared }
 }
 
 /** Where what's beside the source is kept, made at the first key there. */
@@ -1182,8 +1186,19 @@ const readRune = (reading: Reading, runes: ReadonlyArray<Loose>, config: Loose):
   Arr.forEach(facts.keys, (key) => {
     // The hooks' own give the ward nothing.
     if (OWN_KEYS.has(key)) return
+    // A key a rune before this one gives too: merged across them, each ward of its own memo.
+    if (key in source || key in beside) sharedIn(reading).push(key)
     beside[key] = besideOf(runes, source, beside, config, facts, key)
   })
+}
+
+/** Where the keys several runes give are kept, made at the first. */
+const sharedIn = (reading: Reading): Array<string> => {
+  const made = reading.shared
+  if (Predicate.isNotUndefined(made)) return made
+  const shared: Array<string> = []
+  reading.shared = shared
+  return shared
 }
 
 /** What a rune read through is viewed over, for its keys as they read ({@link Joined.asRead}): every answer is the view's. */
@@ -1233,9 +1248,10 @@ export const wiredOf = (wiring: Shown | undefined, unentered: boolean, value: (k
  * over each rune was tried first, and a ward's reads of its config cost more through it than the
  * join had (`docs/research/hooks-first-probe.md`, *The trims*).
  */
-export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
+export const joinedOver = ({ source, configs, beside: given, seen, shared }: ReadThrough, shown: (runes: Joined) => Shown | undefined): Joined => {
   const loose = configs as ReadonlyArray<Loose>
   const first = source as Loose
+  const beside = memosOver(loose, given, shared)
   const own = (key: string): unknown => acrossIn(loose, key)
   const has = (key: string): boolean => Arr.some(loose, (config) => givenBy(config, key))
   // A key of the ward's that no rune beside the source gives is the source's own, read straight
@@ -1279,6 +1295,21 @@ export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown
   }
   self.wired = { ...beside, ...wiredOf(wiring, unentered, value, has) }
   return self
+}
+
+/**
+ * What's fixed beside the source, for one ward: each key several runes give a memo of it merged
+ * across them, so a ward that reads it several times a Retarget (its target, the names it hands down,
+ * its exit) merges it once a change. The rest as they're kept: shared between the wards made of the
+ * same runes, where a memo can't be, being a ward's.
+ */
+const memosOver = (runes: ReadonlyArray<Loose>, beside: Record<string, unknown> | undefined, shared: ReadonlyArray<string> | undefined): Record<string, unknown> | undefined => {
+  if (Predicate.isUndefined(shared)) return beside
+  const own: Record<string, unknown> = { ...beside }
+  Arr.forEach(shared, (key) => {
+    own[key] = createMemo(() => acrossIn(runes, key))
+  })
+  return own
 }
 
 /** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give. */
