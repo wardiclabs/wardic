@@ -1712,6 +1712,80 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     view.unmount()
   })
 
+  // A leader that names its states, and a follower that fades by those names, with no `initial` of its own.
+  const LEADS = createRune({ initial: "closed", animate: "open", variants: { open: { x: 0 }, closed: { x: 10 } }, transition: { type: "tween", duration: 0.3 } })
+  const BY_NAME = createRune({ variants: { open: { opacity: 1 }, closed: { opacity: 0 } }, transition: { type: "tween", duration: 0.3 } })
+
+  /** The lowest opacity `el` is drawn at over its first six frames. */
+  const lowestOpacity = async (el: Element): Promise<number> => {
+    let lowest = 1
+    for (let frame = 0; frame < 6; frame++) {
+      lowest = Math.min(lowest, opacityOf(el))
+      await raf()
+    }
+    return lowest
+  }
+
+  it("HP58: a follower of a leader with enter false has no entrance either, where one of a leader that enters does", async () => {
+    const pairOf =
+      (name: string, ...leader: ReadonlyArray<Rune>) =>
+      (): JSX.Element => {
+        const frame = createWard(LEADS, ...leader)
+        const badge = createWard({ follow: frame }, BY_NAME)
+        return (
+          <p data-leader={name} {...frame}>
+            <span data-follower={name} {...badge}>
+              !
+            </span>
+          </p>
+        )
+      }
+    const Still = pairOf("still", { enter: false })
+    const Entering = pairOf("entering")
+    const { host, unmount } = mount(() => (
+      <section>
+        <Still />
+        <Entering />
+      </section>
+    ))
+    const follower = (name: string): HTMLElement => host.querySelector<HTMLElement>(`[data-follower="${name}"]`)!
+    const [still, entering] = await Promise.all([lowestOpacity(follower("still")), lowestOpacity(follower("entering"))])
+    expect(still, "at its leader's animate from the first frame, with no fade").toBeGreaterThanOrEqual(0.99)
+    expect(entering, "its leader's initial, then a fade").toBeLessThan(0.5)
+    unmount()
+  })
+
+  it("HP59: under a presence's enter false, a leader there at first and its follower have no entrance, and a page that comes later enters with its follower", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const LeadingPage = (props: { readonly name: string }): JSX.Element => {
+      const page = createWard(LEADS)
+      const badge = createWard({ follow: page }, BY_NAME)
+      return (
+        <p data-page={props.name} {...page}>
+          <span data-badge {...badge}>
+            !
+          </span>
+        </p>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <Presence enter={false}>
+          <Show when={tab()} keyed>
+            {(name) => <LeadingPage name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const badgeOf = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"] [data-badge]`)
+    expect(await lowestOpacity(badgeOf("a")!), "a's follower at its leader's animate from the first frame").toBeGreaterThanOrEqual(0.99)
+    setTab("b")
+    flush()
+    await until(() => badgeOf("b") !== null, 3000, "b on the page")
+    expect(await lowestOpacity(badgeOf("b")!), "b's follower enters with its page").toBeLessThan(0.5)
+    unmount()
+  })
+
   it("HP49: a list that waits: a set swapped row by row leaves first, and the next set enters once the last has gone", async () => {
     const rows = mountSwapped(true)
     await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")
