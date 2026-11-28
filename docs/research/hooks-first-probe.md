@@ -1619,6 +1619,30 @@ Under a provider the ward is level with today's on every task. With none it moun
 - **Core reads each key once** (851081a1): `resolutionOf` read `animate` up to four times a resolution, `custom` up to six, `variants` twice; a config is a view whose getter works a key out at each read, and a key two runes give was merged at each. Retarget, hooks over today's, before and with it: one rune +3.0–4.9% → +0.8%; two runes +4.6–6.2% → +1.7%; one rune of five gesture keys +6.1% → +1.3%; five `createRune` runes +6.8% → +3.1%; ten +3.5% → +1.6%; five with `animate` given by two +12.8% → +6.2%. `bench:core` passes; every suite passes.
 - **A memo of a key several runes give didn't help** (be5c37c1, backed out in 710eeff6): retarget +8.2% with it against +7.9% without, a retarget from rest +6.2% against +3.1%. With core reading once, the key is merged about once a Retarget; what's left is what sharing costs, two accessors and a merge where one rune gives one. `createRune`'s documentation says a key is best given by one rune.
 - **What a five-key ward allocates** (V8's sampled heap profile, an element a round, 300 of each): today's 131,787 bytes; the hooks', one rune 134,097 (+1.8%), five runes made by `createRune` 133,772 (+1.5%), five literals 135,241 (+2.6%), five sharing two keys 137,317 (+4.2%). Within 5%: on these pages a mount and its first frame together read +7.6 to +11.6% only because today's ward's collection fell after both, and the hooks' in the first frame (their own time unchanged run to run). The bench reports a mount and its first frame together now (6fcb3477), which settles where a collection falls inside the two, not after them.
+- **One rune's `variants` passed as written helps, and is kept** (8d3c770e). Where one rune alone gives `variants`, the ward's config hands that rune's own object on, as it does any other key one rune gives, where before it was merged into a new one. `bench:solid --runes`, 11 reps, hooks over today's, the commit before (710eeff6) against it, on a box with nothing else running: ten runes written inline, retarget +5.7% → +3.0%, from rest +4.7% → +1.2%, mount with its first frame +3.4% → +2.3%; ten made by `createRune`, retarget +2.0% → +0.3%, mount with its first frame +1.7% → −0.6%.
+- **Trimmed for size, in four commits.** Each is the owner's answer in the grill: the bit a key over a ward's config taken out (a2444ae4: it moved nothing that was timed); the data inside a `createRune`'s rune frozen in development alone, as `createWard` does a literal (cb0aee9e); a ward keeping what a presence would take it by as data, the taking built by `createPresence` alone (ef242acd); and each hook that needs nothing set up an export of its own (e50065c3). The last is most of it: the hooks were exported by taking apart one object, which kept every hook in every app that imported any, so the first three left `takenLater`, `fixLater`, `targetAgain` and Solid's `refresh` in an app with no presence. `makeWard` still returns one object of them all, so an app that makes one keeps them.
+
+  | App (`bun run size`, gzip KB) | before the base work (59539da4) | before the trims (80518eec) | after (e50065c3) |
+  | --- | --- | --- | --- |
+  | today's ward (`s2-instance-ward`) | 125.9 | 126.3 | 126.1 |
+  | `createWard` (`h2-ward`) | 130.3 | 132.9 | 130.0 |
+  | two runes (`h2-runes`) | 130.4 | 133.0 | 130.1 |
+  | `show` (`h2-show`) | 130.3 | 132.9 | 130.0 |
+  | `createWards` (`h2-wards`) | 132.3 | 134.9 | 133.0 |
+  | `makeWard` (`h2-ward-made`) | | 136.6 | 136.3 |
+
+  A hooks app with nothing set up is lighter than before the base work: the trims took 2.9 KB, and the base work had added 2.6. It's 3.1% over an app on today's `ward()`; one that makes a `makeWard` is 8.1% over it. (What `w` costs a hooks app, 4.6 KB above, is the elements' code, not a hooks app against a component app.)
+
+  The trims cost no time. `bench:solid --hooks`, 11 reps, hooks over today's, the commit before them (80518eec, one clean run) against the tip (e50065c3, two clean runs); two more runs of the commit before had another session's tests beside them and were set aside:
+
+  | 1,000 of | retarget | from rest | mount with its first frame | unmount |
+  | --- | --- | --- | --- | --- |
+  | one rune, no provider | +1.2% → +3.1%, +1.9% | +0.3% → +1.6%, −0.8% | −1.7% → −0.6%, −2.1% | +1.5% → −0.2%, +2.5% |
+  | two runes | +3.4% → +4.1%, +3.4% | +0.2% → +1.2%, +0.5% | +2.7% → +2.1%, +3.2% | +5.4% → +4.7%, +5.2% |
+  | one rune, under a provider | +2.1% → +2.2%, +2.0% | +0.4% → +1.6%, +0.1% | +4.0% → +1.4%, +3.6% | +2.0% → +5.1%, +3.9% |
+  | a list (`createWards`) | | leave −12.0% → −12.3%, −11.4% | enter with its first frame −3.0% → −3.0%, −2.6% | |
+
+  Each change is inside what one run moves from the next. One number sits on the 5% line in all three: a two-rune ward's unmount (+4.7 to +5.4%, about 0.1 ms over 1,000 elements), there before the trims as after; the second run of the tip has its quarter-point over 1.0 as well, which the gate counts as over. The unmount under a provider moves between +2.0 and +5.1% run to run.
 
 **What two reviews of the base work found.** One against the repo's written standards, one against what was settled.
 
