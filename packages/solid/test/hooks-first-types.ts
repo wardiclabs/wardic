@@ -734,3 +734,15 @@ export const misspeltRead = createRune((ward) => ({ props: { inert: ward.exitng 
 export const misspeltRuneExit = createRune((ward) => ({ custom: ward.next("exitComplet") }))
 // @ts-expect-error it has no read of its Subject: a rune's `ref` is handed that.
 export const readsItsSubject = createRune((ward) => ({ custom: ward.subject }))
+
+// T14: `hold()`, a ward's hold on its leave (the gap grill's Q15, 2026-11-28): it hands back its
+// release, which takes nothing. A function rune's ward has it too, holding the finished ward's leave.
+export const holdsItsLeave: () => () => void = typeOf<HookWard["hold"]>()
+export const holdsItsLeaveBack: HookWard["hold"] = typeOf<() => () => void>()
+export const runeHoldsItsLeave = createRune((ward) => {
+  const release: () => void = ward.hold()
+  void release
+  return {}
+})
+// @ts-expect-error a release takes nothing.
+export const releaseTakesNothing = createRune((ward) => ({ custom: ward.hold()(true) }))

@@ -100,8 +100,8 @@ export const drivenBy = (rune: object, ward: AnyWard): void => {
   DRIVEN.set(rune, ward)
 }
 
-/** The ward whose element `ward` reads: the one it's part of, or itself. */
-const onOf = (ward: AnyWard): AnyWard => {
+/** The ward whose element `ward` reads, and whose leave it holds: the one it's part of, or itself. */
+export const onOf = (ward: AnyWard): AnyWard => {
   const by = DRIVEN.get(ward)
   if (Predicate.isUndefined(by)) return ward
   return by

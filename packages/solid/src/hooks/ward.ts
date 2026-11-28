@@ -45,7 +45,7 @@ import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
-import { drivenBy, READS, type WardReads } from "./reads.ts"
+import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 
@@ -116,6 +116,22 @@ export type HookWard = Ward & WardReads & {
    * Always true for a ward with no `show`. For what a leaving ward's own content should do meanwhile.
    */
   readonly shown: Accessor<boolean>
+  /**
+   * Holds the leave under way: the ward stays on the page, its exit landed or not, until the release
+   * it hands back is called; then it goes, and its `exitComplete` is told. For what isn't Wardic's to
+   * run: a save, a CSS transition, another library's exit (Motion's `usePresence`'s `safeToRemove`).
+   *
+   * ```tsx
+   * createEffect(card.when("exitStart"), () => {
+   *   const release = card.hold()
+   *   saveDraft().then(release)
+   * })
+   * ```
+   *
+   * A hold is the leave's it's taken in: one taken while it isn't leaving holds nothing, and once it's
+   * shown again, a release from before does nothing. Releasing twice is releasing once.
+   */
+  hold(): () => void
 }
 
 /**
@@ -128,6 +144,9 @@ const NO_CONFIG: WardConfig = {}
 const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
 const NO_EXIT = (): undefined => undefined
+const NO_TURN = (): number => 0
+/** A hold with nothing to hold: a ward no hook shows, or one not leaving. */
+const NO_HOLD = (): (() => void) => constVoid
 const NAME = "createWard(...runes)"
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
@@ -140,7 +159,7 @@ const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => 
  */
 export const withMounted = (ward: Ward, mounted: Accessor<boolean>, shown: Accessor<boolean>): HookWard => {
   if (!keepsState(ward)) {
-    return Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() }, ...READS }) as HookWard
+    return Object.defineProperties(ward, { mounted: { value: mounted }, shown: { value: shown }, exiting: { value: () => !shown() && mounted() }, hold: { value: NO_HOLD }, ...READS }) as HookWard
   }
   const kept = keptOf(ward)
   kept.mounted = mounted
@@ -171,6 +190,8 @@ export interface ShowState {
   holds: number
   /** Told as one of those lets go. */
   released: () => void
+  /** Which leave it's in: its `show`'s changes so far. A hold is the leave's it was taken in ({@link holdOn}). */
+  turn: () => number
   /**
    * Whether this leave can't be turned round: what it held as it left has ended, the wards of the
    * twins it handed home. A presence then has its value wait and come back on a new element. Not
@@ -226,6 +247,7 @@ export const showState = (): ShowState => {
     landed: constVoid,
     holds: 0,
     released: constVoid,
+    turn: NO_TURN,
     committed: false,
     gone: constVoid,
     letGo: constVoid,
@@ -480,6 +502,7 @@ export const showing =
       return !state.followersLanded()
     })
     state.mounted = mounted
+    state.turn = turnsNow
     state.leaves = () => Predicate.isNotUndefined(exit())
     // The change of `show` its exit last landed in: it's gone once that's this one, and nothing holds it.
     let landedIn = -1
@@ -1175,11 +1198,57 @@ const SHARED: PropertyDescriptorMap = {
       return exiting
     },
   },
+  hold: {
+    configurable: true,
+    get(this: object): () => () => void {
+      // A function rune's ward holds the leave of the ward it's part of.
+      const kept = keptFor(onOf(this as Ward))
+      if (Predicate.isUndefined(kept)) return NO_HOLD
+      const made = kept.hold
+      if (Predicate.isNotUndefined(made)) return made
+      const state = leavingOf(kept)
+      if (Predicate.isUndefined(state)) return NO_HOLD
+      const hold = holdOn(state)
+      kept.hold = hold
+      return hold
+    },
+  },
   ...READS,
   when: sharedListening("when"),
   next: sharedListening("next"),
   each: sharedListening("each"),
 }
+
+/** The state a ward leaves by, where a hook shows it: its `show`'s or a list row's, or a presence's that may take it. */
+const leavingOf = (kept: Kept): ShowState | undefined => {
+  const show = kept.show
+  if (Predicate.isNotUndefined(show)) return show
+  const take = kept.take
+  if (Predicate.isUndefined(take)) return undefined
+  return take.state
+}
+
+/**
+ * `ward.hold()` for a ward that leaves by `state` (Q15): one more thing keeping it on the page, as the
+ * `layoutId` handovers it gave back do ({@link ShowState.holds}), until the release it hands back.
+ * Nothing, where it isn't leaving. Its turn round lets every hold go (`takeBack`), so a release from
+ * an earlier leave does nothing.
+ */
+const holdOn =
+  (state: ShowState) =>
+  (): (() => void) => {
+    if (untrack(state.shown) || !untrack(state.mounted)) return constVoid
+    const turn = state.turn()
+    state.holds += 1
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      if (state.turn() !== turn) return
+      state.holds -= 1
+      state.released()
+    }
+  }
 // Module state (#460, Q7): the one prototype every client ward shares has the hooks' members added
 // to it, once, as this module loads. Nothing a ward made before it reads differently: the members
 // here are the hooks' own, and the three that take a base member's place answer as it did for a

@@ -28,6 +28,7 @@
 //   and a ward inside it both run their exits after the page's owner has ended, with nothing built for it.
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
+import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -1056,6 +1057,108 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     expect(faded, "it faded on its way out").toBe(true)
     await until(() => tabs.heard.completes === 1, 1000, "its end heard")
     expect(tabs.heard, "one start and one end").toEqual({ starts: 1, completes: 1 })
+    tabs.unmount()
+  })
+
+  it("HP37: a ward held as its exit starts stays on the page once its exit has landed, the next value waiting, and goes when it's released", async () => {
+    const tabs = mountHeard("a", fadeUp)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const a = tabs.node("a")!
+    const started = tabs.ward().next("exitStart")
+    tabs.set("b")
+    await started
+    const release = tabs.ward().hold()
+    await until(() => opacityOf(a) < 0.05, 2000, "a's exit landed")
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(a.isConnected, "held on the page").toBe(true)
+    expect(tabs.node("b"), "b waits for it").toBe(null)
+    expect(tabs.heard.completes, "its exit isn't complete").toBe(0)
+    release()
+    await until(() => !a.isConnected && tabs.node("b") !== null, 2000, "a gone, b in its place")
+    await until(() => tabs.heard.completes === 1, 1000, "its end heard")
+    tabs.unmount()
+  })
+
+  it("HP38: a list's row held as its exit starts stays a row of the list once its exit has landed, and goes when it's released", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    let rowsNow!: Accessor<ReadonlyArray<RowWard<string>>>
+    const List = (): JSX.Element => {
+      const rows = createWards(list, fadeUp)
+      rowsNow = rows
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                {row.item}
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    await until(() => node("b") !== null && opacityOf(node("b")!) >= 0.99, 2000, "b landed")
+    const b = rowsNow().find((row) => row.item === "b")!
+    const el = node("b")!
+    const started = b.next("exitStart")
+    setList(["a"])
+    flush()
+    await started
+    const release = b.hold()
+    await until(() => opacityOf(el) < 0.05, 2000, "b's exit landed")
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(el.isConnected, "held on the page").toBe(true)
+    expect(rowsNow().map((row) => row.item), "still a row of the list").toEqual(["a", "b"])
+    release()
+    await until(() => node("b") === null, 2000, "b off the page")
+    expect(rowsNow().map((row) => row.item), "gone from the list").toEqual(["a"])
+    unmount()
+  })
+
+  it("HP39: a hold from a leave the ward turned round from holds nothing after, and its release lets no later hold go", async () => {
+    const tabs = mountHeard("a", fadeUp)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const a = tabs.node("a")!
+    let started = tabs.ward().next("exitStart")
+    tabs.set(undefined)
+    await started
+    const stale = tabs.ward().hold()
+    tabs.set("a")
+    expect(tabs.ward().exiting(), "shown again").toBe(false)
+    await until(() => a.isConnected && opacityOf(a) >= 0.99, 3000, "a back")
+    started = tabs.ward().next("exitStart")
+    tabs.set(undefined)
+    await started
+    const held = tabs.ward().hold()
+    await until(() => opacityOf(a) < 0.05, 2000, "the second exit landed")
+    stale()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(a.isConnected, "still held by this leave's own hold").toBe(true)
+    held()
+    await until(() => tabs.node("a") === null, 2000, "a off the page, the first leave's hold not keeping it")
+    tabs.unmount()
+  })
+
+  it("HP40: a function rune's ward holds the leave of the ward it's part of", async () => {
+    let release: (() => void) | undefined
+    const holding = createRune((ward) => {
+      createEffect(ward.when("exitStart"), () => {
+        release = ward.hold()
+      })
+      return {}
+    })
+    const tabs = mountHeard("a", fadeUp, holding)
+    await until(() => tabs.node("a") !== null && opacityOf(tabs.node("a")!) >= 0.99, 2000, "a landed")
+    const a = tabs.node("a")!
+    tabs.set(undefined)
+    await until(() => Predicate.isNotUndefined(release), 2000, "the rune held it")
+    await until(() => opacityOf(a) < 0.05, 2000, "a's exit landed")
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(a.isConnected, "held on the page").toBe(true)
+    release!()
+    await until(() => tabs.node("a") === null, 2000, "a off the page")
     tabs.unmount()
   })
 

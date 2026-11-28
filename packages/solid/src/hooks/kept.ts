@@ -47,6 +47,8 @@ export interface Kept {
   ready: Ready | undefined
   /** What a presence takes it by, once: for a ward one may take. */
   take: Takeable | undefined
+  /** Its `hold`, made at its first read. */
+  hold: (() => () => void) | undefined
   /** Brings its exits up to date, where they're told. */
   exits: (() => void) | undefined
   /** Its `show`'s state, where it has one. */
@@ -74,6 +76,7 @@ export const keptOf = (ward: object): Kept => {
     each: undefined,
     ready: undefined,
     take: undefined,
+    hold: undefined,
     exits: undefined,
     show: undefined,
     fresh: false,
