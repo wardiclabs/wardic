@@ -52,78 +52,39 @@ class View {
   constructor(
     readonly source: Readonly<Record<string, unknown>>,
     public fixed: Readonly<Record<string, unknown>> | undefined,
-    /**
-     * Which of its kind's keys `fixed` has ({@link maskOf}), where `fixed` was complete as it was
-     * given ({@link ConfigView.over}): its own keys as they were then. None where it fixes nothing,
-     * and none where `fixed` may still be added to ({@link ConfigView.of}), which is asked itself.
-     */
-    public mask: ReadonlyArray<number> | undefined,
   ) {}
-}
-
-/** Where a kind of view keeps each of its keys' places, on the prototype its views share: what a view's {@link View.mask} is made by. */
-const PLACES: unique symbol = Symbol("wardic.configView.places")
-
-/** A kind's keys' places, read of one of its views. */
-const placesOf = (view: View): ReadonlyMap<string, number> => (view as unknown as { readonly [PLACES]: ReadonlyMap<string, number> })[PLACES]
-
-/**
- * Which of a kind's keys `fixed` has as its own: a bit for each key's place, thirty-two to a number.
- *
- * A view asked `fixed` itself at every read of every key (`Object.hasOwn`), which a ward that
- * fixes anything paid at each of the sixty or so keys it reads as it's made, and at each key its
- * target reads when it's worked out again: a Reorder item, and every ward of the hooks' with a
- * `show`, or made of several runes (probe: hooks-first, *The trims*). For a `fixed` that's whole as
- * it's given, the answer is the same for a key every time, so it's found once, then
- * ({@link ConfigView.over}). One filled in afterwards is still asked: a Reorder group's, which has an
- * element's own keys added to it once the element is given the group ({@link ConfigView.of}).
- */
-const maskOf = (places: ReadonlyMap<string, number>, fixed: object): ReadonlyArray<number> => {
-  const mask: Array<number> = Arr.makeBy(1 + (places.size >> 5), () => 0)
-  Arr.forEach(Object.getOwnPropertyNames(fixed), (name) => {
-    const place = places.get(name)
-    if (Predicate.isUndefined(place)) return
-    const word = place >> 5
-    mask[word] = (mask[word] as number) | (1 << (place & 31))
-  })
-  return mask
 }
 
 /**
  * More values fixed over a view's source, after it's made (probe: hooks-first): over the ones it
  * fixes already, and read in their place from here on, as a `fixed` given at the start is. A view
  * made over this one reads them too. What read those keys before isn't told: whoever fixes them sees
- * to that, since a key fixed later is one its readers followed nothing for.
- *
- * For a view whose `fixed` was whole ({@link ConfigView.over}): what it fixes is copied as it is now,
- * so a key added afterwards to a `fixed` still being filled in ({@link ConfigView.of}) would be lost.
+ * to that, since a key fixed later is one its readers followed nothing for. What it fixes is copied
+ * as it is now, so a key added afterwards to a `fixed` still being filled in (a Reorder group's) would
+ * be lost: no such view has more fixed over it.
  */
 export const fixMore = <C,>(view: C, fixed: Fixed<C>): void => {
   const state = view as unknown as View
   // Each as it's defined, a getter kept a getter: what a component fixes over a ward given to it is
   // read through its props.
   const before = UndefinedOr.match(state.fixed, { onUndefined: () => ({}), onDefined: (given) => Object.getOwnPropertyDescriptors(given) })
-  const all = Object.defineProperties({}, { ...before, ...Object.getOwnPropertyDescriptors(fixed) }) as Readonly<Record<string, unknown>>
-  state.fixed = all
-  state.mask = maskOf(placesOf(state), all)
+  state.fixed = Object.defineProperties({}, { ...before, ...Object.getOwnPropertyDescriptors(fixed) }) as Readonly<Record<string, unknown>>
 }
 
 /** What's fixed over a view as it is now: what it was given, and whatever was fixed over it since ({@link fixMore}). */
 export const fixedOver = <C,>(view: C): Fixed<C> | undefined => (view as unknown as View).fixed as Fixed<C> | undefined
 
 /**
- * `key`'s value in a view: its fixed one, else its source's. Whether it's fixed is the key's bit in
- * the view's mask, where the view has one; a `fixed` that may still be added to is asked itself.
+ * `key`'s value in a view: its fixed one, else its source's.
+ *
+ * `fixed` is asked at each read. A bit a key, made once as it was given, was tried (probe:
+ * hooks-first, 70ccd967) for a ward of several runes' Retarget, and moved nothing that was timed:
+ * what that ward paid was core reading a key several times a resolution. Taken out for its size.
  */
-const valueAt = (view: View, key: string, word: number, bit: number): unknown => {
+const valueAt = (view: View, key: string): unknown => {
   const fixed = view.fixed
   if (Predicate.isUndefined(fixed)) return view.source[key]
-  const mask = view.mask
-  if (Predicate.isUndefined(mask)) {
-    if (Object.hasOwn(fixed, key)) return fixed[key]
-    return view.source[key]
-  }
-  if (((mask[word] as number) & bit) !== 0) return fixed[key]
+  if (Object.hasOwn(fixed, key)) return fixed[key]
   return view.source[key]
 }
 
@@ -137,12 +98,6 @@ export interface ConfigView<C> {
    * each read as the source's are. Its reads are tracked where they're read.
    */
   readonly of: (source: object, fixed?: Fixed<C>) => C
-  /**
-   * {@link of}, for a `fixed` that's complete as it's given: its keys are noted once ({@link maskOf}),
-   * where `of` asks `fixed` at every read. A key added to `fixed` afterwards isn't read, so it's for
-   * the caller that made `fixed` whole; more is fixed over the view with {@link fixMore}.
-   */
-  readonly over: (source: object, fixed: Fixed<C> | undefined) => C
   /** A plain copy of a view's keys as they are now, read untracked: the config at setup. */
   readonly snapshotOf: (view: C) => C
   /**
@@ -173,17 +128,12 @@ const promiseError = (key: string): Error =>
  */
 export const configView = <C extends object>(keys: ReadonlyArray<keyof C & string>, callbacks: ReadonlyArray<keyof C & string>): ConfigView<C> => {
   class KindView extends View {}
-  // Each key's place among the kind's: its bit in a view's mask, and what a mask is made by.
-  const places: ReadonlyMap<string, number> = new Map(Arr.map(keys, (key, at) => [key, at] as const))
-  Object.defineProperty(KindView.prototype, PLACES, { value: places })
-  Arr.forEach(keys, (key, at) => {
+  Arr.forEach(keys, (key) => {
     const called = Bool.not(Arr.contains(callbacks, key))
-    const word = at >> 5
-    const bit = 1 << (at & 31)
     Object.defineProperty(KindView.prototype, key, {
       enumerable: true,
       get(this: View): unknown {
-        const value = valueAt(this, key, word, bit)
+        const value = valueAt(this, key)
         if (Bool.not(Bool.and(called, Predicate.isFunction(value)))) return value
         const result = (value as () => unknown)()
         if (Predicate.isPromiseLike(result)) throw promiseError(key)
@@ -216,13 +166,7 @@ export const configView = <C extends object>(keys: ReadonlyArray<keyof C & strin
     return { config, pending: UndefinedOr.match(pending, { onUndefined: () => NONE_PENDING, onDefined: identity }) }
   }
   return {
-    of: (source, fixed) => new KindView(source as Record<string, unknown>, fixed as Record<string, unknown> | undefined, undefined) as unknown as C,
-    over: (source, fixed) =>
-      new KindView(
-        source as Record<string, unknown>,
-        fixed as Record<string, unknown> | undefined,
-        UndefinedOr.map(fixed, (given) => maskOf(places, given)),
-      ) as unknown as C,
+    of: (source, fixed) => new KindView(source as Record<string, unknown>, fixed as Record<string, unknown> | undefined) as unknown as C,
     snapshotOf: (view) => untrack(() => snapshot(view)),
     // With no reader, and untracked: Solid links a pending node to the reader of an untracked read,
     // re-running it when the node settles, so a component's body read would re-run the render that
