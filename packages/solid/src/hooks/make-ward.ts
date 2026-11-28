@@ -5,10 +5,16 @@
  * called: the page's Environment is the DOM's, and each ward brings the Features its own config uses,
  * loaded the first time one is asked for (`auto.ts`). No provider, no list of Features.
  *
- * **`makeWard(options)` is for a page that wants to say more:** its own Environment or a setting a
- * `<WardicProvider>` took (`strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`), or its
- * Features given at once, in its own bundle, with nothing loaded later. It returns the same hooks, the
- * layout hooks with `layout`, and `w` when it's given {@link elements}.
+ * **`makeWard(options)` is for a page that gives its Features at once,** in its own bundle, with
+ * nothing loaded later, and with them its own Environment or a setting a `<WardicProvider>` took
+ * (`strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`). It returns `createWard` and
+ * `createWards` bringing those Features, the layout hooks with `layout`, and `w` when it's given
+ * {@link elements}. `createPresence` brings no Features of its own, so it's imported by name, as the
+ * page with nothing set up does.
+ *
+ * Its Features are asked for, not left out for the hooks' own: a `makeWard` that could be given none
+ * would hand back the hooks that load a Feature at its first use, and every app that called one would
+ * ship that loading, Features given or not (probe: hooks-first, 4.1 KB gzip).
  *
  * `make*` is called once, in a module, as `Wardic.make` is; `create*` in a component, where Solid's own
  * primitives are. Beside the binding's own `createWardic`, which it leaves as it is: an app that
@@ -18,7 +24,6 @@
  */
 import { DomLive } from "@wardic/dom"
 import type * as Feature from "@wardic/dom/unstable/Feature"
-import type * as All from "@wardic/dom/unstable/features/All"
 import { instanceFeaturesOf } from "@wardic/dom/unstable/InstanceFeatures"
 import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
@@ -65,8 +70,6 @@ export type MadeWard<F, E extends boolean = false> = Omit<WardicInstance<F>, "w"
   readonly createWard: HookWardOf
   /** A ward for each item of a list, kept until its exit has landed. */
   readonly createWards: HookWardsOf
-  /** One ward at a time, for a value that changes: the last one leaves, then the new one enters. */
-  readonly createPresence: HookPresenceOf
   /**
    * The same hooks with `features` beside its own, on the same page: for a module only the pages that
    * lay out or drag import, so the rest ship neither.
@@ -111,7 +114,6 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
   const hooks = {
     createWard: hookWardOf(begin),
     createWards: hookWardsOf(rawWardOf(begin)),
-    createPresence: hookPresence,
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -132,37 +134,19 @@ const broughtLayout =
     return hook()
   }
 
-/** The hooks whose wards bring what their own configs use: the ones imported by name, and nothing more to ask for. */
-const madeAuto = (): MadeWard<All.EveryFeature> => {
-  const hooks = {
-    createWard,
-    createWards,
-    createPresence,
-    useAnimateLayout,
-    createInstantLayoutTransition,
-    createResetProjection,
-    with: () => hooks,
-  }
-  return hooks as unknown as MadeWard<All.EveryFeature>
-}
-
 /**
- * Makes the hooks for a page that says more than the hooks' own defaults: its Environment, a
- * provider's settings, or its Features given at once. Call it once, in a module of its own; a module
- * that needs more Features asks the one it made, `wardic.with(layout)`.
+ * Makes the hooks for a page that gives its Features at once, with its Environment or a provider's
+ * settings beside them. Call it once, in a module of its own; a module that needs more Features asks
+ * the one it made, `wardic.with(layout)`.
  *
  *     // src/lib/wardic.ts
  *     export const wardic = makeWard({ features: domAnimation, strict: true })
- *     export const { createWard, createWards, createPresence } = wardic
- *
- * With no `features`, its wards bring what their own configs use, as the hooks imported by name do.
+ *     export const { createWard, createWards } = wardic
  */
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F> & { readonly elements: Elements }): MadeWard<F, true>
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F>): MadeWard<F>
-export function makeWard(options?: MakeWardSettings): MadeWard<All.EveryFeature>
-export function makeWard(options: MakeWardSettings & { readonly features?: Feature.InstanceFeaturesProp; readonly elements?: Elements | undefined } = {}): unknown {
+export function makeWard(options: MakeWardOptions<Feature.InstanceFeaturesProp>): unknown {
   setupPage(pageOf(options))
-  if (Predicate.isUndefined(options.features)) return madeAuto()
   return madeOf(options.features, options.elements)
 }
 

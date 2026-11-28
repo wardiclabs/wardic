@@ -653,7 +653,7 @@ describe("a rune's ref (probe: hooks-first)", () => {
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {
       const frame = laidOut.createWard({ initial: "closed", animate: "open", variants: { closed: { opacity: 0 }, open: { opacity: 1 } }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
-      const shown = laidOut.createPresence(frame, open)
+      const shown = createPresence(frame, open)
       const card = laidOut.createWard({ layoutId: "piece" })
       return (
         <section style={{ position: "relative", width: "600px", height: "400px" }}>

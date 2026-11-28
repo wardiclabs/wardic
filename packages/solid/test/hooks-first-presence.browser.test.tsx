@@ -31,11 +31,11 @@ import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvi
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createRune, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
+import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
-const { createWard, createPresence, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
+const { createWard, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 const mouse = { pointerId: 1, pointerType: "mouse", isPrimary: true } as const
 
