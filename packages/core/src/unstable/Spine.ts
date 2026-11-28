@@ -1466,6 +1466,9 @@ export const resolutionOf = (
 ): Resolution => {
   // The Controls change in effect (#433): its own controls', else its provider's, read here so a new one Retargets.
   const change = changeIn(own, parent)
+  // Each key read once (#460, compose once): a binding's config can be a view that works a key out at
+  // each read, a key several of a ward's parts give merged at each (probe: hooks-first), and this
+  // read `animate` up to four times, and `custom` once for the base and once for each gesture.
   const variants = c.variants
   // Base target resolution priority (ADR-0007):
   //   (1) local `animate` (a Values map or a variant name) — overrides any
@@ -1476,18 +1479,21 @@ export const resolutionOf = (
   //       recomputes the memo and retargets;
   //   (3) else the SSR-seeded `initial`.
   // Per Retarget, per element (#460, compose once): statements.
-  const variant = variantOf(c.animate, parent)
+  const animate = c.animate
+  const variant = variantOf(animate, parent)
+  // Read after `animate`, as it was: a key still loading throws at the first of them read.
+  const custom = c.custom
   // A list of names (#297, Motion's `VariantLabels`): a base entry a name, in order, so the last name
   // that sets a key drives it. A single name or a values map takes the path below, as before.
-  if (Arr.isArray(c.animate) || (Predicate.isUndefined(c.animate) && Arr.isArray(variant))) {
-    const targets = VariantTarget.resolveTargets(variant as ReadonlyArray<string>, variants, c.custom, state)
+  if (Arr.isArray(animate) || (Predicate.isUndefined(animate) && Arr.isArray(variant))) {
+    const targets = VariantTarget.resolveTargets(variant as ReadonlyArray<string>, variants, custom, state)
     const merged = VariantTarget.mergedOf(targets)
     const listLayers: Array<OverrideEntry> = Arr.map(targets, namedLayerOf)
-    return withGestures(c, parent, listLayers, merged.values, variant, active, merged.transition, state, change)
+    return withGestures(c, variants, custom, parent, listLayers, merged.values, variant, active, merged.transition, state, change)
   }
   // A dynamic variant resolves with this element's own `custom` (#277), as Motion's each child's.
   // Animation controls never reach here: its binding reads them once, each change its entry (#433).
-  const target = baseTargetOf(c.animate as VariantTarget.Entry | undefined, variant, variants, c.custom, state, initialLink)
+  const target = baseTargetOf(animate as VariantTarget.Entry | undefined, variant, variants, custom, state, initialLink)
   const base = target.values
   const baseLayer: OverrideEntry = layerOf(target, variant as string | undefined)
   // A Variant child's gestures are on while its provider's are (#291, Motion's `setActive`), each on
@@ -1499,7 +1505,7 @@ export const resolutionOf = (
     const { resolved, ends, keyframes } = resolvedOf(alone)
     return { resolved, base, dragging: active.dragging, variant, active, transition: target.transition, layers: alone, names: VariantTree.NO_GESTURE_NAMES, layersOn: VariantTree.NO_GESTURE_STATES, ends, keyframes, change }
   }
-  return withGestures(c, parent, [baseLayer], base, variant, active, target.transition, state, change)
+  return withGestures(c, variants, custom, parent, [baseLayer], base, variant, active, target.transition, state, change)
 }
 
 /** The **Controls change** in effect for an element (#433): its own, else its provider's; per Retarget, a guard. */
@@ -1529,10 +1535,12 @@ const overriddenOf = (resolution: Resolution, override: Config.WardicTransition)
 /**
  * A resolution from its base entries (one, or one a name of a list, #297) and its gesture layers on
  * top (#291), each gesture's an entry a name too: the Override stack resolved, and the names its
- * active gestures resolved.
+ * active gestures resolved. `variants` and `custom` are `c`'s, read once by the caller.
  */
 const withGestures = (
   c: Config.SpineConfig,
+  variants: Config.SpineConfig["variants"],
+  custom: Config.SpineConfig["custom"],
   parent: VariantTree.WardicVariantContextValue | undefined,
   layers: Array<OverrideEntry>,
   base: Values.Values,
@@ -1542,7 +1550,6 @@ const withGestures = (
   state: VariantTarget.VariantState,
   change: AnimationControls.ControlsChange | undefined,
 ): Resolution => {
-  const variants = c.variants
   const above = VariantTree.handDownFrom(parent)
   if (Bool.and(above === VariantTree.NO_HAND_DOWN, Bool.not(anyOn(active)))) {
     const { resolved, ends, keyframes } = resolvedOf(layers)
@@ -1552,14 +1559,14 @@ const withGestures = (
   const labels = above.names
   // In Motion's priority, lowest first: a literal's fields are evaluated in order.
   const layersOn: VariantTree.GestureStates = {
-    inView: gestureLayersInto(layers, c.whileInView, on.inView, labels.inView, variants, c.custom, state),
-    focused: gestureLayersInto(layers, c.whileFocus, on.focused, labels.focused, variants, c.custom, state),
-    hovered: gestureLayersInto(layers, c.whileHover, on.hovered, labels.hovered, variants, c.custom, state),
-    pressed: gestureLayersInto(layers, c.whileTap, on.pressed, labels.pressed, variants, c.custom, state),
+    inView: gestureLayersInto(layers, c.whileInView, on.inView, labels.inView, variants, custom, state),
+    focused: gestureLayersInto(layers, c.whileFocus, on.focused, labels.focused, variants, custom, state),
+    hovered: gestureLayersInto(layers, c.whileHover, on.hovered, labels.hovered, variants, custom, state),
+    pressed: gestureLayersInto(layers, c.whileTap, on.pressed, labels.pressed, variants, custom, state),
     // whileDrag sits ABOVE tap (highest priority) — driven by the spring,
     // NOT stripped, so e.g. `scale: 1.1` animates while held and returns
     // after release.
-    dragged: gestureLayersInto(layers, c.whileDrag, on.dragged, labels.dragged, variants, c.custom, state),
+    dragged: gestureLayersInto(layers, c.whileDrag, on.dragged, labels.dragged, variants, custom, state),
   }
   const { resolved, ends, keyframes } = resolvedOf(layers)
   const names = activeNamesFor(c, on, labels)
