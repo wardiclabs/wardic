@@ -1060,6 +1060,16 @@ const layoutArrivedIn = (arrive: ((projection: ProjectionSystem.Shape) => void) 
   UndefinedOr.map(arrive, (make) => UndefinedOr.map(Keys.projectionIn(services), make))
 }
 
+// Module state (#460, Q7; probe: hooks-first, the gap grill's Q20): the ward each element was last
+// handed to, held weakly by the element.
+const WARD_ON = new WeakMap<Element, Ward>()
+
+/**
+ * The ward `el` was last handed to, if any (probe: hooks-first): how a leaving row or presence value
+ * finds the wards inside its element, still alive as it leaves, to run their exits with its own.
+ */
+export const wardOn = (el: Element): Ward | undefined => WARD_ON.get(el)
+
 export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_ACCESSOR)
   const runtime = useWardicRuntime()
@@ -2030,6 +2040,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const setMade = Spine.madeWith(presence, setElement, initialConfig)
   const self = ((value?: unknown): WardProps | undefined => {
     if (isElement(value)) {
+      // The ward each element was last handed to (probe: hooks-first): what a leaving row finds inside it.
+      WARD_ON.set(value, self)
       const last = refdLast
       if (Predicate.isNotUndefined(last)) {
         if (last !== value) {

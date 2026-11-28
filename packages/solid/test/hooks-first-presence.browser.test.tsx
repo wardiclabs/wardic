@@ -1162,6 +1162,218 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     tabs.unmount()
   })
 
+  it("HP41: a ward inside a leaving row, following nothing, runs its own exit, and the row stays until it has landed", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, { exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-badge]') !== null, 2000, "b's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-row="b"] [data-badge]')!
+    setList(["a"])
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "b off the page",
+    )
+    expect(faded, "the badge ran its own exit, its row staying on the page for it").toBe(true)
+    expect(host.querySelector('[data-row="a"] [data-badge]'), "the row that stayed, and its badge").not.toBe(null)
+    unmount()
+  })
+
+  it("HP42: a ward inside a presence's leaving value runs its own exit, and the value stays until it has landed", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const Tabs = (): JSX.Element => {
+      const panel = createWard({ exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                <Badge />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-tab="a"] [data-badge]')!
+    setTab(undefined)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "the badge ran its own exit, the value staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  it("HP43: a list inside a leaving row is a presence of its own: its rows go with the row as they are", async () => {
+    const [outer, setOuter] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Inner = (): JSX.Element => {
+      const rows = createWards(() => ["x", "y"], { exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return <For each={rows()}>{(row) => <i data-inner={row.item} {...row} />}</For>
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(outer, { exit: { x: 10 }, transition: { type: "tween", duration: 0.2, ease: "linear" } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Inner />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-inner="x"]') !== null, 2000, "b's inner rows on the page")
+    const inner = host.querySelector<HTMLElement>('[data-row="b"] [data-inner="x"]')!
+    setOuter(["a"])
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(inner).opacity)
+        if (inner.isConnected && opacity < 0.95) faded = true
+        return !inner.isConnected
+      },
+      3000,
+      "b off the page",
+    )
+    expect(faded, "the inner list's row ran no exit: it isn't the outer row's to take").toBe(false)
+    unmount()
+  })
+
+  it("HP45: a presence's ward inside a leaving row is its presence's: it goes with the row as it is", async () => {
+    const [outer, setOuter] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Note = (): JSX.Element => {
+      const note = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      const shown = createPresence(note, () => "on")
+      return (
+        <Show when={shown()}>
+          <em data-note {...note} />
+        </Show>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(outer, { exit: { x: 10 }, transition: { type: "tween", duration: 0.2, ease: "linear" } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Note />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-note]') !== null, 2000, "b's note on the page")
+    const note = host.querySelector<HTMLElement>('[data-row="b"] [data-note]')!
+    setOuter(["a"])
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(note).opacity)
+        if (note.isConnected && opacity < 0.95) faded = true
+        return !note.isConnected
+      },
+      3000,
+      "b off the page",
+    )
+    expect(faded, "the note's presence still wants it: the row doesn't take it").toBe(false)
+    unmount()
+  })
+
+  it("HP44: a row that comes back while it leaves brings back the wards inside it it was taking with it", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ initial: { opacity: 1 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.6, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, { initial: { x: 0 }, animate: { x: 0 }, exit: { x: 10 }, transition: { type: "tween", duration: 0.6, ease: "linear" } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-badge]') !== null, 2000, "b's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-row="b"] [data-badge]')!
+    setList(["a"])
+    flush()
+    await until(() => Number(getComputedStyle(badge).opacity) < 0.8, 2000, "the badge leaving with its row")
+    setList(["a", "b"])
+    flush()
+    // Shown, and at its `animate`: a ward whose exit landed rests hidden at its `initial`, which is opaque too.
+    const back = (): boolean => getComputedStyle(badge).display !== "none" && Number(getComputedStyle(badge).opacity) >= 0.99
+    await until(back, 3000, "the badge back with its row")
+    expect(badge.isConnected, "the same badge, on the same row").toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect(back(), "and it stays, shown").toBe(true)
+    unmount()
+  })
+
   it("HP35: a show ward with an exit and no animate leaves by its exit before it's off the page", async () => {
     const [open, setOpen] = createSignal(true)
     let card!: HookWard

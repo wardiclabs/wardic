@@ -41,7 +41,7 @@ import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
-import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -193,6 +193,12 @@ export interface ShowState {
   /** Which leave it's in: its `show`'s changes so far. A hold is the leave's it was taken in ({@link holdOn}). */
   turn: () => number
   /**
+   * Whether the wards inside its element leave with it (the gap grill's Q20): a list's row, or a
+   * presence's value, which stays on the page as it leaves with what's inside it still alive. Not a
+   * `show` ward's, which hides.
+   */
+  sweeps: boolean
+  /**
    * Whether this leave can't be turned round: what it held as it left has ended, the wards of the
    * twins it handed home. A presence then has its value wait and come back on a new element. Not
    * reactive: read when its value comes back.
@@ -248,6 +254,7 @@ export const showState = (): ShowState => {
     holds: 0,
     released: constVoid,
     turn: NO_TURN,
+    sweeps: false,
     committed: false,
     gone: constVoid,
     letGo: constVoid,
@@ -296,9 +303,18 @@ const tell = (state: ShowState): void => {
   const told = state.told
   if (isServer) return
   if (Predicate.isUndefined(told)) return
+  // Taken by a leaving row or value, nothing is settling: told now, from outside any computation.
+  if (takingLate) {
+    told[1]((turn) => turn + 1)
+    return
+  }
   // The one write, where Solid 2 has one made. `void`: what a settle returns is its cleanup.
   onSettledClientOnly(() => void told[1]((turn) => turn + 1))
 }
+
+// Module state (#460, Q7): whether a ward is being taken late, by a leaving row or value (`takenInside`),
+// with no component being made and nothing settling. Set and reset in one synchronous call.
+let takingLate = false
 
 /** A ward's `show` through a memo, with how many times its answer has changed. */
 interface Shows {
@@ -599,6 +615,11 @@ interface Twin {
 // Module state (#460, Q7): each hook ward that has a `layoutId`, kept while its owner lives. A leaving ward finds the twins inside its own element among them.
 const TWINS = new Set<Twin>()
 
+// Module state (#460, Q7): each twin's ward, and each ward that follows another, held weakly. A leaving
+// row leaves them to their own way of leaving (Q20): a twin to its handback, a follower to its leader.
+const TWIN_WARDS = new WeakSet<object>()
+const FOLLOWING = new WeakSet<object>()
+
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
 const hasLayoutId = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
@@ -658,6 +679,8 @@ const twinOf = (make: () => Ward): Ward => {
     dispose = end
     return make()
   })
+  // Handed home as a leaving ward starts to leave: not one a leaving row takes as well (Q20).
+  TWIN_WARDS.add(ward)
   let ended = false
   const twin: Twin = {
     element: () => elementOf(ward),
@@ -969,12 +992,32 @@ const poppedOf = (
     if (Predicate.isUndefined(sensed)) return undefined
     return untrack(() => sensed.element())
   }
+  // The wards inside it it has taken (Q20), held for at each of its leaves until their exits land.
+  const swept: Array<ShowState> = []
+  /**
+   * A row's or a presence value's leave (Q20): the wards inside its element, still alive as it stays
+   * to leave, leave with it. Taken a microtask on, out of the effect phase, where Solid makes nothing
+   * even under an owner given it; it stays until each one's exit has landed.
+   */
+  const sweep = (el: HTMLElement): void => {
+    queueMicrotask(() => {
+      if (untrack(state.shown)) return
+      sweepInside(el, ward, state.shown, swept)
+      Arr.forEach(swept, (inner) => {
+        if (!untrack(inner.leaves)) return
+        inner.gone = holdOn(state)()
+      })
+    })
+  }
   const shownTo = (shown: boolean): void => {
     if (shown) takeBack()
     if (!shown && untrack(state.leaves)) {
       const leaving = elementNow()
       // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
-      if (Predicate.isNotUndefined(leaving)) untrack(() => handBack(leaving))
+      if (Predicate.isNotUndefined(leaving)) {
+        untrack(() => handBack(leaving))
+        if (state.sweeps) sweep(leaving)
+      }
     }
     if (shown) back()
     else if (Predicate.isNotUndefined(anchors) && untrack(state.leaves)) {
@@ -1340,10 +1383,73 @@ export const takenOf = (ward: object): Taken | undefined => {
   if (Predicate.isUndefined(take)) return undefined
   if (take.taken) throw new Error(TAKEN_TWICE)
   take.taken = true
+  return takenBy(take)
+}
+
+/** How `take`'s ward is taken: at once, with nowhere to leave to, else by its runes. */
+const takenBy = (take: Takeable): Taken => {
   const runes = take.runes
   if (Predicate.isUndefined(runes)) return takenAtOnce(take.state)()
   return takenLater(take.ward, take.state, runes)()
 }
+
+/** Whether a ward comes and goes by a `show` or a presence of its own: a row, a `show` ward, a presence's ward. */
+const ownsItsLeave = (kept: Kept): boolean => {
+  if (Predicate.isNotUndefined(kept.show)) return true
+  const take = kept.take
+  return Predicate.isNotUndefined(take) && take.taken
+}
+
+/**
+ * `found`, a ward inside a leaving row or presence value (the gap grill's Q20), taken by it as it first
+ * leaves: its presence's word is whether that one is `shown`, so it leaves and comes back with it, and
+ * as it leaves it sweeps what's inside its own element. Its leaving state; none where it isn't the
+ * row's to take: a follower, one a presence may not take, or one made under no owner. Taken late, as
+ * nothing is settling and no component is being made: what's told at a settle is told now, and it's
+ * aimed again outside any owner.
+ */
+const takenInside = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState | undefined => {
+  if (FOLLOWING.has(found)) return undefined
+  const take = kept.take
+  if (Predicate.isUndefined(take)) return undefined
+  const owner = kept.owner
+  if (Predicate.isNull(owner)) return undefined
+  take.taken = true
+  takingLate = true
+  try {
+    runWithOwner(owner, () => takenBy(take)).drive(shown)
+  } finally {
+    takingLate = false
+  }
+  // It ends with what took it, unless that comes back: it stays where its exit left it, as a list's
+  // leaving row does, where it rested at its `initial`, and showed, its spread's `style` not read again.
+  take.state.ends = () => !untrack(shown)
+  targetAgain(found)
+  return take.state
+}
+
+/**
+ * What `self`, a leaving row or presence value, takes inside `el` (Q20), depth first, each one's
+ * leaving state added to `into`. A ward with a leave of its own (a row, a `show` ward, a presence's)
+ * keeps what's inside it, and so does a twin, its handback's; one it takes sweeps its own inside as it
+ * leaves; past any other element it looks further in.
+ */
+const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void =>
+  Arr.forEach(Arr.fromIterable(el.children), (child) => {
+    const found = wardOn(child)
+    if (Predicate.isNotUndefined(found) && found !== self) {
+      const kept = keptFor(found)
+      if (Predicate.isNotUndefined(kept)) {
+        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return
+        const taken = takenInside(found, kept, shown)
+        if (Predicate.isNotUndefined(taken)) {
+          into.push(taken)
+          return
+        }
+      }
+    }
+    sweepInside(child, self, shown, into)
+  })
 
 /**
  * `ward` with what a presence takes it by ({@link Takeable}). Kept of a client's ward (`kept.ts`); its
@@ -1352,7 +1458,10 @@ export const takenOf = (ward: object): Taken | undefined => {
 const takeable = (made: HookWard, ward: Ward, state: ShowState, runes: (() => Joined) | undefined): HookWard => {
   const take: Takeable = { ward, state, runes, taken: false }
   if (!keepsState(made)) return Object.defineProperty(made, TAKE, { value: take })
-  keptOf(made).take = take
+  const kept = keptOf(made)
+  kept.take = take
+  // Where a leaving row takes it later (Q20), its wiring made under the owner it was made under.
+  if (Predicate.isNull(kept.owner)) kept.owner = getOwner()
   return made
 }
 
@@ -1443,12 +1552,16 @@ const takenLater =
     }
     const made = runes()
     const driven: Joined = { ...made, show: present }
+    // What's inside its element leaves with it (Q20): a presence's value stays on the page as it leaves.
+    state.sweeps = true
     const built = showing(state)(driven)
     wiredFor(ward, state, driven, undefined)
     // A server's ward animates nothing and stays as it was made: it has no state to fix more over.
     if (keepsState(ward)) {
       fixLater(ward, wiredOf(takenWiring(built, keptOf(ward)), made.unentered, made.value, made.has))
-      onSettledClientOnly(() => targetAgain(ward))
+      // Taken late by a leaving row or value (`takenInside`), nothing is settling: it's aimed again by
+      // whoever took it, outside any owner, since `refresh` is refused in one.
+      if (!takingLate) onSettledClientOnly(() => targetAgain(ward))
     }
     return {
       // Its presence's word. What read the ward before this presence had it is told of it at the
@@ -1513,6 +1626,8 @@ export const whenLeft = (ward: object, then: () => void, ends: () => boolean): b
   if (Predicate.isUndefined(state)) return false
   state.left = then
   state.ends = ends
+  // What's inside its element leaves with it (Q20): a list keeps a leaving row on the page.
+  state.sweeps = true
   return true
 }
 
@@ -1624,6 +1739,8 @@ const wardOf =
         tell(state)
         return made
       }
+      // A follower leaves with its leader, and isn't one a leaving row takes as well (Q20).
+      if (Predicate.isNotUndefined(knownBeforeFunctionRunes(runes, "follow"))) FOLLOWING.add(made)
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }
