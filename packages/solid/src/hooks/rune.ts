@@ -1082,7 +1082,7 @@ export interface ReadThrough {
  * a ward's `show` and `enter`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
  * be looked for across the runes again: a pass apiece, for every ward, most with none of them.
  */
-export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64 } as const
+export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64, exit: 128 } as const
 const SEEN_BIT: ReadonlyMap<string, number> = new Map(Object.entries(SEEN))
 
 /** What one pass over a ward's runes has found so far ({@link readThroughOf}). */

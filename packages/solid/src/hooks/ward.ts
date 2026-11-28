@@ -1511,9 +1511,16 @@ const featureKeysOf =
     return only as ReadByKey
   }
 
-/** The runes a presence takes a ward by (`takenLater`), given when it does: none for a ward with no `animate` to leave by, which leaves at once. */
+/** Whether a ward's runes give it an `exit` to leave to. */
+const exits = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "exit" in config)
+
+/**
+ * The runes a presence takes a ward by (`takenLater`), given when it does: none for a ward with
+ * neither an `animate` to leave from nor an `exit` to leave to, which leaves at once. One with an
+ * `exit` alone leaves by it (Q16): it was dropped at once, its exit never run.
+ */
 const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): (() => Joined) | undefined => {
-  if (!animates(configs)) return undefined
+  if (!animates(configs) && !exits(configs)) return undefined
   return joinedNow
 }
 
@@ -1647,9 +1654,9 @@ const wardOf =
       return withMounted(ward, mounted, shown)
     }
     // No `show` of its own: a presence may take it, by the runes it was made of, where one gives it
-    // an `animate` to leave by.
+    // an `animate` to leave from or an `exit` to leave to.
     let taking: (() => Joined) | undefined
-    if (sawOf(seen, SEEN.animate)) taking = takingOf(configs, () => made)
+    if (sawOf(seen, SEEN.animate | SEEN.exit)) taking = takingOf(configs, () => made)
     return plain(ward, taking)
   }
 
