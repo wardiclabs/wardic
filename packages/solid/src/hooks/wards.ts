@@ -54,7 +54,7 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, getO
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
 import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
-import { affectsNoLayout, type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, rowInLayout, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -324,7 +324,9 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         const given = runes.map((rune) => runeFor(rune, row))
         const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
         ward = made
-        if (keeping.affectsLayout === false) affectsNoLayout(made)
+        // A row that comes later pushes what's after it; the first are laid out with the page.
+        const affects = keeping.affectsLayout !== false
+        if (!inFirstList || !affects) rowInLayout(made, !inFirstList, affects)
         // Whether a function rune is among its runes: what it made of its own is under this root, and
         // hears its row's end only if the root outlasts the flush that end is told in (below).
         const listens = Arr.some(given, isFunctionRune)

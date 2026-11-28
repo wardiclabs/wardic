@@ -1600,28 +1600,34 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
-  // A `layout` element below what leaves, its layout taking 0.4s: it slides into the space a leaver
-  // leaves, unless what the leaver leaves says `affectsLayout: false`. What leaves is 40px tall.
+  // A `layout` element below what comes and goes, its layout taking 0.4s: it slides into the space a
+  // leaver leaves, and out of the way of one that comes, unless the list or presence says
+  // `affectsLayout: false`. What comes and goes is 40px tall.
   const SLIDES = createRune({ layout: true, transition: { layout: { type: "tween", duration: 0.4, ease: "linear" } } })
   const FADES = createRune({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.15 } })
   const SIZED = ".hp-sized{display:block;height:40px;margin:0}"
 
-  /** Whether `el`, on its way `by` pixels up from where it is, was seen between the two before it got there. */
-  const slidUp = async (el: HTMLElement, by: number): Promise<boolean> => {
+  /** Whether `el`, on its way `by` pixels down from where it is (up, for a negative `by`), was seen between the two before it got there. */
+  const slidBy = async (el: HTMLElement, by: number): Promise<boolean> => {
     const from = el.getBoundingClientRect().top
-    const to = from - by
+    const to = from + by
+    const low = Math.min(from, to)
+    const high = Math.max(from, to)
     let between = false
     await until(
       () => {
         const top = el.getBoundingClientRect().top
-        if (top > to + 3 && top < from - 3) between = true
+        if (top > low + 3 && top < high - 3) between = true
         return Math.abs(top - to) < 0.5
       },
       3000,
-      "it reached the place the leaver left",
+      "it reached its new place",
     )
     return between
   }
+
+  /** {@link slidBy}, up: into the space a leaver left. */
+  const slidUp = (el: HTMLElement, by: number): Promise<boolean> => slidBy(el, -by)
 
   /** Rows `a` and `b` that fade out, over a `layout` element below them, the list given `affectsLayout`. */
   const mountRowsAbove = (affectsLayout: boolean | undefined) => {
@@ -1688,6 +1694,26 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     await raf()
     const going = slidUp(list.below, 40)
     list.set(["a"])
+    expect(await going, "it moved at once").toBe(false)
+    list.unmount()
+  })
+
+  it("HP60: a layout element below a row that enters a list slides out of its way", async () => {
+    const list = mountRowsAbove(undefined)
+    await raf()
+    await raf()
+    const going = slidBy(list.below, 40)
+    list.set(["a", "b", "c"])
+    expect(await going, "it slid").toBe(true)
+    list.unmount()
+  })
+
+  it("HP61: a list's affectsLayout false: the layout element below a row that enters moves out of its way at once", async () => {
+    const list = mountRowsAbove(false)
+    await raf()
+    await raf()
+    const going = slidBy(list.below, 40)
+    list.set(["a", "b", "c"])
     expect(await going, "it moved at once").toBe(false)
     list.unmount()
   })

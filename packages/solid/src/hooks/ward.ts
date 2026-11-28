@@ -206,6 +206,13 @@ export interface ShowState {
    */
   affectsLayout: boolean
   /**
+   * Whether its mount pushes what's beside it, and so is told to the layout projection as it goes on
+   * the page: a list's row that comes after the list's first rows, as a presence tells it of a child
+   * entering. A `layout` element after it moves out of its way by animation. The list's first rows are
+   * laid out with the page, as any ward's mount is. Read once, at its mount.
+   */
+  mountMoves: boolean
+  /**
    * Whether this leave can't be turned round: what it held as it left has ended, the wards of the
    * twins it handed home. A presence then has its value wait and come back on a new element. Not
    * reactive: read when its value comes back.
@@ -263,6 +270,7 @@ export const showState = (): ShowState => {
     turn: NO_TURN,
     sweeps: false,
     affectsLayout: true,
+    mountMoves: false,
     committed: false,
     gone: constVoid,
     letGo: constVoid,
@@ -852,8 +860,15 @@ const popping = (ward: Ward, made: Joined, state: ShowState, exits: ((now: Seen)
   const shownIs = (shown: boolean): void => {
     const before = wasShown
     wasShown = shown
-    // Its first run is its mount, which the projection hears of itself.
-    if (Predicate.isUndefined(before)) return
+    // Its first run is its mount, which a `layout` node of its own measures as it registers. A row that
+    // comes after its list's first pushes what's after it, which nothing else would tell the projection.
+    if (Predicate.isUndefined(before)) {
+      if (shown && state.mountMoves && state.affectsLayout) {
+        const system = projection()
+        if (Predicate.isNotUndefined(system)) system.notify()
+      }
+      return
+    }
     if (before === shown) return
     popped().shown(shown)
   }
@@ -1674,13 +1689,15 @@ export const letGo = (ward: object): void => {
 }
 
 /**
- * `ward`'s coming and going moves nothing beside it by animation ({@link ShowState.affectsLayout}): a
- * list's row, its list saying `affectsLayout: false`. Nothing for a ward with no `show`.
+ * How a list's row reaches the layout around it: its mount told to the projection when it comes after
+ * the list's first rows (`later`, {@link ShowState.mountMoves}), and nothing told at all where its list
+ * says `affectsLayout: false` ({@link ShowState.affectsLayout}). Nothing for a ward with no `show`.
  */
-export const affectsNoLayout = (ward: object): void => {
+export const rowInLayout = (ward: object, later: boolean, affects: boolean): void => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return
-  state.affectsLayout = false
+  state.mountMoves = later
+  state.affectsLayout = affects
 }
 
 /**
