@@ -608,17 +608,24 @@ if (hooksMode) {
   }
   await browser.close()
   const warmOf = (page: ReadonlyArray<Round>, task: (typeof WARD_TASKS)[number]): number => median(page.slice(1).map((round) => round[task]))
+  // The mount and its first frame together, each round's two summed: a collection the mount's garbage
+  // brings falls in one or the other, or after both, by a small difference in what's allocated, and
+  // flipped either task's ratio between runs. Together they're the mount's work wherever it falls.
+  const throughFirstFrame = (page: ReadonlyArray<Round>): number => median(page.slice(1).map((round) => round.mount + round.firstFrame))
+  const line = (label: string, base: ReadonlyArray<number>, head: ReadonlyArray<number>): string => {
+    const ratios = head.map((value, r) => value / base[r]!)
+    return (
+      `  ${label.padEnd(14)}${median(base).toFixed(2).padEnd(10)}${median(head).toFixed(2).padEnd(10)}` +
+      `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]`
+    )
+  }
   for (const pair of PAIRS) {
     console.log(`${pair.title}\n  warm (ms, median across reps; hooks / today paired per rep: median [p25 – p75])`)
     console.log(`  ${"task".padEnd(14)}${"today".padEnd(10)}${"hooks".padEnd(10)}ratio`)
     for (const task of pair.tasks) {
-      const ratios = pagesOf[pair.head].map((page, r) => warmOf(page, task) / warmOf(pagesOf[pair.base][r]!, task))
-      console.log(
-        `  ${pair.label(task).padEnd(14)}${median(pagesOf[pair.base].map((page) => warmOf(page, task))).toFixed(2).padEnd(10)}` +
-          `${median(pagesOf[pair.head].map((page) => warmOf(page, task))).toFixed(2).padEnd(10)}` +
-          `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]`,
-      )
+      console.log(line(pair.label(task), pagesOf[pair.base].map((page) => warmOf(page, task)), pagesOf[pair.head].map((page) => warmOf(page, task))))
     }
+    console.log(line(`${pair.label("mount")}+frame`, pagesOf[pair.base].map(throughFirstFrame), pagesOf[pair.head].map(throughFirstFrame)))
     console.log("")
   }
   process.exit(0)
