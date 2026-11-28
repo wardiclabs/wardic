@@ -620,6 +620,28 @@ const TWINS = new Set<Twin>()
 const TWIN_WARDS = new WeakSet<object>()
 const FOLLOWING = new WeakSet<object>()
 
+/** A ward that follows another, and whether its runes give it an `exit` of its own. */
+interface Follower {
+  readonly ward: Ward
+  readonly exits: boolean
+}
+
+// Module state (#460, Q7): each leader's followers, held weakly by the leader, each one dropped as its
+// owner ends. What a leader that leaves takes with it (the gap grill's Q12).
+const FOLLOWERS = new WeakMap<object, Set<Follower>>()
+
+/** Notes `follower` as one of `leader`'s, until the owner it's made under ends. */
+const followsOf = (leader: object, follower: Follower): void => {
+  let all = FOLLOWERS.get(leader)
+  if (Predicate.isUndefined(all)) {
+    all = new Set()
+    FOLLOWERS.set(leader, all)
+  }
+  const kept = all
+  kept.add(follower)
+  if (Predicate.isNotNull(getOwner())) onCleanup(() => void kept.delete(follower))
+}
+
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
 const hasLayoutId = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
@@ -992,17 +1014,20 @@ const poppedOf = (
     if (Predicate.isUndefined(sensed)) return undefined
     return untrack(() => sensed.element())
   }
-  // The wards inside it it has taken (Q20), held for at each of its leaves until their exits land.
+  // What it has taken to leave with it, held for at each of its leaves until their exits land: the
+  // wards inside a row's or a presence value's element (Q20), and its followers with an exit of their own (Q12).
   const swept: Array<ShowState> = []
   /**
-   * A row's or a presence value's leave (Q20): the wards inside its element, still alive as it stays
-   * to leave, leave with it. Taken a microtask on, out of the effect phase, where Solid makes nothing
-   * even under an owner given it; it stays until each one's exit has landed.
+   * Its leave, for what leaves with it. A row's or a presence value's element: the wards inside it,
+   * still alive as it stays to leave (Q20). Any leader's followers with an `exit` of their own, which
+   * they'd never run by its variant names alone (Q12). Taken a microtask on, out of the effect phase,
+   * where Solid makes nothing even under an owner given it; it stays until each one's exit has landed.
    */
-  const sweep = (el: HTMLElement): void => {
+  const leaveWithIt = (el: HTMLElement): void => {
     queueMicrotask(() => {
       if (untrack(state.shown)) return
-      sweepInside(el, ward, state.shown, swept)
+      if (state.sweeps) sweepInside(el, ward, state.shown, swept)
+      followersLeaving(ward, state.shown, swept)
       Arr.forEach(swept, (inner) => {
         if (!untrack(inner.leaves)) return
         inner.gone = holdOn(state)()
@@ -1016,7 +1041,7 @@ const poppedOf = (
       // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
       if (Predicate.isNotUndefined(leaving)) {
         untrack(() => handBack(leaving))
-        if (state.sweeps) sweep(leaving)
+        leaveWithIt(leaving)
       }
     }
     if (shown) back()
@@ -1410,8 +1435,18 @@ const ownsItsLeave = (kept: Kept): boolean => {
  */
 const takenInside = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState | undefined => {
   if (FOLLOWING.has(found)) return undefined
+  return takenLate(found, kept, shown)
+}
+
+/**
+ * `found` taken late by something that leaves, as a leaving row takes what's inside it (Q20) and a
+ * leader its followers with an exit of their own (Q12): its presence's word is whether that one is
+ * `shown`. Its leaving state; none for one a presence may not take, one taken already, or one made
+ * under no owner.
+ */
+const takenLate = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState | undefined => {
   const take = kept.take
-  if (Predicate.isUndefined(take)) return undefined
+  if (Predicate.isUndefined(take) || take.taken) return undefined
   const owner = kept.owner
   if (Predicate.isNull(owner)) return undefined
   take.taken = true
@@ -1426,6 +1461,19 @@ const takenInside = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowSta
   take.state.ends = () => !untrack(shown)
   targetAgain(found)
   return take.state
+}
+
+/** `leader`'s followers with an `exit` of their own, each taken by it as it first leaves (Q12), each one's leaving state added to `into`. */
+const followersLeaving = (leader: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void => {
+  const all = FOLLOWERS.get(leader)
+  if (Predicate.isUndefined(all)) return
+  all.forEach((follower) => {
+    if (!follower.exits) return
+    const kept = keptFor(follower.ward)
+    if (Predicate.isUndefined(kept)) return
+    const taken = takenLate(follower.ward, kept, shown)
+    if (Predicate.isNotUndefined(taken)) into.push(taken)
+  })
 }
 
 /**
@@ -1698,6 +1746,14 @@ const featureKeysOf =
 /** Whether a ward's runes give it an `exit` to leave to. */
 const exits = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "exit" in config)
 
+/** Whether a rune written as a config gives an `exit` of its own: a follower's that its leader runs (Q12). */
+const ownExit = (rune: Rune): boolean => {
+  if (isFunctionRune(rune)) return false
+  // `exit: false` is no exit, as `show`'s wiring reads it, though the key's type doesn't name it.
+  const exit: unknown = (rune as RuneConfig).exit
+  return Predicate.isNotUndefined(exit) && exit !== false
+}
+
 /**
  * The runes a presence takes a ward by (`takenLater`), given when it does: none for a ward with
  * neither an `animate` to leave from nor an `exit` to leave to, which leaves at once. One with an
@@ -1739,8 +1795,13 @@ const wardOf =
         tell(state)
         return made
       }
-      // A follower leaves with its leader, and isn't one a leaving row takes as well (Q20).
-      if (Predicate.isNotUndefined(knownBeforeFunctionRunes(runes, "follow"))) FOLLOWING.add(made)
+      // A follower leaves with its leader, and isn't one a leaving row takes as well (Q20); one with an
+      // `exit` of its own is taken by its leader as it leaves, to run it (Q12).
+      const leader = knownBeforeFunctionRunes(runes, "follow")
+      if (Predicate.isNotUndefined(leader)) {
+        FOLLOWING.add(made)
+        followsOf(leader, { ward: made, exits: Arr.some(runes, ownExit) })
+      }
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }

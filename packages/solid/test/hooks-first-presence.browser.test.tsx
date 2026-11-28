@@ -30,7 +30,7 @@ import { DomLive } from "@wardic/dom"
 import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
@@ -1372,6 +1372,119 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     await new Promise((resolve) => setTimeout(resolve, 800))
     expect(back(), "and it stays, shown").toBe(true)
     unmount()
+  })
+
+  it("HP46: a follower with an exit of its own runs it as its leader leaves a presence, and the leader waits for it", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    let frame!: HookWard
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ follow: frame, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const View = (): JSX.Element => {
+      frame = createWard({ initial: "closed", animate: "open", exit: "closed", variants: { open: { x: 0 }, closed: { x: 10 } }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(frame, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...frame}>
+                <Badge />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-tab="a"] [data-badge]')!
+    setTab(undefined)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "the follower ran its own exit, its leader staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  /** A list whose rows name their states, each with a follower that has an exit of its own, `exitSeconds` long. */
+  const mountFollowedRows = (exitSeconds: number) => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Badge = (props: { readonly row: HookWard }): JSX.Element => {
+      const badge = createWard({ follow: untrack(() => props.row), exit: { opacity: 0 }, transition: { type: "tween", duration: exitSeconds, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, { initial: "closed", animate: "open", exit: "closed", variants: { open: { x: 0 }, closed: { x: 10 } }, transition: { type: "tween", duration: 0.05 } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge row={row} />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const badgeOf = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"] [data-badge]`)
+    const set = (items: ReadonlyArray<string>): void => {
+      setList(items)
+      flush()
+    }
+    return { badgeOf, set, unmount }
+  }
+
+  it("HP47: a list's row as a leader: its follower with an exit of its own runs it, and the row waits for it", async () => {
+    const rows = mountFollowedRows(0.4)
+    await until(() => rows.badgeOf("b") !== null, 2000, "b's badge on the page")
+    const badge = rows.badgeOf("b")!
+    rows.set(["a"])
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "b off the page",
+    )
+    expect(faded, "the follower ran its own exit before its row went").toBe(true)
+    rows.unmount()
+  })
+
+  it("HP48: a leader that comes back while it leaves brings back its follower", async () => {
+    const rows = mountFollowedRows(0.6)
+    await until(() => rows.badgeOf("b") !== null, 2000, "b's badge on the page")
+    const badge = rows.badgeOf("b")!
+    rows.set(["a"])
+    await until(() => Number(getComputedStyle(badge).opacity) < 0.8, 2000, "the follower leaving with its leader")
+    rows.set(["a", "b"])
+    // Shown, and opaque: a ward whose exit landed rests hidden at its `initial`.
+    const back = (): boolean => getComputedStyle(badge).display !== "none" && Number(getComputedStyle(badge).opacity) >= 0.99
+    await until(back, 3000, "the follower back with its leader")
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect(back(), "and it stays, shown").toBe(true)
+    rows.unmount()
   })
 
   it("HP35: a show ward with an exit and no animate leaves by its exit before it's off the page", async () => {
