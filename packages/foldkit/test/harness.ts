@@ -100,6 +100,22 @@ export const matrixOf = (el: Element): DOMMatrix => new DOMMatrix(getComputedSty
 /** `el`'s painted translation on x, from its computed transform. */
 export const translateXOf = (el: Element): number => matrixOf(el).m41
 
+/** The errors and rejections the page hears from now until `stop`: what a test expects none of. */
+export const pageErrors = (): { readonly heard: ReadonlyArray<unknown>; readonly stop: () => void } => {
+  const heard: Array<unknown> = []
+  const onError = (event: ErrorEvent): void => void heard.push(event.error)
+  const onRejection = (event: PromiseRejectionEvent): void => void heard.push(event.reason)
+  window.addEventListener("error", onError)
+  window.addEventListener("unhandledrejection", onRejection)
+  return {
+    heard,
+    stop: () => {
+      window.removeEventListener("error", onError)
+      window.removeEventListener("unhandledrejection", onRejection)
+    },
+  }
+}
+
 /** `n` Refresh frames, awaited. */
 export const frames = async (n: number): Promise<void> => {
   for (let i = 0; i < n; i++) await raf()
