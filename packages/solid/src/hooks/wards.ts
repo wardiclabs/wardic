@@ -63,6 +63,12 @@ export interface WardsSource<T> {
   readonly key?: ((item: T) => unknown) | undefined
   /** `false`: the rows of the first list have no entrance. */
   readonly initial?: false | undefined
+  /**
+   * `true`: while a row is leaving, a new item waits off the page, and comes once the last has gone:
+   * a set swapped for another, the old rows leaving before the new ones enter (the gap grill's Q10).
+   * `createPresence`'s, for a list. Left out, a new item enters at once, beside the rows leaving.
+   */
+  readonly wait?: boolean | undefined
 }
 
 /**
@@ -201,6 +207,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     if (first && keeping.initial === false) own.enter = false
     return own
   }
+  // Each row's place among the rows rendered, made once the rows are (below): none while the first are made.
+  let positions: Accessor<ReadonlyMap<object, number>> | undefined
   // The first list's rows: made before anything has been rendered.
   let started = false
   // The rows' owner: a root made here, where the hook is called, so each row's own root is its child
@@ -233,14 +241,19 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     })
   }
 
-  /** A row for `key`: its ward under a root of its own, owned where the hook was called. */
-  const rowFor = (key: unknown, first: T, inFirstList: boolean): Kept<T> =>
+  /** A row for `key`, made at `startAt` among the rows: its ward under a root of its own, owned where the hook was called. */
+  const rowFor = (key: unknown, first: T, inFirstList: boolean, startAt: number): Kept<T> =>
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         const item = itemOf(key, first)
+        // Its ward once it's made: read as the row is made, by its row's function or by what reads its
+        // accessors for their Features, its place is where it's being made, the list's places not yet there.
+        let ward: object | undefined
         // By its ward, not its key: an item back beside the row it left has two rows under one key.
         const index = (): number => {
-          const at = positions().get(made)
+          const places = positions
+          if (Predicate.isUndefined(places) || Predicate.isUndefined(ward)) return startAt
+          const at = places().get(ward)
           if (Predicate.isUndefined(at)) return -1
           return at
         }
@@ -277,6 +290,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         }
         const given = runes.map((rune) => runeFor(rune, row))
         const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
+        ward = made
         // Whether a function rune is among its runes: what it made of its own is under this root, and
         // hears its row's end only if the root outlasts the flush that end is told in (below).
         const listens = Arr.some(given, isFunctionRune)
@@ -371,7 +385,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
       let entry = kept.get(key)
       if (Predicate.isUndefined(entry)) {
         if (held) continue
-        entry = untrack(() => rowFor(key, item, inFirstList))
+        const startAt = next.length
+        entry = untrack(() => rowFor(key, item, inFirstList, startAt))
         kept.set(key, entry)
       }
       next.push(entry)
@@ -385,7 +400,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     order = next
     return next
   })
-  const positions = createMemo(() => {
+  positions = createMemo(() => {
     const places = new Map<object, number>()
     Arr.forEach(rows(), (entry, at) => places.set(entry.ward, at))
     return places
@@ -404,7 +419,7 @@ export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWard
     if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes)
     // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
     if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false }, runes)
-    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: false }, runes)
+    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: source.wait === true }, runes)
   }
   return wards as HookWardsOf<Taken>
 }

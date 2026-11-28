@@ -1487,6 +1487,85 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     rows.unmount()
   })
 
+  /** A list of `start`, its rows fading in and out staggered by their place, with `wait` or without. */
+  const mountSwapped = (wait: boolean | undefined) => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const List = (): JSX.Element => {
+      const rows = createWards({ each: list, wait }, (row) => ({
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0, transition: { type: "tween", duration: 0.2, delay: row.index() * 0.1, ease: "linear" } },
+        transition: { type: "tween", duration: 0.2, ease: "linear" },
+      }))
+      return (
+        <ul>
+          <For each={rows()}>{(row) => <li data-row={row.item} {...row} />}</For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-row="${name}"]`)
+    const set = (items: ReadonlyArray<string>): void => {
+      setList(items)
+      flush()
+    }
+    return { node, set, unmount }
+  }
+
+  it("HP51: a row's place, read in its row's function as the row is made, as a stagger reads it", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+    const places: Array<number> = []
+    const List = (): JSX.Element => {
+      const rows = createWards(list, (row) => {
+        places.push(row.index())
+        return { exit: { opacity: 0, transition: { type: "tween", duration: 0.1, delay: row.index() * 0.05 } } }
+      })
+      return (
+        <ul>
+          <For each={rows()}>{(row) => <li data-row={row.item} {...row} />}</For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    expect(places, "each row's place in the list as it's made").toEqual([0, 1, 2])
+    expect(host.querySelectorAll("li").length).toBe(3)
+    setList(["a", "b", "c", "d"])
+    flush()
+    expect(places.at(-1), "a row made later, at the end").toBe(3)
+    unmount()
+  })
+
+  it("HP49: a list that waits: a set swapped row by row leaves first, and the next set enters once the last has gone", async () => {
+    const rows = mountSwapped(true)
+    await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")
+    const b = rows.node("b")!
+    rows.set(["c", "d"])
+    let heldWhileLeaving = true
+    await until(
+      () => {
+        if (b.isConnected && (rows.node("c") !== null || rows.node("d") !== null)) heldWhileLeaving = false
+        return !b.isConnected
+      },
+      3000,
+      "b gone",
+    )
+    expect(heldWhileLeaving, "c and d kept off the page while a and b left").toBe(true)
+    await until(() => rows.node("c") !== null && rows.node("d") !== null, 1000, "c and d on the page once the last has gone")
+    await until(() => opacityOf(rows.node("d")!) >= 0.99, 2000, "and they enter")
+    rows.unmount()
+  })
+
+  it("HP50: a list that doesn't wait: the next set enters at once, beside the rows still leaving", async () => {
+    const rows = mountSwapped(undefined)
+    await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")
+    const b = rows.node("b")!
+    rows.set(["c", "d"])
+    expect(b.isConnected, "b still leaving").toBe(true)
+    expect(rows.node("c"), "c on the page beside it").not.toBe(null)
+    await until(() => !b.isConnected, 3000, "b gone")
+    rows.unmount()
+  })
+
   it("HP35: a show ward with an exit and no animate leaves by its exit before it's off the page", async () => {
     const [open, setOpen] = createSignal(true)
     let card!: HookWard
