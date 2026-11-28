@@ -143,7 +143,9 @@ const v2Mode = process.argv.includes("--v2")
 // `--hooks` (probe: hooks-first): the hooks' pages against today's, on the head's Solid 2 page alone.
 // `--runes` (probe: hooks-first): what the number of runes costs a ward, the same keys in today's one config.
 const runesMode = process.argv.includes("--runes")
-const hooksMode = Bool.or(process.argv.includes("--hooks"), runesMode)
+// `--setup` (probe: hooks-first): what of a provider a hooks ward is faster under, each with no provider against one under it.
+const setupMode = process.argv.includes("--setup")
+const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, setupMode])
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
@@ -165,6 +167,8 @@ type Kind =
   | "hook-ward"
   | "hook-parts"
   | "hook-ward-provided"
+  | "hook-ward-ctx"
+  | "hook-ward-built"
   | "instance-ward-5"
   | "instance-ward-10"
   | "hook-ward-5"
@@ -515,7 +519,9 @@ if (reorderBatchMode) {
 
 if (hooksMode) {
   // Head alone (probe: hooks-first): each hooks page against today's, on the Solid 2 page, paired per rep.
-  const mode = Bool.match(runesMode, { onTrue: () => "--runes", onFalse: () => "--hooks" })
+  let mode = "--hooks"
+  if (runesMode) mode = "--runes"
+  if (setupMode) mode = "--setup"
   console.log(`bench:solid ${mode}: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
   if (Bool.not(runSolid2)) throw new Error("bench:solid --hooks: the head has no Solid 2 binding")
   type HookKind =
@@ -525,6 +531,8 @@ if (hooksMode) {
     | "presence"
     | "hook-rows"
     | "hook-ward-provided"
+    | "hook-ward-ctx"
+    | "hook-ward-built"
     | "instance-ward-5"
     | "instance-ward-10"
     | "hook-ward-5"
@@ -557,8 +565,23 @@ if (hooksMode) {
     { title: "createWard(config) under a provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward-provided", tasks: WARD_TASKS, label: (task) => task },
   ]
   const HOOK_KINDS: ReadonlyArray<HookKind> = ["instance-ward", "hook-ward", "hook-parts", "hook-ward-provided", "presence", "hook-rows"]
-  const PAIRS = Bool.match(runesMode, { onTrue: () => RUNE_PAIRS, onFalse: () => HOOK_PAIRS })
-  const kinds = Bool.match(runesMode, { onTrue: () => RUNE_KINDS, onFalse: () => HOOK_KINDS })
+  // `--setup`: the hooks' ward under a provider, against the same ward with none, three ways.
+  const SETUP_PAIRS: ReadonlyArray<Pair> = [
+    { title: "createWard(config), no provider / the same under a provider", base: "hook-ward-provided", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
+    { title: "createWard(config), no provider, under a context of Solid's / the same under a provider", base: "hook-ward-provided", head: "hook-ward-ctx", tasks: WARD_TASKS, label: (task) => task },
+    { title: "createWard(config), no provider, its context built by the page / the same under a provider", base: "hook-ward-provided", head: "hook-ward-built", tasks: WARD_TASKS, label: (task) => task },
+  ]
+  const SETUP_KINDS: ReadonlyArray<HookKind> = ["hook-ward-provided", "hook-ward", "hook-ward-ctx", "hook-ward-built"]
+  let PAIRS = HOOK_PAIRS
+  let kinds = HOOK_KINDS
+  if (runesMode) {
+    PAIRS = RUNE_PAIRS
+    kinds = RUNE_KINDS
+  }
+  if (setupMode) {
+    PAIRS = SETUP_PAIRS
+    kinds = SETUP_KINDS
+  }
   const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = {
     "instance-ward": [],
     "hook-ward": [],
@@ -566,6 +589,8 @@ if (hooksMode) {
     presence: [],
     "hook-rows": [],
     "hook-ward-provided": [],
+    "hook-ward-ctx": [],
+    "hook-ward-built": [],
     "instance-ward-5": [],
     "instance-ward-10": [],
     "hook-ward-5": [],

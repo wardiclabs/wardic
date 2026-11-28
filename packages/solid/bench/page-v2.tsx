@@ -14,12 +14,12 @@
  *   which asks for its press, so it's read against `ward`.
  */
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, ward, wardic, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
 import { createRune, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
-import { createSignal, flush, For, isPending, Show } from "solid-js"
+import { createContext, createSignal, flush, For, isPending, Show } from "solid-js"
 
 const realRaf = window.requestAnimationFrame.bind(window)
 const WHITE = "rgb(255, 255, 255)"
@@ -316,6 +316,26 @@ const HookWardsProvided = () => (
     </Show>
   </WardicProvider>
 )
+// `--setup` (probe: hooks-first): what of a provider a hooks ward retargets faster under. Each with no
+// provider, against the same ward under one.
+const Unused = createContext<number>(0)
+/** `?kind=hook-ward-ctx`: no provider, under a context of Solid's that's nothing to Wardic: a provider's place in the tree, apart from what it gives. */
+const HookWardsUnderContext = () => (
+  <Unused value={1}>
+    <Show when={shown()}>
+      <For each={items}>{() => <HookWardBox />}</For>
+    </Show>
+  </Unused>
+)
+/** `?kind=hook-ward-built`: no provider, the page's own context built by the page itself, as a provider builds its, and not by its first ward. */
+const HookWardsBuilt = () => {
+  useWardicRuntime()
+  return (
+    <Show when={shown()}>
+      <For each={items}>{() => <HookWardBox />}</For>
+    </Show>
+  )
+}
 /** `?kind=hook-parts`: the same ward of two parts, joined. */
 const HookPartsBox = () => {
   const card = hooks.createWard({ initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" } }, { animate: () => ({ opacity: target().o, "background-color": target().c }) })
@@ -481,6 +501,8 @@ const pages = {
   "hook-ward": HookWards,
   "hook-parts": HookParts,
   "hook-ward-provided": HookWardsProvided,
+  "hook-ward-ctx": HookWardsUnderContext,
+  "hook-ward-built": HookWardsBuilt,
   "instance-ward-5": InstanceWards5,
   "instance-ward-10": InstanceWards10,
   "hook-ward-5": HookWards5,
