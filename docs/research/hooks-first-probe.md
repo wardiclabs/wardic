@@ -1849,6 +1849,16 @@ From reading the code before anything was built.
 - The storefront uses `<AnimatePresence>` in 21 files and `w.*` in 37.
 - About 8 to 10 ADRs would need amendments, and about 12 `CONTEXT.md` entries would be new or amended.
 
+### Installing: `@wardic/solid` alone, once the hooks lead
+
+The direction the owner set (2026-11-27), for when the hooks become the main way to animate with Wardic: an app installs `@wardic/solid` and nothing else. Not done on this branch.
+
+- **Where it stands.** `@wardic/core` and `@wardic/dom` are regular dependencies of `@wardic/solid`, so they come with it, and a hooks app with nothing set up imports from neither (`makeWard`'s Features come from `@wardic/solid`, its `env` defaults to `DomLive`). `effect` is the one left: a required peer (`^4.1.4`) of all three. npm 7+, pnpm 8+ and bun install it on their own; yarn only warns, and the install docs have to name it.
+- **The change.** `effect` becomes a regular `dependency` of `@wardic/solid`, the same range. Core and dom keep it as a peer, which a package manager fills from their parent's dependencies. A changeset goes with it: it changes what the package ships.
+- **What it costs.** An app on a matching Effect 4 dedupes to one copy; one on another version ships two (Wardic's share is about 92 KB minified in `h2-ward`). Anything an app builds with its own Effect and hands Wardic (an Environment, #83's Effect API) needs the same copy, which a peer guarantees and a dependency gives only when deduped. A hooks-only app never touches Effect, so it meets neither. An Effect app can pin its own version with an override.
+- **Not the route:** bundling Effect into the published files, which would duplicate it for every app that already uses Effect.
+- **Also before launch.** The hooks entry isn't in `@wardic/solid`'s `exports` yet (`.`, `./v1` and `./unstable/v2`); an app in this repo reaches it by an alias. It needs one, `@wardic/solid/hooks` or wherever the hooks land.
+
 ## Decisions the proposal reopens
 
 Each was made for a reason. This table is for whoever proposes the idea: nothing here has been changed.
