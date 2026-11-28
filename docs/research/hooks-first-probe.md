@@ -1900,55 +1900,88 @@ Each was made for a reason. This table is for whoever proposes the idea: nothing
 | A `frame` value against `animate` | ADR-0043: "the entry wins." | The plan follows it. |
 | The names `follow` and `followers` | `CONTEXT.md` uses Lead and Follower for the two `layoutId` twins. | For the naming round. |
 
-## What a component does that its hook doesn't
+## What a component does that its hook doesn't, and what closes it
 
-Read out of the code on 2026-11-27, at the owner's word, before anything is built from it: the owner's aim is a Solid 2 binding with no components, and this is what stands between. Each line was read in the file named, unless it says it's inferred. Nothing here is decided; the owner picks.
+Read out of the code on 2026-11-27, at the owner's word. Read again on 2026-11-28, after `setupWard`, `makeWard` asking for its Features and the export split: most lines held, some had changed, and four were missing, each marked below. Then settled in a grill the same day, 52 answers, each the owner's: the hooks close every gap, so they can be the main way to animate with Wardic.
 
-**`w.*`, `wardic.*` and `create(Component)`** are covered by `createWard(...runes)` spread on an element or on a library's part, and all 36 storefront examples run on it. Not covered:
+**The rules it set.**
 
-- **SVG on a server:** an attribute key renders as an attribute only by the component's tag (`element.tsx`, `ward.tsx`'s `tag`); no hook passes one.
-- **`subject`** takes an HTML element only, and has no Starting style on a server.
-- **Variants through the tree:** an element wraps its children in its ward's Provider; the hooks have `follow`, said by name, and a follower's own name stops there.
-- **`create(Component)`'s checks:** the error for a `ref` that isn't forwarded, and a drag's defaults set on the element (inferred: nothing in the hooks matches).
-- **With nothing set up, a Feature arrives after its ward is made;** `wardic.*` has every one at once.
-- Not determined: a dynamic tag (`<Dynamic>`, `as`).
+- **A primitive first.** Each gap is closed by a hook, a rune key or an option the hooks' entry exports. A component may stay, or come back, as a utility, built only from those exports (Q1, Q6); a check keeps its files importing nothing private.
+- **Three verdicts:** closed (a primitive, with tests), a utility over primitives, or dropped, its reason here (Q2). Whether a component survives as a utility is decided gap by gap (Q7).
+- **The bars:** a test written first and seen to fail, at a seam agreed for that piece; the 5% gate on a timed path; the size script's 1% line, nothing added to an app that doesn't use it (Q3).
+- **Out of scope:** the Stage, Solid 1 and Foldkit (Q4). **No component is deleted** until every gap it covers has closed, and then at the owner's word (Q5).
+- **One shape for every scope:** a `create*` hook returning a value with `within(fn)`, its component a one-liner over it (Q47). A hook can't scope the rest of the component it's called in: a Solid 2 component has no owner of its own (`createComponent` is `untrack(() => Comp(props))`), so a context set from its body would land on the owner around it, and on every sibling made after it. `within` is Solid's own context provider around `fn`.
 
-**`<AnimatePresence>`** is covered by `show`, `createPresence(ward, value)` (its `wait`), `createWards` (its `sync`, and `popLayout` by `pop`), `enter: false`, the ward's own `custom`, and `exiting()` with its exit events. Not covered:
+**Presence,** built in this order (Q21):
 
-- **What its author doesn't remove,** a router's page or children handed in: `<Presence>` is `<AnimatePresence>` itself. The hook route is `subject` rows, one root, in a browser only.
-- **`wait` over a list:** `createWards` never waits.
-- **`initial={false}` for every ward below:** the hooks say it ward by ward (inferred).
-- **`propagate`:** `follow` goes by variant names, and an inner ward's own `exit` isn't run.
-- **One handle for every leaver:** `createWards` hands out rows only.
-- **`presenceAffectsLayout={false}`:** a hook ward always tells the projection.
-- **`usePresence()`'s `safeToRemove`:** none (inferred).
-- **A Batch's leaving members** read the presence's context: no hook form.
-- **A presence's ward with an `exit` and no `animate`** leaves at once; and a view opened again waits out its close.
-- Not determined: SVG children. Nested presences are tested only as a leader and its followers.
+| Gap | Verdict |
+| --- | --- |
+| A ward with an `exit` and no `animate` leaves at once | A bug: taken by its `exit` (Q16) |
+| `usePresence()`'s `safeToRemove` | A public hold on a ward's leave, handing back its release, built on the hold the hooks keep already (Q15) |
+| What its author doesn't remove, a router's page; and, found on 2026-11-28, a hook ward under `<Presence>` never sees its own leave (`shown()` stays true, no exit events) | `createPresenceScope()`: a value with `within(fn)`, `leaving()`, `when("exitComplete")`, and `leave(element, release)` for a utility. A ward reads the scope it's made under, once. When a row leaves, the wards inside its element, found by containment so one made later is found too, run their own exits, see `shown()` false and hear their exit events, and the row waits for them. Made at module level if wanted (signals alone, needing no owner), keeping nothing on a server, one boundary a scope. `<Presence>` is a utility over it: `children()`, a `createWards` keyed by the element, `subject` rows (Q9, Q47) |
+| `subject` has no Starting style on a server | Closed with Q9 |
+| A Batch's leaving members | A member's handle reads the scope, as a ward does (Q19) |
+| Found on 2026-11-28: a ward inside a `createWards` row or a `createPresence` value, not following it, goes with it unexited | Every row, and every presence value, is a scope for its own element (Q20), measured against the 5% gate |
+| `propagate` | A follower's own `exit` runs when its leader leaves, and the leader waits for it (Q12) |
+| `wait` over a list | A `wait` option on `createWards`, tested on a set swapped row by row, staggered (Q10) |
+| One handle for every leaver | `when("exitComplete")` on what `createWards` and `createPresence` return (Q13). A row hears its own through a function rune already |
+| `presenceAffectsLayout={false}` | `affectsLayout: false` on `createWards`, `createPresence` and the scope (Q14) |
+| `initial={false}` for every ward below | Kept per ward, per list and per presence. A follower takes its leader's `initial`, `false` included (core's `initialOf`); tests pin it under an `enter: false` leader and presence (Q11) |
+| A view opened again waits out its close | By design (Q17): once it has handed its `layoutId` twins home, turning round would bring back a view with nothing in it. An app that wants the two at once uses `createWards` keyed per opening (untested). The owner is trying it further |
+| `useIsPresent()`, `usePresence()`, `usePresenceData()` | Dropped (Q52): what cares about leaving has a ward, one with no motion if it needs none (`root.exiting()`, `root.hold()`) |
 
-**`<Reorder>`** (`Group`, `Item`, and the Batch pair) is covered by `createReorder`, auto-scroll with it. Not covered:
+The names stay in the domain's word (Q18): `createPresenceScope` and `<Presence>`. Threshold read as a value crossed, as a scroll's; warden, vigil, passage and sanctum were turned down.
 
-- **Batch reorder:** no hook form at all (35 tests of today's).
-- **`key`,** for items made again.
-- **The list's own element takes no runes:** a ref and a style, where `Reorder.Group` is a `w.*`.
-- **A function rune and `follow` on a row;** `"ready"` and `focusing()` on a row.
-- **Untested on the hooks:** drag handles, `axis` `"x"` and `"xy"`, values in a store, a server, hydration.
+**SVG,** in this order (Q25): the `tag` key a piece at a time, then `subject`, then the pop test.
 
-**`<WardicConfig>`:** `makeWard({ reducedMotion })` covers that one, for the whole page. Not covered: the Config transition, `skipAnimations`, `transformPagePoint`, and any scope smaller than the page.
+| Gap | Verdict |
+| --- | --- |
+| SVG on a server; and, found on 2026-11-28, the client's first-render Starting style, the server's Appear keyframes, `pathLength`'s starting dash, `createReorder` rows, and a rune's `props` and `ref` typed for HTML alone | A `tag` page key, `createWard({ tag: "circle" }, …)`, routing each and typing `props` and `ref` by it; refused on a Stage, as `props` is (Q22) |
+| `subject` takes an HTML element only | Any element, routed by its own tag in a browser (Q23) |
+| An SVG child in a `pop` presence exits in place | Not a gap: SVG children aren't in a flow, so leaving in place is what popping gives, and CSS `position` doesn't apply inside an SVG. A test pins it; `<tspan>` runs are left until something needs them (Q24) |
 
-**`<LayoutGroup>`:** `layoutDependency` is a ward's key. Not covered: the `id` that namespaces `layoutId`s. A hook ward reads the group it's made under, and one made in a component's body is above the JSX that would have put it in one.
+**Elements,** in this order (Q33):
 
-**`<WardicProvider>`** is unnecessary for an app: a context read falls back to the page's own, and every storefront route runs with none. What it still does: idle prewarm; disposal (the page's runtime never ends); and a second Environment, or one a test, since `makeWard` is module state and its last call wins.
+| Gap | Verdict |
+| --- | --- |
+| `create(Component)`'s error for a `ref` that isn't forwarded | A development warning: a ward whose `style` was read (it was spread) and whose `ref` never ran, by the time its owner has settled (Q29) |
+| A dynamic tag | Not a gap: a ward spread on `<Dynamic>` moves to the new element without entering again. A test pins it (Q31) |
+| The storefront's last `w.*`, found on 2026-11-28: `the-shelf`, `fire-the-kiln` and `scene-view`, page elements beside a Stage | Made `createWard`s; the `<WardicStage>` waits for the Stage (Q32) |
+| Variants through the tree, and a follower's own name stopping at it | `follow` the primitive, `ward.Provider` kept for a subtree. The chain lifted by an additive flag in core's `isVariantChild`, its diff shown to the owner first (Q26) |
+| `w.*` | A utility over `createWard`: today's props, an optional `runes`, its `tag`, and `ward.Provider` round its children. Its keys are fixed as it's made, as every ward's are (Q27) |
+| `create(Component)` | A utility over `createWard`, as `w.*` is (Q50) |
+| `createWardic` and `wardic.*` | Dropped for `makeWard` (Q50) |
+| `forwardMotionProps` | Dropped: a component is handed runes or a ward as values (Q28) |
+| A drag's defaults set on the element by `create(Component)` | Dropped: they come through the spread (Q29) |
+| With nothing set up, a Feature arrives after its ward is made | By design: `makeWard({ features })` gives them at once, and `"ready"` says when (Q30) |
 
-**`<LazyWardic>`** is unnecessary: a ward loads what its config uses. Two edges: a colour only an accessor gives later isn't seen, and a drag set up before `layout` has arrived misplaces a reordered row.
+**Reorder,** in this order (Q40):
 
-**`<WardicStage>`** is parked (*What's next*, 4): five readers still need its context, and a Stage's hooks have no `follow`, `pop`, function rune, `props`, exit events or `"ready"`.
+| Gap | Verdict |
+| --- | --- |
+| A row's function rune (broken: its config is rebuilt without it, which drops `follow` too), `follow` (passed on, untested), `"ready"` (never told) and `focusing()` (always false) | Four bugs (Q37) |
+| `key` | An option, as `createWards`' (Q35) |
+| The list's own element takes no runes | A ward, as its rows are (Q36) |
+| Untested: drag handles, `axis` `"x"` and `"xy"`, a store's values, a server, hydration | A test each (Q38) |
+| `<Reorder.Group>`, `<Reorder.Item>` | Utilities over `createReorder` (Q39) |
+| Batch reorder | With the `createBatch` rework (Q34) |
 
-**`<Presence>`** is the hooks' own, and is itself a component: it goes only with a hook form for what its author doesn't remove.
+**Scopes and setup,** in this order (Q48):
 
-**Made unnecessary by the hooks,** beside the two above: `createWardic` and its `w` (`makeWard`), `ward.Provider` and `WardicVariantContext` (`follow`, within its limit), `useIsPresent` and `usePresenceData` (`ward.shown()`, the ward's own `custom`).
+| Gap | Verdict |
+| --- | --- |
+| `<LazyWardic>`'s two edges: a colour only an accessor gives later, and a drag set up before `layout` | Bugs: `colors` asked for the first time an accessor's target shows a colour; a `createReorder` row brings `layout` with `drag`. `<LazyWardic>` is dropped (Q46) |
+| `<WardicConfig>`'s transition, `skipAnimations` and `transformPagePoint`, for the page | Page settings of `setupWard` and `makeWard`, each able to follow a signal (Q41) |
+| …for a group of wards | A rune they share; `transformPagePoint` a rune key (Q42) |
+| …from a component, or for one request on a server | A scoped config hook with `within`, `<WardicConfig>` a utility over it (Q43) |
+| `<LayoutGroup>`'s `id` | `createLayoutGroup(id)`: `within` for a component one doesn't own, a `layoutGroup` rune key for a ward made in the same body, `<LayoutGroup>` a utility. Code one owns can prefix with `createUniqueId()`. Its `layoutDependency` is any ward's already, and every measure reads the whole tree (Q44) |
+| `<WardicProvider>`: a test's Environment, a widget's own settings, a runtime that ends, idle prewarm, the tracer warning | `createWardicScope(settings)` with `within`, `<WardicProvider>` a utility. Prewarm runs in the scope; the warning is given at the page too (Q45) |
 
-**The tests to rewrite,** 147 Solid 2 files that aren't the hooks' (grouped by file name, tests counted by `it(`):
+**The tests** (Q49): a utility, rebuilt, is accepted when today's tests of it pass unedited. The exceptions, each a decision above: `forwardMotionProps`, a key that first appears after its ward is made, and `create(Component)`'s drag defaults. `<AnimatePresence>`'s tests move to `<Presence>`, and `<LazyWardic>`'s become tests of loading at first use.
+
+**The order** (Q51): Presence, SVG, elements, Reorder, scopes. **Parked:** the `createBatch` rework (the owner's), Batch reorder with it; and the Stage. **Named as each is built:** the hold, `leave`, the scoped config hook, `createWardicScope`, `createLayoutGroup`. **Put to the owner once their gaps close:** deleting `<AnimatePresence>`, `<LazyWardic>`, `createWardic` and `wardic.*`, and the three presence hooks.
+
+**The inventory the grill read,** 147 Solid 2 test files that aren't the hooks' (grouped by file name, tests counted by `it(`):
 
 | Area | Files | Tests | Does a hooks test cover it? |
 | --- | --- | --- | --- |
