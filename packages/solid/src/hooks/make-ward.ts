@@ -124,21 +124,23 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
 /** What a layout hook brings when nothing lists a page's Features: `layout`, loaded at its first call. */
 const LAYOUT = /*#__PURE__*/ bringing(["layout"])
 
-/** The hooks whose wards bring what their own configs use: nothing to give, and nothing more to ask for. */
+/** `hook`, `layout` brought first: a layout hook, where nothing lists a page's Features. */
+const broughtLayout =
+  <A>(hook: () => A) =>
+  (): A => {
+    useInstanceBrought(LAYOUT)
+    return hook()
+  }
+
+/** The hooks whose wards bring what their own configs use: the ones imported by name, and nothing more to ask for. */
 const madeAuto = (): MadeWard<All.EveryFeature> => {
-  const brought =
-    <A>(hook: () => A) =>
-    (): A => {
-      useInstanceBrought(LAYOUT)
-      return hook()
-    }
   const hooks = {
-    createWard: hookWardOf(auto),
-    createWards: hookWardsOf(rawWardOf(auto)),
-    createPresence: hookPresence,
-    useAnimateLayout: brought(animateLayout),
-    createInstantLayoutTransition: brought(instantLayoutTransition),
-    createResetProjection: brought(resetProjection),
+    createWard,
+    createWards,
+    createPresence,
+    useAnimateLayout,
+    createInstantLayoutTransition,
+    createResetProjection,
     with: () => hooks,
   }
   return hooks as unknown as MadeWard<All.EveryFeature>
@@ -175,5 +177,20 @@ setupDefaultPage()
  *
  *     const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, whileHover: { y: -4 } })
  *     return <article {...card} />
+ *
+ * Each its own export, so an app ships only the ones it imports: one object of them all, taken apart
+ * as they're exported, kept every hook in every app that imported any (probe: hooks-first), a
+ * presence's taking and the layout hooks among them.
  */
-export const { createWard, createWards, createPresence, useAnimateLayout, createInstantLayoutTransition, createResetProjection } = /*#__PURE__*/ madeAuto()
+export const createWard: HookWardOf = /*#__PURE__*/ hookWardOf(auto)
+
+/** A ward for each item of a list, kept until its exit has landed: {@link createWard}'s, for a list. */
+export const createWards: HookWardsOf = /*#__PURE__*/ hookWardsOf(/*#__PURE__*/ rawWardOf(auto))
+
+/** One ward at a time, for a value that changes: the last one leaves, then the new one enters. */
+export const createPresence: HookPresenceOf = hookPresence
+
+/** The layout hooks, `layout` brought at the first call of one. */
+export const useAnimateLayout = /*#__PURE__*/ broughtLayout(animateLayout)
+export const createInstantLayoutTransition = /*#__PURE__*/ broughtLayout(instantLayoutTransition)
+export const createResetProjection = /*#__PURE__*/ broughtLayout(resetProjection)
