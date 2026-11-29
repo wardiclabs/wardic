@@ -6,7 +6,8 @@
 // - HW2: the scope used by hand, round a router-like switch: `exiting()` from the old page's leave
 //   until it has gone, its ward's exit run meanwhile; `next` and `when` of `"exitComplete"` once it has.
 // - HW3: a scope made under no owner, as a module makes one, given to a `<Presence>` as its own: no
-//   diagnostic, and its exits heard there.
+//   diagnostic (the file's after-each check, `diagnostics-setup.ts`, fails any test that logs one), and
+//   its exits heard there.
 // - HW5: a Batch's members as a `<Presence>`'s own children run their exits before they go (the gap
 //   grill's Q19), as under `<AnimatePresence>`. Members inside a child that leaves don't: a Batch
 //   registers each member with the presence by its key, for its own leave, and that's left to the
