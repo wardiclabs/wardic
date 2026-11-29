@@ -337,3 +337,61 @@ Decision 3 for the paths that already isolated their failures and went on, but l
 IN14, the limit's test, also catches the guard's run never ending.
 
 **Size** (`bun run size`): `f-slim` grew 62 B and its budget was raised by what was measured, to 199.1. `s1-slim`, `s2-slim`, `t2-stage` and `t2-features` grew 35, 0, 29 and 24 B, within their budgets, and every app stayed within the 1% gate.
+
+## Amendment (#997, 2026-11-28): a Foldkit element whose start fails stays at its Starting style
+
+**What happened.** Found by group H's probe (its *Found, not here*). A `w.*` element's start (`mountElement`'s `begin`) registers the element as it goes: its gate entry, its presence record, its spine, its Features rechecks, its delivery setter, its Live values and its text, its hydration window. A throw partway left all of it registered, with no release made for it. Probed on `main` (650a6589) with a `w.Text` whose read throws, which the start reads after its setter is installed:
+- **At the top,** started in its own Mount, it was reported (`wardic.mount: a w.* element's mount failed; it stays at its Starting style`), but the next render Retargeted it anyway, 0 to 80. Its release never joined the Mount's Scope, so `left` never ran. A failed `w.Provider()` root kept the root, and the next `w.Provider()` was reported as a second.
+- **Inside a `w.*` parent,** started in its parent's start (#848), its throw was rethrown on a microtask: an uncaught page error, unreported. The next render Retargeted it too.
+- **Inside a `w.Presence`,** started in the presence's delivery, it was an uncaught page error, unreported, and Retargeted. Read in the code, the throw also stopped the presence's later children from starting, but the probe's sibling started anyway, so that's not claimed.
+
+**Decided** (#997's grill, 2026-11-28, Q1–Q7, Q8–Q11 asked once built, and Q12 on its PR):
+1. **What the report says, made true** (Q1, (a)): a start that throws releases everything it had registered, at once. Its setter goes with the rest, so no later render reaches it, and it stays as the view rendered it. Its `left` runs when it leaves.
+2. **One guard** (Q2): `mountElement` wraps its start. A throw is reported once on the Provider's runtime, the app's reporters, and never thrown on, on all three paths. `startNow`'s microtask rethrow, left with nothing to rethrow, is gone.
+3. **The release it has, run early** (Q3, (a)): the start's handles are declared before its body, each doing nothing until it's made. Its release block runs on a throw, in the order it always runs. Its presence record is undone too, on a throw alone: otherwise the presence keeps it, to drive the element's exit.
+4. **`mountOn`** (Q4): `left` joins the Mount's Scope as soon as the element is counted in, and the parts' release once they're made. So a part that throws (its presence's mount, its Reorder group's) releases the parts before it at once and is reported, and `left` still runs at its leave.
+5. **The record** (Q7, Q10): this amendment, a short one to ADR-0071 with a *Note (#997)* on its *Amendment (#795)*'s microtask rethrow, `startNow`'s comment, and a patch for `@wardic/foldkit`.
+6. **Its node settled** (Q8): a failed start tells its node it has settled, as its spine never will. So a parent waiting `afterChildren` goes on, its own children waiting `beforeChildren` start, and it keeps its stagger slot. The review found it: a failed child was left unsettled in its parent's orchestration until it left, on `main` too.
+7. **The review's other finds:**
+   - **A throw before the start,** in the code that makes its tree node, dropped no node. So `mountOn`'s catch drops it too.
+   - **`unwatch` was set only once both watches existed,** so a second that threw left the first. It's now set after each.
+   - **The report goes through `reporterOf`,** with the element's id, from the start's own catch.
+8. **`mountOn`'s catch is Effect's** (Q12, 2026-11-29): the owner asked why the binding catches with a `try` and not with Effect.
+   - **The start's stays a `try`.** None of its three callers runs in a fiber: its parent's start, a presence's hold or delivery, and another element's `flushPresences`. A catch on a Mount's fiber would make a child's throw its parent's, as on `main`.
+   - **`mountOn` runs on its Mount's fiber,** so its parts are one `Effect.sync`, and a throw is caught by `Effect.catchDefect`, Effect's tool for a defect at a boundary. Not `Effect.try`, whose typed failure a Mount has no channel for: it never fails (decision 13).
+   - **It still reports through `on.runtime.runFork`:** its fiber is Foldkit's, and the Provider's runtime, a Runner, has no context to provide instead. `patchTouched` is inside the guard now.
+   - **Rejected: one `Effect.acquireRelease` per part.** It releases only as the Scope closes, where Q1 releases at once, and adds a finalizer a part, run 1's cost.
+
+**Tests** (Q5, Q8), in `element.browser.test.ts`, each failing on `main` first. Each is reported once on the app's reporters, nothing thrown into the page, and stays at its Starting style through a render that moves its target:
+- **at the top:** it leaves, and a `w.Provider()` mounted after it is no second. That's read from the console, since a second provider is reported on the Mount's own runtime.
+- **inside a `w.*` parent:** its parent and its sibling start and Retarget.
+- **inside a `w.Presence`:** the sibling after it starts, and it leaves at once, with no exit run.
+- **a Variant child under a parent that starts `afterChildren`:** the parent starts once its other child has landed. Without its node settled, the parent never starts.
+
+**Mutations,** each run alone from a copy, on the final code: 5 of 9 caught.
+- **Caught:** the start's release dropped on a throw, the start rethrowing, its report dropped, `left` dropped from the Mount's finalizer, and its node left unsettled.
+- **Not caught:**
+  - **the presence record left registered:** a start that never drew resolves no exit, so the presence removes it at once either way;
+  - **three paths no test reaches,** as nothing an app gives makes them throw:
+    - `mountOn`'s release of the parts made before one that throws (a presence's or a Reorder group's mount);
+    - its `dropNode` for a throw before the start;
+    - `unwatch` set after the first of two watches.
+
+**Cost** (Q6): `bench:foldkit --base main` on the quiet host, warm, at 1,000 `w.div`s, each run's control (Foldkit's plain divs) within 1%:
+
+| Run | mount | Retargets | render | unmount | bytes |
+|---|---|---|---|---|---|
+| 1: two finalizers a Mount (`left`, then the parts) | +2.4% | −1.4%, +0.5% | +1.4% | **+30.7%, failed** | +1.6% |
+| 2: one finalizer | +0.9% | −5.0%, −4.3% | −0.8% | +2.9% | +0.1% |
+| 3: the built code | +6.9%, failed | +4.9%, +4.1% | +5.7%, failed | +1.7% | −0.1% |
+| 4: the built code again | −0.8% | +1.0%, +1.8% | +1.5% | +0.3% | +0.4% |
+| 5: after the review (Q11) | +2.7% | +1.0%, −2.4% | −0.5% | +0.3% | −0.2% |
+| 6: Q12's `catchDefect`, against run 5's `try` (`--base` the branch) | +0.6% | −0.7%, −2.7% | −2.2% | −2.7% | +0.2% |
+| 7: Q12's `catchDefect`, the final code | −4.0% | −3.0%, −1.8% | −2.1% | −2.9% | +0.8% |
+
+- **Run 1's unmount was the change's:** each Mount's Scope ran two finalizers, each its own Effect. So `mountOn` keeps one, added right after `joined`, which runs the parts' releases (each set as it's made, as the start's are) and then `left`.
+- **Between runs 2 and 3,** the only change was four `dispose`s, assigned directly instead of wrapped. Run 3's render and Retargets, which run none of the changed code, moved as much as its mount did, and run 4 passed every task within 2%. So the runs swing by about ±5% between them, the gate's own size.
+- **Run 5,** asked for once the review's changes and Q8's settle were in, passed every task within 3%.
+- **Runs 6 and 7,** Q12's: against the `try`, every task within 3%; against `main`, within 4%. Mount's −4.0% is the runs' own swing (run 5 read +2.7% on the same code but its catch), not a gain.
+
+**Size** (`bun run size`, Q9): `f-slim` +203 B gzip (396 B minified), 204,179 to 204,382 B, its budget raised to 199.6 by what it measured. Q12's `catchDefect` is 8 B minified over the `try`, the same gzipped. The other four budgeted apps have no Foldkit element and are the same to the byte.

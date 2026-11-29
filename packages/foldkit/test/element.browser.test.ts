@@ -3,9 +3,14 @@
 // recreated where a plain element was (the identity stamp, P2), and lands at once in a replay, after the
 // element whose Mount started the provider's watcher has left too, and when a Command built the provider
 // before any element mounted (#849).
+//
+// #997 (ADR-0074): a w.* element whose start fails releases what it registered and stays at its Starting
+// style, reported once, wherever its start runs: its own Mount's, its parent's, or its presence's delivery;
+// and holds no parent waiting `afterChildren`.
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
+import * as Atom from "effect/reactivity/Atom"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -17,7 +22,8 @@ import type { MountAction } from "foldkit/mount"
 import { afterEach, describe, expect, it } from "vitest"
 import * as Wardic from "@wardic/foldkit/Wardic"
 import { over, until, waitAtMost } from "../../solid/test/browser-helpers.ts"
-import { boxOf, embed, type Embedded, opacityOf } from "./harness.ts"
+import { envWith, errorsNamed, type Logged } from "../../solid/test/report-env.ts"
+import { boxOf, capture, embed, type Embedded, frames, opacityOf, pageErrors, saidTimes, translateXOf, wait } from "./harness.ts"
 
 const Model = Schema.Struct({ x: Schema.Number })
 type Model = typeof Model.Type
@@ -312,3 +318,135 @@ describe("the implicit provider", () => {
     await until(landed, 2000, "generation 3 animates to 1")
   })
 })
+
+describe("a w.* element whose start fails (#997, ADR-0074)", () => {
+  const FAILED = "wardic.mount: a w.* element's mount failed; it stays at its Starting style"
+  const SECOND = "wardic.provider: a second w.Provider() mounted"
+  const StartModel = Schema.Struct({ on: Schema.Boolean, shown: Schema.Boolean, next: Schema.Boolean })
+  type StartModel = typeof StartModel.Type
+  const StartMessage = defineMessageUnion({ Set: { on: Schema.Boolean, shown: Schema.Boolean, next: Schema.Boolean } })
+  type StartMessage = typeof StartMessage.Type
+  const QUICK = { duration: 0.1, ease: "linear" } as const
+  const listed = <A>(on: boolean, a: A): ReadonlyArray<A> => Bool.match(on, { onTrue: () => [a], onFalse: () => [] })
+  /** Whether `el` is drawn at `x`, within half a pixel. */
+  const atX = (el: HTMLElement, x: number): boolean => Math.abs(translateXOf(el) - x) < 0.5
+
+  /**
+   * A program whose `#box` has a `w.Text` that throws as it's read, which its start reads first, at `x` 0 and
+   * animating to 50, or 80 once `on`. Where it starts: at the top, carrying `w.Provider()`, with a `#next`
+   * of its own once `next`; inside a `w.*` parent, beside a `#sibling`; inside a `w.Presence`, the same; or,
+   * `after`, a Variant child beside a `#sibling`, under a parent that starts `afterChildren`.
+   */
+  const failing = (where: "top" | "child" | "presence" | "after") => {
+    const logs: Array<Logged> = []
+    const reporting = Wardic.make({ env: envWith({ logs, reports: [] }) })
+    const page = pageErrors()
+    const text = Atom.make((): string => {
+      throw new Error("its text broke")
+    })
+    const held = embed<StartModel, StartMessage, StartModel, Wardic.Wardic>({
+      Model: StartModel,
+      Set: StartModel,
+      init: { on: false, shown: true, next: false },
+      update: (_, message) => StartMessage.match(message, { Set: (model) => ({ model }) }),
+      view: (model, h) => {
+        const w = reporting.html(h)
+        const to = (moved: number, rest: number): number => Bool.match(model.on, { onTrue: () => moved, onFalse: () => rest })
+        // Its exit is a second's: one its presence ran would keep it on the page that long.
+        // Keyed, so the box's leaving removes its own node, not the sibling's.
+        const box = w.keyed("div")("box", [h.Id("box"), ...listed(where === "top", w.Provider()), w.Initial({ x: 0 }), w.Animate({ x: to(80, 50) }), w.Exit({ opacity: 0, transition: { duration: 1 } }), w.Text(text), w.Transition(QUICK)], [])
+        const sibling = w.keyed("div")("sibling", [h.Id("sibling"), w.Initial({ x: 0 }), w.Animate({ x: to(80, 50) }), w.Transition(QUICK)], [])
+        if (where === "child") return h.div([h.Id("root")], [w.div([h.Id("parent"), w.Initial({ x: 0 }), w.Animate({ x: to(30, 20) }), w.Transition(QUICK)], [box, sibling])])
+        if (where === "presence") return h.div([h.Id("root")], [w.div([h.Id("parent"), w.Presence()], [...listed(model.shown, box), sibling])])
+        if (where === "after") {
+          const item = { off: { x: 0 }, on: { x: 50 } }
+          const named = Bool.match(model.on, { onTrue: () => "on", onFalse: () => "off" })
+          return h.div([h.Id("root")], [
+            w.div([h.Id("parent"), w.Variants({ off: { x: 0 }, on: { x: 30 } }), w.Initial("off"), w.Animate(named), w.Transition({ ...QUICK, when: "afterChildren" })], [
+              w.keyed("div")("box", [h.Id("box"), w.Variants(item), w.Text(text), w.Transition(QUICK)], []),
+              w.keyed("div")("sibling", [h.Id("sibling"), w.Variants(item), w.Transition(QUICK)], []),
+            ]),
+          ])
+        }
+        const next = w.div([h.Id("next"), w.Provider(), w.Initial({ x: 0 }), w.Animate({ x: 40 }), w.Transition(QUICK)])
+        return h.div([h.Id("root")], [...listed(model.shown, box), ...listed(model.next, next)])
+      },
+      toMessage: (model) => StartMessage.Set(model),
+      resources: reporting.resources,
+    })
+    app = {
+      dispose: () => {
+        page.stop()
+        held.dispose()
+      },
+    }
+    return { held, logs, pageErrors: page.heard }
+  }
+
+  it("at the top: reported once, it stays at its Starting style through a render that moves its target, and its leaving gives up the Provider's root", async () => {
+    const { held, logs, pageErrors } = failing("top")
+    const box = await boxOf(held)
+    await wait(300)
+    held.send({ on: true, shown: true, next: false })
+    await wait(300)
+    expect(translateXOf(box), "at its Starting style, though its target moved").toBe(0)
+    // On the app's reporters, the Provider's runtime's, as every element's own failure is (ADR-0074).
+    expect(errorsNamed(logs, FAILED).length, "reported once").toBe(1)
+    expect(pageErrors, "nothing thrown into the page").toEqual([])
+    // It leaves, then another w.Provider() mounts: the root it held is free, so that one is no second.
+    held.send({ on: true, shown: false, next: false })
+    await until(() => held.container.querySelector("#box") === null, 2000, "it left")
+    await frames(5)
+    // A second provider is reported on the Mount's own runtime, Foldkit's: read from the console.
+    const consoleLines = capture()
+    held.send({ on: true, shown: false, next: true })
+    const next = await boxOf(held, "next")
+    await until(() => atX(next, 40), 2000, "the next element animates")
+    consoleLines.stop()
+    expect(saidTimes(consoleLines.lines, SECOND), "no second provider").toBe(0)
+  })
+
+  it("inside a w.* parent, started by its parent's start: reported once, not thrown into the page, it stays, and its parent and sibling animate", async () => {
+    const { held, logs, pageErrors } = failing("child")
+    const box = await boxOf(held)
+    const parent = await boxOf(held, "parent")
+    const sibling = await boxOf(held, "sibling")
+    await until(() => atX(sibling, 50), 2000, "its sibling starts")
+    held.send({ on: true, shown: true, next: false })
+    await until(() => atX(sibling, 80) && atX(parent, 30), 2000, "its sibling and parent Retarget")
+    expect(translateXOf(box), "at its Starting style, though its target moved").toBe(0)
+    expect(errorsNamed(logs, FAILED).length, "reported once").toBe(1)
+    expect(pageErrors, "nothing thrown into the page").toEqual([])
+  })
+
+  it("inside a w.Presence, started by its delivery: reported once, not thrown into the page, it stays, the sibling after it starts, and it leaves with no exit", async () => {
+    const { held, logs, pageErrors } = failing("presence")
+    const box = await boxOf(held)
+    const sibling = await boxOf(held, "sibling")
+    await until(() => atX(sibling, 50), 2000, "the sibling after it starts")
+    held.send({ on: true, shown: true, next: false })
+    await until(() => atX(sibling, 80), 2000, "and Retargets")
+    expect(translateXOf(box), "at its Starting style, though its target moved").toBe(0)
+    expect(errorsNamed(logs, FAILED).length, "reported once").toBe(1)
+    expect(pageErrors, "nothing thrown into the page").toEqual([])
+    // It leaves at once, its exit not run: it never started, so it has none to run.
+    held.send({ on: true, shown: false, next: false })
+    await until(() => !box.isConnected, 300, "gone at once")
+  })
+
+  it("a Variant child under a parent that starts afterChildren: reported once, it stays, and the parent starts once its other child has landed", async () => {
+    const { held, logs, pageErrors } = failing("after")
+    const box = await boxOf(held)
+    const parent = await boxOf(held, "parent")
+    const sibling = await boxOf(held, "sibling")
+    await wait(300)
+    held.send({ on: true, shown: true, next: false })
+    await until(() => atX(sibling, 50), 2000, "the sibling lands")
+    // Settled at its failure, it holds nothing: the parent's own leg follows its children's.
+    await until(() => atX(parent, 30), 2000, "then the parent starts and lands")
+    expect(translateXOf(box), "at its Starting style, though its name moved").toBe(0)
+    expect(errorsNamed(logs, FAILED).length, "reported once").toBe(1)
+    expect(pageErrors, "nothing thrown into the page").toEqual([])
+  })
+})
+
