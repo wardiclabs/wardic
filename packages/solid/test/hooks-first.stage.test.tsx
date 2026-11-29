@@ -198,6 +198,8 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
       expect(() => hooks.createWard(box("other"), { follow: leader }), "follow").toThrow(/`follow` isn't carried/)
       // @ts-expect-error nor is `props`: a Stage's Subject is its app's own object, with nothing to spread into.
       expect(() => hooks.createWard(box("marked"), { props: { role: "dialog" } }), "props").toThrow(/`props` isn't carried/)
+      // @ts-expect-error nor `tag` (the gap grill's Q22): a Stage's Subject is no element.
+      expect(() => hooks.createWard(box("tagged"), { tag: "circle" }), "tag").toThrow(/`tag` isn't carried/)
       dispose()
     })
   })

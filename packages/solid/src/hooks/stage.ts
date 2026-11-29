@@ -256,6 +256,7 @@ const NO_SUBJECT = "createWard on a Stage: give it its Subject, first (`createWa
 const NO_FOLLOW = "createWard on a Stage: `follow` isn't carried there. A Stage's variants pass down its scene's graph, to the ward nearest above a Subject."
 const NO_FUNCTION_RUNE = "createWard on a Stage: a function rune (`createRune(fn)`) isn't carried there in this probe."
 const NO_PROPS = "createWard on a Stage: `props` isn't carried there. A Stage's Subject is its app's own object, with nothing to spread into: a rune sets what it sets on one in its `ref`."
+const NO_TAG = "createWard on a Stage: `tag` isn't carried there. It names the element a page's ward is spread on, and a Stage's Subject is no element."
 
 /**
  * A Stage ward's Subject while it's on show, followed: the one it was given, or what its accessor
@@ -290,6 +291,7 @@ const stageWardOf =
     )
     if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
     if (made.has("props")) throw new Error(NO_PROPS)
+    if (made.has("tag")) throw new Error(NO_TAG)
     const subject = made.own("subject")
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
