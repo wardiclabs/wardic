@@ -756,6 +756,13 @@ export interface WardInternals {
    * its `ref`. Left out, or in a production build, nothing is told.
    */
   readonly styled?: ((ward: Ward) => void) | undefined
+  /**
+   * Whether the ward is a **Variant child** by its own word (probe: hooks-first, the gap grill's Q26):
+   * core's `variantChild`, set on the config its variant node and spine read, so a follower naming
+   * gesture variants of its own still joins the ward it follows, and hands its names down. Left out,
+   * nothing is set.
+   */
+  readonly variantChild?: boolean | undefined
 }
 
 
@@ -1051,6 +1058,16 @@ const LOADING_NAMES: ReadonlyArray<string> = []
  * `animate` names the ward's own variants when it has `variants` (what it can name), and is a target
  * of values otherwise: setup reads it only to tell which.
  */
+/**
+ * `config` a **Variant child** by its own word, where its internals say so (probe: hooks-first, the
+ * gap grill's Q26): core's `variantChild` set on the copy its variant decisions read. As it is for
+ * every other ward, a component's among them.
+ */
+const variantChildBy = <C extends WardConfigValues>(internal: WardInternals, config: C): C => {
+  if (internal.variantChild !== true) return config
+  return { ...config, variantChild: true }
+}
+
 export const configAtSetup = (setup: { readonly config: WardConfigValues; readonly pending: ReadonlyArray<string> }): WardConfigValues => {
   if (setup.pending.length === 0) return setup.config
   const fixed = Arr.findFirst(setup.pending, (key) => Bool.not(LOADS_AS_IT_GOES.has(key)))
@@ -1124,7 +1141,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const view = UndefinedOr.match(controls, { onUndefined: () => asGiven, onDefined: (c) => c.view })
   const cfg = (): WardConfigValues => view
   const setup = UndefinedOr.match(controls, { onUndefined: () => givenSetup, onDefined: () => WARD_VIEW.setupOf(view) })
-  const initialConfig = UndefinedOr.match(controls, { onUndefined: () => configAtSetup(setup), onDefined: () => AnimationControls.controlledConfigOf(configAtSetup(setup), undefined) })
+  const initialConfig = variantChildBy(
+    internal,
+    UndefinedOr.match(controls, { onUndefined: () => configAtSetup(setup), onDefined: () => AnimationControls.controlledConfigOf(configAtSetup(setup), undefined) }),
+  )
   // Its Animation controls' change (#433), read with the Override stack: none without them.
   const ownChange = UndefinedOr.match(controls, { onUndefined: () => NO_CHANGE, onDefined: (c) => c.change })
 
@@ -2245,12 +2265,12 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   // Both are checked before the read that waits.
   const setup = WARD_VIEW.setupOf(view)
   // Animation controls (#433) set nothing on a server: no entry yet, and controlled, as on the client.
-  const atSetup = AnimationControls.uncontrolledOf(configAtSetup(setup))
+  const atSetup = variantChildBy(internal, AnimationControls.uncontrolledOf(configAtSetup(setup)))
   // Where it's made, its given parent's, or its given ward's (#349).
   const parent = variantParentOf(internal)
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(usePresenceContext())
   if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(atSetup, VariantTree.inheritedContext(atSetup, parent), presenceBlocks))) throw new Error(STARTS_AT_PENDING)
-  const c = AnimationControls.uncontrolledOf(WARD_VIEW.snapshotOf(view))
+  const c = variantChildBy(internal, AnimationControls.uncontrolledOf(WARD_VIEW.snapshotOf(view)))
   const node = VariantTree.serverVariantNode(c, parent)
   const initialValues = Spine.startOf(c, node.inherited, presenceBlocks, untrack).initialValues
   const layoutNode = Spine.isLayoutNode(c)

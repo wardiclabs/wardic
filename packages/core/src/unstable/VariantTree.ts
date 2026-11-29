@@ -356,6 +356,13 @@ export interface VariantConfig extends GestureConfig {
    * entry is, as Motion's `isControllingVariants`, so it hands down the names its controls set.
    */
   readonly controlled?: boolean | undefined
+  /**
+   * Whether it's a **Variant child** by its own word (probe: hooks-first, the gap grill's Q26): one
+   * that names gesture variants of its own is one all the same, joining its nearest ancestor with
+   * variants and handing its own gesture names down with the ones it takes. Left out, Motion's rule
+   * alone decides, as today.
+   */
+  readonly variantChild?: boolean | undefined
 }
 
 /** An `initial` an element hands its children: a variant name or list (#297), `false` (#134), or `undefined` for a values map or nothing. */
@@ -412,9 +419,9 @@ export const controlsChangeOf = (
   return change
 }
 
-/** Whether an element is a **Variant child** (CONTEXT.md). */
+/** Whether an element is a **Variant child** (CONTEXT.md): by Motion's rule, or by its own word ({@link VariantConfig.variantChild}). */
 export const isVariantChild = (config: VariantConfig): boolean =>
-  Predicate.isNotUndefined(config.variants) && !namesOwnVariants(config) && config.inherit !== false
+  Predicate.isNotUndefined(config.variants) && (config.variantChild === true || !namesOwnVariants(config)) && config.inherit !== false
 
 /** The context an element inherits names and its default transition from: its parent's, for a Variant child. */
 export const inheritedContext = (

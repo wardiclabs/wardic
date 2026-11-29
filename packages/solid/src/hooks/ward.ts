@@ -2178,6 +2178,8 @@ const wardOf =
     begun.config(made.asRead)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
+    // A follower that names a gesture of its own: a Variant child by its own word, which core is told (Q26).
+    if (made.variantChild) internal = { ...internal, variantChild: true }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
     // Its Subject's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.

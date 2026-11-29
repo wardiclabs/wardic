@@ -19,9 +19,12 @@
  * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is its
  *   followers' timing: read into `transition`'s `staggerChildren`, `delayChildren`,
  *   `staggerDirection` and `when`.
- * - **A follower's own names are resolved here** (`follow` given): `whileTap: "pressed"` becomes its
- *   `variants.pressed`, so it stays a Variant child, following its leader for every prop it doesn't
- *   set itself and keeping its stagger slot. Its own name no longer passes to followers of its own.
+ * - **A follower's own names are resolved here** (`follow` given): `animate: "open"` becomes its
+ *   `variants.open`, so it stays a Variant child, following its leader for every prop it doesn't set
+ *   itself and keeping its stagger slot. A gesture's name is kept, `whileTap: "pressed"` as it is, and
+ *   the follower is a Variant child by its own word (core's `variantChild`, through its ward's
+ *   internals; the gap grill's Q26): it joins its leader all the same, and hands the name down to
+ *   followers of its own, as a `w.*` child does.
  *
  * Throwaway code: quick where it isn't on a frame's path. Nothing here runs per frame.
  *
@@ -1034,6 +1037,19 @@ const namesWithoutVariants = (config: Loose): boolean => {
 
 const NO_VARIANTS: Loose = {}
 
+/** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
+const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"]
+
+/** Whether `key` is a gesture's. */
+const isGestureKey = (key: string): boolean => Arr.contains(GESTURE_KEYS, key)
+
+/**
+ * Whether `config` names a gesture of its own, as it's written (Q26). A follower that does keeps the
+ * name and is a Variant child by its own word (core's `variantChild`): it joins its leader, and hands
+ * the name down to followers of its own. One behind an accessor isn't seen here.
+ */
+const namesGesture = (config: Loose): boolean => Arr.some(GESTURE_KEYS, (key) => isLabels(config[key]))
+
 /** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
 export const isPlainConfig = (config: RuneConfig): boolean => {
   const loose = config as Loose
@@ -1068,6 +1084,11 @@ export interface Joined {
   readonly has: (key: string) => boolean
   /** Whether it has no entrance (`enter: false`): its `initial` is then one of its wired keys ({@link wiredOf}). */
   readonly unentered: boolean
+  /**
+   * Whether it's a **Variant child** by its own word: a follower that names a gesture of its own,
+   * which keeps the name (the gap grill's Q26). Its ward's internals tell core so (`variantChild`).
+   */
+  readonly variantChild: boolean
   /**
    * The keys to be read from somewhere other than `config`, for the ward to fix over it (its
    * internals' `fixed`): where `config` is a rune read through as it's written, which gets no getter
@@ -1395,7 +1416,7 @@ export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown
   let show: Accessor<boolean> | undefined
   if ((seen & SEEN.show) !== 0) show = own("show") as Accessor<boolean> | undefined
   // One record, its `wired` said once its wiring is known: what reads it later reads this one.
-  const self: { -readonly [K in keyof Joined]: Joined[K] } = { config: source as WardConfig, follow: undefined, show, value, own, has, unentered, asRead }
+  const self: { -readonly [K in keyof Joined]: Joined[K] } = { config: source as WardConfig, follow: undefined, show, value, own, has, unentered, variantChild: false, asRead }
   const wiring = shown(self)
   // No wiring of its own, and an entrance: what's fixed over it is what the runes beside the source
   // give, as it is. A ward of several runes with no `show`, most of them.
@@ -1436,6 +1457,8 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   const follow = across("follow") as AnyWard | undefined
   const show = across("show") as Accessor<boolean> | undefined
   const following = Predicate.isNotUndefined(follow)
+  // A follower that names a gesture of its own keeps the name, and is a Variant child by its own word (Q26).
+  const variantChild = following && Arr.some(loose, namesGesture)
 
   // A leader that names variants and has none carries an empty set, so a follower can join it (#398).
   const named = !keys.has("variants") && loose.some(namesWithoutVariants)
@@ -1444,10 +1467,10 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
     if (named) return NO_VARIANTS
     return variantsWithTiming(across("variants"))
   }
-  /** A target key's value: a follower's own names resolved against its variants. */
+  /** A target key's value: a follower's own names resolved against its variants, but a gesture's, which it keeps (Q26). */
   const target = (key: string): unknown => {
     const value = across(key)
-    if (following && isLabels(value)) return targetOf(value, variants(), across("custom"))
+    if (following && isLabels(value) && !isGestureKey(key)) return targetOf(value, variants(), across("custom"))
     return value
   }
 
@@ -1461,7 +1484,7 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   const config: Record<string, unknown> = {}
   // No entrance: its Starting style is its `animate`, though its `initial` is still read above.
   const unentered = across("enter") === false
-  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), unentered, asRead: () => config }
+  const self: Joined = { config: config as WardConfig, follow, show, value, own: across, has: (key) => keys.has(key), unentered, variantChild, asRead: () => config }
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
   if (unentered) keys.add("initial")

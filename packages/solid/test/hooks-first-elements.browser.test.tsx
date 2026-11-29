@@ -10,6 +10,10 @@
 // - DY1: a ward spread on a dynamic element (`dynamic()`, and the deprecated `<Dynamic>`) moves to the
 //   new element as its tag changes, at the values it landed at, and doesn't enter again (Q31). Written
 //   after the code it pins, and seen to fail with that code broken.
+// - VF1: a follower's own gesture name passes to its own followers (Q26): a card that follows a grid
+//   and names `whileHover: "lift"` hands `lift` to the photo that follows it, as a `w.*` child does.
+// - VF2: that card still follows the grid: it enters by the grid's names, resolved against its own
+//   variants, at its place in the grid's stagger.
 import { Dynamic, dynamic, type JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation } from "@wardic/solid"
@@ -149,5 +153,79 @@ describe("a hook ward on what a component renders, in a browser (probe: hooks-fi
       expect(shown.x, `${name}: at its landed x throughout`).toBeLessThan(0.5)
       unmount()
     }
+  })
+
+  const QUICK = { type: "tween", duration: 0.1 } as const
+  const BOX = { style: { display: "inline-block", width: "40px", height: "40px" } } as const
+  const matrixOf = (el: HTMLElement): DOMMatrix => new DOMMatrix(getComputedStyle(el).transform)
+  /** Hovers `el` until `held()` says its hover has taken. */
+  const hover = async (el: HTMLElement, held: () => boolean): Promise<void> => {
+    await until(
+      () => {
+        el.dispatchEvent(new PointerEvent("pointerenter", { pointerId: 1, pointerType: "mouse", bubbles: true }))
+        return held()
+      },
+      2000,
+      "its hover taken",
+    )
+  }
+
+  it("VF1: a card that follows a grid and names whileHover lift hands lift to the photo that follows it", async () => {
+    const Grid = (): JSX.Element => {
+      const grid = createWard({ variants: { hidden: {}, shown: {} }, initial: "hidden", animate: "shown" })
+      const card = createWard(BOX, { follow: grid, variants: { hidden: { opacity: 0 }, shown: { opacity: 1 }, lift: { y: -8 } }, whileHover: "lift", transition: QUICK })
+      const photo = createWard(BOX, { follow: card, variants: { lift: { scale: 1.2 } }, transition: QUICK })
+      return (
+        <div {...grid}>
+          <div class="card" {...card}>
+            <span class="photo" {...photo} />
+          </div>
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => <Grid />)
+    const card = host.querySelector<HTMLElement>(".card")!
+    const photo = host.querySelector<HTMLElement>(".photo")!
+    await until(() => Number(getComputedStyle(card).opacity) > 0.99, 2000, "the card in, by the grid's names")
+    await hover(card, () => matrixOf(card).m42 < -7.5)
+    await until(() => matrixOf(photo).a > 1.19, 1000, "the photo at the card's lift")
+    card.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 1, pointerType: "mouse", bubbles: true }))
+    await until(() => matrixOf(photo).a < 1.01, 1000, "and back as the hover ends")
+    unmount()
+  })
+
+  it("VF2: a card that follows a grid and names its own gesture enters by the grid's names, at its place in the grid's stagger", async () => {
+    const Grid = (): JSX.Element => {
+      const grid = createWard({ variants: { hidden: {}, shown: {} }, initial: "hidden", animate: "shown", followers: { stagger: 0.2 } })
+      const card = { follow: grid, variants: { hidden: { opacity: 0 }, shown: { opacity: 1 }, lift: { y: -8 } }, whileHover: "lift", transition: { type: "tween", duration: 0.2 } } as const
+      const first = createWard(BOX, card)
+      const second = createWard(BOX, card)
+      return (
+        <div {...grid}>
+          <div class="first" {...first} />
+          <div class="second" {...second} />
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => <Grid />)
+    const first = host.querySelector<HTMLElement>(".first")!
+    const second = host.querySelector<HTMLElement>(".second")!
+    expect([Number(getComputedStyle(first).opacity), Number(getComputedStyle(second).opacity)], "both start at the grid's initial, hidden").toEqual([0, 0])
+    // When each passes halfway in: the second a stagger after the first.
+    const halfway: Record<"first" | "second", number | undefined> = { first: undefined, second: undefined }
+    const start = performance.now()
+    await until(
+      () => {
+        const now = performance.now() - start
+        if (halfway.first === undefined && Number(getComputedStyle(first).opacity) > 0.5) halfway.first = now
+        if (halfway.second === undefined && Number(getComputedStyle(second).opacity) > 0.5) halfway.second = now
+        return halfway.second !== undefined
+      },
+      2000,
+      "both in",
+    )
+    expect(halfway.first, "the first in").toBeDefined()
+    expect(halfway.second! - halfway.first!, "the second a stagger behind").toBeGreaterThan(120)
+    unmount()
   })
 })
