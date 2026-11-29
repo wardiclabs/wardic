@@ -531,6 +531,18 @@ export const A10 = (): JSX.Element => {
   ))
 }
 
+/** A card turning in on a tween, its x already at its target, 10 px: held through its Appear animation (#1004). */
+export const A11 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, rotate: 0 }}
+      animate={{ x: 10, rotate: 45 }}
+      transition={{ type: "tween", duration: 1.2 }}
+    />
+  ))
+
 /**
  * A card and a staggered list under a provider whose `appear` is off (#724): the server gives no element an
  * Appear animation, so each animates from hydration, and the Handoff has nothing to read.

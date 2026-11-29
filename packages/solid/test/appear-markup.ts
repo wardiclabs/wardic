@@ -1,5 +1,6 @@
 // Appear animations read back from server markup, for both bindings' server tests (#48, #794): Solid-free.
 import { vi } from "vitest"
+import { tagsOf } from "./markup.ts"
 
 /** The text of the first `<style>` in `html` carrying `attribute` (a prefix matches: `data-wardic-appear` finds the head's and a chunk's alike), or "". */
 export const styleCss = (html: string, attribute: string): string => new RegExp(`<style ${attribute}[^>]*>([\\s\\S]*?)</style>`).exec(html)?.[1] ?? ""
@@ -43,4 +44,14 @@ export const said = async (render: () => unknown, prefix = "wardic.appear:"): Pr
     if (at === -1) return []
     return [line.slice(at).trim()]
   })
+}
+
+/** The `animation` the element `data-k` plays, from the head's Appear style: its rule's name, its length and the rest, or "". */
+export const animationOf = (html: string, k: string): string => timing(headCss(html), propertyOf(tagsOf(html).find((t) => t.attrs["data-k"] === k)?.style.animation)).normal
+
+/** The declarations of each stop of the rule the element `data-k` plays, in order. */
+export const stopsOf = (html: string, k: string): ReadonlyArray<string> => {
+  const name = animationOf(html, k).split(" ")[0] ?? ""
+  const body = new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^}]*\\})*)\\}`).exec(headCss(html))?.[1] ?? ""
+  return [...body.matchAll(/[\d.]+%\{([^}]*)\}/g)].map((m) => m[1] ?? "")
 }
