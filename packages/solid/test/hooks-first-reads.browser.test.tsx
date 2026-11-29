@@ -3,6 +3,8 @@
 //
 // - HD1: `hovering()`: false, true while the pointer is over it, false once it leaves. The ward has no
 //   `whileHover`: the read alone has `hover` fetched.
+// - HD18 (the gap grill's Q27): the same on a ward of two runes, neither naming a gesture: a ward that
+//   names none makes no watch for one (#525's `gestureless`) until the read wants it.
 // - HD2: `pressing()`: true while a press is held, false at its release.
 // - HD3: `dragging()`: true from a drag's start to its release; and `pressing()` goes false as the drag
 //   takes the press over.
@@ -87,6 +89,17 @@ describe("hooks-first: a ward's reads (probe)", () => {
     expect(scene.seen[0]).toBe(false)
     const at = centreOf(scene.piece())
     // `hover` is a module of its own, fetched because the read asked: hover until it has arrived.
+    await again(hover(at), () => last(scene.seen) === true, "hovering, once `hover` has arrived")
+    await mouse.move(OFF)
+    await until(() => last(scene.seen) === false, 2000, "no longer hovering")
+  })
+
+  it("HD18 (Q27): `hovering()` on a ward of two runes, neither naming a gesture, is the pointer over it: the read begins its watch", async () => {
+    const quiet = createRune({ transition: { type: "tween", duration: 0.2 } })
+    const scene = mountPiece(() => createWard(fades, quiet), (ward) => ward.hovering())
+    await until(() => scene.seen.length > 0, 2000, "its first reading")
+    expect(scene.seen[0]).toBe(false)
+    const at = centreOf(scene.piece())
     await again(hover(at), () => last(scene.seen) === true, "hovering, once `hover` has arrived")
     await mouse.move(OFF)
     await until(() => last(scene.seen) === false, 2000, "no longer hovering")

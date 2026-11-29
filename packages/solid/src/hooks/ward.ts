@@ -45,7 +45,7 @@ import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
-import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { fixLater, GESTURE_KEYS, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -1241,6 +1241,40 @@ const taggedOf = (internal: WardInternals, configs: ReadonlyArray<RuneConfig>): 
   return { ...internal, tag }
 }
 
+/**
+ * `internal`, told its ward can never want a gesture where `has` gives none of `GESTURE_KEYS` (#525's
+ * `gestureless`, as today's elements tell it). A ward's keys are fixed as it's made, so one that names
+ * no gesture watches for one only from a first want through its lifecycle (a `when("hover")`), and
+ * makes no computation for gestures until then: a hook ward made one every time (the gap grill's
+ * Q27, the utility `w.div`'s computation more than today's). Its factory's `kind` told so is kept, so a
+ * ward made with it as it is makes no internals of its own.
+ */
+const gesturesTold = (internal: WardInternals, kind: WardInternals, has: (key: string) => boolean): WardInternals => {
+  if (internal.gestureless === true) return internal
+  // One sharing another's lifecycle, a function rune's (`share`), is told its wants through that
+  // one's: what reads `hovering` there wants its gesture, and only its own watch would start it here.
+  if (Predicate.isNotUndefined(internal.share)) return internal
+  if (Arr.some(GESTURE_KEYS, (key) => has(key))) return internal
+  if (internal === kind) return gesturelessKind(kind)
+  return { ...internal, gestureless: true }
+}
+
+/**
+ * Each factory's internals, told gestureless: made as a factory's are first asked for, by `gesturelessKind`.
+ *
+ * Module state (#460, Q7): held weakly by the internals it's for, so it goes with them.
+ */
+const GESTURELESS = new WeakMap<WardInternals, WardInternals>()
+
+/** `kind`, a factory's internals, told gestureless, kept for the next ward it makes. */
+const gesturelessKind = (kind: WardInternals): WardInternals => {
+  const kept = GESTURELESS.get(kind)
+  if (Predicate.isNotUndefined(kept)) return kept
+  const told: WardInternals = { ...kind, gestureless: true }
+  GESTURELESS.set(kind, told)
+  return told
+}
+
 /** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
 const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
 
@@ -2131,7 +2165,8 @@ const wardOf =
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }
-    if (runes.length === 0) return plain(begun.made(checked(wardWith(NO_CONFIG, kind))), undefined)
+    // No runes, no keys: it names no gesture.
+    if (runes.length === 0) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined)
     if (runes.length === 1) {
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
@@ -2139,7 +2174,8 @@ const wardOf =
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
-        const ward = begun.made(wardFor(configs, () => checked(wardWith(only as WardConfig, kind))))
+        const told = gesturesTold(kind, kind, (key) => key in only)
+        const ward = begun.made(wardFor(configs, () => checked(wardWith(only as WardConfig, told))))
         return plain(ward, takingOf(configs, () => joinedOf(begun, runes, configs, constUndefined)))
       }
     }
@@ -2182,6 +2218,8 @@ const wardOf =
     if (made.variantChild) internal = { ...internal, variantChild: true }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
+    // Naming no gesture, it makes nothing to watch for one until a first want (#525's `gestureless`).
+    internal = gesturesTold(internal, kind, made.has)
     // Its Subject's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.
     if (sawOf(seen, SEEN.tag)) internal = taggedOf(internal, configs)
     // Given its Subject: the one element it is, whose own tag it's routed by (Q23). In a browser alone.

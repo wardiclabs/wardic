@@ -6,10 +6,13 @@
 //   mount and Retarget effect, and its target memo.
 // - CCV2: given `whileHover`, it watches for a late gesture too: 4.
 // - CCV3: a spread whose keys can change (a call's) watches for gestures, and its spread can't see its keys.
+// - CCV4 (probe: hooks-first, the gap grill's Q27): a hook ward naming no gesture watches for none until a
+//   first want, as a `wardic.div`: one computation fewer than one with `whileHover`, of one rune or two.
 import { DomLive } from "@wardic/dom"
 import { wardic, WardicProvider } from "@wardic/solid"
 import { flush, For, getOwner } from "solid-js"
 import { type JSX, render } from "@solidjs/web"
+import { createRune, createWard, type HookWard } from "../src/hooks/index.ts"
 import { describe, expect, it } from "vitest"
 import { raf } from "./browser-helpers.ts"
 
@@ -74,5 +77,20 @@ describe("a Solid 2 element's computations (#525)", () => {
     const props = (): Record<string, unknown> => ({ initial: { opacity: 0 }, animate: { opacity: 1 } })
     const plain = await countOf(() => <wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} />)
     expect(await countOf(() => <wardic.div {...props()} />)).toBeGreaterThan(plain)
+  })
+
+  it("CCV4 (probe: hooks-first, Q27): a hook ward naming no gesture watches for none, as a wardic.div: one computation fewer than with whileHover, of one rune or of two", async () => {
+    const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+    const quiet = createRune({ transition: { type: "tween", duration: 0.2 } })
+    const hovered = createRune({ whileHover: { opacity: 0.5 } })
+    /** A div with the hook ward `made` makes on it, made in the item's body. */
+    const piece = (made: () => HookWard) => (): JSX.Element => {
+      const ward = made()
+      return <div {...ward} />
+    }
+    const oneRune = await countOf(piece(() => createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })))
+    expect(await countOf(piece(() => createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, whileHover: { opacity: 0.5 } }))), "one rune").toBe(oneRune + 1)
+    const twoRunes = await countOf(piece(() => createWard(fade, quiet)))
+    expect(await countOf(piece(() => createWard(fade, hovered))), "two runes").toBe(twoRunes + 1)
   })
 })
