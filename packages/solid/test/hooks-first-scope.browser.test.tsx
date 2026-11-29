@@ -17,16 +17,20 @@
 //   runs, after an `await`; `next("exitComplete")` once it has gone.
 // - PW2: its `hold()`, taken after its exit has begun, keeps its page on screen past its exit until released.
 // - PW3: one that never leaves is shown, and not leaving.
+// - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
+//   development; a scope used once warns nothing.
+// - SL1: a `layout` element below a scope's leaving page slides into its space; with `affectsLayout:
+//   false` it moves at once (the gap grill's Q14, for the scope).
 import { DomLive } from "@wardic/dom"
-import { createBatch, domAnimation } from "@wardic/solid"
+import { createBatch, domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
-const { createWard } = makeWard({ env: DomLive, features: [domAnimation] })
+const { createWard } = makeWard({ env: DomLive, features: [domAnimation, layout] })
 
 const fade = createRune({
   initial: { opacity: 0 },
@@ -34,6 +38,13 @@ const fade = createRune({
   exit: { opacity: 0 },
   transition: { type: "tween", duration: 0.2, ease: "linear" },
 })
+
+/** A page 40px tall, by the class its scope's test gives it, that fades out. */
+const SizedPage = (props: { readonly name: string }): JSX.Element => {
+  const name = untrack(() => props.name)
+  const page = createWard(fade)
+  return <p data-page={name} class="hw-sized" {...page} />
+}
 
 /** A page, its motion its own: a ward on its own root. */
 const Page = (props: { readonly name: string }): JSX.Element => {
@@ -227,6 +238,92 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     release()
     await until(() => !el.isConnected, 1000, "gone once released")
     pages.unmount()
+  })
+
+  it("SW1: a scope's within called a second time warns once in development; one used once warns nothing", () => {
+    const warn = vi.spyOn(console, "warn")
+    const twice = (): ReadonlyArray<string> => warn.mock.calls.map((call) => String(call[0])).filter((message) => /one boundary/.test(message))
+    try {
+      const Once = (): JSX.Element => {
+        const scope = createPresenceScope()
+        return <section>{scope.within(() => <p>a</p>)}</section>
+      }
+      const once = mount(() => <Once />)
+      expect(twice(), "nothing for a scope used once").toEqual([])
+      once.unmount()
+      const Twice = (): JSX.Element => {
+        const scope = createPresenceScope()
+        return (
+          <section>
+            {scope.within(() => <p>a</p>)}
+            {scope.within(() => <p>b</p>)}
+            {scope.within(() => <p>c</p>)}
+          </section>
+        )
+      }
+      const thrice = mount(() => <Twice />)
+      expect(twice().length, "one warning, however many more boundaries").toBe(1)
+      thrice.unmount()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  /** A page 40px tall in a scope given `affectsLayout`, over a `layout` element below it whose layout takes 0.4s. */
+  const mountScopeAbove = (affectsLayout: boolean | undefined) => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Layout = (): JSX.Element => {
+      const scope = createPresenceScope({ affectsLayout })
+      const below = createWard({ layout: true, transition: { layout: { type: "tween", duration: 0.4, ease: "linear" } } })
+      return (
+        <section>
+          <style>{".hw-sized{display:block;height:40px;margin:0}"}</style>
+          {scope.within(() => (
+            <Show when={tab()} keyed>
+              {(name) => <SizedPage name={name} />}
+            </Show>
+          ))}
+          <p data-below class="hw-sized" {...below} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Layout />)
+    const below = host.querySelector<HTMLElement>("[data-below]")!
+    const leave = (): void => {
+      setTab(undefined)
+      flush()
+    }
+    return { below, leave, unmount }
+  }
+
+  /** Whether `el`, on its way `by` pixels up from where it is, was seen between the two before it got there. */
+  const slidUp = async (el: HTMLElement, by: number): Promise<boolean> => {
+    const from = el.getBoundingClientRect().top
+    const to = from - by
+    let between = false
+    await until(
+      () => {
+        const top = el.getBoundingClientRect().top
+        if (top > to + 3 && top < from - 3) between = true
+        return Math.abs(top - to) < 0.5
+      },
+      3000,
+      "it reached the place the page left",
+    )
+    return between
+  }
+
+  it("SL1: a layout element below a scope's leaving page slides into its space, and moves at once with affectsLayout false", async () => {
+    const sliding = mountScopeAbove(undefined)
+    const slid = slidUp(sliding.below, 40)
+    sliding.leave()
+    expect(await slid, "by default, it slid").toBe(true)
+    sliding.unmount()
+    const still = mountScopeAbove(false)
+    const moved = slidUp(still.below, 40)
+    still.leave()
+    expect(await moved, "with affectsLayout false, at once").toBe(false)
+    still.unmount()
   })
 
   it("PW3: a ward under <Presence> that never leaves is shown, and not leaving", async () => {

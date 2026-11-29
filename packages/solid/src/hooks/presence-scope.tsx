@@ -26,6 +26,7 @@
 import type { JSX } from "@solidjs/web"
 import type { PopAnchors, PresenceMode } from "@wardic/dom/unstable/PresenceController"
 import * as Predicate from "effect/Predicate"
+import { DEV, getOwner, onCleanup } from "solid-js"
 import { AnimatePresence } from "../presence.tsx"
 import { createPresence as makeRef, ownPresenceHandle, type Presence as Handle } from "../presence-handle.ts"
 import type { PopCorner } from "./rune.ts"
@@ -114,8 +115,30 @@ const yOf = (anchors: PopAnchors | undefined): PopAnchors["y"] | undefined => {
  */
 export const createPresenceScope = (options: PresenceScopeOptions = {}): PresenceScope => {
   const scope = ownPresenceHandle()
+  // Its boundaries on the page now, for the warning in development: one a scope (Q9). One made again,
+  // its old one ended by its owner, is still one.
+  let live = 0
+  let warned = false
+  const counted = (): void => {
+    live += 1
+    if (Predicate.isNotNull(getOwner())) onCleanup(() => void (live -= 1))
+    if (!DEV || warned || live < 2) return
+    warned = true
+    console.warn(ONE_BOUNDARY)
+  }
   // Read where the boundary reads each: `options` may be a component's props.
-  const within = (build: () => JSX.Element): JSX.Element => (
+  const within = (build: () => JSX.Element): JSX.Element => {
+    counted()
+    return withinOf(scope, options, build)
+  }
+  return Object.defineProperty(scope, "within", { value: within }) as PresenceScope
+}
+
+const ONE_BOUNDARY =
+  "createPresenceScope: a scope is one boundary, and this one's `within` is round a second while the first is on the page. Its `exiting()`, `next` and `when` are told of both as one: make a scope for each boundary."
+
+/** The boundary `within` puts round what `build` builds: `<AnimatePresence>`'s controller, telling `scope`. */
+const withinOf = (scope: Handle, options: PresenceScopeOptions, build: () => JSX.Element): JSX.Element => (
     <AnimatePresence
       mode={modeOf(options.wait, popAnchorsOf(options.pop))}
       anchorX={xOf(popAnchorsOf(options.pop))}
@@ -129,5 +152,3 @@ export const createPresenceScope = (options: PresenceScopeOptions = {}): Presenc
       {build()}
     </AnimatePresence>
   )
-  return Object.defineProperty(scope, "within", { value: within }) as PresenceScope
-}
