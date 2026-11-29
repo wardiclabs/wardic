@@ -499,6 +499,9 @@ const gatedLandingOf = (onFrame: ((done: boolean) => void) | undefined): Landing
  * other key is given up, and a leg left with none is ended.
  */
 export interface Running extends Machine.RunOptions {
+  readonly supersede: Supersede.Supersede
+  /** It picks an Appear animation up where it has got, on the frame timeline (#1026): a Handoff's first legs. */
+  readonly onFrameTimeline: boolean
   /** Each key it animates, with the target its Retarget gave it. */
   readonly targets: Values.Values
   /** The resolution of the Retarget that started it: a `when` gate holds that change's legs. */
@@ -703,9 +706,13 @@ const TURNED_BACK: Values.Values = { [PATH_ROTATION]: 0 }
  */
 export type Owners = Map<string, Running | undefined>
 
-/** A leg over the keys of `to` (#325), counting toward `landing`: the spine gives it the keys. */
-export const runningOf = (to: Values.Values, resolution: Resolution, landing: Landing, kind: RetargetLegs.Leg["_tag"]): Running => ({
+/**
+ * A leg over the keys of `to` (#325), counting toward `landing`: the spine gives it the keys. A Handoff's
+ * leg is `onFrameTimeline` (#1026).
+ */
+export const runningOf = (to: Values.Values, resolution: Resolution, landing: Landing, kind: RetargetLegs.Leg["_tag"], onFrameTimeline = false): Running => ({
   supersede: Supersede.make(),
+  onFrameTimeline,
   targets: to,
   resolution,
   count: 0,
@@ -3136,8 +3143,11 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       legGroups = split.tags
     }
     // The Handoff (#48, ADR-0044 decision 6): the first Retarget that starts picks the Appear
-    // animation up as far in as it has got, read at the legs' first tick.
+    // animation up as far in as it has got, read at the legs' first tick. Its legs keep the frame
+    // timeline's time, where the Appear animation's `currentTime` is (#1026).
+    let takenOver = false
     if (Predicate.isNotUndefined(handoff)) {
+      takenOver = true
       const taken = handoff
       handoff = undefined
       if (Predicate.isNotUndefined(diagnostics)) {
@@ -3186,7 +3196,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     // leg draws the keys it animates (#325) until a later Retarget takes them.
     Arr.forEach(retargetLegs, (leg: RetargetLegs.Leg, i): void => {
       if (Predicate.isNotUndefined(legGates)) gateNow = legGates[i]
-      const running = runningOf(leg.to, resolution, landing, leg._tag)
+      const running = runningOf(leg.to, resolution, landing, leg._tag, takenOver)
       own(running)
       runLeg(running, legProgram(leg, running, variables))
     })

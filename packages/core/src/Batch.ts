@@ -2326,8 +2326,12 @@ const machineOf = <S>(self: Batch<S>, id: number): Machine.Machine<Frame.Frame<n
  * Batch.retarget(grid, slots, targetOf)
  * runtime.runFork(Batch.run(grid))
  */
+/** A Batch run's options (#1026): on the frame timeline while members take their Appear animations over, or not. */
+const TAKING_OVER: Machine.RunOptions = { onFrameTimeline: true }
+const ON_ITS_OWN: Machine.RunOptions = {}
+
 // One run, not a fiber per member (ADR-0069, decision 10). Its span is `wardic.batch`.
-export const run = <S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
+export const run =<S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
   Effect.contextWith((services: Context.Context<never>) => {
     const state = stateOf(self)
     if (state.running !== 0) return Effect.void
@@ -2338,8 +2342,13 @@ export const run = <S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.Fra
     const id = state.runs + 1
     state.runs = id
     state.running = id
+    // A run that starts with members taking their Appear animations over keeps the frame timeline's time,
+    // where those animations' `currentTime` is (#1026); one that doesn't takes no long task's time from
+    // before it was on the page.
+    let options = ON_ITS_OWN
+    if (state.startList.length > 0) options = TAKING_OVER
     return Effect.ensuring(
-      Effect.asVoid(Machine.run(machineOf(self, id), ignore)),
+      Effect.asVoid(Machine.run(machineOf(self, id), ignore, options)),
       Effect.sync(() => {
         if (state.running === id) state.running = 0
       }),
