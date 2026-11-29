@@ -133,7 +133,7 @@ const GATE = 1.01
  * #975 raised `f-slim`'s to 199.4 by what it measured, 16 B gzip, though 7 B fewer minified: a function Segment's
  * second part read as its value when it's one (ADR-0061, *Amendment (#975)*), core's; the other apps as they were
  * (0, 0, 0 and −22 B).
- * #997 raised `f-slim`'s to 199.6 by what it measured, 203 B gzip (388 B minified): a Foldkit element's start
+ * #997 raised `f-slim`'s to 199.6 by what it measured, 203 B gzip (396 B minified): a Foldkit element's start
  * that throws released, settled and reported wherever it runs, and its Mount's one finalizer counting it out
  * (ADR-0074, *Amendment (#997)*), Foldkit's; the other apps as they were, to the byte.
  * `@wardic/three/solid`'s

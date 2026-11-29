@@ -114,35 +114,37 @@ const mountOn = <Message>(state: State, on: Provider, element: Element, scope: S
     releaseParts()
     left()
   })
-  return Effect.map(Scope.addFinalizer(scope, released), () => {
-    // The live presences deliver before this element registers anything (#840): Foldkit runs a Mount
-    // in the patch's task, once the patch has committed and before the observers are told, and a
-    // presence this element carries starts its children at its own mount, a `layoutId` twin among
-    // them, which measures the one it takes over from where it is then: in a `popLayout` leaver an
-    // outer presence hasn't pinned yet. Delivered before this element's key is registered, a key
-    // re-entering during its exit is matched at the delivery its enrollment brings, a microtask on.
-    try {
-      flushPresences(state)
-      release = mountElement(on, state, element as HTMLElement, isPaused, offer, state.rootConfig)
-      markMounted(element)
-      // Its presence, when it carries `w.Presence` (decision 29): its children's exits, run by this Mount.
-      releasePresence = mountPresence(on, state, element, isPaused, offer)
-      // Its Reorder group, when it carries `w.ReorderGroup` (decision 28): made by its first item's Mount or here, released here.
-      releaseReorder = mountReorderGroup(on, element as HTMLElement, isPaused, offer)
-    } catch (defect) {
+  // The live presences deliver before this element registers anything (#840): Foldkit runs a Mount
+  // in the patch's task, once the patch has committed and before the observers are told, and a
+  // presence this element carries starts its children at its own mount, a `layoutId` twin among
+  // them, which measures the one it takes over from where it is then: in a `popLayout` leaver an
+  // outer presence hasn't pinned yet. Delivered before this element's key is registered, a key
+  // re-entering during its exit is matched at the delivery its enrollment brings, a microtask on.
+  const parts = Effect.sync(() => {
+    flushPresences(state)
+    release = mountElement(on, state, element as HTMLElement, isPaused, offer, state.rootConfig)
+    markMounted(element)
+    // Its presence, when it carries `w.Presence` (decision 29): its children's exits, run by this Mount.
+    releasePresence = mountPresence(on, state, element, isPaused, offer)
+    // Its Reorder group, when it carries `w.ReorderGroup` (decision 28): made by its first item's Mount or here, released here.
+    releaseReorder = mountReorderGroup(on, element as HTMLElement, isPaused, offer)
+    patchTouched()
+    return box.pull
+  })
+  // A part that threw: those made before it released at once, and its node in the tree dropped, made
+  // before its start, when what threw came first. Reported on the Provider's runtime, the app's
+  // reporters, as its start's failure is (#997): this fiber runs on Foldkit's.
+  const unmade = (defect: unknown): Effect.Effect<Effect.Effect<never>> =>
+    Effect.sync(() => {
       releaseParts()
-      // Its node in the tree, made before its start, when what threw came first.
       dropNode(element)
       release = constVoid
       releasePresence = constVoid
       releaseReorder = constVoid
-      // On the Provider's runtime, the app's reporters, as its start's failure is (#997).
       on.runtime.runFork(Report.failure(MOUNT_FAILED, Cause.die(defect)))
       return OPEN
-    }
-    patchTouched()
-    return box.pull
-  })
+    })
+  return Scope.addFinalizer(scope, released).pipe(Effect.andThen(parts), Effect.catchDefect(unmade))
 }
 
 /** A Mount's setup failing before it has a Provider: reported (decision 13), and its Stream left open. */
