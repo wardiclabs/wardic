@@ -1962,6 +1962,10 @@ The names stay in the domain's word (Q18): `createPresenceScope` and `<Presence>
 - **What the types cost the checker** (`.tmp/hooks-first/measure-tag-types.ts`, 300 wards and 300 lists, instantiations over the imports alone, the signatures before `tag` declared from the types they were made of): a ward 181,660 before, 209,367 now (+15%); a list 338,791 before, 398,020 now (+17%); a tagged ward 543,041 and a tagged list 730,574. As first built it was +83% for an untagged ward: a tag read through a type parameter of its own cost `createRune` some 380 a call even with no tag, and inferring an optional `tag` out of every rune cost a ward a fifth again. A tagged config on overloads of its own, and a cheaper test for whether a rune has a `tag`, brought it down. Times aren't claimed: one run each, beside an editor's language server.
 - **A Stage refuses it**, in its types (no key of a Stage's rune) and as its ward is made, as it refuses `props`.
 - Nothing in size: +0.0% on a hooks app and on a list app.
+- **`subject` on any element** (Q23): a ward given an SVG element, or a resolved child whose one element is SVG, is put on it, where it threw. The element is found as the ward is made, before the base ward is, and an SVG element's own tag goes into the ward's internals as a rune's `tag` would: its attribute keys stay attributes from its first frame (SB1, SB2). Each failed first, SB2 by putting the old filter back.
+- **The pop test** (Q24): circles in a `pop` list keep their places, the leaving one while it fades and the one after it (SP1). It passed as written; an exit that moves the circle made it fail, so it does see a move.
+
+**SVG is closed**, Q22 to Q24.
 
 **Elements,** in this order (Q33):
 
