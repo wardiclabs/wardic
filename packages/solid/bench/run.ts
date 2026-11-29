@@ -145,7 +145,9 @@ const v2Mode = process.argv.includes("--v2")
 const runesMode = process.argv.includes("--runes")
 // `--setup` (probe: hooks-first): what of a provider a hooks ward is faster under, each with no provider against one under it.
 const setupMode = process.argv.includes("--setup")
-const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, setupMode])
+// `--elements` (probe: hooks-first, the gap grill's Q27): the hooks' utility `w.div` against today's.
+const elementsMode = process.argv.includes("--elements")
+const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, setupMode, elementsMode])
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
@@ -191,6 +193,8 @@ type Kind =
   | "batch-paused"
   | "reorder-batch"
   | "reorder-group"
+  | "w-today"
+  | "w-utility"
   | TextKind
   | RetainedKind
   | FeatureKind
@@ -522,6 +526,7 @@ if (hooksMode) {
   let mode = "--hooks"
   if (runesMode) mode = "--runes"
   if (setupMode) mode = "--setup"
+  if (elementsMode) mode = "--elements"
   console.log(`bench:solid ${mode}: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
   if (Bool.not(runSolid2)) throw new Error("bench:solid --hooks: the head has no Solid 2 binding")
   type HookKind =
@@ -541,6 +546,8 @@ if (hooksMode) {
     | "hook-parts-10"
     | "hook-parts-5-made"
     | "hook-parts-10-made"
+    | "w-today"
+    | "w-utility"
   const WARD_TASKS = ["mount", "firstFrame", "retarget", "restRetarget", "unmount"] as const
   // A rows page's round in a round's shape (`page-v2.tsx`'s `rowsRound`): its tasks, as they're named here.
   const ROW_TASKS = ["mount", "firstFrame", "retarget", "restRetarget"] as const
@@ -572,6 +579,9 @@ if (hooksMode) {
     { title: "createWard(config), no provider, its context built by the page / the same under a provider", base: "hook-ward-provided", head: "hook-ward-built", tasks: WARD_TASKS, label: (task) => task },
   ]
   const SETUP_KINDS: ReadonlyArray<HookKind> = ["hook-ward-provided", "hook-ward", "hook-ward-ctx", "hook-ward-built"]
+  // `--elements` (the gap grill's Q27): the hooks' utility `w.div`, with no provider, against today's under one.
+  const ELEMENT_PAIRS: ReadonlyArray<Pair> = [{ title: "w.div, the hooks' utility, no provider / w.div today, under a provider", base: "w-today", head: "w-utility", tasks: WARD_TASKS, label: (task) => task }]
+  const ELEMENT_KINDS: ReadonlyArray<HookKind> = ["w-today", "w-utility"]
   let PAIRS = HOOK_PAIRS
   let kinds = HOOK_KINDS
   if (runesMode) {
@@ -581,6 +591,10 @@ if (hooksMode) {
   if (setupMode) {
     PAIRS = SETUP_PAIRS
     kinds = SETUP_KINDS
+  }
+  if (elementsMode) {
+    PAIRS = ELEMENT_PAIRS
+    kinds = ELEMENT_KINDS
   }
   const pagesOf: Record<HookKind, Array<ReadonlyArray<Round>>> = {
     "instance-ward": [],
@@ -599,6 +613,8 @@ if (hooksMode) {
     "hook-parts-10": [],
     "hook-parts-5-made": [],
     "hook-parts-10-made": [],
+    "w-today": [],
+    "w-utility": [],
   }
   for (let r = 0; r < reps; r++) {
     // Today's pages first on even reps, the hooks' first on odd ones.

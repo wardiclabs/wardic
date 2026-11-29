@@ -29,7 +29,8 @@ import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { createInstantLayoutTransition as instantLayoutTransition, createResetProjection as resetProjection, useAnimateLayout as animateLayout, useInstanceBrought } from "../provider.tsx"
-import { type W, wOf } from "../w.tsx"
+import { type W, withTags, wOf } from "../w.tsx"
+import { elementsOf } from "./elements.tsx"
 import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
@@ -38,13 +39,15 @@ import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
 import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
-export type Elements = (kind: WardInternals) => W
+export type Elements = (kind: WardInternals, createWard: HookWardOf) => W
 
 /**
  * Today's elements, for a `makeWard` that returns `w` as well: `makeWard({ features, elements })`.
  * A value to import, not a flag, so a page that renders no `w.*` element ships none of their code.
+ * Its `w.<tag>` is the hooks' utility (the gap grill's Q27), each element's ward the `makeWard`'s own
+ * `createWard`; its `w.create` and `w.ward` are today's, of the `makeWard`'s Features.
  */
-export const elements: Elements = wOf
+export const elements: Elements = (kind, createWard) => withTags(wOf(kind), elementsOf(createWard))
 
 /** A page's settings as `makeWard` takes them: a provider's, its `env` the DOM's unless given. */
 export type MakeWardSettings = Omit<PageOptions, "env"> & { readonly env?: PageOptions["env"] | undefined }
@@ -120,7 +123,7 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
     with: (more: Feature.InstanceFeaturesProp) => madeOf([features, more], given),
   }
   if (Predicate.isUndefined(given)) return hooks
-  return { ...hooks, w: given({ instance }) }
+  return { ...hooks, w: given({ instance }, hooks.createWard) }
 }
 
 /** What a layout hook brings when nothing lists a page's Features: `layout`, loaded at its first call. */

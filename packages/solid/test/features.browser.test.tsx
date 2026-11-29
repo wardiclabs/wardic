@@ -23,6 +23,9 @@ import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
 
+/** Today's Slim element, what `w.div` was: the Slim contract these tests are of, which `w.div`, the hooks' utility now (the gap grill's Q27), brings its own Features past (Q30). */
+const SlimDiv = w.create("div")
+
 const BOX = { width: "40px", height: "40px" } as const
 const TWEEN = { type: "tween", duration: 0.4 } as const
 const COLORS_WORD = "needs the `colors` Feature"
@@ -83,7 +86,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
       mount(() => (
         <WardicProvider env={DomLive}>
           <For each={[0, 1]}>
-            {() => <w.div ref={(n: HTMLElement) => els.push(n)} style={BOX} initial={{ "background-color": tint(false) }} animate={{ "background-color": tint(on()) }} transition={TWEEN} />}
+            {() => <SlimDiv ref={(n: HTMLElement) => els.push(n)} style={BOX} initial={{ "background-color": tint(false) }} animate={{ "background-color": tint(on()) }} transition={TWEEN} />}
           </For>
         </WardicProvider>
       ))
@@ -109,7 +112,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
       mount(() => (
         <WardicProvider env={DomLive}>
           <LazyWardic features={load}>
-            <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
+            <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
           </LazyWardic>
         </WardicProvider>
       ))

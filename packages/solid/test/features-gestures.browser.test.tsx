@@ -26,6 +26,9 @@ import { pushedPointer } from "./pushed-pointer.ts"
 import { mount } from "./mount.tsx"
 import { settle, wait } from "./reorder-scene.tsx"
 
+/** Today's Slim element, what `w.div` was: the Slim contract these tests are of, which `w.div`, the hooks' utility now (the gap grill's Q27), brings its own Features past (Q30). */
+const SlimDiv = w.create("div")
+
 const BOX: JSX.CSSProperties = { width: "40px", height: "40px" }
 const TWEEN = { type: "tween", duration: 0.2 } as const
 const word = (feature: string): string => `needs the \`${feature}\` Feature`
@@ -71,7 +74,7 @@ describe("The gesture Features (#511), Solid 2", () => {
         <WardicProvider env={DomLive}>
           <Probe />
           <For each={[0, 1]}>
-            {() => <w.div ref={(n: HTMLElement) => els.push(n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} whileHover={{ opacity: 1 }} transition={TWEEN} />}
+            {() => <SlimDiv ref={(n: HTMLElement) => els.push(n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} whileHover={{ opacity: 1 }} transition={TWEEN} />}
           </For>
         </WardicProvider>
       ))
@@ -162,7 +165,7 @@ describe("The gesture Features (#511), Solid 2", () => {
     let el!: HTMLElement
     const dragged = mount(() => (
       <WardicProvider env={pointer.env} features={[drag]}>
-        <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
+        <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
       </WardicProvider>
     ))
     await settle()
@@ -177,7 +180,7 @@ describe("The gesture Features (#511), Solid 2", () => {
     const lines = await logged(async () => {
       mount(() => (
         <WardicProvider env={DomLive}>
-          <w.div style={BOX} drag="x" />
+          <SlimDiv style={BOX} drag="x" />
         </WardicProvider>
       ))
       await settle()
@@ -197,7 +200,7 @@ describe("The gesture Features (#511), Solid 2", () => {
       first = mount(() => (
         <WardicProvider env={pointer.env}>
           <LazyWardic features={load}>
-            <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
+            <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
           </LazyWardic>
         </WardicProvider>
       ))
@@ -230,7 +233,7 @@ describe("The gesture Features (#511), Solid 2", () => {
       mount(() => (
         <WardicProvider env={DomLive}>
           <LazyWardic features={hoverOnly}>
-            <w.div style={BOX} drag="x" />
+            <SlimDiv style={BOX} drag="x" />
           </LazyWardic>
         </WardicProvider>
       ))

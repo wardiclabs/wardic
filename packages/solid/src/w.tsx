@@ -20,10 +20,13 @@ import type * as All from "@wardic/dom/unstable/features/All"
 import type { WardCheckedConfig } from "./ward-keys.ts"
 import type { PerKeyApart } from "./config-view.ts"
 import { createOf, type CreateFor, type FeatureProps, formOf, type OwnPropsFor, type WardicComponentFor } from "./element.tsx"
+import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { StageSubject, StageSubjectOf, StageWard, StageWardChecked, StageWardConfig } from "./stage.ts"
 import { SLIM, type Ward, type WardCallbackKey, type WardChecked, type WardConfig, type WardFor, type WardInternals, type WardOptions, type WardStyle } from "./ward.tsx"
 import { type HeldWard, wardFrom } from "./ward-first.ts"
+import { type ElementsOf, elementsOf } from "./hooks/elements.tsx"
+import { auto, type HookWardOf, hookWardOf } from "./hooks/ward.ts"
 
 /** `w.ward(config, options)`: `ward()`'s ward, on a Slim element. */
 interface SlimWard {
@@ -99,5 +102,31 @@ type InstanceValues<FN extends string> = OwnPropsFor<FN> & Feature.AbsentGroupsO
  * @example <w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
  * @see https://wardic.dev/reference/solid/elements/w
  */
-// Every form of the Slim element, as `wardic`'s and `ward()` are of the Complete one (ADR-0067).
-export const w: W = wOf(SLIM)
+/**
+ * `base`'s `create` and `ward`, and `tags`' elements as `w.<tag>` (probe: hooks-first, the gap grill's
+ * Q27): today's `w.create` and `w.ward` beside the hooks' utility elements, until each has its own.
+ */
+export const withTags = (base: W, tags: ElementsOf): W =>
+  new Proxy({} as W, {
+    get(_, prop) {
+      if (prop === "create") return base.create
+      if (prop === "ward") return base.ward
+      return (tags as Readonly<Record<string | symbol, unknown>>)[prop]
+    },
+  })
+
+/**
+ * The hooks' `createWard`, made as theirs is (`hookWardOf(auto)`), at its first call. Not imported from
+ * `hooks/make-ward.ts`, whose module sets up a page as it loads (the hooks' nothing to set up): this
+ * entry's elements and hooks throw outside a provider, and an app importing it alone keeps that.
+ */
+// Module state (#460, Q7): one `createWard` for every `w.<tag>`, made once.
+let pagelessWard: HookWardOf | undefined
+const createWardHere = ((...runes: ReadonlyArray<never>) => {
+  if (Predicate.isUndefined(pagelessWard)) pagelessWard = hookWardOf(auto)
+  return pagelessWard(...runes)
+}) as unknown as HookWardOf
+
+// Every form of the Slim element, as `wardic`'s and `ward()` are of the Complete one (ADR-0067); its
+// `w.<tag>` the hooks' utility (Q27), each element's ward made as the hooks' `createWard` makes one.
+export const w: W = withTags(wOf(SLIM), elementsOf(createWardHere))

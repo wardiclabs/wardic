@@ -13,6 +13,9 @@ import { colors, type FeaturesProp, LazyWardic, w, WardicProvider } from "@wardi
 import { type JSX, renderToString } from "@solidjs/web"
 import { describe, expect, it } from "vitest"
 
+/** Today's Slim element, what `w.div` was: the Slim contract these tests are of, which `w.div`, the hooks' utility now (the gap grill's Q27), brings its own Features past (Q30). */
+const SlimDiv = w.create("div")
+
 /** A whole document with a head, `ui` under a provider with `features`. */
 const page = (ui: () => JSX.Element, features?: FeaturesProp): string =>
   renderToString(() => (
@@ -36,10 +39,10 @@ const ENTRANCE = { initial: { "background-color": "oklch(0.5 0.1 200)" }, animat
 describe("Features on a server render (#511), Solid 2", () => {
   it("FV1: with no colors, a Slim element's oklch() entrance blends as written; a lazy load loads nothing", () => {
     expect(Color.spacesRegistered()).toBe(false)
-    const slim = headCss(page(() => <w.div {...ENTRANCE} />))
+    const slim = headCss(page(() => <SlimDiv {...ENTRANCE} />))
     expect(slim).toContain("oklch(0.6")
     expect(slim).not.toContain("rgb(")
-    const lazy = headCss(page(() => <LazyWardic features={() => Promise.resolve([colors])}><w.div {...ENTRANCE} /></LazyWardic>))
+    const lazy = headCss(page(() => <LazyWardic features={() => Promise.resolve([colors])}><SlimDiv {...ENTRANCE} /></LazyWardic>))
     expect(lazy).toBe(slim)
     expect(Color.spacesRegistered()).toBe(false)
   })

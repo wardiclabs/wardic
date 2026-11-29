@@ -17,7 +17,7 @@ import { DomLive } from "@wardic/dom"
 import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
-import { createRune, makeWard } from "@wardic/solid/hooks/index"
+import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import { createContext, createSignal, flush, For, isPending, Show } from "solid-js"
 
@@ -278,7 +278,7 @@ const Layout = () => (
 // `--hooks` (probe: hooks-first): the hooks' wards against today's, on one Wardic instance's Features.
 // `makeWard` is the page's, for the pages with no provider; a provider above still wins on the rest.
 const today = createWardic([domAnimation, colors])
-const hooks = makeWard({ env: DomLive, features: [domAnimation, colors] })
+const hooks = makeWard({ env: DomLive, features: [domAnimation, colors], elements })
 const boxConfig = () => ({
   initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" },
   animate: () => ({ opacity: target().o, "background-color": target().c }),
@@ -294,6 +294,20 @@ const InstanceWards = () => (
       <For each={items}>{() => <InstanceWardBox />}</For>
     </Show>
   </WardicProvider>
+)
+/** `?kind=w-today`: today's `w.div`, a Wardic instance's, under a provider (probe: hooks-first, the gap grill's Q27). */
+const TodayElements = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <For each={items}>{() => <today.w.div class="b" initial={{ opacity: 0, "background-color": "rgb(0, 0, 0)" }} animate={{ opacity: target().o, "background-color": target().c }} />}</For>
+    </Show>
+  </WardicProvider>
+)
+/** `?kind=w-utility`: the hooks' utility `w.div` (Q27), each element's ward its `makeWard`'s, with no provider. */
+const UtilityElements = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <hooks.w.div class="b" initial={{ opacity: 0, "background-color": "rgb(0, 0, 0)" }} animate={{ opacity: target().o, "background-color": target().c }} />}</For>
+  </Show>
 )
 /** `?kind=hook-ward`: the hooks' `createWard` of one plain part, with no provider. */
 const HookWardBox = () => {
@@ -499,6 +513,8 @@ const HookRows = () => {
 const pages = {
   "instance-ward": InstanceWards,
   "hook-ward": HookWards,
+  "w-today": TodayElements,
+  "w-utility": UtilityElements,
   "hook-parts": HookParts,
   "hook-ward-provided": HookWardsProvided,
   "hook-ward-ctx": HookWardsUnderContext,

@@ -31,6 +31,9 @@ import { pushedPointer } from "./pushed-pointer.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
 
+/** Today's Slim element, what `w.div` was: the Slim contract these tests are of, which `w.div`, the hooks' utility now (the gap grill's Q27), brings its own Features past (Q30). */
+const SlimDiv = w.create("div")
+
 const BOX = { position: "absolute", top: "0px", left: "0px", width: "100px", height: "100px" } as const
 const LAYOUT_WORD = "needs the `layout` Feature"
 
@@ -73,7 +76,7 @@ describe("The layout Feature (#511), Solid 2", () => {
       mount(() => (
         <WardicProvider env={DomLive}>
           <div style={stage(left)}>
-            <For each={[0, 1]}>{() => <w.div ref={(n: HTMLElement) => els.push(n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />}</For>
+            <For each={[0, 1]}>{() => <SlimDiv ref={(n: HTMLElement) => els.push(n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />}</For>
           </div>
         </WardicProvider>
       ))
@@ -192,7 +195,7 @@ describe("The layout Feature (#511), Solid 2", () => {
         <WardicProvider env={DomLive}>
           <div style={stage(() => 0)}>
             <LazyWardic features={load}>
-              <For each={[0, 1]}>{() => <w.div style={BOX} layout />}</For>
+              <For each={[0, 1]}>{() => <SlimDiv style={BOX} layout />}</For>
             </LazyWardic>
           </div>
         </WardicProvider>
@@ -208,7 +211,7 @@ describe("The layout Feature (#511), Solid 2", () => {
   })
 
   it("FLV9: `drag` and `layout` from one lazy load: an element mounted while they're on their way drags as one that had them at mount (#582)", async () => {
-    /** One gesture on a `w.div drag layout` under `features`: where it's drawn as it's held, and once it has landed. */
+    /** One gesture on a `SlimDiv drag layout` under `features`: where it's drawn as it's held, and once it has landed. */
     const gesture = async (features: FeaturesProp, arrive: () => void): Promise<{ readonly held: number; readonly after: number }> => {
       // Pushed input: one draggable on the page at a time, as drags are claimed page-wide (ADR-0019).
       const pointer = pushedPointer()
@@ -217,7 +220,7 @@ describe("The layout Feature (#511), Solid 2", () => {
         <WardicProvider env={pointer.env}>
           <div style={stage(() => 0)}>
             <LazyWardic features={features}>
-              <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} layout />
+              <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} layout />
             </LazyWardic>
           </div>
         </WardicProvider>
