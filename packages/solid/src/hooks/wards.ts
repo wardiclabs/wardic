@@ -53,8 +53,8 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
-import { type FitRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken } from "./rune.ts"
-import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, rowInLayout, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -121,7 +121,13 @@ export interface Row<T> {
 }
 
 /** One row's ward. */
-export type RowWard<T> = HookWard & Row<T>
+export type RowWard<T, Tag = undefined> = TaggedWard<Tag> & Row<T>
+
+/** The tag one of a list's runes names: a function of the row's, as what it gives. */
+type RowTagIn<X> = X extends (...args: never) => infer Gives ? TagIn<Gives> : TagIn<X>
+
+/** The tag a list's runes `A` name, which its rows' spreads are typed for, read over them as one union as a ward's is (`TagGiven`): none where none does. */
+export type RowTagGiven<A extends ReadonlyArray<unknown>> = [RowTagIn<A[number]>] extends [never] ? undefined : RowTagIn<A[number]>
 
 /**
  * A rune for every row, or a function of each row that gives its rune, before any check: what a
@@ -140,7 +146,11 @@ export type RowRune<T, P = Rune> = P | ((row: Row<T>) => P)
  * Before the rune's own type is known it's the plain {@link RowRune}, which is where a row's function
  * gets its `row` from and an editor a rune's keys: both are asked for first.
  */
-export type FitRowRune<T, X, Taken extends RunesTaken> = unknown extends X ? RowRune<T, RuneIn<Taken>> : X extends (...args: never) => infer Gives ? (row: Row<T>) => FitRune<Gives, Taken> : FitRune<X, Taken>
+export type FitRowRune<T, X, Taken extends RunesTaken> = unknown extends X
+  ? RowRune<T, RuneIn<Taken>>
+  : X extends (...args: never) => infer Gives
+    ? (row: Row<T>) => FitTaggedRune<Gives, Taken>
+    : FitTaggedRune<X, Taken>
 
 /** The runes a list is given, each checked as {@link FitRowRune}. */
 export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: FitRowRune<T, A[I], Taken> }
@@ -156,7 +166,7 @@ export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends Run
 export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout),
   ...runes: RowRunesGiven<T, A, Taken>
-) => Accessor<ReadonlyArray<RowWard<T>>> & Leaving
+) => Accessor<ReadonlyArray<RowWard<T, RowTagGiven<A>>>> & Leaving
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)) => Accessor<NonNullable<T> | undefined> & Leaving

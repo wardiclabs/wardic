@@ -136,7 +136,19 @@ export type PropValue<V> = V | Accessor<V>
  * - `class`. A spread's replaces the element's own, or is replaced by it. A rune marks a state with a
  *   `data-` attribute, which a stylesheet reads as it is.
  */
-export type RuneProps = { readonly [K in Exclude<keyof ElementAttributes, NotAnAttribute>]?: PropValue<ElementAttributes[K]> }
+export type RuneProps = RunePropsOf<undefined>
+
+/** An element's tag, HTML's or SVG's: what a rune's `tag` names. */
+export type ElementTag = keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap
+
+/** The element `Tag` names, HTML's where both name one (`a`): any HTML element where there's no tag. */
+export type ElementOf<Tag> = Tag extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[Tag] : Tag extends keyof SVGElementTagNameMap ? SVGElementTagNameMap[Tag] : HTMLElement
+
+/** What the element `Tag` names takes in its markup, as Solid types it: what every element takes, where there's no tag. */
+type AttributesOf<Tag> = Tag extends keyof JSX.IntrinsicElements ? JSX.IntrinsicElements[Tag] : ElementAttributes
+
+/** A rune's `props` ({@link RuneProps}) on the element `Tag` names: that element's attributes, a circle's `fill`, a link's `href`. */
+export type RunePropsOf<Tag> = { readonly [K in Exclude<keyof AttributesOf<Tag>, NotAnAttribute>]?: PropValue<AttributesOf<Tag>[K]> }
 
 /** One variant of a rune: a target that may carry its followers' timing, or a function of `custom`. */
 export type RuneVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
@@ -193,6 +205,23 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
   readonly ref?: RuneRef<HTMLElement> | undefined
   /** What this rune sets on its Subject beside moving it ({@link RuneProps}): on the page, an element's attributes. */
   readonly props?: RuneProps | undefined
+  /**
+   * The tag of the element it's spread on (the gap grill's Q22). An SVG element's (`"circle"`,
+   * `"path"`) has its attribute keys (`cx`, `d`, `pathLength`) render as attributes, on a server and
+   * in its first frame, as a `wardic.*` component's own tag has them. Any element's types the ward's
+   * `ref` and `props` by that element, in every rune of the call, and its spread for that element: a
+   * ward with none is an HTML element's. The last rune to give one wins.
+   */
+  readonly tag?: ElementTag | undefined
+}
+
+/**
+ * A rune's config on the page where its element is the one `Tag` names: its `ref` handed that
+ * element, and its `props` that element's attributes. Every other key a {@link RuneConfig}'s.
+ */
+export interface RuneConfigOn<Tag> extends WardicKeys, Omit<PageKeys, "ref" | "props"> {
+  readonly ref?: RuneRef<ElementOf<Tag>> | undefined
+  readonly props?: RunePropsOf<Tag> | undefined
 }
 
 /**
@@ -263,6 +292,53 @@ export interface OnThePage extends RunesTaken {
   readonly values: Config.ValueKeys
   readonly everyName: never
 }
+
+/** What a ward on the page takes where its element is the one `Tag` names ({@link RuneConfigOn}). */
+export interface OnThePageOf<Tag> extends RunesTaken {
+  readonly config: RuneConfigOn<Tag>
+  readonly whose: "a ward on the page"
+  readonly functionRune: true
+  readonly values: Config.ValueKeys
+  readonly everyName: never
+}
+
+/** What a ward on the page takes, given the tag its runes name: any HTML element's where they name none. */
+export type PageTaken<Tag> = [Tag] extends [undefined] ? OnThePage : OnThePageOf<Tag>
+
+/** `Taken` given the tag its runes name: the page's for that element; a Stage's as it is, which takes no tag. */
+export type TakenWithTag<Taken extends RunesTaken, Tag> = [Tag] extends [undefined] ? Taken : Taken extends OnThePage ? OnThePageOf<Tag> : Taken
+
+declare const GIVES: unique symbol
+
+/** A function rune, with the config its function gives in its type alone: so a ward knows the tag it names. */
+export interface FunctionRuneOf<G> extends FunctionRune {
+  readonly [GIVES]?: G
+}
+
+/**
+ * The tag rune `X` names: its `tag`, or a function rune's as its function gives it. None where it
+ * names none, or where its type is as wide as any tag's (a rune passed on as a `Rune`). A rune with
+ * no `tag` is told apart by its keys first: inferring an optional `tag` out of every rune cost a ward
+ * a fifth again of what its runes' check costs the checker.
+ */
+export type TagIn<X> = X extends FunctionRune
+  ? X extends FunctionRuneOf<infer G>
+    ? TagIn<G>
+    : never
+  : "tag" extends keyof X
+    ? X extends { readonly tag: infer T }
+      ? ElementTag extends T
+        ? never
+        : Extract<T, ElementTag>
+      : never
+    : never
+
+/**
+ * The tag the runes `A` name, which their ward's spread is typed for: none where none does. Read
+ * over the runes as one union, not rune by rune from the last: where two name different tags, the
+ * spread is either element's, where the ward itself takes the last one's.
+ */
+export type TagGiven<A extends ReadonlyArray<unknown>> = [TagIn<A[number]>] extends [never] ? undefined : TagIn<A[number]>
 
 /** What a key is told where a ward that doesn't take it is given it: the key, and `Whose` ward that is. Where the key's value was. */
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`
@@ -472,7 +548,7 @@ type CheckedProps<T, Own, Whose extends string> = T extends (...args: never) => 
  */
 // A key the config has as optional reads as its type `| undefined` (`Config["viewport"]`), which a
 // key the rune has isn't: under `exactOptionalPropertyTypes` a ward refused a rune made of one.
-export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & keyof Taken["config"]]: K extends ValuedKey | "subject" ? P[K] : Exclude<Taken["config"][K], undefined> }
+export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & keyof Taken["config"]]: K extends ValuedKey | "subject" | "tag" ? P[K] : Exclude<Taken["config"][K], undefined> }
 
 /**
  * A config as a `createWard` takes it given, and a `createRune` written: a rune's where `Taken` is,
@@ -524,6 +600,27 @@ export type FitRune<X, Taken extends RunesTaken> = X extends FunctionRune
  */
 export type RunesGiven<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: FitRune<A[I], Taken> }
 
+/**
+ * The runes a ward on the page is given, each checked for the element its own `tag` names (the gap
+ * grill's Q22): a tag types the rune it's in. Not one rune by another's, which TypeScript can't do
+ * for a `ref` written in place: the list's tag isn't known until each rune is, that `ref` among them,
+ * and the `ref` lost its type. While a rune is still being worked out it's any HTML element's, as before.
+ */
+export type PageRunesGiven<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: FitTaggedRune<A[I], OnThePage> }
+
+/**
+ * One rune as {@link FitRune} has it, a config checked for the element its own `tag` names where
+ * `Taken` is the page ({@link TakenWithTag}). What's no rune is told `Taken`'s plain rune: that branch
+ * is also what a rune still being worked out, a `ref` alone in it, is typed by, so it names no tag.
+ */
+export type FitTaggedRune<X, Taken extends RunesTaken> = X extends FunctionRune
+  ? Taken["functionRune"] extends true
+    ? X
+    : Taken["functionRune"]
+  : X extends object
+    ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>
+    : RuneIn<Taken>
+
 /** A rune where `Taken` is, before any check: its config, or a function rune where its ward carries one. */
 export type RuneIn<Taken extends RunesTaken> = Taken["config"] | (Taken["functionRune"] extends true ? FunctionRune : never)
 
@@ -573,7 +670,17 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
  * and their objects merged, where one rune's is read as it is. A ward whose `animate` two runes give
  * retargets several per cent slower for it.
  */
-export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRune
+// A tagged config is checked for the element its tag names, on overloads of its own: so an untagged
+// one is checked as it was, at what it cost (a tag read through a type parameter of its own cost every
+// rune three times its check). Its tag is known before a `ref` written beside it, which is handed that
+// element. The untagged config's comes last, whose error is the one told.
+//
+// A function's untagged overload comes before its tagged one: a function's body is typed under the
+// first overload tried, and a `ref` in it, typed under the tagged one before its tag was known, was
+// `any` for good. So a function rune's `ref` is handed any HTML element unless it says which.
+export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRuneOf<G>
+export function createRune<G extends { readonly tag: ElementTag }>(make: (ward: RuneWard) => GivenRune<G, PageTaken<G["tag"]>>): FunctionRuneOf<G>
+export function createRune<P extends { readonly tag: ElementTag }>(config: GivenRune<P, PageTaken<P["tag"]>>): MadeRune<P, PageTaken<P["tag"]>>
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
@@ -811,7 +918,7 @@ const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "o
  * The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's
  * own: none wins (`refs.ts`). Its `props` are joined name by name, onto the ward's spread (`props.ts`).
  */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props", "tag"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -1078,11 +1185,11 @@ export interface ReadThrough {
 
 /**
  * Keys only some wards' runes give, each with work of the hooks' own behind it: a rune's `props`
- * and `ref`, a ward's `subject`, a twin's `layoutId`, the `animate` a presence takes a ward by, and
- * a ward's `show` and `enter`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
+ * and `ref`, a ward's `subject`, a twin's `layoutId`, the `animate` a presence takes a ward by, a
+ * ward's `show` and `enter`, and its element's `tag`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
  * be looked for across the runes again: a pass apiece, for every ward, most with none of them.
  */
-export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64, exit: 128 } as const
+export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64, exit: 128, tag: 256 } as const
 const SEEN_BIT: ReadonlyMap<string, number> = new Map(Object.entries(SEEN))
 
 /** What one pass over a ward's runes has found so far ({@link readThroughOf}). */

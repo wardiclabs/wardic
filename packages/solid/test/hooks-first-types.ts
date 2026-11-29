@@ -12,7 +12,7 @@
 import type { Accessor } from "solid-js"
 import { createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
-import { createRune, type Followers, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
+import { createRune, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { Ward, WardConfig } from "../src/ward.tsx"
@@ -683,7 +683,8 @@ export const wrongValue = createRune({ props: { "aria-modal": 3 } })
 const sharedProps = { role: "dialog", tabindx: 0 } as const
 // @ts-expect-error in a `props` kept in a constant.
 export const misspeltInAConstant = createRune({ props: sharedProps })
-export const whyNotInAConstant: '"tabindx" isn\'t a prop a ward on the page sets' = typeOf<ToldOfProp<Parameters<typeof createRune<{ props: typeof sharedProps }>>[0], "tabindx">>()
+// What an untagged config is given as: `createRune`'s last overload (with `tag`, its own overloads came first).
+export const whyNotInAConstant: '"tabindx" isn\'t a prop a ward on the page sets' = typeOf<ToldOfProp<GivenRune<{ props: typeof sharedProps }, OnThePage>, "tabindx">>()
 // @ts-expect-error in a ward's own call.
 export const misspeltInACall = createWard({ props: { role: "dialog", tabindx: 0 } })
 // @ts-expect-error in what a function rune gives.
@@ -787,3 +788,44 @@ export const stillPresence = createPresence(someWard, { value: () => "a", affect
 export const stillOnAStage = scene.createWards({ each: pieces, affectsLayout: false })
 // @ts-expect-error nor a Stage's presence.
 export const stillPresenceOnAStage = scene.createPresence({ value: () => "a", affectsLayout: false })
+
+// T18: `tag` (the gap grill's Q22): a rune's `ref` and `props` typed by the element its own tag names,
+// any element's, HTML's too; and a ward's spread typed for the element the last rune to name one
+// names, a function rune's included, where one with no tag is an HTML element's, as before. A tag
+// types the rune it's in, not the others in the call: TypeScript can't hand a `ref` written in place
+// the element another rune names (the owner chose this over positional runes, 2026-11-28).
+export const circleRef = createRune({ tag: "circle", ref: (subject) => void subject.r.baseVal })
+export const circleProps = createRune({ tag: "circle", props: { fill: "red" } })
+export const anchorProps = createRune({ tag: "a", props: { href: "/" } })
+// @ts-expect-error with no tag, `ref` is handed an HTML element, which has no `r`.
+export const untaggedRef = createRune({ ref: (subject) => void subject.r })
+// @ts-expect-error nor does `props` take a circle's `fill`.
+export const untaggedProps = createRune({ props: { fill: "red" } })
+// @ts-expect-error "circel" is no element's tag.
+export const misspeltTag = createRune({ tag: "circel" })
+// In a ward: a tagged rune kept in a constant, and one written in the call, its `ref` annotated.
+export const taggedConstant = createWard(circleRef, { initial: { opacity: 0 } })
+export const taggedInTheCall = createWard({ tag: "circle", props: { fill: "red" }, ref: (subject: SVGCircleElement) => void subject.r.baseVal })
+// @ts-expect-error an annotated `ref` is checked against its own rune's tag: a circle's isn't a link's.
+export const wrongElement = createWard({ tag: "a", ref: (subject: SVGCircleElement) => void subject.r })
+// @ts-expect-error another rune's `ref` isn't typed by this one's tag: it's handed an HTML element.
+export const acrossRunes = createWard({ tag: "circle" }, { ref: (subject) => void subject.r })
+// A function rune's tag checks its own `ref`, annotated, as a config's does: one for another element is an error.
+export const taggedFunctionRef = createRune(() => ({ tag: "circle", ref: (subject: SVGCircleElement) => void subject.r.baseVal }))
+// @ts-expect-error a circle's `ref` isn't a link's.
+export const wrongFunctionRef = createRune(() => ({ tag: "a", ref: (subject: SVGCircleElement) => void subject.r }))
+// The spread's `ref`: a tagged ward's takes its element, a function rune's tag included.
+export const spreadOnCircle: (element: SVGCircleElement) => void = createWard({ tag: "circle" }).ref
+export const spreadByFunctionRune: (element: SVGCircleElement) => void = createWard(createRune(() => ({ tag: "circle" }))).ref
+export const spreadAcross: (element: SVGCircleElement) => void = createWard({ initial: { opacity: 0 } }, circleProps).ref
+// @ts-expect-error a ward with no tag spreads on an HTML element alone.
+export const untaggedOnCircle: (element: SVGCircleElement) => void = createWard({ initial: { opacity: 0 } }).ref
+export const untaggedOnDiv: (element: HTMLDivElement) => void = createWard({ initial: { opacity: 0 } }).ref
+// A tagged ward is still a ward: a presence takes it.
+export const taggedPresence = createPresence(createWard({ tag: "circle" }), () => "a")
+// A list's rows and a Reorder's, by their runes' tag, a row's function's too.
+export const circleRows: (element: SVGCircleElement) => void = createWards(pieces, { tag: "circle" })()[0]!.ref
+export const circleRowsByFunction: (element: SVGCircleElement) => void = createWards(pieces, (row) => ({ tag: "circle", custom: row.item.id }))()[0]!.ref
+export const groupRows: (element: SVGGElement) => void = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { tag: "g" }).rows()[0]!.ref
+// @ts-expect-error untagged rows are an HTML element's.
+export const untaggedRows: (element: SVGCircleElement) => void = createWards(pieces, { initial: { opacity: 0 } })()[0]!.ref

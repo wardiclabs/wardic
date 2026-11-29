@@ -32,15 +32,14 @@
  */
 import * as Arr from "effect/Array"
 import { constVoid, identity } from "effect/Function"
-import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import type { Accessor } from "solid-js"
-import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, reorderItem, type ReorderItemConfig } from "../reorder.tsx"
+import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
 import { fixed, rawWardOf } from "./ward.ts"
 import type { OnThePage } from "./rune.ts"
-import { type RowRune, type RowRunesGiven, rowsOf, type RowWard } from "./wards.ts"
+import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
@@ -53,13 +52,13 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
 }
 
 /** What `createReorder` returns: the list's group, spread on its element, with a row for each item. */
-export type ReorderList<T> = ReorderGroup<T> & {
-  /** A ward for each item, in the list's order: spread each on its item's element. */
-  readonly rows: Accessor<ReadonlyArray<RowWard<T>>>
+export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & {
+  /** A ward for each item, in the list's order: spread each on its item's element, the one its runes' `tag` names. */
+  readonly rows: Accessor<ReadonlyArray<RowWard<T, Tag>>>
 }
 
-/** `createReorder(list, ...runes)`: its rows' runes checked as a list's are, key by key. */
-export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...runes: RowRunesGiven<T, A, OnThePage>) => ReorderList<T>
+/** `createReorder(list, ...runes)`: its rows' runes checked as a list's are, key by key, and its rows typed for their runes' `tag`. */
+export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: ReorderSource<T>, ...runes: RowRunesGiven<T, A, OnThePage>) => ReorderList<T, RowTagGiven<A>>
 
 /**
  * The two attributes a Reorder item's binding sets itself, for its keyboard reorder: the binding's
@@ -108,11 +107,8 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
       kind: SLIM,
       config: constVoid,
       made: identity,
-      make: (config, internal, propKeys): Ward => {
-        const parent = internal.parent
-        if (Predicate.isUndefined(parent)) return reorderItem(list, itemConfigOf(config, item, propKeys))
-        return reorderItem(list, itemConfigOf(config, item, propKeys), { parent })
-      },
+      // With the parent it follows and the tag a rune names (the gap grill's Q22), as `Reorder.Item`'s `as`.
+      make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal.parent, internal.tag),
     }))
   // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
   const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, runes)

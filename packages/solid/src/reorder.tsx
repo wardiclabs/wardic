@@ -543,8 +543,8 @@ export interface AnyReorderItem<V> extends AnyWard {
  */
 export type ReorderItem<V, C extends ReorderItemConfig<V> = ReorderItemConfig<V>> = Ward<C> & AnyReorderItem<V>
 
-/** {@link reorderItem} for `tag` (`Reorder.Item`'s `as`). Internal. */
-const reorderItemWith = <V,>(list: ReorderGroup<V>, config: ReorderItemConfig<V>, parent: AnyWard | undefined, tag: string | undefined): Ward => {
+/** {@link reorderItem} for `tag` (`Reorder.Item`'s `as`, a hook row's `tag`). Internal. */
+export const reorderItemWith =<V,>(list: ReorderGroup<V>, config: ReorderItemConfig<V>, parent: AnyWard | undefined, tag: string | undefined): Ward => {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_ITEM_ACCESSOR)
   // Its own keys read per key (#259); the rest are its ward's config, read by the ward. Its `layout`
   // is its Layout mode, `true` or `"position"` whatever the config gives, read at each layout

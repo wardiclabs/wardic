@@ -43,7 +43,7 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
-import { asReadOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type OnThePage, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RunesGiven, type RuneWard, SEEN, type Shown, wiredOf } from "./rune.ts"
+import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -135,10 +135,19 @@ export type HookWard = Ward & WardReads & {
 }
 
 /**
+ * A ward on the element `Tag` names (the gap grill's Q22): its spread's `ref` takes that element, so
+ * it spreads there. Still a {@link HookWard}, which whatever takes a ward takes. Any HTML element's
+ * where there's no tag, as every ward's was.
+ */
+export type TaggedWard<Tag> = [Tag] extends [undefined] ? HookWard : HookWard & { readonly ref: (element: ElementOf<Tag>) => void }
+
+/**
  * `createWard(...runes)`: each rune checked as a ward on the page takes one, a function rune as it is
  * and a config key by key, so one written for a Stage with a key that's only a Stage's is an error here.
+ * A rune that names its element's `tag` has its own `ref` and `props` typed for that element, and the
+ * ward's spread is: the last rune's to name one.
  */
-export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: RunesGiven<P, OnThePage>) => HookWard
+export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => TaggedWard<TagGiven<P>>
 
 const NO_CONFIG: WardConfig = {}
 const NEVER: Accessor<boolean> = () => false
@@ -1118,6 +1127,17 @@ const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyAr
     ),
   )
 
+/**
+ * `internal` with the tag the last of `configs` to name one gives (a function rune's among them, run
+ * by now), so an SVG element's attribute keys render as attributes: as it is where none names one.
+ * Read untracked, as the ward's made.
+ */
+const taggedOf = (internal: WardInternals, configs: ReadonlyArray<RuneConfig>): WardInternals => {
+  const tag = untrack(() => Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.isNotUndefined(config.tag)), (config) => config.tag)))
+  if (Predicate.isUndefined(tag)) return internal
+  return { ...internal, tag }
+}
+
 /** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
 const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
 
@@ -1805,8 +1825,9 @@ const wardOf =
   (begin: () => Begun, open: boolean): HookWardOf =>
   (...written) => {
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
-    // and a plain value in it can't change. One `createRune` made is fixed already.
-    const runes = fixedRunes(written)
+    // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
+    // here: a tag types its runes' `ref` and `props` for its caller alone.
+    const runes = fixedRunes(written as ReadonlyArray<Rune>)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -1890,6 +1911,8 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
+    // Its element's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.
+    if (sawOf(seen, SEEN.tag)) internal = taggedOf(internal, configs)
     // What its runes' `props` set on its Subject, name by name (`props.ts`): none where no rune has any.
     let given: PropKeys = NO_PROP_KEYS
     if (sawOf(seen, SEEN.props)) given = propKeysOf(runePropsOf(configs))
