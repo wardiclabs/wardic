@@ -37,7 +37,7 @@ import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
-import { fixed, rawWardOf } from "./ward.ts"
+import { fixed, HOOK_TOLD, rawWardOf } from "./ward.ts"
 import type { OnThePage } from "./rune.ts"
 import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
@@ -53,7 +53,7 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
 
 /** What `createReorder` returns: the list's group, spread on its element, with a row for each item. */
 export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & {
-  /** A ward for each item, in the list's order: spread each on its item's element, the one its runes' `tag` names. */
+  /** A ward for each item, in the list's order: spread each on its item's Subject, the element its runes' `tag` names. */
   readonly rows: Accessor<ReadonlyArray<RowWard<T, Tag>>>
 }
 
@@ -104,11 +104,12 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
   /** A row's ward: the group's item for `item`, of the config its runes join into. */
   const itemOf = (item: T) =>
     rawWardOf(() => ({
-      kind: SLIM,
+      kind: { ...SLIM, ...HOOK_TOLD },
       config: constVoid,
       made: identity,
-      // With the parent it follows and the tag a rune names (the gap grill's Q22), as `Reorder.Item`'s `as`.
-      make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal.parent, internal.tag),
+      // With the parent it follows and the tag a rune names (the gap grill's Q22), as `Reorder.Item`'s
+      // `as`, and telling the hooks what every ward they make tells them.
+      make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal.parent, internal.tag, HOOK_TOLD),
     }))
   // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
   const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, runes)

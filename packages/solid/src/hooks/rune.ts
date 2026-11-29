@@ -206,18 +206,18 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
   /** What this rune sets on its Subject beside moving it ({@link RuneProps}): on the page, an element's attributes. */
   readonly props?: RuneProps | undefined
   /**
-   * The tag of the element it's spread on (the gap grill's Q22). An SVG element's (`"circle"`,
-   * `"path"`) has its attribute keys (`cx`, `d`, `pathLength`) render as attributes, on a server and
-   * in its first frame, as a `wardic.*` component's own tag has them. Any element's types the ward's
-   * `ref` and `props` by that element, in every rune of the call, and its spread for that element: a
-   * ward with none is an HTML element's. The last rune to give one wins.
+   * The tag of its Subject on the page (the gap grill's Q22). An SVG element's (`"circle"`, `"path"`)
+   * has its attribute keys (`cx`, `d`, `pathLength`) render as attributes, on a server and in its first
+   * frame, as a `wardic.*` component's own tag has them. Any tag types this rune's `ref` and `props` for
+   * that element, and the ward's spread: a ward whose runes name none is an HTML element's. Not the
+   * other runes of the call, which TypeScript can't type by it. The last rune to give one wins.
    */
   readonly tag?: ElementTag | undefined
 }
 
 /**
- * A rune's config on the page where its element is the one `Tag` names: its `ref` handed that
- * element, and its `props` that element's attributes. Every other key a {@link RuneConfig}'s.
+ * A rune's config on the page where its Subject is the element `Tag` names: its `ref` handed that
+ * Subject, and its `props` its attributes. Every other key a {@link RuneConfig}'s.
  */
 export interface RuneConfigOn<Tag> extends WardicKeys, Omit<PageKeys, "ref" | "props"> {
   readonly ref?: RuneRef<ElementOf<Tag>> | undefined
@@ -293,7 +293,7 @@ export interface OnThePage extends RunesTaken {
   readonly everyName: never
 }
 
-/** What a ward on the page takes where its element is the one `Tag` names ({@link RuneConfigOn}). */
+/** What a ward on the page takes where its Subject is the element `Tag` names ({@link RuneConfigOn}). */
 export interface OnThePageOf<Tag> extends RunesTaken {
   readonly config: RuneConfigOn<Tag>
   readonly whose: "a ward on the page"
@@ -305,7 +305,7 @@ export interface OnThePageOf<Tag> extends RunesTaken {
 /** What a ward on the page takes, given the tag its runes name: any HTML element's where they name none. */
 export type PageTaken<Tag> = [Tag] extends [undefined] ? OnThePage : OnThePageOf<Tag>
 
-/** `Taken` given the tag its runes name: the page's for that element; a Stage's as it is, which takes no tag. */
+/** `Taken` given the tag its runes name: the page's for a Subject that element; a Stage's as it is, which takes no tag. */
 export type TakenWithTag<Taken extends RunesTaken, Tag> = [Tag] extends [undefined] ? Taken : Taken extends OnThePage ? OnThePageOf<Tag> : Taken
 
 declare const GIVES: unique symbol
@@ -1186,7 +1186,7 @@ export interface ReadThrough {
 /**
  * Keys only some wards' runes give, each with work of the hooks' own behind it: a rune's `props`
  * and `ref`, a ward's `subject`, a twin's `layoutId`, the `animate` a presence takes a ward by, a
- * ward's `show` and `enter`, and its element's `tag`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
+ * ward's `show` and `enter`, and its Subject's `tag`. The pass that reads a ward's runes notes which it saw ({@link ReadThrough.seen}), so each needn't
  * be looked for across the runes again: a pass apiece, for every ward, most with none of them.
  */
 export const SEEN = { props: 1, ref: 2, subject: 4, layoutId: 8, animate: 16, show: 32, enter: 64, exit: 128, tag: 256 } as const

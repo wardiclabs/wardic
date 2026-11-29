@@ -44,7 +44,8 @@ import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
-import { fixLater, internalsOf, keepsState, presenceOn, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
+import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -138,17 +139,17 @@ export type HookWard = Ward & WardReads & {
 }
 
 /**
- * A ward on the element `Tag` names (the gap grill's Q22): its spread's `ref` takes that element, so
- * it spreads there. Still a {@link HookWard}, which whatever takes a ward takes. Any HTML element's
- * where there's no tag, as every ward's was.
+ * A ward whose Subject is the element `Tag` names (the gap grill's Q22): its spread's `ref` takes that
+ * Subject, so it spreads there. Still a {@link HookWard}, which whatever takes a ward takes. Any HTML
+ * element where there's no tag, as every ward's was.
  */
 export type TaggedWard<Tag> = [Tag] extends [undefined] ? HookWard : HookWard & { readonly ref: (element: ElementOf<Tag>) => void }
 
 /**
  * `createWard(...runes)`: each rune checked as a ward on the page takes one, a function rune as it is
  * and a config key by key, so one written for a Stage with a key that's only a Stage's is an error here.
- * A rune that names its element's `tag` has its own `ref` and `props` typed for that element, and the
- * ward's spread is: the last rune's to name one.
+ * A rune that names its Subject's `tag` has its own `ref` and `props` typed for that element, and the
+ * ward's spread is.
  */
 export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => TaggedWard<TagGiven<P>>
 
@@ -193,7 +194,7 @@ export interface ShowState {
   exits: Accessor<boolean>
   /**
    * Whether, with no exit of its own, it waits as it leaves (the code review of the gap grill's work):
-   * the wards inside a row's or a presence value's element that leave by their own exits (Q20), and a
+   * the wards inside a row's or a presence value's Subject that leave by their own exits (Q20), and a
    * leader's followers with an exit of their own (Q12). It stays, moving nothing itself, until theirs
    * have landed. Asked as it's hidden, of what's on the page then: not reactive.
    */
@@ -669,6 +670,29 @@ const TWIN_WARDS = new WeakSet<object>()
 // own way of leaving (Q20): its leader's.
 const FOLLOWING = new WeakSet<object>()
 
+// Module state (#460, Q7; the gap grill's Q20): the ward each element was last handed to, held weakly by
+// the element. Kept by the hooks alone (the code review of the gap grill's work): a component's ward isn't told.
+const WARD_ON = new WeakMap<Element, Ward>()
+
+// Module state (#460, Q7; the code review of the gap grill's work): the presence each hook ward was made
+// under, held weakly by the ward, kept only for one made under a presence.
+const PRESENCE_ON = new WeakMap<object, PresenceRecord.PresenceContextValue<Element>>()
+
+/** The ward `el` was last handed to, if the hooks made it: how a leaving row or presence value finds the wards inside its element (Q20). */
+const wardOn = (el: Element): Ward | undefined => WARD_ON.get(el)
+
+/** The presence `ward` was made under, if any: what it watches its child's leave by ({@link watchedUnder}). */
+const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> | undefined => PRESENCE_ON.get(ward)
+
+/**
+ * What every ward the hooks make tells them, through its internals: each element it's handed, and the
+ * presence it's made under. One object, shared by every hook ward's internals.
+ */
+export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder"> = {
+  handed: (element, ward) => void WARD_ON.set(element, ward),
+  madeUnder: (ward, presence) => void PRESENCE_ON.set(ward, presence),
+}
+
 /** A ward that follows another, and whether its runes give it an `exit` of its own. */
 interface Follower {
   readonly ward: Ward
@@ -769,8 +793,11 @@ const twinOf = (make: () => Ward): Ward => {
 
 const NOT_ONE_ELEMENT = "createWard(...runes): its `subject` on the page is one element, or what resolves to one. Give it an element of its own, or spread the ward on one."
 
+const isHtmlElement = (node: unknown): node is HTMLElement => node instanceof HTMLElement
+const isSvgElement = (node: unknown): node is SVGElement => node instanceof SVGElement
+
 /** Whether `node` is an element a ward moves: an HTML element, or an SVG one (the gap grill's Q23). */
-const isWardElement = (node: unknown): node is WardElement => node instanceof HTMLElement || node instanceof SVGElement
+const isWardElement: Predicate.Refinement<unknown, WardElement> = /*#__PURE__*/ Predicate.or(isHtmlElement, isSvgElement)
 
 /** The one element `subject` is: itself, an accessor's, or the only one among a resolved child's nodes. */
 const elementIn = (subject: unknown): WardElement | undefined => {
@@ -783,9 +810,9 @@ const elementIn = (subject: unknown): WardElement | undefined => {
 }
 
 /**
- * The element a ward given its Subject goes on (a rune's `subject`), found as the ward is made, before
- * the base ward is: so an SVG element's own tag routes its keys from its first frame (Q23). In a
- * browser alone: a server's markup is whoever rendered the element's.
+ * The Subject a ward is given (a rune's `subject`), as the one element it is, found as the ward is made,
+ * before the base ward is: so an SVG element's own tag routes its keys from its first frame (Q23). In a
+ * browser alone: a server's markup is whoever rendered it.
  */
 const subjectElementOf = (subject: unknown): WardElement => {
   const el = elementIn(subject)
@@ -1462,7 +1489,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
     return withOwnEvents(ward, constVoid, instance)
   }
   // Once for every ward made with them: whether an element enters afresh is asked of the ward itself.
-  const begun: Begun = { kind: { ...kind, entersFresh: saidFresh }, config: constVoid, made }
+  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh }, config: constVoid, made }
   return () => begun
 }
 
@@ -1470,7 +1497,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
 export const auto = (): Begun => {
   const features = asking()
   return {
-    kind: { ...SLIM, instance: features.instance, entersFresh: saidFresh },
+    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh },
     config: (config) => features.want(wantedBy(config())),
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
@@ -1596,7 +1623,7 @@ const takenLate = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState
 const followersLeaving = (leader: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void => {
   const all = FOLLOWERS.get(leader)
   if (Predicate.isUndefined(all)) return
-  all.forEach((follower) => {
+  Iter.forEach(all, (follower) => {
     if (!follower.exits) return
     const kept = keptFor(follower.ward)
     if (Predicate.isUndefined(kept)) return
@@ -1612,7 +1639,7 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, into: Array<Sh
  * leaves; past any other element it looks further in.
  */
 const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void =>
-  Arr.forEach(Arr.fromIterable(el.children), (child) => {
+  Iter.forEach(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
       const kept = keptFor(found)
@@ -2005,12 +2032,13 @@ const featureKeysOf =
 /** Whether a ward's runes give it an `exit` to leave to. */
 const exits = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "exit" in config)
 
+/** Whether an `exit` is one to leave to: given, and not `false`, which is no exit as `show`'s wiring reads it, though the key's type doesn't name it. */
+const isAnExit: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.and(Predicate.isNotUndefined, (exit: unknown) => exit !== false)
+
 /** Whether a rune written as a config gives an `exit` of its own: a follower's that its leader runs (Q12). */
 const ownExit = (rune: Rune): boolean => {
   if (isFunctionRune(rune)) return false
-  // `exit: false` is no exit, as `show`'s wiring reads it, though the key's type doesn't name it.
-  const exit: unknown = (rune as RuneConfig).exit
-  return Predicate.isNotUndefined(exit) && exit !== false
+  return isAnExit((rune as RuneConfig).exit)
 }
 
 /**
@@ -2116,9 +2144,9 @@ const wardOf =
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
-    // Its element's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.
+    // Its Subject's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.
     if (sawOf(seen, SEEN.tag)) internal = taggedOf(internal, configs)
-    // Given its Subject, the element it goes on, whose own tag it's routed by (Q23). In a browser alone.
+    // Given its Subject: the one element it is, whose own tag it's routed by (Q23). In a browser alone.
     let onto: WardElement | undefined
     if (!isServer && sawOf(seen, SEEN.subject)) {
       const subject = made.own("subject")

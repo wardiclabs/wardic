@@ -739,6 +739,17 @@ export interface WardInternals {
    * itself, so one function answers for every ward and none is made ward by ward.
    */
   readonly entersFresh?: ((ward: object) => boolean) | undefined
+  /**
+   * Told each element it's handed, as Solid calls it as a ref (probe: hooks-first): how the hooks keep
+   * which ward each element was last handed to, for a leaving row to find the wards inside it. Left out,
+   * nothing is told, and a component's ward keeps nothing for it.
+   */
+  readonly handed?: ((element: Element, ward: Ward) => void) | undefined
+  /**
+   * Told the presence it's made under, where there's one (probe: hooks-first): what a hook ward watches
+   * its child's leave by, found where the ward looks it up already. Left out, nothing is told.
+   */
+  readonly madeUnder?: ((ward: Ward, presence: PresenceRecord.PresenceContextValue<Element>) => void) | undefined
 }
 
 
@@ -1060,25 +1071,6 @@ const layoutArrivedIn = (arrive: ((projection: ProjectionSystem.Shape) => void) 
   UndefinedOr.map(arrive, (make) => UndefinedOr.map(Keys.projectionIn(services), make))
 }
 
-// Module state (#460, Q7; probe: hooks-first, the gap grill's Q20): the ward each element was last
-// handed to, held weakly by the element.
-const WARD_ON = new WeakMap<Element, Ward>()
-
-/**
- * The ward `el` was last handed to, if any (probe: hooks-first): how a leaving row or presence value
- * finds the wards inside its element, still alive as it leaves, to run their exits with its own.
- */
-export const wardOn = (el: Element): Ward | undefined => WARD_ON.get(el)
-
-// Module state (probe: hooks-first, the code review of the gap grill's work): the presence each ward
-// was made under, held weakly by the ward, kept only for a ward made under one.
-const PRESENCE_ON = new WeakMap<object, PresenceRecord.PresenceContextValue<Element>>()
-
-/**
- * The presence `ward` was made under, if any (probe: hooks-first): what a hook ward watches its child's
- * leave by, read where the ward looked it up already, so a ward under none looks nothing up again.
- */
-export const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> | undefined => PRESENCE_ON.get(ward)
 
 export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_ACCESSOR)
@@ -2050,8 +2042,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const setMade = Spine.madeWith(presence, setElement, initialConfig)
   const self = ((value?: unknown): WardProps | undefined => {
     if (isElement(value)) {
-      // The ward each element was last handed to (probe: hooks-first): what a leaving row finds inside it.
-      WARD_ON.set(value, self)
+      // Told to the hooks, where they made it (probe: hooks-first): what a leaving row finds inside it.
+      UndefinedOr.map(internal.handed, (handed) => handed(value, self))
       const last = refdLast
       if (Predicate.isNotUndefined(last)) {
         if (last !== value) {
@@ -2069,7 +2061,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     return spreadNow()
   }) as Ward
   // The presence it's made under, for a hook ward to watch its child's leave by (probe: hooks-first).
-  if (Predicate.isNotUndefined(presence)) PRESENCE_ON.set(self, presence)
+  if (Predicate.isNotUndefined(presence)) UndefinedOr.map(internal.madeUnder, (madeUnder) => madeUnder(self, presence))
   // What a spread of the ward reads (#495): its spread's props alone, made at its first spread, so a
   // ward given only to `ref` makes none, and a Reorder item's keyboard attributes are in it.
   let spread: WardProps | undefined
