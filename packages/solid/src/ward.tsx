@@ -1070,6 +1070,16 @@ const WARD_ON = new WeakMap<Element, Ward>()
  */
 export const wardOn = (el: Element): Ward | undefined => WARD_ON.get(el)
 
+// Module state (probe: hooks-first, the code review of the gap grill's work): the presence each ward
+// was made under, held weakly by the ward, kept only for a ward made under one.
+const PRESENCE_ON = new WeakMap<object, PresenceRecord.PresenceContextValue<Element>>()
+
+/**
+ * The presence `ward` was made under, if any (probe: hooks-first): what a hook ward watches its child's
+ * leave by, read where the ward looked it up already, so a ward under none looks nothing up again.
+ */
+export const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> | undefined => PRESENCE_ON.get(ward)
+
 export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_ACCESSOR)
   const runtime = useWardicRuntime()
@@ -2058,6 +2068,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     }
     return spreadNow()
   }) as Ward
+  // The presence it's made under, for a hook ward to watch its child's leave by (probe: hooks-first).
+  if (Predicate.isNotUndefined(presence)) PRESENCE_ON.set(self, presence)
   // What a spread of the ward reads (#495): its spread's props alone, made at its first spread, so a
   // ward given only to `ref` makes none, and a Reorder item's keyboard attributes are in it.
   let spread: WardProps | undefined

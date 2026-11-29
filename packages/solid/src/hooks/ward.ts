@@ -41,11 +41,10 @@ import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstabl
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
-import { usePresenceContext } from "../presence.tsx"
 import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
-import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
+import { fixLater, internalsOf, keepsState, presenceOn, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -1654,7 +1653,7 @@ const takenNow = (kept: Kept): boolean => Predicate.isNotUndefined(kept.take) &&
  * leave under way. In a browser alone, and only under a presence.
  */
 const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
-  const presence = usePresenceContext()
+  const presence = presenceOn(ward)
   if (Predicate.isUndefined(presence)) return
   const register = presence.watch
   if (Predicate.isUndefined(register)) return
