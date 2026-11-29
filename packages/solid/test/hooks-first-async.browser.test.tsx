@@ -10,6 +10,13 @@
 //   nothing could ask for as the ward was made, is asked for as it lands, with no word of it missing,
 //   and the next change blends through it. The landing's own flight jumps, the Feature's code loading as
 //   it's asked for: the owner's choice over holding the flight for it (HY6 records the same of an accessor).
+// - LL1: a `layout` ward made outside a `<Loading>`, its element inside it, as the storefront's add-to-cart
+//   button is: once the data lands and the page lays out again, the element doesn't grow from the top
+//   left. Its ward, not held by the boundary, measured its element while the boundary held it off the
+//   page, at 0x0 on the viewport's origin, and the next pass animated from there.
+// - LL2: after that, a real layout change of the element still animates, from where it was revealed: its
+//   label grows, as the add-to-cart button's does, and its width animates from the revealed one.
+import type { JSX } from "@solidjs/web"
 import { createMemo, createSignal, flush, Loading } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { createWard } from "../src/hooks/index.ts"
@@ -97,5 +104,79 @@ describe("the hooks with nothing set up, over a value still loading (probe: hook
     } finally {
       warn.mockRestore()
     }
+  })
+
+  /** Its transform each frame for `ms`: scale and translate, as they change. */
+  const transformsOf = async (el: HTMLElement, ms: number): Promise<ReadonlyArray<{ readonly scale: number; readonly x: number; readonly y: number }>> => {
+    const out: Array<{ readonly scale: number; readonly x: number; readonly y: number }> = []
+    const end = performance.now() + ms
+    while (performance.now() < end) {
+      const matrix = new DOMMatrix(getComputedStyle(el).transform)
+      out.push({ scale: matrix.a, x: matrix.m41, y: matrix.m42 })
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    return out
+  }
+
+  /** A `layout` ward made outside a `<Loading>`, its button inside it, waiting for a name; and how to land it and move it. */
+  const mountHeldButton = () => {
+    let land!: (value: string) => void
+    const landing = new Promise<string>((resolve) => {
+      land = resolve
+    })
+    const name = createMemo(() => landing)
+    const [above, setAbove] = createSignal(0)
+    const [label, setLabel] = createSignal<string>()
+    const Page = (): JSX.Element => {
+      const button = createWard({ layout: true, transition: { layout: { type: "tween", duration: 0.3 } } })
+      return (
+        <Loading fallback={<p>loading</p>}>
+          <div style={{ "padding-top": `${200 + above()}px`, "padding-left": "200px", "white-space": "nowrap" }}>
+            <button data-held {...button}>
+              {label() ?? name()}
+            </button>
+          </div>
+        </Loading>
+      )
+    }
+    const { host, unmount } = mount(() => <Page />)
+    return { host, unmount, land, setAbove, setLabel, button: () => host.querySelector<HTMLElement>("[data-held]") }
+  }
+
+  it("LL1: a layout ward made outside a Loading, its element inside, doesn't grow its element from the top left once the data lands", async () => {
+    const page = mountHeldButton()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    page.land("Add to cart")
+    flush()
+    await until(() => page.button() !== null, 1000, "revealed")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // The page lays out again: a block above it grows by a pixel, as the storefront's code block landing moved it.
+    page.setAbove(1)
+    flush()
+    const seen = await transformsOf(page.button()!, 500)
+    const grown = seen.filter((frame) => Math.abs(frame.scale - 1) > 0.01)
+    expect(grown, "never drawn smaller than its box").toEqual([])
+    page.unmount()
+  })
+
+  it("LL2: after that, a real layout change of the element animates from where it was revealed", async () => {
+    const page = mountHeldButton()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    page.land("Add")
+    flush()
+    await until(() => page.button() !== null, 1000, "revealed")
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const before = page.button()!.getBoundingClientRect().width
+    // Its label grows, and it with it, as the add-to-cart button's does.
+    page.setLabel("Added to your cart, thank you")
+    flush()
+    const after = page.button()!.getBoundingClientRect().width
+    const seen = await transformsOf(page.button()!, 450)
+    const resizing = seen.filter((frame) => Math.abs(frame.scale - 1) > 0.01)
+    expect(resizing.length, "it animated the change").toBeGreaterThan(3)
+    expect(resizing[0]!.scale, "from its revealed width").toBeGreaterThan((before / after) * 0.8)
+    expect(resizing[0]!.scale, "and not from nothing").toBeLessThan(0.95)
+    expect(Math.abs(seen[seen.length - 1]!.scale - 1), "landed").toBeLessThan(0.01)
+    page.unmount()
   })
 })

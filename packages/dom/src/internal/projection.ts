@@ -4015,6 +4015,11 @@ export const makeProjectionSystem = (
     // --- WRITE: FLIP detection + seeding, on the already-measured boxes. ------
     for (let i = 0; i < ordered.length; i++) {
       const node = ordered[i]
+      // A node never measured whose element isn't on the page yet (probe: hooks-first): held off it by
+      // a boundary that waits, as a Solid 2 `<Loading>` holds an element whose ward was made outside it,
+      // it reads 0x0 at the viewport's origin, and a later pass would grow it from there. It's left
+      // unmeasured: its first box is the one a pass reads once it's on the page, which doesn't animate.
+      if (Bool.and(Predicate.isUndefined(node.retained), Bool.not(node.element.isConnected))) continue
       // A `display: contents` element has no box (ADR-0009 *Amendment (#9)*): its rect is 0x0 at
       // the viewport's origin, which a scroll would read as a move. It never animates or carries a
       // delta, and what it holds projects as if it weren't there.
