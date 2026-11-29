@@ -63,6 +63,10 @@
 //   waits for the JavaScript, naming its tag and keys; `true`, or no `appear`, says nothing.
 // - AR31 (#618, P1): the provider's `nonce`: the head's `<style>` carries it (a late chunk's, dom's
 //   `Appear.chunkStyle`, in `dom/test/appear.node.test.ts`).
+// - AR32 (#1004): a transform key already at its target, beside one that moves, is held in every stop of the
+//   rule at its value, as the client writes it beside the moving ones: the rule's `transform` replaces the
+//   element's whole, so one left out jumped while the CSS played. A layout node's and a templated element's
+//   rule writes a transform in every stop, so theirs are held beside any moving key.
 // - AR25 (#434): a Variant child that follows the user waits, in its reduced timing too, for a parent
 //   under a config's "never" to settle as that parent plays: its move, not a snap.
 import { DomLive } from "@wardic/dom"
@@ -72,7 +76,7 @@ import { arc, createWard, stagger, wardic, WardicConfig, WardicProvider, type Wa
 import { createResource, For, type JSX, Suspense } from "solid-js"
 import { renderToStream, renderToString } from "solid-js/web"
 import { describe, expect, it } from "vitest"
-import { delayOf, headCss, propertyOf, said, timing } from "../appear-markup.ts"
+import { animationOf, delayOf, headCss, propertyOf, said, stopsOf, timing } from "../appear-markup.ts"
 import { tagsOf } from "./ssr-helpers.ts"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import * as Option from "effect/Option"
@@ -769,6 +773,65 @@ describe("Appear animations on a server (#48, ADR-0044)", () => {
   it("AR31: the provider's nonce: the head's style carries it; with none, it has none (#618)", () => {
     expect(page(() => <wardic.div {...rise} />, { nonce: "r4nd0m" })).toMatch(/<style data-wardic-appear[^>]*nonce="r4nd0m"/)
     expect(page(() => <wardic.div {...rise} />)).not.toContain("nonce=")
+  })
+
+  it("AR32 (#1004): a transform key already at its target, beside one that moves, is held in every stop at its value", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="x" initial={{ x: 10, rotate: 0 }} animate={{ x: 10, rotate: 45 }} />
+        <wardic.div data-k="depth" initial={{ transformPerspective: 600, rotateY: 0 }} animate={{ transformPerspective: 600, rotateY: 30 }} />
+        <wardic.div data-k="scale" initial={{ y: 20, scale: 2 }} animate={{ y: 0, scale: 2 }} />
+        <wardic.div data-k="x20" initial={{ x: 20, rotate: 0 }} animate={{ x: 20, rotate: 45 }} />
+      </>
+    ))
+    const x = stopsOf(html, "x")
+    expect(x[0], "its first stop its Starting style").toBe("transform:translateX(10px)")
+    expect(x.length, "a rule that moves").toBeGreaterThan(3)
+    expect(x.every((stop) => stop.startsWith("transform:translateX(10px)")), `x held in every stop: ${x.join(" | ")}`).toBe(true)
+    const depth = stopsOf(html, "depth")
+    expect(depth.every((stop) => stop.startsWith("transform:perspective(600px)")), `the depth held in every stop: ${depth.join(" | ")}`).toBe(true)
+    const scale = stopsOf(html, "scale")
+    expect(scale.every((stop) => stop.endsWith("scale(2)")), `scale 2 held in every stop: ${scale.join(" | ")}`).toBe(true)
+    // An element that differs only in its still x plays a rule of its own, holding its own x.
+    const x20 = stopsOf(html, "x20")
+    expect(animationOf(html, "x20").split(" ")[0], "a rule of its own").not.toBe(animationOf(html, "x").split(" ")[0])
+    expect(x20.every((stop) => stop.startsWith("transform:translateX(20px)")), `its own x held: ${x20.join(" | ")}`).toBe(true)
+  })
+
+  it("AR32 (#1004): a held key isn't sampled, so its own transition doesn't time the rule; and none is held beside no moving transform key", () => {
+    const tween = { type: "tween", duration: 0.5 } as const
+    const shown = { hidden: { opacity: 0 }, shown: { opacity: 1 } }
+    const html = page(() => (
+      <>
+        <wardic.section data-k="held" initial="hidden" animate="shown" variants={{ hidden: { x: 10, rotate: 0 }, shown: { x: 10, rotate: 45 } }} transition={{ ...tween, when: "beforeChildren", x: { type: "tween", duration: 3 } }}>
+          <wardic.p data-k="held-child" variants={shown} transition={tween} />
+        </wardic.section>
+        <wardic.section data-k="plain" initial="hidden" animate="shown" variants={{ hidden: { rotate: 0 }, shown: { rotate: 45 } }} transition={{ ...tween, when: "beforeChildren" }}>
+          <wardic.p data-k="plain-child" variants={shown} transition={tween} />
+        </wardic.section>
+        <wardic.div data-k="opacity" initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+      </>
+    ))
+    expect(stopsOf(html, "held").every((stop) => stop.startsWith("transform:translateX(10px)")), "x held").toBe(true)
+    expect(delayOf(animationOf(html, "held-child")), "the child waits for the moving key alone, as without the held one").toBe(delayOf(animationOf(html, "plain-child")))
+    expect(animationOf(html, "held").split(" ")[1], "its rule as long as without the held key").toBe(animationOf(html, "plain").split(" ")[1])
+    const opacity = stopsOf(html, "opacity")
+    expect(opacity.length, "a rule that moves").toBeGreaterThan(3)
+    expect(opacity.some((stop) => stop.includes("transform")), `no transform beside a moving opacity alone: ${opacity.join(" | ")}`).toBe(false)
+  })
+
+  it("AR32 (#1004): a layout node's and a templated element's still transform keys are held beside a moving opacity, as their rule writes a transform in every stop", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="layout" layout initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+        <wardic.div data-k="template" transformTemplate={(_, generated) => `perspective(500px) ${generated}`} initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+      </>
+    ))
+    const layout = stopsOf(html, "layout")
+    expect(layout.length, "a rule that moves").toBeGreaterThan(3)
+    expect(layout.every((stop) => stop.includes("transform:translate3d(10px, 0px, 0px)")), `x held on the layout node's projection: ${layout.join(" | ")}`).toBe(true)
+    const template = stopsOf(html, "template")
+    expect(template.every((stop) => stop.startsWith("transform:perspective(500px) translateX(10px)")), `x held through the template: ${template.join(" | ")}`).toBe(true)
   })
 })
 
