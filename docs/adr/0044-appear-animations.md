@@ -376,7 +376,7 @@ Decision 6 had each element find its animation with a `getAnimations()` of its o
 4. **A gap found, filed** (Q4): the server's check of a key at its target compares the values alone, while the client kicks one whose transition gives it a velocity (TH10). #1018.
 5. **The record** (Q6): this amendment, a *Note (#1004)* on *Note (#448)*, and patches for `@wardic/dom` and `@wardic/core`, core's in its own words (#609).
 6. **The size, accepted** (Q9): `f-slim`'s budget raised by what it measured (below).
-7. **A gap the review found, filed** (Q11): a Path (#438) whose target leaves an axis still. The client puts that axis back among the keys it moves (`withPathAxes`), and the server doesn't, so its Path leg draws that axis from 0, over the held value. #1019.
+7. **A gap the review found, filed** (Q11): a Path (#438) whose target leaves an axis still. The client puts that axis back among the keys it moves (`withPathAxes`), and the server doesn't, so its Path leg draws that axis from 0, over the held value. #1019. *Note (#1019):* fixed, the server's moving keys going through `withPathAxes` too (*Amendment (#1019)*).
 8. **The review's other finds:** the two bindings' tests share `stopsOf` and `animationOf` (`appear-markup.ts`); `specOf` builds its machine once; `enterServer` names its predicate once.
 
 **Tests** (Q5), each failing on `main` first:
@@ -411,3 +411,24 @@ Decision 6 had each element find its animation with a `getAnimations()` of its o
 **Mutations,** each run alone from a copy, on the final code, 5 of 5 caught: the server's check without the velocity (AR33, AH20), its velocity read on a quiet mount (AR33), a velocity of 0 a kick (AR33), a string a kick (AR33), and the spine's own check without it (Solid 1's TH10, AH20).
 
 **Cost** (Q5): no bench. A rule is sampled once a spec, cached across requests, and the client's check is the one it had, moved. `bun run size`: the apps 1 B more minified, between −20 and +19 B gzip as the code moved. `f-slim`, whose client ships the server's sampler (#850), grew 16 B gzip (85 B minified), and `t2-stage` 6, each just over its budget: raised to 199.8 and 246.6 by what they measured (Q5).
+
+## Amendment (#1019, 2026-11-29): a Path's still axis goes along it from its own value
+
+**What happened.** Found by #1004's review. A Path (#438, ADR-0065) couples `x` and `y`: with either retargeted, the client's spine puts the other back among the keys it moves, to its own target (`RetargetLegs.withPathAxes`). The server's `enterServer` didn't, and `legsOf`, given no current values on a server, started and ended the axis it lacked at 0. Probed on `main` at 8b9a8b19, `initial={{ x: 10, y: 0 }} animate={{ x: 10, y: 50 }}` on a tween with `path: arc()`: the Starting style was `translateX(10px)`, the rule's first stop `transform:none`, its midway one `translateX(-12.5px) translateY(24.4px)` and its last `translateY(50px)`, the arc of an element with no x. So the element jumped to x 0, followed the arc from there, ended at the wrong x, and jumped back at the Handoff. #1004's held x was there, under the Path leg's own. With both axes moving, the rule was right.
+
+**Decided** (#1019's grill, 2026-11-29, Q1–Q5, and Q6–Q7 asked once built, each the recommendation):
+1. **As the client does** (Q1, (a)): the server's moving keys go through `withPathAxes`, so the still axis goes along the Path from its own value and ends there. Its still keys are worked out before, by `moves`: one the Path puts back stays among the held keys, as the client keeps it among its keys already there, so both sides' mount animations match. Its held value sits under the Path leg's, which draws it.
+   - Rejected: declining the rule beside one, which loses the entrance.
+2. **The record** (Q4): this amendment, a *Note (#1019)* on #1004's line that filed it, a *Note (#1019)* in ADR-0065, and a patch for `@wardic/dom`.
+3. **A number alone goes along the Path, and the leg builder reads the held keys as the element's own** (Q6, (a)): the review found that a still axis that isn't a number, `var(--a)` say, went into the moving keys, where `playable` declined the whole rule, losing the entrance. The client takes such an axis no path (`pathOf` reads each through `axisOf`, which gives nothing for a string), so y ran straight with x held. Now `withPathAxes` puts back a number alone, and `specOf` gives `legsOf` the held keys as `current`, as the client gives its snapshot: a string axis takes no path there either, and y runs straight with `translateX(var(--a))` held.
+   - Found by the mutations: with the held keys as `current`, a still number axis starts and ends where it is on its own, so the frames come right without `withPathAxes`; what it keeps is the two sides' mount animations alike, which AH21's development check pins.
+4. **A gap the review found, filed** (Q7): a transform key `initial` sets and `animate` doesn't. The client returns it to its Base value (ADR-0022), from 10 to 0 in Chromium; the server's rule drops it, so it's at 0 from the first stop. #1022.
+5. **The review's other finds:** Solid 2's hydrate tests share one `debugLogs` and `mismatches` for the Handoff's check, where four tests each built their own.
+
+**Tests** (Q3), each new behaviour failing on `main` first:
+- **AR34** in both bindings' `appear.ssr.test.tsx`: x still at 10 on `arc()` starts at its Starting style's `translateX(10px)`, is bent off 10 midway, and ends at `translateX(10px) translateY(50px)`. Unchanged: both axes moving, and an element with no x, whose Path's x runs from 0, as the client's does. And x at `var(--a)` beside a moving y on `arc()` plays, x held in every stop and y straight, as on the client (Q6).
+- **AH21** in Solid 2's `appear.hydrate.browser.test.tsx`: a card on that Path paints its first frame at x 10, bends off it, lands at (10, 50), and the development check finds the server's animation its own.
+
+**Mutations,** each run alone from a copy, on the final code, 4 of 4 caught: the server without `withPathAxes` (AH21's check), its still keys worked out after it, which drops the axis from the held ones (AH21's check), a string axis put back (AR34, its rule declined), and the held keys not given as `current` (AR34, the `var()` x drawn on an arc from 0).
+
+**Cost** (Q2): no bench, a rule sampled once a spec. `bun run size`: `f-slim`, whose client ships the server's sampler (#850), 46 B minified and 39 B gzip, within its budget; every other app the same to the byte.
