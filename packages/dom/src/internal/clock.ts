@@ -43,12 +43,6 @@ const frames: Layer.Layer<RefreshFrameSource.RefreshFrameSource> = Layer.effect(
  * it on a server fails, with an error that says it's client-only.
  */
 // ADR-0021, decision 7: the client-only error.
-// `requestAnimationFrame`'s timestamps are on `performance.now()`'s timebase, the Clock's default `now()`: a
-// frame a long task held is timed from when it ran (`Clock.LateFrames`, probe: hooks-first). Late is more
-// than 40 ms, Motion's own line for "main thread work" (`MAX_START_DELAY`, motion-dom 14.6
-// `resolve-start-time.mjs`): a frame less late keeps its timestamp, so a frame's jitter, and a privacy
-// setting's coarse timers, aren't taken for a task.
 export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshFrameSource> = Clock.layer.pipe(
-  Layer.provide(Layer.succeed(Clock.LateFrames, { ranAfter: 40 })),
   Layer.provideMerge(frames),
 )

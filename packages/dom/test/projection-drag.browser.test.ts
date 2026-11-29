@@ -25,21 +25,17 @@ import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
 import * as Option from "effect/Option"
-import { nowOnFrames } from "./projection-harness.ts"
 
 type FrameCallback = (t: number) => void
 
 let pendingFrames: Map<number, FrameCallback>
 let nextHandle: number
 let frameTime: number
-// `performance.now()` on the stubbed frames' timebase, as a browser's (`nowOnFrames`).
-let now: ReturnType<typeof nowOnFrames>
 
 beforeEach(() => {
   pendingFrames = new Map()
   nextHandle = 1
   frameTime = 1000
-  now = nowOnFrames(() => frameTime)
   vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
     const handle = nextHandle++
     pendingFrames.set(handle, cb)
@@ -60,14 +56,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  now.restore()
   document.body.querySelectorAll("[data-drag-stage]").forEach((el) => el.remove())
 })
 
 /** Fire every pending Refresh frame at the next timestamp (one nominal interval later). */
 const fireFrame = (): void => {
   frameTime += 1000 / 60
-  now.fired()
   const callbacks = [...pendingFrames.values()]
   pendingFrames.clear()
   for (const cb of callbacks) cb(frameTime)

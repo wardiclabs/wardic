@@ -9,12 +9,11 @@ import type * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import * as Predicate from "effect/Predicate"
 import * as References from "effect/References"
 import * as Scheduler from "effect/Scheduler"
 import * as Tracer from "effect/Tracer"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type MockInstance, vi } from "vitest"
+import { vi } from "vitest"
 import { DomLive, WardicSpans } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
@@ -25,31 +24,10 @@ let pendingFrames = new Map<number, FrameCallback>()
 let nextHandle = 1
 let frameTime = 1000
 
-/**
- * `performance.now()` on stubbed frames' timebase, as a browser's is on its frames': the last frame's time,
- * and the real time since it was fired. Inside a frame it reads that frame's time, so the DOM's Clock
- * (`Clock.LateFrames`) sees every frame on time; between frames it runs, so a test that measures real time
- * still sees it pass. `fired` marks a frame fired at `frameNow()`; `restore` puts `performance.now()` back.
- */
-export const nowOnFrames = (frameNow: () => number): { readonly fired: () => void; readonly restore: () => void } => {
-  const real = performance.now.bind(performance)
-  let firedAt = real()
-  const spy: MockInstance<() => number> = vi.spyOn(performance, "now").mockImplementation(() => frameNow() + (real() - firedAt))
-  return {
-    fired: () => {
-      firedAt = real()
-    },
-    restore: () => spy.mockRestore(),
-  }
-}
-
-let now: ReturnType<typeof nowOnFrames> | undefined
-
 export const stubFrames = (): void => {
   pendingFrames = new Map()
   nextHandle = 1
   frameTime = 1000
-  now = nowOnFrames(() => frameTime)
   vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
     const handle = nextHandle++
     pendingFrames.set(handle, cb)
@@ -70,14 +48,11 @@ export const stubFrames = (): void => {
 
 export const unstubFrames = (): void => {
   vi.unstubAllGlobals()
-  if (Predicate.isNotUndefined(now)) now.restore()
-  now = undefined
 }
 
 /** Fire every pending Refresh frame `ms` after the last one: a stall, when it's longer than a frame (#23). */
 export const fireFrameAfter = (ms: number): void => {
   frameTime += ms
-  if (Predicate.isNotUndefined(now)) now.fired()
   const callbacks = [...pendingFrames.values()]
   pendingFrames.clear()
   for (const cb of callbacks) cb(frameTime)

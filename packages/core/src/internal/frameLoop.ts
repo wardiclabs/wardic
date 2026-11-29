@@ -175,32 +175,10 @@ interface Entry {
   late: boolean
   /** Its span, when traced: marked `late` at its Late step (#680). */
   readonly span: Tracer.Span | undefined
-  /** Not yet stepped: its first step leaves out what a long task held ({@link dtOf}). */
-  fresh: boolean
 }
 
 /** How many Late rounds a window runs before the rest wait for the next tick: the Measure pass's cap (#680). */
 const MAX_LATE_ROUNDS = 5
-
-/**
- * The dt `entry` steps at (probe: hooks-first): a run's first step leaves out what of the tick's dt the
- * Clock says a long task held (`held`, its `Clock.held`), a nominal frame at least. What was running
- * catches up on that time; a run that starts with the tick, made in that task or in the tick, wasn't on
- * the page before it, and begins at its first painted frame instead of jumping there. With nothing
- * held, every run steps at the tick's dt. Per frame: a field read, and nothing made.
- */
-const dtOf = (entry: Entry, dt: number, held: number): number => {
-  if (!entry.fresh) return dt
-  entry.fresh = false
-  if (held <= 0) return dt
-  return Math.min(dt, Math.max(dt - held, Clock.NOMINAL_DT))
-}
-
-/** What of the tick's dt a Clock says was held (`Clock.held`): 0 from one that doesn't say. */
-const heldOf = (read: (() => number) | undefined): number => {
-  if (Predicate.isUndefined(read)) return 0
-  return read()
-}
 
 /**
  * The Frame loop's metrics: the running animations, the runs that settled and failed, and each tick's
@@ -368,10 +346,6 @@ export const make = Effect.fnUntraced(
     // The dt of the tick that opened the window: a Late step's. A nominal frame before any tick, for a
     // window a hint opens while idle (#791).
     let windowDt = Clock.NOMINAL_DT
-    // What of the window's tick the Clock says a long task held, left out of a run's first step ({@link
-    // dtOf}, probe: hooks-first). Read once a tick.
-    let windowHeld = 0
-    const readHeld = clock.held
     // The `run` runs added in the window, in add order: their Late step is due. The `runLast` runs added
     // in it take none, and are marked only so the dt-0 step leaves them out: they step at the next tick.
     const lateFirst: Array<Entry> = []
@@ -419,9 +393,8 @@ export const make = Effect.fnUntraced(
         const entry = lastEntries[i]
         if (entry.removed) continue
         try {
-          const at = dtOf(entry, dt, windowHeld)
-          const frame = entry.step(at)
-          entry.sink(frame, at)
+          const frame = entry.step(dt)
+          entry.sink(frame, dt)
           if (entry.settles && frame.done) end(entry, Exit.succeed(frame))
         } catch (defect) {
           end(entry, dieNamed(entry.name, defect))
@@ -450,7 +423,6 @@ export const make = Effect.fnUntraced(
       if (lateFirst.length + lateLast.length > 0) dropLate()
       windowOpen = true
       windowDt = dt
-      windowHeld = heldOf(readHeld)
       // The tick's start, read only for the metrics' histogram (#518).
       let t0 = 0
       if (Predicate.isNotUndefined(metrics)) t0 = performance.now()
@@ -462,9 +434,8 @@ export const make = Effect.fnUntraced(
         const entry = entries[i]
         if (entry.removed) continue
         try {
-          const at = dtOf(entry, dt, windowHeld)
-          const frame = entry.step(at)
-          entry.sink(frame, at)
+          const frame = entry.step(dt)
+          entry.sink(frame, dt)
           if (entry.settles && frame.done) end(entry, Exit.succeed(frame))
         } catch (defect) {
           end(entry, dieNamed(entry.name, defect))
@@ -518,9 +489,8 @@ export const make = Effect.fnUntraced(
     /** One step of `entry` at `dt`: its Frame to its sink, its settle, or its defect, as a tick's. */
     const stepOne = (entry: Entry, dt: number): void => {
       try {
-        const at = dtOf(entry, dt, windowHeld)
-        const frame = entry.step(at)
-        entry.sink(frame, at)
+        const frame = entry.step(dt)
+        entry.sink(frame, dt)
         if (entry.settles && frame.done) end(entry, Exit.succeed(frame))
       } catch (defect) {
         end(entry, dieNamed(entry.name, defect))
@@ -748,7 +718,6 @@ export const make = Effect.fnUntraced(
         removed: false,
         late: windowOpen,
         span,
-        fresh: true,
       }
       lane.push(entry)
       if (entry.late) late.push(entry)
