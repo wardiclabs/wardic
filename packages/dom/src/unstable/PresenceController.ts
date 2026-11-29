@@ -902,6 +902,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   // in-flight fiber bookkeeping. Idempotent. `completed`: its exit ended on its own (#257).
   const finishExit = (el: Element, completed = true): void => {
     exiting.delete(el)
+    const told = toldHooks.get(el)
     toldHooks.delete(el)
     registry.delete(el)
     draws.delete(el)
@@ -934,6 +935,26 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     if (Bool.and(moves, affectsLayout())) projection.notify()
     // Told once the node is gone, as Motion's `onExitComplete` finds it (#257).
     leaveEnds(el, completed)
+    // The hooks told it left hear it has gone, its exit completed (an interrupted one's heard so already).
+    if (completed) UndefinedOr.map(told, (hooks) => Arr.forEach(hooks, (watch) => UndefinedOr.map(watch.ended, (ended) => ended())))
+  }
+
+  /**
+   * A hold a hook takes on a leaving child after it was told it left (its `leave`'s `hold`): one more
+   * part of the child's exit, ended by the release it hands back, once. Nothing for a child gone
+   * already, or one whose parts aren't counted (it went at once).
+   */
+  const holdLate = (el: Element, counted: boolean): (() => void) => {
+    if (Bool.not(counted)) return constVoid
+    const parts = pending.get(el)
+    if (Predicate.isUndefined(parts)) return constVoid
+    pending.set(el, parts + 1)
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      partDone(el)
+    }
   }
 
   // One of a leaving child's parts ended (#181): it goes with the last. A child already removed
@@ -1488,7 +1509,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
         partDone(el)
       }
       try {
-        watch.leave(custom, release)
+        watch.leave(custom, release, () => holdLate(el, counted))
       } catch (defect) {
         runtime.runFork(Report.failure("wardic.presence: a usePresence callback failed", Cause.die(defect)))
         release()

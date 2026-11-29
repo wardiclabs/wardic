@@ -41,6 +41,8 @@ import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstabl
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
+import { usePresenceContext } from "../presence.tsx"
+import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
@@ -1301,19 +1303,42 @@ const listening = (member: "when" | "next" | "each", kept: Kept, ask: (name: Aut
   }
 }
 
-/** `member` as every ward shares it: the hooks' own for a ward with Features of its own, made at its first read and kept; as it was for any other. */
+/** A ward's own exits: what one made under a presence hears of its own waiters ({@link Watched}). */
+const EXIT_NAMES: ReadonlySet<string> = new Set<string>(["exitStart", "exitComplete"])
+
+/** `member` of `watched`'s exits, for one of their names. */
+const watchedExit = (member: "when" | "next" | "each", watched: Watched, event: PresenceEvent): unknown => {
+  if (member === "next") return watched.waiters.wait(event)
+  if (member === "each") return eachOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
+  return whenOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
+}
+
+/** `base`, its exits heard of `watched` where the ward was made under a presence. */
+const watchedListening = (member: "when" | "next" | "each", watched: Watched, base: Listening): Listening => (event) => {
+  if (EXIT_NAMES.has(event)) return watchedExit(member, watched, event as PresenceEvent)
+  return base(event)
+}
+
+/**
+ * `member` as every ward shares it: the hooks' own for a ward with Features of its own, and its exits
+ * its own waiters' for one made under a presence, made at its first read and kept; as it was for any other.
+ */
 const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor => ({
   configurable: true,
   get(this: object): Listening {
     const shared = SHARED_BEFORE[member].call(this)
     const kept = keptFor(this)
     if (Predicate.isUndefined(kept)) return shared
-    const ask = kept.ask
-    const instance = kept.instance
-    if (Predicate.isUndefined(ask) || Predicate.isUndefined(instance)) return shared
     const made = kept[member]
     if (Predicate.isNotUndefined(made)) return made
-    const own = listening(member, kept, ask, instance, shared)
+    const ask = kept.ask
+    const instance = kept.instance
+    let base = shared
+    if (Predicate.isNotUndefined(ask) && Predicate.isNotUndefined(instance)) base = listening(member, kept, ask, instance, shared)
+    const watched = kept.watched
+    let own = base
+    if (Predicate.isNotUndefined(watched)) own = watchedListening(member, watched, base)
+    if (own === shared) return shared
     kept[member] = own
     return own
   },
@@ -1363,8 +1388,11 @@ const SHARED: PropertyDescriptorMap = {
       const made = kept.hold
       if (Predicate.isNotUndefined(made)) return made
       const state = leavingOf(kept)
+      const watched = kept.watched
       if (Predicate.isUndefined(state)) return NO_HOLD
-      const hold = holdOn(state)
+      let hold = holdOn(state)
+      // Made under a presence: its leave is that presence's to hold, unless one of the hooks' took it.
+      if (Predicate.isNotUndefined(watched)) hold = heldBy(kept, watched, hold)
       kept.hold = hold
       return hold
     },
@@ -1374,6 +1402,20 @@ const SHARED: PropertyDescriptorMap = {
   next: sharedListening("next"),
   each: sharedListening("each"),
 }
+
+/**
+ * `ward.hold()` for a ward made under a presence ({@link watchedUnder}): the presence's hold on the leave
+ * under way, from its leave to its end; nothing before or after. `own`, where a presence of the hooks'
+ * has taken it since, and its leave is that one's.
+ */
+const heldBy =
+  (kept: Kept, watched: Watched, own: () => () => void) =>
+  (): (() => void) => {
+    if (takenNow(kept)) return own()
+    const late = watched.late
+    if (Predicate.isUndefined(late)) return constVoid
+    return late()
+  }
 
 /** The state a ward leaves by, where a hook shows it: its `show`'s or a list row's, or a presence's that may take it. */
 const leavingOf = (kept: Kept): ShowState | undefined => {
@@ -1586,6 +1628,69 @@ const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Ar
     }
     sweepInside(child, self, shown, into)
   })
+
+/**
+ * What a ward made under a presence hears of its child's leave ({@link watchedUnder}), kept past its
+ * owner's end: its exits, on waiters that end then no more, and the presence's hold on the leave under way.
+ */
+export interface Watched {
+  /** Its exits, as its `next`, `each` and `when` hear them: ended once it has gone, not with its owner. */
+  readonly waiters: Waiters<PresenceEvents>
+  /** The presence's hold on the leave under way, from the leave to its end: none before or after. */
+  late: (() => () => void) | undefined
+}
+
+const WATCHED_GONE = "The ward went before its next exit."
+
+/** Whether a presence of the hooks' has taken `kept`'s ward (`createPresence`), which then says when it leaves. */
+const takenNow = (kept: Kept): boolean => Predicate.isNotUndefined(kept.take) && kept.take.taken
+
+/**
+ * A ward made under a presence (`<Presence>`, `<AnimatePresence>`) with no leave of its own hears its
+ * child's leave from that presence, by a watch of its own, as `usePresence` does (the code review of the
+ * gap grill's work). Its owner has ended by then, with the child's: what still runs, an event handler, a
+ * timer, the code after an `await`, reads it leaving, `exiting()` and not `shown()`, and its `next`,
+ * `each` and `when` of its exits hear them on waiters its owner's end doesn't end. Its `hold()` holds the
+ * leave under way. In a browser alone, and only under a presence.
+ */
+const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
+  const presence = usePresenceContext()
+  if (Predicate.isUndefined(presence)) return
+  const register = presence.watch
+  if (Predicate.isUndefined(register)) return
+  const [present, setPresent] = createSignal(true)
+  const [ended, setEnded] = createSignal(false)
+  const watched: Watched = { waiters: new Waiters<PresenceEvents>(WATCHED_GONE), late: undefined }
+  state.shown = present
+  state.mounted = () => !ended()
+  const kept = keptOf(made)
+  kept.watched = watched
+  const end = (): void => {
+    watched.late = undefined
+    watched.waiters.dispose()
+  }
+  register({
+    element: () => elementOf(ward),
+    holds: false,
+    leave: (_custom, _release, hold) => {
+      // A presence of the hooks' that took it since says when it leaves.
+      if (takenNow(kept)) return
+      watched.late = hold
+      setPresent(false)
+      watched.waiters.tell("exitStart", constUndefined)
+    },
+    gone: end,
+    interrupted: () => {
+      setEnded(true)
+      end()
+    },
+    ended: () => {
+      setEnded(true)
+      watched.waiters.tell("exitComplete", constUndefined)
+      end()
+    },
+  })
+}
 
 /** Whether `leader` has a follower with an `exit` of its own, which it takes as it leaves (Q12). */
 const followerWithExit = (leader: object): boolean => {
@@ -1958,6 +2063,8 @@ const wardOf =
         FOLLOWING.add(made)
         followsOf(leader, { ward: made, exits: Arr.some(runes, ownExit) })
       }
+      // Made under a presence: it hears its child's leave from it, its owner ended by then.
+      if (!isServer) watchedUnder(made, ward, state)
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }

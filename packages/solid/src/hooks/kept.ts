@@ -17,7 +17,7 @@ import * as Predicate from "effect/Predicate"
 import type { Accessor, Owner } from "solid-js"
 import { hooksOf, keepForHooks } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
-import type { Ready, ShowState, Takeable } from "./ward.ts"
+import type { Ready, ShowState, Takeable, Watched } from "./ward.ts"
 
 /** A ward with no `show` that no presence has taken: on the page, and shown. */
 export const ALWAYS: Accessor<boolean> = () => true
@@ -55,6 +55,8 @@ export interface Kept {
   show: ShowState | undefined
   /** Whether the next element it's given enters afresh, from its `initial`: said by the presence that took it. */
   fresh: boolean
+  /** What it hears of its child's leave from the presence it was made under, where it was (`watchedUnder`). */
+  watched: Watched | undefined
 }
 
 /** What the hooks keep of `ward`, one with a state of its own: none for a ward they didn't make. */
@@ -80,6 +82,7 @@ export const keptOf = (ward: object): Kept => {
     exits: undefined,
     show: undefined,
     fresh: false,
+    watched: undefined,
   }
   keepForHooks(ward, kept)
   return kept

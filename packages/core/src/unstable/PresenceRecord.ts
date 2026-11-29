@@ -175,8 +175,10 @@ export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
    * Its child left: called once, with the node back in place (or popped, `mode="popLayout"`), with
    * the presence's `custom`, and `release`, which lets the child go once it holds it. `release(false)`
    * cuts the child's exit short: it goes at once, uncompleted, as a child taken over does (#286).
+   * And `hold`, for a hook that didn't say it holds: it holds the child from then on, one more part
+   * of its exit, until the release it hands back is called (once). Nothing once the child has gone.
    */
-  readonly leave: (custom: unknown, release: (completed?: boolean) => void) => void
+  readonly leave: (custom: unknown, release: (completed?: boolean) => void, hold: () => () => void) => void
   /** Its child went some other way, or the presence did: it's dropped, with no leave. */
   readonly gone: () => void
   /**
@@ -185,6 +187,8 @@ export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
    */
   // #665, Q46: a keyed Batch's member mid-exit stops waiting on it.
   readonly interrupted?: () => void
+  /** Its child, told it left, has gone, its exit completed. Optional: left out, it isn't told. */
+  readonly ended?: () => void
 }
 
 /** Whether `presence` holds an element setting up now at its `animate` ({@link PresenceContextValue.blocksInitial}). */

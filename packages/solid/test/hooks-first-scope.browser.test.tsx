@@ -11,12 +11,17 @@
 //   grill's Q19), as under `<AnimatePresence>`. Members inside a child that leaves don't: a Batch
 //   registers each member with the presence by its key, for its own leave, and that's left to the
 //   `createBatch` rework the owner wants to discuss.
+// - PW1: a page's ward under `<Presence>` hears its own leave once its page has ended (the code review
+//   of the gap grill's work): `exiting()` and not `shown()` from its exit's start, read where code still
+//   runs, after an `await`; `next("exitComplete")` once it has gone.
+// - PW2: its `hold()`, taken after its exit has begun, keeps its page on screen past its exit until released.
+// - PW3: one that never leaves is shown, and not leaving.
 import { DomLive } from "@wardic/dom"
 import { createBatch, domAnimation } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createPresenceScope, createRune, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
+import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -153,5 +158,81 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     expect(faded, "it ran its exit first").toBe(true)
     expect(member("x"), "the member that stayed").not.toBe(null)
     unmount()
+  })
+
+  /** A router-like switch under `<Presence>`, each page's ward handed out as the page makes it. */
+  const mountPages = () => {
+    const [tab, setTab] = createSignal("a")
+    const wards = new Map<string, HookWard>()
+    const HandedPage = (props: { readonly name: string }): JSX.Element => {
+      const name = untrack(() => props.name)
+      const page = createWard(fade)
+      wards.set(name, page)
+      return (
+        <p data-page={name} {...page}>
+          {name}
+        </p>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <Presence>
+          <Show when={tab()} keyed>
+            {(name) => <HandedPage name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    const set = (value: string): void => {
+      setTab(value)
+      flush()
+    }
+    return { wards, node, set, unmount }
+  }
+
+  it("PW1: a page's ward under <Presence> hears its own leave once its page has ended: leaving from its exit's start, its exit complete once it has gone", async () => {
+    const pages = mountPages()
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    const a = pages.wards.get("a")!
+    const el = pages.node("a")!
+    const started = a.next("exitStart")
+    const completed = a.next("exitComplete")
+    pages.set("b")
+    await started
+    expect([a.exiting(), a.shown()], "leaving and not shown, read after its page has ended").toEqual([true, false])
+    expect(el.isConnected, "on the page as it leaves").toBe(true)
+    await completed
+    expect(el.isConnected, "gone as its exit completes").toBe(false)
+    expect(a.exiting(), "and leaving no more").toBe(false)
+    pages.unmount()
+  })
+
+  it("PW2: its hold, taken after its exit has begun, keeps its page on screen past its exit until it's released", async () => {
+    const pages = mountPages()
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    const a = pages.wards.get("a")!
+    const el = pages.node("a")!
+    let release: () => void = () => {}
+    const held = a.next("exitStart").then(() => {
+      release = a.hold()
+    })
+    pages.set("b")
+    await held
+    // Its exit is a fifth of a second: landed well before this.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(opacityOf(el), "its exit landed").toBeLessThan(0.05)
+    expect(el.isConnected, "held on the page past it").toBe(true)
+    release()
+    await until(() => !el.isConnected, 1000, "gone once released")
+    pages.unmount()
+  })
+
+  it("PW3: a ward under <Presence> that never leaves is shown, and not leaving", async () => {
+    const pages = mountPages()
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    const a = pages.wards.get("a")!
+    expect([a.shown(), a.exiting()], "shown, not leaving").toEqual([true, false])
+    pages.unmount()
   })
 })
