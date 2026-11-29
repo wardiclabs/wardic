@@ -294,7 +294,7 @@ Decision 3 for the paths that already isolated their failures and went on, but l
   - **Solid 2:** a variant that threw at a change was logged by Solid in development, and recovered at its next change. One that threw at a leave or at setup halted Solid for good (`REACTIVITY_HALTED` out of `flush()`), as a Timeline value's make and a `delayChildren` function did.
   - **Solid 1:** the throw came out of the app's setter, Solid 1 dropping the rest of that update, or out of `render()` at mount.
 - **Whether Solid 1's `mode="wait"` release runs inside `Batch.step`** (ADR-0048, *Amendment (#983)*; ADR-0069, *Amendment (#977)*): yes, for a Batch member's keyed exit, behind the member's landing in the step, whose `try` kept it from ending the run. Since #983 the release's own `try` catches the throw first.
-- **Whether `transformPagePoint` runs under `onDefect`:** yes. `watchDrag` maps each pointer event inside its watch's handler, so a throw drops that event and goes to `onDefect`, once a run now. A mapping that throws only at a gesture's release leaves the gesture open, the drag active and its claim held, until the next press on the element: #1000.
+- **Whether `transformPagePoint` runs under `onDefect`:** yes. `watchDrag` maps each pointer event inside its watch's handler, so a throw drops that event and goes to `onDefect`, once a run now. A mapping that throws only at a gesture's release leaves the gesture open, the drag active and its claim held, until the next press on the element: #1000. *Note (#1000):* it ends at that release now, as a cancel does, and only a gesture's own points are mapped: a cancel, a move with no button pressed, an enter and a leave aren't (*Amendment (#1000)*).
 - **Whether a `config()` getter can throw at `projection.ts:4500`:** yes. That line was the projection's after-tick read of `node.onLayoutAnimationStart()`, and its neighbours read the other two callbacks. A binding's getter can be the app's code: Solid 1's `createWard` accessor, unmemoized with no `WardicConfig` above, or a getter on its config object. The read was outside the `try`, so a throw came out of the tick's hook, and the frame loop reported it. The nodes after it in that tick's list missed their callbacks. Fixed here (LCS6).
 
 **Found, not here:** #999 (three's runtime reports to no app logger) and #1000 (a `transformPagePoint` that throws at a release).
@@ -395,3 +395,39 @@ IN14, the limit's test, also catches the guard's run never ending.
 - **Runs 6 and 7,** Q12's: against the `try`, every task within 3%; against `main`, within 4%. Mount's −4.0% is the runs' own swing (run 5 read +2.7% on the same code but its catch), not a gain.
 
 **Size** (`bun run size`, Q9): `f-slim` +203 B gzip (396 B minified), 204,179 to 204,382 B, its budget raised to 199.6 by what it measured. Q12's `catchDefect` is 8 B minified over the `try`, the same gzipped. The other four budgeted apps have no Foldkit element and are the same to the byte.
+
+## Amendment (#1000, 2026-11-29): a gesture whose mapping throws at its release ends there
+
+**What happened.** Group I's grill found it (its line on `transformPagePoint`, above). `watchDrag` and `watchPan` map each pointer event through the gesture's `mapPoint` (an app's `transformPagePoint`, ADR-0062 *Amendment (#443 PR 4)*) inside the watch's handler, before the fold sees it. A throw goes to the watch's guard, which reports it and drops that event. Probed on `main` (00f7b300) with a mapping that throws from x = 60:
+- **A drag's release** there: `start 20` and `move 40` were told and the throw reported once, but no `end`. The drag stayed active page-wide, its claim held, until the next press on the element, whose fold ended the old gesture first.
+- **A pan's release:** the same, its count in the Drag activity held.
+- **A pointercancel:** the same, though the fold never reads a cancel's point: it ends at the last move's. Chromium's pointercancel lands at (0, 0).
+- **A down** whose mapping throws was dropped and started nothing: harmless, unless a lost release had left a gesture open. That gesture then stayed open, for good while the mapping threw at each down.
+- **Read in the code:** once a gesture's first down set the mapping, every later event on the target was mapped, each hover move included.
+- **Motion** (`PanSession.handlePointerUp`, motion-dom 14.6.0) ends its session first, then maps the release. A throw there skips `onEnd` and `onSessionEnd`, unreported. It never maps a cancel.
+
+**Decided** (#1000's grill, 2026-11-29, Q1–Q9, and Q10–Q11 asked once built, each the recommendation):
+1. **A release whose mapping throws ends the gesture as a pointercancel does** (Q1, (a)). It's folded as a cancel: its `end` at the last mapped point, with the moves' velocity, so a drag with momentum still flings, and its claim or count given back, all in that event.
+   - Rejected: drag controls' `cancel` (no velocity, `cancelled`), since the pointer was let go.
+   - Rejected: the release's unmapped point, which mixes the screen's coordinates with the gesture's.
+2. **A pan's the same** (Q2): both watches' handlers are one, `mappedHandler`, and an event's stand-in is `standInFor`'s. Three's drag passes no mapping.
+3. **Only the points the fold reads are mapped** (Q3): a down's, a pressed move's and a release's. A cancel, a move with no button pressed (a lost release), an enter and a leave aren't, as Motion maps no cancel. So a cancel can't strand a gesture, and a hover move calls no mapping.
+4. **Reported as before** (Q4): the handler folds what it can, then rethrows, so the guard stays the one reporter, once a run (decision 3). A release that throws after moves that did is part of their run.
+5. **A down whose mapping throws ends a gesture its pointer left open** (Q5, (a)), and starts nothing. It's folded as an unpressed move, a lost release (rule A), whose `end` is the one a second down gives (rule B): at the last pressed point, with no velocity. Its debug log names the rule "unpressed move".
+6. **The record** (Q7): this amendment, a *Note (#1000)* on ADR-0062's *Amendment (#443 PR 4)*, the `mapPoint` docs on `DragOptions` and `PanOptions`, and a patch for `@wardic/core`.
+7. **The size, accepted** (Q10): over Q8's few dozen bytes (below), in `standInFor`'s `Match.type` form, which `effect-first.md`'s rule for a union asks for. The `if` form the review replaced was up to 39 B smaller.
+8. **A drag that doesn't listen to its own target's downs** (Q11, (a)): drag controls with `listen: false`, and each `watchDragAmong` member, handed its presses. Its target's own down is left out when its mapping works. When the mapping throws, the stand-in, an unpressed move, ends the pointer's open gesture as a lost release (rule A). Accepted: that pointer pressing again means its release was lost, and it frees a member left stuck. Rejected: running the down through the fold's own claim check and dropping the gesture, or a pan's session, it starts, for more code.
+9. **The review's other finds:**
+   - **The changeset** says it in core's terms (#609): `mapPoint`, a cancel, a move with no button pressed.
+   - **A throw from `tell`** while a stand-in's samples are told reaches the guard in the mapping's place: still one report for the run.
+
+**Tests** (Q6), `drag-mapping.test.ts` in `packages/test`, on `watchDrag` or `watchPan` with a pushable input and a fresh Drag activity, each failing on `main` first:
+- **DM1:** a drag whose mapping throws at a move, then at its release: its `end` told at the release, at 40 with the moves' 1,250 px/s; nothing active; another target takes the claim; reported once.
+- **DM2:** a pan's: its `end` told, its count given back.
+- **DM3:** a mapping that throws at (0, 0): a pointercancel there ends the gesture at its last move's point, and nothing is reported.
+- **DM4:** a doubling mapping maps the gesture's points (`start 20` for a move to 10), and the hover moves, the leave and the enter after it don't call it once.
+- **DM5:** a lost release, then a down whose mapping throws: the open gesture's `end` at its last point with no velocity, nothing active, and the press's moves and release tell nothing.
+
+**Mutations,** each run alone from a copy, 6 of 6 caught: the release not folded as a cancel (DM1, DM2), the throw not rethrown (DM1, DM2, DM5), a cancel mapped (DM3), hover moves, enters and leaves mapped (DM4), the down not folded (DM5), and pan's handler left as it was (DM2).
+
+**Cost** (Q8): no bench. The change runs once a pointer event of a gesture with a mapping, never per frame, and no bench drives the recognizer. `bun run size`: each app that drags grows 66–120 B gzip (252–273 B minified): `s1-drag` +98 and `s2-drag` +120, the Reorder Batch apps +110 and +116, `s1-routes` +120, the complete, presence and dom-max apps 66–107; `t2-features` +14. The slim apps, `f-slim` and `t2-stage` are the same to the byte, and every budget and the 1% gate hold.

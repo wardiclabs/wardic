@@ -104,7 +104,7 @@ Grilled on #443 (Q1 A, Q7 A). Motion's `MotionConfig` also takes `isValidProp`: 
 Grilled on #443 (Q6 A): Motion's `MotionConfig` `transformPagePoint` and its two helpers, on both bindings.
 
 - **`WardicConfig`'s `transformPagePoint(point)`**: read from the nearest config at each drag or pan start, an inner config with none passing its parent's on, as `isValidProp`. It maps every point the drag and the pan use, in Wardic's viewport coordinates:
-  - the down and each move (core's `Recognizer.watchDrag` and `watchPan` take a `mapPoint`, read at each down);
+  - the down and each move (core's `Recognizer.watchDrag` and `watchPan` take a `mapPoint`, read at each down); *Note (#1000):* and the release, but not a cancel, a move with no button pressed, an enter or a leave, whose points the drag doesn't read. A mapping that throws leaves that point out: a release ends the gesture as a cancel does, and a down starts nothing (ADR-0074, *Amendment (#1000)*);
   - an adopted down (Drag controls' `start`), and the snap to the cursor, whose pointer and box centre are mapped;
   - the boxes drag constraints are measured from, the element's and its container's, each box's top-left and bottom-right corners, as Motion's `measurePageBox`;
   - `createDrag`'s samples.
