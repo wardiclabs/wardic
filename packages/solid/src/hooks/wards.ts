@@ -54,7 +54,7 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, getO
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
 import { type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
-import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -350,18 +350,21 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.
           if (!fate.over && untrack(present).has(key)) return
           if (kept.get(key) === entry) kept.delete(key)
+          // Left out by the list in the change that took its item out (`goneAtOnce`): its ward ends, and
+          // nothing is written for the list, which has it out already.
+          const already = fate.gone
           // Marked, not taken out of the order here: the list's next read leaves it out, once for
           // every row that landed with it. Filtered out one row at a time, a list's leaving grew
           // with the square of its rows.
           fate.gone = true
-          landed = true
+          if (!already) landed = true
           // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
           // function rune is among its runes, the root ends once this flush is done, not in it: what
           // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
           // is under this root too, and ended here it never ran for the end it was made to hear.
           exitsNow(made)
           Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
-          drop(1)
+          if (!already) drop(1)
         }
         // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
         // one of its own for it. Watched here for a ward that tells no such thing, a Stage's.
@@ -385,6 +388,21 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         return entry
       }),
     ) as Kept<T>
+
+  // How many rows have gone at once, as their items left: what the list's own exits are told of, start
+  // and end together, where no row stays to leave. Counted up only, so a reader compares it.
+  let goneAtOnceCount = 0
+
+  /**
+   * A row gone in the change that took its item out: it has nowhere to leave to and nothing inside it
+   * or following it to wait for (`leavesNow`). Left to its own effect, it was dropped by a write in the
+   * flush that took its item out, and the list read again in that flush: Solid's tear.
+   */
+  const goneAtOnce = (entry: Kept<T>): void => {
+    entry.fate.gone = true
+    if (kept.get(entry.key) === entry) kept.delete(entry.key)
+    goneAtOnceCount += 1
+  }
 
   /** Whether `entry` is on its way out: its item out of the list, or back in it with a row of its own. */
   const leavingIn = (entry: Kept<T>, now: ReadonlyMap<unknown, T>): boolean => {
@@ -437,10 +455,15 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
       }
       next.push(entry)
     }
-    // The rows still leaving go back where they were, among the rows that stay.
+    // The rows still leaving go back where they were, among the rows that stay. One with nowhere to
+    // leave to and nothing to wait for goes at once, here.
     for (let at = 0; at < order.length; at++) {
       const entry = order[at] as Kept<T>
       if (!leavingIn(entry, now)) continue
+      if (!leavesNow(entry.ward)) {
+        goneAtOnce(entry)
+        continue
+      }
       next.splice(Math.min(at, next.length), 0, entry)
     }
     order = next
@@ -451,23 +474,30 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     Arr.forEach(rows(), (entry, at) => places.set(entry.ward, at))
     return places
   })
-  // Its own exits (Q13): told as its rows leaving go from none to some, and back to none.
+  // Its own exits (Q13): told as its rows leaving go from none to some, and back to none. Rows gone at
+  // once with none leaving are a leave begun and ended together, as a ward's with nowhere to leave to.
   const { handle, events } = makePresenceHandle()
-  const leavingNow = createMemo(() => {
-    const now = present()
-    return Arr.filter(rows(), (entry) => leavingIn(entry, now)).length
-  })
+  const leavingNow = createMemo(
+    () => {
+      const now = present()
+      return { leaving: Arr.filter(rows(), (entry) => leavingIn(entry, now)).length, goneAtOnce: goneAtOnceCount }
+    },
+    { equals: (a, b) => a.leaving === b.leaving && a.goneAtOnce === b.goneAtOnce },
+  )
   let leavingBefore = 0
-  createEffect(leavingNow, (count) => {
-    if (leavingBefore === 0 && count > 0) {
+  let goneAtOnceBefore = 0
+  createEffect(leavingNow, (now) => {
+    const atOnce = now.goneAtOnce !== goneAtOnceBefore
+    goneAtOnceBefore = now.goneAtOnce
+    if (leavingBefore === 0 && (now.leaving > 0 || atOnce)) {
       events.exitStart()
       events.exiting(true)
     }
-    if (leavingBefore > 0 && count === 0) {
+    if (now.leaving === 0 && (leavingBefore > 0 || atOnce)) {
       events.exiting(false)
       events.exitComplete()
     }
-    leavingBefore = count
+    leavingBefore = now.leaving
   })
   const list = createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
   return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving

@@ -30,7 +30,8 @@
 import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
-import { constUndefined, constVoid } from "effect/Function"
+import { constFalse, constUndefined, constVoid } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
@@ -182,8 +183,20 @@ export interface ShowState {
   /** Whether it's shown, as a memo of its `show`: what changes only when the answer does. */
   shown: Accessor<boolean>
   mounted: Accessor<boolean>
-  /** Whether it has somewhere to leave to: with none, it's gone at once, and nothing is popped. */
+  /**
+   * Whether it stays to leave: it has an exit of its own ({@link exits}), or something it waits for
+   * ({@link waits}). With neither, it's gone at once, and nothing is popped.
+   */
   leaves: Accessor<boolean>
+  /** Whether it has an exit of its own to leave by: its `exit`, else its `initial`. */
+  exits: Accessor<boolean>
+  /**
+   * Whether, with no exit of its own, it waits as it leaves (the code review of the gap grill's work):
+   * the wards inside a row's or a presence value's element that leave by their own exits (Q20), and a
+   * leader's followers with an exit of their own (Q12). It stays, moving nothing itself, until theirs
+   * have landed. Asked as it's hidden, of what's on the page then: not reactive.
+   */
+  waits: () => boolean
   /** Whether its followers have all landed: the finished ward's, once it's made. */
   followersLanded: Accessor<boolean>
   /**
@@ -272,6 +285,8 @@ export const showState = (): ShowState => {
     shown: ALWAYS,
     mounted: ALWAYS,
     leaves: ALWAYS,
+    exits: ALWAYS,
+    waits: constFalse,
     followersLanded: ALWAYS,
     counted: AT_ONCE,
     landed: constVoid,
@@ -537,15 +552,20 @@ export const showing =
       if (Predicate.isUndefined(initial) || initial === false) return leaving
       return initial
     }
+    const exits = (): boolean => Predicate.isNotUndefined(exit())
+    // With no exit of its own, whether what's inside it or following it holds it, asked as it's
+    // hidden, of the page as it is then: untracked, a plain walk, with nothing written.
+    const waits = (): boolean => untrack(state.waits)
     const mounted = createMemo<boolean>(() => {
       if (show()) return true
-      if (Predicate.isUndefined(exit())) return false
+      if (!exits() && !waits()) return false
       if (exitedIn() !== shows.turns()) return true
       return !state.followersLanded()
     })
     state.mounted = mounted
     state.turn = turnsNow
-    state.leaves = () => Predicate.isNotUndefined(exit())
+    state.exits = exits
+    state.leaves = () => exits() || waits()
     // The change of `show` its exit last landed in: it's gone once that's this one, and nothing holds it.
     let landedIn = -1
     const finish = (): void => {
@@ -871,6 +891,7 @@ const popping = (ward: Ward, made: Joined, state: ShowState, exits: ((now: Seen)
   const projection = useBuiltProjection()
   const anchors = popAnchorsOf(made.own("pop"))
   if (Predicate.isNotUndefined(anchors)) POPS.set(ward, anchors)
+  state.waits = () => waitsAsItLeaves(ward, state)
   // What it does as it's hidden, shown again, gone or let go, made the first time one of those
   // happens: a ward that only ever mounts makes none of it. Every `show` ward made all of it as it
   // was wired, a dozen closures a ward, a list's row among them.
@@ -1085,6 +1106,9 @@ const poppedOf = (
         if (!untrack(inner.leaves)) return
         inner.gone = holdOn(state)()
       })
+      // With no exit of its own, it has nothing to land: its leave is landed now, and it's gone once
+      // what it took has let it go, or at once if it took nothing that leaves.
+      if (!untrack(state.exits)) state.landed()
     })
   }
   const shownTo = (shown: boolean): void => {
@@ -1562,6 +1586,61 @@ const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Ar
     }
     sweepInside(child, self, shown, into)
   })
+
+/** Whether `leader` has a follower with an `exit` of its own, which it takes as it leaves (Q12). */
+const followerWithExit = (leader: object): boolean => {
+  const all = FOLLOWERS.get(leader)
+  if (Predicate.isUndefined(all)) return false
+  return Iter.some(all, (follower) => follower.exits)
+}
+
+/**
+ * Whether `self`, a leaving row or presence value, has a ward inside `el` it would take to leave by
+ * that ward's own exit ({@link sweepInside}, read and not taken): one a presence may take, with an
+ * `animate` or an `exit`, not taken yet, made under an owner, and following nothing. One with only an
+ * `animate` is taken and then lets it go, a microtask on.
+ */
+const leavesInside = (el: Element, self: Ward): boolean =>
+  Iter.some(el.children, (child) => {
+    const found = wardOn(child)
+    if (Predicate.isNotUndefined(found) && found !== self) {
+      const kept = keptFor(found)
+      if (Predicate.isNotUndefined(kept)) {
+        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
+        if (takesInside(found, kept)) return true
+      }
+    }
+    return leavesInside(child, self)
+  })
+
+/** Whether {@link takenInside} would take `found`: what {@link takenLate} asks, before taking it. */
+const takesInside = (found: Ward, kept: Kept): boolean => {
+  if (FOLLOWING.has(found)) return false
+  const take = kept.take
+  if (Predicate.isUndefined(take) || take.taken || Predicate.isUndefined(take.runes)) return false
+  return Predicate.isNotNull(kept.owner)
+}
+
+/** What `ward` waits for as it leaves with no exit of its own ({@link ShowState.waits}): its followers with an exit, and what's inside a row or a presence value. */
+const waitsAsItLeaves = (ward: Ward, state: ShowState): boolean => {
+  if (followerWithExit(ward)) return true
+  if (!state.sweeps) return false
+  const el = elementOf(ward)
+  if (Predicate.isUndefined(el)) return false
+  return leavesInside(el, ward)
+}
+
+/**
+ * Whether `ward` stays to leave ({@link ShowState.leaves}), asked untracked: a list's, of a row whose
+ * item has left, so one with nowhere to leave to and nothing to wait for is left out in that same
+ * change, where its own effect dropping it tore the list. Yes for a ward the hooks keep no state of
+ * (a Stage's), which the list watches for itself.
+ */
+export const leavesNow = (ward: object): boolean => {
+  const state = showOf(ward)
+  if (Predicate.isUndefined(state)) return true
+  return untrack(state.leaves)
+}
 
 /**
  * `ward` with what a presence takes it by ({@link Takeable}). Kept of a client's ward (`kept.ts`); its

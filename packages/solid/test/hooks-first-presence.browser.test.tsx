@@ -1812,6 +1812,170 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  // A ward with an exit of its own, a badge: what a leaver with no exit of its own waits for (the code review's finding).
+  const FADING_BADGE = createRune({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+
+  /** Whether `badge` was seen part-faded before it left the page: it ran its own exit, what held it staying for it. */
+  const fadedBeforeGone = async (badge: HTMLElement, what: string): Promise<boolean> => {
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      what,
+    )
+    return faded
+  }
+
+  it("NE1: a row with no exit of its own waits for the exit of a ward inside it, then goes", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Badge = (): JSX.Element => {
+      const badge = createWard(FADING_BADGE)
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      // Its rows have no runes: no `exit`, and no `initial` to leave to.
+      const rows = createWards(list)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-badge]') !== null, 2000, "b's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-row="b"] [data-badge]')!
+    setList(["a"])
+    flush()
+    expect(await fadedBeforeGone(badge, "b off the page"), "the badge ran its own exit, its row staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  it("NE2: a presence's value with no exit of its own waits for the exit of a ward inside it, and the next value waits for it", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Badge = (): JSX.Element => {
+      const badge = createWard(FADING_BADGE)
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const Tabs = (): JSX.Element => {
+      // An `animate`, and no `exit` or `initial` to leave to.
+      const panel = createWard({ animate: { x: 0 } })
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                <Badge />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-tab="a"] [data-badge]')!
+    setTab("b")
+    flush()
+    let nextWaited = true
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        if (badge.isConnected && host.querySelector('[data-tab="b"]') !== null) nextWaited = false
+        return !badge.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "the badge ran its own exit, its value staying on the page for it").toBe(true)
+    expect(nextWaited, "b kept off the page while a's badge left").toBe(true)
+    await until(() => host.querySelector('[data-tab="b"]') !== null, 1000, "b on the page once a has gone")
+    unmount()
+  })
+
+  it("NE3: a leader with no exit of its own waits for its follower's own exit, then hides", async () => {
+    const [open, setOpen] = createSignal(true)
+    const View = (): JSX.Element => {
+      // Its states named, its followers' to take, and no `exit` or `initial` of its own to leave to.
+      const frame = createWard({ show: open, animate: "open", variants: { open: { x: 0 }, closed: { x: 0 } } })
+      const badge = createWard({ follow: frame }, FADING_BADGE)
+      return (
+        <section>
+          <p data-leader {...frame}>
+            <span data-follower {...badge}>
+              !
+            </span>
+          </p>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    await until(() => host.querySelector("[data-follower]") !== null, 2000, "the follower on the page")
+    const leader = host.querySelector<HTMLElement>("[data-leader]")!
+    const follower = host.querySelector<HTMLElement>("[data-follower]")!
+    setOpen(false)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(follower).opacity)
+        if (getComputedStyle(leader).display !== "none" && opacity > 0.05 && opacity < 0.95) faded = true
+        return getComputedStyle(leader).display === "none"
+      },
+      3000,
+      "the leader hidden",
+    )
+    expect(faded, "the follower ran its own exit, its leader shown until it had").toBe(true)
+    unmount()
+  })
+
+  it("NE4: a row with no exit of its own and nothing inside it to wait for leaves at once, and the list tells its exit begun and ended", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    let rowsNow!: ReturnType<typeof createWards<string, []>>
+    const heard: Array<string> = []
+    const List = (): JSX.Element => {
+      const rows = createWards(list)
+      rowsNow = rows
+      createEffect(rows.when("exitStart"), () => void heard.push("start"))
+      createEffect(rows.when("exitComplete"), () => void heard.push("complete"))
+      return (
+        <ul>
+          <For each={rows()}>{(row) => <li data-row={row.item} {...row} />}</For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const b = host.querySelector('[data-row="b"]')!
+    const complete = rowsNow.next("exitComplete")
+    setList(["a"])
+    flush()
+    expect(b.isConnected, "b off the page in the change that took it out").toBe(false)
+    await complete
+    await until(() => heard.length === 2, 1000, "the list's two exits heard")
+    expect(heard, "begun and ended").toEqual(["start", "complete"])
+    unmount()
+  })
+
   it("HP49: a list that waits: a set swapped row by row leaves first, and the next set enters once the last has gone", async () => {
     const rows = mountSwapped(true)
     await until(() => rows.node("b") !== null && opacityOf(rows.node("b")!) >= 0.99, 2000, "a and b landed")
