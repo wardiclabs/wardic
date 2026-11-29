@@ -35,6 +35,11 @@
 // - LY23 (#257): `each("layoutComplete")`: each landing, a restart's interrupted flight not among them.
 // - LY24 (#594): an own `x` in another unit than px (`-100%`, `-100vw`), mounted from it, to 0 or to
 //   `0%`, slides a layout and a `layoutRoot` element exactly as it slides a plain one.
+// - LY25 (#1024): a `layout` ward made outside a `<Loading>`, spread on an element inside it, doesn't grow its
+//   element from the top left once the data lands. The ward isn't held by the boundary, so its node
+//   took its first measure while the boundary held the element off the page: 0x0 at the viewport's
+//   origin, which the next pass animated from.
+// - LY26 (#1024): after that, a real layout change of the element animates from where it was revealed.
 import { DomLive } from "@wardic/dom"
 import {
   AnimatePresence,
@@ -50,7 +55,7 @@ import {
   type WardicTransition,
 } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
-import { createSignal, flush, For, Show } from "solid-js"
+import { createMemo, createSignal, flush, For, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -746,5 +751,81 @@ describe("layout on Solid 2: what reaches the projection from a ward's config", 
       expect(drawn.at(-1)!.layout).toBe(0)
       unmount()
     }
+  })
+
+  /** Its transform each frame for `ms`: its scale. */
+  const scalesOf = async (el: HTMLElement, ms: number): Promise<ReadonlyArray<number>> => {
+    const out: Array<number> = []
+    const end = performance.now() + ms
+    while (performance.now() < end) {
+      out.push(new DOMMatrix(getComputedStyle(el).transform).a)
+      await raf()
+    }
+    return out
+  }
+
+  /** A `layout` ward made outside a `<Loading>`, its button inside it, waiting for a name; and how to land it, relabel it and lay out the page again. */
+  const mountHeldButton = () => {
+    let land!: (value: string) => void
+    const landing = new Promise<string>((resolve) => {
+      land = resolve
+    })
+    const name = createMemo(() => landing)
+    const [above, setAbove] = createSignal(0)
+    const [label, setLabel] = createSignal<string>()
+    const Page = () => {
+      const button = ward({ layout: true, transition: { layout: { type: "tween", duration: 0.3 } } })
+      return (
+        <Loading fallback={<p>loading</p>}>
+          <div style={{ "padding-top": `${200 + above()}px`, "padding-left": "200px", "white-space": "nowrap" }}>
+            <button data-held {...button}>
+              {label() ?? name()}
+            </button>
+          </div>
+        </Loading>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <Page />
+      </WardicProvider>
+    ))
+    return { unmount, land, setAbove, setLabel, button: () => host.querySelector<HTMLElement>("[data-held]") }
+  }
+
+  it("LY25: a layout ward made outside a Loading, its element inside, doesn't grow its element from the top left once the data lands", async () => {
+    const page = mountHeldButton()
+    await wait(300)
+    page.land("Add to cart")
+    flush()
+    await until(() => page.button() !== null, 1000)
+    await wait(50)
+    // The page lays out again: a block above it grows by a pixel.
+    page.setAbove(1)
+    flush()
+    const scales = await scalesOf(page.button()!, 500)
+    expect(scales.filter((scale) => Math.abs(scale - 1) > 0.01), "never drawn smaller than its box").toEqual([])
+    page.unmount()
+  })
+
+  it("LY26: after that, a real layout change of the element animates from where it was revealed", async () => {
+    const page = mountHeldButton()
+    await wait(300)
+    page.land("Add")
+    flush()
+    await until(() => page.button() !== null, 1000)
+    await wait(200)
+    const before = page.button()!.getBoundingClientRect().width
+    // Its label grows, and it with it.
+    page.setLabel("Added to your cart, thank you")
+    flush()
+    const after = page.button()!.getBoundingClientRect().width
+    const scales = await scalesOf(page.button()!, 450)
+    const resizing = scales.filter((scale) => Math.abs(scale - 1) > 0.01)
+    expect(resizing.length, "it animated the change").toBeGreaterThan(3)
+    expect(resizing[0], "from its revealed width").toBeGreaterThan((before / after) * 0.8)
+    expect(resizing[0], "and not from nothing").toBeLessThan(0.95)
+    expect(Math.abs(scales.at(-1)! - 1), "landed").toBeLessThan(0.01)
+    page.unmount()
   })
 })
