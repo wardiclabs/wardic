@@ -1,15 +1,19 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { stagger } from "@wardic/solid"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createBatch, createStage, stageBatches, ward, WardicStage } from "@wardic/three/solid"
 import { type Accessor, createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
 import * as THREE from "three"
 import { isFlat, pieceOf } from "~/lib/pieces.ts"
 import { lightStudio } from "~/lib/pottery.ts"
 import { onFirstDraw, SceneView } from "~/lib/scene-view.tsx"
-import { w } from "~/lib/wardic.ts"
 
 type Product = (typeof PRODUCTS)[number]
+
+// A piece's detail comes in from the right as it's looked at, on a soft spring.
+const fromTheRight = createRune({ initial: { opacity: 0, x: 24 }, animate: { opacity: 1, x: 0 } })
+const softly = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.4 } })
 
 const CATEGORIES: ReadonlyArray<string> = ["All", ...new Set(PRODUCTS.map((product) => product.category))]
 
@@ -152,20 +156,24 @@ export default function TheShelf() {
           {(drawn) => <Scene shown={shown} focused={focused} focus={setFocused} onDrawn={drawn} />}
         </SceneView>
         <Show when={focused()} keyed>
-          {(product: Product) => (
-            <w.aside class="display-detail" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", bounce: 0.2, visualDuration: 0.4 }}>
-              <p class="eyebrow">{product.category}</p>
-              <h3>{product.name}</h3>
-              <p class="muted">{product.tagline}</p>
-              <ul>
-                <For each={product.details}>{(line) => <li>{line}</li>}</For>
-              </ul>
-              <p class="price">{formatPrice(product.price)}</p>
-              <button type="button" class="button quiet" onClick={() => setFocused(undefined)}>
-                Back to the display
-              </button>
-            </w.aside>
-          )}
+          {(product: Product) => {
+            // A ward for each piece's detail, so each comes in afresh as the piece looked at changes.
+            const detail = createWard(fromTheRight, softly)
+            return (
+              <aside class="display-detail" {...detail}>
+                <p class="eyebrow">{product.category}</p>
+                <h3>{product.name}</h3>
+                <p class="muted">{product.tagline}</p>
+                <ul>
+                  <For each={product.details}>{(line) => <li>{line}</li>}</For>
+                </ul>
+                <p class="price">{formatPrice(product.price)}</p>
+                <button type="button" class="button quiet" onClick={() => setFocused(undefined)}>
+                  Back to the display
+                </button>
+              </aside>
+            )
+          }}
         </Show>
       </div>
       <div class="chips" role="group" aria-label="Category">

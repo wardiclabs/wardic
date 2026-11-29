@@ -7,10 +7,25 @@
  */
 import type { JSX } from "@solidjs/web"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createSignal, onSettled, Show } from "solid-js"
+import { createRune, createWard } from "@wardic/solid/hooks"
+import { type Accessor, createSignal, onSettled, Show } from "solid-js"
 import type { Object3D } from "three"
 import { canDrawWebGL } from "~/lib/pottery.ts"
-import { w } from "~/lib/wardic.ts"
+
+// The photo and the scene cross over in half a second; the scene starts unseen, over the photo.
+const crossover = createRune({ transition: { duration: 0.5 } })
+const unseen = createRune({ initial: { opacity: 0 } })
+
+/**
+ * The photo and the scene crossing over, as motion with no markup: spread `photo` on the photo and
+ * `scene` on the scene's box. Once `drawn()` says the scene has drawn its first frame, the photo fades
+ * out as the scene fades in.
+ */
+export function createCrossover(drawn: Accessor<boolean>) {
+  const photo = createWard({ animate: () => ({ opacity: 1 - Number(drawn()) }) }, crossover)
+  const scene = createWard(unseen, { animate: () => ({ opacity: Number(drawn()) }) }, crossover)
+  return { photo, scene }
+}
 
 export function SceneView(props: {
   /** The catalogue piece whose photo shows until the scene has drawn. */
@@ -24,16 +39,17 @@ export function SceneView(props: {
   const photo = photoOf(props.piece)
   const [webgl, setWebgl] = createSignal(false)
   const [drawn, setDrawn] = createSignal(false)
+  const crossing = createCrossover(drawn)
   onSettled(() => {
     setWebgl(canDrawWebGL())
   })
   return (
     <div class="scene-view" onPointerMove={(event) => props.onPointerMove?.(event)} onPointerLeave={() => props.onPointerLeave?.()}>
-      <w.img class="scene-poster" src={photo.small} srcset={srcsetOf(photo)} sizes="(min-width: 760px) 640px, 100vw" alt={props.alt} animate={{ opacity: 1 - Number(drawn()) }} transition={{ duration: 0.5 }} />
+      <img class="scene-poster" src={photo.small} srcset={srcsetOf(photo)} sizes="(min-width: 760px) 640px, 100vw" alt={props.alt} {...crossing.photo} />
       <Show when={webgl()}>
-        <w.div class="scene-canvas" initial={{ opacity: 0 }} animate={{ opacity: Number(drawn()) }} transition={{ duration: 0.5 }}>
+        <div class="scene-canvas" {...crossing.scene}>
           {props.children(() => setDrawn(true))}
-        </w.div>
+        </div>
       </Show>
     </div>
   )

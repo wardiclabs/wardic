@@ -1,11 +1,15 @@
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createFrameEffect, createStage, ward, WardicStage } from "@wardic/three/solid"
 import { type Accessor, action, createOptimistic, createSignal, onSettled, Show } from "solid-js"
 import * as THREE from "three"
 import { pieceOf } from "~/lib/pieces.ts"
 import { contactShadow, lightStudio } from "~/lib/pottery.ts"
 import { onFirstDraw, SceneView } from "~/lib/scene-view.tsx"
-import { w } from "~/lib/wardic.ts"
 import { glowAt, kilnOf, OPEN, PEAK, ROOM, SHUT } from "./kiln.ts"
+
+// Each step of a firing rises into the readout as it begins, on a soft spring.
+const risesIn = createRune({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 } })
+const softly = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.3 } })
 
 /** A firing's steps, and `idle` between firings. */
 type Step = "idle" | "coating" | "closing" | "heating" | "soaking" | "cooling" | "opening"
@@ -206,11 +210,15 @@ export default function FireTheKiln() {
             {ROOM} °C
           </strong>
           <Show when={said()} keyed>
-            {(now: Said) => (
-              <w.span class="kiln-step" aria-live="polite" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0.2, visualDuration: 0.3 }}>
-                {SAID[now]}
-              </w.span>
-            )}
+            {(now: Said) => {
+              // A ward for each step's line, so each rises in afresh as the firing moves on.
+              const line = createWard(risesIn, softly)
+              return (
+                <span class="kiln-step" aria-live="polite" {...line}>
+                  {SAID[now]}
+                </span>
+              )
+            }}
           </Show>
         </p>
       </div>
