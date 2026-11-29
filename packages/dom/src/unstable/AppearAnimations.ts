@@ -242,7 +242,9 @@ export const specOf = (m: AppearHandoff.MountAnimation): Result.Result<Appear.Sp
         template: m.template,
         // Skipped (#468): every key's snap, landing on its first frame, a rule of 0 s.
         machine: () => {
-          const legs = together(RetargetLegs.legsOf(m.from, m.to, transition, m.reduced, skipped, DOM_POSITIONAL, DOM_DEFAULTS, RetargetLegs.NO_VELOCITY, undefined, m.stops), heldOf(m))
+          // Its held keys as where the element is now, the client's snapshot (#1019): a Path's axis that isn't a
+          // number, there, takes it no path, as on the client.
+          const legs = together(RetargetLegs.legsOf(m.from, m.to, transition, m.reduced, skipped, DOM_POSITIONAL, DOM_DEFAULTS, RetargetLegs.NO_VELOCITY, undefined, m.stops, undefined, m.held), heldOf(m))
           return Bool.match(forever, { onTrue: () => Machine.holdAfter(legs, repeatDelay), onFalse: () => legs })
         },
       })
@@ -747,7 +749,11 @@ export const enterServer = (
         onTrue: () => Bool.not(el.quiet),
         onFalse: () => Bool.match(atTarget(el.initial[key], target), { onTrue: () => kicked(target, key), onFalse: () => true }),
       })
-    const moving = Rec.filter(to, moves)
+    // A Path couples `x` and `y` (#438): with either moving, the other goes along it from its own value, as the
+    // client's spine has it (#1019), a number alone: one that isn't takes no path on the client either. The still
+    // keys are `moves`'s, so one it puts back stays held, as the client keeps it among its keys already there:
+    // both sides' mount animations match.
+    const moving = RetargetLegs.withPathAxes(Rec.filter(to, moves), Rec.filter(to, (target) => Predicate.isNumber(target)), el.transition)
     const still = Rec.filter(to, (target, key) => Bool.not(moves(target, key)))
     return Bool.match(Rec.isEmptyRecord(moving), {
       onTrue: () => Option.none(),
