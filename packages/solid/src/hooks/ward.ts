@@ -41,6 +41,7 @@ import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
+import type { WardElement } from "../lifecycle.ts"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardOn, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
@@ -745,14 +746,34 @@ const twinOf = (make: () => Ward): Ward => {
 
 const NOT_ONE_ELEMENT = "createWard(...runes): its `subject` on the page is one element, or what resolves to one. Give it an element of its own, or spread the ward on one."
 
+/** Whether `node` is an element a ward moves: an HTML element, or an SVG one (the gap grill's Q23). */
+const isWardElement = (node: unknown): node is WardElement => node instanceof HTMLElement || node instanceof SVGElement
+
 /** The one element `subject` is: itself, an accessor's, or the only one among a resolved child's nodes. */
-const elementIn = (subject: unknown): HTMLElement | undefined => {
-  if (subject instanceof HTMLElement) return subject
+const elementIn = (subject: unknown): WardElement | undefined => {
+  if (isWardElement(subject)) return subject
   if (Predicate.isFunction(subject)) return elementIn(untrack(subject as () => unknown))
   if (!Array.isArray(subject)) return undefined
-  const elements = Arr.filter(subject as ReadonlyArray<unknown>, (node): node is HTMLElement => node instanceof HTMLElement)
+  const elements = Arr.filter(subject as ReadonlyArray<unknown>, isWardElement)
   if (elements.length !== 1) return undefined
   return elements[0]
+}
+
+/**
+ * The element a ward given its Subject goes on (a rune's `subject`), found as the ward is made, before
+ * the base ward is: so an SVG element's own tag routes its keys from its first frame (Q23). In a
+ * browser alone: a server's markup is whoever rendered the element's.
+ */
+const subjectElementOf = (subject: unknown): WardElement => {
+  const el = elementIn(subject)
+  if (Predicate.isUndefined(el)) throw new Error(NOT_ONE_ELEMENT)
+  return el
+}
+
+/** `internal` with `el`'s own tag where it's an SVG element, whose attribute keys render as attributes: as it is for an HTML one. */
+const elementTagged = (internal: WardInternals, el: WardElement): WardInternals => {
+  if (!(el instanceof SVGElement)) return internal
+  return { ...internal, tag: el.localName }
 }
 
 /**
@@ -768,10 +789,7 @@ const elementIn = (subject: unknown): HTMLElement | undefined => {
  * (`settingOn`, `props.ts`), a spread writing no attribute on a server's element as the page
  * hydrates, and the element getting back what it had under each once the ward's owner ends.
  */
-const putOn = (ward: Ward, subject: unknown, propKeys: PropKeys): void => {
-  if (isServer) return
-  const el = elementIn(subject)
-  if (Predicate.isUndefined(el)) throw new Error(NOT_ONE_ELEMENT)
+const putOn = (ward: Ward, el: WardElement, propKeys: PropKeys): void => {
   settingOn(el, propKeys)
   spread(el, ward, true, isOneOf(propKeys))
 }
@@ -1913,6 +1931,15 @@ const wardOf =
     internal = wiredOver(internal, made.wired)
     // Its element's tag, where a rune names it (the gap grill's Q22): what its attribute keys render by.
     if (sawOf(seen, SEEN.tag)) internal = taggedOf(internal, configs)
+    // Given its Subject, the element it goes on, whose own tag it's routed by (Q23). In a browser alone.
+    let onto: WardElement | undefined
+    if (!isServer && sawOf(seen, SEEN.subject)) {
+      const subject = made.own("subject")
+      if (Predicate.isNotUndefined(subject)) {
+        onto = subjectElementOf(subject)
+        internal = elementTagged(internal, onto)
+      }
+    }
     // What its runes' `props` set on its Subject, name by name (`props.ts`): none where no rune has any.
     let given: PropKeys = NO_PROP_KEYS
     if (sawOf(seen, SEEN.props)) given = propKeysOf(runePropsOf(configs))
@@ -1942,10 +1969,7 @@ const wardOf =
       withCarrying(carrying(ward, propKeys), propKeys)
     }
     // Given its Subject, it's put on that element here: nothing spreads it.
-    if (sawOf(seen, SEEN.subject)) {
-      const subject = made.own("subject")
-      if (Predicate.isNotUndefined(subject)) putOn(ward, subject, propKeys)
-    }
+    if (Predicate.isNotUndefined(onto)) putOn(ward, onto, propKeys)
     if (Predicate.isNotUndefined(made.show)) {
       // Its exits are told by the one effect its place in the layout has: they go by the same two
       // things, whether it's shown and whether it's mounted.
