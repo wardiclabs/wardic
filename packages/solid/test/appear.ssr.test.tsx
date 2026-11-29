@@ -58,6 +58,9 @@
 //   rule at its value, as the client writes it beside the moving ones: the rule's `transform` replaces the
 //   element's whole, so one left out jumped while the CSS played. A layout node's and a templated element's
 //   rule writes a transform in every stop, so theirs are held beside any moving key.
+// - AR33 (#1018): a key at its target that its transition gives a velocity is kicked, as the client kicks it,
+//   unless the mount starts at its `animate`: a spring's out and back, an inertia's gliding to its bound. A
+//   string isn't kicked: an `auto` at its target is left out, as before, and its element's fade plays.
 import { DomLive } from "@wardic/dom"
 import * as Appear from "@wardic/dom/Appear"
 import * as Easing from "@wardic/core/Easing"
@@ -67,7 +70,7 @@ import * as Option from "effect/Option"
 import { createMemo, Errored, For, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
-import { animationOf, delayOf, headCss, propertyOf, said, stopsOf, timing } from "./appear-markup.ts"
+import { animationOf, delayOf, headCss, propertyOf, said, stopsOf, timing, xIn } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
 type ProviderProps = { readonly appear?: boolean | "explain"; readonly reducedMotion?: "user" | "always" | "never"; readonly nonce?: string }
@@ -819,5 +822,34 @@ describe("Appear animations on a server, on Solid 2 (#48, ADR-0044)", () => {
     expect(layout.every((stop) => stop.includes("transform:translate3d(10px, 0px, 0px)")), `x held on the layout node's projection: ${layout.join(" | ")}`).toBe(true)
     const template = stopsOf(html, "template")
     expect(template.every((stop) => stop.startsWith("transform:perspective(500px) translateX(10px)")), `x held through the template: ${template.join(" | ")}`).toBe(true)
+  })
+
+  it("AR33 (#1018): a key at its target that its transition gives a velocity is kicked in the rule, as the client kicks it", () => {
+    const KICK = { type: "spring", stiffness: 300, damping: 20, velocity: 800 } as const
+    const html = page(() => (
+      <>
+        <wardic.div data-k="spring" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: KICK }} />
+        <wardic.div data-k="inertia" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: { type: "inertia", velocity: 800, max: 50 } }} />
+        <wardic.div data-k="alone" initial={{ x: 0 }} animate={{ x: 0 }} transition={KICK} />
+        <wardic.div data-k="quiet" initial={false} animate={{ x: 0, opacity: 1 }} transition={{ x: KICK }} />
+        <wardic.div data-k="still" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: { ...KICK, velocity: 0 } }} />
+        <wardic.div data-k="auto" initial={{ height: "auto", opacity: 0 }} animate={{ height: "auto", opacity: 1 }} transition={{ height: { ...KICK, velocity: 100 } }} />
+      </>
+    ))
+    const spring = stopsOf(html, "spring").map(xIn)
+    expect(Math.max(...spring), `kicked out: ${spring.join(" ")}`).toBeGreaterThan(5)
+    expect(spring.at(-1), "and back to its target").toBe(0)
+    const inertia = stopsOf(html, "inertia").map(xIn)
+    expect(Math.max(...inertia), `it glides: ${inertia.join(" ")}`).toBeGreaterThan(5)
+    expect(inertia.at(-1), "to its bound").toBeCloseTo(50, 0)
+    expect(animationOf(html, "alone"), "a kick alone plays").not.toBe("")
+    expect(animationOf(html, "quiet"), "a mount that starts at its animate plays nothing").toBe("")
+    const still = stopsOf(html, "still")
+    expect(still.length, "a rule that moves").toBeGreaterThan(3)
+    expect(still.some((stop) => stop.includes("transform")), `no velocity, no kick: ${still.join(" | ")}`).toBe(false)
+    // A string can't be kicked, the element's own `auto` among them: left out, its fade plays.
+    const auto = stopsOf(html, "auto")
+    expect(auto.length, "its fade plays").toBeGreaterThan(3)
+    expect(auto.some((stop) => stop.includes("height")), `no height in the rule: ${auto.join(" | ")}`).toBe(false)
   })
 })
