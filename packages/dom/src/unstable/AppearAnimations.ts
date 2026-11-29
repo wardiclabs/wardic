@@ -754,7 +754,8 @@ export const enterServer = (
     // keys are `moves`'s, so one it puts back stays held, as the client keeps it among its keys already there:
     // both sides' mount animations match.
     const moving = RetargetLegs.withPathAxes(Rec.filter(to, moves), Rec.filter(to, (target) => Predicate.isNumber(target)), el.transition)
-    const still = Rec.filter(to, (target, key) => Bool.not(moves(target, key)))
+    // With them, the keys only `initial` sets, which stay where it put them (#1022), as the client keeps them.
+    const still = { ...Rec.filter(el.initial, (_, key) => Bool.not(Object.hasOwn(to, key))), ...Rec.filter(to, (target, key) => Bool.not(moves(target, key))) }
     return Bool.match(Rec.isEmptyRecord(moving), {
       onTrue: () => Option.none(),
       onFalse: () =>
