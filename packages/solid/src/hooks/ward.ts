@@ -641,9 +641,11 @@ interface Twin {
 // Module state (#460, Q7): each hook ward that has a `layoutId`, kept while its owner lives. A leaving ward finds the twins inside its own element among them.
 const TWINS = new Set<Twin>()
 
-// Module state (#460, Q7): each twin's ward, and each ward that follows another, held weakly. A leaving
-// row leaves them to their own way of leaving (Q20): a twin to its handback, a follower to its leader.
+// Module state (#460, Q7): each twin's ward, held weakly. A leaving row leaves it to its own way of
+// leaving (Q20): its handback.
 const TWIN_WARDS = new WeakSet<object>()
+// Module state (#460, Q7): each ward that follows another, held weakly. A leaving row leaves it to its
+// own way of leaving (Q20): its leader's.
 const FOLLOWING = new WeakSet<object>()
 
 /** A ward that follows another, and whether its runes give it an `exit` of its own. */
