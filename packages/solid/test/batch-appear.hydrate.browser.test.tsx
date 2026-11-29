@@ -22,6 +22,8 @@
 // - BH10 (#977): a Handoff whose read of one member throws takes the others over at their CSS time; that one
 //   plays its change from its start, and the read is reported once.
 // - BH11 (#977): one member's release that throws leaves the others let go of their CSS animations, reported.
+// - BH12 (#1026): BH2's grid, handed off by a hydration that runs 80 ms long, so the frame after it runs past the
+//   DOM's late line: each member its own Batch at its CSS time, the Batch's run keeping the frame timeline's.
 import * as Batch from "@wardic/core/Batch"
 import * as Bool from "effect/Boolean"
 import * as Rec from "effect/Record"
@@ -29,7 +31,7 @@ import type { JSX } from "@solidjs/web"
 import { commands } from "vitest/browser"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { countReads } from "./appear-reads.ts"
-import { cleanups, followsMachine, machineAt, type Run, runServerRendered, sinceHydration, TOL, tween } from "./appear-hydrate-harness.ts"
+import { cleanups, followsMachine, holdFor, machineAt, type Run, runServerRendered, sinceHydration, TOL, tween } from "./appear-hydrate-harness.ts"
 import { B1, B2, B2_STAGGER, B2_TARGETS, B2_TWEEN, B3, B3_TWEEN, B4, B4_TWEEN, B5 } from "./batch-appear-fixtures.tsx"
 import "./browser-commands.ts"
 
@@ -291,5 +293,14 @@ describe("a Batch's members' Appear animations, server render to hydration (#706
       expect(handedOff(r, `t${i}`)).toBe(true)
     }
     expect(reports).toEqual(["wardic.batch: a member's Appear release failed"])
+  }, 30_000)
+
+  it("BH12: BH2's grid, handed off by a hydration that runs 80 ms long, each member its own Batch at its CSS time (#1026)", async () => {
+    const r = await run("B2", B2, { hydrateAfter: 300, forMs: 1300, beforeHydrate: holdFor(80) })
+    for (const i of [0, 1, 2]) {
+      const after = followsMachine(r, `t${i}`, (seconds) => tileAt(i, seconds))
+      expect(after, `t${i}: frames after hydration`).toBeGreaterThan(5)
+      expect(handedOff(r, `t${i}`)).toBe(true)
+    }
   }, 30_000)
 })

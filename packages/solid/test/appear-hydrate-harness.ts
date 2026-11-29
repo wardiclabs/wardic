@@ -42,6 +42,19 @@ export const freshHydration = (): void => {
   ;(globalThis as { _$HY?: { done?: boolean } })._$HY!.done = false
 }
 
+/**
+ * A `beforeHydrate` that runs on for `ms` before `hydrate()`, in its task: a long hydration, so the frame
+ * after it runs late (#1026).
+ */
+export const holdFor =
+  (ms: number) =>
+  (): void => {
+    const until = performance.now() + ms
+    while (performance.now() < until) {
+      // The rest of a big page's hydration.
+    }
+  }
+
 /** Server-render `file`'s `name`, put it on the page with its head, hydrate after `hydrateAfter` ms (never, without), and record `forMs` of frames. */
 export const runServerRendered = async (
   file: string,
