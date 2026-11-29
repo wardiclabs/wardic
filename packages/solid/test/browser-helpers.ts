@@ -202,6 +202,12 @@ export const expectMovedFirst = (xs: ReadonlyArray<number>, origin: number, dest
 }
 
 /** `frames` frames of `read`, read after each. */
+/** What `el` draws now, as `"x,y,opacity"`: its translate to a tenth of a pixel, its opacity to a hundredth. */
+export const xyOpacityOf = (el: Element): string => {
+  const m = new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)"))
+  return `${Math.round(m.m41 * 10) / 10},${Math.round(m.m42 * 10) / 10},${Number(getComputedStyle(el).opacity).toFixed(2)}`
+}
+
 export const over = async <A>(frames: number, read: () => A): Promise<ReadonlyArray<A>> => {
   const out: Array<A> = []
   for (let f = 0; f < frames; f++) {

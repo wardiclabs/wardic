@@ -43,6 +43,8 @@
 //   the client kicks it; taken over mid-kick, it lands at its target, and the client's check matches.
 // - AH21 (#1019): a card on a Path, its x still, starts from its own x, bent off it along the path, and lands
 //   there, through the Handoff; the client's check matches.
+// - AH22 (#1022): a card whose x and opacity only `initial` sets keeps them where it put them in every frame,
+//   before, at and after the Handoff, its y moving; the client's check matches.
 import * as Easing from "@wardic/core/Easing"
 import * as Frame from "@wardic/core/Frame"
 import * as Machine from "@wardic/core/Machine"
@@ -59,7 +61,7 @@ import { hydrate, type JSX } from "@solidjs/web"
 import { commands } from "vitest/browser"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { countReads, uncounted } from "./appear-reads.ts"
-import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
+import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
 import "./browser-commands.ts"
 import { cleanups, type Drawn, drawnOf, followsMachine, freshHydration, machineAt, type Recorded, type Run, runServerRendered, tween } from "./appear-hydrate-harness.ts"
 
@@ -541,5 +543,18 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
     const last = r.frames.at(-1)!.drawn.card!
     expect(last.css, "the CSS animation is gone").toBe(false)
     expect([last.x, last.y].map((v) => Math.round(v * 10) / 10), "landed where its target is").toEqual([10, 50])
+  })
+
+  it("AH22: a card's x and opacity only initial sets stay where it put them, before, at and after the Handoff (#1022)", async () => {
+    const logs = debugLogs()
+    const r = await run("A14", A14, { hydrateAfter: 400, forMs: 1800 })
+    const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
+    expect(before.some((f) => f.drawn.card!.y > 5 && f.drawn.card!.y < 45), "y moved before hydration").toBe(true)
+    const off = r.frames.filter((f) => Bool.or(Math.abs(f.drawn.card!.x - 10) > 0.01, Math.abs(f.drawn.card!.opacity - 0.2) > 0.005))
+    expect(off.map((f) => `${Bool.match(f.hydrated, { onTrue: () => "after", onFalse: () => "before" })} x ${f.drawn.card!.x} opacity ${f.drawn.card!.opacity}`), "x 10 and opacity 0.2 in every frame").toEqual([])
+    expect(mismatches(logs), "the Handoff matched").toEqual([])
+    const last = r.frames.at(-1)!.drawn.card!
+    expect(last.css, "the CSS animation is gone").toBe(false)
+    expect(Math.round(last.y * 10) / 10).toBe(50)
   })
 })

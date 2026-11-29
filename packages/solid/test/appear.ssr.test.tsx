@@ -64,6 +64,8 @@
 // - AR34 (#1019): a Path's axis the target leaves still goes along it from its own value, as the client's does
 //   (`withPathAxes`): x at 10 starts and ends at 10, bent off it midway, where it ran from 0 to 0. One that
 //   isn't a number takes no path, as on the client: `var()` x held, y straight.
+// - AR35 (#1022): a transform key only `initial` sets is held in every stop where `initial` put it, as the
+//   client keeps it; one with a property of its own is left to the inline style, as before.
 import { DomLive } from "@wardic/dom"
 import * as Appear from "@wardic/dom/Appear"
 import * as Easing from "@wardic/core/Easing"
@@ -879,5 +881,26 @@ describe("Appear animations on a server, on Solid 2 (#48, ADR-0044)", () => {
     expect(varX.length, "its rule plays").toBeGreaterThan(3)
     expect(varX.every((stop) => stop.startsWith("transform:translateX(var(--a))")), `x held: ${varX.join(" | ")}`).toBe(true)
     expect(varX.at(-1)).toBe("transform:translateX(var(--a)) translateY(50px)")
+  })
+
+  it("AR35 (#1022): a transform key only initial sets is held in every stop where initial put it", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="x" initial={{ x: 10, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5 }} />
+        <wardic.div data-k="opacity" initial={{ opacity: 0.2, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5 }} />
+        <wardic.div data-k="path" initial={{ x: 10, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+      </>
+    ))
+    const x = stopsOf(html, "x")
+    expect(x[0], "from its Starting style").toBe("transform:translateX(10px)")
+    expect(x.every((stop) => stop.startsWith("transform:translateX(10px)")), `x held: ${x.join(" | ")}`).toBe(true)
+    expect(x.at(-1)).toBe("transform:translateX(10px) translateY(50px)")
+    // Unchanged: an opacity only initial sets is the inline style's, which holds it.
+    const opacity = stopsOf(html, "opacity")
+    expect(opacity.length, "a rule that moves").toBeGreaterThan(3)
+    expect(opacity.some((stop) => stop.includes("opacity")), `no opacity in the rule: ${opacity.join(" | ")}`).toBe(false)
+    // On a Path, its arc starts there too (#438): where the element is, as the client's does.
+    const path = stopsOf(html, "path")
+    expect([path[0], path.at(-1)]).toEqual(["transform:translateX(10px)", "transform:translateX(10px) translateY(50px)"])
   })
 })

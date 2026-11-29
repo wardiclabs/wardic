@@ -8,13 +8,15 @@
 //   resolves within two frames, `settled()` never pending.
 // - TH9 (#475): `initial: false` with a transition that gives a velocity, a spring's or an inertia's,
 //   moves nothing and lands nothing at mount, as Motion's; the next change runs on it.
+// - TH10 (#1022): a key only `initial` sets stays where it put it through the mount, as Motion's does: an
+//   `x` and an `opacity` the target doesn't name, beside a `y` that moves, never jump to their Own values.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { type Ward, ward, type WardConfig, WardicProvider } from "@wardic/solid"
+import { type Ward, ward, type WardConfig, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, isPending } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { CLEAR, raf } from "./browser-helpers.ts"
+import { CLEAR, over, raf, xyOpacityOf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
 const BOX = { ...CLEAR, width: "40px", height: "40px" } as const
@@ -107,5 +109,17 @@ describe("a key already at its target on Solid 2 (#448)", () => {
     const landing = inertia.next("settled")
     setTo(200)
     expect((await landing).target, "the next change runs").toEqual({ x: 200 })
+  })
+
+  it("TH10: a key only initial sets stays where it put it through the mount (#1022)", async () => {
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <wardic.div data-k="card" style={BOX} initial={{ x: 10, opacity: 0.2, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.3 }} />
+      </WardicProvider>
+    ))
+    const el = document.querySelector('[data-k="card"]')!
+    const drawn = await over(40, () => xyOpacityOf(el))
+    expect(drawn.filter((d) => !d.startsWith("10,") || !d.endsWith(",0.20")), "x 10 and opacity 0.2 in every frame").toEqual([])
+    expect(drawn.at(-1), "y landed").toBe("10,50,0.20")
   })
 })

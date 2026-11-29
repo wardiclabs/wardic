@@ -568,6 +568,18 @@ export const A13 = (): JSX.Element =>
     />
   ))
 
+/** A card dropping in, its x and opacity only `initial`'s: they stay where it put them, on both sides (#1022). */
+export const A14 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, opacity: 0.2, y: 0 }}
+      animate={{ y: 50 }}
+      transition={{ type: "tween", duration: 1 }}
+    />
+  ))
+
 /**
  * A card and a staggered list under a provider whose `appear` is off (#724): the server gives no element an
  * Appear animation, so each animates from hydration, and the Handoff has nothing to read.
