@@ -143,6 +143,11 @@ const GATE = 1.01
  * minified): a server's Appear rule kicking a key at its target that its transition gives a velocity, with the
  * spine's check of one moved into `RetargetLegs` for both to read (ADR-0044, *Amendment (#1018)*), each just over;
  * the other apps 1 B minified, between −20 and +19 B gzip as the code moved.
+ * #1026 raised all five, to 97.1, 119.8, 200.2, 247.0 and 254.7, by what it measured, 0.3–0.4 each (375, 335,
+ * 395, 404 and 397 B; `t2-stage`'s 0.4, as 404 B took it 21 B past 246.9): a run made in a long task taking
+ * none of the task's time from before it was on the page, the Frame loop told a late frame where its
+ * Environment says (`Clock.LateFrames`, ADR-0027's loop), core's 0.6–0.7 KB of it minified in every app,
+ * since every app has the loop; every other app grew alike, within the 1% gate.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -163,7 +168,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 96.7, "s2-slim": 119.5, "f-slim": 199.8, "t2-stage": 246.6, "t2-features": 254.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 97.1, "s2-slim": 119.8, "f-slim": 200.2, "t2-stage": 247.0, "t2-features": 254.7 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
