@@ -174,6 +174,69 @@ describe("WardicThree: a scene's objects by Motion's keys", () => {
     wardic.dispose()
   })
 
+  it("WT18: a key three can't write is an error naming it, at the call: a mesh's id, a material's, a frozen uniform's, any other object's frozen key (#968)", () => {
+    const wardic = WardicThree.make()
+    const cube = box("crate")
+    const unwritable = /can't be written \(it's read-only, or a getter with no setter\), so Wardic can't animate it/
+    expect(() => wardic.animate(cube, { id: 5 } as never)).toThrow(/"crate"'s "id" can't be written/)
+    expect(() => wardic.animate(cube.material, { id: 5 } as never)).toThrow(unwritable)
+    const shader = new THREE.ShaderMaterial({ uniforms: { uProgress: Object.freeze({ value: 0 }) } })
+    expect(() => wardic.animate(shader, { uProgress: 1 })).toThrow(/"uProgress" can't be written/)
+    const frozen: { readonly x: number } = Object.freeze({ x: 0 })
+    expect(() => wardic.animate(frozen, { x: 1 })).toThrow(/the object's "x" can't be written/)
+    // A transform whose vector is frozen: its axis is where it's written.
+    const pinned = box()
+    Object.freeze(pinned.position)
+    Object.freeze(pinned.scale)
+    expect(() => wardic.animate(pinned, { x: 1 })).toThrow(/a Mesh's "x" can't be written/)
+    expect(() => wardic.animate(pinned, { scale: 2 })).toThrow(unwritable)
+    expect(() => wardic.animate(pinned, { rotateY: 90 })).not.toThrow()
+    // An inherited getter with no setter, as a class's; one with a setter is written as any key.
+    class Gauge {
+      get level() {
+        return 0
+      }
+    }
+    class Dial {
+      #turn = 0
+      get turn() {
+        return this.#turn
+      }
+      set turn(turn: number) {
+        this.#turn = turn
+      }
+    }
+    expect(() => wardic.animate(new Gauge(), { level: 1 })).toThrow(/the object's "level" can't be written/)
+    expect(() => wardic.animate(new Dial(), { turn: 1 })).not.toThrow()
+    expect(() => wardic.animate(Object.defineProperty({}, "level", { get: () => 0, set: () => undefined, enumerable: true }) as { level: number }, { level: 1 })).not.toThrow()
+    // Two prototypes up: a typed array's length, its type's type's.
+    expect(() => wardic.animate(new Float32Array(3) as unknown as { length: number }, { length: 5 })).toThrow(/"length" can't be written/)
+    // An inherited writable key where the object takes none of its own: frozen.
+    expect(() => wardic.animate(Object.freeze(Object.create({ y: 0 }) as { y: number }), { y: 1 })).toThrow(/the object's "y" can't be written/)
+    // A key it can write beside them still animates: the mesh's material's own.
+    expect(() => wardic.animate(cube, { opacity: 0.5 })).not.toThrow()
+    wardic.dispose()
+  })
+
+  it("WT19: a Transition end's key a mesh lacks, or its id, is an error at the call naming it, and nothing of the call moves (#970)", async () => {
+    const wardic = WardicThree.make()
+    const cube = box("crate")
+    expect(() => wardic.animate(cube, { x: 2, transitionEnd: { glow: 1, opacity: 0.5 } } as never, LINEAR)).toThrow(/"crate" has no "glow" to animate/)
+    expect(() => wardic.animate(cube, { x: 2, transitionEnd: { id: 5 } } as never, LINEAR)).toThrow(/"crate"'s "id" can't be written/)
+    // A material's frozen uniform, with nothing else to animate.
+    const shader = new THREE.ShaderMaterial({ uniforms: { uProgress: Object.freeze({ value: 0 }) } })
+    expect(() => wardic.animate(shader, { transitionEnd: { uProgress: 1 } })).toThrow(/"uProgress" can't be written/)
+    await tick()
+    pump(wardic, 12)
+    expect(cube.position.x).toBe(0)
+    expect(cube.material.opacity).toBe(1)
+    // A key it can set ends as ever.
+    await Promise.all([wardic.animate(cube, { x: 2, transitionEnd: { opacity: 0.5 } }, LINEAR), tick().then(() => pump(wardic, 12))])
+    expect(cube.position.x).toBe(2)
+    expect(cube.material.opacity).toBe(0.5)
+    wardic.dispose()
+  })
+
   it("WT12: reduced motion snaps the transforms and a camera's fov, and fades the rest", async () => {
     const wardic = WardicThree.make({ reducedMotion: "always" })
     const cube = box()
@@ -230,6 +293,48 @@ describe("WardicThree: a scene's objects by Motion's keys", () => {
     const cube = box()
     await Promise.all([wardic.animate(cube.position, { x: 2, z: -1 }, LINEAR), tick().then(() => pump(wardic, 9))])
     expect(cube.position.toArray()).toEqual([2, 0, -1])
+    wardic.dispose()
+  })
+
+  it("WT16: a target's own transition and its Transition end run, a colour's entry and end on its channels (#896)", async () => {
+    const wardic = WardicThree.make()
+    const cube = box()
+    cube.material.color.set("#ff0000")
+    // A 1 s linear tween, the colour on an entry of its own (#952: typed by the mesh's keys).
+    const controls = wardic.animate(cube, {
+      x: 1,
+      color: "#0000ff",
+      transition: { type: "tween", duration: 1, ease: "linear", color: { type: "tween", duration: 0.1, ease: "linear" } },
+      transitionEnd: { color: "#00ff00", y: 2 },
+    })
+    await tick()
+    const clock = { time: 0 }
+    pump(wardic, 12, clock)
+    expect(cube.material.color.getHexString()).toBe("0000ff")
+    expect(cube.position.x).toBeGreaterThan(0.15)
+    expect(cube.position.x).toBeLessThan(0.25)
+    expect(cube.position.y).toBe(0)
+    pump(wardic, 60, clock)
+    await controls
+    expect(cube.material.color.getHexString()).toBe("00ff00")
+    expect(cube.position.toArray()).toEqual([1, 2, 0])
+    wardic.dispose()
+  })
+
+  it("WT17: a ShaderMaterial's target runs its own transition and sets its Transition end, its uniforms any name (#958)", async () => {
+    const wardic = WardicThree.make()
+    const shader = new THREE.ShaderMaterial({ uniforms: { uProgress: { value: 0 }, uDone: { value: 0 } } })
+    const controls = wardic.animate(shader, { uProgress: 1, transition: { type: "tween", duration: 1, ease: "linear" }, transitionEnd: { uDone: 1 } })
+    await tick()
+    const clock = { time: 0 }
+    // Half way at 0.5 s, where the Default transition has landed; its Transition end not yet set.
+    pump(wardic, 30, clock)
+    expect(shader.uniforms.uProgress!.value).toBeGreaterThan(0.4)
+    expect(shader.uniforms.uProgress!.value).toBeLessThan(0.6)
+    expect(shader.uniforms.uDone!.value).toBe(0)
+    pump(wardic, 40, clock)
+    await controls
+    expect([shader.uniforms.uProgress!.value, shader.uniforms.uDone!.value]).toEqual([1, 1])
     wardic.dispose()
   })
 })

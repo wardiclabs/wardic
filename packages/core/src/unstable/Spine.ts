@@ -127,16 +127,19 @@ export const exitTargetOf = (config: ExitConfig, presenceCustom: unknown, state:
     // A list (#297): merged, and each name's own keys on its own transition.
     const targets = VariantTarget.resolveTargets(entry, config.variants, custom, state)
     const merged = VariantTarget.mergedOf(targets)
+    // One of its names' resolvers threw (#979, Q3): it leaves without the whole exit, as with one name.
+    if (Option.isSome(merged.failure)) return { values: {}, transition: config.transition, name, keyframes: undefined, failure: merged.failure }
     return {
       values: merged.values,
       transition: VariantTarget.transitionOfTarget(merged.transition, config.transition),
       name,
       groups: exitGroupsOf(targets, config.transition),
       keyframes: merged.keyframes,
+      failure: merged.failure,
     }
   }
   const target = VariantTarget.resolveTarget(entry, config.variants, custom, state)
-  return { values: target.values, transition: VariantTarget.transitionOfTarget(target.transition, config.transition), name, keyframes: target.keyframes }
+  return { values: target.values, transition: VariantTarget.transitionOfTarget(target.transition, config.transition), name, keyframes: target.keyframes, failure: target.failure }
 }
 
 /** A list's exit groups (#297): each name, with the keys it's the last to set, on its own transition else `element`. */
@@ -201,13 +204,6 @@ const keyTransitionOf = (
 ): Config.WardicTransition | undefined => {
   if (Predicate.isUndefined(groups)) return transition
   return groupTransitionOf(resolution, groups, Option.getOrElse(Arr.findFirstIndex(groups, (group) => group.has(key)), () => -1), transition, element, undefined, identity)
-}
-
-/** Whether `given` gives `key` a velocity (#448, Motion's `valueTransition.velocity`): it kicks the key, so it animates though at its target. */
-const givesVelocity = (given: Config.WardicTransition | undefined, key: string): boolean => {
-  const own = RetargetLegs.transitionForKey(given, key) as { readonly velocity?: unknown } | undefined
-  if (Predicate.isUndefined(own)) return false
-  return Bool.and(Predicate.isNumber(own.velocity), own.velocity !== 0)
 }
 
 /** A key's velocity in the Snapshot, 0 with none (#448). Per key, per Retarget: a guard. */
@@ -349,10 +345,12 @@ export interface OverrideEntry {
   readonly ends: Values.Values
   /** Its target's **Keyframes** (#429): each such key's stops, its value in `values` their last. */
   readonly keyframes: VariantTarget.Keyframes | undefined
+  /** Its target's resolver that threw, and its variant's name (#979): it has none of that target's values. */
+  readonly failure: Option.Option<VariantTarget.VariantFailure>
 }
 
 /** A gesture layer that's off: nothing is resolved for it. */
-const OFF: OverrideEntry = { active: false, values: {}, transition: undefined, name: undefined, ends: {}, keyframes: undefined }
+const OFF: OverrideEntry = { active: false, values: {}, transition: undefined, name: undefined, ends: {}, keyframes: undefined, failure: VariantTarget.NO_FAILURE }
 
 /**
  * A gesture layer (#291), while it's on (its own, or its provider's): its own `while*` (a target, or
@@ -501,6 +499,9 @@ const gatedLandingOf = (onFrame: ((done: boolean) => void) | undefined): Landing
  * other key is given up, and a leg left with none is ended.
  */
 export interface Running extends Machine.RunOptions {
+  readonly supersede: Supersede.Supersede
+  /** It picks an Appear animation up where it has got, on the frame timeline (#1026): a Handoff's first legs. */
+  readonly onFrameTimeline: boolean
   /** Each key it animates, with the target its Retarget gave it. */
   readonly targets: Values.Values
   /** The resolution of the Retarget that started it: a `when` gate holds that change's legs. */
@@ -705,9 +706,13 @@ const TURNED_BACK: Values.Values = { [PATH_ROTATION]: 0 }
  */
 export type Owners = Map<string, Running | undefined>
 
-/** A leg over the keys of `to` (#325), counting toward `landing`: the spine gives it the keys. */
-export const runningOf = (to: Values.Values, resolution: Resolution, landing: Landing, kind: RetargetLegs.Leg["_tag"]): Running => ({
+/**
+ * A leg over the keys of `to` (#325), counting toward `landing`: the spine gives it the keys. A Handoff's
+ * leg is `onFrameTimeline` (#1026).
+ */
+export const runningOf = (to: Values.Values, resolution: Resolution, landing: Landing, kind: RetargetLegs.Leg["_tag"], onFrameTimeline = false): Running => ({
   supersede: Supersede.make(),
+  onFrameTimeline,
   targets: to,
   resolution,
   count: 0,
@@ -1010,6 +1015,7 @@ const layerOf = (target: VariantTarget.Target, name: string | undefined): Overri
   name,
   ends: endsOfTarget(target),
   keyframes: target.keyframes,
+  failure: target.failure,
 })
 
 /** A list's target as an active entry (#297). */
@@ -1182,9 +1188,10 @@ const measuringOf = (found: ReadonlyArray<string> | undefined, keyframes: Keyfra
 /**
  * A Retarget's Measured pairs (#430): each of `keys` whose start and target are one, asked of the
  * end-of-task batch with the values the element draws now, but a key with Keyframes of more than two
- * stops (`many`, #460). `undefined` with none.
+ * stops (`many`, #460). `undefined` with none. When the batch can't take them, they switch, as pairs
+ * it couldn't read do, reported on `runtime` with the element's `id`.
  */
-export const measuredOf = (measured: MeasuredPairs.Shape, element: Subject.Subject, keys: ReadonlyArray<string>, from: Values.Values, to: Values.Values, values: Values.Values, many: RetargetLegs.StopsByKey | undefined): RetargetLegs.MeasuredPairs | undefined => {
+export const measuredOf = (measured: MeasuredPairs.Shape, element: Subject.Subject, keys: ReadonlyArray<string>, from: Values.Values, to: Values.Values, values: Values.Values, many: RetargetLegs.StopsByKey | undefined, runtime: Pick<WardicServices.Runner<never>, "runFork">, id: string): RetargetLegs.MeasuredPairs | undefined => {
   const pairs: Record<string, { readonly from: number | string; readonly to: number | string }> = {}
   Arr.forEach(keys, (key) => {
     if (RetargetLegs.hasManyStops(many, key)) return
@@ -1194,8 +1201,20 @@ export const measuredOf = (measured: MeasuredPairs.Shape, element: Subject.Subje
     if (measured.needs(key, start as number | string, target as number | string)) pairs[key] = { from: start as number | string, to: target as number | string }
   })
   if (Rec.isEmptyRecord(pairs)) return undefined
-  return measured.measure(element, pairs, values)
+  // Its report made only for pairs asked, not once an element (#979, row 8): nearly every Retarget asks none.
+  return measured.measure(element, pairs, values, pairsFailedOn("wardic.spine: a Retarget's Measured pairs failed", runtime, { id }))
 }
+
+/** How Measured pairs the batch couldn't take are reported under `message`, on `runtime`, each time (#979, row 8). */
+const pairsFailedOn =
+  (message: string, runtime: Pick<WardicServices.Runner<never>, "runFork">, annotations: Readonly<Record<string, unknown>>) =>
+  (defect: unknown): void => {
+    runtime.runFork(Effect.annotateLogs(Report.failure(message, Cause.die(defect)), annotations))
+  }
+
+/** How an exit's Measured pairs the batch couldn't take (its Transform template threw) are reported, on `runtime`. */
+export const exitMeasuredFailedOn = (runtime: Pick<WardicServices.Runner<never>, "runFork">): ((defect: unknown) => void) =>
+  pairsFailedOn("wardic.presence: an exit's Measured pairs failed", runtime, {})
 
 /** A key's Keyframes in `keyframes` (#429): per key, per Retarget, so a guard, nothing made. */
 const keyframesAtOf = (keyframes: KeyframesNow | undefined, key: string): KeyframesAt | undefined => {
@@ -1374,16 +1393,29 @@ const nameSettlesOf = (
 /**
  * Solid 1's animation callbacks (#257, Motion's props): each Retarget's start and settle told to the
  * config's `onAnimationStart` / `onAnimationComplete`, with its `definition`, as the Retarget read
- * the config. A callback that throws is reported, and the element animates on. The Solid 2 binding's
- * config has neither: it hands the same facts over as async values.
+ * the config. A callback that throws is reported at the first of a run of throws, its next clean call
+ * ending the run, and the element animates on. The Solid 2 binding's config has neither: it hands the
+ * same facts over as async values.
  */
 export const animationCallbacks = (runtime: WardicServices.Runner<WardicServices.WardicServices>, id: string): AnimationHooks => {
-  // Per Retarget, per element: the callback looked up first, and nothing made without one.
-  const tell = (name: "onAnimationStart" | "onAnimationComplete", callback: (definition: Config.WardicAnimationDefinition) => void, definition: Config.WardicAnimationDefinition): void => {
+  // #979 group I, row 25 (ADR-0074 decision 3): a run is one callback's throws at its consecutive calls,
+  // each name of a list one call, so a clean name ends it. Two lets, nothing more made per element.
+  let startFailing = false
+  let completeFailing = false
+  // Per Retarget, per element: the callback looked up first, and nothing made without one. Whether it threw,
+  // reported at a run's first throw (`failing` says one is on).
+  const tell = (
+    name: "onAnimationStart" | "onAnimationComplete",
+    callback: (definition: Config.WardicAnimationDefinition) => void,
+    definition: Config.WardicAnimationDefinition,
+    failing: boolean,
+  ): boolean => {
     try {
       callback(definition)
+      return false
     } catch (defect) {
-      runtime.runFork(Report.failure(`wardic.spine: ${name} failed`, Cause.die(defect)).pipe(Effect.annotateLogs({ id })))
+      if (!failing) runtime.runFork(Report.failure(`wardic.spine: ${name} failed`, Cause.die(defect)).pipe(Effect.annotateLogs({ id })))
+      return true
     }
   }
   return {
@@ -1393,10 +1425,12 @@ export const animationCallbacks = (runtime: WardicServices.Runner<WardicServices
       if (Predicate.isUndefined(callback)) return
       const definition = definitionOf(resolution, previous)
       if (Arr.isArray(definition)) {
-        Arr.forEach(definition as ReadonlyArray<string>, (name) => tell("onAnimationStart", callback, name))
+        Arr.forEach(definition as ReadonlyArray<string>, (name) => {
+          startFailing = tell("onAnimationStart", callback, name, startFailing)
+        })
         return
       }
-      tell("onAnimationStart", callback, definition)
+      startFailing = tell("onAnimationStart", callback, definition, startFailing)
     },
     // A list's names were each told as they settled (`namesSettled`).
     settled: (resolution, previous, config) => {
@@ -1404,12 +1438,14 @@ export const animationCallbacks = (runtime: WardicServices.Runner<WardicServices
       if (Predicate.isUndefined(callback)) return
       const definition = definitionOf(resolution, previous)
       if (Arr.isArray(definition)) return
-      tell("onAnimationComplete", callback, definition)
+      completeFailing = tell("onAnimationComplete", callback, definition, completeFailing)
     },
     namesSettled: (names, config) => {
       const callback = config.onAnimationComplete
       if (Predicate.isUndefined(callback)) return
-      Arr.forEach(names, (name) => tell("onAnimationComplete", callback, name))
+      Arr.forEach(names, (name) => {
+        completeFailing = tell("onAnimationComplete", callback, name, completeFailing)
+      })
     },
   }
 }
@@ -1446,7 +1482,7 @@ const baseTargetOf = (
 ): VariantTarget.Target => {
   if (Predicate.isNotUndefined(own)) return VariantTarget.resolveTarget(own, variants, custom, state)
   if (Predicate.isNotUndefined(variant)) return VariantTarget.resolveTarget(variant, variants, custom, state)
-  return { values: initialLink, transition: undefined, transitionEnd: undefined, keyframes: undefined }
+  return { values: initialLink, transition: undefined, transitionEnd: undefined, keyframes: undefined, failure: VariantTarget.NO_FAILURE }
 }
 
 /**
@@ -1588,6 +1624,8 @@ export interface Start {
    * landing with nothing to animate, is told to no one.
    */
   readonly quiet: boolean
+  /** The first of its variants whose resolver threw as it was set up (#979): that entry gave no values. */
+  readonly failure: Option.Option<VariantTarget.VariantFailure>
 }
 
 /**
@@ -1602,14 +1640,133 @@ export const startOf = (
   untrack: Reactivity.Reactivity["untrack"],
 ): Start => {
   const startedAtAnimate = VariantTree.startsAtAnimate(config, parent, presenceBlocks)
-  const initialValues = VariantTree.startingValuesOf(config, parent, presenceBlocks, untrack)
+  // Its variants resolved once (#277), what a resolver among them threw beside them (#979): one value
+  // for an element with no variants, so its start makes nothing more (bench:solid's mount).
+  const variants = VariantTarget.startingVariantsOf(config.variants, config.custom)
+  const initialValues = VariantTree.startingValuesFrom(config, parent, presenceBlocks, untrack, variants.variants)
   return {
     quiet: VariantTree.startsQuiet(config, parent, presenceBlocks, untrack),
     initialValues,
     initialLink: Bool.match(startedAtAnimate, { onTrue: () => ({}), onFalse: () => initialValues }),
     startedLink: Bool.match(startedAtAnimate, { onTrue: () => initialValues, onFalse: () => ({}) }),
+    failure: variants.failure,
   }
 }
+
+/** How a variant's failure is reported under `message`, on a runtime: at Error, its cause what the resolver threw, annotated with the variant's name. */
+const failedOn =
+  (message: string) =>
+  (runtime: Pick<WardicServices.Runner<never>, "runFork">) =>
+  (failure: VariantTarget.VariantFailure): void => {
+    runtime.runFork(Effect.annotateLogs(Report.failure(message, Cause.die(failure.defect)), { variant: failure.name }))
+  }
+
+/** How an element's variant that throws is reported, on its runtime. */
+const variantFailedOn = failedOn("wardic.ward: a variant failed")
+
+/** How an exit whose resolver throws is reported, on `runtime`, each time an element leaves: its element leaves without it (#979). */
+export const exitVariantFailedOn: (runtime: Pick<WardicServices.Runner<never>, "runFork">) => (failure: VariantTarget.VariantFailure) => void = failedOn(
+  "wardic.presence: an exit variant failed",
+)
+
+/** An element's variant failure reported on Effect's default runtime: a server render's, which holds no app reporters (#979). */
+export const variantFailedOnServer: (failure: VariantTarget.VariantFailure) => void = /*#__PURE__*/ variantFailedOn(VariantTree.ON_SERVER)
+
+/** The first of a list of entries' failures: built once, as it's asked per Retarget (#460, compose once). */
+const firstFailureOf = Arr.findFirst<OverrideEntry, VariantTarget.VariantFailure>((layer) => layer.failure)
+
+/** The first of a resolution's entries' resolvers that threw, and its variant's name (#979). */
+export const failureOf = (resolution: Resolution): Option.Option<VariantTarget.VariantFailure> => firstFailureOf(resolution.layers)
+
+/**
+ * An element's dynamic variants that throw: its last good resolution, and each variant failing now with
+ * the places that saw it fail. One an element, made by its binding with `report` on its runtime, and
+ * read through {@link keptOf}, {@link reportStart} and {@link orchestrationOf}: each variant is
+ * reported once, until it resolves again.
+ */
+export interface VariantFailures extends VariantTree.DelayFailures {
+  /** Its last resolution with no failure: what {@link keptOf} gives while one carries a failure. */
+  last: Resolution | undefined
+  /** Each failing variant, by name, and where it was seen; made at the first failure: most elements never have one. */
+  failing: Map<string, number> | undefined
+  /** The runtime its failures are reported on, at Error. */
+  readonly runtime: Pick<WardicServices.Runner<never>, "runFork">
+}
+
+/** An element's {@link VariantFailures}, none failing yet, reported on `runtime`. */
+// #979 (bench:solid's mount): one plain object an element, read by the functions below, not closures, and
+// holding its runtime: its report is made only at a failure. A report made once a runtime and found in a
+// WeakMap cost Solid 1's mount 6% (the lookup, an element).
+export const variantFailuresOf = (runtime: Pick<WardicServices.Runner<never>, "runFork">): VariantFailures => ({ last: undefined, failing: undefined, delayFailing: false, runtime })
+
+/** Where a variant's failure was seen, until each resolves it again: its element's resolutions, and its orchestration. */
+const RESOLVING = 1
+const ORCHESTRATING = 2
+
+// #979 (ADR-0074; Q6 and its review): a resolver's throw is its element's alone. Each variant, by name,
+// is reported as it starts failing and fails until every place that saw it fail resolves it again, so
+// a throw its resolutions and its orchestration both see is reported once. Setup resolves with no
+// values, as orchestration does, so a setup failure counts for both: a resolver that throws only with
+// no values isn't reported again at the first change its orchestration reads.
+const failedAt = (failures: VariantFailures, failure: VariantTarget.VariantFailure, at: number): void => {
+  const name = UndefinedOr.match(failure.name, { onDefined: identity, onUndefined: () => "" })
+  if (Predicate.isUndefined(failures.failing)) failures.failing = new Map()
+  const before = failures.failing.get(name)
+  if (Predicate.isUndefined(before)) {
+    failures.failing.set(name, at)
+    variantFailedOn(failures.runtime)(failure)
+    return
+  }
+  failures.failing.set(name, before | at)
+}
+
+const resolvedAt = (failing: Map<string, number>, name: string | undefined, at: number): void => {
+  if (Predicate.isUndefined(name)) return
+  const before = failing.get(name)
+  if (Predicate.isUndefined(before)) return
+  const after = before & ~at
+  if (after === 0) {
+    failing.delete(name)
+    return
+  }
+  failing.set(name, after)
+}
+
+/** `next`, else, while it carries a failure, the element's last good resolution: it keeps its target. */
+// Per Retarget, per element (#460, compose once): statements; nothing done while nothing fails.
+export const keptOf = (failures: VariantFailures, next: Resolution): Resolution => {
+  const failure = failureOf(next)
+  if (Option.isSome(failure)) {
+    failedAt(failures, failure.value, RESOLVING)
+    // The first one has no last good one: its failed entry resolved to nothing.
+    const last = failures.last
+    if (Predicate.isUndefined(last)) return next
+    return last
+  }
+  failures.last = next
+  const failing = failures.failing
+  if (Predicate.isUndefined(failing) || failing.size === 0) return next
+  Arr.forEach(next.layers, (layer) => resolvedAt(failing, layer.name, RESOLVING))
+  return next
+}
+
+/** A start's failure, setup's or a re-entry's fresh start's: setup resolves as orchestration does, so it stands for both until each resolves the variant again. */
+export const reportStart = (failures: VariantFailures, start: Start): void => {
+  if (Option.isSome(start.failure)) failedAt(failures, start.failure.value, RESOLVING | ORCHESTRATING)
+}
+
+/** What an element's orchestration resolves, told to its failures: made by a variant node that orchestrates. */
+export const orchestrationOf =
+  (failures: VariantFailures): VariantTarget.Orchestrated =>
+  (entry, failure) => {
+    if (Option.isSome(failure)) {
+      failedAt(failures, failure.value, ORCHESTRATING)
+      return
+    }
+    const failing = failures.failing
+    if (Predicate.isUndefined(failing) || failing.size === 0) return
+    Arr.forEach(Arr.ensure(entry), (name) => resolvedAt(failing, name, ORCHESTRATING))
+  }
 
 /**
  * The Snapshot: each key's last emitted value, a number or a string, and the numeric velocities.
@@ -1978,15 +2135,21 @@ export interface FollowNow {
 
 /** What an **Imperative animation** tells of its legs on one element (#433). */
 export interface ImperativeHooks {
-  /** Every leg it started on the element landed, told after the gate's flush of their last frames. */
-  readonly settled: () => void
+  /**
+   * Every leg it started on the element landed, told after the gate's flush of their last frames:
+   * `landed` false when a key of it was taken by a later animation, which it then never lands (#951).
+   */
+  readonly settled: (landed: boolean) => void
   /** A leg failed, reported already (ADR-0030). */
   readonly failed: (cause: Cause.Cause<unknown>) => void
 }
 
 /** An **Imperative animation** on one element (#433): its legs, built at the call, run through its Playhead. */
 export interface ImperativeTrack {
-  /** Run every leg from the Playhead's time: those running end first, so a seek starts them again there. */
+  /**
+   * Run every leg from the Playhead's time: those running end first, so a seek starts them again there,
+   * and its keys are taken back from whatever draws them now.
+   */
   readonly run: () => void
   /** End every leg where it is: its keys stay there, the animation's. */
   readonly stop: () => void
@@ -2858,7 +3021,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       // Its transition asked last, for a key already there alone: per key, per Retarget. A quiet
       // mount's never asks (#475): Motion animates nothing at a first render that starts at its
       // `animate`, whatever velocity its transition gives (`animation-state.ts`, `shouldAnimate`).
-      if (still && Predicate.isUndefined(stops) && (quiet || !givesVelocity(keyTransitionOf(resolution, groups, key, transition, elementTransition), key))) {
+      if (still && Predicate.isUndefined(stops) && (quiet || !RetargetLegs.givesVelocity(keyTransitionOf(resolution, groups, key, transition, elementTransition), key))) {
         if (Predicate.isUndefined(stays)) stays = new Set()
         stays.add(key)
         if (Predicate.isUndefined(there)) there = {}
@@ -2878,6 +3041,19 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     resolvedNow = t
     owners.forEach(giveUpUnresolved)
     keepTheRest()
+    // A key only `initial` sets stays where it put it (#1022), as Motion keeps it: at the first Retarget, one
+    // the resolved target doesn't name joins the keys already there, written with them as the element's first
+    // commit takes its Starting style off. The gate keeps it after; a later layer that sets it returns it as
+    // any. A Batch member's are its Batch's, which draws its groups.
+    if (Predicate.isUndefined(lastResolution)) {
+      if (Predicate.isUndefined(member)) {
+        Arr.forEach(Rec.keys(initialValues), (key) => {
+          if (Object.hasOwn(resolved, key)) return
+          if (Predicate.isUndefined(there)) there = {}
+          there[key] = UndefinedOr.getOrThrow(snapshot.values[key])
+        })
+      }
+    }
     // The keys this Retarget starts legs for: all of them, unless some stay.
     let fresh: Values.Values = t
     if (Predicate.isNotUndefined(stays)) {
@@ -2955,7 +3131,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     // animation is skipped (#468): the keys found above, and those Keyframes of two stops start from their first.
     let measured: RetargetLegs.MeasuredPairs | undefined
     if (!reduce && !skipped && (Predicate.isNotUndefined(measuring) || Predicate.isNotUndefined(keyframesNow))) {
-      measured = measuredOf(measuredPairs, element, measuringOf(measuring, keyframesNow), from, fresh, snapshot.values, manyStops)
+      measured = measuredOf(measuredPairs, element, measuringOf(measuring, keyframesNow), from, fresh, snapshot.values, manyStops, runtime, id)
     }
     let told: ToldNames | undefined
     if (!silent) told = namesToldOf(animation, resolution, lastResolution)
@@ -2974,12 +3150,16 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       legGroups = split.tags
     }
     // The Handoff (#48, ADR-0044 decision 6): the first Retarget that starts picks the Appear
-    // animation up as far in as it has got, read at the legs' first tick.
+    // animation up as far in as it has got, read at the legs' first tick. Its legs keep the frame
+    // timeline's time, where the Appear animation's `currentTime` is (#1026).
+    let takenOver = false
     if (Predicate.isNotUndefined(handoff)) {
+      takenOver = true
       const taken = handoff
       handoff = undefined
       if (Predicate.isNotUndefined(diagnostics)) {
-        diagnostics.checkHandoff(runtime, id, taken, { tag, from, to: fresh, transition: baseTransition, reduced: reduce, layout: isLayoutNode(c), stops: manyStops, ...AppearHandoff.skippedField(skipped), ...templateField(c.transformTemplate) })
+        // With the keys it leaves where they are (#1004), which the server's rule holds beside the moving ones.
+        diagnostics.checkHandoff(runtime, id, taken, { tag, from, to: fresh, transition: baseTransition, reduced: reduce, layout: isLayoutNode(c), stops: manyStops, ...AppearHandoff.skippedField(skipped), ...templateField(c.transformTemplate), held: there })
       }
       const at = AppearHandoff.startAtOf(taken, baseTransition, delayOf(transition))
       retargetLegs = Arr.map(retargetLegs, (one) => RetargetLegs.startingAt(one, at))
@@ -3023,7 +3203,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     // leg draws the keys it animates (#325) until a later Retarget takes them.
     Arr.forEach(retargetLegs, (leg: RetargetLegs.Leg, i): void => {
       if (Predicate.isNotUndefined(legGates)) gateNow = legGates[i]
-      const running = runningOf(leg.to, resolution, landing, leg._tag)
+      const running = runningOf(leg.to, resolution, landing, leg._tag, takenOver)
       own(running)
       runLeg(running, legProgram(leg, running, variables))
     })

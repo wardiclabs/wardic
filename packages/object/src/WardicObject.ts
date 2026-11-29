@@ -6,7 +6,8 @@
  *
  * - **Keys** are an object's own properties, by name: `animate(sprite, { x: 100 })` writes `sprite.x`.
  *   Each starts from the property's value when the animation starts. A key the object doesn't have,
- *   or whose value is neither a number nor a string, is an error naming it.
+ *   can't write, or whose value is neither a number nor a string, is an error at the call naming it,
+ *   and the call takes nothing: what animated the other keys runs on.
  * - **Values** are numbers, and strings with a unit or of numbers (`"10px"`, `"0 0 4px"`). An array in
  *   a target is keyframes, as Motion's.
  * - **Transitions** are Motion's by a key's name when a key gives none: a spring for a transform's
@@ -68,16 +69,92 @@ import * as ObjectRenderer from "./ObjectRenderer.ts"
 import * as ObjectValues from "./ObjectValues.ts"
 import * as PumpedFrames from "./PumpedFrames.ts"
 
-/** A key of `T` Wardic animates: one whose value is a number or a string. */
-export type AnimatableKey<T> = { readonly [K in keyof T]-?: T[K] extends number | string ? K : never }[keyof T] & string
+/**
+ * A key of `T` Wardic animates, by name: one whose value is a number or a string. An optional one among
+ * them: `animate` throws if the object lacks it when called. A numeric key by its name too, as `"0"`, a
+ * number index's as `` `${number}` ``: a typed array's elements, not its own numbers (`length`,
+ * `byteLength`, `byteOffset`, `BYTES_PER_ELEMENT`), which it can't write. An array has none: a list is
+ * many Subjects.
+ */
+// #963: over an array, the mapped keys come out as `string`, so an inline sequence, read as a list of
+// arrays, looked like Subjects of any name, its options unchecked. `[T]`, not `T`: a union of Subjects
+// (a mixed list's) keeps only the keys its members share, not distributed over each.
+// #964: a key's `undefined` left out, an optional key's; one that only ever holds `undefined` has none.
+// A number key by its name, so the keys stay strings, as the run time reads them.
+export type AnimatableKey<T> = [T] extends [ReadonlyArray<unknown>]
+  ? never
+  : Exclude<{ readonly [K in keyof T]-?: [Defined<T[K]>] extends [never] ? never : Defined<T[K]> extends number | string ? KeyName<K> : never }[keyof T], TypedArrayOwnKey<T>>
 
-/** A target for `T`: each of its animatable keys a value or keyframes, with a transition and a Transition end. */
-export type ObjectTarget<T> = {
-  readonly [K in AnimatableKey<T>]?: T[K] | Config.WardicKeyframes<T[K]>
-} & {
-  readonly transition?: Config.WardicTransition | undefined
-  readonly transitionEnd?: { readonly [K in AnimatableKey<T>]?: T[K] } | undefined
+/** A typed array's own numbers, which it can't write: on `T`, or on any of a list's. */
+// #968: their writes threw each frame. Only these: `readonly` says nothing at run time, a Readonly<…>
+// being writable. Distributed, so a list with a typed array in it leaves them out too.
+type TypedArrayOwnKey<T> = T extends ArrayBufferView ? "length" | "byteLength" | "byteOffset" | "BYTES_PER_ELEMENT" : never
+
+/** A key's value with its `undefined` left out: an optional key's, as the object holds it. */
+type Defined<V> = Exclude<V, undefined>
+
+/** A key's name: a number key's as a string, as the run time reads it. */
+type KeyName<K> = K extends string ? K : K extends number ? `${K}` : never
+
+/** A key's name as a target writes it: a numeric one as its number, a name that only reads as one (`"01"`) as itself. */
+// #964: a `${number}` index never checks a numeric key's value (`{ 0: "x" }`), in TS 6 or 7; a number
+// index does. `"01"` infers `number`, so a name is a number only if that number prints as it.
+type TargetKey<K> = K extends `${infer N extends number}` ? (`${N}` extends K ? N : K) : K
+
+/** The value `T` holds under its key named `K`, without `undefined`: a numeric name's at its number. */
+type HeldAt<T, K> = Defined<K extends keyof T ? T[K] : K extends `${infer N extends number}` ? T[N & keyof T] : never>
+
+/**
+ * A target for `T`: each of its animatable keys a value or keyframes, never `undefined` (an optional
+ * key's too), a numeric key by its index (a typed array's element, `{ 0: 1 }`); a transition, with an
+ * entry under any of those keys, which `animate`'s options are laid over field by field; and a
+ * Transition end, its values set once the object lands. An array has none that fits: `animate` reads
+ * one as a list of Subjects, or a sequence, never as one Subject.
+ */
+// #963: else an inline sequence with options, read as a list of arrays, fit the subject signature
+// with whatever options fit an array's target (`{}`, a `transition`), unchecked, its Segments with it.
+export type ObjectTarget<T> = [T] extends [ReadonlyArray<unknown>]
+  ? NotOneSubject
+  : {
+      readonly [K in AnimatableKey<T> as TargetKey<K>]?: ValueAt<T, K>
+    } & {
+      /** How it gets there: a spring, a tween or an inertia, with an entry under any of `T`'s keys it animates. */
+      readonly transition?: Config.WardicTransitionFor<AnimatableKey<T>> | undefined
+      /**
+       * Values set once it lands, with no animation, each under a key the object has and can write: one
+       * it lacks or can't write is an error at the call, as a key it animates is. One it has lost, or can
+       * no longer write, by then is reported and left as it is, and the rest are set.
+       */
+      readonly transitionEnd?: TransitionEndOf<T> | undefined
+    }
+
+/** The target an array meets, which nothing fits: its name says why. */
+type NotOneSubject = { readonly "an array isn't one Subject: a list of them, or a sequence, whose options are WardicSequenceOptions": never }
+
+/** A target's value for `T`'s key named `K`: one of its values, or keyframes of them. */
+type ValueAt<T, K> = HeldAt<T, K> | Config.WardicKeyframes<HeldAt<T, K>>
+
+/** `T`'s Transition end: values for its animatable keys, set once it lands. */
+type TransitionEndOf<T> = { readonly [K in AnimatableKey<T> as TargetKey<K>]?: HeldAt<T, K> }
+
+/**
+ * A target for `T` whose keys are any name (it has an index signature), checked key by key as given
+ * (`G`): `transition` as a transition, `transitionEnd` as its Transition end, and any other key as one
+ * of `T`'s values or keyframes. Since any name is one of its keys, a misspelt key isn't caught.
+ */
+// #958: as an ObjectTarget, its keys an index signature, `transition` and `transitionEnd` would have
+// to be values too, which no transition is.
+type AnyKeyTarget<T, G> = {
+  readonly [P in keyof G]: P extends "transition"
+    ? Config.WardicTransitionFor<string> | undefined
+    : P extends "transitionEnd"
+      ? TransitionEndOf<T> | undefined
+      : ValueAt<T, P>
 }
+
+/** Where `T`'s keys are any name, the target given, checked key by key ({@link AnyKeyTarget}); else nothing, an {@link ObjectTarget} its target. */
+// Beside ObjectTarget<T>, not in place of it: a target typed as one, a wrapper's among them, still fits.
+type AnyKeyTargetFor<T, G> = string extends AnimatableKey<T> ? AnyKeyTarget<T, G> : never
 
 /** A Segment of objects, `[subject, target, options?]`: an object, or a list of them. Motion's. */
 export type ObjectSegment =
@@ -95,11 +172,30 @@ export type ObjectSequence = ReadonlyArray<Imperative.WardicSequenceLabel | Obje
 /**
  * `animate(subject, target, options?)` animates an object, or each of a list of them, to `target`;
  * `animate(sequence, options?)` plays a sequence. Either returns its Playback controls. Motion's.
+ * The options' transition takes an entry under any of the keys the Subject animates: a Batch's, its keys.
+ * A Subject whose keys are any name (an index signature) has its target checked key by key as given,
+ * though a misspelt key isn't caught, any name being one of its keys; naming its type, `animate<T>(…)`,
+ * checks its keys as values only.
  */
 export interface ObjectAnimate {
-  <T extends object>(batch: ObjectBatch.ObjectBatch<T> | ObjectBatch.Member<T>, target: ObjectBatch.Target<T>, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
-  <T extends object>(subject: T | ReadonlyArray<T>, target: ObjectTarget<T>, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
+  <T extends object>(batch: ObjectBatch.ObjectBatch<T> | ObjectBatch.Member<T>, target: ObjectBatch.Target<T>, options?: Imperative.WardicAnimateOptionsFor<ObjectBatch.NumberKey<T>>): Imperative.WardicPlaybackControls
+  // #959: a Subject whose type is assignable to a string record (an object literal's, an index
+  // signature's, a Record), its type inferred from it alone. Through `T | ReadonlyArray<T>`, an index
+  // signature reads as a list's members, and `T` falls back to `object`. Classes and arrays aren't
+  // string records, so they take the last signature, as before.
+  <T extends Readonly<Record<string, unknown>>, const G extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>>(
+    subject: T,
+    target: ObjectTarget<T> | AnyKeyTargetFor<T, G>,
+    options?: Imperative.WardicAnimateOptionsFor<AnimatableKey<T>>,
+  ): Imperative.WardicPlaybackControls
   (sequence: ObjectSequence, options?: Imperative.WardicSequenceOptions): Imperative.WardicPlaybackControls
+  // Last, since past three overloads TypeScript reports only the last one's error: a Subject's target
+  // misspelt names its key, rather than "not a sequence".
+  <T extends object, const G extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>>(
+    subject: T | ReadonlyArray<T>,
+    target: ObjectTarget<T> | AnyKeyTargetFor<T, G>,
+    options?: Imperative.WardicAnimateOptionsFor<AnimatableKey<T>>,
+  ): Imperative.WardicPlaybackControls
 }
 
 /** A runtime's options. */

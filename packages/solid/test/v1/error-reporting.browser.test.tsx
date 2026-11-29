@@ -12,7 +12,7 @@ import * as References from "effect/References"
 import { createEffect, createSignal, ErrorBoundary, onCleanup, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { runWatch } from "../../src/v1/provider.tsx"
-import { BROKEN, envWith, errorsNamed, type Logged } from "../report-env.ts"
+import { BROKEN, breakableVariants, envWith, errorsNamed, type Logged } from "../report-env.ts"
 import { opacityOf, raf, retryGesture, until } from "../browser-helpers.ts"
 
 /**
@@ -107,6 +107,173 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     expect(reports).toEqual(["blend broke"])
   })
 
+  it("a variant's resolver that throws at a change (#979): its element keeps its last target, the one beside it moves, reported once; it moves once it resolves", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    const breakable = breakableVariants("bright")
+    const half = { opacity: 0.5 }
+    const [state, setState] = createSignal("half")
+    const FAST = { type: "tween", duration: 0.1 } as const
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <wardic.div data-k="a" variants={{ ...breakable.variants, half }} initial="hidden" animate={state()} transition={FAST} />
+        <wardic.div data-k="b" variants={{ hidden: { opacity: 0 }, half, bright: { opacity: 1 } }} initial="hidden" animate={state()} transition={FAST} />
+      </WardicProvider>
+    ))
+    const a = container.querySelector<HTMLElement>('[data-k="a"]')!
+    const b = container.querySelector<HTMLElement>('[data-k="b"]')!
+    await until(() => opacityOf(a) === 0.5 && opacityOf(b) === 0.5)
+    breakable.break()
+    // Before #979, the throw came out of this set, and Solid 1 dropped the update: neither moved again.
+    setState("bright")
+    await until(() => opacityOf(b) === 1)
+    await raf()
+    // Its last target, not its Base (opacity 0), as a resolution to nothing would give.
+    expect(opacityOf(a), "a kept its last target").toBe(0.5)
+    breakable.heal()
+    setState("half")
+    await raf()
+    setState("bright")
+    await until(() => opacityOf(a) === 1)
+    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.cause).toContain("its variant broke")
+    expect(failed[0]!.annotations, "the variant named").toMatchObject({ variant: "bright" })
+    expect(reports).toEqual(["its variant broke"])
+  })
+
+  it("a variant's resolver that throws from its setup (#979): reported once for each element, which starts without it, and the one beside them animates", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    const broken = {
+      hidden: { opacity: 0 },
+      shown: (): { opacity: number } => {
+        throw new Error("its variant broke")
+      },
+    }
+    // Its exit's resolver throws at setup only (the Starting style resolves every variant), so setup alone reports it.
+    const exitBroken = {
+      shown: { opacity: 1 },
+      gone: (): { opacity: number } => {
+        throw new Error("its exit broke")
+      },
+    }
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <wardic.div data-k="a" variants={broken} initial="hidden" animate="shown" transition={{ type: "tween", duration: 0.1 }} />
+        <wardic.div data-k="c" variants={exitBroken} animate="shown" exit="gone" />
+        <wardic.div data-k="b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: "tween", duration: 0.1 }} />
+      </WardicProvider>
+    ))
+    const a = container.querySelector<HTMLElement>('[data-k="a"]')!
+    const b = container.querySelector<HTMLElement>('[data-k="b"]')!
+    // Before #979, the throw came out of render(). Its setup and its first resolution throw alike: one report.
+    await until(() => opacityOf(b) === 1)
+    expect(opacityOf(a), "a at its initial").toBe(0)
+    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    expect(failed.map((line) => line.annotations["variant"]).sort()).toEqual(["gone", "shown"])
+    expect(reports.sort()).toEqual(["its exit broke", "its variant broke"])
+  })
+
+  it("a variant's resolver that throws only as its orchestration reads it (#979): reported once, and it and its Variant child animate", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    let broken = false
+    // Its orchestration resolves it with no values, its own resolution with the element's: broken after
+    // setup, it throws for the orchestration only.
+    const parent = {
+      closed: { opacity: 0 },
+      open: (_: unknown, current: Readonly<Record<string, number | string>>) => {
+        if (broken && Object.keys(current).length === 0) throw new Error("its orchestration broke")
+        return { opacity: 1, transition: { type: "tween", duration: 0.1, staggerChildren: 0.05 } }
+      },
+    }
+    const child = { closed: { opacity: 0 }, open: { opacity: 1, transition: { type: "tween", duration: 0.1 } } } as const
+    const [state, setState] = createSignal("closed")
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <wardic.div data-k="parent" variants={parent as never} initial="closed" animate={state()}>
+          <wardic.div data-k="child" variants={child} />
+        </wardic.div>
+      </WardicProvider>
+    ))
+    const p = container.querySelector<HTMLElement>('[data-k="parent"]')!
+    const c = container.querySelector<HTMLElement>('[data-k="child"]')!
+    await raf()
+    broken = true
+    setState("open")
+    await until(() => opacityOf(p) === 1 && opacityOf(c) === 1)
+    setState("closed")
+    await until(() => opacityOf(c) === 0)
+    setState("open")
+    await until(() => opacityOf(c) === 1)
+    // Before #979's review, orchestration's throw went unreported.
+    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.cause).toContain("its orchestration broke")
+    expect(failed[0]!.annotations).toMatchObject({ variant: "open" })
+  })
+
+  it("a whileHover resolver that throws (#979): reported once, and the element still moves at its next change", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    const breakable = breakableVariants("lift")
+    const [state, setState] = createSignal("hidden")
+    const variants = { ...breakable.variants, shown: { opacity: 1 } }
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <wardic.div data-k="a" variants={variants} initial="hidden" animate={state()} whileHover="lift" transition={{ type: "tween", duration: 0.1 }} />
+      </WardicProvider>
+    ))
+    const a = container.querySelector<HTMLElement>('[data-k="a"]')!
+    await raf()
+    breakable.break()
+    a.dispatchEvent(new PointerEvent("pointerenter", { pointerId: 1, bubbles: true }))
+    await raf()
+    a.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 1, bubbles: true }))
+    await raf()
+    // Before #979, Solid 1's update dropped at the hover's throw left the element frozen.
+    setState("shown")
+    await until(() => opacityOf(a) === 1)
+    expect(errorsNamed(logs, "wardic.ward: a variant failed")).toHaveLength(1)
+    expect(reports).toEqual(["its variant broke"])
+  })
+
+  it("an exit variant's resolver that throws (#979): it leaves without its exit, reported, and the leaver beside it exits; onExitComplete told", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    const breakable = breakableVariants("gone")
+    let completes = 0
+    const [shown, setShown] = createSignal(true)
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <AnimatePresence onExitComplete={() => completes++}>
+          <Show when={shown()}>
+            <wardic.div data-k="a" variants={breakable.variants} exit="gone" />
+            <wardic.div data-k="b" exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.3 }} />
+          </Show>
+        </AnimatePresence>
+      </WardicProvider>
+    ))
+    await raf()
+    const b = container.querySelector<HTMLElement>('[data-k="b"]')!
+    breakable.break()
+    // Before #979, the throw came out of this set: a stayed for good, and b went with no exit.
+    setShown(false)
+    await raf()
+    await raf()
+    expect(container.querySelector('[data-k="a"]'), "a left at once").toBeNull()
+    expect(b.isConnected, "b exiting").toBe(true)
+    await until(() => !b.isConnected, 2000)
+    // Told: as for a leaver with no exit beside one exiting, which tells it as each leaves (not #979's).
+    await until(() => completes > 0, 2000)
+    const failed = errorsNamed(logs, "wardic.presence: an exit variant failed")
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.cause).toContain("its variant broke")
+    expect(failed[0]!.annotations).toMatchObject({ variant: "gone" })
+    expect(reports).toEqual(["its variant broke"])
+  })
+
   it("presence's onExitComplete (#257): one that throws is logged at Error with its cause, reported once, and the presence goes on", async () => {
     const logs: Array<Logged> = []
     const reports: Array<string> = []
@@ -168,6 +335,67 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("the app's onHoverStart broke")
     expect(reports).toEqual(["the app's onHoverStart broke"])
+  })
+
+  it("a gesture callback (#979 group I, row 26): one throwing at each hover is reported once a run, again after a clean call; each callback's run its own", async () => {
+    const logs: Array<Logged> = []
+    const reports: Array<string> = []
+    let starts = 0
+    let ends = 0
+    let startBreaks = true
+    const { container } = render(() => (
+      <WardicProvider env={envWith({ logs, reports })}>
+        <wardic.div
+          data-hover
+          onHoverStart={() => {
+            starts++
+            if (startBreaks) throw new Error(`the app's onHoverStart broke at ${starts}`)
+          }}
+          onHoverEnd={() => {
+            ends++
+            throw new Error(`the app's onHoverEnd broke at ${ends}`)
+          }}
+          style={{ width: "40px", height: "40px", "margin-top": "60px", "margin-left": "60px" }}
+        />
+        <wardic.div
+          data-other
+          onHoverStart={() => {
+            throw new Error("the other's onHoverStart broke")
+          }}
+          style={{ width: "40px", height: "40px", "margin-left": "60px" }}
+        />
+      </WardicProvider>
+    ))
+    const el = container.querySelector<HTMLElement>("[data-hover]")!
+    const other = container.querySelector<HTMLElement>("[data-other]")!
+    const enter = (): boolean => el.dispatchEvent(new PointerEvent("pointerenter", { pointerId: 1, pointerType: "mouse", isPrimary: true }))
+    const leave = (): boolean => el.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 1, pointerType: "mouse", isPrimary: true }))
+    await retryGesture(enter, leave, () => starts > 0)
+    /** A hover's end, then its next start. */
+    const again = async (): Promise<void> => {
+      const [s, e] = [starts, ends]
+      leave()
+      await until(() => ends === e + 1)
+      enter()
+      await until(() => starts === s + 1)
+    }
+    await again()
+    await again()
+    expect(reports, "each callback's run, once").toEqual(["the app's onHoverStart broke at 1", "the app's onHoverEnd broke at 1"])
+    // A clean start ends its run, not onHoverEnd's.
+    startBreaks = false
+    await again()
+    startBreaks = true
+    await again()
+    expect(reports).toEqual(["the app's onHoverStart broke at 1", "the app's onHoverEnd broke at 1", "the app's onHoverStart broke at 5"])
+    expect(errorsNamed(logs, "wardic.gesture: onHoverStart failed")).toHaveLength(2)
+    leave()
+    // Another element's onHoverStart: a run of its own, though this one's goes on.
+    const enterOther = (): boolean => other.dispatchEvent(new PointerEvent("pointerenter", { pointerId: 2, pointerType: "mouse", isPrimary: true }))
+    const leaveOther = (): boolean => other.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 2, pointerType: "mouse", isPrimary: true }))
+    await retryGesture(enterOther, leaveOther, () => reports.includes("the other's onHoverStart broke"))
+    leaveOther()
+    expect(errorsNamed(logs, "wardic.gesture: onHoverStart failed")).toHaveLength(3)
   })
 
   it("onUpdate (#257 item 4): one that throws every frame is reported at its run's first; a frame it returns ends the run", async () => {
@@ -333,7 +561,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     expect(errorsNamed(logs, "wardic.runScoped: a fiber failed"), "the track goes on").toEqual([])
   })
 
-  it("drag's release, on a drag transition core rejects (#66): reported, the element rests where dropped, and the next drag drags", async () => {
+  it("drag's release, on a drag transition core rejects (#66): reported once a run, the element rests where dropped, and the next drag drags", async () => {
     const logs: Array<Logged> = []
     const reports: Array<string> = []
     const { container } = render(() => (
@@ -354,11 +582,13 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     await raf()
     await raf()
     expect(el.style.transform, "where it was dropped, not back at the origin").toContain("translateX(40px)")
-    // The track goes on: the next drag drags from there, and its release fails alone too.
+    // The track goes on: the next drag drags from there, and its release fails alone too, in the same
+    // run of the track's releases, so not reported again (#979 group I, row 28).
     await dragOf(el, 40, 80)
-    await until(() => reports.length > 1)
-    expect(reports).toHaveLength(2)
+    await raf()
+    await raf()
     expect(el.style.transform).toContain("translateX(80px)")
+    expect(reports).toHaveLength(1)
     expect(errorsNamed(logs, "wardic.runScoped: a fiber failed")).toEqual([])
   })
 })

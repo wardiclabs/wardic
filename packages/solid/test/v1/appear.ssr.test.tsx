@@ -63,6 +63,18 @@
 //   waits for the JavaScript, naming its tag and keys; `true`, or no `appear`, says nothing.
 // - AR31 (#618, P1): the provider's `nonce`: the head's `<style>` carries it (a late chunk's, dom's
 //   `Appear.chunkStyle`, in `dom/test/appear.node.test.ts`).
+// - AR32 (#1004): a transform key already at its target, beside one that moves, is held in every stop of the
+//   rule at its value, as the client writes it beside the moving ones: the rule's `transform` replaces the
+//   element's whole, so one left out jumped while the CSS played. A layout node's and a templated element's
+//   rule writes a transform in every stop, so theirs are held beside any moving key.
+// - AR33 (#1018): a key at its target that its transition gives a velocity is kicked, as the client kicks it,
+//   unless the mount starts at its `animate`: a spring's out and back, an inertia's gliding to its bound. A
+//   string isn't kicked: an `auto` at its target is left out, as before, and its element's fade plays.
+// - AR34 (#1019): a Path's axis the target leaves still goes along it from its own value, as the client's does
+//   (`withPathAxes`): x at 10 starts and ends at 10, bent off it midway, where it ran from 0 to 0. One that
+//   isn't a number takes no path, as on the client: `var()` x held, y straight.
+// - AR35 (#1022): a transform key only `initial` sets is held in every stop where `initial` put it, as the
+//   client keeps it; one with a property of its own is left to the inline style, as before.
 // - AR25 (#434): a Variant child that follows the user waits, in its reduced timing too, for a parent
 //   under a config's "never" to settle as that parent plays: its move, not a snap.
 import { DomLive } from "@wardic/dom"
@@ -72,7 +84,7 @@ import { arc, createWard, stagger, wardic, WardicConfig, WardicProvider, type Wa
 import { createResource, For, type JSX, Suspense } from "solid-js"
 import { renderToStream, renderToString } from "solid-js/web"
 import { describe, expect, it } from "vitest"
-import { delayOf, headCss, propertyOf, said, timing } from "../appear-markup.ts"
+import { animationOf, delayOf, headCss, propertyOf, said, stopsOf, timing, xIn } from "../appear-markup.ts"
 import { tagsOf } from "./ssr-helpers.ts"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import * as Option from "effect/Option"
@@ -769,6 +781,140 @@ describe("Appear animations on a server (#48, ADR-0044)", () => {
   it("AR31: the provider's nonce: the head's style carries it; with none, it has none (#618)", () => {
     expect(page(() => <wardic.div {...rise} />, { nonce: "r4nd0m" })).toMatch(/<style data-wardic-appear[^>]*nonce="r4nd0m"/)
     expect(page(() => <wardic.div {...rise} />)).not.toContain("nonce=")
+  })
+
+  it("AR32 (#1004): a transform key already at its target, beside one that moves, is held in every stop at its value", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="x" initial={{ x: 10, rotate: 0 }} animate={{ x: 10, rotate: 45 }} />
+        <wardic.div data-k="depth" initial={{ transformPerspective: 600, rotateY: 0 }} animate={{ transformPerspective: 600, rotateY: 30 }} />
+        <wardic.div data-k="scale" initial={{ y: 20, scale: 2 }} animate={{ y: 0, scale: 2 }} />
+        <wardic.div data-k="x20" initial={{ x: 20, rotate: 0 }} animate={{ x: 20, rotate: 45 }} />
+      </>
+    ))
+    const x = stopsOf(html, "x")
+    expect(x[0], "its first stop its Starting style").toBe("transform:translateX(10px)")
+    expect(x.length, "a rule that moves").toBeGreaterThan(3)
+    expect(x.every((stop) => stop.startsWith("transform:translateX(10px)")), `x held in every stop: ${x.join(" | ")}`).toBe(true)
+    const depth = stopsOf(html, "depth")
+    expect(depth.every((stop) => stop.startsWith("transform:perspective(600px)")), `the depth held in every stop: ${depth.join(" | ")}`).toBe(true)
+    const scale = stopsOf(html, "scale")
+    expect(scale.every((stop) => stop.endsWith("scale(2)")), `scale 2 held in every stop: ${scale.join(" | ")}`).toBe(true)
+    // An element that differs only in its still x plays a rule of its own, holding its own x.
+    const x20 = stopsOf(html, "x20")
+    expect(animationOf(html, "x20").split(" ")[0], "a rule of its own").not.toBe(animationOf(html, "x").split(" ")[0])
+    expect(x20.every((stop) => stop.startsWith("transform:translateX(20px)")), `its own x held: ${x20.join(" | ")}`).toBe(true)
+  })
+
+  it("AR32 (#1004): a held key isn't sampled, so its own transition doesn't time the rule; and none is held beside no moving transform key", () => {
+    const tween = { type: "tween", duration: 0.5 } as const
+    const shown = { hidden: { opacity: 0 }, shown: { opacity: 1 } }
+    const html = page(() => (
+      <>
+        <wardic.section data-k="held" initial="hidden" animate="shown" variants={{ hidden: { x: 10, rotate: 0 }, shown: { x: 10, rotate: 45 } }} transition={{ ...tween, when: "beforeChildren", x: { type: "tween", duration: 3 } }}>
+          <wardic.p data-k="held-child" variants={shown} transition={tween} />
+        </wardic.section>
+        <wardic.section data-k="plain" initial="hidden" animate="shown" variants={{ hidden: { rotate: 0 }, shown: { rotate: 45 } }} transition={{ ...tween, when: "beforeChildren" }}>
+          <wardic.p data-k="plain-child" variants={shown} transition={tween} />
+        </wardic.section>
+        <wardic.div data-k="opacity" initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+      </>
+    ))
+    expect(stopsOf(html, "held").every((stop) => stop.startsWith("transform:translateX(10px)")), "x held").toBe(true)
+    expect(delayOf(animationOf(html, "held-child")), "the child waits for the moving key alone, as without the held one").toBe(delayOf(animationOf(html, "plain-child")))
+    expect(animationOf(html, "held").split(" ")[1], "its rule as long as without the held key").toBe(animationOf(html, "plain").split(" ")[1])
+    const opacity = stopsOf(html, "opacity")
+    expect(opacity.length, "a rule that moves").toBeGreaterThan(3)
+    expect(opacity.some((stop) => stop.includes("transform")), `no transform beside a moving opacity alone: ${opacity.join(" | ")}`).toBe(false)
+  })
+
+  it("AR32 (#1004): a layout node's and a templated element's still transform keys are held beside a moving opacity, as their rule writes a transform in every stop", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="layout" layout initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+        <wardic.div data-k="template" transformTemplate={(_, generated) => `perspective(500px) ${generated}`} initial={{ x: 10, opacity: 0 }} animate={{ x: 10, opacity: 1 }} />
+      </>
+    ))
+    const layout = stopsOf(html, "layout")
+    expect(layout.length, "a rule that moves").toBeGreaterThan(3)
+    expect(layout.every((stop) => stop.includes("transform:translate3d(10px, 0px, 0px)")), `x held on the layout node's projection: ${layout.join(" | ")}`).toBe(true)
+    const template = stopsOf(html, "template")
+    expect(template.every((stop) => stop.startsWith("transform:perspective(500px) translateX(10px)")), `x held through the template: ${template.join(" | ")}`).toBe(true)
+  })
+
+  it("AR33 (#1018): a key at its target that its transition gives a velocity is kicked in the rule, as the client kicks it", () => {
+    const KICK = { type: "spring", stiffness: 300, damping: 20, velocity: 800 } as const
+    const html = page(() => (
+      <>
+        <wardic.div data-k="spring" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: KICK }} />
+        <wardic.div data-k="inertia" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: { type: "inertia", velocity: 800, max: 50 } }} />
+        <wardic.div data-k="alone" initial={{ x: 0 }} animate={{ x: 0 }} transition={KICK} />
+        <wardic.div data-k="quiet" initial={false} animate={{ x: 0, opacity: 1 }} transition={{ x: KICK }} />
+        <wardic.div data-k="still" initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: { ...KICK, velocity: 0 } }} />
+        <wardic.div data-k="auto" initial={{ height: "auto", opacity: 0 }} animate={{ height: "auto", opacity: 1 }} transition={{ height: { ...KICK, velocity: 100 } }} />
+      </>
+    ))
+    const spring = stopsOf(html, "spring").map(xIn)
+    expect(Math.max(...spring), `kicked out: ${spring.join(" ")}`).toBeGreaterThan(5)
+    expect(spring.at(-1), "and back to its target").toBe(0)
+    const inertia = stopsOf(html, "inertia").map(xIn)
+    expect(Math.max(...inertia), `it glides: ${inertia.join(" ")}`).toBeGreaterThan(5)
+    expect(inertia.at(-1), "to its bound").toBeCloseTo(50, 0)
+    expect(animationOf(html, "alone"), "a kick alone plays").not.toBe("")
+    expect(animationOf(html, "quiet"), "a mount that starts at its animate plays nothing").toBe("")
+    const still = stopsOf(html, "still")
+    expect(still.length, "a rule that moves").toBeGreaterThan(3)
+    expect(still.some((stop) => stop.includes("transform")), `no velocity, no kick: ${still.join(" | ")}`).toBe(false)
+    // A string can't be kicked, the element's own `auto` among them: left out, its fade plays.
+    const auto = stopsOf(html, "auto")
+    expect(auto.length, "its fade plays").toBeGreaterThan(3)
+    expect(auto.some((stop) => stop.includes("height")), `no height in the rule: ${auto.join(" | ")}`).toBe(false)
+  })
+
+  it("AR34 (#1019): a Path's still axis goes along it from its own value, as the client's does", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="still" initial={{ x: 10, y: 0 }} animate={{ x: 10, y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="both" initial={{ x: 10, y: 0 }} animate={{ x: 60, y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="no-x" initial={{ y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="var-x" initial={{ x: "var(--a)", y: 0 }} animate={{ x: "var(--a)", y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+      </>
+    ))
+    const still = stopsOf(html, "still")
+    expect(still[0], "from its Starting style").toBe("transform:translateX(10px)")
+    expect(still.some((stop) => Math.abs(xIn(stop) - 10) > 1), `bent off 10 midway: ${still.join(" | ")}`).toBe(true)
+    expect(still.at(-1), "to its target, x where it was").toBe("transform:translateX(10px) translateY(50px)")
+    // Unchanged: both axes moving, and an element with no x, whose path's x runs from 0, as the client's does.
+    const both = stopsOf(html, "both")
+    expect([both[0], both.at(-1)]).toEqual(["transform:translateX(10px)", "transform:translateX(60px) translateY(50px)"])
+    const noX = stopsOf(html, "no-x")
+    expect([noX[0], noX.at(-1)]).toEqual(["transform:none", "transform:translateY(50px)"])
+    // A still axis that isn't a number takes no path, on the client too: y runs straight, the axis held.
+    const varX = stopsOf(html, "var-x")
+    expect(varX.length, "its rule plays").toBeGreaterThan(3)
+    expect(varX.every((stop) => stop.startsWith("transform:translateX(var(--a))")), `x held: ${varX.join(" | ")}`).toBe(true)
+    expect(varX.at(-1)).toBe("transform:translateX(var(--a)) translateY(50px)")
+  })
+
+  it("AR35 (#1022): a transform key only initial sets is held in every stop where initial put it", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="x" initial={{ x: 10, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5 }} />
+        <wardic.div data-k="opacity" initial={{ opacity: 0.2, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5 }} />
+        <wardic.div data-k="path" initial={{ x: 10, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+      </>
+    ))
+    const x = stopsOf(html, "x")
+    expect(x[0], "from its Starting style").toBe("transform:translateX(10px)")
+    expect(x.every((stop) => stop.startsWith("transform:translateX(10px)")), `x held: ${x.join(" | ")}`).toBe(true)
+    expect(x.at(-1)).toBe("transform:translateX(10px) translateY(50px)")
+    // Unchanged: an opacity only initial sets is the inline style's, which holds it.
+    const opacity = stopsOf(html, "opacity")
+    expect(opacity.length, "a rule that moves").toBeGreaterThan(3)
+    expect(opacity.some((stop) => stop.includes("opacity")), `no opacity in the rule: ${opacity.join(" | ")}`).toBe(false)
+    // On a Path, its arc starts there too (#438): where the element is, as the client's does.
+    const path = stopsOf(html, "path")
+    expect([path[0], path.at(-1)]).toEqual(["transform:translateX(10px)", "transform:translateX(10px) translateY(50px)"])
   })
 })
 

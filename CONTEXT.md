@@ -69,7 +69,7 @@ The first step a run added in a **Late window** takes there, at the tick's dt, s
 _Avoid_: Priming step (ADR-0033 removed that: taken in every task, it doubled the first painted step).
 
 **Batch**:
-Many Subjects, or a mesh's instances, animated on the same keys as one run on the **Frame loop** (#665, ADR-0069). Each member's values, velocities and targets are kept together, so a new target turns every member toward it at the speed it already has. Its members are fixed when it's made, or, in a keyed Batch, enter and leave with their items: an entering member animates from its start, and a leaving one plays its exit before it goes. It runs springs and tweens on numbers. A member can be hovered and pressed, and returns to its target when the gesture ends. The latest driver of a key wins per member: a **Ward**, an `animate` or another Batch that takes a member's key starts from where it is and how fast it's moving, and the Batch takes it back the same way. Motion has none: its `animate` over an array runs each Subject on its own, as Wardic's does.
+Many Subjects, or a mesh's instances, animated on the same keys as one run on the **Frame loop** (#665, ADR-0069). Each member's values, velocities and targets are kept together, so a new target turns every member toward it at the speed it already has. Its members are fixed when it's made, or, in a keyed Batch, enter and leave with their items: an entering member animates from its start, and a leaving one plays its exit before it goes. It runs springs and tweens on numbers. A member can be hovered and pressed, and returns to its target when the gesture ends. The latest driver of a key wins per member: a **Ward**, an `animate` or another Batch that takes a member's key starts from where it is and how fast it's moving, and the Batch takes it back the same way. Motion has none: its `animate` over an array runs each Subject on its own, as Wardic's does. One member's failure is its own: a member whose write fails is reported, and the others still move and land (#977).
 _Avoid_: group (a `LayoutGroup`'s, a **Reorder group**'s), instances (three's), swarm, collection.
 
 **Batch member**:
@@ -91,7 +91,7 @@ A key a Retarget resolves to the same target as its running **Leg**: the Leg run
 _Avoid_: protected key (Motion's name for it), kept key.
 
 **Superseded**:
-A run a Retarget ended before it settled. It leaves the **Frame loop** at once and ends normally: neither settled, so it counts toward nothing, nor failed, so nothing reports it.
+A run a Retarget ended before it settled. It leaves the **Frame loop** at once and ends normally: neither settled, so it counts toward nothing, nor failed, so nothing reports it. An **Imperative animation**'s leg Superseded, its last key taken or carried on by its element's own Retarget, ends that animation without landing (#951).
 _Avoid_: cancelled, interrupted (mechanisms: a Superseded run's fiber isn't interrupted).
 
 **Snapshot**:
@@ -103,7 +103,7 @@ One Primitive run a Retarget starts: the numeric keys' and the string keys' are 
 _Avoid_: interval (a piece of one `animate` or `keyframes` run), segment (a **Sequence**'s step), track.
 
 **Value transition**:
-One value's own transition, inside an element's, a variant's, a gesture target's or an exit's (#301, Motion's): an entry under the value's name. A key runs on its value transition, else the transition's `default` entry, else the transition's own fields; a layout animation on its `layout` entry the same way. Keys on different value transitions are separate Legs. The orchestration (`staggerChildren`, `when` and the rest) stays the whole transition's.
+One value's own transition, inside an element's, a variant's, a gesture target's or an exit's (#301, Motion's): an entry under the value's name. A key runs on its value transition, else the transition's `default` entry, else the transition's own fields; a layout animation on its `layout` entry the same way. Keys on different value transitions are separate Legs. The orchestration (`staggerChildren`, `when` and the rest) stays the whole transition's. Where an **Environment**'s keys are its Subject's (an object's, a scene's), they name its entries; a key named like one of the transition's own fields (`duration`, `type`) has none, and runs on `default` or the fields (#952).
 _Avoid_: per-key transition, override (that's the **Override stack**'s word).
 
 **Config transition**:
@@ -169,7 +169,7 @@ A shadow from `"none"` grows from a transparent zero shadow, and a `padding` of 
 _Avoid_: zero value (a zero with a unit is one kind of empty end).
 
 **Transition end**:
-A target's values set at once, with no animation, once the keys that target animates have landed (#428, Motion's `transitionEnd`): `{ opacity: 0, transitionEnd: { display: "none" } }` hides the element after it fades. Its keys belong to the target's entry in the **Override stack**, so they return to their **Base value** when that entry goes inactive, and a target interrupted before it lands never sets them. The first frame's target sets its own at once. A landing includes them.
+A target's values set at once, with no animation, once the keys that target animates have landed (#428, Motion's `transitionEnd`): `{ opacity: 0, transitionEnd: { display: "none" } }` hides the element after it fades. Its keys belong to the target's entry in the **Override stack**, so they return to their **Base value** when that entry goes inactive, and a target interrupted before it lands never sets them. The first frame's target sets its own at once. A landing includes them. An **Imperative animation**'s is each Subject's, set once that Subject's keys land (#896): its keys are then the animation's, as the keys it animates are, and a cancel, or a seek or replay to before its end, puts them back as they were.
 _Avoid_: end values, final values (a keyframe's last value is its final value).
 
 **Keyframes**:
@@ -185,7 +185,7 @@ A gesture's entry in the **Override stack**: the values its `while*` (`whileHove
 _Avoid_: gesture state, layer (alone).
 
 **Imperative animation**:
-An animation started by a call rather than declared (#433, Motion's `useAnimate`): `animate(subjects, target, options)` from an **Animation scope**, on any **Subject** its Environment names, a Wardic element and a plain one alike (an element on the DOM, an object in a scene), returning its **Playback controls**; on Foldkit an Effect, awaited for its end and interrupted to stop it (ADR-0071 decision 26). On a Wardic element it takes the keys it animates from whatever ran them, and they stay where it leaves them until the element's own target for that key changes: a value's latest animation wins, as in Motion. A key it never touched follows the **Override stack** as ever.
+An animation started by a call rather than declared (#433, Motion's `useAnimate`): `animate(subjects, target, options)` from an **Animation scope**, on any **Subject** its Environment names, a Wardic element and a plain one alike (an element on the DOM, an object in a scene), returning its **Playback controls**; on Foldkit an Effect, awaited for its end and interrupted to stop it (ADR-0071 decision 26). It runs on its target's own transition with the call's options laid over it, field by field (#896; Motion's reads the options alone). On a Wardic element it takes the keys it animates from whatever ran them, and they stay where it leaves them until the element's own target for that key changes: a value's latest animation wins, as in Motion. A key it never touched follows the **Override stack** as ever. A call with a key a Subject can't take, or a `delay` that throws, is an error at the call, and takes nothing from any of its Subjects: what ran their keys runs on (#973, #979). Its `onComplete` runs once it has finished, so one that throws is reported and leaves it finished (#977). A function Segment's callback that throws is reported and told the next frame's value all the same, so its sequence lands (#979).
 _Avoid_: imperative layer (it isn't an entry in the **Override stack**), manual animation.
 
 **Animation scope**:
@@ -193,7 +193,7 @@ The element an **Imperative animation**'s selectors are looked up in, and the ow
 _Avoid_: animation context, root.
 
 **Playback controls**:
-What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time.
+What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time. An animation a later one takes a key from mid-flight never lands, as Motion's never resolves; it ends without landing, as a stop does, once the keys it still draws have landed, or at once with none left (#951). A key taken after it landed, or one that snaps, doesn't count.
 _Avoid_: animation handle, player.
 
 **Sequence**:
@@ -219,6 +219,10 @@ _Avoid_: unit (bare), scale (a transform key), rest scale.
 **Variant child**:
 A Wardic element with `variants` that names none of its variant props (`initial`, `animate`, the five `while*` gestures, `exit`), and doesn't set `inherit={false}`. It joins its nearest Wardic ancestor that has variants of its own (`variants`, or a name on any variant prop): it inherits that ancestor's `initial` and `animate` names, resolved against its own `variants` (the `initial` name as its **Starting style**, read once; an inherited `initial={false}` starts it at its `animate`, #134), takes a stagger slot among the ancestor's variant children, and counts for its `when`. Any other Wardic element passes the names through to its children untouched, except one with `inherit={false}`, which passes none from above it (#50, Motion's rule).
 _Avoid_: registered child, orchestrated child.
+
+**Dynamic variant**:
+A variant given as a function rather than values (Motion's `TargetResolver`): called each time it's resolved, with the element's `custom` (an exit's, its presence's), its values now and their velocities, and returning a target or another variant's name. One that throws is its element's alone (ADR-0074, #979): the element keeps the target it had until a resolution goes through, leaves without that exit (a list's whole exit), and starts without that variant's values. Each is reported (an exit each time it's tried, the rest once until the variant resolves again, its children's orchestration's among them), and every other element goes on.
+_Avoid_: resolver variant, function variant, variant function.
 
 ### Interaction
 
@@ -457,7 +461,7 @@ The pure half of the Renderer — translating engine values into the environment
 _Avoid_: render, format, serialize.
 
 **Identity** (a transform key's):
-The value at which a transform key leaves the element untransformed: 1 for `scale`, `scaleX` and `scaleY`, 0 for the rest. An element whose transform keys are all at their identity is projected with no transform (ADR-0023).
+The value at which a transform key leaves the element untransformed: 1 for `scale`, `scaleX`, `scaleY` and `scaleZ`, 0 for the rest. For the DOM's own transform key, an element's own depth (`transformPerspective`), 0 is no perspective rather than a depth. An element whose transform keys are all at their identity is projected with no transform (ADR-0023).
 _Avoid_: default (Motion's `defaultTransformValue`), zero, rest value.
 
 **Commit**:
@@ -465,7 +469,7 @@ The imperative half of the Renderer — writing a projected patch onto a target.
 _Avoid_: apply, flush, paint.
 
 **Flush gate**:
-The accumulator every binding writes an element's values into. It merges each element's writes by key and commits them onto each element once per Refresh frame, all in one flush (ADR-0006, ADR-0034): at the end of the **Frame loop**'s tick, in the Refresh frame that computed them, or, for a write made outside a tick (a drag's move, a release), at the next Refresh frame (ADR-0033). A **Measure pass**'s own writes are applied at the end of its task (ADR-0018). A server render gets one that does nothing (ADR-0021).
+The accumulator every binding writes an element's values into. It merges each element's writes by key and commits them onto each element once per Refresh frame, all in one flush (ADR-0006, ADR-0034): at the end of the **Frame loop**'s tick, in the Refresh frame that computed them, or, for a write made outside a tick (a drag's move, a release), at the next Refresh frame (ADR-0033). A **Measure pass**'s own writes are applied at the end of its task (ADR-0018). An element whose writes fail is reported, and the others still commit (#969). A server render gets one that does nothing (ADR-0021).
 _Avoid_: batcher, scheduler (Effect's), coordinator (the **Frame loop**'s old name).
 
 **Imperative path**:
@@ -529,7 +533,7 @@ A **Subject** a scene holds for its owner: it joins its parent when it enters, a
 _Avoid_: entity, presence child (the DOM's), node.
 
 **Presence**:
-The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid it's `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29).
+The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid it's `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29). Its `mode="wait"` release that throws (a held child's start) is reported, and the presence goes on (#983).
 _Avoid_: exit group, transition group (solid-transition-group's), presence component (it's the concept; the component is one binding's).
 
 **Presence child**:
@@ -541,11 +545,11 @@ The loop a scene's host runs, one pass a **Refresh frame**: it steps Wardic, the
 _Avoid_: render loop (the renderer's call alone), animation loop, rAF.
 
 **Scene input**:
-A scene's pointer input, as core's `InputSource`: its canvas's pointer events, each hitting the nearest drawn object under the pointer, cast once a **Refresh frame** per pointer while a gesture is watched, and at once for a press or a release. A hit on an object is a hit on each object above it, and an `InstancedMesh`'s instance is hit by its index. Hover follows what moves under a still pointer (#883, ADR-0069 decisions 22 and 23).
+A scene's pointer input, as core's `InputSource`: its canvas's pointer events, each hitting the nearest drawn object under the pointer, cast once a **Refresh frame** per pointer while a gesture is watched, and at once for a press or a release. A hit on an object is a hit on each object above it, and an `InstancedMesh`'s instance is hit by its index. Hover follows what moves under a still pointer (#883, ADR-0069 decisions 22 and 23). A cast that throws is reported, and the frame's writes still run (#979).
 _Avoid_: picking (a GPU pick is one way to hit), raycaster (three's, which casts it).
 
 **Stage**:
-What runs a scene for its owner: its **Host loop**, its input and its canvas's size, ended with its owner. `createStage` makes one on Solid, and the hooks under its Solid context, `WardicStage`, find it there, or are called on it directly. It draws the app's renderer, scene and camera and never makes them. A runtime made outside Solid, a game loop's, can be adopted, its disposal left to its maker.
+What runs a scene for its owner: its **Host loop**, its input and its canvas's size, ended with its owner. `createStage` makes one on Solid, and the hooks under its Solid context, `WardicStage`, find it there, or are called on it directly. It draws the app's renderer, scene and camera and never makes them. A runtime made outside Solid, a game loop's, can be adopted, its disposal left to its maker. A render that throws is reported and its loop goes on, and its end still lands every exit in flight when one's landing throws (#979).
 _Avoid_: canvas (the element it sizes; r3f's component), scene (three's `Scene`, which it draws), runtime (bare: what `WardicThree.make` returns, which a Stage holds).
 
 **Frame effect**:

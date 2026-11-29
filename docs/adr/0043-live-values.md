@@ -409,3 +409,148 @@ A **Timeline value** is a Live value derived from a container's scroll by ranges
 
   The gate's column is *Note (#240)*'s measure again, the progress bar's then.
 - **Size** (`bun run size`, gzip, against `main`): `s1-scroll` and `s2-scroll`, new apps whose values follow a scroll, 103.8 → 107.4 KB (+3.5%) and 125.4 → 129.0 KB (+2.9%): `timeline.ts`, which only they ship. The Slim element's apps +0.5 KB each (+0.6% and +0.5%), PR 1's gate and PR 2's spine (+0.2 KB of it); every other app under the 1% gate.
+
+## Amendment (#979, group D, 2026-11-26): a Live value's failure is its own
+
+ADR-0074's rule (one Subject's failure is its own) for Live values: its row 32, two rows its probe found (#979's 40 and 41), and one its review found (42). ADR-0027 and ADR-0033 each carry a short amendment for their own rows, pointing here.
+
+**What happened** (probed on `main` at 0e8b5768, in Chromium, in every binding):
+1. **A run's dependent** (row 32): a `createTransform` whose function throws, over a follow, a spring, a velocity or time. Effect's registry tells every listener, then throws the first failure back out of `registry.set`, here the run's write. The run died, nobody watching it, its `running` left set: the value frozen for good, its other consumers with it, nothing logged. Only `jump()` brought it back.
+2. **A run's source:** a spring reads its source every step, a velocity at each step. Over a source that throws, either died the same way. A Wardic transform over an app's own Atom threw out of the app's own `set`.
+3. **The Frame loop's hooks** (row 40): a velocity's `afterTick` hook reads its source at every tick, at rest too. The loop called its hooks with no `try`, so one failing source failed the tick: every run on the loop ended, an unrelated ward's leg was reported as `wardic.spine: a leg failed`, and an unrelated follow froze.
+4. **The Flush gate's outputs** (row 41): a throwing dependent of a ward's `read(key)` came out of the gate's write, into the ward's own leg. Its animation ended mid-flight, reported once a Retarget.
+5. **Solid 1:** its function form is a memo, and its throw broke Solid 1's synchronous update. The rest of the update was dropped (an element painted 17.7 where its accessor said 23.2), and what read the failed memo lost its subscription for good.
+6. **Already following the rule:** the DOM's carried `style` keeps its last value; Foldkit's `w.OnUpdate` values are reported once a run by the gate's `onCommit`; Solid 2's memo form logs Solid's own error once and recovers. Foldkit has no transform helper: its apps use `LiveValue.transform`, or an `Atom.map` of their own.
+7. **The gate's outputs as an element unregisters** (row 42, found by the review, probed on the branch at 5019e111): the gate set each to `undefined` with no `try`. An app's Atom over a ward's `atom("x")` that can't take `undefined`, held past the ward's owner, threw out of the unregister and left that output and the later ones mounted for good; at the gate's dispose, the later elements' outputs were skipped too. Both Solid bindings unregister as the ward's owner is disposed: on Solid 1 the throw came out of the app's own `set`, and the cleanups Solid 1 had left in that disposal were skipped, an earlier sibling's in the probe; on Solid 2, out of `flush()`. Solid 2's `read(key)` falls back to where the key rests, so it never gives `undefined`; its Stage ward's `atom(key)` reads the same outputs through object's gate, the same `endOutputs`, not probed; Foldkit never asks for an output.
+
+**Decided (grilled 2026-11-26, Q1–Q10):**
+1. **Every Wardic transform keeps its last value** (Q1): Solid 2's Atom form, the effect that derives it again as its function's Solid reads change, and its memo form; Solid 1's memos; core's `LiveValue.transform`, whose `mixer` is the app's. A function that throws keeps the value it gave last, reported once a run of throws (ADR-0074 rule 3). Its Atom never fails, so nothing over it or under it sees a throw: 1, 2, 4 and 5 at their source, for Wardic's own transforms.
+2. **Its first value** (Q5): with no value yet to keep, its throw is its first reader's. That's `createTransform`'s call where the call reads it (Solid 1's memo, Solid 2's Atom form), a refusal that takes nothing (ADR-0074's scope); Solid 2's memo form, which Solid computes and holds an error of, at its first read; in core, the transform's first reader.
+3. **The loop's hooks** (Q2, row 40): a `try` per hook, at the tick's end and in a Late round, as each run's step has (ADR-0027, *Amendment (#979, group D)*).
+4. **The runs and the gate** (Q3): follow (a spring is one), velocity and time catch their per-frame write and their source reads, and the gate catches each output's set, as its element unregisters and as the gate is disposed too, every output unmounted whatever its dependent does (ADR-0033, *Amendment (#979, group D)*). So an Atom Wardic doesn't wrap, an app's `Atom.map`, can't freeze them: a run's bookkeeping goes on past its write, a spring steers toward its source's last read, and a velocity over a source it can't read reads as still. An app's own Atom still throws out of the app's own `set`: that's Effect's registry, and the app's own code.
+5. **The messages** (Q6), each once a run of throws, cleared by the next clean call:
+
+   | Where | Message |
+   |---|---|
+   | a transform's function (Solid 2's forms, Solid 1's) | `wardic.transform: its function failed` |
+   | a transform's `mixer` (core, so every binding's ranges form; Solid's memo form too) | `wardic.transform: its mixer failed` |
+   | a run's write | `wardic.liveValue: its dependent failed` |
+   | a run's source read | `wardic.liveValue: its source failed` |
+   | the gate's output, annotated with its `id` and `key` | `wardic.gate: an output failed` |
+   | a Frame loop hook | `wardic.frameLoop: an afterTick hook failed` |
+
+6. **Where each is reported** (Q7): Solid's transforms on the provider's runtime, or on Effect's own outside a provider (Solid 1's function form over a signal needs none, as its docs say); core's on the Effect context each value is built with, captured once and used only at a failure (`Effect.runForkWith`), so Foldkit's report through its provider; the gate on its runtime; the loop on the context it was built with.
+7. **Cost** (Q8): see below.
+8. **Found, not here:** a velocity over a follow reads 0 on every frame, nothing throwing (#991).
+
+**Cost.** `bench:core` and `bench:solid` don't run Live values, so a paired microbench (`.tmp/979d/bench/`) times them: core's source on `main` against the branch's, both bundled into one file, nothing throwing. Each scenario's units are 1,000 values, or 100 hooks, over 20 frames. Medians of 21 alternating reps, with a control that times `main` against a second copy of it, on the quiet bench host. The final run (branch, then control):
+
+| scenario | Bun 1.3.13 | control | Node 22.22 | control | Node, Maglev | control |
+|---|---|---|---|---|---|---|
+| a follow, a transform over it | +10.1% | +6.4% | −5.7% | −0.7% | +3.0% | +5.0% |
+| a spring, steering every step | −6.6% | +0.5% | −15.2% | −6.5% | +0.9% | +2.4% |
+| a velocity and its hook | +1.4% | −8.6% | −0.4% | −17.7% | +2.2% | −1.1% |
+| a tick's hooks | +0.0% | +2.4% | +1.7% | −0.5% | +3.4% | +0.5% |
+| the gate's write, an output followed | −11.3% | +4.0% | −3.7% | −0.7% | +1.9% | +1.2% |
+| a ranges transform's change | −6.0% | −3.3% | +21.8% | +1.3% | −1.3% | +0.4% |
+| a function transform's change | −5.6% | +3.3% | −7.0% | +0.1% | +0.3% | +0.4% |
+
+- **Within noise:** every scenario reads within its control's spread in Bun and Node, which swing ±10–25% on identical code here. Node's ranges transform, +21.8% in this run, read −4.4% to −8.9% in four reruns, against controls of +0.6% to −25%. In Node capped at Maglev, V8's middle tier and the tightest (±2%), so do all but one: the velocity's +2.2% read +4.9% and +1.4% in two reruns, against +4.9% and +0.1%.
+- **The one cost, accepted:** a tick's hooks, +3.4% [3.0, 3.8] against +0.5% in Maglev, about 2 ns a hook a tick, and nothing measurable in Node's top tier or Bun. A page has two or three hooks. A function holding the hook's `try` read +6–10%, and one `try` around a loop that goes on at the next hook read no clearer, so the hook keeps a `try` of its own, as each step has; the owner kept it.
+- **`bench:core --base main`** passed in Bun, Node and Chromium, whose loop workloads run the tick's hooks every frame (controls −0.5%, −1.1% and +0.0%). Node's `keyframesValues/loop` read +6.6% on its first run and passed its rerun; Chromium's first run was too noisy (+3.1%), and it passed run alone.
+- **`bench:solid --base main`** passed both bindings (control +0.9%): warm mount Solid 1 −1.2% and Solid 2 +2.4%, Retargets and unmount within ±1%, bytes −0.3%, and retained as `main`'s.
+- **What the first build cost, and why each `try` is written where it is:** a reader and a writer shared by the runs, closures called each frame with the `try` inside, read +8 points on Bun's follow and +16 on its velocity; a wrapper around a transform's function, a few points a change; the gate's `try` inside its loop over an element's outputs Map, +5–8% on Node's write. So each run's `try` is written into its own write and read, the transforms' into the read Solid or the registry calls, and the gate's in a function of its own that its loop calls. Every flag is cleared only when it's set, a check on the clean path.
+
+**Tests** (Q9), each failing on `main` first:
+- **Core** (`packages/test/test/live-value.test.ts`, `TestClock`):
+  - LF1: a follow whose dependent throws keeps following and lands, its other listener hearing every frame, reported once a run of throws;
+  - LF2: a spring over a source that throws holds its last read and goes on once the source recovers;
+  - LF3 (row 40): a velocity over a failing source reads as still, and an unrelated follow lands;
+  - LF4: time whose dependent throws keeps counting;
+  - LF5: `transform` with a throwing `mixer` keeps its last value, its first value's throw its reader's;
+  - LF6: a velocity whose dependent throws rests at 0.
+- **The Frame loop** (`frame-loop.test.ts`): a throwing hook leaves the tick's other hooks and every run going, reported once a run (row 40); TK3 and LW8 now pin the window's close after it.
+- **The gate** (`gate.node.test.ts`): GV8, an output whose dependent throws leaves every write committing and its other output set (row 41); GV9 and GV10 (row 42), an element that unregisters, and a gate disposed, while an output's dependent throws: every output set to `undefined` and unmounted, nothing thrown, reported once.
+- **Solid 2** (`live-values.browser.test.tsx`):
+  - LV18: the function form over a follow keeps its last value, and the follow and its other consumer go on;
+  - LV19: the memo form: Wardic's report, none of Solid's;
+  - LV20: over a ward's `read("x")`, the ward lands;
+  - LV21: its own Solid reads changing while it throws;
+  - LV22 (row 42): a ward whose owner is disposed while an Atom over its `atom("x")` throws on `undefined`: nothing out of the app's `flush()`, every cleanup run.
+- **Solid 1** (`v1/live-values.browser.test.tsx`): LF19, the rest of the update paints; LF20 (row 42), LV22's case: nothing out of the app's own `set`, and the rest of the disposal runs.
+- **Foldkit** (`values.browser.test.ts`): `LiveValue.transform` with a throwing `mixer`, through `Wardic.provide`.
+- **Mutations:** 23 of 23 caught (`.tmp/979d/mutate.py`), and row 42's 4 of 4 (`.tmp/979d/mutate42.py`), each run alone:
+  - each `try` dropped: a run's write and source read, a hook's in a tick and a Late round, an output's, a transform's;
+  - each report dropped, or made at every throw, or never cleared;
+  - a spring's last read lost, and a transform's first throw kept as a value;
+  - row 42's: its `try` dropped, its unmount skipped, its report dropped, and its unmount made only on a clean set.
+  - **Missed first:** velocity's hook without its `try`, as the loop's own `try` caught it there, reported on a context the test's Logger hadn't reached. The core tests now build the loop with it.
+  - **Two each at one seam:** the transform's once by LF5, as Foldkit's test throws once; an output's `try` by GV8, as Solid 2's transform catches its own throw before the gate sees one.
+
+**Size** (`bun run size`): every app grows, within the 1% gate, since every app has the loop and the gate: `s1-slim` +170 B gzipped, `s2-slim` +117, `f-slim` +343, `t2-stage` +141, `t2-features` +213, and the scroll apps the most, about +600. The five budgets were raised by what was measured, to 96.2, 119.0, 198.6, 246.2 and 253.8. Row 42, against `main` with the rest of group D merged: every app −16 to +20 B gzipped, every budget held.
+
+## Amendment (#979, group G, 2026-11-27): a scroll's reader and a pointer's value, each its own
+
+ADR-0074's rule for two Live values a DOM event sets: #979's row 14. ADR-0055's *Amendment (#979, group G)* records the group, its cost and its tests; this is the Live values' part.
+- **A scroll reader** (*Amendment (#233, #234)*): its `registry.set` in a `try`, so a dependent that throws, an app's Atom or a Solid 1 effect over `createScroll`'s values, keeps neither the container's later readers from the scroll nor itself from holding it. Reported once a run of throws, `wardic.scroll: its dependent failed`, on the context the reader is read in: a provider's runtime, as each Live value's since group D, not the source's build, which an app's logger, merged beside `DomLive`, never reaches.
+- **The pointer's values** (`Wardic.pointer`, #833): each of the seven sets in a `try` of its own, written in place, so every value is set at each event. Reported once a run of events that threw, `wardic.pointer: its dependent failed`, with its key.
+- **Pinned by** PS14 and PV4 (dom), SL7 (Solid 1) and Foldkit's `Wardic.pointer` test.
+
+## Amendment (#979, group H, 2026-11-27): a Timeline value's make that throws is its key's
+
+ADR-0074's rule for a Timeline value (*Amendment (#240)*): #979's row 7. ADR-0074's *Amendment (#979, group H)* records the group, its cost and its tests; this is the Timeline values' part.
+- **Its make calls the app's code:** the transform's `ease`, or an app's own interpolator, at every point its keyframes sample, some the frame path never reads. One that threw came out of the binding: Solid 2 halted for good; Solid 1 dropped the update at mount, or threw out of the app's setter as a container's ref arrived, the elements after it missing theirs; Foldkit's mount failed.
+- **Now** the make runs to its Exit in `TimelineKeys`: a failure is reported, `wardic.timeline: a Timeline value failed` with its `key`, and makes none, so the gate draws the key, as it does any key a Timeline value can't run, where group D's transform keeps its last value. It's kept as made: reported once per element, key and derivation, and tried again only for a new derivation.
+- **Its recheck and its cancels** run Wardic's and the browser's code alone: unchanged.
+- **Pinned by** TL9, on both bindings.
+
+## Amendment (#991, 2026-11-28): a velocity's Late step reads from before the change that started it
+
+**What happened.** Found by #979's group D probe. A `velocity` over a `follow`, a `spring`, or another `velocity` read 0 on every frame its source moved, while one over an Atom an app sets read the right speed. A change inside a tick, from its source's own run, starts the velocity's run there, so it takes its Late step in the microtask the tick queues (ADR-0027 *Amendment (#680)*). Its `afterTick` hook had already moved `previous`, where each step reads its change from, to the source's new value. So the Late step read the source against itself, set 0 and ended, and the next frame's change started it again. Reproduced on `main` (4c232274) at core's seam, each frame running its microtasks, as an app's do:
+- over a linear `follow` moving 200 a second: 0, 0, 0, …;
+- a velocity of a velocity: 0 for 3600.
+
+VE3 passed only because its frames run back to back, and the microtask that takes the Late steps never runs between them. The comment above `velocity` predated #680: a run started inside a tick "takes its first step at the next one".
+
+**Decided** (#991's grill, 2026-11-28, Q1–Q11; Q8–Q11 asked once built):
+1. **A tick count tells a run's Late step** (Q1, Q5, Q8, Q10). A run keeps, as it starts, the source before the change that started it (`previous` then) and the Frame loop's tick count. Its first step, if it comes at that count, is its Late step, and reads from the kept value. Any other step reads from the end of the tick before, as before.
+   - **The count:** the Frame loop's shape gives `tickCount` (`internal/frameLoop.ts`), one add a tick. Neither a Late round nor a binding's hint window is a tick, so a run started in either still reads its count in its Late step. The shape is internal (ADR-0028, decision 11), so `velocity`'s Effect type is unchanged.
+   - **Only the first step reads it,** behind a flag set at the start (Q8). Q5 had every step compare it, since a run steps at most once a frame. That measured 4–5% on a velocity's frame (see *Cost*), and the flag measured nothing.
+   - **A first step at the next tick** reads from that tick's end. That covers back-to-back frames, as `@wardic/test`'s clock runs them, and a run past the Late round cap. So two frames' change never counts over one `dt`, which VE3 and VE9 pin.
+   - **Not the Clock's `frameAt`** (Q10, replacing Q5's stamp, which the review found wrong). It's the frame's raw timestamp, which Firefox repeats on the frame right after an input (#18). So a run past the Late round cap whose first step landed on such a frame would read from the kept value, and count two frames' change over one `dt`. It's also `NaN` before any frame, so a binding's hint window before the loop's first tick (Foldkit's) read 0 on that frame, #991's bug.
+   - **Not chosen:**
+     - reading `Clock.frameAt()` in `velocity` itself, which would add `Clock` to its requirements in a patch;
+     - each step reading from its own last read, which double-counts a first step that isn't a Late step;
+     - running microtasks between `@wardic/test`'s frames, which would change every test's frames.
+2. **Tests** (Q2, Q6, Q9, Q10), each red on `main` first. `frames` takes an Effect it runs after each frame, and VE5–VE8 give it `Microtask.next`, so each frame's microtasks run as an app's do:
+   - **VE5:** over a `follow`, 100 in 0.5 s, linear: 200 a second on each of its 30 frames, then 0, every run ended.
+   - **VE6:** a velocity of a velocity: 3600 from the first frame.
+   - **VE7:** a run added after the velocity's on the loop moves its source 2 a frame: 120 a second each frame, then 0 once it stops. In its first tick the velocity steps first, finds no change and ends, and the run's write starts it again inside the window, its Late step reading the change from the kept value. Its new run is after the mover's, so from the next tick it steps after it.
+   - **VE8** (Q9): a change and a jump of the source in one tick read 0, the jump no motion. The next frame's change of 2 reads 120, from where the source jumped to. It was added once a jump not moving the kept value went uncaught.
+   - **VE9** (Q10): VE3 over a Clock whose every frame tells one timestamp, as Firefox's frame after an input does: 3600, not 7200.
+3. **The record** (Q3, Q11): the comment above `velocity`, this amendment, and a patch for `@wardic/core` and `@wardic/solid`, whose `createVelocity` reads its speed now too. Its JSDoc already said "each frame's change over the frame's time".
+
+**Built:** `velocity` in `packages/core/src/LiveValue.ts`: a run's start keeps `seed` and `startedAt` and sets `firstDue`. Its first step's `takeFirstFrom()` clears the flag and reads `seed` when `loop.tickCount()` is `startedAt`. A jump of the source moves `seed` with `previous`. The Frame loop counts its ticks, and the four browser tests that build its shape by hand give `tickCount` too.
+
+**Mutations:** 7 of 7 caught on the final code, each run alone, the files restored from a copy:
+- `main`'s rule, by VE5 to VE8;
+- the kept value on every later step, by VE2, VE3, VE5 to VE9 and LF6;
+- the kept value taken at the first step instead of the start, by VE5 to VE8;
+- a jump not moving it, by VE8;
+- the flag never set, by VE5 to VE8;
+- the count read from the Clock's `frameAt`, by VE9;
+- the count never added to, by VE3 and VE9.
+
+The flag never cleared survives, as it should: every step then reads the count, as Q5's form did, which costs time but changes nothing a test sees.
+
+**Cost** (Q4, Q10), on the quiet host, with #979's bench (`.tmp/991/bench`). `bench:core` runs no Live values, so its workloads don't reach `velocity`. "Velocity + its hook" is one velocity's frame and hook, its source moving every frame; "a tick's hooks" is a tick's cost per hook, which the count's add a tick would show in. Each run timed `main` against the branch and against an identical copy of `main`, the control, which measures what the run's order and placement alone move. The figures are the branch net of the control, two runs each:
+
+| Engine | Q5's form, every step reading the frame | The flag, with the frame | The flag, with the count (built) |
+|---|---|---|---|
+| Node, max-opt 2 | +5.4, +3.6 | 0.0, −0.3 | +1.8, +2.3 |
+| Bun | +7.7, +0.1 | −5.8, −8.3 | +0.3, −3.4 |
+| Node | −6.7, +14.7 | +6.9, −4.1 | +11.2, +10.9 |
+
+The two flag forms timed against each other, the frame's as the base and the count's as the branch, net of the control: max-opt 2 −1.3, −0.2; Bun −1.2, +1.8; Node +8.1, −6.1. Their steady steps are the same code, and Node's swing runs the other way in each run, so the count costs nothing over the frame. "A tick's hooks", the count's add a tick: within a point of its control everywhere (−1.5 to +0.1).
+
+Bun's and Node's controls moved 15–20% on order and placement alone, so only the max-opt 2 rows, whose intervals stay within a point, are read. In the first full run, the other rows (follow, spring, the gate, the transforms) moved as their controls did.

@@ -158,3 +158,28 @@ With `initial={false}` an element starts at its `animate` (ADR-0003, *Amendment 
 ## Note (#130, 2026-10-18): a Live value is a `style` link
 
 ADR-0043 makes a value the user moves, given in `style`, the key's `style` link, live: the element follows it while no entry of the Override stack sets the key, and a return goes to where it is then. `style` also takes the transform keys from #130's PR 2. See ADR-0043.
+
+## Amendment (#887, 2026-11-28): the DOM's transform keys are core's and its own
+
+Consequences' "The DOM renderer takes its transform keys from core's identities" now reads the DOM's table: core's `TRANSFORM_IDENTITY`, and the DOM's own key, an element's own depth (`transformPerspective`, identity 0). Every dom reader goes through it (`internal/transform-keys.ts`), so the depth's Own value is its identity and never read off the element, as core's keys' are (OV15). Core names no key only the DOM draws. See ADR-0073, *Amendment (#887)*.
+
+## Amendment (#1022, 2026-11-29): a key only `initial` sets stays where it put it
+
+**What happened.** Found by #1019's review. A key `initial` sets that no layer of the Override stack names, `initial={{ x: 10, opacity: 0.2, y: 0 }} animate={{ y: 50 }}`, jumped to its identity at the element's first commit: x 10 at the first frame, its Starting style, then 0; opacity 0.2, then 1 (Solid 2 in Chromium, on `main` at 49cb6b1e). The Snapshot held it, seeded from `initial` (ADR-0003), and decision 1's return is for a key a layer once set: this one has no layer to leave, and nothing to return to. But the spine's first Retarget wrote only the keys it moves and the keys already at their targets (#448), so when the element's Starting style came off at its first commit, nothing wrote it. Motion keeps such a key where `initial` put it: its animation state animates and resets only keys some type sets or set (`animation-state.ts`, motion-dom 14.6.0).
+
+**Decided** (#1022's grill, 2026-11-29, Q1–Q7, and Q8–Q9 asked once built, each the recommendation):
+1. **It stays where `initial` put it** (Q1, (a)): at the spine's first Retarget, each key of the element's starting values its resolved target doesn't name joins the keys already there, at its Snapshot value, written with them as the first commit takes the Starting style off. The gate keeps it after. A later layer that sets it, then leaves it, returns it as decision 1 has it, `initial`'s value its first link.
+2. **On every binding:** the spine is core's, so Solid 2, Solid 1 and Foldkit (whose first commit switches its Starting style off its own way, `switchToUserStyle`) all keep it. A server's Appear rule holds a transform one too (ADR-0044, *Amendment (#1022)*).
+3. **The development check** reads these keys with the keys already there, so a server's rule holding one matches.
+4. **A Batch member's are its Batch's** (Q8, (a)): the review found that the spine wrote such a key after a member's hold had left it to the Batch, so a member whose own `initial` set `x`, which its Batch draws, stayed at it through the Batch's change (−20 where its sibling went to 100). A member's element writes none of them: its Batch draws its groups, as on `main`. The check reads the target as the Override stack resolved it, before a drag, an Imperative animation or a Batch takes keys from it, so a key one of those holds never counts as one only `initial` sets.
+   - Rejected: asking the member's hold which keys its Batch draws, a method more on it for every app, for a rare case.
+
+**Tests** (Q4), each failing on `main` first: TH10 (Solid 2) and TH12 (Solid 1) in `at-target.browser.test.tsx`, and Foldkit's `element.browser.test.ts`: x 10 and opacity 0.2 in every frame through the mount, y landing at 50. CVD7 (Solid 2's `create-batch-drivers.browser.test.tsx`, Q8): a member whose `initial` sets `x` its Batch draws follows the Batch's change to 100, as its sibling does; it failed on the branch before decision 4.
+
+**Cost** (Q5), on the bench box (Chromium 147, 1,000 elements, 11 paired reps):
+- **`bench:solid --base main`, twice:** both passed. Solid 1's warm mount −0.1% and −1.7%. **Solid 2's warm mount +4.5% [+1.2% – +5.4%] and +4.5% [+1.0% – +7.3%]**, under the +5% gate both times. Every other task on both bindings within ±2.2%, bytes per element at most +0.8%, controls −0.1%.
+- **`bench:foldkit --base main`:** passed. Mount −2.5%, Retarget −3.1%, rest Retarget −1.7%, unmount −1.2%, bytes +0.1%, control +0.1%.
+- **Solid 2's mount is the block, not its work.** On the bench's elements, whose `initial` and `animate` name the same keys, it runs once per element and adds nothing: two `hasOwn` checks (a counted probe on both bindings). With the spine at `main` and only ADR-0044's server change, Solid 2's mount read +1.6% [−2.5% – +5.3%] (`--binding 2`). The ~2 µs per element is a JIT effect on Solid 2's mount path, not measured further.
+- **Tried:** the loop in a module-level function, outside the Retarget. Solid 2's mount read +8.9% [+1.7% – +9.8%], failing the gate, so it's inline.
+- **Accepted** (after the rerun): a Solid 2-only mount cost within the gate, against a key that jumped on every binding.
+

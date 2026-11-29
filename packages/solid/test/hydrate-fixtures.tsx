@@ -6,6 +6,7 @@ import * as Easing from "@wardic/core/Easing"
 import { DomLive } from "@wardic/dom"
 import {
   AnimatePresence,
+  arc,
   createDrag,
   createPresence,
   createFocus,
@@ -530,6 +531,54 @@ export const A10 = (): JSX.Element => {
     </WardicConfig>
   ))
 }
+
+/** A card turning in on a tween, its x already at its target, 10 px: held through its Appear animation (#1004). */
+export const A11 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, rotate: 0 }}
+      animate={{ x: 10, rotate: 45 }}
+      transition={{ type: "tween", duration: 1.2 }}
+    />
+  ))
+
+/** A card fading in, its x at its target, 0, kicked by its spring's velocity: out and back from first paint (#1018). */
+export const A12 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 0, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      transition={{ type: "tween", duration: 1, x: { type: "spring", stiffness: 120, damping: 14, velocity: 600 } }}
+    />
+  ))
+
+/** A card dropping along an arc, its x still at 10: the path takes it from there and back (#1019). */
+export const A13 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, y: 0 }}
+      animate={{ x: 10, y: 50 }}
+      transition={{ type: "tween", duration: 1, path: arc() }}
+    />
+  ))
+
+/** A card dropping in, its x and opacity only `initial`'s: they stay where it put them, on both sides (#1022). */
+export const A14 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, opacity: 0.2, y: 0 }}
+      animate={{ y: 50 }}
+      transition={{ type: "tween", duration: 1 }}
+    />
+  ))
 
 /**
  * A card and a staggered list under a provider whose `appear` is off (#724): the server gives no element an

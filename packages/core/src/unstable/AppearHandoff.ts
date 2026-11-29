@@ -42,6 +42,13 @@ export interface MountAnimation {
   readonly skipped?: boolean | undefined
   /** Its **Transform template** (#443): its stops drawn through it, as the client draws them. Left out with none. */
   readonly template?: Config.SpineConfig["transformTemplate"]
+  /**
+   * Each key already at its target, which it leaves where it is, at its value, as the client writes it
+   * beside the moving keys: its Environment may draw some of them together with those in each stop.
+   * Part of its key when it draws any; none, or an empty one, holds nothing.
+   */
+  // #1004 (ADR-0044, *Amendment (#1004)*).
+  readonly held?: Values.Values | undefined
 }
 
 /** Whether a transition repeats for ever: a tween's `repeat: Infinity`, a tween as it runs (ADR-0051). */

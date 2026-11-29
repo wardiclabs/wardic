@@ -9,6 +9,9 @@ import { useReducedMotion } from "~/lib/preferences.tsx"
 
 const SHELF = PRODUCTS.filter((product) => ["poppy-plate", "blossom-jar", "slip-dish"].includes(product.id))
 
+/** How far the eye is from an element, in px: its own depth, so it tilts as if in front of you wherever it sits. */
+const DEPTH = 900
+
 // Under the pointer the card's light comes on: a custom property the stylesheet's glow reads.
 const lighting = {
   rest: { "--light": 0 },
@@ -56,9 +59,10 @@ const towardThePointer = (degrees: number) =>
       setAcross(0)
       setDown(0)
     })
-    // What it adds to its ward: a `style` that tilts it and places the light.
+    // What it adds to its ward: a `style` that tilts it, in a depth of its own, and places the light.
     return {
       style: {
+        transformPerspective: DEPTH,
         rotateY: createTransform(springAcross, turn(degrees)),
         rotateX: createTransform(springDown, turn(-degrees)),
         "--light-x": createTransform(springAcross, [-1, 1], ["0%", "100%"]),

@@ -4,6 +4,7 @@
  */
 import * as WardicObject from "@wardic/object/WardicObject"
 import { describe, expect, it } from "@effect/vitest"
+import { reportsDuring } from "./reports.ts"
 
 const FRAME = 1000 / 60
 const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
@@ -205,6 +206,143 @@ describe("ObjectBatch: many objects as one run", () => {
     const wardic = WardicObject.make()
     const swarm = wardic.batch([{ x: 0 }, { x: "far" as unknown as number }])
     expect(() => wardic.animate(swarm, { x: 1 })).toThrow(/member 1's "x" is "far"/)
+    wardic.dispose()
+  })
+  it("OB14: a Batch call, or a sequence of a Batch, a later one takes a member's key from ends without landing, once the keys it kept land (#951)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const dots = sprites(2)
+    const swarm = wardic.batch(dots)
+    const told: Array<number> = []
+    const first = wardic.animate(swarm, { x: 10, y: 10 }, { type: "tween", duration: 0.5, ease: "linear", onComplete: () => told.push(1) })
+    let resolved = false
+    void first.then(() => {
+      resolved = true
+    })
+    // A sequence's Segment of a Batch, the same.
+    const others = sprites(2)
+    const flock = wardic.batch(others)
+    const sequence = wardic.animate([[flock, { x: 10, y: 10 }, { duration: 0.5, ease: "linear" }]])
+    await tick()
+    pump(wardic, 6, clock)
+    wardic.animate(swarm.at(0), { x: 0 }, LINEAR)
+    wardic.animate(flock.at(0), { x: 0 }, LINEAR)
+    await tick()
+    pump(wardic, 40, clock)
+    await tick()
+    pump(wardic, 2, clock)
+    // Its other keys landed; member 0's x is the later call's.
+    expect(dots.map((dot) => [dot.x, dot.y])).toEqual([[0, 10], [10, 10]])
+    expect(first.state).toBe("idle")
+    expect(resolved).toBe(false)
+    expect(told).toEqual([])
+    expect(others.map((dot) => [dot.x, dot.y])).toEqual([[0, 10], [10, 10]])
+    expect(sequence.state).toBe("idle")
+    wardic.dispose()
+  })
+  it("OB15: a member's key taken after it landed, or one that snaps, doesn't keep a Batch call from landing (#951)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    // x on a 0.1 s entry, y on the call's 0.5 s: x lands, then a later call takes member 0's; the call lands with y.
+    const perKey = { type: "tween", duration: 0.5, ease: "linear", x: LINEAR } as const
+    const dots = sprites(2)
+    const swarm = wardic.batch(dots)
+    const call = wardic.animate(swarm, { x: 10, y: 10 }, perKey)
+    await tick()
+    pump(wardic, 14, clock)
+    expect(dots[0]!.x).toBe(10)
+    wardic.animate(swarm.at(0), { x: 0 }, LINEAR)
+    await tick()
+    pump(wardic, 30, clock)
+    await call
+    expect(call.state).toBe("finished")
+    wardic.dispose()
+    // Skipped: taken in the task it starts, before its first frame.
+    const skipping = WardicObject.make({ skipAnimations: true })
+    const flock = skipping.batch(sprites(2))
+    const skip = skipping.animate(flock, { x: 10 }, { type: "tween", duration: 2 })
+    skipping.animate(flock.at(0), { x: 0 }, LINEAR)
+    await tick()
+    pump(skipping, 4)
+    await skip
+    expect(skip.state).toBe("finished")
+    skipping.dispose()
+  })
+
+  it("OB16: a member frozen mid-run is reported once, and the others move every frame and land: the call ends (#977)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const dots = sprites(3)
+    const swarm = wardic.batch(dots)
+    let call: ReturnType<typeof wardic.animate> | undefined
+    const reports = await reportsDuring(async () => {
+      call = wardic.animate(swarm, { x: 6 }, LINEAR)
+      await tick()
+      pump(wardic, 2, clock)
+      Object.freeze(dots[0])
+      const frozenAt = dots[0]!.x
+      const drawn: Array<number> = []
+      for (let i = 0; i < 12; i++) {
+        pump(wardic, 1, clock)
+        drawn.push(dots[1]!.x)
+      }
+      // Before #977, the frozen member's throw ended the run: the others stayed where they were.
+      expect(new Set(drawn).size, drawn.join(" ")).toBeGreaterThan(3)
+      expect(dots.map((dot) => dot.x)).toEqual([frozenAt, 6, 6])
+      expect(call.state).toBe("finished")
+      await call
+    })
+    expect(reports).toEqual(["wardic.batch: a member's write failed"])
+    wardic.dispose()
+  })
+
+  it("OB17: a Batch call whose onComplete throws still ends finished: its await resolves, it's reported, and a later call on the Batch lands (#977)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const dots = sprites(2)
+    const swarm = wardic.batch(dots)
+    const reports = await reportsDuring(async () => {
+      const call = wardic.animate(swarm, {
+        x: 6,
+      }, {
+        ...LINEAR,
+        onComplete: () => {
+          throw new Error("its onComplete threw")
+        },
+      })
+      await tick()
+      pump(wardic, 12, clock)
+      // Before #977, its throw ended the Batch's run, and the call stayed "running".
+      expect(call.state).toBe("finished")
+      await call
+      const next = wardic.animate(swarm, { x: 0 }, LINEAR)
+      await tick()
+      pump(wardic, 12, clock)
+      expect(next.state).toBe("finished")
+      expect(dots.map((dot) => dot.x)).toEqual([0, 0])
+    })
+    expect(reports).toEqual(["wardic.animate: an onComplete failed"])
+    wardic.dispose()
+  })
+
+  it("OB18: a Batch call that moves no member lands at once, and its onComplete's throw doesn't come out of animate: it's reported (#977)", async () => {
+    const wardic = WardicObject.make()
+    const swarm = wardic.batch(sprites(2))
+    const reports = await reportsDuring(async () => {
+      let call: ReturnType<typeof wardic.animate> | undefined
+      // Every member is at 0 already.
+      expect(() => {
+        call = wardic.animate(swarm, { x: 0 }, {
+          ...LINEAR,
+          onComplete: () => {
+            throw new Error("its onComplete threw")
+          },
+        })
+      }).not.toThrow()
+      await tick()
+      expect(call!.state).toBe("finished")
+    })
+    expect(reports).toEqual(["wardic.animate: an onComplete failed"])
     wardic.dispose()
   })
 })

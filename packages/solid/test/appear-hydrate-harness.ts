@@ -42,6 +42,19 @@ export const freshHydration = (): void => {
   ;(globalThis as { _$HY?: { done?: boolean } })._$HY!.done = false
 }
 
+/**
+ * A `beforeHydrate` that runs on for `ms` before `hydrate()`, in its task: a long hydration, so the frame
+ * after it runs late (#1026).
+ */
+export const holdFor =
+  (ms: number) =>
+  (): void => {
+    const until = performance.now() + ms
+    while (performance.now() < until) {
+      // The rest of a big page's hydration.
+    }
+  }
+
 /** Server-render `file`'s `name`, put it on the page with its head, hydrate after `hydrateAfter` ms (never, without), and record `forMs` of frames. */
 export const runServerRendered = async (
   file: string,
@@ -55,6 +68,8 @@ export const runServerRendered = async (
     readonly played?: boolean
     /** Whether the markup goes inside an open shadow root, which holds the head's styles too (#724). */
     readonly shadow?: boolean
+    /** Called with the watched elements just before `hydrate()`, their CSS animations running (#977). */
+    readonly beforeHydrate?: (watched: ReadonlyArray<Element>) => void
   },
 ): Promise<Run> => {
   const renderId = `${name}-${runs++}`
@@ -105,6 +120,7 @@ export const runServerRendered = async (
       freshHydration()
       // Each watched element's CSS animation's start, noted just before the Handoff takes them over (#524).
       noteStarts(page, watched, startOf)
+      options.beforeHydrate?.(watched)
       hydratedAt = document.timeline.currentTime as number
       dispose = hydrate(code, host, { renderId })
       hydrated = true

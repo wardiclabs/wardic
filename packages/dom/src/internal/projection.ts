@@ -125,6 +125,7 @@ import { pending as appearRuns } from "./appear-slot.ts"
 import * as Report from "@wardic/core/unstable/Report"
 import { blendRadius, borderRadiusCorrector, isUnitScale, SCALE_CORRECTORS, type ScaleCorrector, type ScaleCorrectorEntry, scaleRadius, ZERO_RADIUS } from "./scale-correction.ts"
 import { dashCase } from "./svg.ts"
+import * as Failing from "./failing.ts"
 
 /**
  * What the engine writes each node's projection through: a `FlushGate` is one, so the engine never
@@ -1251,6 +1252,9 @@ interface NodeState {
   /** Called as a Measure pass that measures it begins, and with its box after the read (#443); most nodes have neither. */
   readonly onBeforeMeasure: (() => void) | undefined
   readonly onMeasure: ((box: Box.Box, prev: Option.Option<Box.Box>) => void) | undefined
+  /** The names of the app's callbacks on it whose last call threw, made at the first throw: most nodes never see one. */
+  // #979 group I, row 29 (ADR-0074 decision 3).
+  failing: Set<LayoutCallbackName> | undefined
   /**
    * What the node's handover blends from (ADR-0010 *Amendment (#166)*): the twin's radius, rotation
    * and, for a Switch, opacity, as they were drawn as it began. Eased into the node's own over the
@@ -1422,6 +1426,17 @@ interface NodeState {
   customBases: Readonly<Record<string, string>> | undefined
   /** Whether an app's corrector's value is written corrected now (so it's put back once at rest). */
   customCorrected: boolean
+  // --- the app's code, its own (#979, row 5; ADR-0074): each reported once a run of throws ---
+  /** Whether its layout animation's ease threw at its last call. */
+  easeFailing: boolean
+  /** The app's correctors that threw for it at their last call: made at the first throw. */
+  failingCorrectors: Set<CustomCorrector> | undefined
+  /** Whether its write threw at its last call, as a leaving node writes straight onto its element. */
+  writeFailing: boolean
+  /** Whether its Transform template threw as a Measure pass held it for the read. */
+  heldFailing: boolean
+  /** Its Transform template's last result, which a pass holds it at when the template throws: `none` before one. */
+  lastHeld: string
   // --- drag (ADR-0016) ---
   /** Whether this node is being dragged: its target follows the pointer (no spring), held active. */
   dragging: boolean
@@ -1483,6 +1498,8 @@ interface LastPass {
  * `handleLeave` brought it back.
  */
 interface Leaver {
+  /** Its node's id: a node it comes back as is reported by it (#979, row 5). */
+  readonly id: string
   readonly element: HTMLElement
   /** Its last pass; `undefined` when it never had one, and then it can't come back. */
   readonly last: LastPass | undefined
@@ -1556,17 +1573,6 @@ const NO_OWN_TRANSLATE = (): Point.Point => NO_TRANSLATE
 /** No values registered for an element (#443): an app's corrector reads its base then. */
 const NO_VALUES: Readonly<Record<string, unknown>> = {}
 
-/**
- * The transform a Measure pass holds `node` at (#443): its Transform template's, `none` for a node
- * with none (Motion's `resetTransform`), which is what an at-rest node already draws (#674). Per pass
- * per node: a field read and an early return.
- */
-const heldTransformFor = (node: { readonly heldTransform: (() => string) | undefined }): string => {
-  const held = node.heldTransform
-  if (Predicate.isUndefined(held)) return "none"
-  return held()
-}
-
 /** No own rotation or opacity of its own: a node the binding gives none, or a leaving one (*Amendment (#166)*). */
 const NO_OWN_ROTATE = (): number => 0
 const NO_OWN_OPACITY = (): number => 1
@@ -1603,6 +1609,10 @@ const SIZE_EPSILON = 0.01
 
 /** No layout animation callback: a node the binding gives none (#191). */
 const NO_CALLBACK = (): Option.Option<() => void> => Option.none()
+
+/** An app's callback on a layout node, by the name its report gives it. */
+type LayoutCallbackName = "onLayoutAnimationStart" | "onLayoutAnimationComplete" | "onDragTransitionEnd" | "onBeforeLayoutMeasure" | "onLayoutMeasure"
+
 /** A call with no options. */
 const NO_ANIMATE_LAYOUT_OPTIONS: AnimateLayoutOptions = {}
 
@@ -1995,7 +2005,16 @@ export const makeProjectionSystem = (
     const patch = projectionPatchOf(value, corrected)
     // A leaving node is driven directly: its gate registration is gone.
     if (node.leaving) {
-      renderer.commit(node.element, renderer.project(withExitValues(node, patch)))
+      // #979, row 5 (ADR-0074): as the gate takes each element's write on its own (#969), a leaver's
+      // write that throws (its Transform template's, say) leaves it as it was drawn, and every other
+      // node goes on: before, it failed the coordinator's run, so every layout animation stopped.
+      try {
+        renderer.commit(node.element, renderer.project(withExitValues(node, patch)))
+        if (node.writeFailing) node.writeFailing = false
+      } catch (defect) {
+        if (!node.writeFailing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a leaving node's write failed", Cause.die(defect)), { id: node.id }))
+        node.writeFailing = true
+      }
       return
     }
     sink.write(node.id, patch)
@@ -2057,10 +2076,33 @@ export const makeProjectionSystem = (
         for (const key of corrector.writes) out[key] = String(latest)
         continue
       }
-      const corrected = String(corrector.correct(latest, { target: node.lastTarget as Box.Box, treeScale, projectionDelta: node.lastDelta }))
+      // #979, row 5 (ADR-0074): the app's corrector is its node's own. One that throws leaves its keys
+      // at their last value this frame, and the node's other keys and every other node go on: before,
+      // it failed the coordinator's run, or the Measure pass that seeded it, so nothing moved.
+      let corrected: string
+      try {
+        corrected = String(corrector.correct(latest, { target: node.lastTarget as Box.Box, treeScale, projectionDelta: node.lastDelta }))
+        const failing = node.failingCorrectors
+        if (Predicate.isNotUndefined(failing)) failing.delete(corrector)
+      } catch (defect) {
+        correctorFailed(node, corrector, defect)
+        continue
+      }
       for (const key of corrector.writes) out[key] = corrected
     }
     return out
+  }
+
+  /** `corrector` threw for `node`: reported at its first throw of a run, until a clean call. */
+  const correctorFailed = (node: NodeState, corrector: CustomCorrector, defect: unknown): void => {
+    let failing = node.failingCorrectors
+    if (Predicate.isUndefined(failing)) {
+      failing = new Set()
+      node.failingCorrectors = failing
+    }
+    if (failing.has(corrector)) return
+    failing.add(corrector)
+    runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a scale corrector failed", Cause.die(defect)), { id: node.id, key: corrector.key }))
   }
 
   /** An app's corrector's value for `node` (#443): its own for the key, a number or a string, else its base, else none. */
@@ -3601,7 +3643,7 @@ export const makeProjectionSystem = (
             UndefinedOr.match(wrapperLinkOf(child, twin.shift), { onUndefined: () => links, onDefined: (link) => withLink(links, link, child) }),
           ),
       })
-      const follower = makeLeavingNode(leaver.element, layoutId, last, undefined, undefined, chain)
+      const follower = makeLeavingNode(leaver.id, leaver.element, layoutId, last, undefined, undefined, chain)
       follower.fade = readOpacity(leaver.element)
       addNode(follower)
       elementToNode.set(leaver.element, follower)
@@ -3633,7 +3675,7 @@ export const makeProjectionSystem = (
   const holdNode = (node: NodeState): void => {
     const last = lastPassOf(node)
     if (Predicate.isUndefined(last)) return
-    hold({ element: node.element, last, layoutAnchor: node.layoutAnchor, twin: undefined, reintroduced: false, pastTask: false })
+    hold({ id: node.id, element: node.element, last, layoutAnchor: node.layoutAnchor, twin: undefined, reintroduced: false, pastTask: false })
   }
 
   /**
@@ -3652,7 +3694,7 @@ export const makeProjectionSystem = (
     // Seen as it goes, at the page's scroll now (#480): a scroll after, a router's at a navigation, comes out.
     const seed = UndefinedOr.map(seedBox, (box) => seedOf(node, layoutId, box, look, measureDocumentScroll()))
     if (Predicate.isUndefined(last) && Predicate.isUndefined(seedBox)) return
-    hold({ element: node.element, last, layoutAnchor: node.layoutAnchor, twin: { layoutId, chain: node.paintChain, shift, seed }, reintroduced: false, pastTask: false })
+    hold({ id: node.id, element: node.element, last, layoutAnchor: node.layoutAnchor, twin: { layoutId, chain: node.paintChain, shift, seed }, reintroduced: false, pastTask: false })
   }
 
   /**
@@ -3768,12 +3810,13 @@ export const makeProjectionSystem = (
   /** The nodes a Measure round measured that have an `onLayoutMeasure` (#443), told at its end. Reused: most rounds tell none. */
   const measuredNow: Array<{ readonly node: NodeState; readonly box: Box.Box; readonly prev: Box.Box | undefined }> = []
 
-  /** Call an app's measure hook (#443): a throw is reported, and the pass goes on. */
-  const callMeasureHook = (hook: () => void, name: string): void => {
+  /** Call `node`'s measure hook `name` (#443): a throw is reported at its run's first, and the pass goes on. */
+  const callMeasureHook = (node: NodeState, hook: () => void, name: "onBeforeLayoutMeasure" | "onLayoutMeasure"): void => {
     try {
       hook()
+      Failing.endRunOf(node, name)
     } catch (defect) {
-      runtime.runFork(Report.failure(`wardic.projection: an ${name} failed`, Cause.die(defect)))
+      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.failure(`wardic.projection: an ${name} failed`, Cause.die(defect)))
     }
   }
 
@@ -3816,9 +3859,26 @@ export const makeProjectionSystem = (
     const savedTransforms: Array<string | undefined> = []
     for (const node of ordered) {
       // Its app's `onBeforeLayoutMeasure` (#443), before its transform is held for the read.
-      if (Predicate.isNotUndefined(node.onBeforeMeasure)) callMeasureHook(node.onBeforeMeasure, "onBeforeLayoutMeasure")
+      if (Predicate.isNotUndefined(node.onBeforeMeasure)) callMeasureHook(node, node.onBeforeMeasure, "onBeforeLayoutMeasure")
       const own = node.element.style.transform
-      const held = heldTransformFor(node)
+      // Its Transform template's, `none` for a node with none (Motion's `resetTransform`), which is
+      // what an at-rest node already draws (#674). Per pass per node: a field read.
+      let held = "none"
+      const template = node.heldTransform
+      // #979, row 13 (ADR-0074): the app's template is its node's own. One that throws holds its node
+      // where its last call did, so a static part of it is still measured, and the pass goes on:
+      // before, the throw ended it here, every node held before it left held and nothing seeded.
+      if (Predicate.isNotUndefined(template)) {
+        try {
+          held = template()
+          node.lastHeld = held
+          if (node.heldFailing) node.heldFailing = false
+        } catch (defect) {
+          if (!node.heldFailing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a transformTemplate failed at a Measure pass", Cause.die(defect)), { id: node.id }))
+          node.heldFailing = true
+          held = node.lastHeld
+        }
+      }
       // A server's Appear animation not yet handed off (#245, ADR-0044 *Amendment (#245)*): its CSS
       // transform beats an inline one, but not an important one. Its timeline runs on; the restore
       // below gives the old value back, at its own priority.
@@ -4015,10 +4075,10 @@ export const makeProjectionSystem = (
     // --- WRITE: FLIP detection + seeding, on the already-measured boxes. ------
     for (let i = 0; i < ordered.length; i++) {
       const node = ordered[i]
-      // A node never measured whose element isn't on the page yet (probe: hooks-first): held off it by
-      // a boundary that waits, as a Solid 2 `<Loading>` holds an element whose ward was made outside it,
-      // it reads 0x0 at the viewport's origin, and a later pass would grow it from there. It's left
-      // unmeasured: its first box is the one a pass reads once it's on the page, which doesn't animate.
+      // A node never measured whose element isn't on the page yet (#1024): held off it by a boundary
+      // that waits, as a Solid 2 `<Loading>` holds an element whose ward was made outside it, it reads
+      // 0x0 at the viewport's origin, and a later pass would grow it from there. It's left unmeasured:
+      // its first box is the one a pass reads once it's on the page, which doesn't animate.
       if (Bool.and(Predicate.isUndefined(node.retained), Bool.not(node.element.isConnected))) continue
       // A `display: contents` element has no box (ADR-0009 *Amendment (#9)*): its rect is 0x0 at
       // the viewport's origin, which a scroll would read as a move. It never animates or carries a
@@ -4277,7 +4337,7 @@ export const makeProjectionSystem = (
     if (measuredNow.length > 0) {
       for (const { node, box, prev } of measuredNow.splice(0)) {
         const tell = node.onMeasure
-        if (Predicate.isNotUndefined(tell)) callMeasureHook(() => tell(box, Option.fromUndefinedOr(prev)), "onLayoutMeasure")
+        if (Predicate.isNotUndefined(tell)) callMeasureHook(node, () => tell(box, Option.fromUndefinedOr(prev)), "onLayoutMeasure")
       }
     }
     deriveGroup(groupOf(changed))
@@ -4409,7 +4469,7 @@ export const makeProjectionSystem = (
       inAfterTickStep = false
     }
     if (Arr.isArrayNonEmpty(flightStarts)) {
-      for (const node of flightStarts.splice(0)) callAppIfAny(node.onLayoutAnimationStart(), "onLayoutAnimationStart")
+      for (const node of flightStarts.splice(0)) callAppIfAny(node, node.onLayoutAnimationStart, "onLayoutAnimationStart")
     }
     return stepped.size
   }
@@ -4446,6 +4506,7 @@ export const makeProjectionSystem = (
   }
 
   /** Call an app's `callback` (#191): one that throws is reported, and the engine goes on. */
+  // Each time: an `onSettled` is called once (#979 group I, ADR-0074 decision 3).
   const callApp = (callback: () => void, name: string): void => {
     try {
       callback()
@@ -4454,9 +4515,22 @@ export const makeProjectionSystem = (
     }
   }
 
-  /** The app's callback, if it gave one: called as {@link callApp} calls it. */
-  const callAppIfAny = (callback: Option.Option<() => void>, name: string): void => {
-    if (Option.isSome(callback)) callApp(callback.value, name)
+  /**
+   * `node`'s app callback `name`, read from `callbackOf` and called if it gave one: a throw from either is
+   * reported at the first of a run of its throws, its next clean call ending the run, and the engine goes on.
+   */
+  // #191; once a run, #979 group I (row 29). The read in the try too (ADR-0074's open list): a binding's
+  // getter can be the app's config (Solid 1's `createWard` accessor), and one that threw came out of the
+  // tick's hook, the nodes after it in the tick's list missing their callbacks.
+  const callAppIfAny = (node: NodeState, callbackOf: () => Option.Option<() => void>, name: LayoutCallbackName): void => {
+    try {
+      const callback = callbackOf()
+      if (Option.isNone(callback)) return
+      callback.value()
+      Failing.endRunOf(node, name)
+    } catch (defect) {
+      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.failure(`wardic.projection: ${name} failed`, Cause.die(defect)))
+    }
   }
 
   /** Whether `flight` still runs on `node`: not landed, not replaced by a restart, not cut short, not unmounted. */
@@ -4506,13 +4580,13 @@ export const makeProjectionSystem = (
     tickFrame = frameTime()
     tickDt = dt
     if (Arr.isArrayNonEmpty(flightStarts)) {
-      for (const node of flightStarts.splice(0)) callAppIfAny(node.onLayoutAnimationStart(), "onLayoutAnimationStart")
+      for (const node of flightStarts.splice(0)) callAppIfAny(node, node.onLayoutAnimationStart, "onLayoutAnimationStart")
     }
     if (Arr.isArrayNonEmpty(flightLands)) {
-      for (const node of flightLands.splice(0)) callAppIfAny(node.onLayoutAnimationComplete(), "onLayoutAnimationComplete")
+      for (const node of flightLands.splice(0)) callAppIfAny(node, node.onLayoutAnimationComplete, "onLayoutAnimationComplete")
     }
     if (Arr.isArrayNonEmpty(releaseEnds)) {
-      for (const node of releaseEnds.splice(0)) callAppIfAny(node.onReleaseEnd(), "onDragTransitionEnd")
+      for (const node of releaseEnds.splice(0)) callAppIfAny(node, node.onReleaseEnd, "onDragTransitionEnd")
     }
     checkSettlings()
     return undefined
@@ -4789,7 +4863,17 @@ export const makeProjectionSystem = (
     const active = flight.elapsed - timing.delay
     if (active < 0) return false
     const t = Math.min(1, active / timing.duration)
-    flight.position = timing.ease(t)
+    // #979, row 5 (ADR-0074): the app's ease is its node's own. One that throws leaves the node where
+    // its last ease put it, landing on its target on time, and the coordinator's other nodes go on:
+    // before, it failed the coordinator's run, so every layout animation stopped.
+    try {
+      flight.position = timing.ease(t)
+      if (node.easeFailing) node.easeFailing = false
+    } catch (defect) {
+      if (!node.easeFailing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a layout animation's ease failed", Cause.die(defect)), { id: node.id }))
+      node.easeFailing = true
+      if (t >= 1) flight.position = 1
+    }
     return t >= 1
   }
 
@@ -5165,9 +5249,10 @@ export const makeProjectionSystem = (
   /**
    * The coordinator's end, told apart (ADR-0027, decision 7): a settle, or an
    * interruption (a stop outside its step, the system's dispose), is nothing; anything
-   * else (a step that threw, the Frame loop's own failure) is logged and reported
+   * else (a step whose own code threw, the Frame loop's own failure) is logged and reported
    * (`Report.failure`, ADR-0030 decision 4). Its nodes then wait where the last step left
-   * them, and the next trigger starts a fresh run.
+   * them, and the next trigger starts a fresh run. An app's code on the step is its node's
+   * own, caught where it's called (#979, row 5), so it never ends the run.
    */
   const coordinatorEnded = (exit: Exit.Exit<unknown>): Effect.Effect<void> =>
     Exit.match(exit, {
@@ -5309,6 +5394,7 @@ export const makeProjectionSystem = (
    * its last pass.
    */
   const makeLeavingNode = (
+    id: string,
     el: HTMLElement,
     layoutId: string | undefined,
     recent: LastPass,
@@ -5316,7 +5402,8 @@ export const makeProjectionSystem = (
     layoutAnchor: Point.Point | false | undefined,
     chain: ReadonlyArray<PaintLink> | undefined,
   ): NodeState => ({
-    id: "", // a leaving Follower is driven via the Renderer, not the gate — no id needed
+    // Driven through the Renderer, not the gate: its id names it in its reports alone.
+    id,
     element: el,
     transition: Option.none,
     path: Option.none,
@@ -5336,6 +5423,7 @@ export const makeProjectionSystem = (
     heldTransform: undefined,
     onBeforeMeasure: undefined,
     onMeasure: undefined,
+    failing: undefined,
     blend: undefined,
     seedBlend: undefined,
     seedScroll: undefined,
@@ -5369,6 +5457,11 @@ export const makeProjectionSystem = (
     corrected: false,
     customBases: readCustomBases(el),
     customCorrected: false,
+    easeFailing: false,
+    failingCorrectors: undefined,
+    writeFailing: false,
+    heldFailing: false,
+    lastHeld: "none",
     isScroll: false,
     scroll: { x: 0, y: 0 },
     isScrollRoot: false,
@@ -5450,7 +5543,7 @@ export const makeProjectionSystem = (
     if (Predicate.isUndefined(last)) return false
     const stack = stacks.get(layoutId)
     if (Predicate.isUndefined(stack)) return false
-    const follower = makeLeavingNode(el, layoutId, last, onDone, undefined, undefined)
+    const follower = makeLeavingNode(recent.id, el, layoutId, last, onDone, undefined, undefined)
     recent.reintroduced = true
     addNode(follower)
     elementToNode.set(el, follower)
@@ -5525,7 +5618,7 @@ export const makeProjectionSystem = (
       // Not onto a Lead that is leaving itself (#682): it has no handover to ride.
       if (lead.leaving) return
       if (Bool.not(takesOver(lead))) return
-      const twin = makeLeavingNode(inner, held.layoutId, last, () => undefined, undefined, chainOf(held))
+      const twin = makeLeavingNode(recent.id, inner, held.layoutId, last, () => undefined, undefined, chainOf(held))
       recent.reintroduced = true
       addNode(twin)
       elementToNode.set(inner, twin)
@@ -5548,7 +5641,7 @@ export const makeProjectionSystem = (
       if (recent.reintroduced) return
       if (Bool.not(contains(container, inner))) return
       recent.reintroduced = true
-      const node = makeLeavingNode(inner, undefined, last, undefined, recent.layoutAnchor, undefined)
+      const node = makeLeavingNode(recent.id, inner, undefined, last, undefined, recent.layoutAnchor, undefined)
       addNode(node)
       elementToNode.set(inner, node)
       carried.push(node)
@@ -5879,6 +5972,7 @@ export const makeProjectionSystem = (
       heldTransform: opts.heldTransform,
       onBeforeMeasure: opts.onBeforeMeasure,
       onMeasure: opts.onMeasure,
+      failing: undefined,
       blend: undefined,
       seedBlend: undefined,
       seedScroll: undefined,
@@ -5912,6 +6006,11 @@ export const makeProjectionSystem = (
       corrected: false,
       customBases: undefined,
       customCorrected: false,
+      easeFailing: false,
+      failingCorrectors: undefined,
+      writeFailing: false,
+      heldFailing: false,
+      lastHeld: "none",
       isScroll: opts.layoutScroll === true,
       scroll: { x: 0, y: 0 },
       isScrollRoot: false,
@@ -6078,7 +6177,7 @@ export const makeProjectionSystem = (
           if (active.size === 0) stopTicking()
           // No release runs, so it has ended (#273): told from a microtask, as Motion's instant one resolves.
           queueMicrotask(() => {
-            if (nodes.has(node)) callAppIfAny(node.onReleaseEnd(), "onDragTransitionEnd")
+            if (nodes.has(node)) callAppIfAny(node, node.onReleaseEnd, "onDragTransitionEnd")
           })
           return
         }

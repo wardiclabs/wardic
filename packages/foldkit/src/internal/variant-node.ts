@@ -12,6 +12,7 @@
  */
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
+import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import * as Arr from "effect/Array"
@@ -42,6 +43,11 @@ export interface VariantNode {
    * hands down what it takes.
    */
   readonly bindGestures: (states: () => VariantTree.GestureStates) => void
+  /**
+   * Where what its orchestration resolves is told, a variant that throws among it: its element's
+   * failures, handed over by its Mount, as the node is made at the first ask, maybe before it.
+   */
+  readonly reportsTo: (failures: Spine.VariantFailures) => void
   /** Its registration with the ancestor it joined, given up: at its element's release. */
   readonly dispose: () => void
   /**
@@ -74,6 +80,7 @@ interface OwnOrchestration {
   readonly canStartFor: (name: string) => boolean
   readonly settledFor: (names: ReadonlyArray<string>, done: boolean) => void
   readonly bindGestures: (states: () => VariantTree.GestureStates) => void
+  readonly reportsTo: (failures: Spine.VariantFailures) => void
 }
 
 /** No gesture on: what an element hands down before its Mount binds its gestures. */
@@ -102,6 +109,11 @@ const ownOrchestration = (
   const cfg = read.config
   const change = read.change
   const config = cfg()
+  // Where what it resolves is told (#979): its element's failures, once its Mount hands them over.
+  let reportTo: VariantTarget.Orchestrated | undefined
+  const orchestrated: VariantTarget.Orchestrated = (entry, failure) => {
+    if (Predicate.isNotUndefined(reportTo)) reportTo(entry, failure)
+  }
   // Children in mount order (a Set keeps insertion order); the slots are rewritten at each trigger.
   const records = new Set<ChildRecord>()
   let unsettled = 0
@@ -197,8 +209,8 @@ const ownOrchestration = (
     return VariantTree.orchestrationAt(UndefinedOr.getOrThrow(at), () => {
       const c = cfg()
       const own = UndefinedOr.match(VariantTree.topGestureName(VariantTree.activeNamesOf(gestures())), {
-        onDefined: (name) => VariantTarget.ownTransitionOf(undefined, name, c.variants as WardConfig.WardicVariants | undefined, c.custom),
-        onUndefined: () => VariantTarget.ownTransitionOf(c.animate as VariantTarget.Entry, variant(), c.variants as WardConfig.WardicVariants | undefined, c.custom),
+        onDefined: (name) => VariantTarget.ownTransitionOf(undefined, name, c.variants as WardConfig.WardicVariants | undefined, c.custom, orchestrated),
+        onUndefined: () => VariantTarget.ownTransitionOf(c.animate as VariantTarget.Entry, variant(), c.variants as WardConfig.WardicVariants | undefined, c.custom, orchestrated),
       })
       return VariantTarget.transitionOfTarget(own, c.transition)
     })
@@ -226,7 +238,7 @@ const ownOrchestration = (
     }
     const kept = byName.get(name)
     if (Predicate.isNotUndefined(kept)) return kept
-    const made = VariantTree.nameConfigOf(VariantTarget.transitionOfTarget(VariantTarget.ownTransitionOf(undefined, name, c.variants as WardConfig.WardicVariants | undefined, c.custom), c.transition))
+    const made = VariantTree.nameConfigOf(VariantTarget.transitionOfTarget(VariantTarget.ownTransitionOf(undefined, name, c.variants as WardConfig.WardicVariants | undefined, c.custom, orchestrated), c.transition))
     byName.set(name, made)
     return made
   }
@@ -272,8 +284,35 @@ const ownOrchestration = (
     bindGestures: (states) => {
       MutableRef.set(ownStates, states)
     },
+    reportsTo: (failures) => {
+      reportTo = Spine.orchestrationOf(failures)
+    },
   }
 }
+
+/**
+ * A Variant child's place with the ancestor it joined: its context, its registration, and where its
+ * stagger reports its parent's `delayChildren` throwing (#979), its element's failures once its Mount
+ * hands them over.
+ */
+interface Joined {
+  readonly context: VariantTree.WardicVariantContextValue
+  readonly registration: VariantTree.WardicChildRegistration
+  delayFailures: VariantTree.DelayFailures | undefined
+}
+
+/**
+ * Where a node hands its element's failures: its orchestration's resolutions, and, for a Variant child, its
+ * stagger. An element that's neither keeps nothing, as most elements, at mount, have nothing to keep.
+ */
+const reportsToOf = (joined: Joined | undefined, orchestration: { readonly reportsTo: (failures: Spine.VariantFailures) => void } | undefined): ((failures: Spine.VariantFailures) => void) =>
+  UndefinedOr.match(joined, {
+    onUndefined: () => UndefinedOr.match(orchestration, { onUndefined: () => constVoid, onDefined: (o) => o.reportsTo }),
+    onDefined: (child) => (failures: Spine.VariantFailures) => {
+      child.delayFailures = failures
+      if (Predicate.isNotUndefined(orchestration)) orchestration.reportsTo(failures)
+    },
+  })
 
 /**
  * An element's place in variant orchestration on the client, from its delivered config (read on each
@@ -296,7 +335,7 @@ export const variantNodeOf = (delivered: () => Delivered, parent: VariantTree.Wa
   const change = VariantTree.controlsChangeOf(Bool.match(controlled, { onTrue: () => ownChange, onFalse: constUndefined }), inherited)
   const read: Read = { config: () => configured(delivered()), change }
   // A Variant child registers with the ancestor it joins, for its stagger slot and its `when`.
-  const joined = UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() }))
+  const joined = UndefinedOr.map(inherited, (context): Joined => ({ context, registration: context.register(), delayFailures: undefined }))
   const orchestration = Bool.match(VariantTree.hasOwnVariants(config), {
     onFalse: constUndefined,
     onTrue: () => ownOrchestration(read, parent, inherited, notify),
@@ -307,10 +346,10 @@ export const variantNodeOf = (delivered: () => Delivered, parent: VariantTree.Wa
   return {
     provided: UndefinedOr.match(orchestration, { onDefined: (o) => o.context, onUndefined: () => VariantTree.passedThrough(config, parent) }),
     inherited,
-    extraDelay: UndefinedOr.map(joined, ({ context, registration }) => (name: string | undefined) => {
-      const s = VariantTree.staggerOfName(context, name)
-      const n = registration.total()
-      return VariantTree.childDelayOf(s, registration.index(), n)
+    extraDelay: UndefinedOr.map(joined, (child) => (name: string | undefined) => {
+      const s = VariantTree.staggerOfName(child.context, name)
+      const n = child.registration.total()
+      return VariantTree.childDelayOf(s, child.registration.index(), n, child.delayFailures)
     }),
     canStart: () =>
       UndefinedOr.match(inherited, { onUndefined: constTrue, onDefined: (context) => context.childrenMayStart() }) &&
@@ -321,6 +360,7 @@ export const variantNodeOf = (delivered: () => Delivered, parent: VariantTree.Wa
     },
     names: namesOf(joined, orchestration),
     bindGestures: UndefinedOr.match(orchestration, { onUndefined: () => constVoid, onDefined: (o) => o.bindGestures }),
+    reportsTo: reportsToOf(joined, orchestration),
     dispose: UndefinedOr.match(joined, { onUndefined: () => constVoid, onDefined: ({ registration }) => registration.dispose }),
     configured,
     change,

@@ -24,7 +24,6 @@
 // ADR-0070 decisions 10–15 and *Amendment (#665)*. The DOM's writer, imported here so an app that never
 // makes a Batch ships none of it (ADR-0070, *Amendment (#665)*).
 import * as Batch from "@wardic/core/Batch"
-import * as BaseValue from "@wardic/core/BaseValue"
 import type * as DefaultTransition from "@wardic/core/DefaultTransition"
 import * as Playback from "@wardic/core/Playback"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
@@ -58,16 +57,19 @@ import * as BatchCalls from "@wardic/core/unstable/BatchCalls"
 import { delayedBy, INSTANT, isFirstStop, isPair, type KeyPlan, memberTransitionsOf, staggerOf, unstaggered } from "@wardic/core/unstable/BatchCalls"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
+import * as TransformKeys from "../internal/transform-keys.ts"
 
 /** The keys a Batch's members animate on the DOM: the transforms and `opacity`, as numbers. */
+// #887: the element's own depth, and `scaleZ`, which #883 drew but never typed.
 export type WardicBatchKey =
+  | "transformPerspective"
   | "x" | "y" | "z" | "translateX" | "translateY" | "translateZ"
-  | "scale" | "scaleX" | "scaleY"
+  | "scale" | "scaleX" | "scaleY" | "scaleZ"
   | "rotate" | "rotateX" | "rotateY" | "rotateZ"
   | "skewX" | "skewY"
   | "opacity"
 
-/** A member's values: numbers on its keys, in `px` for a move, degrees for a turn, unitless for a scale and `opacity`. */
+/** A member's values: numbers on its keys, in `px` for a move and a depth, degrees for a turn, unitless for a scale and `opacity`. */
 export type WardicBatchValues = { readonly [K in WardicBatchKey]?: number }
 
 /**
@@ -394,6 +396,8 @@ export interface BatchCall {
   readonly skipAnimations: boolean
   readonly head: Playback.Playhead
   readonly settled: () => void
+  /** It ended with a key a later change took, never landing (#951). */
+  readonly taken: () => void
   /** The members it moves, in order: every member when left out. */
   readonly members: ReadonlyArray<number> | undefined
 }
@@ -412,6 +416,8 @@ export interface BatchSequenceCall {
   readonly skipAnimations: boolean
   readonly head: Playback.Playhead
   readonly settled: () => void
+  /** It ended with a key a later change took, never landing (#951). */
+  readonly taken: () => void
 }
 
 /**
@@ -446,7 +452,7 @@ export type BatchGroup = "transform" | "opacity"
 /** The group `key` is drawn in on the DOM: a transform key's `transform`, `opacity`'s own, or none. */
 export const batchGroupOf = (key: string): BatchGroup | undefined => {
   if (key === "opacity") return "opacity"
-  if (Predicate.isNotUndefined(BaseValue.TRANSFORM_IDENTITY[key])) return "transform"
+  if (Predicate.isNotUndefined(TransformKeys.TRANSFORM_IDENTITY[key])) return "transform"
   return undefined
 }
 
@@ -659,7 +665,7 @@ const noMember = (i: number, count: number): never => fail(`it has no member ${i
 /** Each key's identity: a transform's, and `opacity`'s 1, an element's own with no style of its own. */
 // Per member per key at mount (#540): statements.
 export const identityOf = (key: string): number => {
-  const identity = BaseValue.TRANSFORM_IDENTITY[key]
+  const identity = TransformKeys.TRANSFORM_IDENTITY[key]
   if (Predicate.isUndefined(identity)) return 1
   return identity
 }
@@ -868,6 +874,10 @@ export const markLayoutElement = (element: Element): void => {
   if (MEMBER_ELEMENTS.has(element)) return fail(layoutOnMember(element))
   LAYOUT_ELEMENTS.add(element)
 }
+
+/** The error for a member's element with no inline style: one of a foreign namespace. */
+const stylelessMember = (element: Element): string =>
+  `a member's element (${elementName(element)}) has no inline style for the Batch to draw its \`transform\` and \`opacity\` on: give it an HTML, SVG or MathML element`
 
 /** The error for a layout node on a Batch member's element. */
 const layoutOnMember = (element: Element): string =>
@@ -1811,13 +1821,19 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
     if (disposed) return Arr.forEach(going, cutExit)
     const exitTargets = new Float64Array(capacity * stride).fill(Number.NaN)
     const moving: Array<number> = []
-    // Per leaver at its exit (#665): statements. An exit that fails is reported, and lets its element go.
+    // Per leaver at its exit (#665): statements. An exit that fails lets its element go, and is reported
+    // once for this task's leavers: one exit function called for each (#979 group I, row 29; ADR-0074
+    // decision 3, an event's run, as an exit's stagger is).
+    let reported = false
     Arr.forEach(going, (i) => {
       try {
         targetsInto(exitTargets, i, exitValuesOf(i, UndefinedOr.getOrThrow(exits[i]).custom))
         moving.push(i)
       } catch (defect) {
-        env.runtime.runFork(Report.failure("createBatch: a member's exit failed", Cause.die(defect)))
+        if (!reported) {
+          reported = true
+          env.runtime.runFork(Report.failure("createBatch: a member's exit failed", Cause.die(defect)))
+        }
         cutExit(i)
         if (unlisted.has(i)) leaveBatch(i)
       }
@@ -2205,7 +2221,17 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
    * them, one a change didn't move among them, or each one the Handoff's code never came for.
    */
   const releaseAppearing = (): void => {
-    Iter.forEach(appearing, (slot) => UndefinedOr.map(elementOf[memberOf[slot] as number] as (Element & ElementCSSInlineStyle) | undefined, Appear.release))
+    // Each member's own: one that throws leaves the others let go, reported once a release (#977).
+    let failed = false
+    Iter.forEach(appearing, (slot) => {
+      try {
+        UndefinedOr.map(elementOf[memberOf[slot] as number] as (Element & ElementCSSInlineStyle) | undefined, Appear.release)
+      } catch (defect) {
+        if (failed) return
+        failed = true
+        env.runtime.runFork(Report.failure("wardic.batch: a member's Appear release failed", Cause.die(defect)))
+      }
+    })
     appearing.clear()
     handoffAt = undefined
   }
@@ -2642,6 +2668,8 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
     // can't be a member: the projection measures it under the transform the Batch draws.
     if (drawnByAnother(el)) return fail(`an element (${elementName(el)}) is a member of two Batches: one Batch draws an element's \`transform\` and \`opacity\``)
     if (LAYOUT_ELEMENTS.has(el)) return fail(layoutOnMember(el))
+    // Its inline style is what the Batch draws: one with none is refused before it's entered (#977, Q6).
+    if (Predicate.isUndefined((el as Partial<ElementCSSInlineStyle>).style)) return fail(stylelessMember(el))
     const was = elementOf[i]
     if (Predicate.isNotUndefined(was)) forget(was, i)
     elementOf[i] = el
@@ -2710,7 +2738,7 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
     slots: ReadonlyArray<number>,
     targetOf: (slot: number, k: number) => number,
     fromOf: ((slot: number, k: number) => number) | undefined,
-    call: Pick<BatchCall, "transition" | "reducedMotion" | "skipAnimations" | "head" | "settled"> & { readonly onMemberLanded?: (slot: number) => void },
+    call: Pick<BatchCall, "transition" | "reducedMotion" | "skipAnimations" | "head" | "settled"> & { readonly taken?: () => void; readonly onMemberLanded?: (slot: number) => void },
   ): BatchTrack => controlsOf(Batch.animate(made(), slots, targetOf, BatchCalls.animateOptions(planningNow(), call, targetOf, fromOf)))
 
   /** Whether member `i`'s element has arrived. */
@@ -2755,7 +2783,7 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
     retakeFor(slots, givesGroup((slot, k) => Predicate.isNotUndefined(UndefinedOr.getOrThrow(animations[slot]).keyframes[keys[k]])))
     // Each member's key's stops, once at its first play (core's).
     const keyframesOf = BatchCalls.keyframesFor(planningNow(), call, (slot) => UndefinedOr.getOrThrow(animations[slot]))
-    return controlsOf(Batch.keyframes(made(), slots, keyframesOf, { head: call.head, onLanded: call.settled }))
+    return controlsOf(Batch.keyframes(made(), slots, keyframesOf, BatchCalls.keyframesOptions(call)))
   }
 
   /** A driven change's controls, as an `animate` call's track: played, it wakes the Batch's run. */

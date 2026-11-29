@@ -14,6 +14,7 @@ import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
+import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import type * as Scheduler from "effect/Scheduler"
 import * as Scope from "effect/Scope"
@@ -21,11 +22,11 @@ import * as Stream from "effect/Stream"
 import type { MountAction } from "foldkit/mount"
 import type * as Ward from "../Ward.ts"
 import { patchTouched } from "./delivery.ts"
-import { mountElement } from "./element.ts"
+import { MOUNT_FAILED, mountElement } from "./element.ts"
 import { mountPresence } from "./presence.ts"
 import { mountReorderGroup } from "./reorder.ts"
 import { flushPresences, joined, type Provider, providerFor, type State } from "./services.ts"
-import { markMounted } from "./tree.ts"
+import { dropNode, markMounted } from "./tree.ts"
 
 /** The names a Scene test resolves Wardic's Mounts by (decision 36). */
 export const PROVIDER_NAME = "Wardic.Provider"
@@ -35,9 +36,6 @@ export const REORDER_NAME = "Wardic.Reorder"
 
 /** A Mount's `f`: what runs on the element. */
 type MountFn<Message> = MountAction<Message>["f"]
-
-/** What a Mount's setup failing is reported as: contained at the binding's edge (decision 13), the element left at its Starting style. */
-const FAILED = "wardic.mount: a w.* element's mount failed; it stays at its Starting style"
 
 /** What a Mount whose setup failed pulls: nothing, ever, so its Stream stays open, sending nothing. */
 const OPEN: Effect.Effect<never> = Effect.never
@@ -90,40 +88,67 @@ const mailbox = <Message>(): Mailbox<Message> => {
   return { offer, pull }
 }
 
-/** `element` mounted on `on`, its release a finalizer of `scope`: the pull of its Messages. */
+/**
+ * `element` mounted on `on`, its release a finalizer of `scope`: the pull of its Messages. A part that
+ * throws is reported, what was made before it released at once (#997, ADR-0074); its count out of the
+ * Provider still runs when it leaves.
+ */
 const mountOn = <Message>(state: State, on: Provider, element: Element, scope: Scope.Scope): Effect.Effect<Effect.Effect<Arr.NonEmptyReadonlyArray<Message>>> => {
   // The element's callbacks (PR 2) leave as Messages through its own Stream (P7).
   const box = mailbox<Message>()
   const offer = box.offer
+  // Counted in, and out once it leaves, whatever its parts make: the Provider's last member's leave disposes it.
   const left = joined(state, on, element)
   const isPaused = on.paused
+  // Its parts' releases, each set as it's made (#997): one that throws runs those made before it at once.
+  let release: () => void = constVoid
+  let releasePresence: () => void = constVoid
+  let releaseReorder: () => void = constVoid
+  const releaseParts = (): void => {
+    releaseReorder()
+    releasePresence()
+    release()
+  }
+  // One finalizer, added before any part is made, so `left` runs at its leave whatever they made.
+  const released = Effect.sync(() => {
+    releaseParts()
+    left()
+  })
   // The live presences deliver before this element registers anything (#840): Foldkit runs a Mount
   // in the patch's task, once the patch has committed and before the observers are told, and a
   // presence this element carries starts its children at its own mount, a `layoutId` twin among
   // them, which measures the one it takes over from where it is then: in a `popLayout` leaver an
   // outer presence hasn't pinned yet. Delivered before this element's key is registered, a key
   // re-entering during its exit is matched at the delivery its enrollment brings, a microtask on.
-  flushPresences(state)
-  const release = mountElement(on, state, element as HTMLElement, isPaused, offer, state.rootConfig)
-  markMounted(element)
-  // Its presence, when it carries `w.Presence` (decision 29): its children's exits, run by this Mount.
-  const releasePresence = mountPresence(on, state, element, isPaused, offer)
-  // Its Reorder group, when it carries `w.ReorderGroup` (decision 28): made by its first item's Mount or here, released here.
-  const releaseReorder = mountReorderGroup(on, element as HTMLElement, isPaused, offer)
-  const released = Effect.sync(() => {
-    releaseReorder()
-    releasePresence()
-    release()
-    left()
-  })
-  return Effect.map(Scope.addFinalizer(scope, released), () => {
+  const parts = Effect.sync(() => {
+    flushPresences(state)
+    release = mountElement(on, state, element as HTMLElement, isPaused, offer, state.rootConfig)
+    markMounted(element)
+    // Its presence, when it carries `w.Presence` (decision 29): its children's exits, run by this Mount.
+    releasePresence = mountPresence(on, state, element, isPaused, offer)
+    // Its Reorder group, when it carries `w.ReorderGroup` (decision 28): made by its first item's Mount or here, released here.
+    releaseReorder = mountReorderGroup(on, element as HTMLElement, isPaused, offer)
     patchTouched()
     return box.pull
   })
+  // A part that threw: those made before it released at once, and its node in the tree dropped, made
+  // before its start, when what threw came first. Reported on the Provider's runtime, the app's
+  // reporters, as its start's failure is (#997): this fiber runs on Foldkit's.
+  const unmade = (defect: unknown): Effect.Effect<Effect.Effect<never>> =>
+    Effect.sync(() => {
+      releaseParts()
+      dropNode(element)
+      release = constVoid
+      releasePresence = constVoid
+      releaseReorder = constVoid
+      on.runtime.runFork(Report.failure(MOUNT_FAILED, Cause.die(defect)))
+      return OPEN
+    })
+  return Scope.addFinalizer(scope, released).pipe(Effect.andThen(parts), Effect.catchDefect(unmade))
 }
 
-/** A Mount's setup failing: reported (decision 13), and its Stream left open. */
-const failed = (defect: unknown): Effect.Effect<Effect.Effect<never>> => Effect.as(Report.failure(FAILED, Cause.die(defect)), OPEN)
+/** A Mount's setup failing before it has a Provider: reported (decision 13), and its Stream left open. */
+const failed = (defect: unknown): Effect.Effect<Effect.Effect<never>> => Effect.as(Report.failure(MOUNT_FAILED, Cause.die(defect)), OPEN)
 
 /**
  * Wardic's part of a `w.*` element's Mount: gets the Handle's Provider, building it when it's the first

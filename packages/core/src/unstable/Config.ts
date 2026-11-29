@@ -208,6 +208,23 @@ export type WardicTransitionEntries = WardicValueEntries<WardicValueKey> & { rea
 /** Entries for the values `K`, and `default` for the rest (#301). */
 export type WardicValueEntries<K extends string> = { readonly default?: WardicValueTransition } & { readonly [P in K]?: WardicValueTransition }
 
+/** Each member's keys, as one union: a union's own `keyof` is only the keys its members share. */
+type KeysOfEach<T> = T extends unknown ? keyof T : never
+
+/** A transition's own fields' names, on any arm, and its `layout` entry's. */
+type TransitionFieldName = KeysOfEach<WardicTransitionWith<unknown>> | "layout"
+
+/**
+ * A transition for a Subject whose keys are `K`: an entry under each of `K`, and `default`; no
+ * `layout`. A key named like one of the transition's own fields (`duration`, `type`, `delay`…) has
+ * no entry, since that name is the field's: it runs on `default` or the transition's own fields.
+ */
+// #952: an Environment whose keys depend on its Subject (`@wardic/object`'s, `@wardic/three`'s) types
+// its transitions so; one whose keys are global, `ValueKeys`' (`@wardic/dom`'s), `WardicTransition`.
+// A name holds the field or the entry, never both, and the runtime reads any object under it as an
+// entry (RetargetLegs.entriesOf): a field's name is left out of the entries, so it stays the field's.
+export type WardicTransitionFor<K extends string> = WardicTransitionWith<WardicValueEntries<Exclude<K, TransitionFieldName>>>
+
 /**
  * A variant's own transition, or a target's: it runs the animation that variant starts, in place of
  * the element's `transition`, unless `inherit: true` lays it over the element's, its own fields winning.
@@ -246,7 +263,12 @@ export type WardicVariantLabels = string | ReadonlyArray<string>
  * A dynamic variant (Motion's `TargetResolver`): called each time the variant is
  * resolved with the element's `custom` (or, for an exit, its `<AnimatePresence custom>`), its values
  * now and their velocities, and returns its target, or another variant's name.
+ *
+ * One that throws is reported, and only its element is affected: it keeps its last target until the
+ * variant resolves, leaves without that exit, or starts without that variant's values.
  */
+// #979 (group F; ADR-0074, ADR-0007's Amendment): core's one call site catches it, and the failure
+// travels as the target's value, so no binding's update sees the throw.
 export type WardicVariantResolver = (
   // Motion's `custom` is `any`: a resolver declares its own (`(direction: number) => …`).
   custom: any,
@@ -274,9 +296,10 @@ export interface WardicAnimationControls {
    * Animates every element given these controls to `definition`, as a change of its `animate` would,
    * its variant children following. `transitionOverride`, when given, is the transition of this change,
    * over the definition's own, and its stagger. Resolves once each element and its children have landed.
+   * A function definition that throws for one element refuses the call, throwing, with no element changed.
    */
   readonly start: (definition: WardicControlsDefinition, transitionOverride?: WardicTransition) => Promise<void>
-  /** Sets every element given these controls, and its variant children, at `definition` at once. */
+  /** Sets every element given these controls, and its variant children, at `definition` at once; refused, with none set, as `start` is. */
   readonly set: (definition: WardicControlsDefinition) => void
   /** Ends every element's running animation where it is. */
   readonly stop: () => void

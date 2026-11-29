@@ -52,7 +52,8 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
-import { constVoid, identity } from "effect/Function"
+import { constTrue, constVoid, identity } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -142,6 +143,8 @@ export interface BatchCall {
   readonly skipAnimations: boolean
   readonly head: Playback.Playhead
   readonly settled: () => void
+  /** It ended with a key a later change took, never landing (#951). */
+  readonly taken: () => void
   /** The members it moves, in order: every member when left out. */
   readonly members: ReadonlyArray<number> | undefined
 }
@@ -154,6 +157,8 @@ export interface BatchSequenceCall {
   readonly skipAnimations: boolean
   readonly head: Playback.Playhead
   readonly settled: () => void
+  /** It ended with a key a later change took, never landing (#951). */
+  readonly taken: () => void
 }
 
 /** An `animate` call's parts for Subjects that are Batch members' (#665): each Batch's members, and each Subject's own keys. */
@@ -250,7 +255,7 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
     ownValues: env.ownValues,
     measuredPairs: env.measuredPairs,
     variableValues: env.variableValues,
-    start: { initialValues: {}, initialLink: {}, startedLink: {}, quiet: false },
+    start: { initialValues: {}, initialLink: {}, startedLink: {}, quiet: false, failure: Option.none() },
     snapshot,
     reuse: Spine.makeReuse(),
     links: subjects.startLinksOf(subject),
@@ -295,25 +300,71 @@ const IMPERATIVE: Spine.Resolution = {
   change: undefined,
 }
 
+/** The target the Override stack had for each key at the spine's last Retarget: what a taken key is noted with. */
+const lastTargetsOf = (host: Spine.SpineHost): Values.Values => UndefinedOr.match(host.lastResolution(), { onUndefined: () => Spine.NO_VALUES, onDefined: (last) => last.resolved })
+
+/**
+ * `key` taken by an Imperative animation from whatever runs it (#433): noted in `taking` with `noted`,
+ * the target the Override stack has for it now, no longer returning, its Timeline value stopped, given
+ * up by its owner, owned, and started where it's drawn toward `like`, noted in `started`. Its Own value
+ * is read before it's taken, by the call (`readiedOf`) or the landing (`settableOrReported`); a run's
+ * retake at a replay reads none, the call having read it.
+ */
+// #973 (ADR-0061, *Amendment (#973)*, Q3): read here, a key refused at the call had already taken the keys
+// before it, of its Subject and of a list's earlier Subjects, ending the animations that drew them.
+const takeKey = (host: Spine.SpineHost, taking: Map<string, number | string | undefined>, key: string, noted: number | string | undefined, like: number | string, started: Record<string, string>): void => {
+  taking.set(key, noted)
+  host.returning().delete(key)
+  // Its Timeline value stops while the animation draws the key (#240).
+  const timelineKeys = host.timelineKeys()
+  if (Predicate.isNotUndefined(timelineKeys)) timelineKeys.taken(key)
+  const owner = host.owners.get(key)
+  if (Predicate.isNotUndefined(owner)) host.giveUp(key, owner)
+  host.startKey(key, like, started)
+}
+
+/**
+ * `key`'s Own value read, where it has no `initial` value: a key the Subject lacks, or can't write, is
+ * its Environment's error, naming it.
+ */
+// Per key at a call and at a landing, the hot path (effect-first.md): a statement.
+const readOwn = (host: Spine.SpineHost, key: string): void => {
+  if (!Object.hasOwn(host.initialValues, key)) host.ownValue(key)
+}
+
+/** Whether a Transition end may set a key drawn by `owner`: none draws it, or its leg is done. */
+const endFree = (owner: Spine.Running | undefined): boolean => {
+  if (Predicate.isUndefined(owner)) return true
+  return owner.done
+}
+
 /**
  * An **Imperative animation** of a Subject (#433), through its spine's `host`: it takes `target`'s
  * keys from whatever runs them, each noted with the target the Override stack has for it now, so a
  * Retarget leaves it where the animation leaves it until that target changes (Motion's latest-wins).
  * Its legs start where the keys are drawn, with their velocity, on `given` (a key with none of its own
  * on its Default transition), reduced motion as the provider says, and run through `head` once
- * {@link Spine.ImperativeTrack.run} is called.
+ * {@link Spine.ImperativeTrack.run} is called. Once they land, none taken, its target's Transition
+ * end is set (#896), and put back by a cancel or a run again. Its keys, the end's too, were read before
+ * it's made (`readiedOf`); one the Subject can no longer set by a landing is reported there and left as it
+ * is, and the rest of the end set (#970).
  */
 // #746 (ADR-0067, *Amendment (#746)*, decision 10): here, not in the spine, so an app that never animates
 // imperatively ships none of it; the spine hands over what it takes (`SpineHost`).
 const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, given: Config.WardicTransition | undefined, head: Playback.Playhead, hooks: Spine.ImperativeHooks): Spine.ImperativeTrack => {
-  const { snapshot, owners, giveUp, initialValues, ownValue, startKey, keepTheRest, element, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, elementRules, measuredPairs, variableValues } = host
+  const { snapshot, owners, keepTheRest, element, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, elementRules, measuredPairs, variableValues } = host
   /** A leg of an Imperative animation, forked as a Retarget's are; it lands on its track. */
   // Data-first: a pipe's curried forms are two closures more for every leg (#618, H1).
   const runImperative = (running: Spine.Running, program: Effect.Effect<unknown, never, WardicServices.WardicServices>): void => {
-    running.fiber = runtime.runFork(Effect.asVoid(Effect.onExit(program, legEnded(running))))
+    const at = runs
+    running.fiber = runtime.runFork(Effect.asVoid(Effect.onExit(program, (exit) => {
+      if (at === runs) supersededAt(running)
+      return legEnded(running)(exit)
+    })))
   }
   const to = target.values
-  const before = UndefinedOr.match(host.lastResolution(), { onUndefined: () => Spine.NO_VALUES, onDefined: (last) => last.resolved })
+  const ends = target.transitionEnd
+  const before = lastTargetsOf(host)
   const started: Record<string, string> = {}
   let measuring: Array<string> | undefined
   // Each key taken from whatever runs it, noted with its target now, and started where it's drawn.
@@ -322,16 +373,8 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   // Where a Path's axis this target leaves out rests (#574), before its keys are taken below.
   const rests = Spine.restsOf(owners, to)
   Arr.forEach(Rec.keys(to), (key) => {
-    takenNow.set(key, before[key])
-    host.returning().delete(key)
-    // Its Timeline value stops while the animation draws the key (#240).
-    const timelineKeys = host.timelineKeys()
-    if (Predicate.isNotUndefined(timelineKeys)) timelineKeys.taken(key)
-    const owner = owners.get(key)
-    if (Predicate.isNotUndefined(owner)) giveUp(key, owner)
-    if (!Object.hasOwn(initialValues, key)) ownValue(key)
     const like = UndefinedOr.getOrThrow(to[key])
-    startKey(key, like, started)
+    takeKey(host, takenNow, key, before[key], like, started)
     if (measuredPairs.needs(key, UndefinedOr.getOrThrow(snapshot.values[key]), like)) {
       if (Predicate.isUndefined(measuring)) measuring = []
       measuring.push(key)
@@ -348,20 +391,135 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   const reduce = host.reducedMotion()
   const skipped = host.skipAnimations()
   let measured: RetargetLegs.MeasuredPairs | undefined
-  if (Bool.and(Bool.not(Bool.or(reduce, skipped)), Predicate.isNotUndefined(measuring))) measured = Spine.measuredOf(measuredPairs, element, UndefinedOr.getOrThrow(measuring), from, to, snapshot.values, stops)
+  if (Bool.and(Bool.not(Bool.or(reduce, skipped)), Predicate.isNotUndefined(measuring))) measured = Spine.measuredOf(measuredPairs, element, UndefinedOr.getOrThrow(measuring), from, to, snapshot.values, stops, runtime, id)
   // Built once: a seek or a replay runs the same legs, from the same start, with the same velocities.
   const built = RetargetLegs.legsOf(from, to, given, reduce, skipped, positionalKeys, defaultTransition, readVelocity, undefined, stops, measured, snapshot.values, rests, unitScale)
   const variables = Spine.holdsVariable(variableValues, from, to, stops)
   const legs = Arr.map(built, (leg) => RetargetLegs.mapMachine(leg, Playback.drive(head)))
   let runnings: ReadonlyArray<Spine.Running> = Spine.NO_RUNNING
   let left = 0
+  // What its Transition end's keys were before it set them (Q5): `undefined` until it has.
+  let overwritten: Values.Values | undefined
+  // Its runs, stops and cancels, counted: what a landing waiting on a flush checks it's still for.
+  let runs = 0
+  // `values` drawn at once, at rest: newer than the legs that let them go (#464).
+  const setAtRest = (values: Values.Values): void => {
+    snapshot.values = { ...snapshot.values, ...values }
+    snapshot.velocities = { ...snapshot.velocities, ...Rec.map(values, () => 0) }
+    const now = snapshot.now()
+    Arr.forEach(Rec.keys(values), (key) => {
+      snapshot.drawnAt[key] = now
+    })
+    gate.write(id, values)
+    recordFrame(values)
+  }
+  /**
+   * Its **Transition end** set (#896, ADR-0061 *Amendment (#896)*, Q2 and Q4): each key no leg draws
+   * now taken as the keys it animates are, started where it's drawn, then set at once.
+   */
+  // Each of `values`' keys `only` picks taken as the call took its own (`takeKey`), noted with the
+  // Override stack's targets now: an end's keys as it's set, a run's again as it starts (#951).
+  const takeEach = (values: Values.Values, only: (key: string) => boolean): void => {
+    const takingNow = host.taking()
+    const targetsNow = lastTargetsOf(host)
+    const startedNow: Record<string, string> = {}
+    Arr.forEach(Rec.keys(values), (key) => {
+      if (only(key)) takeKey(host, takingNow, key, targetsNow[key], UndefinedOr.getOrThrow(values[key]), startedNow)
+    })
+  }
+  // Whether an end's `key` can still be set, else reported: one its Subject has lost, or can no longer
+  // write, since the call read it is reported at the landing and left as it is, and the rest of the end is
+  // set (#970).
+  const settableOrReported = (key: string): boolean => {
+    try {
+      readOwn(host, key)
+      return true
+    } catch (defect) {
+      runtime.runFork(Report.failure(`wardic.animate: a Transition end's "${key}" couldn't be set, the rest of it set and the animation landed`, Cause.die(defect)))
+      return false
+    }
+  }
+  const writeEnds = (values: Values.Values): void => {
+    const free = Rec.filter(values, (_, key) => endFree(owners.get(key)) && settableOrReported(key))
+    if (Rec.isEmptyRecord(free)) return
+    takeEach(free, constTrue)
+    // Kept from an earlier landing a run from its end didn't put back: what they were before any.
+    if (Predicate.isUndefined(overwritten)) overwritten = Rec.map(free, (_, key) => UndefinedOr.getOrThrow(snapshot.values[key]))
+    setAtRest(free)
+  }
+  /**
+   * Its Transition end's keys put back as they were before it was set (Q5): at a cancel, a seek or a
+   * replay, each a key no leg has drawn since, a later call's or the element's own. The next landing
+   * sets them again.
+   */
+  const putBack = (): void => {
+    if (Predicate.isUndefined(overwritten)) return
+    // Its take left each without an owner: one since is a later animation's, which wins.
+    const back = Rec.filter(overwritten, (_, key) => Predicate.isUndefined(owners.get(key)))
+    overwritten = undefined
+    if (Bool.not(Rec.isEmptyRecord(back))) setAtRest(back)
+  }
+  // Whether its `i`th leg snaps (#468's skip, reduced motion's positional keys): it lands on its next
+  // frame, its keys landed from its start, so a take before then takes nothing in flight, as Motion's
+  // skipped value makes no animation. Its machine read only for a leg that lost a key.
+  const snaps = (i: number): boolean => Machine.durationOf(machineOf(UndefinedOr.getOrThrow(built[i]))) === 0
+  // A leg the element's own Retarget carried on, toward the same target, as its own (Q7): the call has lost it.
+  let carried = false
+  // Taken (#896's Q3, #951): a key it animates taken from its leg mid-flight, by a later animation or the
+  // element's own target, or a leg carried off whole. A leg that lost one has fewer than it started
+  // with; one taken after its leg landed doesn't count, as Motion's, nor one that snaps.
+  const taken = (): boolean => {
+    if (carried) return true
+    return Arr.some(runnings, (running, i) => Bool.and(running.count < Rec.size(running.targets), Bool.not(snaps(i))))
+  }
+  // Landed: its Transition end set at the flush after its last leg's frame, then the landing told
+  // after the flush that draws it, so the landing includes it (ADR-0057 decision 4). Taken, it ends
+  // without landing, its end dropped, as Motion's call never resolves (ADR-0061 *Amendment (#951)*).
+  // A run, a stop or a cancel since makes each wait stale: a take reported synchronously, then a seek
+  // in the same task, or a stop between its end and its landing, tells none.
+  const landed = (): void => {
+    const at = runs
+    if (taken()) {
+      return gate.afterFlush(() => {
+        if (at === runs) hooks.settled(false)
+      })
+    }
+    if (Predicate.isUndefined(ends)) {
+      return gate.afterFlush(() => {
+        if (at === runs) hooks.settled(true)
+      })
+    }
+    gate.afterFlush(() => {
+      if (at !== runs) return
+      writeEnds(ends)
+      gate.afterFlush(() => {
+        if (at === runs) hooks.settled(true)
+      })
+    })
+  }
+  // A leg landed, or was Superseded (#951): the last lands the track, or finds it taken.
+  const legDone = (): void => {
+    left--
+    if (left === 0) landed()
+  }
   const landing: Spine.Landing = {
     report: constVoid,
-    settled: () => {
-      left--
-      if (left === 0) gate.afterFlush(hooks.settled)
-    },
+    settled: legDone,
     failed: hooks.failed,
+  }
+  /**
+   * A leg of this run ended **Superseded** (#951), told at its end, as it settles nothing of this
+   * track's: carried on by the element's own Retarget as its own, its landing the Retarget's now (Q7);
+   * or with every key taken, a count of 0 (only a take lowers it), which `taken` reads. Either counts
+   * toward the track's landing, which finds it taken.
+   */
+  // Here, not in the spine, so an app with no Imperative animation pays nothing for it.
+  const supersededAt = (running: Spine.Running): void => {
+    if (running.landing !== landing) {
+      carried = true
+      return legDone()
+    }
+    if (running.count === 0) legDone()
   }
   // Its legs ended where they are: the keys they draw are drawn by none.
   const end = (): void =>
@@ -369,8 +527,23 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
       forget(running)
       if (Bool.not(running.done)) endLeg(running)
     })
+  // Whether a run starts at its end, going forward, its end set: it lands at once, so its end stays,
+  // with no frame without it (a seek to the end, `complete()`). Its duration read only then.
+  const fromItsEnd = (): boolean => {
+    if (Predicate.isUndefined(overwritten)) return false
+    if (head.speed < 0) return false
+    return head.time >= duration()
+  }
+  // A key another leg draws: a later animation's, or the element's own.
+  const drawnByAnother = (key: string): boolean => Predicate.isNotUndefined(owners.get(key))
   const run = (): void => {
+    runs++
     end()
+    carried = false
+    // Run again, it takes each of its keys from whatever draws it now, as the call took them (#951): one
+    // leg draws a key. The first run's are taken already.
+    if (runs > 1) takeEach(to, drawnByAnother)
+    if (Bool.not(fromItsEnd())) putBack()
     left = legs.length
     Spine.tellStarted(live, legs)
     runnings = Arr.map(legs, (leg) => {
@@ -380,20 +553,15 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
       return running
     })
     // A target with no key lands at once.
-    if (left === 0) gate.afterFlush(hooks.settled)
+    if (left === 0) landed()
   }
   const cancel = (): void => {
+    runs++
     end()
     turnBack()
-    snapshot.values = { ...snapshot.values, ...from }
-    snapshot.velocities = { ...snapshot.velocities, ...Rec.map(from, () => 0) }
-    // Put back at once: at rest, newer than the legs that let them go (#464).
-    const now = snapshot.now()
-    Arr.forEach(Rec.keys(from), (key) => {
-      snapshot.drawnAt[key] = now
-    })
-    gate.write(id, from)
-    recordFrame(from)
+    putBack()
+    // Put back at once, its keys where it started them.
+    setAtRest(from)
   }
   // Each leg's machine, run from its start to rest, apart from the Playhead, which it would move: a
   // blend's built with the Subject's Key rules.
@@ -404,6 +572,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
     return leg.machine() as Machine.Machine<Frame.Frame<unknown>>
   }
   const stop = (): void => {
+    runs++
     end()
     turnBack()
   }
@@ -411,16 +580,69 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
 }
 
 /**
- * A Subject's animation of `target`: through its spine when it's a Wardic element's, else through its
- * plain spine, in the gate while any of its animations runs.
+ * A call's transition on its target's own (#896, ADR-0061 *Amendment (#896)*, Q1): the options' fields
+ * laid over the target's, shallowly, as `inherit: true` lays a target's over its element's. Motion's
+ * `animate` reads the options alone.
  */
-const trackOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subject: S, target: Config.WardicVariant, given: Config.WardicTransition | undefined, head: Playback.Playhead, settled: () => void): Spine.ImperativeTrack => {
-  const resolved = VariantTarget.resolveTarget(target, undefined, undefined, VariantTarget.NO_VARIANT_STATE)
+// Its own handed back as it is with no options, so the legs' decode cache (#66) holds for it. Its
+// `inherit` has nothing above it in a call: the legs read none (`RetargetLegs`' `NOT_DEFINING`).
+const overOwn = (own: Config.WardicVariantTransition | undefined, given: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
+  if (Predicate.isUndefined(own)) return given
+  if (Predicate.isUndefined(given)) return own as Config.WardicTransition
+  return { ...own, ...given } as Config.WardicTransition
+}
+
+/** A Subject's animation, its keys read and none taken yet: its target, and the spine it runs through. */
+interface Readied<S extends object> {
+  readonly subject: S
+  readonly target: VariantTarget.Target
+  readonly host: Spine.SpineHost
+  /** Its plain spine: `undefined` for a Wardic element's, which runs through the element's own. */
+  readonly plain: Plain | undefined
+}
+
+/**
+ * `subject`'s animation of `variant`, readied: each key the target names, its Transition end's then its
+ * values', read as its Environment reads it, so one the Subject can't take is an error now, naming it.
+ * A call readies each of its Subjects before it builds any track ({@link trackOf}), so a call refused here
+ * has taken nothing: an animation it would have taken a key from runs on.
+ */
+// #973 (ADR-0061, *Amendment (#973)*, Q1): tracks took their keys as each was built, so a later key's
+// refusal, its Subject's or a later Subject's, ended the animations that drew the keys taken before it.
+const readiedOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subject: S, variant: Config.WardicVariant): Readied<S> => {
+  const target = VariantTarget.resolveTarget(variant, undefined, undefined, VariantTarget.NO_VARIANT_STATE)
+  // A function given as the target (past the types) that throws is an error at the call, as a key it
+  // can't take is: the call takes nothing (#979; ADR-0074 keeps a refusal at the call a throw).
+  if (Option.isSome(target.failure)) throw target.failure.value.defect
   const own = wardicElements.get(subject)
-  const hooks = { settled, failed: constVoid }
-  const transition = skippedIn(env, given)
-  if (Predicate.isNotUndefined(own)) return imperativeTrackOf(own.host(), resolved, transition, head, hooks)
+  if (Predicate.isNotUndefined(own)) return readOwnValues({ subject, target, host: own.host(), plain: undefined })
   const plain = plainOf(env, subjects, subject)
+  return readOwnValues({ subject, target, host: plain.spine.host(), plain })
+}
+
+/**
+ * `readied`'s Own values read, its Transition end's keys then its target's: an error the Environment's
+ * read throws is thrown, naming the first key it can't take.
+ */
+// Its end's first, as #970 read them, so a key refused in both names the end's. Per key at a call, the hot
+// path (effect-first.md): statements, a loop's body its closure.
+const readOwnValues = <S extends object>(readied: Readied<S>): Readied<S> => {
+  const { host, target } = readied
+  const ends = target.transitionEnd
+  if (Predicate.isNotUndefined(ends)) Arr.forEach(Rec.keys(ends), (key) => readOwn(host, key))
+  Arr.forEach(Rec.keys(target.values), (key) => readOwn(host, key))
+  return readied
+}
+
+/**
+ * A readied Subject's animation (`readiedOf`): through its spine when it's a Wardic element's, else through
+ * its plain spine, in the gate while any of its animations runs.
+ */
+const trackOf = <S extends object>(env: AnimateEnv, readied: Readied<S>, given: Config.WardicTransition | undefined, head: Playback.Playhead, settled: (landed: boolean) => void): Spine.ImperativeTrack => {
+  const { subject, target, host, plain } = readied
+  const hooks = { settled, failed: constVoid }
+  const transition = skippedIn(env, overOwn(target.transition, given))
+  if (Predicate.isUndefined(plain)) return imperativeTrackOf(host, target, transition, head, hooks)
   // In the gate while it runs; out once its last animation is done, after the flush of its last frame.
   let live = false
   const enter = (): void => {
@@ -441,10 +663,10 @@ const trackOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
       if (plain.running === 0) plain.unregister()
     })
   }
-  const track = imperativeTrackOf(plain.spine.host(), resolved, transition, head, {
-    settled: () => {
+  const track = imperativeTrackOf(host, target, transition, head, {
+    settled: (landed) => {
       leave()
-      settled()
+      settled(landed)
     },
     failed: () => leave(),
   })
@@ -466,8 +688,16 @@ const trackOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
   }
 }
 
-/** A transition without its `delay`, each arm: `animate`'s and a Segment's take their own. */
-type WithoutDelay = Config.WardicTransition extends infer T ? (T extends unknown ? { readonly [K in keyof T as Exclude<K, "delay">]: T[K] } : never) : never
+/** The transition `T` without its `delay`, each arm: `animate`'s and a Segment's take their own. */
+type WithoutDelayOf<T> = T extends unknown ? { readonly [K in keyof T as Exclude<K, "delay">]: T[K] } : never
+
+/** A transition without its `delay`, each arm. */
+type WithoutDelay = WithoutDelayOf<Config.WardicTransition>
+
+/** `animate`'s options over the transition `T`: its `delay` each Subject's, and `onComplete`. */
+type AnimateOptionsOver<T> = WithoutDelayOf<T> & EachDelay & {
+  readonly onComplete?: (() => void) | undefined
+}
 
 /** A `delay` that may be each Subject's (Motion's `delay(i, n)`; `stagger()` is #436). */
 interface EachDelay {
@@ -475,12 +705,20 @@ interface EachDelay {
 }
 
 /**
- * `animate`'s options: a transition, its `delay` a number, or a function of each Subject's index and
- * their count, such as `stagger(0.05)`; and `onComplete`, called as it lands. Motion's.
+ * `animate`'s options: a transition, laid field by field over the target's own, its `delay` a number,
+ * or a function of each Subject's index and their count, such as `stagger(0.05)`; and `onComplete`,
+ * called as it lands, each Subject's `transitionEnd` already set and the animation already `"finished"`,
+ * so one that throws is reported and leaves it finished. Motion's, though Motion's `animate` runs on the
+ * options alone.
  */
-export type WardicAnimateOptions = WithoutDelay & EachDelay & {
-  readonly onComplete?: (() => void) | undefined
-}
+export type WardicAnimateOptions = AnimateOptionsOver<Config.WardicTransition>
+
+/**
+ * {@link WardicAnimateOptions} for a Subject whose keys are `K`: its transition's entries are under
+ * `K`'s names, as {@link Config.WardicTransitionFor}'s, `default` for the rest.
+ */
+// #952: `@wardic/object`'s and `@wardic/three`'s `animate`, by the Subject the call names.
+export type WardicAnimateOptionsFor<K extends string> = AnimateOptionsOver<Config.WardicTransitionFor<Exclude<K, "onComplete">>>
 
 /** A call's options without its `onComplete`: its transition. */
 const withoutComplete = (given: WardicAnimateOptions): Readonly<Record<string, unknown>> => {
@@ -502,14 +740,15 @@ const batchTransitionOf = (options: WardicAnimateOptions | undefined): Config.Wa
   UndefinedOr.map(options, (given) => withoutComplete(given) as Config.WardicTransition)
 
 /** A Batch call's track over `members` (every member when left out), driven by `head`: the call's options its transition. */
-const batchTrackOf = (env: AnimateEnv, binding: BatchCalls, target: Readonly<Record<string, unknown>>, members: ReadonlyArray<number> | undefined, options: WardicAnimateOptions | undefined, head: Playback.Playhead, settled: () => void): Spine.ImperativeTrack =>
+const batchTrackOf = (env: AnimateEnv, binding: BatchCalls, target: Readonly<Record<string, unknown>>, members: ReadonlyArray<number> | undefined, options: WardicAnimateOptions | undefined, head: Playback.Playhead, settled: (landed: boolean) => void): Spine.ImperativeTrack =>
   binding.track({
     target,
     transition: batchTransitionOf(options),
     reducedMotion: env.reducedMotion(),
     skipAnimations: skipsBatchCall(env, options),
     head,
-    settled,
+    settled: () => settled(true),
+    taken: () => settled(false),
     members,
   })
 
@@ -534,8 +773,15 @@ export interface WardicPlaybackControls extends PromiseLike<void> {
   speed: number
   /** How long it runs, in seconds: its longest Subject's longest key, a spring's to rest. */
   readonly duration: number
+  /**
+   * Where it is: `"running"`, `"paused"`, `"finished"` once it lands, and `"idle"` after `stop()` or
+   * `cancel()`, or once a later animation has taken one of its keys and the rest have landed.
+   */
   readonly state: WardicPlayState
-  /** Resolves when it lands, or at `complete()`; never at `stop()` or `cancel()`, as Motion's. */
+  /**
+   * Resolves when it lands, or at `complete()`; never at `stop()` or `cancel()`, nor once a later
+   * animation takes one of its keys, as Motion's.
+   */
   readonly finished: Promise<void>
   /** Play it on: from where it's paused, or again from its start once it's finished or cancelled. Not after `stop()`. */
   readonly play: () => void
@@ -556,14 +802,22 @@ export interface AnimationWatch {
   readonly ended: (controls: WardicPlaybackControls, landed: boolean) => void
 }
 
-/** Playback controls over `tracks`, all run through `head`, started now. */
-const controlsOf = (tracks: ReadonlyArray<Spine.ImperativeTrack>, head: Playback.Playhead, watch: AnimationWatch, onComplete: (() => void) | undefined): {
+/** Playback controls over `tracks`, all run through `head`, started now: a throw from `onComplete` reported on `runtime`. */
+const controlsOf = (
+  tracks: ReadonlyArray<Spine.ImperativeTrack>,
+  head: Playback.Playhead,
+  watch: AnimationWatch,
+  onComplete: (() => void) | undefined,
+  runtime: AnimateEnv["runtime"],
+): {
   readonly controls: WardicPlaybackControls
-  readonly settledOne: () => void
+  readonly settledOne: (landed: boolean) => void
 } => {
   let state: WardicPlayState = "running"
   let stopped = false
   let landed = 0
+  // Whether a Subject's part ended without landing, a key of it taken by a later animation (#951).
+  let anyTaken = false
   let resolve: (() => void) | undefined
   let finished: Promise<void> | undefined
   let isResolved = false
@@ -574,6 +828,7 @@ const controlsOf = (tracks: ReadonlyArray<Spine.ImperativeTrack>, head: Playback
   }
   const runAll = (): void => {
     landed = 0
+    anyTaken = false
     Arr.forEach(tracks, (track) => track.run())
   }
   const fresh = (): void => {
@@ -671,14 +926,28 @@ const controlsOf = (tracks: ReadonlyArray<Spine.ImperativeTrack>, head: Playback
       runAll()
     },
   }
-  // Each Subject's legs landed: the last lands the animation.
-  const settledOne = (): void => {
+  // Each Subject's legs landed, or ended with a key taken: the last lands the animation, or, with one
+  // taken, ends it without landing, as a stop does (#951, Q1 and Q5). Motion's never resolves then.
+  const settledOne = (landedOne: boolean): void => {
     landed++
+    if (Bool.not(landedOne)) anyTaken = true
     if (landed < tracks.length) return
+    if (anyTaken) {
+      stopped = true
+      return end("idle", false)
+    }
     isResolved = true
     UndefinedOr.map(resolve, (done) => done())
-    UndefinedOr.map(onComplete, (complete) => complete())
+    // Finished before its onComplete runs, as Motion's `finish()`: a throw there leaves it finished, and
+    // is reported each time it lands (#977; ADR-0074, *Amendment (#979, group A)*).
     end("finished", true)
+    UndefinedOr.map(onComplete, (complete) => {
+      try {
+        complete()
+      } catch (defect) {
+        runtime.runFork(Report.failure("wardic.animate: an onComplete failed", Cause.die(defect)))
+      }
+    })
   }
   return { controls, settledOne }
 }
@@ -726,13 +995,14 @@ export type WardicSegmentTarget = Omit<Config.WardicTargetValues, "transition">
 /**
  * A function Segment, `[callback, value?, options?]`: its callback is given a value each frame, from 0
  * to 1 unless it gives its own stops, for what isn't a Subject's own value. Motion's, in place of its
- * motion value Segments.
+ * motion value Segments. A callback that throws is reported, once until it returns, and given the next
+ * frame's value all the same: its Segment, and its sequence, land as their stops do.
  */
 export type WardicFunctionSegment =
   | readonly [callback: (value: number) => void]
   | readonly [callback: (value: number) => void, options: WardicSegmentOptions]
-  | readonly [callback: (value: number) => void, value: number | Config.WardicKeyframes<number>, options: WardicSegmentOptions]
-  | readonly [callback: (value: string) => void, value: string | Config.WardicKeyframes<string>, options: WardicSegmentOptions]
+  | readonly [callback: (value: number) => void, value: number | Config.WardicKeyframes<number>, options?: WardicSegmentOptions]
+  | readonly [callback: (value: string) => void, value: string | Config.WardicKeyframes<string>, options?: WardicSegmentOptions]
 
 /**
  * A sequence's options: `duration`, the whole sequence scaled to it; `delay`; `repeat`, `repeatType`
@@ -754,20 +1024,47 @@ export interface WardicSequenceOptions {
  * to `watch`, each track run. Finished at once with none.
  */
 const started = (
+  runtime: AnimateEnv["runtime"],
   watch: AnimationWatch,
   count: number,
   onComplete: (() => void) | undefined,
-  tracksOf: (head: Playback.Playhead, settled: () => void) => ReadonlyArray<Spine.ImperativeTrack>,
+  tracksOf: (head: Playback.Playhead, settled: (landed: boolean) => void) => ReadonlyArray<Spine.ImperativeTrack>,
 ): WardicPlaybackControls => {
   if (count === 0) return finishedControls()
   const head = Playback.make()
-  let settledOne = constVoid
-  const tracks = tracksOf(head, () => settledOne())
-  const made = controlsOf(tracks, head, watch, onComplete)
+  let settledOne: (landed: boolean) => void = constVoid
+  const tracks = tracksOf(head, (landedOne) => settledOne(landedOne))
+  const made = controlsOf(tracks, head, watch, onComplete, runtime)
   settledOne = made.settledOne
   watch.started(made.controls)
-  Arr.forEach(tracks, (track) => track.run())
+  // A run that refuses the call (a Batch part's `delay` that throws, at its first play) stops it, so its
+  // scope hears it end, and the throw goes on to the call (#979, row 20).
+  try {
+    Arr.forEach(tracks, (track) => track.run())
+  } catch (defect) {
+    made.controls.stop()
+    throw defect
+  }
   return made.controls
+}
+
+/**
+ * A track built as it first runs: a mixed call's plain Subject, whose keys are taken only once the Batch
+ * parts before it have run, a Batch part's `delay` among what they call. Stopped or cancelled before it
+ * runs, it has taken nothing.
+ */
+const builtAtRun = (build: () => Spine.ImperativeTrack): Spine.ImperativeTrack => {
+  let built: Spine.ImperativeTrack | undefined
+  const track = (): Spine.ImperativeTrack => {
+    if (Predicate.isUndefined(built)) built = build()
+    return built
+  }
+  return {
+    run: () => track().run(),
+    stop: () => UndefinedOr.map(built, (made) => made.stop()),
+    cancel: () => UndefinedOr.map(built, (made) => made.cancel()),
+    duration: () => track().duration(),
+  }
 }
 
 /**
@@ -777,6 +1074,13 @@ const started = (
  * (the DOM's selectors are looked up inside it); each animation is told to `watch` as it starts and
  * ends. Every Subject's legs start in the call, on the loop by the end of its task. An Environment
  * types its own overloads over it.
+ *
+ * A key a target or its Transition end names that a Subject can't take (its Environment's own value
+ * read throws: a key it lacks, say) is an error at the call, naming it, and so is a `delay` function that
+ * throws. The call then takes nothing from any of its Subjects: an animation it would have taken a key
+ * from runs on.
+ * A Transition end's key a Subject can no longer set when it lands is reported, left as it is, and the
+ * rest of its end set: the call lands.
  */
 export const make = <S extends object>(env: AnimateEnv, ports: Ports<S>, scope: () => unknown, watch: AnimationWatch) =>
   (first: unknown, second?: unknown, third?: WardicAnimateOptions): WardicPlaybackControls => {
@@ -785,7 +1089,7 @@ export const make = <S extends object>(env: AnimateEnv, ports: Ports<S>, scope: 
     const batch = ports.batches.entryOf(first)
     if (Predicate.isNotUndefined(batch)) {
       const members = batch.binding.namedOf(batch)
-      return started(watch, 1, UndefinedOr.map(third, (given) => given.onComplete), (head, settled) => [
+      return started(env.runtime, watch, 1, UndefinedOr.map(third, (given) => given.onComplete), (head, settled) => [
         batchTrackOf(env, batch.binding, second as Readonly<Record<string, unknown>>, members, third, head, settled),
       ])
     }
@@ -795,15 +1099,28 @@ export const make = <S extends object>(env: AnimateEnv, ports: Ports<S>, scope: 
     // No member's Subject among them: each Subject's track, building no parts (bench:solid --batch's
     // per-element page, a call per element: 8.2 -> 8.5 ms at 1,000 with the parts built for every call; #665).
     if (Bool.not(ports.batches.hasMembers(subjects))) {
-      return started(watch, subjects.length, onComplete, (head, settled) =>
-        Arr.map(subjects, (subject, index) => trackOf(env, ports.subjects, subject, target, transitionFor(third, index, subjects.length), head, settled)))
+      return started(env.runtime, watch, subjects.length, onComplete, (head, settled) => {
+        // One Subject: readied, then its track, which takes its keys once they're all read.
+        if (subjects.length === 1) return [trackOf(env, readiedOf(env, ports.subjects, subjects[0], target), transitionFor(third, 0, 1), head, settled)]
+        // Every Subject readied, and its transition worked out (a `delay(i, n)` called), before any track takes a key (#973; #979, row 20).
+        const readied = Arr.map(subjects, (subject) => readiedOf(env, ports.subjects, subject, target))
+        const transitions = Arr.map(subjects, (_, index) => transitionFor(third, index, subjects.length))
+        return Arr.zipWith(readied, transitions, (each, transition) => trackOf(env, each, transition, head, settled))
+      })
     }
     // A Batch's members' Subjects as one call over them, with its keys; the rest of each Subject's on its own (#665, Q14, Q35).
     const parts = ports.batches.callPartsOf(subjects, target)
-    return started(watch, parts.members.length + parts.subjects.length, onComplete, (head, settled) => [
-      ...Arr.map(parts.members, (part) => batchTrackOf(env, part.binding, part.target, part.members, third, head, settled)),
-      ...Arr.map(parts.subjects, (part) => trackOf(env, ports.subjects, part.subject, part.target as Config.WardicVariant, transitionFor(third, part.index, subjects.length), head, settled)),
-    ])
+    return started(env.runtime, watch, parts.members.length + parts.subjects.length, onComplete, (head, settled) => {
+      // A Batch's track takes nothing until it runs; every other Subject readied, and its transition worked
+      // out, before any track is built (#973). The Batch parts run first, and each other Subject's track is
+      // built as it runs, so a Batch part's `delay` that throws takes nothing either (#979, row 20).
+      const readied = Arr.map(parts.subjects, (part) => readiedOf(env, ports.subjects, part.subject, part.target as Config.WardicVariant))
+      const transitions = Arr.map(parts.subjects, (part) => transitionFor(third, part.index, subjects.length))
+      return [
+        ...Arr.map(parts.members, (part) => batchTrackOf(env, part.binding, part.target, part.members, third, head, settled)),
+        ...Arr.zipWith(readied, transitions, (each, transition) => builtAtRun(() => trackOf(env, each, transition, head, settled))),
+      ]
+    })
   }
 
 // --- Sequences (#433's PR 2) ------------------------------------------------------------------
@@ -828,6 +1145,9 @@ const ZERO_TO_ONE: ReadonlyArray<number> = [0, 1]
 
 /** No fields. */
 const NO_FIELDS: Readonly<Record<string, unknown>> = {}
+
+/** What a function Segment's callback, or its run, failing is reported as. */
+const SEGMENT_FAILED = "wardic.animate: a function Segment failed"
 
 /**
  * What a Segment's transition doesn't take from the sequence's `defaultTransition` (Motion's): its
@@ -875,8 +1195,11 @@ const segmentTransitionOf = (options: WardicSegmentOptions | undefined, key: str
   return Bool.match(Predicate.isUndefined(delay), { onTrue: () => run, onFalse: () => ({ ...run, delay }) as Sequence.Transition })
 }
 
+/** Whether a function Segment's second part is its value: a number, a string or a list of stops. Anything else is its options. */
+const isFunctionSegmentValue: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.or(/*#__PURE__*/ Predicate.or(Predicate.isNumber, Predicate.isString), Arr.isArray)
+
 /** Whether a Segment's value is one: a number, a string, `null` or Keyframes. */
-const isSegmentValue: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.or(/*#__PURE__*/ Predicate.or(Predicate.isNumber, Predicate.isString), /*#__PURE__*/ Predicate.or(Predicate.isNull, Arr.isArray))
+const isSegmentValue: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.or(isFunctionSegmentValue, Predicate.isNull)
 
 /** A Segment's values: those that are a value, `null` or Keyframes. */
 const segmentValuesOf = (target: WardicSegmentTarget): Readonly<Record<string, Sequence.Stop | ReadonlyArray<Sequence.Stop>>> =>
@@ -927,9 +1250,12 @@ const stepsOf = <S extends object>(ports: Ports<S>, sequence: ReadonlyArray<unkn
     }
     if (Predicate.isFunction(parts[0])) {
       const call = parts[0] as (value: number | string) => void
-      const three = parts.length === 3
-      const given = Bool.match(three, { onTrue: () => parts[1] as Sequence.Stop | ReadonlyArray<Sequence.Stop>, onFalse: () => ZERO_TO_ONE })
-      const options = Bool.match(three, { onTrue: () => parts[2], onFalse: () => parts[1] }) as WardicSegmentOptions | undefined
+      // #975 (ADR-0061, *Amendment (#975)*): two parts are a value and no options when the second is one,
+      // as Motion's `[value, keyframes]`; read as options, a number was dropped, and an array's `at` threw.
+      const [given, options] = Bool.match(Bool.or(parts.length === 3, isFunctionSegmentValue(parts[1])), {
+        onTrue: () => [parts[1] as Sequence.Stop | ReadonlyArray<Sequence.Stop>, parts[2] as WardicSegmentOptions | undefined] as const,
+        onFalse: () => [ZERO_TO_ONE, parts[1] as WardicSegmentOptions | undefined] as const,
+      })
       const target = { [VALUE]: given }
       return { subjects: [{ call }], target, transitions: segmentTransitionsOf(target, options, defaults), at: atOf(options) }
     }
@@ -956,9 +1282,11 @@ export const segmentAnimates = <S extends object>(ports: Ports<S>, segment: unkn
 /**
  * A function Segment's value animated (#433): its stops, a first `null` 0, through the
  * Interpolators on its tween over the sequence, each frame told to its callback. Cancelled, the
- * callback hears its first stop again, as Motion's motion value is set back.
+ * callback hears its first stop again, as Motion's motion value is set back. A callback that throws is
+ * reported, once a run of throws, and told the next frame's value all the same; one that throws on a
+ * cancel, each time, the call's cancel going on.
  */
-const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequence.Animation, head: Playback.Playhead, settled: () => void): Spine.ImperativeTrack => {
+const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequence.Animation, head: Playback.Playhead, settled: (landed: boolean) => void): Spine.ImperativeTrack => {
   const stops = RetargetLegs.filledStops(UndefinedOr.getOrThrow(animation.keyframes[VALUE]), 0)
   const options = UndefinedOr.getOrThrow(animation.transition[VALUE])
   // Skipped (#468): its callback told the value it would end on, on the first tick.
@@ -967,6 +1295,8 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     onFalse: () => Machine.keyframesValues({ [VALUE]: stops }, options),
   })
   let fiber: Fiber.Fiber<unknown> | undefined
+  // Its callback threw, reported, and hasn't returned since (#979, row 18).
+  let failing = false
   const end = (): void => {
     if (Predicate.isUndefined(fiber)) return
     const running = fiber
@@ -976,16 +1306,28 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
   }
   const landed = (exit: Exit.Exit<unknown>): Effect.Effect<void> =>
     Exit.match(exit, {
-      onSuccess: () => Effect.sync(settled),
-      onFailure: (cause) => Bool.match(Cause.hasInterruptsOnly(cause), { onTrue: () => Effect.void, onFalse: () => Report.failure("wardic.animate: a function Segment failed", cause) }),
+      onSuccess: () => Effect.sync(() => settled(true)),
+      onFailure: (cause) => Bool.match(Cause.hasInterruptsOnly(cause), { onTrue: () => Effect.void, onFalse: () => Report.failure(SEGMENT_FAILED, cause) }),
     })
   const run = (): void => {
     end()
+    // A run of its own: a throw in it is reported, whatever the last run's last call did.
+    failing = false
     fiber = env.runtime.runFork(
       machine.pipe(
         Effect.map(Playback.drive(head)),
         Effect.flatMap(Machine.run((frame) => {
-          callback.call(UndefinedOr.getOrThrow(frame.value[VALUE]))
+          const value = UndefinedOr.getOrThrow(frame.value[VALUE])
+          // Its callback's throw is its own: told again next frame, its Segment landing as its stops do (ADR-0074).
+          try {
+            callback.call(value)
+            if (failing) failing = false
+          } catch (defect) {
+            if (!failing) {
+              failing = true
+              env.runtime.runFork(Report.failure(SEGMENT_FAILED, Cause.die(defect)))
+            }
+          }
           return undefined
         })),
         Effect.onExit(landed),
@@ -997,7 +1339,13 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     stop: end,
     cancel: () => {
       end()
-      callback.call(UndefinedOr.getOrThrow(stops[0]))
+      const first = UndefinedOr.getOrThrow(stops[0])
+      // Told its first stop once its run has ended: a throw there is reported, and the call's cancel goes on (#979, row 19).
+      try {
+        callback.call(first)
+      } catch (defect) {
+        env.runtime.runFork(Report.failure("wardic.animate: a function Segment's cancel failed", Cause.die(defect)))
+      }
     },
     duration: () => Machine.durationOf(env.runtime.runSync(machine)),
   }
@@ -1018,14 +1366,24 @@ const sequenceOf = <S extends object>(env: AnimateEnv, ports: Ports<S>, scope: u
   const compiled = Arr.fromIterable(Sequence.compile(stepsOf(ports, sequence, scope, defaults), whole))
   // Each Batch's members as one track, their other keys their Subjects' (#665, Q40).
   const parts = ports.batches.sequencePartsOf<S | Callback>(compiled)
-  return started(watch, compiled.length, UndefinedOr.map(options, (given) => given.onComplete), (head, settled) => [
-    ...Arr.map(parts.others, ([subject, animation]) => {
-      if (isCallback(subject)) return callbackTrackOf(env, subject, animation, head, settled)
-      return trackOf(env, ports.subjects, subject as S, animation.keyframes as Config.WardicVariant, animation.transition as Config.WardicTransition, head, settled)
-    }),
-    ...Arr.map(parts.batches, (part) =>
-      part.binding.sequenceTrack({ members: part.members, animations: part.animations, reducedMotion: env.reducedMotion(), skipAnimations: env.skipAnimations(), head, settled })),
-  ])
+  return started(env.runtime, watch, compiled.length, UndefinedOr.map(options, (given) => given.onComplete), (head, settled) => {
+    // Every Segment's Subject readied before any track takes a key, a later one's refusal taking nothing (#973).
+    const readied = Arr.map(parts.others, ([subject, animation]) => segmentReadiedOf(env, ports.subjects, subject, animation))
+    return [
+      ...Arr.map(parts.others, ([subject, animation], i) => {
+        if (isCallback(subject)) return callbackTrackOf(env, subject, animation, head, settled)
+        return trackOf(env, UndefinedOr.getOrThrow(readied[i]), animation.transition as Config.WardicTransition, head, settled)
+      }),
+      ...Arr.map(parts.batches, (part) =>
+        part.binding.sequenceTrack({ members: part.members, animations: part.animations, reducedMotion: env.reducedMotion(), skipAnimations: env.skipAnimations(), head, settled: () => settled(true), taken: () => settled(false) })),
+    ]
+  })
+}
+
+/** A sequence's Subject readied (`readiedOf`) for its compiled animation: none for a function Segment's callback, which has no keys. */
+const segmentReadiedOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subject: S | Callback, animation: Sequence.Animation): Readied<S> | undefined => {
+  if (isCallback(subject)) return undefined
+  return readiedOf(env, subjects, subject as S, animation.keyframes as Config.WardicVariant)
 }
 
 /** `watch`, with `also` told each start and end after it, when given: a scope's own watch beside its owner's (#433), a binding's beside a scope's (#798). */

@@ -57,6 +57,7 @@ import type * as WardConfig from "./WardConfig.ts"
 import type * as CorePresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as RetargetLegs from "@wardic/core/unstable/RetargetLegs"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
+import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
 
 // #672 (PR5-Q3): the DOM's presence types, core's protocol over Element, here with the DOM's presence:
@@ -236,12 +237,13 @@ interface PreparedExit {
 /**
  * An exit's Measured pairs (#430): each key whose start and target differ in type, asked of the
  * end-of-task batch, but a key with Keyframes of more than two stops (`stops`, #460). `undefined` with
- * none, nearly every exit.
+ * none, nearly every exit. `failed` is told when the batch can't take them (a Transform template
+ * that throws): they switch, as pairs it couldn't read do.
  */
-const exitMeasuredOf = (element: Element, from: Values.Values, to: Values.Values, stops: RetargetLegs.StopsByKey | undefined): RetargetLegs.MeasuredPairs | undefined => {
+const exitMeasuredOf = (element: Element, from: Values.Values, to: Values.Values, stops: RetargetLegs.StopsByKey | undefined, failed: (defect: unknown) => void): RetargetLegs.MeasuredPairs | undefined => {
   const pairs = Rec.filter(to, (target, key) => Bool.and(Bool.and(Object.hasOwn(from, key), Bool.not(RetargetLegs.hasManyStops(stops, key))), keepsMeasured(key, from[key], target)))
   if (Rec.isEmptyRecord(pairs)) return undefined
-  return DomValues.measuredPairs.measure(castForDom(element), Rec.map(pairs, (target, key) => ({ from: UndefinedOr.getOrThrow(from[key]), to: target })), from)
+  return DomValues.measuredPairs.measure(castForDom(element), Rec.map(pairs, (target, key) => ({ from: UndefinedOr.getOrThrow(from[key]), to: target })), from, failed)
 }
 
 /** Whether a start and a target make a Measured pair (#430). */
@@ -620,8 +622,11 @@ export interface PresenceOptions {
   readonly presenceAffectsLayout?: (() => boolean | undefined) | undefined
   /**
    * The children `mode="wait"` held may go on the page now: the binding renders its children again,
-   * through {@link PresenceController.shown}. Left out, a held child stays held.
+   * through {@link PresenceController.shown}. Left out, a held child stays held. It can be called inside
+   * {@link PresenceController.present}: a leaver with nothing to play goes at once there, so a binding
+   * that can't render again inside its own update defers it.
    */
+  // #987 (ADR-0048, *Amendment (#987)*): Solid 2's binding defers a release made there a microtask; Foldkit's defers every one.
   readonly release?: (() => void) | undefined
 }
 
@@ -684,21 +689,29 @@ export interface PresenceController {
 
 /**
  * {@link PresenceEvents} as Motion's (#257, Solid 1's): only its `onExitComplete`, read when it's called. One
- * that throws is reported (`wardic.presence: onExitComplete failed`), and the presence goes on.
+ * that throws is reported (`wardic.presence: onExitComplete failed`) at the first of a run of throws, its
+ * next clean call ending the run, and the presence goes on.
  */
-export const exitCompleteEvents = (runtime: WardicServices.Runner<WardicServices.WardicServices>, onExitComplete: () => (() => void) | undefined): PresenceEvents => ({
-  exitStart: constVoid,
-  exiting: constVoid,
-  exitComplete: () => {
-    const callback = onExitComplete()
-    if (Predicate.isUndefined(callback)) return
-    try {
-      callback()
-    } catch (defect) {
-      runtime.runFork(Report.failure("wardic.presence: onExitComplete failed", Cause.die(defect)))
-    }
-  },
-})
+export const exitCompleteEvents = (runtime: WardicServices.Runner<WardicServices.WardicServices>, onExitComplete: () => (() => void) | undefined): PresenceEvents => {
+  // #979 group I, row 29 (ADR-0074 decision 3): called at each exit's end, so a run is its throws there.
+  let failing = false
+  return {
+    exitStart: constVoid,
+    exiting: constVoid,
+    exitComplete: () => {
+      const callback = onExitComplete()
+      if (Predicate.isUndefined(callback)) return
+      try {
+        callback()
+        if (failing) failing = false
+      } catch (defect) {
+        if (failing) return
+        failing = true
+        runtime.runFork(Report.failure("wardic.presence: onExitComplete failed", Cause.die(defect)))
+      }
+    },
+  }
+}
 
 /** A projection method that takes an HTML element first, taking any element. */
 type TakingAnyElement<F> = F extends (...args: infer P) => infer A ? P extends [HTMLElement, ...infer R] ? (el: Element, ...rest: R) => A : F : F
@@ -745,6 +758,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
    * the wrong one — is diagnosable. The per-frame commit stays silent.
    */
   const debug = Report.debugOf(runtime, "wardic.presence")
+  const exitFailed = Spine.exitVariantFailedOn(runtime)
+  // An exit's Measured pairs the batch couldn't take (its Transform template threw), reported each time (#979, row 8).
+  const exitMeasuredFailed = Spine.exitMeasuredFailedOn(runtime)
 
   // The registry of live child records, keyed by their DOM element. Filled by
   // register() (called from the child's spine on mount), drained as children
@@ -832,7 +848,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
 
   /**
    * A child's exit ended: with the last, `exiting` turns off, a completion is told, and the children
-   * `mode="wait"` held go on the page (#277), as Motion renders them after its `onExitComplete`.
+   * `mode="wait"` held go on the page (#277), as Motion renders them after its `onExitComplete`. A
+   * release that throws (a held child's start, on a binding that starts it at once) is reported, and the
+   * presence goes on.
    */
   const leaveEnds = (el: Element, completed: boolean): void => {
     if (Bool.not(leaving.delete(el))) return
@@ -843,7 +861,13 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     })
     // `propagate` (#277's PR 5c): the last child that left lets the parent's child go.
     allLeft()
-    if (held.length > 0) UndefinedOr.map(options.release, (release) => release())
+    if (held.length === 0) return
+    // Its own: a throw here came out of the exit's fiber unlogged, and on Solid 1 out of the release (#983).
+    try {
+      UndefinedOr.map(options.release, (release) => release())
+    } catch (defect) {
+      runtime.runFork(Report.failure(`wardic.presence: mode="wait"'s release failed`, Cause.die(defect)))
+    }
   }
 
   // What `leaveAll` calls once none is left (#277's PR 5c), and where its children last were.
@@ -1095,6 +1119,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     const joinersOf = (provider: PresenceRecord): ReadonlyArray<PresenceRecord> => Arr.filter(parts, (part) => joinsTo.get(part) === provider)
     const nodeOf = (node: PresenceRecord, inherited: WardConfig.WardicVariantLabels | undefined): ExitNode => {
       const exit = node.exitOf(custom, inherited)
+      // An exit whose resolver threw has no values: it leaves without it, reported each time (#979).
+      if (Option.isSome(exit.failure)) exitFailed(exit.failure.value)
       return { rec: node, exit, kids: Arr.map(joinersOf(node), (kid) => nodeOf(kid, exit.name)) }
     }
     // The child's own tree, if it's a Wardic element, and each element inside it that joins nothing
@@ -1111,7 +1137,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     // One `wardic.presence.exit` span spans the whole exit, from the leave to the last part's end.
     // A failed run is logged and reported (ADR-0030, decision 4); the node is removed either way.
     const fiber = runtime.runFork(
-      Effect.all(Arr.map(roots, (root) => runOf(root, NO_DELAY)), { concurrency: "unbounded", discard: true }).pipe(
+      // Its stagger's `delayChildren` function that throws, reported once this exit (#979).
+      Effect.all(Arr.map(roots, (root) => runOf(root, NO_DELAY, VariantTree.eventDelayFailuresOf(runtime))), { concurrency: "unbounded", discard: true }).pipe(
         Effect.tapCause((cause) => Report.failure("wardic.presence: an exit failed", cause)),
         Effect.ensuring(Effect.sync(() => partDone(el))),
         // The app's to give, with no call-site stack (#746; ADR-0040, decision 2).
@@ -1125,25 +1152,21 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
    * A node's exit and its Variant children's (#290), Motion's `animateVariant`: with `when`, one after
    * the other, the children's delays from 0; else together, the children's from `delay`.
    */
-  const runOf = (node: ExitNode, delay: DelayOf): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
+  const runOf = (node: ExitNode, delay: DelayOf, delays: VariantTree.DelayFailures): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
     // A list's names each run on their own (#297's PR 2): each name's keys and its children's, in that
     // name's own `when`.
     const groups = node.exit.groups
     if (Predicate.isNotUndefined(groups)) {
       const first = UndefinedOr.match(groups[0], { onUndefined: constUndefined, onDefined: (group) => group.name })
-      return Effect.all(Arr.map(groups, (group) => runName(node, group.name, delay, group.name === first)), { concurrency: "unbounded", discard: true })
+      return Effect.all(Arr.map(groups, (group) => runName(node, group.name, delay, group.name === first, delays)), { concurrency: "unbounded", discard: true })
     }
     const own = exitOf(node.rec, node.exit, delay)
     if (node.kids.length === 0) return own
-    const n = node.kids.length
     // Each name orchestrates the children's keys of that name (#297, Motion's `animateVariant` a name):
     // its own transition's delay and stagger, else the exit's.
-    const slot = (i: number) => (name: string | undefined): number => {
-      const s = VariantTree.staggerOf(transitionOfName(node.exit, name))
-      return VariantTree.childDelayOf(s, i, n)
-    }
+    const slot = slotsOf(node, delays)
     const kidsFrom = (from: DelayOf): Effect.Effect<unknown, never, WardicServices.WardicServices> =>
-      Effect.all(Arr.map(node.kids, (kid, i) => runOf(kid, (name) => from(name) + slot(i)(name))), { concurrency: "unbounded", discard: true })
+      Effect.all(Arr.map(node.kids, (kid, i) => runOf(kid, (name) => from(name) + slot(i)(name), delays)), { concurrency: "unbounded", discard: true })
     // `when` for a list as a whole, meanwhile (#297's PR 1): the exit's, its last name's that sets it.
     const when = UndefinedOr.map(node.exit.transition, (t) => t.when)
     if (when === "beforeChildren") return Effect.andThen(own, kidsFrom(NO_DELAY))
@@ -1151,25 +1174,27 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     return Effect.all([own, kidsFrom(delay)], { concurrency: "unbounded", discard: true })
   }
 
+  /** Each of `node`'s children's place in its exit's stagger, by the name it exits under: its delay. */
+  const slotsOf = (node: ExitNode, delays: VariantTree.DelayFailures) => {
+    const n = node.kids.length
+    return (i: number) => (name: string | undefined): number => VariantTree.childDelayOf(VariantTree.staggerOf(transitionOfName(node.exit, name)), i, n, delays)
+  }
+
   /**
    * One name of a list's exit (#297's PR 2, Motion's `animateVariant` a name): the element's keys of that
    * name, and its Variant children's, one after the other with that name's `when`, else together. A
    * child whose exit isn't the list runs it whole, under the list's first name.
    */
-  const runName = (node: ExitNode, name: string, delay: DelayOf, first: boolean): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
+  const runName = (node: ExitNode, name: string, delay: DelayOf, first: boolean, delays: VariantTree.DelayFailures): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
     const own = exitOf(node.rec, node.exit, delay, name)
-    const n = node.kids.length
-    if (n === 0) return own
-    const slot = (i: number) => (of: string | undefined): number => {
-      const s = VariantTree.staggerOf(transitionOfName(node.exit, of))
-      return VariantTree.childDelayOf(s, i, n)
-    }
+    if (node.kids.length === 0) return own
+    const slot = slotsOf(node, delays)
     const kidsFrom = (from: DelayOf): Effect.Effect<unknown, never, WardicServices.WardicServices> =>
       Effect.all(
         Arr.map(node.kids, (kid, i) => {
           const at: DelayOf = (of) => from(of) + slot(i)(of)
-          if (Predicate.isNotUndefined(kid.exit.groups)) return runName(kid, name, at, first)
-          if (first) return runOf(kid, at)
+          if (Predicate.isNotUndefined(kid.exit.groups)) return runName(kid, name, at, first, delays)
+          if (first) return runOf(kid, at, delays)
           return Effect.void
         }),
         { concurrency: "unbounded", discard: true },
@@ -1199,7 +1224,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     const skipped = UndefinedOr.match(rec.skipAnimations, { onUndefined: constFalse, onDefined: (own) => own() })
     // Measured pairs (#430): an exit from `auto` to 0 measures both ends, as a Retarget does, unless
     // reduced motion snaps them or the exit is skipped.
-    const measured = Bool.match(Bool.or(reduce, skipped), { onTrue: constUndefined, onFalse: () => exitMeasuredOf(el, from, to, stops) })
+    const measured = Bool.match(Bool.or(reduce, skipped), { onTrue: constUndefined, onFalse: () => exitMeasuredOf(el, from, to, stops, exitMeasuredFailed) })
     const legs = UndefinedOr.match(exit.groups, {
       onUndefined: () => RetargetLegs.legsOf(from, to, RetargetLegs.delayedBy(exit.transition, delay(singleNameOf(exit.name))), reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured),
       onDefined: (groups) =>
@@ -1782,9 +1807,10 @@ export const propagateTo = (parent: PresenceContextValue | undefined, propagate:
     holds: true,
     leave: (_custom, release) => {
       leaving = true
+      // Its own teardown first, then the parent's child let go, whose chain can reach the app's code (#983).
       presence.leaveAll(() => {
-        release()
         tear()
+        release()
       })
     },
     gone: () => {

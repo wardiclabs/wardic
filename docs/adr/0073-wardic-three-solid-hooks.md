@@ -66,7 +66,7 @@ function Crate(props: { open: boolean }) {
      All four are kept (decisions 22–25 below). The rest is built, measured or three's own practice, so it stays closed.
 3. **One set of primitives for any Subject, scenes first** (Q3). They're designed to take any Subject. Scenes use them first, and the DOM gains them as additions. `w.div`, the `ward(config)` spread and `<AnimatePresence>` stay as they are. A hook given an element can't write the server's HTML; only a spread or a component can.
    - Rejected: the rethink for scenes only; replacing `w.div` and `<AnimatePresence>` too.
-4. **"3D" means three.js scenes** (Q4). The DOM's 3D gaps, `scaleZ` (ADR-0069's step 1) and Motion's `transformPerspective`, are key additions, not API design, so they go in one DOM issue of their own.
+4. **"3D" means three.js scenes** (Q4). The DOM's 3D gaps, `scaleZ` (ADR-0069's step 1) and Motion's `transformPerspective`, are key additions, not API design, so they go in one DOM issue of their own. *`scaleZ` done in #883, `transformPerspective` in #887 (*Amendment (#887)*).*
 5. **Hooks are the whole of `@wardic/three/solid` v1** (Q5). Components can come later as thin sugar over the hooks, if users ask. Nothing forces a Wardic component, and nothing rules one out.
 6. **Solid 2 only** (Q34). `@wardic/solid/v1` gains none of the new hooks:
    - `ward(subject, config)`;
@@ -1017,3 +1017,125 @@ What *Amendment (#885)*'s list left to 1.3's release PR, as #856 did for Foldkit
 - **The "private until 1.3" lines** were in both READMEs, both `index.ts` files and `TestStage.ts`'s comment. Beside them: the root README's packages table and Status, CONTRIBUTING's group, `release.yml`'s and `changesets-waiting.sh`'s comments, the roadmap's 1.3 and its description, the guide's opening line, the Why page, and the storefront's four "Ships in Wardic 1.3" notes (its `release` field stays, for a later release's examples).
 - **Found:** three's README taught `(y) => shadow.scale.setScalar(1 - y / 2)` as a Frame effect's apply. It returns the vector, which Solid 2 keeps as the cleanup, so the next run throws: a block now, as #947's examples are.
 - **The first publish** is the owner's, as `@wardic/foldkit`'s was: npm adds a trusted publisher only to a package that exists, so the Version PR's publish runs on a one-off granular `NPM_TOKEN`, then each package gets its trusted publisher, and the token goes.
+
+## Amendment (#979, group A, 2026-11-25): three's frame, a failure its own
+
+**What happened.** ADR-0074's audit, rows 15 and 36: three's frame didn't follow its rule, one Subject's failure is its own.
+- **Row 15, probed.** The Host loop's raycast runs first, against what was last drawn, before Wardic's writes. A raycast that threw (the camera's function, `hitTest`, an object's own `raycast`) came out of `frame(t)`, so the runtime's writes were skipped, every frame, with nothing logged. On `TestStage`, over 20 frames, another mesh's animation stayed where it started, its call `"running"`. At a down, a release or a cancel, the cast threw out of the canvas's listener.
+- **The render.** A Stage's render that threw (an object's `onBeforeRender`, a shader's compile) came out of its loop every frame, uncaught. three asks for the next frame before it calls the loop, so the loop went on, and that frame's writes were made.
+- **Row 36, read.** The Stage's end ran straight through, its exits' landings first. One landing that threw (an app's `removed` or `dispose` listener) skipped the later exits and the rest of the end: the loop's stop, the canvas's removal, the observer, and the input's and the runtime's dispose. `TestStage`'s `dispose` lands its exits the same way.
+
+**Decided (grilled 2026-11-25, Q1–Q7, Q7's tests trimmed after the Motion comparison):**
+1. **A raycast's failure is the input's** (Q1, Q6). It's caught where it's cast: a frame's pointer keeps the hit it had, and an event's cast hits nothing. It's reported once, `wardic.input: a raycast failed`, until a raycast succeeds again, any pointer's, since what failed is the scene's raycast, not one pointer. The runtime's writes and the render run on.
+2. **A render's failure is the Stage's** (Q2, Q6). It's caught in the loop, reported once until a render draws (`wardic.stage: a render failed`), and the loop goes on. Under `frameloop: "demand"`, a failed render doesn't ask for another: it draws at the next frame that would draw, as a failed element waits for the gate's next flush (ADR-0033, *Amendment (#969)*), so a render that keeps throwing doesn't keep a demand loop drawing.
+3. **Each exit's landing is its own** (Q3). Each has its own `try` in `landExits`, reported each time (`wardic.stage: an exit's landing failed`), and the other exits still land, so the rest of the Stage's end always runs. `TestStage`'s `dispose` shares `landExits`.
+   - **Where each is reported:** the Stage's two through its runtime, so they reach the Environment's `ErrorReporter`s, as the Stage ward's do; the input's on Effect's default runtime, as its gesture callbacks' are, since it holds none.
+4. **A `try`, not ADR-0074's ordering** (its *Amendment (#979, group A)*): the raycast has to run first, against what was last drawn, and the render after Wardic's writes. Neither can be moved after the app's code, so each is caught where it runs.
+5. **Cost** (Q4). The input's `try` is written into each cast's site, as ADR-0074 decision 5 has it: the frame's loop, one per pointer over the canvas, and an event's, each around its direct `cast` call, with one flag stored. Only the catch's report is shared (`castFailed`), as FlushGate's `failedAt` is. The render's is one a frame.
+   - **A paired microbench** (`packages/three/.tmp/979a/`): `ThreeInput`'s frame, `main`'s source against the branch's, bundled once, one pointer over the canvas and a hover watched, nothing throwing. A `main`-against-`main` control showed how much each reading moves with the fixture's place alone. Medians of 21 alternating reps, on the quiet bench host:
+
+     | scene | Bun 1.3.13, `main` | branch | control | Node 22.22, `main` | branch | control |
+     |---|---|---|---|---|---|---|
+     | a `hitTest` with a fixed hit (the frame's own cost) | 42.4 ns | −0.4% | +2.3% | 58.5 ns | −8.8% | −9.7% |
+     | three's raycast, one box | 644 ns | −1.6% | −0.7% | 1,137 ns | −1.0% | −1.1% |
+     | three's raycast, 100 boxes | 3,036 ns | −1.3% | −1.2% | 5,301 ns | −0.2% | −0.1% |
+
+     None reads more than 0.9 points over its control: Node's fixed hit, about 0.5 ns a frame. Node's −9% comes from the fixture's place, since its control reads the same. The first build, the `try` inside a `castOr` both sites called, read the same.
+   - **Size:** `t2-stage` +137 B gzip and `t2-features` +186 B, their budgets raised by that, to 244.8 and 252.6. The other apps don't ship `@wardic/three`.
+6. **Tests** (Q7): each failed on `main` first.
+   - **IN12** (`input.test.ts`), a throwing `hitTest`, then a mesh's throwing `raycast`: another mesh's animation lands, nothing hovers while it throws, the hover starts once it stops, and a second run is reported again, the hit kept.
+   - **IN13:** a press whose cast at its down throws hits nothing, nothing escapes the listener, the next press hits, and a second broken press is reported again.
+   - **CS12** (`stage.solid.test.tsx`), two exits in flight at the Stage's end, the first's `removed` listener throwing: the second lands, and the loop, the canvas and the runtime (its imperative call stopped) all end.
+   - **CS13:** an `onBeforeRender` throwing for 20 frames: a ward still moves, and once it stops, renders resume.
+   - **Mutations:** 13 of 13 caught, each run alone: each `try` dropped, the frame's kept hit, each flag never set or never cleared, each report dropped. An event's clearing of the input's flag was missed until IN13 broke a second press.
+7. **A patch** (Q5): this amendment, `ThreeInput`'s and the Stage's module docs, and the glossary's **Scene input** and **Stage**.
+
+**Found, not here:** a Scene object's landing (`@wardic/solid`'s `stage-ward.tsx`, `land`) calls its membership's `leave` before it tells `exitComplete` and counts the exit out. When `leave` throws, both are skipped, so that object's exit waits never end, at the Stage's end or at an exit's own landing (read, not run).
+
+## Amendment (#979, row 37, #981, 2026-11-26): a Scene object's leave is its own
+
+**What happened.** ADR-0074's rule, for what group A found and didn't fix (this ADR's *Amendment (#979, group A)*, "Found, not here"). A Scene object's `land` (`@wardic/solid`'s `stage-ward.tsx`) calls its membership's `leave` before it tells `exitComplete`, counts the exit out and ends the exit waits. three's `leave` takes the object out of its parent, where three runs its `removed` listeners, then, with `dispose: true`, disposes its geometries and materials, where three runs their `dispose` listeners. An app's listener that threw skipped the rest. Each of the three ways a landing runs failed on `main` in its test:
+- **With no `exit`** (SO14), it lands inside its leave, as its owner ends. The throw came out of the owner's end, so the rest of that end was skipped too: the ward's lifecycle, its exit waits, its follower. As a new Subject takes the ward over, the same throw would keep the next from mounting (read, not run).
+- **Its exit landing by itself** (SO15): the throw was the gate's, `wardic.gate: an afterFlush call failed`, and `exitComplete` never came.
+- **The Stage's end** (SO16): `landExits` caught it, `wardic.stage: an exit's landing failed`, and `exitComplete` never came.
+- **With `dispose: true`** (SO17), a throwing `removed` listener skipped the disposal, and a throwing `dispose` listener skipped every part after it. three's renderer frees a part's GPU memory in its own `dispose` listener, so each skipped part was held until the page went.
+- **A scene Batch's removal** (row 39, found here; BT11). `createBatch` on a Stage leaves through the same three calls. A Batch with no `exit` removes the members leaving in one loop at the list's change: one `removed` listener that threw skipped the others' removal, uncaught. An exit's landing is the Batch's `onMemberLanded`, isolated since #977, so there only the disposal was skipped. With an `exit` function that returns nothing for some members (past its type), the exits after the throw were skipped too.
+
+**Decided (grilled 2026-11-26, Q1–Q6):**
+1. **Every landing, and the scene Batch's** (Q1): one fix for the three ways a Scene object lands, and the scene Batch's `remove`, added to #979 as row 39.
+2. **A `try` in `land`** (Q2). `exitComplete` says the Subject has left, so the tell has to follow the app's listeners: ADR-0074's ordering (its *Amendment (#979, group A)*) can't put Wardic's state first, and a `try` around `membership.leave` is the fallback. `exitComplete`, the count and the end of the exit waits run after it, whichever way it landed, for any membership: `StageMembership.leave` may throw. The scene Batch's `remove` has its own.
+3. **Every step of a leave runs** (Q3). three's Scene object and scene Batch share one `leaveScene(object, dispose)` (`src/internal/leave-scene.ts`), in place of a `disposeTree` each: each step in its own `try`, the removal and each part's disposal, and the first throw thrown again once they all have, for the caller to report.
+4. **One report a landing** (Q4): `wardic.stage: a Subject's leave failed`, on the ward's runtime, so it reaches the Environment's `ErrorReporter`s, as the Stage's do. A Subject lands once a leave, so it needs no once. `landExits` keeps its own `try` and message for anything else a landing throws. No app code left in a landing reaches it now, so CS12, a `removed` listener at the Stage's end, hears the new message. An exiting scene Batch member's throw is caught in `remove` before the Batch sees it, so it's logged as the new message, not `wardic.batch: a member's landing failed`.
+5. **Cost.** A landing is once a leave, not a frame's work, so ADR-0074 decision 5's bench gate doesn't apply. Size: `t2-stage` +0 B gzip, `t2-features` +2 B (259,644 to 259,646, inside its 253.6 KB budget), with the two copies of `disposeTree` gone; no other app ships it.
+6. **Tests** (Q5), on `TestStage` in Node, each failing on `main` first:
+   - **SO14–SO16** (`scene-object.solid.test.tsx`): a Scene object whose `removed` listener throws, with no `exit` as its owner ends, as its exit lands, and at the Stage's end. Each time it has left, `exitComplete` is told, and one report. With no exit, its exit waits end too, the rest of its owner's end having run.
+   - **SO17:** `dispose: true`, its `removed` listener and a geometry's `dispose` listener both throwing: every part disposed, one report, the first throw's.
+   - **BT11** (`scene-batch.solid.test.tsx`): with no `exit`, three members leaving in one change, the first's `removed` listener throwing, all leave; with an `exit` and `dispose: true`, the throwing member leaves as its exit lands, and is disposed. Two Batches, since a Batch's `exit` is every member's or none, by its type.
+   - **Mutations:** 12 of 12 caught, each run alone: each `try` dropped, each report dropped, `exitComplete` inside the `try`, each step of a leave skipped by a throw, the first throw swallowed, the disposal never run or its flag lost. The last throw kept in place of the first was missed until SO17 checked which throw is logged (`saidDuring`, beside the shared `reportsDuring`).
+7. **The record** (Q6): this amendment; the hover docs on `SceneObjectConfig.dispose`, `StageKeyedBatchConfig.dispose` and `StageMembership.leave`; a patch changeset for `@wardic/solid` and `@wardic/three`.
+
+## Amendment (#979, group I, 2026-11-28): Frame effects once a run, and a Stage's sensors on the provider's runtime
+
+ADR-0074's decision 3 for decision 19's Frame effects, and its rule for a Stage's sensors: #979's rows 22 and 26. ADR-0074's *Amendment (#979, group I)* records the group, its cost and its tests; this is the hooks' part.
+- **Frame effects:** core's slot reported an effect that threw at every frame. The slot numbers its runs and keeps the run each effect last threw in, written only when it throws. A throw is reported unless the effect threw at the run before, so a run of throws is reported once, and a frame that returns ends it. The clean path does nothing: a flag on the entry, cleared there, cost Node 12% on a bare effect (ADR-0074's amendment has the cost). `@wardic/object`'s `afterWrites` and the DOM's slot both run on it.
+- **`createFrameEffect` keeps its own run,** since its entry returns cleanly on a frame it isn't due on. Its apply's first throw goes on to the slot's report, the rest of that run's are kept, and its next apply that returns ends the run.
+- **A Stage's sensors** (`createHover(mesh)`, `createDrag(mesh)` and the rest) reported on Effect's default runtime, so an app's logger and `ErrorReporter`s heard nothing. They report on the provider's runtime now, and on Effect's default with no provider, since a Stage needs none. three's own runtime takes no app Layer, so its reports still miss the app's logger: #999.
+- **Pinned by** FE10 (core), FX9 and SN12 (Solid 2).
+
+## Amendment (#887, 2026-11-28): the DOM's own depth, `transformPerspective`
+
+Decision 4's last DOM key. #887 asked for `scaleZ` and Motion's `transformPerspective`. `scaleZ` landed with #883 (*Amendment (#883)*), and #887's grill (2026-11-28, Q1–Q16) settled the depth: a `perspective()` at the head of an element's own transform, in px.
+
+**Decided:**
+1. **A key of the DOM's own** (Q1). No scene draws an element's own perspective, since a scene's is its camera's, so core names no such key. `@wardic/dom`'s `internal/transform-keys.ts` holds the DOM's transform table: core's `TRANSFORM_IDENTITY`, and `transformPerspective`. Every dom reader of a transform key goes through it: the renderer, Own values, `LiveStyle`, a Batch's members and its writer, `MemberHold`, `ElementSetup` and Appear. The DOM's Positional keys and Default transition compose it with what they add, as `positional-keys.ts` already added the box's keys. TK1 pins that no dom source reads core's table but it.
+   - Rejected: the key in core's table, a CSS term in core; a Reference in core that an Environment fills with its keys, new core API for one key.
+   - Core still names six keys only the DOM draws, from Motion's list in #47: `translateX`/`Y`/`Z`, `rotate`, `skewX` and `skewY`. Moving them breaks a stable export, so #1002 holds that for a major. `pathRotation` is core's own: its path legs write it.
+2. **Its identity is 0, Motion's** (Q2): no perspective, so it's left out, and it's the key's Own value. An `animate={{ transformPerspective: 800 }}` with nothing set springs up from 0, as Motion's does.
+3. **Left out at or below 0** (Q3). CSS refuses a negative `perspective()`, and the element's whole `transform` with it, so a spring's overshoot past 0 draws no perspective for those frames rather than no transform. A string `parseFloat` can't read (`var(--d)`) is drawn. ADR-0023's *Amendment (#887)*.
+4. **At the head** (Q4): ahead of the translate group, Motion's `transformPropOrder`, and on a projected element ahead of its `translate3d`, as Motion's `buildProjectionTransform` puts it, so it projects what follows.
+5. **Typed** (Q5): `WardicTransformShorthands` gains `transformPerspective`, and `scaleZ`, which #883 drew but never typed. A ward reads either as a number.
+6. **`perspective` is a length key** (Q6): a bare number on it is drawn in px, as Motion's is.
+7. **A patch** (Q7): decision 4 called these key additions, not API design, and a minor would read 1.4.0, the roadmap's performance viewer.
+8. **A transform's spring, `rotateY`'s** (Q10): the DOM's Default transition gives it the same object, so a depth and an angle that leave together (`whileHover={{ transformPerspective, rotateY }}`) decay in step, and the warp holds to the end. Core's `byKey` is unchanged.
+9. **Positional** (Q11): reduced motion lands it at once, as Motion's does.
+10. **A Batch member's key** (Q12): the writer draws it at the head, left out at or below 0, and `styleOf` the same on a server.
+11. **Appear declines a depth that moves** (Q13). CSS blends two `perspective()`s by decomposing their matrices (CSS Transforms 2, §14), linear in 1/depth: 100px to 1000px reads 181.8px halfway, where Wardic's frame reads 550px. A rule's stops, thinned on a straight line, can't stand in for it, as a Timeline value can't (`timeline.ts`). An element whose depth moves at mount waits for the JavaScript, `appear="explain"` saying why, and a Batch's rule does the same. A Batch's rule draws a depth every member holds in each stop.
+
+**As built:**
+- **One rule for the depth:** `TransformKeys.drawsDepth`, above 0, a string read by `parseFloat`, and drawn when it can't be read. The renderer, a projected element's transform, `addsToTransform`, the Batch writer, `styleOf` and a Batch's Appear rule all ask it.
+- **The walk is main's** (Q8): the renderer's plain walk and a Batch member's write each draw the depth ahead of their loop, in a statement of their own, and walk every other function as before. As one more entry in the walk, the depth cost an element at rest 13% in Maglev and 4% in Bun (the gate's variant A), though no element held one; as a read ahead of it, nothing measurable (variant C).
+- **A Batch's types:** `WardicBatchKey` gains `transformPerspective` and `scaleZ` (the spec review: a Batch member took them at runtime, and its object forms refused them).
+- **A Batch's Appear rule** draws a depth its members hold in every stop, each one's as a custom property where they differ. A member's at or below 0 has no rule, since Wardic leaves it out and CSS draws `perspective(0px)` as 1px, or refuses a negative one with the stop's whole `transform` (the spec review).
+- **TK1** reads dom's sources for core's table by its module's namespace or a named import.
+- **A number on a length in `style` is drawn** (found building #1003's example, the user's call). `style={{ width: 200 }}` has typechecked since #522, but `LiveStyle` routed only live values and transform keys, so Solid wrote "200", which a browser drops, and nothing was drawn; a server wrote it the same. `LiveStyle` now routes a bare number on one of the renderer's length keys, `perspective` among them, so the renderer draws it in px on the client and the server, as a live value always was. A string stays the binding's own. The check runs where a style is split (an element's mount, a style's change), not per frame; it isn't measured.
+
+**Known limits:**
+- **An element's Appear rule leaves out a transform key already at its target** (ADR-0044's *Note (#448)*), so a still depth beside a moving `rotateY` isn't in the rule: the turn plays flat until the Handoff. It's every transform key's, not the depth's: a still `x` beside a moving `rotate` is dropped the same way (probed: the Starting style `translateX(10px)`, the rule's first stop `transform:none`). A Batch's rule writes held keys. Filed as #1004.
+- **The projection's box math doesn't know the depth.** `perspective(d) translateZ(z)` paints a box d/(d−z) larger, and `composeValues` maps an ancestor with both as unscaled. A parent's `perspective` property has the same gap, and rotations out of the plane are already unmappable.
+
+**Tests** (Q14), each failing first:
+- **`DomRenderer.project`** (dom, `transform-perspective.node.test.ts`): TP1, `perspective(800px)` ahead of the translate group, a string as it is; TP2, left out at 0 and below it, drawn just above it and as a string `parseFloat` can't read; TP3, at the head of a projected element's transform, ahead of a translate in another unit.
+- **The DOM's table:** TK1, no dom source reads core's table but `transform-keys.ts`, by namespace or named import; IT1 and D8 over the DOM's table; OV15 (`own-values.browser.test.ts`), the depth's Own value 0, never read off the element.
+- **The DOM's services:** DD6, `rotateY`'s spring, the same object, through the layer too; PK3, positional.
+- **A Batch:** BW4, its writer and `styleOf` draw the depth at the head, left out at or below 0; AP23, a Batch's Appear rule declined when the depth moves or a member's is at or below 0, and drawn when every member holds one.
+- **An element's Appear:** AR29 (Solid 2), a depth that moves waits for the JavaScript, `appear="explain"` saying why.
+- **`perspective`:** LK4, drawn in px.
+- **The types** (Solid 2, `transform-keys-types.ssr.test.tsx`): TKT1, `transformPerspective` and `scaleZ` in a target, `style`, a transition entry and a ward's read; TKT2, `perspective` a number; TKT3, a Batch member's values.
+- **The page** (Solid 2, `transform-perspective.browser.test.tsx`): TPB1, a depth with a turn paints as CSS's own `perspective(600px) rotateY(30deg)`; TPB2, a `layout` element keeps its depth at the head of every frame of a flight; TPB3, a bare number on a length in `style` drawn in px, static, changed, given a string and a number again.
+
+**Cost** (Q8), on the quiet host, main's dom source against the branch's, medians of 21 alternating reps with their [5th, 15th], a control of main against a copy of itself (`.tmp/887-bench`), no element holding a depth:
+
+| per call | Bun | Node | Maglev |
+|---|---|---|---|
+| an element's transform (4 keys and an opacity) | +0.1% [−0.7, 1.0] | +0.7% [−0.4, 2.7] | +0.1% [−0.2, 1.1] |
+| an element at rest | +0.0% [−0.8, 0.4] | −0.9% [−1.3, −0.7] | +1.8% [1.6, 2.4] |
+| a projected element | +3.7% [2.6, 4.2] | +1.6% [0.2, 4.2] | +2.7% [2.4, 3.5] |
+| a Batch member's write | +0.2% [−0.3, 0.8] | +0.6% [0.3, 0.9] | −0.8% [−1.3, −0.4] |
+| the control's widest | +1.9% | +2.7%, −3.5% | −2.2% |
+
+- **The first gate failed:** with the depth as one more entry in each walk, an element at rest cost +7.0% in Bun, +8.6% in Node and +14.2% in Maglev. Three variants found it: the entry alone, variant A, was the cost; the identity test inlined, variant B, saved nothing; a read ahead of main's walk, variant C, measured nothing. The renderer and the Batch writer are variant C.
+- **A projected element pays one read a frame,** its depth's, in `buildProjectionTransform`: about 2% in Maglev across three gates (+1.6%, +2.2%, +2.7%), within its noise in Bun (−1.6% to +3.7% across them) and Node.
+- **`bench:solid --features`** passed every gate in both bindings against main: warm tasks, bytes, retained, the layout tree's frames and the feature pages.
+- **Size:** 187, 180 and 267 B gzip on `s1-slim`, `s2-slim` and `f-slim` (451, 451 and 574 B minified), the DOM's table, its read ahead of the walk, its Default transition's and a number on a length in `style` routed, in every app with a Wardic element; their budgets raised to 96.7, 119.5 and 199.3. `t2-stage` and `t2-features` as they were (+1 and −1 B), and every app within the 1% gate. The length keys are a module of their own (`internal/length-keys.ts`), so `LiveStyle`, which a three Stage's apps ship, reads them without the renderer: read from the renderer, they took `t2-stage` and `t2-features` 2.5 KB over (CI on #1007).
+
+**The record:** this amendment; ADR-0022's and ADR-0023's *Amendment (#887)*; CONTEXT.md's **Identity**; the hover docs on `WardicTransformShorthands`' two keys; a patch changeset for `@wardic/dom`.

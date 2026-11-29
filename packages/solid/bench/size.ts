@@ -66,7 +66,84 @@ const GATE = 1.01
  * `f-slim`, holds 196.3 from its first number, 195.8, with the same room (#795, ADR-0071 decision 38): a budget
  * on the first number, no target, which is a follow-up's with what the Handle ships that a Slim element doesn't.
  * #882 raised it to 196.5 by what it measured, as #672's Q23 did: the Imperative track's two ports into core
- * (ADR-0073, *Amendment (#882)*), which Foldkit's Slim app ships and Solid's don't. `@wardic/three/solid`'s
+ * (ADR-0073, *Amendment (#882)*), which Foldkit's Slim app ships and Solid's don't. #896 raised it to 196.8 by
+ * what it measured, 0.3: a target's own transition and its Transition end on that track (ADR-0061,
+ * *Amendment (#896)*), core's 0.7 KB of it minified. `t2-stage` and `t2-features` carry the same 0.7 within
+ * their room. #951 raised it, `t2-stage`'s and `t2-features`' to 197.0, 243.9 and 251.5 by what it
+ * measured, 0.2, 0.3 and 0.3: a call a later one takes a key from mid-flight ending without landing, a run
+ * taking its keys back, and a Batch's `onTaken` (ADR-0061, *Amendment (#951)*), core's 0.4–0.7 KB of it
+ * minified; Solid's slim apps, whose spine it doesn't touch, as they were. #968 raised `t2-stage`'s and
+ * `t2-features`' to 244.2 and 251.9 by what it measured, 0.3 and 0.4: a key Wardic can't write refused as its
+ * leg starts, `@wardic/three`'s 0.7 KB of it minified and `@wardic/object`'s 0.5; the Slim apps, which
+ * don't reach either, as they were. #970 raised `f-slim`'s, `t2-stage`'s and `t2-features`' to 197.1, 244.3
+ * and 252.0 by what it measured, 0.1 each (88, 125 and 65 B): a Transition end's keys read at the call, and
+ * one that can't be set by the landing reported (ADR-0061, *Amendment (#970)*), core's 0.2 KB of it minified;
+ * Solid's slim apps, which ship no Imperative track, as they were. #973 raised them to 197.3, 244.5 and 252.2
+ * by what it measured, 0.2 each (211, 216 and 196 B): every Subject's keys read before a call takes any, so
+ * a call refused at the call takes nothing (ADR-0061, *Amendment (#973)*), core's 0.5 KB of it minified;
+ * Solid's slim apps as they were. #969 raised all five, `s1-slim`'s, `s2-slim`'s, `f-slim`'s, `t2-stage`'s
+ * and `t2-features`', to 95.5, 118.3, 197.6, 244.7 and 252.4 by what it measured, 0.3, 0.3, 0.3, 0.2 and
+ * 0.2 (236, 247, 249, 218 and 248 B): one element's failure in the Flush gate its own, and tried again at
+ * its next flush (ADR-0033, *Amendment (#969)*), core's 0.7 KB of it minified in every app, since every
+ * app has the gate. #979's group A raised `t2-stage`'s and `t2-features`' to 244.8 and 252.6 by what it
+ * measured, 0.1 and 0.2 (137 and 186 B): a raycast, a render or an exit's landing that throws on a Stage
+ * reported, the frame's writes run on (ADR-0073, *Amendment (#979, group A)*), `@wardic/three`'s 0.3 KB of it
+ * minified; the other apps as they were. #977 raised them to 245.3 and 253.0 by what it measured, 0.5 and 0.4
+ * (485 and 426 B): one Batch member's failure its own, its run reporting it and going on, and a call finished
+ * before its `onComplete` runs (ADR-0069 and ADR-0061, *Amendment (#977)*), core's 1.2 KB of it minified. The
+ * page's Batch apps grew alike (457–541 B), within the 1% gate; `f-slim`, which has no Batch, by 58 B, inside its
+ * budget. #979's group C raised `f-slim`'s, `t2-stage`'s and `t2-features`' to 197.7, 245.4 and 253.1 by what it
+ * measured, 0.1 each (79, 161 and 176 B): a function Segment's callback, and its cancel, that throws reported,
+ * and each Subject's `delay` worked out, a mixed call's Batch parts run, before any plain Subject takes a key
+ * (ADR-0061, *Amendment (#979, group C)*); the apps with no Imperative track not at all. #979's group F
+ * raised `s1-slim`'s, `s2-slim`'s, `f-slim`'s, `t2-stage`'s and `t2-features`' to 96.1, 118.9, 198.3, 246.1
+ * and 253.6 by what it measured, 0.5–0.7 each (628, 637, 587, 619 and 472 B; `t2-stage`'s 0.7, as 619 B took
+ * it 2 B past 246.0): a dynamic variant that throws
+ * its element's alone, its last target kept, reported once by name, and an exit left without (ADR-0007,
+ * *Amendment (#979, group F)*), core's 1.4–1.6 KB of it minified in every app with a ward, the bindings'
+ * 0.1–0.2 and Effect's 0.1; every other such app grew alike (552–753 B), within the 1% gate, and the Batch
+ * apps not at all.
+ * #979's group D raised all five, to 96.2, 119.0, 198.6, 246.2 and 253.8, by what it measured, 0.1–0.3 each
+ * (170, 117, 343, 141 and 213 B): a Live value's failure its own, its run going on past an Atom over it or under it that throws,
+ * a Frame loop hook's and a gate output's each caught (ADR-0043, *Amendment (#979, group D)*), core's 0.4–0.9
+ * KB of it minified in every app, since every app has the loop and the gate.
+ * #979's group E raised `s1-slim`'s, `s2-slim`'s, `f-slim`'s and `t2-features`' to 96.3, 119.1, 198.7 and 253.9
+ * by what it measured, 0.1 each (94, 95, 142 and 64 B): an app's code on the projection's step its node's own, and
+ * one Measured pairs request's failure its own (ADR-0027, *Amendment (#979, group E)*). The layout apps grew the
+ * most (379–479 B), within the 1% gate, and `t2-stage` 49 B, within its budget.
+ * #979's group G raised `f-slim`'s, `t2-stage`'s and `t2-features`' to 198.8, 246.4 and 254.1 by what it
+ * measured, 0.1, 0.2 and 0.2 (119, 163 and 214 B): a watch's handler with no `onDefect` reported on its own
+ * context, a scroll reader's and a pointer value's dependents their own, and a scene Batch's gestures read
+ * as they start and reported (ADR-0055, *Amendment (#979, group G)*). Solid's slim apps as they were, and
+ * every app within the 1% gate.
+ * #979's group H raised all five, to 96.5, 119.3, 199.0, 246.5 and 254.3, by what it measured (172, 178, 175,
+ * 110 and 199 B): a `delayChildren` function's throw its child's, Animation controls refusing a call before
+ * any element changes, and a Timeline value's make that throws reported (ADR-0074, *Amendment (#979, group
+ * H)*), core's 0.3–0.4 KB of it minified in every app with a ward; every other such app grew alike (112–182
+ * B), Solid 1's Batch app 41, within the 1% gate, and Solid 2's Batch and the reorder Batch apps not at all.
+ * #979's group I raised `f-slim`'s to 199.1 by what it measured, 62 B: a callback that throws at each call
+ * reported once a run, a watch's `onDefect` and an element's gesture callbacks among them (ADR-0074,
+ * *Amendment (#979, group I)*); the other four within their budgets (35, 0, 29 and 24 B), every app within
+ * the 1% gate.
+ * #887 raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s to 96.7, 119.5 and 199.3 by what it measured, 187, 180
+ * and 267 B (451, 451 and 574 B minified): the DOM's own transform key, an element's own depth, its table, its
+ * read ahead of the renderer's walk and its Default transition's, and a number on a length in `style` routed
+ * (ADR-0073, *Amendment (#887)*), in every app with a Wardic element; `t2-stage` and `t2-features` as they were
+ * (1 and −1 B), every app within the 1% gate.
+ * #975 raised `f-slim`'s to 199.4 by what it measured, 16 B gzip, though 7 B fewer minified: a function Segment's
+ * second part read as its value when it's one (ADR-0061, *Amendment (#975)*), core's; the other apps as they were
+ * (0, 0, 0 and −22 B).
+ * #997 raised `f-slim`'s to 199.6 by what it measured, 203 B gzip (396 B minified): a Foldkit element's start
+ * that throws released, settled and reported wherever it runs, and its Mount's one finalizer counting it out
+ * (ADR-0074, *Amendment (#997)*), Foldkit's; the other apps as they were, to the byte.
+ * #1004 raised `f-slim`'s to 199.7 by what it measured, 110 B gzip (249 B minified): a server's Appear rule holding
+ * a transform key already at its target in every stop (ADR-0044, *Amendment (#1004)*), dom's, which Foldkit's client
+ * ships with its walk (#850); the other apps 8 B minified, between −11 and +13 B gzip.
+ * #1018 raised `f-slim`'s and `t2-stage`'s to 199.8 and 246.6 by what they measured, 16 and 6 B gzip (85 and 1 B
+ * minified): a server's Appear rule kicking a key at its target that its transition gives a velocity, with the
+ * spine's check of one moved into `RetargetLegs` for both to read (ADR-0044, *Amendment (#1018)*), each just over;
+ * the other apps 1 B minified, between −20 and +19 B gzip as the code moved.
+ * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
  * #885's PR 2 raised it to 298.9 by what it measured: a Scene object's code is a side only `createSceneObject`
@@ -86,7 +163,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 95.2, "s2-slim": 118.0, "f-slim": 196.5, "t2-stage": 243.6, "t2-features": 251.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 96.7, "s2-slim": 119.5, "f-slim": 199.8, "t2-stage": 246.6, "t2-features": 254.3 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

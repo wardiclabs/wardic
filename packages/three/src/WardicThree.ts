@@ -58,8 +58,9 @@ import * as ThreeValues from "./ThreeValues.ts"
 // ADR-0069 decision 4.
 export type TransformKey = "x" | "y" | "z" | "rotateX" | "rotateY" | "rotateZ" | "scale" | "scaleX" | "scaleY" | "scaleZ"
 
-/** `T`'s keys that hold a number. */
-type NumberKey<T> = { readonly [K in keyof T]-?: T[K] extends number ? K : never }[keyof T] & string
+/** `T`'s keys that hold a number, but its `id`, which three makes read-only. */
+// #968: three defines a scene object's and a material's `id` read-only, so its write threw each frame.
+type SceneNumberKey<T> = Exclude<{ readonly [K in keyof T]-?: T[K] extends number ? K : never }[keyof T] & string, "id">
 
 /** The axes of a three vector, by its flag: `X`, `Y`, and `Z` and `W` where it has them. */
 type AxesOf<V> = V extends { readonly isVector4: true } ? "X" | "Y" | "Z" | "W" : V extends { readonly isVector3: true } ? "X" | "Y" | "Z" : V extends { readonly isVector2: true } ? "X" | "Y" : never
@@ -76,19 +77,24 @@ type ColourKeyOf<T> = { readonly [K in keyof T]-?: T[K] extends IsColor ? K : ne
 /** A colour's channel keys, in linear light: `colorR`, `colorG`, `colorB`. */
 type ChannelKey<K extends string> = `${K}${(typeof ThreeColours.CHANNELS)[number]}`
 
-/** The names of `U`'s uniforms that hold a number, a vector's axes, or a colour's channels. */
-type UniformKey<U> = {
-  readonly [K in keyof U]-?: U[K] extends { value: number } ? K : U[K] extends { value: IsColor } ? (K extends string ? ChannelKey<K> : never) : U[K] extends { value: infer V } ? (K extends string ? `${K}${AxesOf<V>}` : never) : never
-}[keyof U] & string
+/** The names of `U`'s uniforms that hold a number, a vector's axes, or a colour's channels. An array has none. */
+// #963: as AnimatableKey's, over an array the mapped keys come out as `string`; `[U]`, so a union keeps
+// only the uniforms its members share.
+type UniformKey<U> = [U] extends [ReadonlyArray<unknown>]
+  ? never
+  : {
+      readonly [K in keyof U]-?: U[K] extends { value: number } ? K : U[K] extends { value: IsColor } ? (K extends string ? ChannelKey<K> : never) : U[K] extends { value: infer V } ? (K extends string ? `${K}${AxesOf<V>}` : never) : never
+    }[keyof U] & string
 
-/** The names of `U`'s uniforms that hold a `Color`. */
-type UniformColourKey<U> = { readonly [K in keyof U]-?: U[K] extends { value: IsColor } ? K : never }[keyof U] & string
+/** The names of `U`'s uniforms that hold a `Color`. An array has none. */
+// #963: as UniformKey's.
+type UniformColourKey<U> = [U] extends [ReadonlyArray<unknown>] ? never : { readonly [K in keyof U]-?: U[K] extends { value: IsColor } ? K : never }[keyof U] & string
 
 /** The uniforms `M` holds, a `ShaderMaterial`'s. */
 type UniformsOf<M> = M extends { readonly uniforms: infer U } ? U : never
 
 /** The number keys of `M`, a material: its numbers, its vectors' axes, its colours' channels, and its uniforms'. */
-type MaterialKey<M> = NumberKey<M> | VectorKey<M> | ChannelKey<ColourKeyOf<M>> | UniformKey<UniformsOf<M>>
+type MaterialKey<M> = SceneNumberKey<M> | VectorKey<M> | ChannelKey<ColourKeyOf<M>> | UniformKey<UniformsOf<M>>
 
 /** The colour keys of `M`, a material: its `Color`s and its uniforms'. */
 type MaterialColourKey<M> = ColourKeyOf<M> | UniformColourKey<UniformsOf<M>>
@@ -96,8 +102,8 @@ type MaterialColourKey<M> = ColourKeyOf<M> | UniformColourKey<UniformsOf<M>>
 /** The material a mesh's `material` gives it: each of an array of them. */
 type MaterialOf<T> = T extends { readonly material: infer M } ? (M extends ReadonlyArray<infer E> ? E : M) : never
 
-/** The number keys of a three Subject `T`: a scene object's transforms, numbers and vectors' axes, and its material's; a material's own. */
-export type SceneKey<T> = T extends { readonly isObject3D: true } ? TransformKey | NumberKey<T> | VectorKey<T> | MaterialKey<MaterialOf<T>> : T extends { readonly isMaterial: unknown } ? MaterialKey<T> : never
+/** The number keys of a three Subject `T`: a scene object's transforms, numbers and vectors' axes, and its material's; a material's own. Not their `id`, which three makes read-only. */
+export type SceneKey<T> = T extends { readonly isObject3D: true } ? TransformKey | SceneNumberKey<T> | VectorKey<T> | MaterialKey<MaterialOf<T>> : T extends { readonly isMaterial: unknown } ? MaterialKey<T> : never
 
 /** The colour keys of a three Subject `T`: its material's `Color`s for a scene object, a material's own, a uniforms object's. */
 export type ColourKey<T> = T extends { readonly isObject3D: true } ? ColourKeyOf<T> | MaterialColourKey<MaterialOf<T>> : T extends { readonly isMaterial: unknown } ? MaterialColourKey<T> : UniformColourKey<T>
@@ -111,17 +117,78 @@ type ColourTargetValue = ThreeColours.ColourValue | Config.WardicKeyframes<Three
 /** A key's value among number keys `K` and colour keys `C`: either, for a key in both (a `ShaderMaterial`'s uniforms, which three types as any name of any value). */
 type ValueOf<Key, K, C, N, Colour> = Key extends C ? (Key extends K ? N | Colour : Colour) : N
 
-/** A target for a scene's Subject, by its number keys `K` and its colour keys `C`. */
-type SceneTarget<K extends string, C extends string> = { readonly [Key in K | C]?: ValueOf<Key, K, C, SceneValue, ColourTargetValue> } & {
-  readonly transition?: Config.WardicTransition | undefined
-  readonly transitionEnd?: { readonly [Key in K | C]?: ValueOf<Key, K, C, number, ThreeColours.ColourValue> } | undefined
+/**
+ * A target for a scene's Subject, by its number keys `K` and its colour keys `C`: a transition, with an
+ * entry under any of the keys `E`, which `animate`'s options are laid over field by field, and a
+ * Transition end, set once the Subject lands.
+ */
+type SceneTarget<K extends string, C extends string, E extends string> = { readonly [Key in K | C]?: ValueOf<Key, K, C, SceneValue, ColourTargetValue> } & {
+  /** How it gets there: a spring, a tween or an inertia, with an entry under any of its keys, a colour's or a channel's. */
+  readonly transition?: Config.WardicTransitionFor<E> | undefined
+  /**
+   * Values set once it lands, with no animation, each under a key the Subject has and three can write:
+   * one it lacks, or can't write (its `id`), is an error at the call, as a key it animates is. One it can
+   * no longer set by then is reported and left as it is, and the rest are set.
+   */
+  readonly transitionEnd?: SceneTransitionEnd<K, C> | undefined
 }
+
+/** A scene's Subject's Transition end, by its number keys `K` and its colour keys `C`: a number or a colour each. */
+type SceneTransitionEnd<K extends string, C extends string> = { readonly [Key in K | C]?: ValueOf<Key, K, C, number, ThreeColours.ColourValue> }
+
+/**
+ * The keys a transition for `T` takes an entry under, each key a target for it can give: a scene
+ * object's or a material's scene keys and colours, a uniforms object's uniforms, any other object's own
+ * keys. A colour's entry runs its channels, and a channel's own entry runs it in place of its colour's.
+ */
+// #952: ThreeColours.splitCall gives a colour's entry to each of its channels without one of its own.
+type TransitionKey<T> = [SceneKey<T>] extends [never] ? WardicObject.AnimatableKey<T> | UniformKey<T> | UniformColourKey<T> : SceneKey<T> | ColourKey<T>
 
 /**
  * A target for `T`: a scene object's or a material's by its scene keys and colours; a uniforms object's
  * by its uniforms' names; any other object's (a `Vector3`, a plain `{ x }`) by its own keys, as `@wardic/object`'s.
+ * Its transition takes an entry under any of them, a colour's or a channel's. An array has none that
+ * fits: `animate` reads one as a list of Subjects, or a sequence, never as one Subject.
  */
-export type ThreeTarget<T> = [SceneKey<T>] extends [never] ? WardicObject.ObjectTarget<T> & SceneTarget<UniformKey<T>, UniformColourKey<T>> : SceneTarget<SceneKey<T>, ColourKey<T>>
+// #963: an array's is `@wardic/object`'s, which nothing fits.
+export type ThreeTarget<T> = [T] extends [ReadonlyArray<unknown>]
+  ? WardicObject.ObjectTarget<T>
+  : [SceneKey<T>] extends [never]
+    ? Omit<WardicObject.ObjectTarget<T>, "transition"> & SceneTarget<UniformKey<T>, UniformColourKey<T>, TransitionKey<T>>
+    : SceneTarget<SceneKey<T>, ColourKey<T>, TransitionKey<T>>
+
+/**
+ * A target for `T` whose keys are any name (a `ShaderMaterial`'s uniforms, a mesh drawn with one), checked
+ * key by key as given (`G`): `transition` as a transition, `transitionEnd` as its Transition end, and any
+ * other key as {@link ThreeTarget} gives it a value. Since any name is one of its keys, a misspelt key,
+ * even a scene object's own (`rotatY`), isn't caught.
+ */
+// #958: three types a ShaderMaterial's `uniforms` as any name, so a ThreeTarget's keys are an index
+// signature, and `transition` and `transitionEnd` would have to be values too.
+type AnyKeyTarget<T, G> = {
+  readonly [P in keyof G]: P extends "transition"
+    ? Config.WardicTransitionFor<string> | undefined
+    : P extends "transitionEnd"
+      ? AnyKeyTransitionEnd<T> | undefined
+      : AnyKeyValue<T, P & string>
+}
+
+/** The value a target for `T`, whose keys are any name, gives its key `P`: a scene's by its keys and colours, any other object's by its own keys and its uniforms'. */
+// #964: any other object's own keys as `@wardic/object`'s target gives them, an optional key's value
+// without its `undefined`. Its `transition` and `transitionEnd` are keys too, which AnyKeyTarget takes first.
+type AnyKeyValue<T, P extends string> = [SceneKey<T>] extends [never]
+  ? (P extends keyof WardicObject.ObjectTarget<T> ? Exclude<WardicObject.ObjectTarget<T>[P], undefined> : never) | (P extends UniformKey<T> | UniformColourKey<T> ? ValueOf<P, UniformKey<T>, UniformColourKey<T>, SceneValue, ColourTargetValue> : never)
+  : ValueOf<P, SceneKey<T>, ColourKey<T>, SceneValue, ColourTargetValue>
+
+/** The Transition end of a target for `T` whose keys are any name, as {@link ThreeTarget}'s. */
+// #964: any other object's as `@wardic/object`'s target gives it.
+type AnyKeyTransitionEnd<T> = [SceneKey<T>] extends [never]
+  ? (WardicObject.ObjectTarget<T> extends { readonly transitionEnd?: infer End } ? Exclude<End, undefined> : never) & SceneTransitionEnd<UniformKey<T>, UniformColourKey<T>>
+  : SceneTransitionEnd<SceneKey<T>, ColourKey<T>>
+
+/** Where `T`'s keys are any name, the target given, checked key by key ({@link AnyKeyTarget}); else nothing, a {@link ThreeTarget} its target. */
+// Beside ThreeTarget<T>, not in place of it: a target typed as one, a wrapper's among them, still fits.
+type AnyKeyTargetFor<T, G> = string extends TransitionKey<T> ? AnyKeyTarget<T, G> : never
 
 /** An `InstancedMesh`, by its flag. */
 type IsInstancedMesh = { readonly isInstancedMesh: true }
@@ -165,11 +232,31 @@ export type ThreeSequence = ReadonlyArray<WardicObject.ObjectSequence[number] | 
 /**
  * `animate(subject, target, options?)` animates a scene's Subject, or each of a list of them, to
  * `target`; `animate(sequence, options?)` plays a sequence. Either returns its Playback controls. Motion's.
+ * The options' transition takes an entry under any of the Subject's keys: a Batch's, its keys.
+ * A Subject whose keys are any name (a `ShaderMaterial`, a mesh drawn with one) has its target checked
+ * key by key as given, though a misspelt key, even a mesh's own (`rotatY`), isn't caught, any name being
+ * one of its keys; naming its type, `animate<T>(…)`, checks its keys as values only.
  */
 export interface ThreeAnimate {
-  <T extends object>(batch: ThreeBatch<T> | ObjectBatch.Member<T, BatchKey<T>>, target: ThreeBatchTarget<T>, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
-  <T extends object>(subject: T | ReadonlyArray<T>, target: ThreeTarget<T>, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
+  <T extends object>(batch: ThreeBatch<T> | ObjectBatch.Member<T, BatchKey<T>>, target: ThreeBatchTarget<T>, options?: Imperative.WardicAnimateOptionsFor<BatchKey<T> | BatchColourKey<T>>): Imperative.WardicPlaybackControls
+  // #959: a Subject whose type is assignable to a string record (an object literal's, an index
+  // signature's: a ShaderMaterial's `uniforms`, a Record), its type inferred from it alone. Through
+  // `T | ReadonlyArray<T>`, an index signature reads as a list's members, and `T` falls back to
+  // `object`. Classes (meshes, materials) and arrays aren't string records, so they take the last
+  // signature, as before.
+  <T extends Readonly<Record<string, unknown>>, const G extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>>(
+    subject: T,
+    target: ThreeTarget<T> | AnyKeyTargetFor<T, G>,
+    options?: Imperative.WardicAnimateOptionsFor<TransitionKey<T>>,
+  ): Imperative.WardicPlaybackControls
   (sequence: ThreeSequence, options?: Imperative.WardicSequenceOptions): Imperative.WardicPlaybackControls
+  // Last, since past three overloads TypeScript reports only the last one's error: a Subject's target
+  // misspelt names its key, rather than "not a sequence".
+  <T extends object, const G extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>>(
+    subject: T | ReadonlyArray<T>,
+    target: ThreeTarget<T> | AnyKeyTargetFor<T, G>,
+    options?: Imperative.WardicAnimateOptionsFor<TransitionKey<T>>,
+  ): Imperative.WardicPlaybackControls
 }
 
 /** A runtime's options: `@wardic/object`'s, the scene's unit scale, and its input. */
@@ -251,7 +338,7 @@ const splitSegment = (segment: unknown): unknown => {
   const [subject, target, options] = segment as ReadonlyArray<unknown>
   if (Predicate.isFunction(subject)) return segment
   const [split, splitOptions] = ThreeColours.splitCall(subjectOf(subject), target, options)
-  if (split === target) return segment
+  if (split === target && splitOptions === options) return segment
   if (segment.length < 3) return [subject, split]
   return [subject, split, splitOptions]
 }

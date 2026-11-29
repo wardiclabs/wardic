@@ -9,7 +9,20 @@
 // - CV3: the scope's owner's cleanup stops its animations where they are.
 // - CV4: a sequence (#433's PR 2): its Segments in order, a function Segment's callback told each
 //   frame, `scope.settled()` pending until it lands, then holding it.
+// - CV5: a plain element runs on its target's own transition, and its Transition end hides it once it
+//   lands, already hidden when the controls are told (#896).
+// - CV6: on a ward's element a Transition end's key follows the ward until it's set, is then the call's
+//   until the ward's own target for it changes, and a cancel puts it back (#896).
+// - CV7: a ward's own target taking one of the call's keys back drops the call's Transition end (#896),
+//   and the call ends without landing (#951).
+// - CV8: a call a later one takes a key from ends without landing once its other keys land: `idle`, never
+//   resolved, `scope.settled()` no longer waiting on it, `scope.animations` without it (#951).
+// - CV9: a ward's own target changing to the value a call's leg is heading for carries the leg: the call
+//   has lost it, and ends without landing (#951).
+// - CV10: a seek before that call's end, its carried leg ended, takes that key back, and the call lands,
+//   the ward settling too (#951).
 import { DomLive } from "@wardic/dom"
+import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
 import { createAnimate, ward, type WardicAnimate, type WardicAnimationScope, WardicProvider } from "@wardic/solid"
 import { createSignal, isPending, Show } from "solid-js"
@@ -21,6 +34,7 @@ const BOX: JSX.CSSProperties = { width: "40px", height: "40px", background: "tea
 
 const xOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)")).m41
 const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
+const displayOf = (el: Element): string => getComputedStyle(el).display
 const frames = async (n: number): Promise<void> => {
   for (let i = 0; i < n; i++) await raf()
 }
@@ -155,5 +169,147 @@ describe("createAnimate on Solid 2 (#433)", () => {
     expect(heard.at(-1), "the callback's end").toBe(1)
     expect(isPending(() => scope.settled())).toBe(false)
     expect(scope.settled()?.animation, "the sequence landed").toBe(sequence)
+  })
+
+  it("CV5: a plain element runs on its target's own transition, and its Transition end hides it as it lands", async () => {
+    const { animate } = mountScope(() => <div id="p" style={BOX} />)
+    await frames(2)
+    const p = byId("p")
+    const fade = animate(p, { opacity: 0, transition: { duration: 0.4, ease: "linear" }, transitionEnd: { display: "none" } })
+    const start = performance.now()
+    await until(() => performance.now() - start >= 200)
+    // Half way on its own 0.4 s linear tween, where the Default transition's 0.3 s has nearly landed.
+    expect(opacityOf(p)).toBeGreaterThan(0.3)
+    expect(displayOf(p)).toBe("block")
+    await fade
+    expect(displayOf(p), "hidden when the controls are told").toBe("none")
+    expect(opacityOf(p)).toBe(0)
+  })
+
+  it("CV6: a ward's Transition end key is the ward's until it's set, then the call's until the ward's own target for it changes", async () => {
+    const [target, setTarget] = createSignal<Record<string, number | string>>({ opacity: 1 })
+    const Card = (): JSX.Element => {
+      const card = ward({ animate: target, transition: { duration: 0.1 }, style: BOX })
+      return <div id="w" {...card} ref={card} />
+    }
+    const { animate } = mountScope(() => <Card />)
+    await frames(4)
+    const w = byId("w")
+    const hide = { opacity: 0, transition: { duration: 0.4, ease: "linear" }, transitionEnd: { display: "none" } } as const
+    const fade = animate(w, hide)
+    await frames(3)
+    // Not the call's yet: the ward's own target for it is drawn mid-flight.
+    setTarget({ opacity: 1, display: "flex" })
+    await until(() => displayOf(w) === "flex", 4000, "the ward's display mid-flight")
+    expect(opacityOf(w), "the call's opacity runs on").toBeLessThan(1)
+    await fade
+    expect(displayOf(w)).toBe("none")
+    // A cancel puts it back as the ward had it, and the opacity where the call started it.
+    fade.cancel()
+    await frames(2)
+    expect(displayOf(w)).toBe("flex")
+    expect(opacityOf(w)).toBeCloseTo(1, 2)
+    await animate(w, { ...hide, transition: { duration: 0.1 } })
+    expect(displayOf(w)).toBe("none")
+    // A change of another key leaves it the call's; a change of the ward's own target for it takes it back.
+    // Its colour, as a transform isn't computed for an element with no box.
+    setTarget({ opacity: 1, display: "flex", color: "rgb(255, 0, 0)" })
+    await until(() => getComputedStyle(w).color === "rgb(255, 0, 0)", 4000, "the colour landed")
+    expect(displayOf(w)).toBe("none")
+    setTarget({ opacity: 1, display: "grid", color: "rgb(255, 0, 0)" })
+    await until(() => displayOf(w) === "grid", 4000, "the ward's display taken back")
+  })
+
+  it("CV7: a ward's own target taking one of the call's keys back drops the call's Transition end", async () => {
+    const [target, setTarget] = createSignal<Record<string, number | string>>({ opacity: 1 })
+    const Card = (): JSX.Element => {
+      const card = ward({ animate: target, transition: { duration: 0.1 }, style: BOX })
+      return <div id="w" {...card} ref={card} />
+    }
+    const { animate } = mountScope(() => <Card />)
+    await frames(4)
+    const w = byId("w")
+    const call = animate(w, { opacity: 0, x: 40, transition: { duration: 0.3, ease: "linear" }, transitionEnd: { display: "none" } })
+    let resolved = false
+    void call.then(() => {
+      resolved = true
+    })
+    await frames(3)
+    setTarget({ opacity: 0.5 })
+    // Its x lands; its opacity is the ward's again, so its end never comes.
+    await until(() => Math.abs(xOf(w) - 40) < 0.5, 4000, "x at 40")
+    await frames(4)
+    expect(opacityOf(w)).toBeCloseTo(0.5, 2)
+    expect(displayOf(w)).toBe("block")
+    // A key taken by the ward's own target: the call ends without landing, as by a later call's (#951).
+    expect(call.state).toBe("idle")
+    expect(resolved).toBe(false)
+  })
+  it("CV8: a call a later one takes a key from ends without landing: scope.settled() stops waiting, animations drops it", async () => {
+    const { scope, animate } = mountScope(() => <div id="p" style={BOX} />)
+    await frames(2)
+    // Read once, as CV1's: made reactive at its first read.
+    expect(scope.settled()).toBeUndefined()
+    const p = byId("p")
+    const first = animate(p, { x: 60, opacity: 0.5 }, { duration: 0.3, ease: "linear" })
+    let resolved = false
+    void first.then(() => {
+      resolved = true
+    })
+    await frames(3)
+    expect(isPending(() => scope.settled()), "in flight").toBe(true)
+    const later = animate(p, { x: 0 }, { duration: 0.1 })
+    await later
+    await until(() => first.state === "idle", 4000, "the first call ended")
+    await frames(2)
+    expect(opacityOf(p)).toBeCloseTo(0.5, 2)
+    expect(resolved, "never resolved").toBe(false)
+    expect(isPending(() => scope.settled()), "no longer waiting on it").toBe(false)
+    expect(scope.settled()?.animation, "the last to land").toBe(later)
+    expect(scope.animations).not.toContain(first)
+  })
+  it("CV9: a ward's own target carrying a call's leg ends the call without landing", async () => {
+    const [target, setTarget] = createSignal<Record<string, number | string>>({ opacity: 1 })
+    const Card = (): JSX.Element => {
+      const card = ward({ animate: target, transition: { duration: 0.1 }, style: BOX })
+      return <div id="w" {...card} ref={card} />
+    }
+    const { animate } = mountScope(() => <Card />)
+    await frames(4)
+    const w = byId("w")
+    const call = animate(w, { x: 40, transition: { duration: 0.3, ease: "linear" } })
+    let resolved = false
+    void call.then(() => {
+      resolved = true
+    })
+    await frames(3)
+    // The ward's own target for x, the call's: its leg runs on, the ward's now.
+    setTarget({ opacity: 1, x: 40 })
+    await until(() => Math.abs(xOf(w) - 40) < 0.5, 4000, "x at 40")
+    await until(() => call.state === "idle", 4000, "the call ended")
+    expect(resolved).toBe(false)
+  })
+  it("CV10: a seek before its end takes a carried leg's key back, and the call lands; the ward lands too", async () => {
+    const [target, setTarget] = createSignal<Record<string, number | string>>({ opacity: 1 })
+    let card!: ReturnType<typeof ward>
+    const Card = (): JSX.Element => {
+      card = ward({ animate: target, transition: { duration: 0.1 }, style: BOX })
+      return <div id="w" {...card} ref={card} />
+    }
+    const { animate } = mountScope(() => <Card />)
+    await frames(4)
+    const w = byId("w")
+    // x on a short leg of its own, so the ward carries it alone and it ends; opacity runs on in the call's.
+    const call = animate(w, { x: 40, opacity: 0.5, transition: { duration: 0.8, ease: "linear", x: { duration: 0.2, ease: "linear" } } })
+    await frames(3)
+    setTarget({ opacity: 1, x: 40 })
+    await until(() => Math.abs(xOf(w) - 40) < 0.5, 4000, "the carried x landed")
+    await frames(2)
+    expect(call.state, "its opacity still runs").toBe("running")
+    call.time = 0.05
+    await call
+    expect(call.state).toBe("finished")
+    expect(xOf(w)).toBeCloseTo(40, 0)
+    await until(() => Bool.not(isPending(() => card.settled())), 4000, "the ward settled")
   })
 })

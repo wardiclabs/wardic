@@ -409,12 +409,17 @@ export interface DragOptions {
   readonly threshold?: ((down: InputSource.PointerLikeEvent) => Option.Option<number>) | undefined
   /**
    * Where each pointer point is for the gesture, as Motion's `transformPagePoint`: read at each down, and
-   * applied to all that gesture's points, its down's and each move's. None, or no function given, leaves
-   * them as they are. It's handed the point on the screen and gives one; the scroll a hold counts in is
-   * added back after. A caller gives back the same `Some` while its mapping is the same, so a down
-   * allocates nothing.
+   * applied to the points the gesture is made of, its down's, each pressed move's and its release's. A
+   * cancel, a move with no button pressed, an enter and a leave aren't mapped. None, or no function given,
+   * leaves the points as they are. It's handed the point on the screen and gives one; the scroll a hold
+   * counts in is added back after. A caller gives back the same `Some` while its mapping is the same, so
+   * a down allocates nothing.
+   *
+   * A mapping that throws is reported through `onDefect`, once a run of throws, and the gesture goes on
+   * without that point: a move is left out; a release ends the gesture at its last point, with its moves'
+   * velocity, as a cancel does; a down starts nothing, and ends a gesture its pointer had left open.
    */
-  // #443; an `Option` (#618, A1).
+  // #443; an `Option` (#618, A1). #1000 (ADR-0074): the points mapped, and a throw's.
   readonly mapPoint?: LazyArg<Option.Option<PointMap>> | undefined
 }
 
@@ -425,25 +430,83 @@ export type PointMap = (point: Point.Point) => Point.Point
 /** `watchPan`'s options. */
 // #443.
 export interface PanOptions {
-  /** Where each pointer point is for the gesture, as `DragOptions`' `mapPoint`. */
+  /** Where each pointer point is for the gesture, as `DragOptions`' `mapPoint`: the same points, and a throw the same way. */
   readonly mapPoint?: LazyArg<Option.Option<PointMap>> | undefined
 }
 
 /**
- * A gesture's point mapping (#443): read at each down, `event` mapped while it's set. The point
- * mapped is the one on the screen (`x - scroll.x`), the scroll the hold counts in added back after.
- * Allocates only for a mapped gesture.
+ * Whether a drag's fold reads `event`'s point: a down's, a pressed move's and a release's. A cancel ends at
+ * the last move's point and an unpressed move (a lost release) at the last pressed one, and an enter or
+ * a leave moves nothing.
+ */
+// #1000 (ADR-0074): mapped, a cancel at (0, 0), where Chromium's lands, or any hover move could throw.
+const readsPoint = (event: InputSource.PointerLikeEvent): boolean =>
+  Bool.or(Bool.or(event.type === "down", event.type === "up"), Bool.and(event.type === "move", event.pressed))
+
+/**
+ * A gesture's point mapping (#443): read at each down, `event` mapped while it's set, when its fold reads
+ * its point ({@link readsPoint}). The point mapped is the one on the screen (`x - scroll.x`), the scroll
+ * the hold counts in added back after. Allocates only for a mapped gesture.
  */
 const mappedEvents = (mapPoint: DragOptions["mapPoint"]): ((event: InputSource.PointerLikeEvent) => InputSource.PointerLikeEvent) => {
   if (Predicate.isUndefined(mapPoint)) return identity
   const current = MutableRef.make<Option.Option<PointMap>>(Option.none())
   return (event) => {
     if (event.type === "down") MutableRef.set(current, mapPoint())
+    if (Bool.not(readsPoint(event))) return event
     const mapping = MutableRef.get(current)
     if (Option.isNone(mapping)) return event
     const { scroll } = event
     const at = mapping.value({ x: event.x - scroll.x, y: event.y - scroll.y })
     return { ...event, x: at.x + scroll.x, y: at.y + scroll.y }
+  }
+}
+
+/**
+ * The event folded in place of one whose point its mapping can't give, an event whose point isn't read:
+ * a release's a cancel, which ends the gesture at its last point with its moves' velocity; a down's an
+ * unpressed move, a lost release, which ends a gesture of its pointer's still open, at its last point
+ * with no velocity, and starts none. None for a move, left out.
+ */
+// #1000 (ADR-0074): a release left out kept its gesture going, active and claimed, until the next press;
+// a down left out kept one a lost release had left open, for good while the mapping threw at each down.
+const standInFor: (event: InputSource.PointerLikeEvent) => Option.Option<InputSource.PointerLikeEvent> = /*#__PURE__*/ Match.type<InputSource.PointerLikeEvent>().pipe(
+  Match.when({ type: "up" }, (up) => Option.some<InputSource.PointerLikeEvent>({ ...up, type: "cancel" })),
+  Match.when({ type: "down" }, (down) => Option.some<InputSource.PointerLikeEvent>({ ...down, type: "move", pressed: false })),
+  Match.orElse(() => Option.none()),
+)
+
+/**
+ * A watch's handler over `step`: each event's point mapped first, its state kept in `state` and its
+ * samples told to `tell`. An event whose mapping throws is folded as its stand-in ({@link standInFor}),
+ * and the throw goes on to the watch's guard, which reports it, once its samples are told.
+ */
+// #443; #1000: the throw is rethrown so the guard stays the one place a run of throws is reported, once.
+// A throw from `tell` as the stand-in's samples are told reaches the guard in the mapping's place: still
+// one report for the run.
+const mappedHandler = <S>(
+  mapPoint: DragOptions["mapPoint"],
+  step: (state: DragState, event: InputSource.PointerLikeEvent) => readonly [DragState, ReadonlyArray<S>],
+  state: MutableRef.MutableRef<DragState>,
+  tell: (sample: S) => void,
+): ((event: InputSource.PointerLikeEvent) => boolean) => {
+  const mapped = mappedEvents(mapPoint)
+  const fold = (event: InputSource.PointerLikeEvent): void => {
+    const [next, samples] = step(MutableRef.get(state), event)
+    MutableRef.set(state, next)
+    Arr.forEach(samples, tell)
+  }
+  return (event) => {
+    let mappedEvent: InputSource.PointerLikeEvent
+    try {
+      mappedEvent = mapped(event)
+    } catch (error) {
+      const standIn = standInFor(event)
+      if (Option.isSome(standIn)) fold(standIn.value)
+      throw error
+    }
+    fold(mappedEvent)
+    return true
   }
 }
 
@@ -591,10 +654,13 @@ export const watchDragAmong: (
       }
       const own: PressedMember = { scope: Scope.forkUnsafe(scope, "sequential"), pointerId: told.pointerId, started: false }
       pressed.set(member, own)
+      // #979 group I, row 28 (ADR-0074, group A's *Order first*): the watch ended before the app hears the
+      // end, so a handler that throws at it can't leave the member pressed, its next press starting nothing.
+      // The end closes the watch after this dispatch, so the handler still hears this sample.
       const on = (sample: Drag.Sample): void => {
         if (sample.phase === "start") own.started = true
-        handlers.on(member, sample)
         if (sample.phase === "end") end(member, own)
+        handlers.on(member, sample)
       }
       run(watchDrag(member, { ...options, listen: false, adoptable: true }, { on, onDefect: handlers.onDefect }).pipe(Scope.provide(own.scope)))
       hand(member, own, told)
@@ -670,7 +736,6 @@ export const watchDrag: {
   handlers: InputFeed.Handlers<Drag.Sample>,
 ): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource> => {
   const attributes = { threshold: THRESHOLD, velocityWindowMs: VELOCITY_WINDOW_MS }
-  const mapped = mappedEvents(mapPoint)
   const axisAt = axisAtOf(axis)
   const fold = dragFoldOf(lock, listen, threshold)
   const on = handlers.on
@@ -738,12 +803,7 @@ export const watchDrag: {
       "wardic.drag",
       attributes,
       feed,
-      () => (event) => {
-        const [next, samples] = fold(MutableRef.get(state), mapped(event))
-        MutableRef.set(state, next)
-        Arr.forEach(samples, admit)
-        return true
-      },
+      () => mappedHandler(mapPoint, fold, state, admit),
       handlers,
     )
     // Its ends from outside its pointer (#431) only for a target given Drag controls (#539): no other
@@ -847,19 +907,11 @@ export const watchPan: (target: unknown, handlers: InputFeed.Handlers<PanSample>
       "wardic.pan",
       PAN_ATTRIBUTES,
       input.pointer(target),
-      () => {
-        const state = MutableRef.make(initState)
-        const mapped = mappedEvents(options.mapPoint)
-        return (event) => {
-          const [next, samples] = panStep(MutableRef.get(state), mapped(event))
-          MutableRef.set(state, next)
-          Arr.forEach(samples, (sample) => {
-            counted(sample)
-            handlers.on(sample)
-          })
-          return true
-        }
-      },
+      () =>
+        mappedHandler(options.mapPoint, panStep, MutableRef.make(initState), (sample) => {
+          counted(sample)
+          handlers.on(sample)
+        }),
       handlers,
     )
   })
