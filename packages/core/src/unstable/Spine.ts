@@ -3135,7 +3135,8 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       const taken = handoff
       handoff = undefined
       if (Predicate.isNotUndefined(diagnostics)) {
-        diagnostics.checkHandoff(runtime, id, taken, { tag, from, to: fresh, transition: baseTransition, reduced: reduce, layout: isLayoutNode(c), stops: manyStops, ...AppearHandoff.skippedField(skipped), ...templateField(c.transformTemplate) })
+        // With the keys it leaves where they are (#1004), which the server's rule holds beside the moving ones.
+        diagnostics.checkHandoff(runtime, id, taken, { tag, from, to: fresh, transition: baseTransition, reduced: reduce, layout: isLayoutNode(c), stops: manyStops, ...AppearHandoff.skippedField(skipped), ...templateField(c.transformTemplate), held: there })
       }
       const at = AppearHandoff.startAtOf(taken, baseTransition, delayOf(transition))
       retargetLegs = Arr.map(retargetLegs, (one) => RetargetLegs.startingAt(one, at))

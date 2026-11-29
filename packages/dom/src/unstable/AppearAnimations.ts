@@ -111,7 +111,8 @@ const baseKeys = /*#__PURE__*/ new WeakMap<Values.Values, Option.Option<string>>
  */
 export const keyOf = (m: AppearHandoff.MountAnimation): Option.Option<string> => {
   const base = Option.getOrElse(Option.fromUndefinedOr(baseKeys.get(m.from)), () => {
-    const computed = canonical({ from: m.from, to: m.to, transition: keyedTransitionOf(m), stops: m.stops })
+    // Its held keys (#1004) only when it holds any, so every other key's text is as it was.
+    const computed = canonical({ from: m.from, to: m.to, transition: keyedTransitionOf(m), stops: m.stops, ...UndefinedOr.match(heldOf(m), { onUndefined: () => ({}), onDefined: (held) => ({ held }) }) })
     baseKeys.set(m.from, computed)
     return computed
   })
@@ -144,10 +145,11 @@ const sampledTransition = (transition: WardConfig.WardicTransition | undefined):
 
 /**
  * One machine of a Retarget's legs, run together: each step steps every leg not yet settled, and
- * merges their values; it settles with the last. What a server samples. Built with the DOM's
+ * merges their values over `held`, the keys it holds where they are; it settles with the last. What a
+ * server samples. Built with the DOM's
  * Interpolators (a server projects with the DOM's `project`, ADR-0021 decision 2).
  */
-const together = (legs: ReadonlyArray<RetargetLegs.Leg>): Machine.Machine<Frame.Frame<Values.Values>> => {
+const together = (legs: ReadonlyArray<RetargetLegs.Leg>, held: Values.Values | undefined): Machine.Machine<Frame.Frame<Values.Values>> => {
   const machines = Effect.runSync(
     ServerInterpolators.withServerInterpolators(Effect.all(Arr.map(legs, (leg): Effect.Effect<Machine.Machine<Frame.Frame<unknown>>, never, InterpolatorRegistry.InterpolatorRegistry> => machineOfLeg(leg)))),
   )
@@ -157,7 +159,7 @@ const together = (legs: ReadonlyArray<RetargetLegs.Leg>): Machine.Machine<Frame.
     start: () => {
       const runs = Arr.map(machines, (machine, i) => ({ step: machine.start(), key: keyOfLeg(legs[i] as RetargetLegs.Leg), last: Option.none<Frame.Frame<unknown>>() }))
       return (dt) => {
-        const value: Record<string, number | string> = {}
+        const value: Record<string, number | string> = { ...held }
         const done = Arr.reduce(runs, true, (all, run) => {
           const frame = Option.getOrElse(Option.filter(run.last, (last) => last.done), () => run.step(dt))
           run.last = Option.some(frame)
@@ -203,6 +205,25 @@ const foreverByValue = (m: AppearHandoff.MountAnimation): boolean => {
   return Bool.or(AppearHandoff.repeatsForever(m.transition), Arr.some(runsOn, AppearHandoff.repeatsForever))
 }
 
+/**
+ * The keys a mount animation's rule holds in every stop: its transform keys left where they are, when its
+ * rule writes a `transform`, which replaces the element's whole: beside a moving transform key, and in
+ * every stop of a layout node's, drawn through its projection, and of a templated element's. `undefined`
+ * with none, and when the rule writes no `transform`, the element's own style holding them.
+ */
+// #1004 (ADR-0044, *Amendment (#1004)*): one left out jumped while the CSS played, and back at the Handoff.
+const heldOf = (m: AppearHandoff.MountAnimation): Values.Values | undefined => {
+  if (Predicate.isUndefined(m.held)) return undefined
+  if (Bool.not(writesTransform(m))) return undefined
+  const held = Rec.filter(m.held, (_, key) => TransformKeys.isTransformKey(key))
+  if (Rec.isEmptyRecord(held)) return undefined
+  return held
+}
+
+/** Whether a mount animation's rule writes a `transform` in its stops: a transform key moves, or it's a layout node's or a templated element's. */
+const writesTransform = (m: AppearHandoff.MountAnimation): boolean =>
+  Bool.or(Bool.or(m.layout, Predicate.isNotUndefined(m.template)), Arr.some(Rec.keys(m.to), TransformKeys.isTransformKey))
+
 /** A mount animation's spec for the DOM's sampler, or why it has none. */
 export const specOf = (m: AppearHandoff.MountAnimation): Result.Result<Appear.Spec, string> =>
   Option.match(keyOf(m), {
@@ -220,11 +241,10 @@ export const specOf = (m: AppearHandoff.MountAnimation): Result.Result<Appear.Sp
         projected: m.layout,
         template: m.template,
         // Skipped (#468): every key's snap, landing on its first frame, a rule of 0 s.
-        machine: () =>
-          Bool.match(forever, {
-            onTrue: () => Machine.holdAfter(together(RetargetLegs.legsOf(m.from, m.to, transition, m.reduced, skipped, DOM_POSITIONAL, DOM_DEFAULTS, RetargetLegs.NO_VELOCITY, undefined, m.stops)), repeatDelay),
-            onFalse: () => together(RetargetLegs.legsOf(m.from, m.to, transition, m.reduced, skipped, DOM_POSITIONAL, DOM_DEFAULTS, RetargetLegs.NO_VELOCITY, undefined, m.stops)),
-          }),
+        machine: () => {
+          const legs = together(RetargetLegs.legsOf(m.from, m.to, transition, m.reduced, skipped, DOM_POSITIONAL, DOM_DEFAULTS, RetargetLegs.NO_VELOCITY, undefined, m.stops), heldOf(m))
+          return Bool.match(forever, { onTrue: () => Machine.holdAfter(legs, repeatDelay), onFalse: () => legs })
+        },
       })
     },
   })
@@ -712,19 +732,23 @@ export const enterServer = (
   // already at its target, coerced to its shape, is left out, as the client's first Retarget starts
   // it no leg (#448); a Keyframes key never is, and starts at its first stop, unless the mount starts
   // at its `animate`, when nothing plays (#429, Motion's).
+  // The keys left out stay still, held where they are (#1004), as the client writes them beside the moving ones.
   const mount = Option.flatMap(el.to, (to) => {
-    const moving = Rec.filter(to, (target, key) =>
-      Bool.match(hasStops(el.keyframes, key), { onTrue: () => Bool.not(el.quiet), onFalse: () => Bool.not(atTarget(el.initial[key], target)) }))
+    const moves = (target: number | string, key: string): boolean =>
+      Bool.match(hasStops(el.keyframes, key), { onTrue: () => Bool.not(el.quiet), onFalse: () => Bool.not(atTarget(el.initial[key], target)) })
+    const moving = Rec.filter(to, moves)
+    const still = Rec.filter(to, (target, key) => Bool.not(moves(target, key)))
     return Bool.match(Rec.isEmptyRecord(moving), {
       onTrue: () => Option.none(),
-      onFalse: () => Option.some(Result.map(playable(el, moving), (prepared): RetargetLegs.KeyframesStart & { readonly to: Values.Values } => startedOf(prepared, el.keyframes))),
+      onFalse: () =>
+        Option.some(Result.map(playable(el, moving), (prepared): RetargetLegs.KeyframesStart & { readonly to: Values.Values; readonly still: Values.Values } => ({ ...startedOf(prepared, el.keyframes), still }))),
     })
   })
   // Skipped (#468): its config's, or its whole transition's own, as the client's legs read them.
   const skipped = Bool.or(el.skipAnimations === true, UndefinedOr.match(el.transition, { onUndefined: () => false, onDefined: (t) => t.skipAnimations === true }))
   const play = (reduced: boolean): Option.Option<Result.Result<AppearHandoff.MountAnimation, string>> =>
     Option.map(mount, (prepared) =>
-      Result.map(prepared, ({ from, to, stops }): AppearHandoff.MountAnimation => ({
+      Result.map(prepared, ({ from, to, stops, still }): AppearHandoff.MountAnimation => ({
         tag: el.tag,
         from,
         to,
@@ -734,6 +758,7 @@ export const enterServer = (
         stops,
         ...AppearHandoff.skippedField(skipped),
         ...UndefinedOr.match(el.template, { onUndefined: () => ({}), onDefined: (template) => ({ template }) }),
+        held: still,
       })))
   const plays = Bool.match(skipped, {
     onTrue: () => {
