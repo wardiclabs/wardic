@@ -58,9 +58,13 @@ const makeFrames = () => {
 
 type ClockShape = Context.Service.Shape<typeof Clock.Clock>
 
-/** Build a Clock over a fresh frame source, with every fiber on a counting `setTimeout(0)` scheduler. */
-const makeHarness = async () => {
+/**
+ * Build a Clock over a fresh frame source, with every fiber on a counting `setTimeout(0)` scheduler.
+ * `lateFrames`: how it times a frame that ran late (`Clock.LateFrames`), its default unless given.
+ */
+const makeHarness = async (options?: { readonly lateFrames?: Clock.LateFrameTiming }) => {
   const frames = makeFrames()
+  const source = frames.source
   let dispatches = 0
   const scheduler = new MixedScheduler("async", (task) => {
     dispatches++
@@ -69,7 +73,7 @@ const makeHarness = async () => {
   })
   const scope = Scope.makeUnsafe()
   const clock: ClockShape = await Effect.runPromise(
-    Clock.fromRefreshFrames(frames.source).pipe(
+    Clock.fromRefreshFrames(source, options?.lateFrames).pipe(
       Scope.provide(scope),
     ),
     { scheduler },
@@ -340,6 +344,65 @@ describe("Clock.fromRefreshFrames", () => {
     expect(sub.received).toHaveLength(2)
     expect(sub.received[0]).toBe(Clock.NOMINAL_DT)
     expect(sub.received[1]).toBeCloseTo(0.1, 9)
+    await sub.close()
+  })
+
+  // CL1 (probe: hooks-first): a long task delays a Cold start's first Refresh frame. Its timestamp is the
+  // time the frame was due, from before the task; the animation that started the loop was made in that
+  // task, and charging it the task's time on its next frame made it jump there (a list's rows faded in
+  // from a third opaque, in a frame 5 ms after their first).
+  it("CL1: timed from when they ran past 40 ms, a Cold start's first Refresh frame run 60 ms after its timestamp: the next dt is measured from when it ran", async () => {
+    const h = await makeHarness({ lateFrames: { ranAfter: 40 } })
+    const sub = h.subscribe()
+    await endOfTask()
+    h.frames.setNow(1060) // its callback ran 60 ms after its timestamp: a long task held it
+    await fireAndSettle(h.frames, 1000)
+    h.frames.setNow(1066)
+    await fireAndSettle(h.frames, 1066)
+    expect(sub.received).toHaveLength(2)
+    expect(sub.received[0]).toBe(Clock.NOMINAL_DT)
+    expect(sub.received[1]).toBeCloseTo(0.006, 9) // from 1060, not the timestamp's 0.066
+    await sub.close()
+  })
+
+  // CL2 (probe: hooks-first): the same on a warm loop. The task's time goes into the late frame's own dt,
+  // what was running catching up on it there, and the next frame measures from when the late one ran.
+  it("CL2: timed from when they ran past 40 ms, a warm Refresh frame run 67 ms after its timestamp takes the delay in its own dt, and the next measures from when it ran", async () => {
+    const h = await makeHarness({ lateFrames: { ranAfter: 40 } })
+    const sub = h.subscribe()
+    await endOfTask()
+    h.frames.setNow(1000)
+    await fireAndSettle(h.frames, 1000)
+    h.frames.setNow(1016.67)
+    await fireAndSettle(h.frames, 1016.67)
+    h.frames.setNow(1100) // due at 1033.33, run at 1100
+    await fireAndSettle(h.frames, 1033.33)
+    h.frames.setNow(1116.67)
+    await fireAndSettle(h.frames, 1116.67)
+    expect(sub.received).toHaveLength(4)
+    expect(sub.received[2]).toBeCloseTo(0.08333, 9) // from 1016.67 to when it ran
+    expect(sub.received[3]).toBeCloseTo(0.01667, 9) // from when it ran
+    await sub.close()
+  })
+
+  // CL3 (probe: hooks-first): timing a late frame from when it ran is the Environment's to say
+  // (`Clock.LateFrames`): its `now()` must be on its frames' timebase, and a source's `now()` alone doesn't
+  // say so (`@wardic/object`'s pumped frames give `performance.now()` beside its host's own frame times).
+  // By default a Clock keeps timestamp timing, however late its frames run.
+  it("CL3: by default a Clock keeps timestamp timing, however late its frames run, its source's now() given or not", async () => {
+    const h = await makeHarness()
+    const sub = h.subscribe()
+    await endOfTask()
+    h.frames.setNow(1060)
+    await fireAndSettle(h.frames, 1000)
+    h.frames.setNow(1066)
+    await fireAndSettle(h.frames, 1066)
+    h.frames.setNow(1150)
+    await fireAndSettle(h.frames, 1082.67)
+    expect(sub.received).toHaveLength(3)
+    expect(sub.received[0]).toBe(Clock.NOMINAL_DT)
+    expect(sub.received[1]).toBeCloseTo(0.066, 9)
+    expect(sub.received[2]).toBeCloseTo(0.01667, 9)
     await sub.close()
   })
 })

@@ -34,7 +34,10 @@ import * as Spans from "../src/Spans.ts"
 const makeFrames = () => {
   const pending = new Map<number, (t: number) => void>()
   let nextHandle = 1
+  // What the source's `now()` reports (ms): 0 unless a test sets it, so no frame of its runs late.
+  let now = 0
   const source: RefreshFrameSource.Shape<number> = {
+    now: () => now,
     requestFrame: (callback) => {
       const handle = nextHandle++
       pending.set(handle, callback)
@@ -50,7 +53,11 @@ const makeFrames = () => {
     pending.clear()
     for (const callback of callbacks) callback(t)
   }
-  return { source, pending, fire }
+  /** Set what the source's `now()` reports (ms): when the next frame's callback runs. */
+  const setNow = (ms: number): void => {
+    now = ms
+  }
+  return { source, pending, fire, setNow }
 }
 
 type ClockShape = Context.Service.Shape<typeof Clock.Clock>
@@ -75,7 +82,7 @@ const spansOf = (given: boolean | undefined): Layer.Layer<never> => Bool.match(g
  * The Clock and the Frame loop over a fresh frame source, on a counting `setTimeout(0)` scheduler. With
  * `metrics`, each run is given `FrameLoop.layerMetrics`, as an app gives it beside its Environment (#518).
  */
-const makeHarness = async (options?: { readonly clock?: ClockShape; readonly metrics?: boolean; readonly spans?: boolean }) => {
+const makeHarness = async (options?: { readonly clock?: ClockShape; readonly metrics?: boolean; readonly spans?: boolean; readonly lateFrames?: Clock.LateFrameTiming }) => {
   const frames = makeFrames()
   let dispatches = 0
   const scheduler = new MixedScheduler("async", (task) => {
@@ -88,7 +95,7 @@ const makeHarness = async (options?: { readonly clock?: ClockShape; readonly met
   const clock: ClockShape =
     options?.clock ??
     (await Effect.runPromise(
-      Clock.fromRefreshFrames(frames.source).pipe(
+      Clock.fromRefreshFrames(frames.source, options?.lateFrames).pipe(
         Scope.provide(scope),
       ),
       { scheduler },
@@ -1338,5 +1345,56 @@ describe("the Frame loop: a sink's dt (ADR-0027 *Amendment (#865)*)", () => {
       [Clock.NOMINAL_DT, Clock.NOMINAL_DT],
       [0, 0],
     ])
+  })
+})
+
+describe("the Frame loop: a run's first step (probe: hooks-first)", () => {
+  const frame = async (h: Awaited<ReturnType<typeof makeHarness>>, t: number): Promise<void> => {
+    h.frames.fire(t)
+    await endOfTask()
+  }
+
+  // FL1: a frame a long task held, which the Clock times from when it ran, carries the task's time in its
+  // dt, and says how much (`Clock.held`). What was running catches up on it; a run that starts with that
+  // tick, made in the task or in the tick, wasn't on the page before it: its first step leaves the held
+  // time out, so it begins at its first painted frame and doesn't jump there.
+  it("FL1: a run's first step leaves out what the Clock says a long task held, at a tick or a Late step, where what was running takes the tick's whole dt", async () => {
+    // A Clock that times a frame more than 40 ms late from when it ran, as the DOM's (`Clock.LateFrames`).
+    const h = await makeHarness({ lateFrames: { ranAfter: 40 } })
+    let inTick: CountingRun | undefined
+    const running = h.start(counting(Infinity), (f) => {
+      // In the held tick: a run made in it takes its Late step there.
+      if (f.value.length === 3 && Predicate.isUndefined(inTick)) inTick = h.start(counting(Infinity))
+    })
+    await endOfTask()
+    h.frames.setNow(1000)
+    await frame(h, 1000)
+    h.frames.setNow(1016)
+    await frame(h, 1016)
+    // Made in a task before the held tick: its first step is at that tick.
+    const before = h.start(counting(Infinity))
+    await endOfTask()
+    h.frames.setNow(1100) // due at 1032.67, run at 1100: 67.33 ms held
+    await frame(h, 1032.67)
+    h.frames.setNow(1116.67)
+    await frame(h, 1116.67)
+    // The held tick's dt is 0.084, from 1016 to when it ran; 0.06733 of it was held.
+    expect(dtsOf(running.received), "what was running: every dt").toEqual([Clock.NOMINAL_DT, 0.016, 0.084, 0.01667].map((dt) => expect.closeTo(dt, 6)))
+    expect(dtsOf(before.received), "made before the held tick: its first step leaves the hold out").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
+    expect(dtsOf(inTick!.received), "made in it: so does its Late step").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
+  })
+
+  // FL2: a Clock that says nothing was held (a test's, a scripted one, an intentional jump of time) leaves
+  // every run's first step at the tick's dt, however long: as before.
+  it("FL2: with nothing held, a run's first step is the tick's whole dt, however long", async () => {
+    const h = await makeHarness()
+    h.start(counting(Infinity))
+    await endOfTask()
+    await frame(h, 1000)
+    await frame(h, 1016)
+    const before = h.start(counting(Infinity))
+    await endOfTask()
+    await frame(h, 2016) // a second's jump, on time
+    expect(dtsOf(before.received)).toEqual([expect.closeTo(1, 9)])
   })
 })

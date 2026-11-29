@@ -85,7 +85,34 @@ export class Clock extends Context.Service<Clock, {
    */
   // #791 (ADR-0071, decision 32): the Frame loop's hint rule, "the last tick's frame time equals this frame's".
   readonly frameAt: () => number
+  /**
+   * How long, in seconds, the last tick's Refresh frame ran after its own timestamp, where the Clock
+   * timed it from when it ran (a long task held it): that much of its dt is the task's (probe:
+   * hooks-first). 0 for a frame on time. The Frame loop leaves it out of a run's first step. Optional: a
+   * Clock without it holds nothing, and every run steps at the tick's dt.
+   */
+  readonly held?: (() => number) | undefined
 }>()("@wardic/core/Clock") {}
+
+/**
+ * How a Clock times a Refresh frame whose callback ran late after its timestamp ({@link LateFrames}): by
+ * its timestamp, or, once it ran more than `ranAfter` ms after it, from when it ran.
+ */
+export type LateFrameTiming = "timestamp" | { readonly ranAfter: number }
+
+/**
+ * How the Clock times a Refresh frame whose callback ran late after its timestamp (probe: hooks-first): by
+ * its timestamp (the default), or, past the lateness the Environment names (`ranAfter`, ms), from when it
+ * ran, for an Environment whose frame timestamps are on its `now()`'s timebase, as the DOM's are. A long
+ * task delays a frame, and its timestamp is the time it was due; timed from when it ran, the task's time
+ * goes to that frame, and the Clock's `held` says how much, which the Frame loop leaves out of a run's
+ * first step.
+ */
+// The DOM's `ClockDomLive` provides `{ ranAfter: 40 }`; `@wardic/object`'s pumped frames, whose times are
+// its host's, keep the default.
+export const LateFrames: Context.Reference<LateFrameTiming> = /*#__PURE__*/ Context.Reference<LateFrameTiming>("@wardic/core/Clock/LateFrames", {
+  defaultValue: () => "timestamp",
+})
 
 /**
  * The seconds a Clock ticks while it has no measured interval yet, at its first frame: one frame at
@@ -132,13 +159,28 @@ export const syncNow = (read: () => number): (() => number) => {
 // Tier 2 (ADR-0008): Effect-typed, for Environment authors.
 export const fromRefreshFrames: <Handle>(
   source: RefreshFrameSource.Shape<Handle>,
+  lateFrames?: LateFrameTiming,
 ) => Effect.Effect<Context.Service.Shape<typeof Clock>, never, Scope.Scope> = Effect.fnUntraced(
-  function* <Handle>(source: RefreshFrameSource.Shape<Handle>) {
+  function* <Handle>(source: RefreshFrameSource.Shape<Handle>, lateFrames: LateFrameTiming = "timestamp") {
     // Called detached, never as `source.requestFrame(cb)`: a browser throws
     // "Illegal invocation" when `requestAnimationFrame` runs with `this` bound to
     // anything but the window.
     const { requestFrame, cancelFrame } = source
     const now = Option.getOrElse(Option.fromNullishOr(source.now), () => () => performance.now())
+    /**
+     * A Refresh frame's time: its timestamp, or, where the Environment times late frames from when they
+     * ran ({@link LateFrames}) and its callback ran more than `ranAfter` ms after it, when it ran (probe:
+     * hooks-first). A long task delays a frame, whose timestamp is the time it was due, from before the
+     * task. Timed from it, the next frame's dt carried the task's time, and an animation made in that task
+     * jumped there (a list's rows faded in from a third opaque, in a frame 5 ms after their first). Timed
+     * from when it ran, the task's time is this frame's, what was running catching up on it here, and the
+     * next frame measures from now. A frame less late keeps its timestamp.
+     */
+    const ranAt = (t: number, at: number): number => {
+      if (lateFrames === "timestamp") return t
+      if (at - t <= lateFrames.ranAfter) return t
+      return at
+    }
 
     // Who hears each dt (seconds): each subscriber's hearing, which resumes a waiting subscriber inside the
     // Refresh frame's callback. Replaced, never changed in place, as `InputFeed.byTarget`'s list is (#518: a
@@ -154,23 +196,31 @@ export const fromRefreshFrames: <Handle>(
     const lastNow = MutableRef.make(0)
     // The last tick's raw timestamp, for `frameAt` (#791): `NaN` before any.
     const lastFrameAt = MutableRef.make(Number.NaN)
+    // How long the last tick's frame ran after its timestamp, in seconds, where it was timed from then: `held`.
+    const lastHeld = MutableRef.make(0)
 
     /**
      * A Refresh frame's time and dt, from its timestamp `t` and `now()` at its delivery: see
      * `tick`. `[t, NOMINAL_DT]` with no earlier Refresh frame.
      */
-    const timing = (t: number, at: number): readonly [current: number, delta: number] =>
+    const timing = (t: number, at: number): readonly [current: number, delta: number, held: number] =>
       Option.match(MutableRef.get(lastTime), {
-        onNone: () => [t, NOMINAL_DT] as const,
+        onNone: () => {
+          const current = ranAt(t, at)
+          return [current, NOMINAL_DT, (current - t) / 1000] as const
+        },
         onSome: (last) =>
           Bool.match(
             Option.exists(MutableRef.get(lastStamp), (stamp) => stamp === t),
             {
               onTrue: () => {
                 const current = last + (at - MutableRef.get(lastNow))
-                return [current, (current - last) / 1000] as const
+                return [current, (current - last) / 1000, 0] as const
               },
-              onFalse: () => [t, Math.max(0, (t - last) / 1000)] as const,
+              onFalse: () => {
+                const current = ranAt(t, at)
+                return [current, Math.max(0, (current - last) / 1000), (current - t) / 1000] as const
+              },
             },
           ),
       })
@@ -191,11 +241,12 @@ export const fromRefreshFrames: <Handle>(
     const tick = (t: number): Effect.Effect<void> =>
       Effect.sync(() => {
         const at = now()
-        const [current, delta] = timing(t, at)
+        const [current, delta, held] = timing(t, at)
         MutableRef.set(lastTime, Option.some(current))
         MutableRef.set(lastStamp, Option.some(t))
         MutableRef.set(lastNow, at)
         MutableRef.set(lastFrameAt, t)
+        MutableRef.set(lastHeld, held)
         Arr.forEach(hearers, (hear) => hear(delta))
       })
 
@@ -305,7 +356,7 @@ export const fromRefreshFrames: <Handle>(
       "wardic.clock",
     )
 
-    return { ticks, tick, now: syncNow(now), frameAt: () => MutableRef.get(lastFrameAt) }
+    return { ticks, tick, now: syncNow(now), frameAt: () => MutableRef.get(lastFrameAt), held: () => MutableRef.get(lastHeld) }
   })
 
 /**
@@ -314,5 +365,10 @@ export const fromRefreshFrames: <Handle>(
  */
 // ADR-0031; `@wardic/dom`'s `DomClock.layer`. Tier 2 (ADR-0008): for Environment authors.
 export const layer: Layer.Layer<Clock, never, RefreshFrameSource.RefreshFrameSource> = Layer.effect(Clock)(
-  Effect.flatMap(Effect.service(RefreshFrameSource.RefreshFrameSource), fromRefreshFrames),
+  Effect.gen(function* () {
+    const source = yield* RefreshFrameSource.RefreshFrameSource
+    // How it times a late frame: the Environment's, where its layer provides one (the DOM's `"ran"`).
+    const lateFrames = yield* LateFrames
+    return yield* fromRefreshFrames(source, lateFrames)
+  }),
 )

@@ -16,10 +16,13 @@
 //   page, at 0x0 on the viewport's origin, and the next pass animated from there.
 // - LL2: after that, a real layout change of the element still animates, from where it was revealed: its
 //   label grows, as the add-to-cart button's does, and its width animates from the revealed one.
+// - BR1: a list's rows entering in a task that then runs on for 60 ms, as a filter's mount of nine cards
+//   and their layout did, fade in smoothly: no step between frames more than 0.15 of opacity. The frame
+//   after such a task carried its time, and the rows took it on their second frame, from 0.04 to a third.
 import type { JSX } from "@solidjs/web"
-import { createMemo, createSignal, flush, Loading } from "solid-js"
+import { createMemo, createSignal, flush, For, Loading } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createWard } from "../src/hooks/index.ts"
+import { createWard, createWards } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -178,5 +181,41 @@ describe("the hooks with nothing set up, over a value still loading (probe: hook
     expect(resizing[0]!.scale, "and not from nothing").toBeLessThan(0.95)
     expect(Math.abs(seen[seen.length - 1]!.scale - 1), "landed").toBeLessThan(0.01)
     page.unmount()
+  })
+
+  it("BR1: a list's rows entering in a task that runs on for 60 ms fade in smoothly, no step between frames more than 0.15", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<number>>([1, 2, 3])
+    const List = (): JSX.Element => {
+      const rows = createWards(
+        { each: items, key: (item) => item, initial: false },
+        { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.3, ease: "linear" } },
+      )
+      return (
+        <ul>
+          <For each={rows()}>{(row) => <li data-row={String(row.item)} {...row} />}</For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    // Long past the page's own frames: the loop goes idle, as it was on the shelf before a filter.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    // The new rows, mounted and their entrances begun, then 60 ms more of the same task.
+    setItems([1, 2, 3, 4, 5, 6])
+    flush()
+    const until60 = performance.now() + 60
+    while (performance.now() < until60) {
+      // A long task: the rest of the mount's work.
+    }
+    const row = host.querySelector<HTMLElement>("[data-row='5']")!
+    const seen: Array<number> = []
+    const end = performance.now() + 450
+    while (performance.now() < end) {
+      seen.push(Number(getComputedStyle(row).opacity))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    const steps = seen.slice(1).map((value, i) => value - seen[i]!)
+    expect(Math.max(...steps), `no jump between frames: ${seen.map((value) => value.toFixed(2)).join(" ")}`).toBeLessThan(0.15)
+    expect(seen.at(-1), "in").toBeGreaterThan(0.99)
+    unmount()
   })
 })
