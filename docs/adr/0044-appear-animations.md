@@ -432,3 +432,18 @@ Decision 6 had each element find its animation with a `getAnimations()` of its o
 **Mutations,** each run alone from a copy, on the final code, 4 of 4 caught: the server without `withPathAxes` (AH21's check), its still keys worked out after it, which drops the axis from the held ones (AH21's check), a string axis put back (AR34, its rule declined), and the held keys not given as `current` (AR34, the `var()` x drawn on an arc from 0).
 
 **Cost** (Q2): no bench, a rule sampled once a spec. `bun run size`: `f-slim`, whose client ships the server's sampler (#850), 46 B minified and 39 B gzip, within its budget; every other app the same to the byte.
+
+## Amendment (#1022, 2026-11-29): a transform key only `initial` sets is held in every stop
+
+**What happened.** Found by #1019's review. A transform key `initial` sets and the target doesn't name was in neither the server's moving keys nor its held ones (*Amendment (#1004)*), so a rule that writes a `transform` dropped it from its first stop: `initial={{ x: 10, y: 0 }} animate={{ y: 50 }}`'s Starting style was `translateX(10px)`, and its rule `transform:none` to `translateY(50px)`. A key with a property of its own, `opacity`, was the inline style's, which held it, until the client dropped it at hydration (ADR-0022, *Amendment (#1022)*, which keeps it on the client).
+
+**Decided** (#1022's grill, 2026-11-29, and Q9 asked once built): the server's still keys take the keys of `initial` the target doesn't name, at `initial`'s values, as the client's spine keeps them among its keys already there. `heldOf` picks the transform ones where the rule writes a `transform`, as for every held key, so one with a property of its own is still the inline style's, and the two sides' mount animations match.
+- **With them as `current`** (*Amendment (#1019)*), a Path's arc starts at such an `x` too, where the element is, as the client's does (AR35).
+- **A key only a Transition end sets, which `initial` sets** (Q9, (a)): the server's target leaves its Transition end out, so it holds the key, as the client draws it until the end; the client's check, which doesn't list a key an end holds, then notes the element's animation as another's, in development, at Debug. Accepted, for a rare case, rather than every app carrying the check's extra keys.
+
+**Tests,** each failing on `main` first: **AR35** in both bindings' `appear.ssr.test.tsx`, x held in every stop, from its Starting style's `translateX(10px)` to `translateX(10px) translateY(50px)`, the same on a Path's arc, and an `opacity` only `initial` sets kept out of the rule (unchanged); **AH22** in Solid 2's `appear.hydrate.browser.test.tsx`, a card keeping x 10 and opacity 0.2 in every frame before, at and after the Handoff, its y moving, the development check matching.
+
+**Mutations,** each run alone from a copy, on the final code, 5 of 5 caught, the client's and the server's: the spine not writing these keys (TH10, Foldkit's, AH22), a Batch member's written (CVD7), the server not holding them (AR35, AH22), the client's check not given them (AH22's check), and the server holding a key with a property of its own (AR35, Solid 1's AR21).
+
+**Cost:** `bun run size`: every Solid and three app 88–93 B minified, between +2 and +31 B gzip, the spine's; `f-slim` 143 B minified and 48 B gzip, within its budget, as is every app's. The spine's check is two guards: as one `Bool.and` over a named flag it measured 73–110 B minified, its gzip swinging from −50 to +102 B as the code moved, and put `s1-slim` and `f-slim` over their budgets. The mount's bench is ADR-0022's amendment's.
+

@@ -22,12 +22,14 @@
 //   values map, an `<AnimatePresence initial={false}>`'s first render) starts nothing though its transition
 //   gives a velocity, a spring's or an inertia's, as Motion's runs nothing at that first render; a
 //   later change runs on it.
+// - TH12 (#1022): a key only `initial` sets stays where it put it through the mount, as Motion's does: an
+//   `x` and an `opacity` the target doesn't name, beside a `y` that moves, never jump to their Own values.
 import { render } from "@solidjs/testing-library"
 import { DomLive } from "@wardic/dom"
 import { AnimatePresence, wardic, type WardicAnimationDefinition, WardicProvider } from "@wardic/solid/v1"
 import { createSignal, type JSX } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { CLEAR, raf, until } from "../browser-helpers.ts"
+import { CLEAR, over, raf, until, xyOpacityOf } from "../browser-helpers.ts"
 import { resetScene, wait } from "./reorder-harness.tsx"
 
 afterEach(resetScene)
@@ -252,5 +254,13 @@ describe("a key already at its target on Solid 1 (#448)", () => {
     }
     expect(most, "the next change glides on the inertia's velocity").toBeGreaterThan(5)
     expect(xOf(els.spring!), "and springs on the spring's").not.toBeCloseTo(0, 0)
+  })
+
+  it("TH12: a key only initial sets stays where it put it through the mount (#1022)", async () => {
+    let el!: HTMLElement
+    show(() => <wardic.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ x: 10, opacity: 0.2, y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.3 }} />)
+    const drawn = await over(40, () => xyOpacityOf(el))
+    expect(drawn.filter((d) => !d.startsWith("10,") || !d.endsWith(",0.20")), "x 10 and opacity 0.2 in every frame").toEqual([])
+    expect(drawn.at(-1), "y landed").toBe("10,50,0.20")
   })
 })

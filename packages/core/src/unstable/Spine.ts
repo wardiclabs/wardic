@@ -3027,6 +3027,19 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     resolvedNow = t
     owners.forEach(giveUpUnresolved)
     keepTheRest()
+    // A key only `initial` sets stays where it put it (#1022), as Motion keeps it: at the first Retarget, one
+    // the resolved target doesn't name joins the keys already there, written with them as the element's first
+    // commit takes its Starting style off. The gate keeps it after; a later layer that sets it returns it as
+    // any. A Batch member's are its Batch's, which draws its groups.
+    if (Predicate.isUndefined(lastResolution)) {
+      if (Predicate.isUndefined(member)) {
+        Arr.forEach(Rec.keys(initialValues), (key) => {
+          if (Object.hasOwn(resolved, key)) return
+          if (Predicate.isUndefined(there)) there = {}
+          there[key] = UndefinedOr.getOrThrow(snapshot.values[key])
+        })
+      }
+    }
     // The keys this Retarget starts legs for: all of them, unless some stay.
     let fresh: Values.Values = t
     if (Predicate.isNotUndefined(stays)) {

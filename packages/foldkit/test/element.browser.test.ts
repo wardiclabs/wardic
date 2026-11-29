@@ -21,7 +21,7 @@ import { defineMessageUnion } from "foldkit/message"
 import type { MountAction } from "foldkit/mount"
 import { afterEach, describe, expect, it } from "vitest"
 import * as Wardic from "@wardic/foldkit/Wardic"
-import { over, until, waitAtMost } from "../../solid/test/browser-helpers.ts"
+import { over, until, waitAtMost, xyOpacityOf } from "../../solid/test/browser-helpers.ts"
 import { envWith, errorsNamed, type Logged } from "../../solid/test/report-env.ts"
 import { boxOf, capture, embed, type Embedded, frames, opacityOf, pageErrors, saidTimes, translateXOf, wait } from "./harness.ts"
 
@@ -75,6 +75,25 @@ describe("a w.* element", () => {
     expect(reads.every((o, i) => i === 0 || o >= reads[i - 1]!)).toBe(true)
     expect(reads[reads.length - 1]!).toBeGreaterThan(reads[0]!)
     await until(() => opacityOf(box) === 1, 2000, "it lands at 1")
+  })
+
+  it("keeps a key only its Initial sets where it put it through its mount, as Motion does (#1022)", async () => {
+    const held = embed<Model, Message, number>({
+      Model,
+      Set: Schema.Number,
+      init: { x: 0 },
+      update,
+      view: (_model, h) => {
+        const w = wardic.html(h)
+        return w.div([h.Id("box"), w.Initial({ x: 10, opacity: 0.2, y: 0 }), w.Animate({ y: 50 }), w.Transition({ duration: 0.3, ease: "linear" }), h.Style({ width: "40px", height: "40px" })])
+      },
+      toMessage: (x) => Message.Set({ x }),
+    })
+    app = held
+    const box = await boxOf(held)
+    const drawn = await over(40, () => xyOpacityOf(box))
+    expect(drawn.filter((d) => !d.startsWith("10,") || !d.endsWith(",0.20")), "x 10 and opacity 0.2 in every frame").toEqual([])
+    expect(drawn.at(-1), "y landed").toBe("10,50,0.20")
   })
 })
 

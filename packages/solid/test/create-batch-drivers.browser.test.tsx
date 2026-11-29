@@ -12,6 +12,9 @@
 // - CVD5: a drag starts where the Batch drew the member, not from 0.
 // - CVD6: a transform key the Batch doesn't draw keeps the transform the ward's through a Batch change;
 //   back at its identity, the Batch takes it back.
+// - CVD7 (#1022): a key only a member's `initial` sets, which its Batch draws, is the Batch's: the member
+//   follows its Batch's change, as a member without it does, though a key only `initial` sets otherwise
+//   stays where it put it.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import { createBatch, drag, layout, w, type WardicBatch, WardicProvider } from "@wardic/solid"
@@ -204,5 +207,30 @@ describe("the latest driver of a Batch member's keys on Solid 2 (#665)", () => {
     setR(0)
     const back = await over(90, () => [turnOf(member), xOf(member)] as const)
     expect(back[back.length - 1]).toEqual([0, 100])
+  })
+
+  it("CVD7: a key only a member's initial sets, which its Batch draws, is the Batch's: it follows the Batch (#1022)", async () => {
+    const [tx, setTx] = createSignal(0)
+    let a!: HTMLDivElement
+    let b!: HTMLDivElement
+    const Scene = (): JSX.Element => {
+      const grid = createBatch({ count: 2, initial: false, animate: () => ({ x: tx() }), transition: { type: "tween", duration: 0.2, ease: "linear" } })
+      return (
+        <>
+          <w.div style={BOX} {...grid.at(0, { ref: (el) => (a = el as HTMLDivElement) })} initial={{ x: -20, opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: "tween", duration: 1.5, ease: "linear" }} />
+          <w.div style={BOX} {...grid.at(1, { ref: (el) => (b = el as HTMLDivElement) })} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: "tween", duration: 1.5, ease: "linear" }} />
+        </>
+      )
+    }
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <Scene />
+      </WardicProvider>
+    ))
+    for (let f = 0; f < 10; f++) await raf()
+    setTx(100)
+    for (let f = 0; f < 40; f++) await raf()
+    expect(Math.round(xOf(b)), "the member without it follows the Batch").toBe(100)
+    expect(Math.round(xOf(a)), "and so does the member whose initial sets x").toBe(100)
   })
 })
