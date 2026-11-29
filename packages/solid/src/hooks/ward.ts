@@ -34,7 +34,7 @@ import { constFalse, constUndefined, constVoid } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
 import * as Report from "@wardic/dom/Report"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
@@ -684,14 +684,45 @@ const wardOn = (el: Element): Ward | undefined => WARD_ON.get(el)
 /** The presence `ward` was made under, if any: what it watches its child's leave by ({@link watchedUnder}). */
 const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> | undefined => PRESENCE_ON.get(ward)
 
+// Module state (#460, Q7; the gap grill's Q29): in development, each hook ward whose `style` an element's
+// props have read, held weakly. Nothing is added to it in a production build.
+const STYLE_READ = new WeakSet<object>()
+
 /**
- * What every ward the hooks make tells them, through its internals: each element it's handed, and the
- * presence it's made under. One object, shared by every hook ward's internals.
+ * What every ward the hooks make tells them, through its internals: each element it's handed, the
+ * presence it's made under, and, in development, that an element's props read its `style`. One object,
+ * shared by every hook ward's internals.
  */
-export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder"> = {
+export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled"> = {
   handed: (element, ward) => void WARD_ON.set(element, ward),
   madeUnder: (ward, presence) => void PRESENCE_ON.set(ward, presence),
+  styled: (ward) => void STYLE_READ.add(ward),
 }
+
+/**
+ * In development, a warning for a ward spread on a component that never calls its `ref` (the gap
+ * grill's Q29): an element's props read its `style`, so it was spread, and no element is its by the
+ * time its owner has settled. Today's `create(Component)` fails such a component; a hook ward spread
+ * on it would otherwise move nothing, and say nothing. One whose `style` no element has read yet, a
+ * closed dialog's, isn't warned of. Nothing on a server, where no `ref` is called.
+ */
+const warnsUnforwarded = (ward: Ward): void => {
+  if (Predicate.isNull(getOwner())) return
+  onSettledClientOnly(() => {
+    if (!STYLE_READ.has(ward)) return
+    if (Predicate.isNotUndefined(elementOf(ward))) return
+    console.warn(UNFORWARDED)
+  })
+}
+
+/** `ward`, made, with the warning above for it in development, in a browser: every hook ward's make path ends here. */
+const checked = (ward: Ward): Ward => {
+  if (DEV && !isServer) warnsUnforwarded(ward)
+  return ward
+}
+
+const UNFORWARDED =
+  "createWard: a ward was spread on a component that never called its `ref`, so no element is its and nothing it says will move. The component must pass `props.ref` to the element it renders (`<div ref={props.ref}>`), or spread its props on that element whole."
 
 /** A ward that follows another, and whether its runes give it an `exit` of its own. */
 interface Follower {
@@ -2100,7 +2131,7 @@ const wardOf =
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }
-    if (runes.length === 0) return plain(begun.made(wardWith(NO_CONFIG, kind)), undefined)
+    if (runes.length === 0) return plain(begun.made(checked(wardWith(NO_CONFIG, kind))), undefined)
     if (runes.length === 1) {
       const only = runes[0] as Rune
       // One plain rune is the ward's config as it is. Its runes are joined only if a presence takes it.
@@ -2108,7 +2139,7 @@ const wardOf =
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
-        const ward = begun.made(wardFor(configs, () => wardWith(only as WardConfig, kind)))
+        const ward = begun.made(wardFor(configs, () => checked(wardWith(only as WardConfig, kind))))
         return plain(ward, takingOf(configs, () => joinedOf(begun, runes, configs, constUndefined)))
       }
     }
@@ -2174,7 +2205,7 @@ const wardOf =
           // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
           // there. In a browser alone: nothing is on show on a server.
           if (!isServer && refs) refsAtWork(configs, bound, mounted)
-          return bound
+          return checked(bound)
         },
         seen,
       ),

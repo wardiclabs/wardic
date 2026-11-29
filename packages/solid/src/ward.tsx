@@ -750,6 +750,12 @@ export interface WardInternals {
    * its child's leave by, found where the ward looks it up already. Left out, nothing is told.
    */
   readonly madeUnder?: ((ward: Ward, presence: PresenceRecord.PresenceContextValue<Element>) => void) | undefined
+  /**
+   * Told, in development alone, each time an element's props first read the ward's `style` (probe:
+   * hooks-first, the gap grill's Q29): how the hooks see a ward spread on a component that never calls
+   * its `ref`. Left out, or in a production build, nothing is told.
+   */
+  readonly styled?: ((ward: Ward) => void) | undefined
 }
 
 
@@ -1998,6 +2004,11 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       onFalse: () => elementStyle.style(user),
     })
     styleReaders.add(reader)
+    // Told to the hooks, where they made it, in development alone (probe: hooks-first, Q29).
+    if (DEV) {
+      const styled = internal.styled
+      if (Predicate.isNotUndefined(styled)) styled(self)
+    }
     return style as JSX.CSSProperties
   }
 
