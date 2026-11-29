@@ -250,6 +250,20 @@ export const transitionForKey = (given: Config.WardicTransition | undefined, key
 }
 
 /**
+ * Whether `given` gives `key` a velocity of its own, a number other than 0, on the transition it runs on:
+ * it kicks the key, so the key animates though it's already at its target, out and back on a spring or
+ * gliding on an inertia, as Motion's `valueTransition.velocity` does.
+ */
+// #448 (ADR-0005, *Amendment (#448)*): the spine's, here for a server's Appear rule to read too (#1018, ADR-0044).
+export const givesVelocity = (given: Config.WardicTransition | undefined, key: string): boolean => {
+  // Per key, per Retarget (the spine's): statements.
+  const own = transitionForKey(given, key) as { readonly velocity?: unknown } | undefined
+  if (Predicate.isUndefined(own)) return false
+  if (Bool.not(Predicate.isNumber(own.velocity))) return false
+  return own.velocity !== 0
+}
+
+/**
  * `given` held back by `extra` more seconds (ADR-0007's stagger, #290's exit delays): its own `delay`,
  * and each entry's (#301), so a key on its entry waits as the rest do. An `inherit` entry with no
  * `delay` of its own takes the own fields' as they are.
