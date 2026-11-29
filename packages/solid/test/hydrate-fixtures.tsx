@@ -6,6 +6,7 @@ import * as Easing from "@wardic/core/Easing"
 import { DomLive } from "@wardic/dom"
 import {
   AnimatePresence,
+  arc,
   createDrag,
   createPresence,
   createFocus,
@@ -552,6 +553,18 @@ export const A12 = (): JSX.Element =>
       initial={{ x: 0, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       transition={{ type: "tween", duration: 1, x: { type: "spring", stiffness: 120, damping: 14, velocity: 600 } }}
+    />
+  ))
+
+/** A card dropping along an arc, its x still at 10: the path takes it from there and back (#1019). */
+export const A13 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 10, y: 0 }}
+      animate={{ x: 10, y: 50 }}
+      transition={{ type: "tween", duration: 1, path: arc() }}
     />
   ))
 

@@ -61,10 +61,13 @@
 // - AR33 (#1018): a key at its target that its transition gives a velocity is kicked, as the client kicks it,
 //   unless the mount starts at its `animate`: a spring's out and back, an inertia's gliding to its bound. A
 //   string isn't kicked: an `auto` at its target is left out, as before, and its element's fade plays.
+// - AR34 (#1019): a Path's axis the target leaves still goes along it from its own value, as the client's does
+//   (`withPathAxes`): x at 10 starts and ends at 10, bent off it midway, where it ran from 0 to 0. One that
+//   isn't a number takes no path, as on the client: `var()` x held, y straight.
 import { DomLive } from "@wardic/dom"
 import * as Appear from "@wardic/dom/Appear"
 import * as Easing from "@wardic/core/Easing"
-import { stagger, ward, wardic, WardicConfig, WardicProvider, type WardicTransition } from "@wardic/solid"
+import { arc, stagger, ward, wardic, WardicConfig, WardicProvider, type WardicTransition } from "@wardic/solid"
 import { type JSX, renderToStream, renderToString } from "@solidjs/web"
 import * as Option from "effect/Option"
 import { createMemo, Errored, For, Loading, Show } from "solid-js"
@@ -851,5 +854,30 @@ describe("Appear animations on a server, on Solid 2 (#48, ADR-0044)", () => {
     const auto = stopsOf(html, "auto")
     expect(auto.length, "its fade plays").toBeGreaterThan(3)
     expect(auto.some((stop) => stop.includes("height")), `no height in the rule: ${auto.join(" | ")}`).toBe(false)
+  })
+
+  it("AR34 (#1019): a Path's still axis goes along it from its own value, as the client's does", () => {
+    const html = page(() => (
+      <>
+        <wardic.div data-k="still" initial={{ x: 10, y: 0 }} animate={{ x: 10, y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="both" initial={{ x: 10, y: 0 }} animate={{ x: 60, y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="no-x" initial={{ y: 0 }} animate={{ y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+        <wardic.div data-k="var-x" initial={{ x: "var(--a)", y: 0 }} animate={{ x: "var(--a)", y: 50 }} transition={{ type: "tween", duration: 0.5, path: arc() }} />
+      </>
+    ))
+    const still = stopsOf(html, "still")
+    expect(still[0], "from its Starting style").toBe("transform:translateX(10px)")
+    expect(still.some((stop) => Math.abs(xIn(stop) - 10) > 1), `bent off 10 midway: ${still.join(" | ")}`).toBe(true)
+    expect(still.at(-1), "to its target, x where it was").toBe("transform:translateX(10px) translateY(50px)")
+    // Unchanged: both axes moving, and an element with no x, whose path's x runs from 0, as the client's does.
+    const both = stopsOf(html, "both")
+    expect([both[0], both.at(-1)]).toEqual(["transform:translateX(10px)", "transform:translateX(60px) translateY(50px)"])
+    const noX = stopsOf(html, "no-x")
+    expect([noX[0], noX.at(-1)]).toEqual(["transform:none", "transform:translateY(50px)"])
+    // A still axis that isn't a number takes no path, on the client too: y runs straight, the axis held.
+    const varX = stopsOf(html, "var-x")
+    expect(varX.length, "its rule plays").toBeGreaterThan(3)
+    expect(varX.every((stop) => stop.startsWith("transform:translateX(var(--a))")), `x held: ${varX.join(" | ")}`).toBe(true)
+    expect(varX.at(-1)).toBe("transform:translateX(var(--a)) translateY(50px)")
   })
 })

@@ -41,6 +41,8 @@
 //   its Appear animation, the Handoff and after; the client's check finds the server's animation its own.
 // - AH20 (#1018): a card whose x is at its target, kicked by its spring's velocity, moves from first paint, as
 //   the client kicks it; taken over mid-kick, it lands at its target, and the client's check matches.
+// - AH21 (#1019): a card on a Path, its x still, starts from its own x, bent off it along the path, and lands
+//   there, through the Handoff; the client's check matches.
 import * as Easing from "@wardic/core/Easing"
 import * as Frame from "@wardic/core/Frame"
 import * as Machine from "@wardic/core/Machine"
@@ -57,7 +59,7 @@ import { hydrate, type JSX } from "@solidjs/web"
 import { commands } from "vitest/browser"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { countReads, uncounted } from "./appear-reads.ts"
-import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
+import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
 import "./browser-commands.ts"
 import { cleanups, type Drawn, drawnOf, followsMachine, freshHydration, machineAt, type Recorded, type Run, runServerRendered, tween } from "./appear-hydrate-harness.ts"
 
@@ -65,6 +67,17 @@ const FILE = "./test/hydrate-fixtures.tsx"
 
 /** Server-render this file's fixture `name`, and hydrate and record it (the shared harness's `run`). */
 const run = (name: string, code: () => JSX.Element, options: Parameters<typeof runServerRendered>[3]): Promise<Run> => runServerRendered(FILE, name, code, options)
+
+/** The client's debug logs from here on, for its Handoff's check: the fixtures hydrate under an Environment that keeps them, reset after the test. */
+const debugLogs = (): Array<string> => {
+  const logs: Array<string> = []
+  setAppearEnv(Layer.mergeAll(DomLive, Logger.layer([Logger.map(Logger.formatStructured, (s) => void logs.push(String(s.message)))]), Layer.succeed(References.MinimumLogLevel, "Debug")))
+  cleanups.push(() => setAppearEnv(DomLive))
+  return logs
+}
+
+/** The Handoff checks that found the server's Appear animation sampled from another mount animation than the client's. */
+const mismatches = (logs: ReadonlyArray<string>): ReadonlyArray<string> => logs.filter((m) => m.includes("another mount animation"))
 
 /** How many streamed runs this file has made: each one's render id is its own. */
 let runs = 0
@@ -353,16 +366,12 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
     // The layout change, once the entrance has ended: the spacer above grows by 60 px.
     const grow = { afterMs: 1900, act: () => (globalThis as { __a7grow?: () => void }).__a7grow?.() }
     // The client's debug logs, for its Handoff's check.
-    const logs: Array<string> = []
-    setAppearEnv(
-      Layer.mergeAll(DomLive, Logger.layer([Logger.map(Logger.formatStructured, (s) => void logs.push(String(s.message)))]), Layer.succeed(References.MinimumLogLevel, "Debug")),
-    )
-    cleanups.push(() => setAppearEnv(DomLive))
+    const logs = debugLogs()
     const r = await run("A7", A7, { hydrateAfter: 350, forMs: 2700, then: grow })
     // The client starts it from the server's Starting style, its own y on its projection at rest (#363),
     // and its spec is the server's.
     expect(r.hydratedStyle.card, "the Starting style hydration keeps").toBe("translate3d(0px, 30px, 0px) scale(0.5, 0.5)")
-    expect(logs.filter((m) => m.includes("another mount animation")), "the Handoff matched").toEqual([])
+    expect(mismatches(logs), "the Handoff matched").toEqual([])
     // Its own y is drawn, on its projection's translate, before and after the Handoff (#363).
     const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
     expect(before.some((f) => f.drawn.card!.scale > 0.55 && f.drawn.card!.scale < 0.95), "it moved before hydration").toBe(true)
@@ -495,17 +504,13 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
 
   it("AH19: a card's x already at its target, beside a rotate, held through its Appear animation and the Handoff (#1004)", async () => {
     // The client's debug logs, for its Handoff's check.
-    const logs: Array<string> = []
-    setAppearEnv(
-      Layer.mergeAll(DomLive, Logger.layer([Logger.map(Logger.formatStructured, (s) => void logs.push(String(s.message)))]), Layer.succeed(References.MinimumLogLevel, "Debug")),
-    )
-    cleanups.push(() => setAppearEnv(DomLive))
+    const logs = debugLogs()
     const r = await run("A11", A11, { hydrateAfter: 350, forMs: 1800 })
     const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
     expect(before.some((f) => f.drawn.card!.rotate > 5 && f.drawn.card!.rotate < 40), "it turned before hydration").toBe(true)
     const off = r.frames.filter((f) => Math.abs(f.drawn.card!.x - 10) > 0.01)
     expect(off.map((f) => `${Bool.match(f.hydrated, { onTrue: () => "after", onFalse: () => "before" })} x ${f.drawn.card!.x}`), "x 10 in every frame, before, at and after the Handoff").toEqual([])
-    expect(logs.filter((m) => m.includes("another mount animation")), "the Handoff matched").toEqual([])
+    expect(mismatches(logs), "the Handoff matched").toEqual([])
     const last = r.frames.at(-1)!.drawn.card!
     expect(last.css, "the CSS animation is gone").toBe(false)
     expect(last.rotate).toBeCloseTo(45, 1)
@@ -513,18 +518,28 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
 
   it("AH20: a card's x at its target, kicked by its spring's velocity, moves from first paint and lands, handed off mid-kick (#1018)", async () => {
     // The client's debug logs, for its Handoff's check.
-    const logs: Array<string> = []
-    setAppearEnv(
-      Layer.mergeAll(DomLive, Logger.layer([Logger.map(Logger.formatStructured, (s) => void logs.push(String(s.message)))]), Layer.succeed(References.MinimumLogLevel, "Debug")),
-    )
-    cleanups.push(() => setAppearEnv(DomLive))
+    const logs = debugLogs()
     const r = await run("A12", A12, { hydrateAfter: 250, forMs: 2000 })
     const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
     expect(before.some((f) => Math.abs(f.drawn.card!.x) > 5), `kicked before hydration: ${before.map((f) => f.drawn.card!.x.toFixed(1)).join(" ")}`).toBe(true)
-    expect(logs.filter((m) => m.includes("another mount animation")), "the Handoff matched").toEqual([])
+    expect(mismatches(logs), "the Handoff matched").toEqual([])
     const last = r.frames.at(-1)!.drawn.card!
     expect(last.css, "the CSS animation is gone").toBe(false)
     expect(last.x, "back at its target").toBeCloseTo(0, 0)
     expect(last.opacity).toBeCloseTo(1, 2)
+  })
+
+  it("AH21: a card on a Path, its x still at 10, starts from it, bends along the path and lands there, through the Handoff (#1019)", async () => {
+    // The client's debug logs, for its Handoff's check.
+    const logs = debugLogs()
+    const r = await run("A13", A13, { hydrateAfter: 400, forMs: 1800 })
+    const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
+    expect(before.length, "it played before hydration").toBeGreaterThan(3)
+    expect(before[0]!.drawn.card!.x, "its first painted frame at its own x").toBeCloseTo(10, 0)
+    expect(before.some((f) => Math.abs(f.drawn.card!.x - 10) > 1), `bent off it along the path: ${before.map((f) => f.drawn.card!.x.toFixed(1)).join(" ")}`).toBe(true)
+    expect(mismatches(logs), "the Handoff matched").toEqual([])
+    const last = r.frames.at(-1)!.drawn.card!
+    expect(last.css, "the CSS animation is gone").toBe(false)
+    expect([last.x, last.y].map((v) => Math.round(v * 10) / 10), "landed where its target is").toEqual([10, 50])
   })
 })
