@@ -2043,7 +2043,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const self = ((value?: unknown): WardProps | undefined => {
     if (isElement(value)) {
       // Told to the hooks, where they made it (probe: hooks-first): what a leaving row finds inside it.
-      UndefinedOr.map(internal.handed, (handed) => handed(value, self))
+      // No callback made for it: this runs for every element of every ward.
+      const handed = internal.handed
+      if (Predicate.isNotUndefined(handed)) handed(value, self)
       const last = refdLast
       if (Predicate.isNotUndefined(last)) {
         if (last !== value) {
@@ -2061,7 +2063,11 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     return spreadNow()
   }) as Ward
   // The presence it's made under, for a hook ward to watch its child's leave by (probe: hooks-first).
-  if (Predicate.isNotUndefined(presence)) UndefinedOr.map(internal.madeUnder, (madeUnder) => madeUnder(self, presence))
+  // No callback made for it: this runs for every ward under a presence, each row of a list.
+  if (Predicate.isNotUndefined(presence)) {
+    const madeUnder = internal.madeUnder
+    if (Predicate.isNotUndefined(madeUnder)) madeUnder(self, presence)
+  }
   // What a spread of the ward reads (#495): its spread's props alone, made at its first spread, so a
   // ward given only to `ref` makes none, and a Reorder item's keyboard attributes are in it.
   let spread: WardProps | undefined
