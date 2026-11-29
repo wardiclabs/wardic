@@ -4,8 +4,7 @@
  * `<WardicConfig>` follows the header's reduced-motion switch.
  */
 import "@wardic/example-storefront-shared/styles.css"
-// The one setting the page gives, `strict`, with the elements of the examples still on `w.*`: given as
-// this module loads, before anything renders.
+// The one setting the page gives, `strict`: given as this module loads, before anything renders.
 import "~/lib/wardic.ts"
 import { WardicConfig } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
