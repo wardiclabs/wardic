@@ -39,6 +39,8 @@
 //   that root, which a document's read doesn't reach.
 // - AH19 (#1004): a card whose x is already at its target, beside a rotate that moves, holds its x through
 //   its Appear animation, the Handoff and after; the client's check finds the server's animation its own.
+// - AH20 (#1018): a card whose x is at its target, kicked by its spring's velocity, moves from first paint, as
+//   the client kicks it; taken over mid-kick, it lands at its target, and the client's check matches.
 import * as Easing from "@wardic/core/Easing"
 import * as Frame from "@wardic/core/Frame"
 import * as Machine from "@wardic/core/Machine"
@@ -55,7 +57,7 @@ import { hydrate, type JSX } from "@solidjs/web"
 import { commands } from "vitest/browser"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { countReads, uncounted } from "./appear-reads.ts"
-import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
+import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
 import "./browser-commands.ts"
 import { cleanups, type Drawn, drawnOf, followsMachine, freshHydration, machineAt, type Recorded, type Run, runServerRendered, tween } from "./appear-hydrate-harness.ts"
 
@@ -507,5 +509,22 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
     const last = r.frames.at(-1)!.drawn.card!
     expect(last.css, "the CSS animation is gone").toBe(false)
     expect(last.rotate).toBeCloseTo(45, 1)
+  })
+
+  it("AH20: a card's x at its target, kicked by its spring's velocity, moves from first paint and lands, handed off mid-kick (#1018)", async () => {
+    // The client's debug logs, for its Handoff's check.
+    const logs: Array<string> = []
+    setAppearEnv(
+      Layer.mergeAll(DomLive, Logger.layer([Logger.map(Logger.formatStructured, (s) => void logs.push(String(s.message)))]), Layer.succeed(References.MinimumLogLevel, "Debug")),
+    )
+    cleanups.push(() => setAppearEnv(DomLive))
+    const r = await run("A12", A12, { hydrateAfter: 250, forMs: 2000 })
+    const before = r.frames.filter((f) => !f.hydrated && f.drawn.card!.css)
+    expect(before.some((f) => Math.abs(f.drawn.card!.x) > 5), `kicked before hydration: ${before.map((f) => f.drawn.card!.x.toFixed(1)).join(" ")}`).toBe(true)
+    expect(logs.filter((m) => m.includes("another mount animation")), "the Handoff matched").toEqual([])
+    const last = r.frames.at(-1)!.drawn.card!
+    expect(last.css, "the CSS animation is gone").toBe(false)
+    expect(last.x, "back at its target").toBeCloseTo(0, 0)
+    expect(last.opacity).toBeCloseTo(1, 2)
   })
 })

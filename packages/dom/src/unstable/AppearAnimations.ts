@@ -730,12 +730,23 @@ export const enterServer = (
 } => {
   // Its starts and targets once, both plays sharing them (and so their key's text, `keyOf`). A key
   // already at its target, coerced to its shape, is left out, as the client's first Retarget starts
-  // it no leg (#448); a Keyframes key never is, and starts at its first stop, unless the mount starts
-  // at its `animate`, when nothing plays (#429, Motion's).
+  // it no leg (#448), unless its transition kicks it (#1018); a Keyframes key never is, and starts at
+  // its first stop, unless the mount starts at its `animate`, when nothing plays (#429, Motion's).
   // The keys left out stay still, held where they are (#1004), as the client writes them beside the moving ones.
   const mount = Option.flatMap(el.to, (to) => {
+    // One at its target moves when its transition kicks it, as the client's does (#1018), unless the mount
+    // starts at its `animate`, when nothing plays (#475): a quiet mount never asks. A number alone: a string,
+    // the element's own `auto` among them, isn't kicked, and is left out, so its element's other keys play.
+    const kicked = (target: number | string, key: string): boolean => {
+      if (el.quiet) return false
+      if (Bool.not(Predicate.isNumber(target))) return false
+      return RetargetLegs.givesVelocity(el.transition, key)
+    }
     const moves = (target: number | string, key: string): boolean =>
-      Bool.match(hasStops(el.keyframes, key), { onTrue: () => Bool.not(el.quiet), onFalse: () => Bool.not(atTarget(el.initial[key], target)) })
+      Bool.match(hasStops(el.keyframes, key), {
+        onTrue: () => Bool.not(el.quiet),
+        onFalse: () => Bool.match(atTarget(el.initial[key], target), { onTrue: () => kicked(target, key), onFalse: () => true }),
+      })
     const moving = Rec.filter(to, moves)
     const still = Rec.filter(to, (target, key) => Bool.not(moves(target, key)))
     return Bool.match(Rec.isEmptyRecord(moving), {

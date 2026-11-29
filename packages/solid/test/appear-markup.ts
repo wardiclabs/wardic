@@ -55,3 +55,6 @@ export const stopsOf = (html: string, k: string): ReadonlyArray<string> => {
   const body = new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^}]*\\})*)\\}`).exec(headCss(html))?.[1] ?? ""
   return [...body.matchAll(/[\d.]+%\{([^}]*)\}/g)].map((m) => m[1] ?? "")
 }
+
+/** A stop's x, from its `translateX(…px)`: 0 with none. */
+export const xIn = (stop: string): number => Number(/translateX\((-?[\d.]+)px\)/.exec(stop)?.[1] ?? 0)

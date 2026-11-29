@@ -543,6 +543,18 @@ export const A11 = (): JSX.Element =>
     />
   ))
 
+/** A card fading in, its x at its target, 0, kicked by its spring's velocity: out and back from first paint (#1018). */
+export const A12 = (): JSX.Element =>
+  page(() => (
+    <wardic.div
+      data-k="card"
+      style={{ width: "40px", height: "40px", background: "teal" }}
+      initial={{ x: 0, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      transition={{ type: "tween", duration: 1, x: { type: "spring", stiffness: 120, damping: 14, velocity: 600 } }}
+    />
+  ))
+
 /**
  * A card and a staggered list under a provider whose `appear` is off (#724): the server gives no element an
  * Appear animation, so each animates from hydration, and the Handoff has nothing to read.

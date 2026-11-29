@@ -206,13 +206,6 @@ const keyTransitionOf = (
   return groupTransitionOf(resolution, groups, Option.getOrElse(Arr.findFirstIndex(groups, (group) => group.has(key)), () => -1), transition, element, undefined, identity)
 }
 
-/** Whether `given` gives `key` a velocity (#448, Motion's `valueTransition.velocity`): it kicks the key, so it animates though at its target. */
-const givesVelocity = (given: Config.WardicTransition | undefined, key: string): boolean => {
-  const own = RetargetLegs.transitionForKey(given, key) as { readonly velocity?: unknown } | undefined
-  if (Predicate.isUndefined(own)) return false
-  return Bool.and(Predicate.isNumber(own.velocity), own.velocity !== 0)
-}
-
 /** A key's velocity in the Snapshot, 0 with none (#448). Per key, per Retarget: a guard. */
 const velocityOf = (snapshot: { readonly velocities: Readonly<Record<string, number>> }, key: string): number => {
   const velocity = snapshot.velocities[key]
@@ -3014,7 +3007,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       // Its transition asked last, for a key already there alone: per key, per Retarget. A quiet
       // mount's never asks (#475): Motion animates nothing at a first render that starts at its
       // `animate`, whatever velocity its transition gives (`animation-state.ts`, `shouldAnimate`).
-      if (still && Predicate.isUndefined(stops) && (quiet || !givesVelocity(keyTransitionOf(resolution, groups, key, transition, elementTransition), key))) {
+      if (still && Predicate.isUndefined(stops) && (quiet || !RetargetLegs.givesVelocity(keyTransitionOf(resolution, groups, key, transition, elementTransition), key))) {
         if (Predicate.isUndefined(stays)) stays = new Set()
         stays.add(key)
         if (Predicate.isUndefined(there)) there = {}
