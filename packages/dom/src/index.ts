@@ -37,6 +37,7 @@ import * as DomInterpolators from "./DomInterpolators.ts"
 import * as DomPositionalKeys from "./DomPositionalKeys.ts"
 import * as DomProbe from "./DomProbe.ts"
 import * as DomRenderer from "./DomRenderer.ts"
+import { LateFramesDomLive } from "./internal/clock.ts"
 
 export const VERSION = "1.3.1"
 
@@ -123,6 +124,8 @@ export const DomLive: Layer.Layer<
   | Announcer.Announcer
   | AtomRegistry.AtomRegistry
 > = FrameLoop.layer.pipe(
+  // A frame a long task held, told by when its callback ran (#1026): left out of a new run's first steps.
+  Layer.provide(LateFramesDomLive),
   Layer.provideMerge(
     Layer.mergeAll(DomClock.layer, DomRenderer.layer, DomProbe.layer, DomInterpolators.layer, DomPositionalKeys.layer, DomDefaultTransition.layer, DomAnnouncer.layer),
   ),

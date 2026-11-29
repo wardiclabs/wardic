@@ -72,6 +72,9 @@
 // - B34 (#977): a landing's callback, the writer's flush or onFrame that throws is reported, and the run goes
 //   on: each other member is told, each change lands; a member a change doesn't move is told at its play.
 //   `flush`, a step's or a draw's, and `onFrame` are reported once until they return.
+// - B35 (#1026): a run that starts with a member taken over partway, its start on the frame timeline (a
+//   Handoff's), keeps the ticks' dt where the loop tells a frame a long task held: made in that task, its
+//   member is where a Batch stepped by hand at those dts is, the task's time in its second step.
 import * as Batch from "@wardic/core/Batch"
 import * as Clock from "@wardic/core/Clock"
 import * as FrameLoop from "@wardic/core/FrameLoop"
@@ -96,6 +99,22 @@ const pushable = Effect.fnUntraced(function* () {
   const pubsub = yield* PubSub.unbounded<number>()
   const clock = Layer.succeed(Clock.Clock, { ticks: Stream.fromPubSub(pubsub), tick: () => Effect.void, now: () => 0, frameAt: () => Number.NaN })
   return { loop: FrameLoop.layer.pipe(Layer.provideMerge(clock)), advance: () => PubSub.publish(pubsub, F) }
+})
+
+/** `pushable`, each frame stamped and run when the test says, its loop telling a frame run 40 ms late (#1026). */
+const lateLoop = Effect.fnUntraced(function* () {
+  const pubsub = yield* PubSub.unbounded<number>()
+  const at = { stamp: Number.NaN, ran: 0 }
+  const clock = Layer.succeed(Clock.Clock, { ticks: Stream.fromPubSub(pubsub), tick: () => Effect.void, now: () => at.ran, frameAt: () => at.stamp })
+  const loop = FrameLoop.layer.pipe(Layer.provide(Layer.succeed(Clock.LateFrames, { ranAfter: 40 })), Layer.provideMerge(clock))
+  /** A frame stamped `stamp` (ms), its callback run at `ran`, `dt` seconds since the one before. */
+  const advance = (dt: number, stamp: number, ran: number) =>
+    Effect.suspend(() => {
+      at.stamp = stamp
+      at.ran = ran
+      return PubSub.publish(pubsub, dt)
+    })
+  return { loop, advance, at }
 })
 
 /**
@@ -1060,4 +1079,27 @@ describe("a Batch (#665)", () => {
       ])
     }),
   )
+
+  effect.effect("B35: a run with a member taken over partway keeps the ticks' dt through a frame a long task held (#1026)", () =>
+    Effect.gen(function* () {
+      const { loop, advance, at } = yield* lateLoop()
+      const context = yield* Layer.build(loop)
+      const transition = { type: "tween", duration: 1, ease: "linear" } as const
+      const batch = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
+      const slot = Batch.enter(batch, "a", { x: 0 })
+      const byHand = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
+      const handSlot = Batch.enter(byHand, "a", { x: 0 })
+      // Made in a long task, at 1010 ms: taken over half a second in.
+      at.ran = 1010
+      Batch.retarget(batch, [slot], () => 100, { startAt: () => 0.5 })
+      const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
+      // The frame the task held: due at 1000, run at 1100. The next, at 1116.67, its dt the task's time.
+      yield* advance(F, 1000, 1100)
+      yield* advance(0.11667, 1116.67, 1116.67)
+      Batch.retarget(byHand, [handSlot], () => 100, { startAt: () => 0.5 })
+      Batch.step(byHand, F)
+      Batch.step(byHand, 0.11667)
+      expect(Batch.get(batch, slot, "x")).toBeCloseTo(Batch.get(byHand, handSlot, "x"), 6)
+      yield* Fiber.interrupt(run)
+    }).pipe(Effect.scoped))
 })

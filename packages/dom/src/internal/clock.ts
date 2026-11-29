@@ -46,3 +46,13 @@ const frames: Layer.Layer<RefreshFrameSource.RefreshFrameSource> = Layer.effect(
 export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshFrameSource> = Clock.layer.pipe(
   Layer.provideMerge(frames),
 )
+
+/**
+ * The DOM's late frames, for its Frame loop (`Clock.LateFrames`, #1026): `requestAnimationFrame`'s
+ * timestamps are on `performance.now()`'s timebase, the Clock's `now()`, so a frame whose callback ran
+ * more than 40 ms after its timestamp was held by a long task.
+ */
+// 40 ms is Motion's own line for "main thread work" (`MAX_START_DELAY`, motion-dom 14.6
+// `resolve-start-time.mjs`): a frame less late is on time, so a frame's jitter, and a privacy setting's
+// coarse timers, aren't taken for a task.
+export const LateFramesDomLive = Layer.succeed(Clock.LateFrames, { ranAfter: 40 })

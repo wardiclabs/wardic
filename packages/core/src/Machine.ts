@@ -814,10 +814,16 @@ export const run: {
     FrameLoop.FrameLoop.use((loop) => loop.run(self, sink, options as RunOptions)),
 )
 
-/** `run`'s options: the token the run joins, so `Supersede.end` ends it with the others. */
-// #200.
+/**
+ * `run`'s options: the token the run joins, so `Supersede.end` ends it with the others; and whether the
+ * run keeps the frame timeline's time, its start read from it (an Appear animation's `currentTime`), so
+ * the Frame loop never leaves a late frame's time out of its first steps (`Clock.LateFrames`).
+ */
+// #200; #1026: a run on wall time (a video's `currentTime`, `performance.now()`) leaves `onFrameTimeline`
+// out, and is right that way.
 export interface RunOptions {
-  readonly supersede: Supersede.Supersede
+  readonly supersede?: Supersede.Supersede | undefined
+  readonly onFrameTimeline?: boolean | undefined
 }
 
 // --- The leaves --------------------------------------------------------------

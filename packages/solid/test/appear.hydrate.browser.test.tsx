@@ -45,6 +45,8 @@
 //   there, through the Handoff; the client's check matches.
 // - AH22 (#1022): a card whose x and opacity only `initial` sets keeps them where it put them in every frame,
 //   before, at and after the Handoff, its y moving; the client's check matches.
+// - AH23 (#1026): AH2's tween, handed off by a hydration that runs 80 ms long, so the frame after it runs past
+//   the DOM's late line, stays on its Appear animation's time: the Handoff's legs keep the frame timeline's.
 import * as Easing from "@wardic/core/Easing"
 import * as Frame from "@wardic/core/Frame"
 import * as Machine from "@wardic/core/Machine"
@@ -63,7 +65,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { countReads, uncounted } from "./appear-reads.ts"
 import { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, R1, R2, setAppearEnv } from "./hydrate-fixtures.tsx"
 import "./browser-commands.ts"
-import { cleanups, type Drawn, drawnOf, followsMachine, freshHydration, machineAt, type Recorded, type Run, runServerRendered, tween } from "./appear-hydrate-harness.ts"
+import { cleanups, type Drawn, drawnOf, followsMachine, freshHydration, holdFor, machineAt, type Recorded, type Run, runServerRendered, tween } from "./appear-hydrate-harness.ts"
 
 const FILE = "./test/hydrate-fixtures.tsx"
 
@@ -556,5 +558,15 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
     const last = r.frames.at(-1)!.drawn.card!
     expect(last.css, "the CSS animation is gone").toBe(false)
     expect(Math.round(last.y * 10) / 10).toBe(50)
+  })
+
+  it("AH23: AH2's tween, handed off by a hydration that runs 80 ms long, stays on its Appear animation's time (#1026)", async () => {
+    const machine = tween({ opacity: 0, x: 0 }, { opacity: 1, x: 200 }, { ease: Easing.easeOut, duration: 1.2 })
+    const r = await run("A3", A3, { hydrateAfter: 400, forMs: 1600, beforeHydrate: holdFor(80) })
+    expect(followsMachine(r, "slow", (s) => {
+      const v = machineAt(machine, s)
+      return { opacity: v.opacity as number, x: v.x as number }
+    })).toBeGreaterThan(30)
+    expect(r.frames.at(-1)!.drawn.slow!.x).toBeCloseTo(200, 1)
   })
 })
