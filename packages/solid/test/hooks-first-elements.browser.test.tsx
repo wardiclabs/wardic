@@ -7,7 +7,10 @@
 // - DW3: one spread on a component that renders its element only later, behind a `<Show>` that opens
 //   after the page has settled, warns nothing, before or after it opens: its `style` isn't read until
 //   then, as a closed dialog's isn't.
-import type { JSX } from "@solidjs/web"
+// - DY1: a ward spread on a dynamic element (`dynamic()`, and the deprecated `<Dynamic>`) moves to the
+//   new element as its tag changes, at the values it landed at, and doesn't enter again (Q31). Written
+//   after the code it pins, and seen to fail with that code broken.
+import { Dynamic, dynamic, type JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation } from "@wardic/solid"
 import { createSignal, flush, Show } from "solid-js"
@@ -101,6 +104,50 @@ describe("a hook ward on what a component renders, in a browser (probe: hooks-fi
       unmount()
     } finally {
       warn.mockRestore()
+    }
+  })
+
+  /** The lowest opacity and the furthest `x` `el` shows over the next `ms`, a frame at a time. */
+  const across = async (el: HTMLElement, ms: number): Promise<{ readonly opacity: number; readonly x: number }> => {
+    let opacity = 1
+    let x = 0
+    const until = performance.now() + ms
+    while (performance.now() < until) {
+      const style = getComputedStyle(el)
+      opacity = Math.min(opacity, Number(style.opacity))
+      x = Math.max(x, Math.abs(new DOMMatrix(style.transform).m41))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    return { opacity, x }
+  }
+
+  it("DY1: a ward spread on a dynamic element moves to the new one as its tag changes, at its landed values, and doesn't enter again", async () => {
+    const [tag, setTag] = createSignal<"div" | "section">("div")
+    // `<Dynamic>` is deprecated for `dynamic()`, the same primitive; the grill named it, so both.
+    const makers: ReadonlyArray<readonly [string, (props: JSX.HTMLAttributes<HTMLElement>) => JSX.Element]> = [
+      ["dynamic()", (props) => dynamic(tag)(props)],
+      ["<Dynamic>", (props) => <Dynamic component={tag()} {...props} />],
+    ]
+    for (const [name, Made] of makers) {
+      setTag("div")
+      flush()
+      const Box = (): JSX.Element => {
+        const box = createWard({ initial: { opacity: 0, x: 40 }, animate: { opacity: 1, x: 0 }, transition: { type: "tween", duration: 0.3 } })
+        return <Made class="box" {...box} />
+      }
+      const { host, unmount } = mount(() => <Box />)
+      const first = host.querySelector<HTMLElement>("div.box")!
+      await until(() => Number(getComputedStyle(first).opacity) > 0.99, 2000, `${name}: entered`)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      setTag("section")
+      flush()
+      const next = host.querySelector<HTMLElement>("section.box")
+      expect(next, `${name}: on the new element`).not.toBeNull()
+      expect(host.querySelector("div.box"), `${name}: the old one gone`).toBeNull()
+      const shown = await across(next!, 400)
+      expect(shown.opacity, `${name}: at its landed opacity throughout, no entrance`).toBeGreaterThan(0.99)
+      expect(shown.x, `${name}: at its landed x throughout`).toBeLessThan(0.5)
+      unmount()
     }
   })
 })
