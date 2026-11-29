@@ -274,7 +274,7 @@ This amends ADR-0003 and ADR-0021.
 
 ## Note (#448, 2026-10-28): a key already at its target isn't sampled
 
-The client's first Retarget starts no Leg for a key already at its target (ADR-0005, *Amendment (#448)*), so the server leaves one out too: a key whose `initial`, coerced to its target's shape, is its target isn't in the rule, and an element whose every key is there has none, as one whose `initial` equalled its `animate` had none before. The two specs stay one, and the Handoff matches (`keyOf`). An `auto` already at its target no longer stops the rule. Pinned by AR21 and AH13. *Note (#1004):* a transform key already there, beside a transform key that moves, isn't sampled but held in every stop at its value, since the rule's `transform` replaces the element's whole (*Amendment (#1004)*).
+The client's first Retarget starts no Leg for a key already at its target (ADR-0005, *Amendment (#448)*), so the server leaves one out too: a key whose `initial`, coerced to its target's shape, is its target isn't in the rule, and an element whose every key is there has none, as one whose `initial` equalled its `animate` had none before. The two specs stay one, and the Handoff matches (`keyOf`). An `auto` already at its target no longer stops the rule. Pinned by AR21 and AH13. *Note (#1004):* a transform key already there, beside a transform key that moves, isn't sampled but held in every stop at its value, since the rule's `transform` replaces the element's whole (*Amendment (#1004)*). *Note (#1018):* a key there whose transition gives it a velocity is sampled, as the client kicks it, unless the mount starts at its `animate` (*Amendment (#1018)*).
 
 ## Amendment (#585, 2026-11-04): the provider's `appear="explain"` says why an element waits
 
@@ -386,3 +386,28 @@ Decision 6 had each element find its animation with a `getAnimations()` of its o
 **Mutations,** each run alone from a copy, on the final code, 7 of 7 caught: the held keys not drawn (AR32, AH19), left out of the key's text (AR32), sampled as legs (AR32's `when`), held where the rule writes no `transform` (AR32, Solid 1's AR21), a layout node's and a templated element's not held (AR32), a non-transform key held (Solid 1's AR21), and the client's check not given its keys there (AH19).
 
 **Cost** (Q7): no bench. A rule is sampled once a spec, cached across requests, and the client's change is the development check's. `bun run size`: every app but `f-slim` grows 8 B minified, between −11 and +13 B gzip. `f-slim`, whose client ships the server's sampler (Foldkit's walk, #850), grows 110 B gzip (249 B minified), 204,382 to 204,492 B, its budget raised to 199.7 by what it measured (Q9).
+
+## Amendment (#1018, 2026-11-29): a key at its target that its transition kicks plays in the rule
+
+**What happened.** Found by #1004's grill. *Note (#448)*'s check of a key already at its target (`atTarget`) compared the values alone. The client's first Retarget leaves a key there only when its transition gives it no velocity, unless the mount starts at its `animate` (#475). A key whose transition gives one is kicked, Motion's `valueTransition.velocity`: a spring's out and back, an inertia's gliding to its bound. So the server's rule left out a key the client moves. Probed on `main` at 14ff566f, with `initial={{ x: 0, opacity: 0 }} animate={{ x: 0, opacity: 1 }}`:
+- **A spring kick** (`velocity: 800`): the client's x went out to 23.5 px and back to 0. The rule faded `opacity` alone.
+- **An inertia kick** (`velocity: 800, max: 50`): the client's x went out to 112.7 px and settled at 50.7. The rule faded `opacity` alone, so the Handoff took over a glide already under way.
+- **A kick alone**, x the only key: no rule at all, so the element waited for the JavaScript.
+- `RetargetLegs.legsOf` already gives a spring and an inertia their transition's own `velocity`: an inertia entrance where x moves was sampled fine.
+
+**Decided** (#1018's grill, 2026-11-29, Q1–Q6, and Q7 asked once built, each the recommendation):
+1. **The server reads the kick as the client does** (Q1, (a)): the spine's `givesVelocity` moves to `RetargetLegs`, beside `transitionForKey`, and both sides read it. On the server, a key at its target moves when its transition gives it a velocity other than 0, on a mount that doesn't start at its `animate`. The rule then kicks it from first paint, and the two sides' mount animations match, so the development check holds.
+   - Rejected: declining the rule beside one, which loses the element's whole entrance, its fade among it.
+2. **On the transition the server samples** (Q2, (a)): the kick is read from the server's own transition, a list of names' merged one (`VariantTarget.mergedOf`), as every key it samples is. The client runs each name's keys on its own; that divergence, where the names' transitions differ, is the server's for every key, and is left as it is.
+3. **The record** (Q4): this amendment, a *Note (#1018)* on *Note (#448)*, and patches for `@wardic/dom` and `@wardic/core`, core's in its own words.
+4. **A number alone is kicked** (Q7, (a)): the review found that a string kicked, an `auto` the element gives, went through `playable` and declined the whole rule, losing the element's fade, where *Note (#448)* had played it. A string can't be kicked: the client's `height: "auto"`, given a velocity, stayed at 40 px through its mount. So the server's `kicked` asks for a number, and a string at its target is left out as before. The client still runs its leg for such a key, which draws nothing, so in development its check may note the element's animation as another's: accepted, for a rare case. A kicked depth, a number, still waits for the JavaScript, as a moving one does (#887).
+5. **The review's other finds:** the server's check is a named `kicked`, which a quiet mount doesn't call, as the spine's never asks; `givesVelocity` is statements, as it runs per key per Retarget; the tests' `xIn` joins `appear-markup.ts`.
+
+**Tests** (Q3):
+- **AR33** in both bindings' `appear.ssr.test.tsx`: a spring kick beside a moving `opacity`, out past 5 px and back to 0; an inertia kick, gliding to its `max`, 50; a kick alone, with a rule now. Unchanged: a mount that starts at its `animate` plays nothing, a velocity of 0 leaves x out, and a kicked `auto` height is left out, its element's fade playing (Q7).
+- **AH20** in Solid 2's `appear.hydrate.browser.test.tsx`: a card's x kicked by its spring's velocity moves before hydration, the development check finds the server's animation its own, and it lands at 0.
+- Each new behaviour fails on `main` first.
+
+**Mutations,** each run alone from a copy, on the final code, 5 of 5 caught: the server's check without the velocity (AR33, AH20), its velocity read on a quiet mount (AR33), a velocity of 0 a kick (AR33), a string a kick (AR33), and the spine's own check without it (Solid 1's TH10, AH20).
+
+**Cost** (Q5): no bench. A rule is sampled once a spec, cached across requests, and the client's check is the one it had, moved. `bun run size`: the apps 1 B more minified, between −20 and +19 B gzip as the code moved. `f-slim`, whose client ships the server's sampler (#850), grew 16 B gzip (85 B minified), and `t2-stage` 6, each just over its budget: raised to 199.8 and 246.6 by what they measured (Q5).
