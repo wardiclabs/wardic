@@ -24,7 +24,7 @@ import * as Arr from "effect/Array"
 import { constFalse, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import { createSignal, untrack } from "solid-js"
+import { createEffect, createSignal, getOwner, latest, NotReadyError, runWithOwner, untrack } from "solid-js"
 
 /** A Feature a ward can bring for itself. */
 export type AutoFeature = "hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout" | "colors"
@@ -141,8 +141,69 @@ const hasWideColor = (config: Readonly<Record<string, unknown>>): boolean => {
   return isRecord(variants) && Rec.some(variants, namesWideColor)
 }
 
-/** The Features `config` uses, read as its ward is made: the ward's own wants, by its keys. */
-export const wantedBy = (config: Readonly<Record<string, unknown>>): ReadonlyArray<AutoFeature> =>
+/**
+ * The Features `config` uses, read as its ward is made: the ward's own wants, by its keys. Read as the
+ * ward's own setup is (`config-view.ts`, #257 item 1): with no owner, untracked and under `latest`. A
+ * key whose value is still loading (an async value its accessor reads, a `<Loading>` waiting) reads as
+ * left out, and is named in `pending`, for {@link colorsOnceLoaded}: read in the component's body, a
+ * value still pending halted Solid altogether (the storefront's stock meters, replayed). Tried whole
+ * first, so a config with nothing loading is read as it was.
+ */
+export const wantedBy = (config: Readonly<Record<string, unknown>>, pending: Array<string>): ReadonlyArray<AutoFeature> =>
+  runWithOwner(null, () =>
+    untrack(() =>
+      latest(() => {
+        try {
+          return namesIn(config)
+        } catch (error) {
+          if (!(error instanceof NotReadyError)) throw error
+          return namesIn(loadedOf(config, pending))
+        }
+      }),
+    ),
+  )
+
+/** `config` with a key still loading read as left out (`undefined`), and named in `pending`. */
+const loadedOf = (config: Readonly<Record<string, unknown>>, pending: Array<string>): Readonly<Record<string, unknown>> =>
+  new Proxy(config, {
+    get: (target, key) => {
+      try {
+        return Reflect.get(target, key)
+      } catch (error) {
+        if (!(error instanceof NotReadyError)) throw error
+        pending.push(String(key))
+        return undefined
+      }
+    },
+  })
+
+/** The keys a colour only the `colors` Feature reads may be named under: each target's, and `variants`. */
+const COLOURED_KEYS: ReadonlySet<string> = new Set<string>([...TARGET_KEYS, "variants"])
+
+/** Whether `value`, given under `key`, names a colour only the `colors` Feature reads. */
+const namesWideUnder = (key: string, value: unknown): boolean => {
+  if (key !== "variants") return namesWideColor(value)
+  return isRecord(value) && Rec.some(value, namesWideColor)
+}
+
+/**
+ * The keys that were still loading as a ward was made ({@link wantedBy}), followed until they land: one
+ * that names a colour only the `colors` Feature reads asks for it then, which arrives as any late
+ * Feature does. One effect, for a ward whose config had a coloured key loading; none for any other.
+ */
+export const colorsOnceLoaded = (config: () => Readonly<Record<string, unknown>>, pending: ReadonlyArray<string>, ask: (name: AutoFeature) => void): void => {
+  const coloured = Arr.filter(pending, (key) => COLOURED_KEYS.has(key))
+  if (Arr.isReadonlyArrayEmpty(coloured) || isServer || Predicate.isNull(getOwner())) return
+  createEffect(
+    () => Arr.some(coloured, (key) => namesWideUnder(key, config()[key])),
+    (wide) => {
+      if (wide) ask("colors")
+    },
+  )
+}
+
+/** {@link wantedBy}'s names, of a config read as it is. */
+const namesIn = (config: Readonly<Record<string, unknown>>): ReadonlyArray<AutoFeature> =>
   untrack(() => {
     const names: Array<AutoFeature> = []
     if (GestureFeatures.wantsHover(config)) names.push("hover")

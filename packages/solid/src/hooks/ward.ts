@@ -46,7 +46,7 @@ import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
-import { asking, type AutoFeature, featureOfEvent, wantedBy } from "./auto.ts"
+import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -1498,7 +1498,12 @@ export const auto = (): Begun => {
   const features = asking()
   return {
     kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh },
-    config: (config) => features.want(wantedBy(config())),
+    config: (config) => {
+      // A key still loading as the ward is made is left out, and followed until it lands (`auto.ts`).
+      const pending: Array<string> = []
+      features.want(wantedBy(config(), pending))
+      if (pending.length > 0) colorsOnceLoaded(config, pending, features.ask)
+    },
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
       if (isServer) return ward
