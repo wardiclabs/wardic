@@ -556,7 +556,7 @@ The grill's probe (`.tmp/1031-probe/`) found that attribution wrong: removing ev
 4. **The tween's Frame is a class of its own** (Q5, F): `TweenFrame`, in `internal/stepper.ts`.
    - Its fields are assigned in its constructor, and declared with `declare`.
    - A field declared with a value starts as `undefined`, which keeps it generic: the probe's first try saved nothing.
-5. **A blend's record is made with its keys, `null`** (Q6, T, `seededRecordOf`). A key named `__proto__` is left out, since setting it would set the record's prototype (the review's). It's a plain loop over the items, each key read by a function made once: built with an `Arr.map` of the keys and an `Arr.reduce`, a run's start cost 300 B more (`animateValues`' 376 → 681 B), and `bench:solid`'s bytes per element per round read +2%.
+5. **A blend's record is made with its keys, `null`** (Q6, T, `seededRecordOf`). A key named `__proto__` is left out, since setting it would set the record's prototype (the review's). It's a plain loop over the items, each key read by a function made once: built with an `Arr.map` of the keys and an `Arr.reduce`, a run's start cost 300 B more (`animateValues`' 376 → 681 B), and `bench:solid`'s bytes per element per round read +2%. It's a mount-path site (#540), marked and listed in `effect-first.md` as one.
    - **What it does:** its fields then hold anything, so a number is boxed once, as it's stored, and every copy takes that box. Node already did this; Chromium's three copies stop boxing.
    - **The catch:** it rests on V8's choice of a field's form, so no Node test sees it. #895's probe of `@wardic/dom`'s elements, in Chromium, is its check.
 6. **The keyframes step runs in place** (Q9):
