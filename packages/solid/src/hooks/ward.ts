@@ -714,6 +714,9 @@ const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> 
 // Module state (#460, Q7; the gap grill's Q29): in development, each hook ward whose `style` an element's
 // props have read, held weakly. Nothing is added to it in a production build.
 const STYLE_READ = new WeakSet<object>()
+// And each that its `ref` has handed an element, as it's handed it: what the warning below goes by. Its element
+// itself is a signal's, and a hydration's writes land only after the ward's owner has settled (DW4).
+const HANDED = new WeakSet<object>()
 
 /**
  * What every ward the hooks make tells them, through its internals: each element it's handed, the
@@ -721,23 +724,28 @@ const STYLE_READ = new WeakSet<object>()
  * shared by every hook ward's internals.
  */
 export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled"> = {
-  handed: (element, ward) => void WARD_ON.set(element, ward),
+  handed: (element, ward) => {
+    WARD_ON.set(element, ward)
+    if (DEV) HANDED.add(ward)
+  },
   madeUnder: (ward, presence) => void PRESENCE_ON.set(ward, presence),
   styled: (ward) => void STYLE_READ.add(ward),
 }
 
 /**
  * In development, a warning for a ward spread on a component that never calls its `ref` (the gap
- * grill's Q29): an element's props read its `style`, so it was spread, and no element is its by the
- * time its owner has settled. Today's `create(Component)` fails such a component; a hook ward spread
- * on it would otherwise move nothing, and say nothing. One whose `style` no element has read yet, a
- * closed dialog's, isn't warned of. Nothing on a server, where no `ref` is called.
+ * grill's Q29): an element's props read its `style`, so it was spread, and its `ref` hasn't been handed
+ * an element by the time its owner has settled. Asked of the `ref` itself, not of the element it set: a
+ * hydrated page's writes, that one's among them, land after its owners settle (DW4). Today's
+ * `create(Component)` fails such a component; a hook ward spread on it would otherwise move nothing, and
+ * say nothing. One whose `style` no element has read yet, a closed dialog's, isn't warned of. Nothing on a
+ * server, where no `ref` is called.
  */
 const warnsUnforwarded = (ward: Ward): void => {
   if (Predicate.isNull(getOwner())) return
   onSettledClientOnly(() => {
     if (!STYLE_READ.has(ward)) return
-    if (Predicate.isNotUndefined(elementOf(ward))) return
+    if (HANDED.has(ward)) return
     console.warn(UNFORWARDED)
   })
 }

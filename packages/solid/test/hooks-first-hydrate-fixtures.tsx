@@ -6,6 +6,26 @@ import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { createGrip, createReorder, createRune, createWard, createWards } from "../src/hooks/index.ts"
 import { stateOf } from "./hook-ward-states.ts"
 
+/** A card's names, and its tag's. */
+const CARD_NAMES = { rest: { y: 0 }, hover: { y: -2 } }
+const TAG_NAMES = { rest: { opacity: 1 }, hover: { opacity: 0.8 } }
+
+/**
+ * A ward spread on an element the server rendered, and one that follows it on another: the storefront
+ * gallery's card and tag (DW4). As the page hydrates, each is handed its element by its `ref`.
+ */
+export const HSpread = (): JSX.Element => {
+  const card = createWard({ variants: CARD_NAMES, initial: "rest", animate: "rest", whileHover: "hover" })
+  const tag = createWard({ follow: card, variants: TAG_NAMES })
+  return (
+    <a data-k="card" href="#card" {...card}>
+      <span data-k="tag" {...tag}>
+        tag
+      </span>
+    </a>
+  )
+}
+
 /** What each `ref` was handed, on this side. */
 export const handed: Array<{ readonly rune: string; readonly subject: HTMLElement; readonly connected: boolean }> = []
 
