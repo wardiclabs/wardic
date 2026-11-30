@@ -42,8 +42,15 @@ export const durationOf = (duration: number): number => {
 
 // --- Tween -------------------------------------------------------------------
 
+/** A tween run's time, rewritten in place each tick (#895): a field, which V8 rewrites where it is. */
 export interface TweenState {
-  readonly elapsed: number
+  elapsed: number
+}
+
+/** A run's own Frame, rewritten in place each tick (#895): a tween's, a blend's. */
+export interface WritableFrame<A> {
+  value: A
+  done: boolean
 }
 
 /** A tween's options with every default filled in. */
@@ -102,19 +109,21 @@ export const resolveTween: (options: TweenOptions) => ResolvedTween = /*#__PURE_
 
 export const initTween = (): TweenState => ({ elapsed: 0 })
 
-/** One frame of a resolved tween. */
+/** One frame of a resolved tween, into its run's `state` and `frame`: nothing made (#895). */
 export const stepTween = (
   state: TweenState,
+  frame: WritableFrame<number>,
   dt: number,
   from: number,
   to: number,
   tween: ResolvedTween,
-): StepResult<TweenState, number> => {
+): void => {
   const elapsed = state.elapsed + dt
+  state.elapsed = elapsed
   const active = Math.max(0, elapsed - tween.delay)
   const t = Scalar.clamp(active / tween.duration, 0, 1)
-  const eased = tween.ease(t)
-  return { state: { elapsed }, value: Scalar.lerp(from, to, eased), done: elapsed >= tween.delay + tween.duration }
+  frame.value = Scalar.lerp(from, to, tween.ease(t))
+  frame.done = elapsed >= tween.delay + tween.duration
 }
 
 // --- A run of repeats, and keyframes (#226) ----------------------------------

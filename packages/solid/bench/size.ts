@@ -148,6 +148,12 @@ const GATE = 1.01
  * none of the task's time from before it was on the page, the Frame loop told a late frame where its
  * Environment says (`Clock.LateFrames`, ADR-0027's loop), core's 0.6–0.7 KB of it minified in every app,
  * since every app has the loop; every other app grew alike, within the 1% gate.
+ * #895 raised all five, to 97.2, 120.0, 200.4, 247.2 and 254.9, by what it measured over #1026, 0.1–0.2 each
+ * (149, 134, 195, 190 and 185 B; `s2-slim`'s and `t2-stage`'s 0.2, as their 134 and 190 B took them 14 and 7 B
+ * past 119.9 and 247.1): a moving animation's per-frame records gone, its tween's and its blends' Frames
+ * rewritten in place, a Blend leg's last two frames kept in two records of its own, and the Flush gate's lists
+ * kept (ADR-0030, *Amendment (#895)*), core's 0.3–0.4 KB of it minified in every app, since every app has the
+ * loop and the gate; every other app grew alike, within the 1% gate.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -168,7 +174,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 97.1, "s2-slim": 119.8, "f-slim": 200.2, "t2-stage": 247.0, "t2-features": 254.7 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 97.2, "s2-slim": 120.0, "f-slim": 200.4, "t2-stage": 247.2, "t2-features": 254.9 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
