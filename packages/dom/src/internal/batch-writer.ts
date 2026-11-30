@@ -13,7 +13,7 @@ import * as Bool from "effect/Boolean"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
-import { TRANSFORM_FUNCS, unitOf } from "./renderer.ts"
+import { DEPTH_FUNC, TRANSFORM_FUNCS } from "./renderer.ts"
 import * as TransformKeys from "./transform-keys.ts"
 
 /** A transform function a Batch writes: its key's index in the Batch, what goes either side of its value, and its identity. */
@@ -24,27 +24,22 @@ interface Part {
   readonly identity: number
 }
 
-/** The transform functions a member draws: the renderer's, less a path's turn, which an arc's element draws (#438). */
+/**
+ * The transform functions a member draws, each with what goes either side of its value and its identity: the
+ * renderer's, less a path's turn, which an arc's element draws (#438). What `forKeys` and `styleOf` draw.
+ */
 const FUNCS = Arr.filter(TRANSFORM_FUNCS, (func) => func.key !== "pathRotation")
 
 /** The keys the DOM's writer draws: those transform keys and `opacity`. */
 const DRAWS: ReadonlySet<string> = new Set([...Arr.map(FUNCS, (func) => func.key), "opacity"])
 
-/** Each transform function's key, what goes either side of its value, and its identity, in the renderer's order: what `forKeys` and `styleOf` draw. */
-const FUNC_PARTS: ReadonlyArray<Omit<Part, "k"> & { readonly key: string }> = Arr.map(FUNCS, (func) => ({
-  key: func.key,
-  open: `${func.fn}(`,
-  close: `${unitOf(func.key)})`,
-  identity: func.identity,
-}))
-
 /** What a member's write walks: every part but the element's own depth, which it writes ahead of them. */
 // #887 (ADR-0073, *Amendment (#887)*, Q8), as the renderer's walk.
-const WALKED_PARTS = Arr.filter(FUNC_PARTS, (part) => part.key !== TransformKeys.PERSPECTIVE)
+const WALKED_PARTS = Arr.filter(FUNCS, (part) => part.key !== TransformKeys.PERSPECTIVE)
 
 /** What goes either side of a member's own depth in its write. */
-const DEPTH_OPEN = "perspective("
-const DEPTH_CLOSE = `${unitOf(TransformKeys.PERSPECTIVE)})`
+const DEPTH_OPEN = DEPTH_FUNC.open
+const DEPTH_CLOSE = DEPTH_FUNC.close
 
 /** A Batch's write, for its keys in their order: built once, when the Batch is made. */
 const forKeys = (keys: ReadonlyArray<string>): ((el: Element, positions: Float64Array, base: number) => void) => {
@@ -95,7 +90,7 @@ const forKeys = (keys: ReadonlyArray<string>): ((el: Element, positions: Float64
 export const styleOf = (values: Readonly<Record<string, number>>): Readonly<Record<string, string>> => {
   const style: Record<string, string> = {}
   // Once a member on a server: in the renderer's order, as `forKeys`' write.
-  const functions = Arr.filterMap(FUNC_PARTS, (part) => {
+  const functions = Arr.filterMap(FUNCS, (part) => {
     const value = values[part.key]
     if (Bool.or(Predicate.isUndefined(value), value === part.identity)) return Result.failVoid
     if (part.key === TransformKeys.PERSPECTIVE) {

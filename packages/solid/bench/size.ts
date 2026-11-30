@@ -154,6 +154,11 @@ const GATE = 1.01
  * rewritten in place, a Blend leg's last two frames kept in two records of its own, and the Flush gate's lists
  * kept (ADR-0030, *Amendment (#895)*), core's 0.3–0.4 KB of it minified in every app, since every app has the
  * loop and the gate; every other app grew alike, within the 1% gate.
+ * #1030 raised four, to 97.7, 120.4, 200.8 and 255.0, by what they measured, 0.1–0.5 each (426, 431, 360 and
+ * 115 B): a moving DOM element's frames make no patch, each element projected by a projector of its own that
+ * the DOM's Renderer carries, and each transform function's text is made once (ADR-0034, *Amendment
+ * (#1030)*), dom's 0.6 KB of it minified and core's 0.2 in the page's apps; `t2-stage`'s 71 B, core's alone
+ * (a Stage's gate has no projector), stayed within 247.2. Every other app grew alike, within the 1% gate.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -174,7 +179,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 97.2, "s2-slim": 120.0, "f-slim": 200.4, "t2-stage": 247.2, "t2-features": 254.9 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 97.7, "s2-slim": 120.4, "f-slim": 200.8, "t2-stage": 247.2, "t2-features": 255.0 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
