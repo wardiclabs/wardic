@@ -21,7 +21,7 @@ import { dynamic, isServer, type JSX, SVGElements } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
-import { $PROXY, type Component, createMemo, createRoot, omit, runWithOwner, untrack } from "solid-js"
+import { $PROXY, type Component, createMemo, createRoot, isHydrating, omit, runWithOwner, untrack } from "solid-js"
 import type { Rune } from "./rune.ts"
 import type { HookWardOf } from "./ward.ts"
 
@@ -151,13 +151,16 @@ const spreadOf = (ward: object): Readonly<Record<string, unknown>> => {
 /**
  * A tag's plain element, made once and kept: its tag never changes, so a static `dynamic()` makes no
  * memo over it. A server's render holds what it renders in a memo of its own, so a pending child waits
- * there; a browser's renders under a plain owner, which takes the hydration id the server's memo took.
+ * there; a browser hydrating renders under a plain owner, which takes the hydration id the server's
+ * memo took. A browser not hydrating takes no id, and renders under the component's own owner: an owner
+ * more an element cost its unmount (the gap grill's Q27).
  */
 const plainElementOf = (tag: string): Component<Record<string, unknown>> => {
   const render = dynamic(() => tag, { static: true })
   return (props) => {
     if (isServer) return createMemo(() => render(props)) as unknown as JSX.Element
-    return createRoot(() => render(props))
+    if (isHydrating()) return createRoot(() => render(props))
+    return render(props)
   }
 }
 
