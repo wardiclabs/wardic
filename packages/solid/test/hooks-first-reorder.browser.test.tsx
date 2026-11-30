@@ -18,6 +18,7 @@
 // - RF2: a row that follows a leader takes its names: the rows go to the leader's `"shown"`, and back with
 //   its `"hidden"`, each by its own variant.
 // - RF3: a row tells `"ready"` once its Features are in: `next("ready")` resolves.
+// - RF4: a row's `focusing()` is its focus: true once Tab reaches it, false once Tab moves on.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
@@ -366,5 +367,17 @@ describe("createReorder (probe: hooks-first)", () => {
     const row = s.list.rows()[1] as ReturnType<ReorderList<string>["rows"]>[number]
     const told = await Promise.race([row.next("ready").then(() => "ready"), wait(2000).then(() => "nothing told")])
     expect(told).toBe("ready")
+  })
+
+  it("RF4: a row's focusing() is its focus: true once Tab reaches it, false once Tab moves on", async () => {
+    const s = await mountList()
+    const focusing = (s.list.rows()[1] as ReturnType<ReorderList<string>["rows"]>[number]).focusing
+    expect(focusing(), "not focused as it's made").toBe(false)
+    s.row("a").focus()
+    await commands.realKey("press", "Tab")
+    expect(document.activeElement, "Tab reached b").toBe(s.row("b"))
+    await until(() => focusing(), 2000, "focusing once it has the focus")
+    await commands.realKey("press", "Tab")
+    await until(() => !focusing(), 2000, "not focusing once Tab moved on")
   })
 })
