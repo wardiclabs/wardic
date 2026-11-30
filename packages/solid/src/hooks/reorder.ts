@@ -36,6 +36,7 @@
  * @module
  */
 import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
 import { identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -43,10 +44,11 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, getOwner, runWithOwner, untrack } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
+import { onSettledClientOnly } from "../solid-reactivity.ts"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
 import { auto, fixed, type HookWardOf, rawWardOf } from "./ward.ts"
-import { type CarriedRune, carriedRune, type OnThePage } from "./rune.ts"
+import { type CarriedRune, carriedRune, type OnThePage, type Rune } from "./rune.ts"
 import { type Row, type RowRune, type RowRunesGiven, runeFor, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
@@ -94,6 +96,11 @@ export type HookReorderOf = <T, A extends ReadonlyArray<unknown>>(source: Reorde
  * instructions.
  */
 const KEYBOARD_ATTRIBUTES: ReadonlyArray<string> = ["tabindex", "aria-describedby"]
+
+/** The rune a first list's row made by hand takes with `initial: false`: no entrance (RW3). */
+const NO_ENTRANCE: ReadonlyArray<Rune> = [Object.freeze({ enter: false as const })]
+/** None beside a row's own. */
+const NONE: ReadonlyArray<Rune> = []
 
 /**
  * `config` as its item's in the group: the hook's own config, joined from the row's runes, with
@@ -195,9 +202,15 @@ const piecesOf = <T>(source: ReorderSource<T>, runes: ReadonlyArray<RowRune<T>>)
   /** `item`'s place in the list now, found as the rows match theirs; -1 once it has left. */
   const indexOf = (item: T): number => Option.getOrElse(Arr.findFirstIndex(source.each(), (each) => key(each) === key(item)), () => -1)
   /** One item's row, made by hand where it's rendered: its own item's ward, of the list's runes and then its own, each function among them handed the row. */
+  // With `initial: false`, a row made by hand before the hook's first settle is the first list's, and has no
+  // entrance, as `rows()`'s first rows have none (the Reorder round's RW3). On a server nothing settles:
+  // every row is the first list's there. Client-only, so it takes no hydration id of the server's.
+  let mounting = source.initial === false
+  if (mounting) onSettledClientOnly(() => void (mounting = false))
   const row = (item: T, ...own: ReadonlyArray<RowRune<T>>): RowWard<T> => {
     const handMade: Row<T> = { item, index: () => indexOf(item) }
-    const ward = itemOf(item)(...Arr.map(Arr.appendAll(runes, own), (rune) => runeFor(rune, handMade)))
+    const given = Arr.map(Arr.appendAll(runes, own), (rune) => runeFor(rune, handMade))
+    const ward = itemOf(item)(...given, ...Bool.match(mounting, { onTrue: () => NO_ENTRANCE, onFalse: () => NONE }))
     return Object.defineProperties(ward, { item: { value: item }, index: { value: handMade.index } }) as RowWard<T>
   }
   // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.

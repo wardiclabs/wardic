@@ -41,6 +41,8 @@
 // - RW2 (found building the utilities): a list of no runes as a ward's only rune, its rows made by hand of
 //   none: the element is still the group's, where the list alone was taken for the ward's config, and
 //   each row a Reorder item, where a ward of no runes was made a plain one.
+// - RW3 (the owner's word after the round's review): with `initial: false`, the rows made by hand as the
+//   list mounts have no entrance, as `rows()`'s first rows have none, and one made later has its own.
 // - RG1 (the utilities): `<Reorder.Group key>` in an app's `<For keyed>`: its values made again, its
 //   items keep their elements, with no exit and no entrance, and it still reorders.
 import type { JSX } from "@solidjs/web"
@@ -903,6 +905,46 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     await mouse.up(to)
     await settle()
     expect(reorders, "b dragged past c").toEqual(["acbd"])
+  })
+
+  it("RW3: with initial false, the rows made by hand as the list mounts have no entrance, and one made later has its own", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Page = (): JSX.Element => {
+      const list = createReorder({ each: order, onReorder: setOrder, initial: false }, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={order()}>
+              {(item) => {
+                const row = list.row(item)
+                return (
+                  <li class="hr-row" data-value={item} {...row}>
+                    {item}
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    const opacityOf = (value: string): number => Number(getComputedStyle(host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement).opacity)
+    const first: Array<number> = []
+    await waitAtMost(200, () => {
+      first.push(opacityOf("a"), opacityOf("b"))
+      return false
+    })
+    expect(Math.min(...first), "the first rows at their animate from the start").toBe(1)
+    setOrder(["a", "b", "c"])
+    flush()
+    const later: Array<number> = []
+    await waitAtMost(200, () => {
+      later.push(opacityOf("c"))
+      return false
+    })
+    expect(Math.min(...later), `one made later enters: ${Arr.map(later, (o) => o.toFixed(2)).join(" ")}`).toBeLessThan(0.9)
   })
 })
 
