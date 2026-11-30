@@ -389,10 +389,11 @@ export interface DragOptions {
   readonly lock?: boolean | undefined
   /**
    * `false`: a press on the target starts no gesture, only a down handed to it does, as Motion's
-   * `dragListener={false}` with drag controls. Default `true`: both do.
+   * `dragListener={false}` with drag controls. Default `true`: both do. A function is read at each
+   * down: a target whose grips come and go listens to its own presses only while it has none.
    */
-  // #431, **Drag controls**.
-  readonly listen?: boolean | undefined
+  // #431, **Drag controls**; a function: probe: behaviour-runes, a grip.
+  readonly listen?: boolean | LazyArg<boolean> | undefined
   /**
    * `true`: the target was given drag controls, so the drag reads the pointer feed that also delivers the
    * downs they hand it (`InputSource.adoptablePointerOf`), and its `WatchedDrag` ends a gesture from
@@ -531,8 +532,12 @@ export interface AdoptableDrag extends WatchedDrag {
 const NO_ENDS: AdoptableDrag = { stop: constVoid, cancel: constVoid }
 
 /** A drag's downs (#431): its own presses unless it doesn't `listen`, and those it adopted; each gesture's threshold its `threshold`'s, else 3. */
-const dragDownsOf = (listen: boolean, threshold: DragOptions["threshold"]): Downs => ({
-  claims: Bool.match(listen, { onTrue: () => constTrue, onFalse: () => isAdopted }),
+const dragDownsOf = (listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]): Downs => ({
+  claims: Match.value(listen).pipe(
+    Match.when(true, () => constTrue),
+    Match.when(false, () => isAdopted),
+    Match.orElse((listening) => (down: InputSource.PointerLikeEvent) => Bool.or(listening(), isAdopted(down))),
+  ),
   thresholdOf: UndefinedOr.match(threshold, {
     onUndefined: () => () => THRESHOLD,
     onDefined: (of) => (down: InputSource.PointerLikeEvent) => Option.getOrElse(of(down), () => THRESHOLD),
@@ -547,8 +552,8 @@ const DRAG_FOLD = /*#__PURE__*/ stepOf(pastThreshold, EVERY_DOWN)
 const LOCKED_FOLD = /*#__PURE__*/ stepOf(locks, EVERY_DOWN)
 
 /** A drag's fold (#431): a shared one for {@link EVERY_DOWN} (#539), else built for its own downs. */
-const dragFoldOf = (lock: boolean, listen: boolean, threshold: DragOptions["threshold"]) =>
-  Bool.match(Bool.and(listen, Predicate.isUndefined(threshold)), {
+const dragFoldOf = (lock: boolean, listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]) =>
+  Bool.match(Bool.and(listen === true, Predicate.isUndefined(threshold)), {
     onTrue: () => Bool.match(lock, { onTrue: () => LOCKED_FOLD, onFalse: () => DRAG_FOLD }),
     onFalse: () => stepOf(Bool.match(lock, { onTrue: () => locks, onFalse: () => pastThreshold }), dragDownsOf(listen, threshold)),
   })

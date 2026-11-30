@@ -13,7 +13,7 @@ import type { Component } from "solid-js"
 import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
 import { type ListMaker, type ReorderElements, reorderElementsOf } from "./hooks/reorder-elements.tsx"
 import { createReorder } from "./hooks/reorder.ts"
-import type { ReorderElementTag, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
+import type { ReorderElementTag, ReorderGripComponentProps, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
 import { w } from "./w.tsx"
 
 /**
@@ -31,6 +31,7 @@ const elements = (): ReorderElements => {
 
 const Group = (props: Record<string, unknown>): JSX.Element => elements().Group(props)
 const Item = (props: Record<string, unknown>): JSX.Element => elements().Item(props)
+const Grip = (props: Record<string, unknown>): JSX.Element => elements().Grip(props)
 
 /**
  * A list put in order by dragging its items, or from the keyboard: `Reorder.Group` and `Reorder.Item`.
@@ -44,10 +45,11 @@ const Item = (props: Record<string, unknown>): JSX.Element => elements().Item(pr
  * </Reorder.Group>
  * @see https://wardic.dev/reference/solid/reorder/reorder
  */
-// ADR-0020; the Batch pair, ADR-0072 (#712).
+// ADR-0020; the Batch pair, ADR-0072 (#712); the grip, probe: behaviour-runes (Q29).
 export const Reorder = {
   Group: Group as <V, Tag extends ReorderElementTag = "ul">(props: ReorderGroupComponentProps<V, Tag>) => JSX.Element,
   Item: Item as <V, Tag extends ReorderElementTag = "li">(props: ReorderItemComponentProps<V, Tag>) => JSX.Element,
+  Grip: Grip as <Tag extends ReorderElementTag = "button">(props: ReorderGripComponentProps<Tag>) => JSX.Element,
   BatchGroup,
   BatchItem,
 } as const

@@ -30,7 +30,8 @@
 import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
-import { constFalse, constUndefined, constVoid } from "effect/Function"
+import * as Bool from "effect/Boolean"
+import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
@@ -48,8 +49,8 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { bothHandles, dragAxisAt, keysRuneOf, liftedOf, raiseOf, siteIfAny, siteInternalsOf, warnIfUndragged, withDrag } from "./drag.ts"
-import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { bothHandles, dragAxisAt, dragAxisOf, givesDrag, siteKeptFor, keysRuneOf, liftedOf, makeSite, raiseOf, siteIfAny, siteInternalsOf, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -153,7 +154,10 @@ export type TaggedWard<Tag> = [Tag] extends [undefined] ? HookWard : HookWard & 
  * A rune that names its Subject's `tag` has its own `ref` and `props` typed for that element, and the
  * ward's spread is.
  */
-export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => TaggedWard<TagGiven<P>>
+export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => TaggedWard<TagGiven<P>> & DragsGiven<P>
+
+/** What makes a ward of runes, before its type names its tag and its drag: {@link HookWardOf}'s body. */
+export type WardMaker = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
 const NEVER: Accessor<boolean> = () => false
@@ -2125,7 +2129,7 @@ const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): 
 
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf =
-  (begin: () => Begun, open: boolean): HookWardOf =>
+  (begin: () => Begun, open: boolean): WardMaker =>
   (...written) => {
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
@@ -2177,7 +2181,8 @@ const wardOf =
     if (runes.length === 1 && plainKind) {
       const only = runes[0] as Rune
       // Its runes are joined only if a presence takes it.
-      if (!isFunctionRune(only) && isPlainRune(only)) {
+      // One that drags goes the way below, which gives it grips (probe: behaviour-runes).
+      if (!isFunctionRune(only) && isPlainRune(only) && Bool.not(givesDrag(only as RuneConfig))) {
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
@@ -2224,7 +2229,8 @@ const wardOf =
     }
     // What its runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
     // stop, by a rune after its own that reads theirs, so an app's own `tabindex` wins and its ids come first.
-    const site = UndefinedOr.match(handle, { onUndefined: constUndefined, onDefined: siteIfAny })
+    const behaviour = UndefinedOr.match(handle, { onUndefined: constUndefined, onDefined: siteIfAny })
+    let site = behaviour
     if (Predicate.isNotUndefined(site)) {
       const keys = keysRuneOf(site, configs)
       if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
@@ -2235,11 +2241,15 @@ const wardOf =
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
-    // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19).
-    if (Predicate.isNotUndefined(site)) {
-      internal = { ...internal, ...siteInternalsOf(site) }
-      if (DEV) warnIfUndragged(site, made.has("drag"))
+    // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
+    // ward that drags has grips (Q14), its site made for them where no behaviour made one.
+    const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => (): unknown => (made.config as { readonly drag?: unknown }).drag, onDefined: identity })
+    if (Bool.or(Predicate.isNotUndefined(axisAt), dragAxisAt(dragRead)() !== false)) {
+      if (Predicate.isUndefined(site)) site = makeSite()
+      withGrips(site, dragAxisOf(dragRead))
     }
+    if (Predicate.isNotUndefined(site)) internal = { ...internal, ...siteInternalsOf(site) }
+    if (DEV && Predicate.isNotUndefined(behaviour)) warnIfUndragged(behaviour, made.has("drag"))
     const lifted = liftedOf(made.own("lifted"))
     if (Predicate.isNotUndefined(lifted)) internal = { ...internal, lifted, raiseWhileDragged: true, onLayoutHandle: bothHandles(internal.onLayoutHandle, raiseOf(lifted)) }
     if (Predicate.isNotUndefined(axisAt)) internal = { ...internal, dragAxis: dragAxisAt(axisAt) }
@@ -2281,6 +2291,8 @@ const wardOf =
     )
     // A function rune's ward reads this one's element for its focus (`reads.ts`).
     if (Predicate.isNotUndefined(handle)) drivenBy(handle, ward)
+    // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
+    if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
     // Those of them the binding doesn't set itself are carried on its spread, a server's too, and by
     // what `ward.with()` gives. Before anything spreads it.
     let propKeys = given
@@ -2311,7 +2323,7 @@ const wardOf =
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
-export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false)
+export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false) as HookWardOf
 
 /** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
-export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true)
+export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true) as HookWardOf

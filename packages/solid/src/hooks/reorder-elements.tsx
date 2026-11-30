@@ -25,6 +25,7 @@ import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrating, omit, untrack, useContext } from "solid-js"
+import { createGrip, type DraggingWard } from "./drag.ts"
 import { createWard } from "./make-ward.ts"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
 import type { Rune, RuneConfig } from "./rune.ts"
@@ -57,8 +58,6 @@ const ITEM_MOTION_KEYS: ReadonlyArray<string> = [
   "dragTransition",
   "dragPropagation",
   "dragDirectionLock",
-  "dragControls",
-  "dragListener",
   "onMeasureDragConstraints",
   "layout",
   "layoutDependency",
@@ -126,6 +125,16 @@ const GIVEN_WARD =
 
 /** The group an item renders in. */
 const ListContext = createContext<ReturnType<ListMaker> | null>(null)
+
+/** The row a grip renders in (probe: behaviour-runes, Q29): its item's ward. */
+const RowContext = createContext<DraggingWard | null>(null)
+
+/** What a grip keeps for itself, off its element: its motion props, `as` and `ref`. */
+const GRIP_KEPT: ReadonlyArray<string> = [...ITEM_MOTION_KEYS, "as", "ref"]
+
+/** A grip's `type`, where it's a `<button>`, as it is by default (Q33): one that submits nothing. */
+const BUTTON = { type: "button" } as const
+const NOTHING = {} as const
 
 /** Whether a prop is a value as it's given, not a getter of Solid's that follows a signal. */
 const isGivenAsValue = (given: PropertyDescriptor | undefined): boolean => Predicate.isNotUndefined(given) && Bool.not(Predicate.isFunction(given.get))
@@ -207,6 +216,7 @@ const plainOf = (tag: string): Component<Record<string, unknown>> => {
 export interface ReorderElements {
   readonly Group: Component<Record<string, unknown>>
   readonly Item: Component<Record<string, unknown>>
+  readonly Grip: Component<Record<string, unknown>>
 }
 
 /**
@@ -269,7 +279,12 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     const spread = untrack(() => (row as () => Readonly<Record<string, unknown>>)())
     const rest = omit(props, ...ITEM_KEPT)
     const refs = refsOf(untrack(() => own.ref), row)
-    const element = (): JSX.Element => <Element {...rest} {...spread} ref={refs} />
+    // Its row given to its grips (Q29), each a `<Reorder.Grip>` inside it.
+    const element = (): JSX.Element => (
+      <RowContext value={row as DraggingWard}>
+        <Element {...rest} {...spread} ref={refs} />
+      </RowContext>
+    )
     return Bool.match(untrack(() => changesWhatChildrenRead(props)), {
       onFalse: element,
       onTrue: () => {
@@ -279,5 +294,23 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     })
   }
 
-  return { Group, Item }
+  /**
+   * `<Reorder.Grip>` (probe: behaviour-runes, Q29, Q33): a grip of the item it's inside, `createGrip` of
+   * its row, as an app writes one: while it's there, the item drags from its grips alone and hears its
+   * keys from them. The element `as` names, a `<button type="button">` by default; its motion props a rune.
+   */
+  const Grip = (props: Record<string, unknown>): JSX.Element => {
+    const row = useContext(RowContext)
+    if (Predicate.isNull(row)) throw new Error("Reorder.Grip must be inside a Reorder.Item")
+    const own = props as unknown as { readonly as?: string | undefined; readonly ref?: unknown }
+    const tag = UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "button", onDefined: identity })
+    const Element = plainOf(tag)
+    const grip = untrack(() => createWard(createGrip(row), itemRuneOf(props) as RuneConfig)) as object
+    const spread = untrack(() => (grip as () => Readonly<Record<string, unknown>>)())
+    const rest = omit(props, ...GRIP_KEPT)
+    const typed = Bool.match(tag === "button", { onTrue: () => BUTTON, onFalse: () => NOTHING })
+    return <Element {...typed} {...rest} {...spread} ref={refsOf(untrack(() => own.ref), grip)} />
+  }
+
+  return { Group, Item, Grip }
 }

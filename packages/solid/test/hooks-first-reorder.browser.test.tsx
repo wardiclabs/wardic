@@ -30,8 +30,8 @@
 //   list given to a ward beside its own runes, `createWard(fade, list)`:
 //   its element fades in by the ward, keeps the group's style, still reorders by a drag and by the
 //   keys, and its rows are described by the group's instructions.
-// - RT1 (where nothing tested it): a drag handle: rows given no drag listener and drag controls of their
-//   own are dragged by their handle, not by their body, and take no touch-action of the group's.
+// - RT1 (where nothing tested it; a grip since behaviour-runes, Q30): a drag handle: rows given a grip of
+//   their own are dragged by it, not by their body, and take no touch-action of the group's.
 // - RT2: `axis: "x"`: a row reorders a past b and c, a staying under the pointer.
 // - RT3: `axis: "xy"`: in a wrapped grid, a dragged down and right lands past e.
 // - RT4: a store's values reorder by a drag and by the keys, the store set from `onReorder`.
@@ -51,12 +51,11 @@ import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
-import * as Rec from "effect/Record"
-import { createDragControls, domAnimation, layout, Reorder, reorderGroup, WardicProvider } from "@wardic/solid"
+import { domAnimation, layout, Reorder, reorderGroup, WardicProvider } from "@wardic/solid"
 import { type Accessor, createEffect, createSignal, createStore, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
-import { createReorder, createRune, createWard as rowWard, createWards, makeWard, type ReorderList, type Row, type RowRune, type RowWard, type RuneConfig, type WardsSource } from "../src/hooks/index.ts"
+import { createGrip, createReorder, createRune, createWard as rowWard, createWards, type DraggingWard, makeWard, type ReorderList, type Row, type RowRune, type RowWard, type RuneConfig, type WardsSource } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { raf, until, waitAtMost } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -93,8 +92,8 @@ interface Scene {
 }
 
 /** The rows an app makes of a list (probe: behaviour-runes, Q10): `createWards` of each item's behaviour and `runes`. */
-const rowsFor = <T,>(list: ReorderList<T>, each: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...runes: ReadonlyArray<RowRune<T, RuneConfig>>): (() => ReadonlyArray<RowWard<T>>) =>
-  createWards(each, (row: Row<T>) => list.item(row.item), ...runes) as () => ReadonlyArray<RowWard<T>>
+const rowsFor = <T,>(list: ReorderList<T>, each: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...runes: ReadonlyArray<RowRune<T, RuneConfig>>): (() => ReadonlyArray<RowWard<T> & DraggingWard>) =>
+  createWards(each, (row: Row<T>) => list.item(row.item), ...runes) as () => ReadonlyArray<RowWard<T> & DraggingWard>
 
 /** A list of four on `createReorder`, its reorders and its group's events recorded. */
 const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scene> => {
@@ -693,10 +692,10 @@ const dragBy = async (el: HTMLElement, dx: number, dy: number, steps: number) =>
 }
 
 describe("createReorder where nothing tested it (probe: hooks-first, the Reorder round's RT)", () => {
-  it("RT1: a drag handle: rows given no drag listener and drag controls of their own are dragged by their handle, not by their body, and take no touch-action of the group's", async () => {
+  // Rewritten with a grip (probe: behaviour-runes, Q30): `dragListener` and drag controls left the hooks.
+  it("RT1: a drag handle: rows given a grip of their own are dragged by it, not by their body, and take no touch-action of the group's", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     const reorders: Array<string> = []
-    const controls = Rec.fromEntries(Arr.map(["a", "b", "c"], (value) => [value, createDragControls()] as const))
     const Page = (): JSX.Element => {
       const list = createReorder({
         each: order,
@@ -705,17 +704,20 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
           setOrder(next)
         },
       })
-      const rows = rowsFor(list, order, (row) => ({ dragListener: false, dragControls: controls[row.item] }))
+      const rows = rowsFor(list, order)
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
             <For each={rows()}>
-              {(row) => (
-                <li class="hr-row rt-handled" data-value={row.item} {...row}>
-                  <div class="rt-handle" data-handle={row.item} onPointerDown={(event) => controls[row.item].start(event)} />
-                </li>
-              )}
+              {(row) => {
+                const grip = rowWard(createGrip(row))
+                return (
+                  <li class="hr-row rt-handled" data-value={row.item} {...row}>
+                    <div class="rt-handle" data-handle={row.item} {...grip} />
+                  </li>
+                )
+              }}
             </For>
           </ul>
         </div>
@@ -724,7 +726,7 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
     const { host } = mount(() => <Page />)
     await settle()
     const a = host.querySelector<HTMLElement>('[data-value="a"]') as HTMLElement
-    expect(a.style.getPropertyValue("touch-action"), "no touch-action of the group's").toBe("")
+    expect(getComputedStyle(a).touchAction, "no touch-action of the group's").toBe("auto")
     // Its body, right of the handle: nothing moves.
     const body = add(centreOf(a), 60, 0)
     await mouse.down(body)

@@ -635,8 +635,11 @@ export type ReorderGroupComponentProps<V, Tag extends ReorderElementTag = "ul"> 
   // Not a ward's presence `key`: the group's, a function of a value (probe: hooks-first, the Reorder round).
   & Omit<WardicMotion, "key">
 
-/** A `<Reorder>` item's motion props: any but `layoutId` and `drag`, its `layout` a Layout mode. */
-type ItemMotionProps = Omit<WardicMotionProps, "layout" | "layoutId" | "drag">
+/**
+ * A `<Reorder>` item's motion props: any but `layoutId` and `drag`, its `layout` a Layout mode. Not
+ * `dragControls` or `dragListener`: a `<Reorder.Grip>` inside it is their way (probe: behaviour-runes, Q29).
+ */
+type ItemMotionProps = Omit<WardicMotionProps, "layout" | "layoutId" | "drag" | "dragControls" | "dragListener">
 
 /** `Reorder.Item`'s item: its `value`, its `layout` and its motion props, `wardRef` handing its ward out. */
 // #349, #398.
@@ -658,4 +661,14 @@ export type ReorderItemComponentProps<V, Tag extends ReorderElementTag = "li"> =
   & ReorderItemOf<V>
   & { readonly as?: Tag }
   & Omit<JSX.IntrinsicElements[Tag], "style" | "value">
+  & { readonly style?: WardStyle | string | undefined }
+
+/**
+ * `Reorder.Grip`'s props (probe: behaviour-runes, Q29, Q33): `as`, the element it renders (a
+ * `<button type="button">` by default, read once), that element's own props, and its motion props.
+ */
+export type ReorderGripComponentProps<Tag extends ReorderElementTag = "button"> =
+  & ItemMotionProps
+  & { readonly as?: Tag }
+  & Omit<JSX.IntrinsicElements[Tag], "style">
   & { readonly style?: WardStyle | string | undefined }

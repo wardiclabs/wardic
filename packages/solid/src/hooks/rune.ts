@@ -38,7 +38,7 @@ import { $PROXY, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import type { HookWard } from "./ward.ts"
-import type { WardDrag } from "./drag.ts"
+import type { Drags, WardDrag } from "./drag.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -192,7 +192,9 @@ export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
  * layout and `layoutId`, its `viewport`, `appear`, and an element's drag and how that's set. A Stage
  * has a drag and a `subject` by the same names, typed as its own (`StageKeys`, `stage.ts`).
  */
-export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
+// `dragListener` and `dragControls` aren't the hooks' (probe: behaviour-runes, Q15, Q30): a grip,
+// `createGrip(ward)`, is their way, and a hooks ward's drag is its grips' own.
+export interface PageKeys extends Omit<WardConfig, keyof WardicKeys | "dragListener" | "dragControls"> {
   /**
    * A `show` ward popped as it leaves: taken out of the flow where it is as it starts to go
    * (`position: absolute`, its size kept), so what's after it takes its place at once. `true` pins it
@@ -369,6 +371,15 @@ export type TagIn<X> = X extends FunctionRune
  * spread is either element's, where the ward itself takes the last one's.
  */
 export type TagGiven<A extends ReadonlyArray<unknown>> = [TagIn<A[number]>] extends [never] ? undefined : TagIn<A[number]>
+
+/**
+ * Whether rune `X` gives a `drag` (probe: behaviour-runes, Q20): a function rune's as its function
+ * gives it. The key, given at all: whether it's on now is the drag's to say.
+ */
+export type DragIn<X> = X extends FunctionRune ? (X extends FunctionRuneOf<infer G> ? DragIn<G> : never) : "drag" extends keyof X ? true : never
+
+/** The mark of a ward that drags where one of `A`'s runes gives a `drag`, and nothing where none does (Q20). */
+export type DragsGiven<A extends ReadonlyArray<unknown>> = [DragIn<A[number]>] extends [never] ? unknown : Drags
 
 /** What a key is told where a ward that doesn't take it is given it: the key, and `Whose` ward that is. Where the key's value was. */
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`

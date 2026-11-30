@@ -24,17 +24,22 @@ import * as InputFeed from "@wardic/core/InputFeed"
 import * as InputSource from "@wardic/core/InputSource"
 import type * as Point from "@wardic/core/Point"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
+import * as DragControls from "@wardic/dom/unstable/DragControls"
+import * as Style from "@wardic/dom/Style"
+import type { WardicServices } from "../runtime.ts"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
 import * as Arr from "effect/Array"
-import { constTrue, constUndefined, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import type * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, getOwner, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, DEV, getOwner, onCleanup, type Setter, untrack } from "solid-js"
 import { CLIENT_ONLY_DEFERRED } from "../solid-reactivity.ts"
 import type { WardInternals } from "../ward.tsx"
 import type { RuneConfig } from "./rune.ts"
+import type { HookWard } from "./ward.ts"
 
 /** `onKey`'s options. */
 export interface KeyOptions {
@@ -82,10 +87,33 @@ interface Site {
   node: ProjectionSystem.NodeHandle | undefined
   /** Whether anything listened, for development's word on a ward with no drag (Q19). */
   listened: boolean
+  /** Its grips, a ward's that drags (Q14): none for one that doesn't. */
+  grips: Grips | undefined
+  /** Its ward's element and its input, once it's mounted: what a grip's keys are watched with. */
+  at: InputAt | undefined
   readonly api: WardDrag
 }
 
+/** A ward's grips (Q14, Q15): the controls they start its drag with, how many are made, and those on show. */
+interface Grips {
+  readonly controls: DragControls.WardicDragControls
+  readonly count: Accessor<number>
+  readonly setCount: Setter<number>
+  readonly on: Set<HTMLElement>
+  /** The ward's drag axis now, for a grip's touch-action. */
+  readonly axis: () => boolean | "x" | "y"
+}
+
+/** A mounted ward's element, its input, and how to run a watch and fork a response with them. */
+interface InputAt {
+  readonly element: HTMLElement
+  readonly input: InputSource.InputSource["Service"]
+  readonly watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void
+  readonly fork: (effect: Effect.Effect<void>) => void
+}
+
 /** Each function rune's ward's site, made the first time it reads `ward.drag`. */
+// Module state (#460, Q7): each ward's own, held weakly by it, so a page's wards share nothing.
 const SITES = new WeakMap<object, Site>()
 
 const ORIGIN: Point.Point = { x: 0, y: 0 }
@@ -100,7 +128,8 @@ const heard = <A>(site: Site, set: Set<A>, listener: A): void => {
 /** Each of `set`'s listeners called: one that leaves while they're called is still called. */
 const tellEach = <A>(set: Set<A>, call: (listener: A) => void): void => Arr.forEach(Arr.fromIterable(set), call)
 
-const makeSite = (): Site => {
+/** A ward's drag site, empty: a function rune's ward's at its first `ward.drag`, or a dragging ward's for its grips. */
+export const makeSite = (): Site => {
   const state: Omit<Site, "api"> = {
     samples: new Set(),
     keys: new Set(),
@@ -109,8 +138,20 @@ const makeSite = (): Site => {
     keyOptions: undefined,
     node: undefined,
     listened: false,
+    grips: undefined,
+    at: undefined,
   }
   return Object.assign(state, { api: apiOf(state as Site) })
+}
+
+/** Whether `site`'s ward has a grip in use: its own presses and keys are then its grips' (Q15, Q27). */
+const gripsInUse = (site: Site): boolean => UndefinedOr.match(site.grips, { onUndefined: constFalse, onDefined: (grips) => untrack(grips.count) > 0 })
+
+/** Whether focus is on one of `site`'s key sources: its ward's element with no grip in use, or a grip. */
+const sourceFocused = (site: Site, doc: Document): boolean => {
+  const active = doc.activeElement
+  if (gripsInUse(site)) return UndefinedOr.match(site.grips, { onUndefined: constFalse, onDefined: (grips) => grips.on.has(active as HTMLElement) })
+  return UndefinedOr.match(site.at, { onUndefined: constFalse, onDefined: (at) => at.element === active })
 }
 
 /** The `ward.drag` of `site`. */
@@ -162,26 +203,37 @@ const keyAt = (site: Site, el: HTMLElement, event: InputSource.KeyboardLikeEvent
   if (Bool.and(had, Bool.and(el.ownerDocument.activeElement !== el, el.isConnected))) el.focus({ preventScroll: true })
 }
 
-/** A blur of `el`, judged a hop on: heard unless focus is back on it. */
+/** A blur of a key source, judged a hop on: heard unless focus is on one of them again. */
 const blurOf = (site: Site, el: HTMLElement): Effect.Effect<void> =>
   Effect.andThen(
     Effect.yieldNow,
     Effect.sync(() => {
-      if (el.ownerDocument.activeElement === el) return
+      if (sourceFocused(site, el.ownerDocument)) return
       tellEach(site.blurs, (listener) => listener())
     }),
   )
 
-/** Watch `el`'s keys, blur and presses for `site`'s listeners, those it has, while the Scope is open. */
-const watchInput = (site: Site, el: HTMLElement, fork: (effect: Effect.Effect<void>) => void, onDefect: InputFeed.OnDefect) =>
+/**
+ * Watch `el`'s keys, blur and presses for `site`'s listeners, those it has, while the Scope is open: its
+ * ward's own element's only while no grip is in use (Q27), a grip's always.
+ */
+const watchInput = (site: Site, el: HTMLElement, grip: boolean, fork: (effect: Effect.Effect<void>) => void, onDefect: InputFeed.OnDefect) =>
   Effect.gen(function* () {
     const input = yield* InputSource.InputSource
-    if (site.keys.size > 0) yield* InputFeed.watch(input.keyboard(el), { on: (event) => keyAt(site, el, event), onDefect })
+    const heardHere = (): boolean => Bool.or(grip, Bool.not(gripsInUse(site)))
+    if (site.keys.size > 0) {
+      yield* InputFeed.watch(input.keyboard(el), {
+        on: (event) => {
+          if (heardHere()) keyAt(site, el, event)
+        },
+        onDefect,
+      })
+    }
     if (site.blurs.size > 0) {
       yield* InputFeed.watch(input.focus(el), {
         on: (event) => {
           // Its own blur: one inside it leaves it focused.
-          if (Bool.and(event.type === "blur", event.fromTarget !== false)) fork(blurOf(site, el))
+          if (Bool.and(heardHere(), Bool.and(event.type === "blur", event.fromTarget !== false))) fork(blurOf(site, el))
         },
         onDefect,
       })
@@ -189,16 +241,36 @@ const watchInput = (site: Site, el: HTMLElement, fork: (effect: Effect.Effect<vo
     if (site.presses.size > 0) {
       yield* InputFeed.watch(input.pointer(el), {
         on: (event) => {
-          if (isPress(event)) tellEach(site.presses, (listener) => listener())
+          if (Bool.and(heardHere(), isPress(event))) tellEach(site.presses, (listener) => listener())
         },
         onDefect,
       })
     }
   })
 
+/** Watch `el`'s input for `site`, with its ward's input. */
+const watchSource = (site: Site, at: InputAt, el: HTMLElement, grip: boolean): void =>
+  at.watch((onDefect) => Effect.provideService(watchInput(site, el, grip, at.fork, onDefect), InputSource.InputSource, at.input))
+
+/** What a ward with a grip in use writes over its drag defaults: no `touch-action`, so it scrolls by touch (Q22). */
+const WITH_GRIPS = { "touch-action": "auto" } as const
+
+/** A drag axis's `touch-action`: none for a free drag, the other axis's panning for one locked to an axis. */
+const touchActionOf = (axis: boolean | "x" | "y"): string => Style.dragDefaults(axis)["touch-action"] as string
+
 /**
- * What the finished ward takes of `site`: its samples, its node, its input and its keys. Its keys'
- * Enter and Space are its listeners', so its press hears none, as a Reorder item's are (#427).
+ * Gives `site` grips, for a ward that drags along `axis` (Q14): its own drag controls, and a count of
+ * its grips, written as a grip is made, in a component's body, so a server's render has it too.
+ */
+export const withGrips = (site: Site, axis: () => boolean | "x" | "y"): void => {
+  const [count, setCount] = createSignal(0, { ownedWrite: true })
+  site.grips = { controls: DragControls.createDragControls(), count, setCount, on: new Set(), axis }
+}
+
+/**
+ * What the finished ward takes of `site`: its samples, its node, its input and its keys; with grips, its
+ * drag started by them alone while one's in use (Q15) and no `touch-action` then (Q22). Its keys' Enter
+ * and Space are its listeners', so its press hears none, as a Reorder item's are (#427).
  */
 export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
   onDragSample: (sample) => tellEach(site.samples, (listener) => listener(sample)),
@@ -208,10 +280,102 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
       if (site.node === node) site.node = undefined
     }
   },
-  onInput: (el, input, watch, fork) =>
-    watch((onDefect) => Effect.provideService(watchInput(site, el, fork, onDefect), InputSource.InputSource, input)),
+  onInput: (element, input, watch, fork) => {
+    const at: InputAt = { element, input, watch, fork }
+    site.at = at
+    watchSource(site, at, element, false)
+    UndefinedOr.map(site.grips, (grips) => Arr.forEach(Arr.fromIterable(grips.on), (grip) => watchSource(site, at, grip, true)))
+  },
   ...Bool.match(site.keys.size > 0, { onTrue: () => ({ keysTaken: true }), onFalse: () => ({}) }),
+  ...UndefinedOr.match(site.grips, {
+    onUndefined: () => ({}),
+    onDefined: (grips): Partial<WardInternals> => ({
+      dragControls: grips.controls,
+      dragListen: () => untrack(grips.count) === 0,
+      baseStyle: () => Bool.match(grips.count() > 0, { onTrue: () => WITH_GRIPS, onFalse: () => ({ "touch-action": touchActionOf(grips.axis()) }) }),
+    }),
+  }),
 })
+
+/** Each ward's site, by the ward `createWard` hands back: what `createGrip(row)` finds `row`'s by. */
+// Module state (#460, Q7): each ward's own, held weakly by it, so a page's wards share nothing.
+const WARD_SITES = new WeakMap<object, Site>()
+
+/** Keeps `site` as `ward`'s, for its grips. */
+export const siteKeptFor = (ward: object, site: Site): void => void WARD_SITES.set(ward, site)
+
+/** What development says of a grip of a ward that doesn't drag (Q14). */
+export const NOT_DRAGGING = "createGrip(row): row doesn't drag; give it `drag`, or a behaviour that does."
+
+/** What a ward that drags carries in its type alone (Q20). */
+declare const DRAGS: unique symbol
+
+/** The mark of a ward one of whose runes gives a `drag`, in its type alone (Q20). */
+export interface Drags {
+  readonly [DRAGS]: true
+}
+
+/** A ward that drags: any ward one of whose runes gives a `drag`, a function rune's as its function gives it (Q20). */
+export type DraggingWard = HookWard & Drags
+
+/** The rune of a grip that drives nothing. */
+const NO_GRIP: RuneConfig = {}
+
+/**
+ * A grip for `row`, as a rune (Q14, Q21, Q22): a press on its Subject starts `row`'s drag, and while it's
+ * in use `row` drags from its grips alone (Q15) and hears its keys from them (Q27), each grip a tab stop
+ * described as `row`'s behaviour says (Q28). It writes the `touch-action` of `row`'s axis on its Subject,
+ * and nothing else: a cursor, a `role` or a label are the app's. It ends with the owner it's made under.
+ *
+ * @example
+ * const row = createWard(list.item(value), lift)
+ * const grip = createWard(createGrip(row), gripLook)
+ * <li {...row}><button {...grip}>⋮⋮</button>{value}</li>
+ */
+export const createGrip = (row: DraggingWard): RuneConfig => {
+  const site = WARD_SITES.get(row)
+  const grips = UndefinedOr.map(site, (made) => made.grips)
+  if (Bool.or(Predicate.isUndefined(site), Predicate.isUndefined(grips))) {
+    if (DEV) console.warn(NOT_DRAGGING)
+    return NO_GRIP
+  }
+  const own = site as Site
+  const gripsOf = grips as Grips
+  gripsOf.setCount((count) => count + 1)
+  if (Predicate.isNotNull(getOwner())) onCleanup(() => gripsOf.setCount((count) => count - 1))
+  const keyed = (): boolean => Bool.and(own.keys.size > 0, keyTabStop(own)())
+  return {
+    ref: (subject: HTMLElement) => gripOn(own, gripsOf, subject),
+    props: {
+      tabindex: () => Bool.match(keyed(), { onTrue: () => 0, onFalse: constUndefined }),
+      "aria-describedby": () => Bool.match(keyed(), { onTrue: keyDescribedBy(own), onFalse: constUndefined }),
+    },
+    style: { "touch-action": () => touchActionOf(gripsOf.axis()) },
+  }
+}
+
+/** `subject` a grip of `site`'s ward while it's on show: its presses start the ward's drag, and its keys are watched. */
+const gripOn = (site: Site, grips: Grips, subject: HTMLElement): (() => void) => {
+  // Its primary pointer's press, as a drag's own press is.
+  const down = (event: PointerEvent): void => {
+    if (Bool.and(event.isPrimary, event.button === 0)) grips.controls.start(event)
+  }
+  subject.addEventListener("pointerdown", down)
+  grips.on.add(subject)
+  UndefinedOr.map(site.at, (at) => watchSource(site, at, subject, true))
+  return () => {
+    subject.removeEventListener("pointerdown", down)
+    grips.on.delete(subject)
+  }
+}
+
+/** Whether `site`'s ward's key source is a tab stop now, as its behaviour's `onKey` said. */
+const keyTabStop = (site: Site): Accessor<boolean> =>
+  UndefinedOr.match(UndefinedOr.map(site.keyOptions, (options) => options.tabStop), { onUndefined: () => constTrue, onDefined: identity })
+
+/** What describes `site`'s ward's key source, as its behaviour's `onKey` said. */
+const keyDescribedBy = (site: Site): Accessor<string | undefined> =>
+  UndefinedOr.match(UndefinedOr.map(site.keyOptions, (options) => options.describedBy), { onUndefined: () => constUndefined, onDefined: identity })
 
 /** A `props` value as a rune gives it: plain, or an accessor of it. */
 const readProp = (value: unknown): unknown => {
@@ -237,7 +401,10 @@ export const keysRuneOf = (site: Site, configs: ReadonlyArray<RuneConfig>): Rune
   if (site.keys.size === 0) return undefined
   const options = UndefinedOr.match(site.keyOptions, { onUndefined: (): KeyOptions => ({}), onDefined: identity })
   const describedBy = UndefinedOr.match(options.describedBy, { onUndefined: () => constUndefined, onDefined: identity })
-  const tabStop = UndefinedOr.match(options.tabStop, { onUndefined: () => constTrue, onDefined: identity })
+  // Not while a grip is in use: its grips are the tab stops then (Q27, Q28).
+  const asked = UndefinedOr.match(options.tabStop, { onUndefined: () => constTrue, onDefined: identity })
+  const noGrip = (): boolean => UndefinedOr.match(site.grips, { onUndefined: constTrue, onDefined: (grips) => grips.count() === 0 })
+  const tabStop = (): boolean => Bool.and(asked(), noGrip())
   const ownTabindex = ownProp(configs, "tabindex")
   const tabindex = (): number | string | undefined =>
     UndefinedOr.match(ownTabindex() as number | string | undefined, { onDefined: identity, onUndefined: () => Bool.match(tabStop(), { onTrue: () => 0, onFalse: constUndefined }) })
@@ -247,6 +414,7 @@ export const keysRuneOf = (site: Site, configs: ReadonlyArray<RuneConfig>): Rune
 }
 
 /** Whether development has said a ward's `drag` is listened to with none to hear: once a page (Q19). */
+// Module state (#460, Q7): a development warning's once, for every page and request, as `warnOnce`'s.
 let warned = false
 
 /** What development says of a rune listening to `ward.drag` on a ward with no `drag` (Q19). */
@@ -259,11 +427,22 @@ export const warnIfUndragged = (site: Site, drags: boolean): void => {
   console.warn(NO_DRAG)
 }
 
-/** A `drag` a rune gives as an accessor, as a gesture's axis: read at each one's start (Q6). */
-export const dragAxisAt = (drag: Accessor<unknown>) => (): boolean | "x" | "y" => {
-  const value = untrack(drag)
+/** A `drag` value as a drag's axis: `"x"`, `"y"`, or whether it drags freely. */
+const axisOfDrag = (value: unknown): boolean | "x" | "y" => {
   if (Bool.or(value === "x", value === "y")) return value as "x" | "y"
   return value === true
+}
+
+/** A `drag` a rune gives as an accessor, as a gesture's axis: read at each one's start (Q6). */
+export const dragAxisAt = (drag: Accessor<unknown>) => (): boolean | "x" | "y" => axisOfDrag(untrack(drag))
+
+/** A `drag` read where it's read, as an axis: what a ward's `touch-action` follows. */
+export const dragAxisOf = (drag: Accessor<unknown>) => (): boolean | "x" | "y" => axisOfDrag(drag())
+
+/** Whether a rune written as a config gives a `drag`: an accessor of one, or one that's on. */
+export const givesDrag = (rune: RuneConfig): boolean => {
+  const drag = (rune as { readonly drag?: unknown }).drag
+  return Bool.or(Predicate.isFunction(drag), axisOfDrag(drag) !== false)
 }
 
 /** `lifted` as a rune gives it, a value or an accessor, as an accessor. */

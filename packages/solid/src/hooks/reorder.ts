@@ -32,7 +32,6 @@
  * @module
  */
 import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
-import * as Style from "@wardic/dom/Style"
 import type * as CoreReorder from "@wardic/core/Reorder"
 import { constUndefined, constVoid } from "effect/Function"
 import * as Match from "effect/Match"
@@ -61,7 +60,6 @@ export interface ReorderItemGiven {
   readonly layout: true
   readonly drag: Accessor<true | "x" | "y">
   readonly lifted: Accessor<boolean>
-  readonly style: Accessor<{ readonly "touch-action": string }>
   readonly ref: (subject: HTMLElement) => () => void
 }
 
@@ -167,11 +165,12 @@ const itemOf = <T>(list: ReorderGroup<T>, value: T): ReorderItemRune =>
     const measured = ward.drag.measured()
     // Its lift's raise is its own `lifted`'s: the group's call to raise it does nothing more.
     onCleanup(driver.register({ layoutBox: () => Option.fromUndefinedOr(measured.box()), dragOffset: measured.offset, layoutVersion: measured.version, setLifted: constVoid }))
+    // Its drag's axis the group's, read at each start (Q6), and followed by its `touch-action`: none for
+    // a grid's free drag, the other axis's panning for a column or a row, as the group's was.
     return {
       layout: true,
-      drag: () => dragAxisFor(driver.dragAxis()),
+      drag: () => dragAxisFor(list.axis()),
       lifted,
-      style: () => ({ "touch-action": Style.reorderTouchAction(list.axis()) }),
       ref: (element: HTMLElement) => {
         subject = element
         instructions.seen(element)

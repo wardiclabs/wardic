@@ -8,7 +8,7 @@
  * @module
  */
 export type { AutoFeature } from "./auto.ts"
-export type { KeyOptions, Measured, WardDrag } from "./drag.ts"
+export { createGrip, type DraggingWard, type KeyOptions, type Measured, type WardDrag } from "./drag.ts"
 export {
   createInstantLayoutTransition,
   createPresence,

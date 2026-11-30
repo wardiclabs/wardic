@@ -53,7 +53,8 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
-import { type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
+import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
+import type { Drags } from "./drag.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -166,7 +167,13 @@ export type RowRunesGiven<T, A extends ReadonlyArray<unknown>, Taken extends Run
 export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout),
   ...runes: RowRunesGiven<T, A, Taken>
-) => Accessor<ReadonlyArray<RowWard<T, RowTagGiven<A>>>> & Leaving
+) => Accessor<ReadonlyArray<RowWard<T, RowTagGiven<A>> & RowDragsGiven<A>>> & Leaving
+
+/** Whether one of a list's runes gives a `drag`: a function of the row's, as what it gives (probe: behaviour-runes, Q20). */
+type RowDragIn<X> = X extends (...args: never) => infer Gives ? DragIn<Gives> : DragIn<X>
+
+/** The mark of rows that drag, where one of `A`'s runes gives a `drag` (Q20). */
+type RowDragsGiven<A extends ReadonlyArray<unknown>> = [RowDragIn<A[number]>] extends [never] ? unknown : Drags
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)) => Accessor<NonNullable<T> | undefined> & Leaving
@@ -344,7 +351,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
         Object.defineProperty(made, "index", { value: index })
-        const entry: Kept<T> = { key, ward: made as RowWard<T>, dispose, popped, fate, shownFor }
+        const entry: Kept<T> = { key, ward: made as unknown as RowWard<T>, dispose, popped, fate, shownFor }
         // Its exit landed: it leaves what's rendered, and its ward goes with it.
         const left = (): void => {
           // Hidden with its item still in the list isn't gone, unless it's the row that went on leaving.

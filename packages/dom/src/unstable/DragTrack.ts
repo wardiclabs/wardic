@@ -140,7 +140,8 @@ export interface DragTrackConfig {
    * Motion's `dragListener`: `false`, the element's own presses start no drag and stop no
    * release; only its **Drag controls**' starts do. Default `true`.
    */
-  readonly listen?: boolean | undefined
+  // A function, read at each down (probe: behaviour-runes): a ward whose grips come and go.
+  readonly listen?: boolean | (() => boolean) | undefined
 }
 
 /** The drag props a track's config is read from: an element's, its axis and its constraints resolved by the binding. */
@@ -828,7 +829,7 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
         onDefined: (at) => () => toDragAxis(at()),
       })
       const { propagation = false } = config
-      const listens = config.listen !== false
+      const listens = UndefinedOr.match(config.listen, { onUndefined: (): boolean | (() => boolean) => true, onDefined: identity })
 
       // --- Drag controls (#431), only for an element given them (#507) ----------------------------
       const controlled = Predicate.isNotUndefined(opts.controls)
@@ -959,7 +960,11 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
         onDefect,
       })
       // A down grabs when the drag listens to it (#431): with `listen: false`, only an adopted one.
-      const grabs = Bool.match(listens, { onTrue: () => isGrab, onFalse: () => Predicate.and(isGrab, isAdopted) })
+      const grabs = Match.value(listens).pipe(
+        Match.when(true, () => isGrab),
+        Match.when(false, () => Predicate.and(isGrab, isAdopted)),
+        Match.orElse((listening) => Predicate.and(isGrab, (e: InputSource.PointerLikeEvent) => Bool.or(listening(), isAdopted(e)))),
+      )
       // The adoptable feed with controls (#507), so a grab hears an adopted down; the plain one without.
       const pointerFeed = Bool.match(controlled, { onTrue: () => InputSource.adoptablePointerOf(input, element), onFalse: () => input.pointer(element) })
       yield* InputFeed.watch(pointerFeed, {

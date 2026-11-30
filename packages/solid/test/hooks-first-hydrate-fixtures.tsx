@@ -3,7 +3,7 @@
 // whichever side it ran, and a server's stays empty.
 import type { JSX } from "@solidjs/web"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
-import { createReorder, createRune, createWard, createWards } from "../src/hooks/index.ts"
+import { createGrip, createReorder, createRune, createWard, createWards } from "../src/hooks/index.ts"
 import { stateOf } from "./hook-ward-states.ts"
 
 /** What each `ref` was handed, on this side. */
@@ -149,6 +149,48 @@ export const HReorder = (): JSX.Element => {
         </For>
       </ul>
       <span data-k="plain">plain</span>
+    </section>
+  )
+}
+
+/** What a gripped list's drags told: each new order, joined (GP7). */
+export const gripped: Array<string> = []
+
+/**
+ * A list whose rows each have a grip (probe: behaviour-runes, GP7), made in the row's callback before the
+ * row's spread is read: the server's markup has the grips and the rows as the client's, and hydrated,
+ * a row drags by its grip.
+ */
+export const HGrip = (): JSX.Element => {
+  const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+  const list = createReorder({
+    each: order,
+    onReorder: (next) => {
+      gripped.push(next.join(""))
+      setOrder(next)
+    },
+  })
+  const rows = createWards(order, (row) => list.item(row.item))
+  return (
+    <section>
+      <style>
+        {".hg-list{position:fixed;left:40px;top:40px;display:flex;flex-direction:column;gap:10px;margin:0;padding:0;width:200px}" +
+          ".hg-row{display:flex;width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}" +
+          ".hg-grip{width:40px;height:50px;background:gray;border:0;padding:0}"}
+      </style>
+      <ul class="hg-list" data-k="list" {...list}>
+        <For each={rows()}>
+          {(row) => {
+            const grip = createWard(createGrip(row))
+            return (
+              <li class="hg-row" data-k={row.item} data-value={row.item} {...row}>
+                <button class="hg-grip" data-k={`grip-${row.item}`} data-grip={row.item} {...grip} />
+                {row.item}
+              </li>
+            )
+          }}
+        </For>
+      </ul>
     </section>
   )
 }

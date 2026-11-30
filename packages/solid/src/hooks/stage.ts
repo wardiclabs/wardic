@@ -42,7 +42,7 @@ import type { Stage, StageDragConfig, StageSubject, StageSubjectOf, StageTargetV
 import type { Ward } from "../ward.tsx"
 import { fixedRunes, type FitRune, type GivenRune, isFunctionRune, joined, madeRune, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesGiven, type RunesTaken, type TransitionKey, type WardicKeys } from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
-import { type HookWard, type HookWardOf, showing, type ShowState, showState, withMounted } from "./ward.ts"
+import { type HookWard, type HookWardOf, showing, type ShowState, showState, type WardMaker, withMounted } from "./ward.ts"
 import { hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a rune. */
@@ -273,7 +273,7 @@ const subjectOnShow =
 
 /** `createWard(...runes)` over `stage`'s own ward, a rune's `subject` its Subject. */
 const stageWardOf =
-  (stage: HookStage): HookWardOf =>
+  (stage: HookStage): WardMaker =>
   (...written) => {
     // Each rune fixed as the ward is made of it, as the page's are.
     const runes = fixedRunes(written)
@@ -303,7 +303,7 @@ const stageWardOf =
 
 /** The hooks whose wards are `stage`'s. */
 export const stageHooksOf = (stage: HookStage): { readonly createRune: StageRuneOf; readonly createWard: StageWardOf; readonly createWards: StageWardsOf; readonly createPresence: StagePresenceOf } => {
-  const raw = stageWardOf(stage)
+  const raw = stageWardOf(stage) as HookWardOf
   // Its Subject first, as `ward(subject, config)` takes it: read as the rune that gives it. What's
   // given after it are runes, a Stage's by their types, and joined as every rune is, by their keys.
   const createWard = ((...given: ReadonlyArray<object>): HookWard => {

@@ -700,6 +700,12 @@ export interface WardInternals {
   readonly onLayoutHandle?: ((handle: ProjectionSystem.NodeHandle) => () => void) | undefined
   /** A `<Reorder>` item's: its node raised while dragged. */
   readonly raiseWhileDragged?: boolean | undefined
+  /**
+   * A hooks ward's grips' (probe: behaviour-runes): the controls its grips start its drag with, over its
+   * config's `dragControls`, and whether its own presses drag it, read at each down, over `dragListener`.
+   */
+  readonly dragControls?: WardConfigValues["dragControls"] | undefined
+  readonly dragListen?: (() => boolean) | undefined
   /** A `<Reorder>` item's: its Enter and Space are its **Keyboard reorder**'s (ADR-0037), so its press hears no keys (#427). */
   readonly keysTaken?: boolean | undefined
   /** A `<Reorder>` item's: whether a **Keyboard reorder** has it lifted (ADR-0037), which turns its `whileDrag` on. */
@@ -1719,10 +1725,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
           propagation: initialConfig.dragPropagation,
           directionLock: initialConfig.dragDirectionLock,
           transition: dragTransition,
-          listen: initialConfig.dragListener,
+          listen: UndefinedOr.match(internal.dragListen, { onUndefined: () => initialConfig.dragListener, onDefined: identity }),
         },
         container: constraints.container,
-        controls: initialConfig.dragControls,
+        controls: UndefinedOr.match(internal.dragControls, { onUndefined: () => initialConfig.dragControls, onDefined: identity }),
         ...UndefinedOr.match(layout, { onUndefined: () => ({}), onDefined: (projectionNode) => ({ projection: projectionNode }) }),
         ...UndefinedOr.match(internal.dragAxis, { onUndefined: () => ({}), onDefined: (axisAt) => ({ axisAt }) }),
         // Its samples to a `<Reorder>` item's group, and to the lifecycle for `next("dragStart")` (#257)
@@ -2340,13 +2346,19 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
       Style.over(appear.style),
     ) as JSX.CSSProperties
   }
-  const style = styleFor(c.style)
+  // Worked out at its first read, a spread's (probe: behaviour-runes): what's made after the ward and
+  // before its element renders still counts, a hooks row's grip, which takes its `touch-action` away.
+  let style: JSX.CSSProperties | undefined
+  const styleNow = (): JSX.CSSProperties => {
+    if (Predicate.isUndefined(style)) style = styleFor(c.style)
+    return style
+  }
   let given: WardWithProps = NO_WITH
   const attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
   // A spread of it reads its spread's props alone, made at its first spread, as the client's (#495).
   let spread: WardProps | undefined
   const self = ((): WardProps => {
-    if (Predicate.isUndefined(spread)) spread = spreadOfWard(self, { value: noRef, enumerable: true }, { value: style, enumerable: true }, attributes)
+    if (Predicate.isUndefined(spread)) spread = spreadOfWard(self, { value: noRef, enumerable: true }, { get: styleNow, enumerable: true }, attributes)
     return spread
   }) as Ward
   // What it shares with a component it's given to (#349): a server's component renders its own.
@@ -2367,7 +2379,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   Object.defineProperties(self, {
     [WARD]: { value: shared },
     ref: { value: noRef, enumerable: true },
-    style: { value: style, enumerable: true },
+    style: { get: styleNow, enumerable: true },
     ...attributes,
     Provider: { value: Provider },
     read: { value: (key: string) => () => ElementSetup.restingOf(key, initialValues, withStyleOver(c.style, given.style), readServerStyle) },

@@ -10,7 +10,8 @@
 // Both hold: every `@ts-expect-error` below is an error the types give, and the lines without one
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
-import { createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
+import { createDragControls } from "@wardic/dom/unstable/DragControls"
+import { createGrip, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
 import { createRune, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
@@ -848,3 +849,20 @@ export const misspeltTransitionBesideList = createWard(reordered, { transition: 
 // Alone, the group's spread is its `ref` and its style.
 export const listRef: (element: HTMLElement) => void = reordered.ref
 export const listStyle: JSX.CSSProperties = reordered.style
+
+// GP5 (probe: behaviour-runes, Q20): a grip takes a ward one of whose runes gives a `drag`, a function
+// rune's as its function gives it, and refuses one that has none.
+declare const piece: { readonly id: string }
+export const gripOfAnItem = createGrip(createWard(reordered.item(piece)))
+export const gripOfADrag = createGrip(createWard({ drag: "x" }, { whileDrag: { scale: 1.1 } }))
+export const gripOfABehaviour = createGrip(createWard(createRune((ward) => ({ drag: true, lifted: ward.dragging }))))
+export const gripOfARow = createWards(pieces, (row) => reordered.item(row.item))().map((row) => createGrip(row))
+// @ts-expect-error a ward none of whose runes gives a `drag` has no grip.
+export const gripOfAStill = createGrip(createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }))
+// @ts-expect-error nor a row none of whose runes does.
+export const gripOfAStillRow = createWards(pieces, (row) => ({ custom: row.item.id }))().map((row) => createGrip(row))
+// Q30: `dragListener` and `dragControls` aren't keys the hooks take: a grip is their way.
+// @ts-expect-error `dragListener` isn't a hooks key.
+export const noListener = createWard({ drag: true, dragListener: false })
+// @ts-expect-error nor `dragControls`.
+export const noControls = createRune({ drag: "y", dragControls: createDragControls() })

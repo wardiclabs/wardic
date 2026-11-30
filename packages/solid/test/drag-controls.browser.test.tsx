@@ -15,8 +15,8 @@
 // - DV4: `stop()` ends it as a release: `dragEnd` resolves.
 // - DV5: `cancel()` ends it where it is: `dragEnd` doesn't resolve, `whileDrag` goes off, and a
 //   `dragSnapToOrigin` element stays put.
-// - DV6: a `Reorder.Item` dragged by its handle (`dragListener: false`) reorders; a press on its body
-//   doesn't, and it takes no `touch-action`.
+// - DV6: a `Reorder.Item` dragged by its grip (`<Reorder.Grip>` since behaviour-runes, Q29) reorders; a
+//   press on its body doesn't, and it takes no `touch-action`.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import {
@@ -177,7 +177,9 @@ describe("drag controls on Solid 2 (#431)", () => {
     expect(await settledWithin(ended, 10), "no dragEnd").toBe(false)
   })
 
-  it("DV6: a Reorder.Item dragged by its handle reorders; a press on its body doesn't, and it takes no touch-action", async () => {
+  // Rewritten with `<Reorder.Grip>` (probe: behaviour-runes, Q29): `<Reorder.Item>` takes no drag
+  // controls, its grip their way; the expectations are as they were.
+  it("DV6: a Reorder.Item dragged by its grip reorders; a press on its body doesn't, and it takes no touch-action", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     // The order as the group last told it, read by the expectations.
     let told: ReadonlyArray<string> = ["a", "b", "c"]
@@ -191,27 +193,22 @@ describe("drag controls on Solid 2 (#431)", () => {
       <WardicProvider env={DomLive}>
         <Reorder.Group values={order() as Array<string>} onReorder={reordered} axis="y" style={{ position: "absolute", left: "40px", top: "120px", margin: "0", padding: "0" }}>
           <For each={order()}>
-            {(value) => {
-              const controls = createDragControls()
-              return (
-                <Reorder.Item
-                  value={value}
-                  ref={(el: HTMLElement) => items.set(value, el)}
-                  dragControls={controls}
-                  dragListener={false}
-                  style={{ display: "flex", width: "200px", height: "50px", "margin-bottom": "10px", background: "teal", "list-style": "none" }}
-                >
-                  <div ref={(el: HTMLElement) => handles.set(value, el)} onPointerDown={(e) => controls.start(e)} style={{ width: "40px", height: "50px", background: "gray", "touch-action": "none" }} />
-                </Reorder.Item>
-              )
-            }}
+            {(value) => (
+              <Reorder.Item
+                value={value}
+                ref={(el: HTMLElement) => items.set(value, el)}
+                style={{ display: "flex", width: "200px", height: "50px", "margin-bottom": "10px", background: "teal", "list-style": "none" }}
+              >
+                <Reorder.Grip as="div" ref={(el: HTMLElement) => handles.set(value, el)} style={{ width: "40px", height: "50px", background: "gray" }} />
+              </Reorder.Item>
+            )}
           </For>
         </Reorder.Group>
       </WardicProvider>
     ))
     await settle()
     const a = items.get("a")!
-    expect(a.style.getPropertyValue("touch-action"), "no touch-action of the group's").toBe("")
+    expect(getComputedStyle(a).touchAction, "no touch-action of the group's").toBe("auto")
     const body = add(centreOf(a), 60, 0)
     await mouse.down(body)
     await glide(body, add(body, 0, 70), 7)
