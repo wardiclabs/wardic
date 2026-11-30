@@ -31,6 +31,7 @@ import { isServer, spread } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import { constFalse, constUndefined, constVoid } from "effect/Function"
+import * as UndefinedOr from "effect/UndefinedOr"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -47,6 +48,7 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
+import { bothHandles, dragAxisAt, keysRuneOf, liftedOf, raiseOf, siteIfAny, siteInternalsOf, warnIfUndragged, withDrag } from "./drag.ts"
 import { asReadOf, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -2204,21 +2206,43 @@ const wardOf =
     // A createRune(fn)'s ward: one that listens, which the finished ward drives.
     let handle: RuneWard | undefined
     let configs = runes as ReadonlyArray<RuneConfig>
+    // A `drag` a function rune gives as an accessor: its gestures' axis, read at each one's start (probe:
+    // behaviour-runes, Q6).
+    let axisAt: Accessor<unknown> | undefined
     if (anyFunction) {
       configs = runes.map((each) => {
         if (!isFunctionRune(each)) return each
         // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
-        // and whether it's shown, mounted and leaving are the finished ward's own accessors.
-        if (Predicate.isUndefined(handle)) handle = withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)
+        // and whether it's shown, mounted and leaving are the finished ward's own accessors. And its drag,
+        // `ward.drag`, made at its first read (probe: behaviour-runes).
+        if (Predicate.isUndefined(handle)) handle = withDrag(withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)) as RuneWard
+        const given = functionOf(each)(handle)
+        if (Predicate.isFunction(given.drag)) axisAt = given.drag as Accessor<unknown>
         // Its config fixed once it's made, as a rune written as one is.
-        return fixedRunes([functionOf(each)(handle)])[0] as RuneConfig
+        return fixedRunes([given])[0] as RuneConfig
       })
+    }
+    // What its runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
+    // stop, by a rune before its own, so an app's own `tabindex` wins.
+    const site = UndefinedOr.match(handle, { onUndefined: constUndefined, onDefined: siteIfAny })
+    if (Predicate.isNotUndefined(site)) {
+      const keys = keysRuneOf(site)
+      if (Predicate.isNotUndefined(keys)) configs = [keys, ...configs]
     }
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
     const made = madeBy(through, configs, showing(state))
     begun.config(made.asRead)
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
+    // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
+    // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19).
+    if (Predicate.isNotUndefined(site)) {
+      internal = { ...internal, ...siteInternalsOf(site) }
+      if (DEV) warnIfUndragged(site, made.has("drag"))
+    }
+    const lifted = liftedOf(made.own("lifted"))
+    if (Predicate.isNotUndefined(lifted)) internal = { ...internal, lifted, raiseWhileDragged: true, onLayoutHandle: bothHandles(internal.onLayoutHandle, raiseOf(lifted)) }
+    if (Predicate.isNotUndefined(axisAt)) internal = { ...internal, dragAxis: dragAxisAt(axisAt) }
     // A follower that names a gesture of its own: a Variant child by its own word, which core is told (Q26).
     if (made.variantChild) internal = { ...internal, variantChild: true }
     // A rune read through as it's written: its wired keys are fixed over it.

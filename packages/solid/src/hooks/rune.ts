@@ -38,6 +38,7 @@ import { $PROXY, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import type { HookWard } from "./ward.ts"
+import type { WardDrag } from "./drag.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -200,6 +201,12 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys> {
    */
   readonly pop?: boolean | PopCorner | undefined
   /**
+   * Whether it's lifted (probe: behaviour-runes, Q9): a behaviour's word, as a keyboard lift is. A
+   * `layout` ward is raised over the rest while it's lifted, and from then until it lands, and its
+   * `whileDrag` is on.
+   */
+  readonly lifted?: Accessor<boolean> | boolean | undefined
+  /**
    * The Subject it moves, or an accessor of it: an element another renders, a router's page for its
    * layout, in place of a spread. With none, its element comes by its `ref`, as a spread gives it.
    */
@@ -250,7 +257,10 @@ export interface RuneConfig extends WardicKeys, PageKeys {}
  * - **Read bare in the body,** it's read once, and Solid says so, as it does of a signal read at the
  *   top of a component's body. Its `ref` is handed its Subject: the ward has no read of that.
  */
-export type RuneWard = HookWard
+export type RuneWard = HookWard & {
+  /** What it hears of its ward's drag (probe: behaviour-runes): a function rune's ward's alone (Q34). */
+  readonly drag: WardDrag
+}
 
 const RUNE: unique symbol = Symbol("wardic.rune")
 
@@ -952,12 +962,12 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref"])
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref", "lifted"])
 /**
  * The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's
  * own: none wins (`refs.ts`). Its `props` are joined name by name, onto the ward's spread (`props.ts`).
  */
-const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props", "tag"])
+const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props", "tag", "lifted"])
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -1115,7 +1125,7 @@ export interface Joined {
   /** A key's joined value, as the ward would read it now. */
   readonly value: (key: string) => unknown
   /** One of the hooks' own keys (`pop`, `popBox`, `subject`), read once. */
-  readonly own: (key: "pop" | "popBox" | "subject") => unknown
+  readonly own: (key: "pop" | "popBox" | "subject" | "lifted") => unknown
   /** Whether any rune gives `key`. */
   readonly has: (key: string) => boolean
   /** Whether it has no entrance (`enter: false`): its `initial` is then one of its wired keys ({@link wiredOf}). */

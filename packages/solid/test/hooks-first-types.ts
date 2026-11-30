@@ -715,6 +715,9 @@ export const noMemberIsAnAttribute: never = typeOf<Extract<keyof NonNullable<Run
 // reads' grill, 2026-11-26). So it reads whether it's shown, mounted and leaving, and hears its exits
 // and its readiness, beside the six reads and the events it had.
 export const handedItsWard: HookWard = typeOf<RuneWard>()
+// Its drag beside (probe: behaviour-runes, Q34): `ward.drag` is a function rune's ward's alone, so the
+// ward `createWard` hands back isn't one.
+// @ts-expect-error a HookWard has no `drag`
 export const handedItsWardBack: RuneWard = typeOf<HookWard>()
 export const leavesInert = createRune((ward) => ({ props: { inert: ward.exiting, "data-shown": ward.shown, "data-mounted": ward.mounted } }))
 export const readsItsState = createRune((ward) => {

@@ -47,6 +47,7 @@
  * @module
  */
 import type * as Drag from "@wardic/core/Drag"
+import * as InputSource from "@wardic/core/InputSource"
 import type * as InputFeed from "@wardic/core/InputFeed"
 import * as Press from "@wardic/dom/unstable/Press"
 import * as Report from "@wardic/dom/Report"
@@ -710,6 +711,12 @@ export interface WardInternals {
    * `onDefect`: closed at the unmount. What it returns is called at unmount.
    */
   readonly onMount?: ((element: HTMLElement, watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void) => () => void) | undefined
+  /**
+   * Told the element and its gestures' input once both are there (probe: behaviour-runes): at its
+   * mount, or as a gesture Feature that brings the input arrives after it. Once a mount, with how to run
+   * a watch in its watch Scope and how to fork a response: a behaviour's keys, blur and press.
+   */
+  readonly onInput?: ((element: HTMLElement, input: InputSource.InputSource["Service"], watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void, fork: (effect: Effect.Effect<void>) => void) => void) | undefined
   /**
    * Values fixed over the config's, read as its own are: a `<Reorder>` item's `layout`, its Layout mode.
    * More is fixed over a ward that's made with {@link fixLater}.
@@ -1409,6 +1416,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     pan: boolean
     inView: boolean
     focus: boolean
+    /** Whether `onInput` was told (probe: behaviour-runes). */
+    input: boolean
     readonly dispose: () => void
   }
   /** A handler's throw, reported as a fiber's failure is (ADR-0030, decision 4); the watch goes on. */
@@ -1496,6 +1505,14 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     if (Predicate.isNotUndefined(focus) && Bool.not(m.focus)) {
       m.focus = true
       m.watch(focus.watch(m.element, { visible: true }, { on: (focused) => setGesture(m.element, "focused", focused), onDefect }))
+    }
+    // A behaviour's input (probe: behaviour-runes): told once a mount, once its gestures' input is there.
+    const onInput = internal.onInput
+    if (Predicate.isNotUndefined(onInput) && Bool.not(m.input)) {
+      UndefinedOr.map(GestureFeatures.serviceIn(services, InputSource.InputSource), (input) => {
+        m.input = true
+        onInput(m.element, input, (make) => m.watch(make(onDefect)), (effect) => void runtime.runFork(effect))
+      })
     }
   }
   let mounted: Mounted | undefined
@@ -1794,6 +1811,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       pan: false,
       inView: false,
       focus: false,
+      input: false,
       dispose: () => {
         if (Predicate.isNotUndefined(undrive)) undrive()
         UndefinedOr.map(mountedHook, (end) => end())
@@ -1867,6 +1885,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
             UndefinedOr.map(mounted, (m) => {
               layoutArrivedIn(m.arriveLayout, services)
               UndefinedOr.map(m.startDrag, (start) => start(gesture))
+              // Its input with it, for a behaviour's keys (probe: behaviour-runes).
+              startRecognizers(m)
             }),
           onUndefined: () => {
             if (DEV && Bool.not(pending)) featureRegistry.warnOnce("drag", Feature.missingMessage("drag", GestureFeatures.GESTURE_WORDS.drag, ENTRY))
