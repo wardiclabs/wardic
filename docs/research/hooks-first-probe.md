@@ -2385,7 +2385,23 @@ at 3a20b569: **97 of 97 routes.** The dev server's (`smoke:dev`, Solid's develop
 a2027a1e and at 57f1211f alike, so from before behaviour runes. Every failure is the hooks' own development warning,
 "a ward was spread on a component that never called its `ref`" (c10d8034), about 1,040 of them a run, the gallery's
 cards among them, which are spread on an `<a>`: the warning misfires in Solid's development build, not a ward unforwarded.
-Not yet diagnosed.
+
+Diagnosed and fixed (3de99373): a ward's `ref` is handed its element as the page hydrates, and the binding writes it to
+a signal, but a hydration's writes land only after its owners settle, so the warning's check at the settle read no
+element; a page rendered in the browser lands the write first, which is why DW1 to DW3 never saw it. The check now asks
+whether the `ref` has been handed an element, noted as it's handed one (DW4, red before the fix). With it gone, the dev
+smoke showed what it had hidden, three diagnostics:
+
+- **`/gestures/wishlist`: SERVER_WRITE,** behaviour runes' own (from a2027a1e, not at 57f1211f): `createGrip` counted
+  itself with a signal's setter in a component's body, on a server too. Fixed (1b6a545e): a grip count is a plain number
+  on a server (GP8, red before the fix, in a file of its own, as Solid reports a code once in a module graph). The SSR
+  tier gates no diagnostic, which is how GP2 passed with it.
+- **`/presence/saved`: STRICT_READ_UNTRACKED** of `createSaved.saved.id` in an effect's callback, and
+  **`/library/size-guide`: STRICT_READ_UNTRACKED** of a `merge` read in Kobalte's `<Dialog.Content>`. Both at 57f1211f
+  too, so from before behaviour runes; the first looks like the saved demo's `onFlush` reading its piece's `id`, the
+  second Kobalte's or its example's. Not yet diagnosed.
+
+At 1b6a545e: the production build's smoke 97 of 97, the dev server's 93 of 96 (from 1 of 96).
 
 ## Running it
 
