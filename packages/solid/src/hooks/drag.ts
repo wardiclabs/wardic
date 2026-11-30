@@ -38,7 +38,7 @@ import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as Report from "@wardic/dom/Report"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
-import { type Accessor, createEffect, createSignal, DEV, getOwner, onCleanup, type Setter, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, DEV, getOwner, onCleanup, untrack } from "solid-js"
 import type { WardicRuntime } from "../runtime.ts"
 import { CLIENT_ONLY_DEFERRED } from "../solid-reactivity.ts"
 import type { WardInternals } from "../ward.tsx"
@@ -105,7 +105,8 @@ interface Site {
  */
 interface Grips {
   readonly count: Accessor<number>
-  readonly setCount: Setter<number>
+  /** The count moved by `by`: a grip made, or one ended. */
+  readonly counted: (by: number) => void
   /** Each grip on show, with how its watch closes: none until its ward has mounted and its input is there. */
   readonly on: Map<HTMLElement, (() => void) | undefined>
   /** The ward's drag axis now, for a grip's touch-action. */
@@ -372,11 +373,29 @@ const touchActionOf = (axis: boolean | "x" | "y"): string => Style.dragDefaults(
 
 /**
  * Gives `site` grips, for a ward that drags along `axis` (Q14): its own drag controls, and a count of
- * its grips, written as a grip is made, in a component's body, so a server's render has it too.
+ * its grips, counted as a grip is made, in a component's body, so a server's render has it too.
  */
 export const withGrips = (site: Site, axis: () => boolean | "x" | "y"): void => {
+  site.grips = { ...gripCountOf(), on: new Map(), axis }
+}
+
+/**
+ * A ward's count of its grips. A signal's in a browser, where a grip that comes or goes after its row has
+ * rendered changes what the row renders. A plain number on a server, whose render writes no signal
+ * (Solid's SERVER_WRITE, GP8): there each grip is counted as it's made, before its row's spread is read.
+ */
+const gripCountOf = (): Pick<Grips, "count" | "counted"> => {
+  if (isServer) {
+    let made = 0
+    return {
+      count: () => made,
+      counted: (by) => {
+        made += by
+      },
+    }
+  }
   const [count, setCount] = createSignal(0, { ownedWrite: true })
-  site.grips = { count, setCount, on: new Map(), axis }
+  return { count, counted: (by) => void setCount((now) => now + by) }
 }
 
 /**
@@ -459,8 +478,8 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
   if (Predicate.isUndefined(site)) return notDragging()
   const grips = site.grips
   if (Predicate.isUndefined(grips)) return notDragging()
-  grips.setCount((count) => count + 1)
-  if (Predicate.isNotNull(getOwner())) onCleanup(() => grips.setCount((count) => count - 1))
+  grips.counted(1)
+  if (Predicate.isNotNull(getOwner())) onCleanup(() => grips.counted(-1))
   // A tab stop where its ward's behaviour hears keys, and as long as it says (Q28).
   const keyed = (): boolean => {
     if (site.keys.size === 0) return false
