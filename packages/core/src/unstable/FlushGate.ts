@@ -14,7 +14,8 @@
  *      clobber the grouped transform.
  *   2. Resolves the Renderer's PURE `project` ONCE at creation and uses it to
  *      turn each dirty element's merged value-map into a `Patch` exactly once
- *      per element per frame.
+ *      per element per frame; or, for a Renderer with a projector (`unstable/Projector`),
+ *      the element's own, made when it registers, whose patch it rewrites in place.
  *   3. Commits each resulting Patch onto its element with the Renderer's `commit`, a plain
  *      call (ADR-0034) — one pass over the elements per frame, shared by every element: at the end of the
  *      Frame loop's tick, in the Refresh frame that computed the values (ADR-0033). No
@@ -64,11 +65,13 @@
 import * as FrameLoop from "../FrameLoop.ts"
 import * as RefreshFrameSource from "../RefreshFrameSource.ts"
 import * as Renderer from "../Renderer.ts"
+import * as Projector from "./Projector.ts"
 import * as Cause from "effect/Cause"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
 import type * as Fiber from "effect/Fiber"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -140,6 +143,9 @@ const clear = (list: EntryList): void => {
 interface Entry {
   /** Its gate id: what a failure of its own is reported with (#969). */
   readonly id: string
+  /** What projects its values: its Renderer's projector, made for it, or else the Renderer's `project`. */
+  // #1030: its own, so a moving element's frames make no patch.
+  readonly projector: Projector.Projector
   /** Merged value-map (partials `Object.assign`ed in by key). */
   readonly values: Record<string, unknown>
   /** Where this element's projected Patch goes. */
@@ -319,7 +325,8 @@ export interface FlushGateOptions {
  * switches through the binding's `batch`.
  *
  * Resolves both ONCE here: `project` is pure and `commit` a plain call (both called directly at
- * flush, ADR-0034), `requestFrame` /
+ * flush, ADR-0034), and a Renderer's projector maker makes each element's projector as it registers;
+ * `requestFrame` /
  * `cancelFrame` schedule and cancel the flush of a write made outside a tick, and the Frame
  * loop's `afterTick` takes the gate's hook for its lifetime. All come from whichever env the
  * provider was given (`DomLive` / `TestLive`), so the gate inherits that environment's
@@ -332,14 +339,16 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
   // `requestFrame` and `cancelFrame` are called detached, never as `frames.requestFrame(cb)`: a
   // browser throws "Illegal invocation" when `requestAnimationFrame` runs with `this` bound to
   // anything but the window (ADR-0031, decision 7).
-  const { commit, project, requestFrame, cancelFrame, afterTick } = runtime.runSync(
+  const { commit, project, maker, requestFrame, cancelFrame, afterTick } = runtime.runSync(
     Effect.gen(function* () {
-      const { commit, project } = yield* Renderer.Renderer
+      const renderer = yield* Renderer.Renderer
       const { requestFrame, cancelFrame } = yield* RefreshFrameSource.RefreshFrameSource
       const { afterTick } = yield* FrameLoop.FrameLoop
-      return { commit, project, requestFrame, cancelFrame, afterTick }
+      return { commit: renderer.commit, project: renderer.project, maker: Projector.makerOf(renderer), requestFrame, cancelFrame, afterTick }
     }),
   )
+  // What makes a new element's projector, at its register: its Renderer's maker, or the Renderer's `project` for all.
+  const projectorOf: Projector.Make = Option.getOrElse(maker, () => () => project)
 
   const accumulator = new Map<string, Entry>()
   // Every live output asked for (`valueOf`), by id: an entry registered later picks its map up.
@@ -372,7 +381,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
    * (#209)*). Plain calls only: this is the per-frame path.
    */
   const prepare = (entry: Entry, into: EntryList, held: EntryList): void => {
-    const patch = project(entry.values)
+    const patch = entry.projector(entry.values)
     entry.dirty = false
     entry.patch = patch
     addTo(into, entry)
@@ -666,6 +675,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       committed: new Map(),
       outputs: outputsById.get(id),
       id,
+      projector: projectorOf(),
       latest: undefined,
       onCommitFailing: false,
       stepFailing: false,
