@@ -21,7 +21,7 @@ import { dynamic, isServer, type JSX } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
-import { type Component, createMemo, createRoot, omit, runWithOwner, untrack } from "solid-js"
+import { $PROXY, type Component, createMemo, createRoot, omit, runWithOwner, untrack } from "solid-js"
 import type { Rune } from "./rune.ts"
 import type { HookWardOf } from "./ward.ts"
 
@@ -86,15 +86,42 @@ interface ElementProps {
   readonly children?: JSX.Element
 }
 
-/** `props`' motion props, the ones it has now, as one rune: each key read through its prop where the ward reads it. */
+/**
+ * The keys whose value is a function as it's given, never an accessor of it (the hooks' `AS_GIVEN`), and
+ * `custom`, which a variant's resolver may take as a function: each read through its prop as it is.
+ */
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "custom"])
+
+/**
+ * `props`' motion props, the ones it has now, as one rune, written as the hooks read a rune fastest: a
+ * prop given as a value, its value; one that follows a signal (a getter of Solid's), an accessor of it,
+ * read where the ward reads it. A key read through a getter was read again for each look the ward took
+ * at it, and a retarget cost a tenth more than the same ward spread on an element (the gap grill's Q27).
+ * A function a key takes as its value, and props a parent spread whose keys can change (Solid's proxy),
+ * are read through their getters, as they were.
+ */
 const runeOf = (props: Readonly<Record<string, unknown>>, tag: string): Rune => {
   const rune: Record<string, unknown> = { tag }
+  const proxied = $PROXY in props
   Arr.forEach(MOTION_KEYS, (key) => {
     if (!(key in props)) return
+    // A prop given as a value: its value.
+    if (Bool.and(Bool.not(proxied), isGivenAsValue(Object.getOwnPropertyDescriptor(props, key)))) {
+      rune[key] = props[key]
+      return
+    }
+    // One that follows a signal: an accessor of it, where a function is read as one.
+    if (Bool.and(Bool.not(proxied), Bool.not(AS_GIVEN.has(key)))) {
+      rune[key] = () => props[key]
+      return
+    }
     Object.defineProperty(rune, key, { enumerable: true, get: () => props[key] })
   })
   return rune as Rune
 }
+
+/** Whether a prop is a value as it's given, not a getter of Solid's that follows a signal. */
+const isGivenAsValue = (given: PropertyDescriptor | undefined): boolean => Predicate.isNotUndefined(given) && Bool.not(Predicate.isFunction(given.get))
 
 /** Whether an element's props, as it's made (`given`, read once), change what its children read: so its ward's Provider goes round them. */
 const changesWhatChildrenRead = (given: Readonly<Record<string, unknown>>): boolean => {
