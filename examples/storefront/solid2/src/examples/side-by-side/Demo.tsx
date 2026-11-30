@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createReorder } from "@wardic/solid/hooks"
+import { createReorder, createRune, createWards } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 const PIECES = PRODUCTS.slice(4, 7)
@@ -13,13 +13,14 @@ const springy = createRune({ transition: { type: "spring", stiffness: 480, dampi
 
 /**
  * Pieces compared side by side, in the order their visitor wants, as motion and state with no markup.
- * `list` is the row's group, and `list.rows()` is a ward for each piece. `axis: "x"`: they're dragged
- * along the row, and the keyboard's left and right arrows move them.
+ * `list` is the row's group, and `rows()` is a ward for each piece, the list's behaviour for it.
+ * `axis: "x"`: they're dragged along the row, and the keyboard's left and right arrows move them.
  */
 export function createSideBySide(pieces: ReadonlyArray<Product>) {
   const [order, setOrder] = createSignal(pieces)
-  const list = createReorder({ each: order, onReorder: setOrder, axis: "x" }, lift, springy)
-  return { list }
+  const list = createReorder({ each: order, onReorder: setOrder, axis: "x" })
+  const rows = createWards(order, (row) => list.item(row.item), lift, springy)
+  return { list, rows }
 }
 
 export default function SideBySide() {
@@ -27,7 +28,7 @@ export default function SideBySide() {
 
   return (
     <ul class="side-by-side" {...compared.list}>
-      <For each={compared.list.rows()}>
+      <For each={compared.rows()}>
         {(row) => {
           // A row's item follows its key: read where it's followed.
           const photo = createMemo(() => photoOf(row.item.id))

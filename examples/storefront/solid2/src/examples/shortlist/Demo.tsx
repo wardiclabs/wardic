@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createReorder } from "@wardic/solid/hooks"
+import { createReorder, createRune, createWards } from "@wardic/solid/hooks"
 import { createSignal, For } from "solid-js"
 
 const PIECES = PRODUCTS.slice(0, 4)
@@ -14,13 +14,14 @@ const springy = createRune({ transition: { type: "spring", stiffness: 520, dampi
 
 /**
  * A shortlist in the order its visitor wants, as motion and state with no markup. `list` is the
- * list's group, spread on the list's element, and `list.rows()` is a ward for each piece, in its
- * order: dragged up and down, or moved with the keys.
+ * list's group, spread on the list's element, and `rows()` is a ward for each piece, in its order, the
+ * list's behaviour for it: dragged up and down, or moved with the keys.
  */
 export function createShortlist(pieces: ReadonlyArray<Product>) {
   const [order, setOrder] = createSignal(pieces)
-  const list = createReorder({ each: order, onReorder: setOrder }, lift, springy)
-  return { list }
+  const list = createReorder({ each: order, onReorder: setOrder })
+  const rows = createWards(order, (row) => list.item(row.item), lift, springy)
+  return { list, rows }
 }
 
 export default function Shortlist() {
@@ -28,7 +29,7 @@ export default function Shortlist() {
 
   return (
     <ol class="shortlist" {...shortlist.list}>
-      <For each={shortlist.list.rows()}>
+      <For each={shortlist.rows()}>
         {(row) => (
           <li class="shortlist-row" data-id={row.item.id} {...row}>
             {/* A row's place among the rows, as it is now. */}

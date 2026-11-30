@@ -1,7 +1,7 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createReorder } from "@wardic/solid/hooks"
+import { createReorder, createRune, createWards } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 const PIECES = PRODUCTS.slice(0, 8)
@@ -12,13 +12,14 @@ const springy = createRune({ transition: { type: "spring", stiffness: 460, dampi
 
 /**
  * A shelf arranged by its visitor, as motion and state with no markup. `list` is the grid's group,
- * and `list.rows()` is a ward for each piece. `axis: "xy"`: a piece is dragged any way across the
- * grid, the others making room as it passes, and all four arrow keys move it.
+ * and `rows()` is a ward for each piece, the list's behaviour for it. `axis: "xy"`: a piece is dragged
+ * any way across the grid, the others making room as it passes, and all four arrow keys move it.
  */
 export function createShelf(pieces: ReadonlyArray<Product>) {
   const [order, setOrder] = createSignal(pieces)
-  const list = createReorder({ each: order, onReorder: setOrder, axis: "xy" }, lift, springy)
-  return { list }
+  const list = createReorder({ each: order, onReorder: setOrder, axis: "xy" })
+  const rows = createWards(order, (row) => list.item(row.item), lift, springy)
+  return { list, rows }
 }
 
 export default function ShelfGrid() {
@@ -26,7 +27,7 @@ export default function ShelfGrid() {
 
   return (
     <ul class="shelf-grid" {...shelf.list}>
-      <For each={shelf.list.rows()}>
+      <For each={shelf.rows()}>
         {(row) => {
           // A row's item follows its key: read where it's followed.
           const photo = createMemo(() => photoOf(row.item.id))
