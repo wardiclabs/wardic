@@ -2125,14 +2125,15 @@ spike at seams agreed in the grill (Q31).
 
 **The gap list** (Q13), each change outside the hooks, with its diff:
 
-- **Core, an addition:** a drag's `listen` may be a function, read at each down (a grip that comes and goes).
+- **Core, an addition:** a drag's `listen` may be a predicate of the down (since the performance round: a press on
+  one of a row's grips, any press while it has none; it was a function of nothing).
 
   ```diff
   -  readonly listen?: boolean | undefined
-  +  readonly listen?: boolean | LazyArg<boolean> | undefined
+  +  readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
   ...
   -  claims: Bool.match(listen, { onTrue: () => constTrue, onFalse: () => isAdopted }),
-  +  claims: claimsOf(listen),   // module level: true, false, or a function read at each down
+  +  claims: claimsOf(listen),   // module level: every down, the adopted, or those the predicate hears and the adopted
   ...
   -  Bool.match(Bool.and(listen, Predicate.isUndefined(threshold)), {
   +  Bool.match(Bool.and(listen === true, Predicate.isUndefined(threshold)), {
@@ -2142,10 +2143,10 @@ spike at seams agreed in the grill (Q31).
 
   ```diff
   -  readonly listen?: boolean | undefined
-  +  readonly listen?: boolean | (() => boolean) | undefined
+  +  readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
   ...
   -      const listens = config.listen !== false
-  +      const listens = UndefinedOr.match(config.listen, { onUndefined: (): boolean | (() => boolean) => true, onDefined: identity })
+  +      const listens = UndefinedOr.match(config.listen, { onUndefined: (): Listen => true, onDefined: identity })
   ...
   -      const grabs = Bool.match(listens, { onTrue: () => isGrab, onFalse: () => Predicate.and(isGrab, isAdopted) })
   +      const grabs = grabsOf(listens)   // module level, as core's
@@ -2154,8 +2155,8 @@ spike at seams agreed in the grill (Q31).
 - **The binding (`ward.tsx`), four:**
   - `onInput(element, input, watch, fork, runtime)`, a new internal: told once a mount, once the gestures'
     input is there (at mount, or as a lazy Feature arrives, which now also runs the recognizers' start).
-  - `dragControls` and `dragListen`, new internals over the config's: a hooks ward's grips' controls, and
-    whether its own presses drag it, read at each down.
+  - `dragListen`, a new internal over the config's `dragListener`: which of a hooks ward's presses drag it, asked
+    of each down (since the performance round; the first spike had a `dragControls` internal too, now gone).
   - A ward that wants a layout node holds its drag back until the node is made (`holdsForNode`).
   - A server ward's style is worked out at its first read, so a grip made after the row and before its
     element renders still takes the row's `touch-action` away.
@@ -2206,6 +2207,84 @@ listens, and the finished one), with a drag site, its own drag controls, a grips
 and effect per row where the binding's item made one each per row before; the drag frames run the behaviour's
 listeners and the site's per sample. A profile (`.tmp/hooks-first/profile-hooks.ts` on the box, pointed at the
 Reorder page) would say which of those is the time.
+
+### The performance round
+
+The owner's word on the recommendations (2026-11-30): profile, then fix what it shows. The profile is a throwaway
+(`.tmp/behaviour-runes/profile-reorder.ts`): the Reorder page's rounds under V8's sampling profiler and its heap
+sampling, each sample charged to the innermost Wardic function, the drag's frames apart from the rest, the head
+against 57f1211f on the bench box. What the first one showed, per round of 1,000 rows:
+
+- **Allocation +21%** (119.5 → 144.5 MB), garbage collection +18 to +20 ms. Half the rise was the rune's own binding
+  ward: `wardWith` allocated twice what it had (6.0 → 11.6 MB), and its variant node and late-gesture effect too.
+- **Every row's drag controls for grips it never had:** the adoptable feed, its subscription, its listeners and
+  their Scope's closing, about 7 ms.
+- **The drag's frames:** `measured().box()` turned the node's Option into a box, and the item turned it back into an
+  Option, for every item at every sample (core's `layoutOf` allocated twice what it had), 2.9 ms of the frames' 3.8.
+
+What was done, a commit each:
+
+1. **Grips need no drag controls** (c58ff50c). A press on a grip reaches its row's own drag, as any press inside the
+   row does, so the row's drag asks of each down whether it hears it: a press on one of its grips while it has any,
+   any press while it has none. Core's and dom's `listen` may now be a predicate of the down (it was a function of
+   nothing in the first spike). No ward pays for grips it never has, and a grip shown later needs nothing restarted.
+   A grip is found by walking up from the down's platform target, so a grip must be inside its row.
+2. **The frames** (c58ff50c, 0cffe2dc): `measured()` reads with plain guards; Wardic's own behaviour reads the node's
+   Option as it is (`layoutBoxOf`, internal), while another library's reads the plain `box()`; no copy of the listeners
+   at each sample.
+3. **One binding ward per row, for Wardic's behaviour** (773eef73). A function rune that reads nothing of its ward
+   but `ward.drag` (`dragOnly`, internal: `list.item`) is handed a stand-in: its drag its own, anything else the
+   listening ward's, made then, or the finished ward's once that's made. Any other function rune is handed the
+   listening ward, made at once, as before: answered by the finished ward after it was made, a plain rune's reads
+   broke (RF1, HD17), so a user's behaviour still pays for the second ward. Making that free for every rune is
+   `ward.tsx`'s to do: a ward's members run through its state, and the rune's body runs before the finished ward
+   exists, so the lifecycle would have to be made first and adopted by `wardWith`.
+4. **The rune's ward is gestureless** (0cffe2dc): it never mounts an element, so it watched for a late gesture for
+   nothing.
+5. **The leftovers** (c58ff50c, 773eef73): `createReorder({ initial: false })` gives the rows made by hand as the list
+   mounts no entrance again (LI3 back to RW3's meaning); a row with a grip takes its `touch-action` default away
+   instead of writing `auto` inline (DV6 and RT1 back to their original line); Q19's warning at the ward's first
+   settle, in a browser alone. The cancel phase is left for an issue of its own, and the word "grip" for
+   `/domain-modeling`.
+6. **Two hydration ids found on the way** (KH9, twice): a server's effect takes a hydration id where the client's
+   transparent one doesn't, so the lifted raise's effect and Q19's settled effect are made in a browser alone.
+7. **The main entry's items bring their Features at once again** (be0c3b84). The full suite's DG5 found it: today's
+   `<Reorder.Item>` brought its Features as it was made, the rebuilt one loaded them as each row asked, so a key
+   pressed as the list mounted came before the row's input and its lift was missed. The main entry's maker brings
+   them (`rawWardOf(fixed({ brings: ITEM_BRINGS }))`); a hook app's rows still load them as they ask, and a key
+   pressed before they've arrived is still missed there.
+
+**The review** of this round (two axes) found, beside what was fixed with it (a grip outside its row now told in
+development, the walk from a press stopping at the row, two Boolean checks that called what they didn't need):
+
+- A grip has to be inside its row's element: a portal's, a toolbar's, or one in a shadow root (whose events'
+  targets are its host) can't reach the row's drag. Drag controls let a handle sit anywhere.
+- Every ward that drags still makes a small site, a signal and a map for grips it may never have, and a `listen`
+  predicate means core builds each row a fold of its own, where #539 shared one.
+- The stand-in hands each function member out bound, so a member's identity changes between reads; it has no
+  `ownKeys`, so a spread of it is empty; and `dragOnly` is a promise nothing checks.
+- `layoutBoxOf` and `dragOnly` are Wardic's own way past the plain contract: the timing measures a path a swapped-in
+  behaviour can't take, which pays for the second binding ward and an Option at each `box()` read.
+- Q19's warning is the browser's alone now, so a server render never says it.
+- (3), the lifted raise without an effect, wasn't done: the profile didn't show it. (4) was measured small.
+
+The timing after each (`bench:solid --reorder --base 57f1211f`, 1,000 items, the bench box, every run clean):
+
+| at | mount (column, grid) | drag frame (column, grid) | kept per item |
+|---|---|---|---|
+| 3fae6417, the spike | +35.4%, +36.5% | +25.5%, +23.1% | +45.0% |
+| 0cffe2dc, grips and frames | +30.2%, +30.8% | +19.6%, +11.2% | +35.4% |
+| 773eef73, one binding ward | +23.0%, +21.8% | +19.9%, +12.8% | +15.6% |
+| be0c3b84, Features at once again | **+18.7%, +20.1%** | **+16.5%, +17.1%** | **+13.3%** |
+
+**The bar isn't met.** The third profile (773eef73) says what's left: allocation +8% (120.1 → 129.8 MB), garbage
+collection +13.7 ms, and per row: a behaviour is a function rune, so its row can't be read through as a plain rune's
+is and takes the join path (`joined` and `wardOf`'s own closures, about 2.5 ms and 2 MB); `list.item`'s `ref` goes
+through the refs machinery (`attending`, `refsAtWork`, 2.1 ms); a small site per row. In the frames, the layout box's
+closure (about 0.8 ms) and the render after each reorder (+0.8 ms, not traced). The lifted raise's effect and the
+keyboard attributes' `props` (0.9 MB) were measured small, and left. What's left is the hooks' cost for any function
+rune, not Reorder's: reading a function rune's config through as a plain rune's, a cheaper `ref`, and the rune's ward
+made first and adopted are the hooks-wide steps that would close it.
 
 ## Running it
 
