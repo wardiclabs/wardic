@@ -2286,6 +2286,32 @@ keyboard attributes' `props` (0.9 MB) were measured small, and left. What's left
 rune, not Reorder's: reading a function rune's config through as a plain rune's, a cheaper `ref`, and the rune's ward
 made first and adopted are the hooks-wide steps that would close it.
 
+### A function rune read through (the speed step)
+
+The owner's next step (2026-11-30): the first of the hooks-wide steps, as a prototype to be profiled before the rest.
+A function rune's config, once it's called, is fixed as a plain rune's is (`fixedRunes`), so a ward of function runes
+now asks `readThroughOf` of the configs they gave, and reads them through where they can be, as a ward of plain runes
+does (cd785416, `hooks/ward.ts` alone, no test edited). One that follows, or gives a callback beside the source, is
+joined key by key as before.
+
+The profile (head against 57f1211f, per round of 1,000 rows): `joined` is gone from it, so a behaviour's row is read
+through now; the rest of the round is +12.3 ms over the base where it was +25.9, and garbage collection +5.5 ms where
+it was +13.7. The timing moved less, as a mount to its first paint is a part of what the profile's rest holds:
+
+| at | mount (column, grid) | drag frame (column, grid) | kept per item |
+|---|---|---|---|
+| be0c3b84 | +18.7%, +20.1% | +16.5%, +17.1% | +13.3% |
+| cd785416, read through | **+17.5%, +15.2%** | **+18.7%, +12.7%** | **+11.6%** |
+
+What the profile has left, for the owner to choose from: `list.item`'s `ref` through the refs machinery (a settled
+effect, a memo and an effect a row: `attending` and `refsAtWork`, 2.1 ms); `wardOf`'s own body (1.2 ms);
+`bindingWardOf` (0.7 ms); the keyboard attributes' `props` (0.8 ms); in the frames, the layout box's closure (1.3 ms,
+the projection's own read inlined into it). A cheaper `ref` can be the hooks' (a ward with no `show` and no presence
+running its refs from the binding's own mount, where the refs' "on show" is that mount), or Wardic's behaviour's alone
+(`list.item` taking its Subject from the drag site, as `layoutBoxOf` takes its box). The `ward.tsx` refactor that
+makes a user's behaviour free of its second binding ward is still the largest, and is measured by nothing here: the
+Reorder page runs Wardic's behaviour, which the stand-in already spares.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
