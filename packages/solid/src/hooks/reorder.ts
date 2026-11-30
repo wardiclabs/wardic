@@ -31,13 +31,13 @@
  * @module
  */
 import * as Arr from "effect/Array"
-import { constVoid, identity } from "effect/Function"
+import { identity } from "effect/Function"
 import * as Rec from "effect/Record"
 import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
-import { fixed, HOOK_TOLD, rawWardOf } from "./ward.ts"
+import { auto, fixed, rawWardOf } from "./ward.ts"
 import type { OnThePage } from "./rune.ts"
 import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
@@ -101,12 +101,15 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
     instructions: source.instructions,
     style: source.style,
   })
-  /** A row's ward: the group's item for `item`, of the config its runes join into. */
+  /**
+   * A row's ward: the group's item for `item`, of the config its runes join into. Its Features are a
+   * hooks ward's (`auto`): what its config uses is asked for, and it hears its own events, `"ready"`
+   * among them, where a row once had none (the Reorder round's RF3). What a Reorder item drags and
+   * lays out by, the binding brings itself.
+   */
   const itemOf = (item: T) =>
     rawWardOf(() => ({
-      kind: { ...SLIM, ...HOOK_TOLD },
-      config: constVoid,
-      made: identity,
+      ...auto(),
       // With every internal the hooks gave its ward: the parent it follows, the tag a rune names (the gap
       // grill's Q22) as `Reorder.Item`'s `as`, what every ward they make tells them, and a function rune's
       // shared lifecycle (the Reorder round's RF1).

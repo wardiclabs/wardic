@@ -272,13 +272,19 @@ export function useElementFeatures(internal: Feature.ElementFeatures): Feature.F
   const complete = internal.complete === true
   const section = useFeatureSection()
   if (DEV && complete && section.strict) throw new Error(Feature.strictMessage("wardic.*, wardic.create, ward()", "w.*, w.create, w.ward()"))
-  // A Wardic instance's element (#516): its instance's Features, given at once or loaded, beside its section's.
-  if (Predicate.isNotUndefined(instance)) return Feature.joinSections(section, useInstanceFeatures(instance))
+  // A Wardic instance's element (#516): its instance's Features, given at once or loaded, beside its section's;
+  // and what it brings besides, a hooks Reorder row's (the Reorder round's RF3), where it brings any.
+  if (Predicate.isNotUndefined(instance)) return broughtBeside(Feature.joinSections(section, useInstanceFeatures(instance)), brings)
   if (Predicate.isUndefined(brings)) return section
-  const registry = useFeatureRegistry()
   // A Complete element has every Feature, whatever its section has: one section per provider.
-  if (complete) return registry.section(brings)
-  const own = registry.build(brings)
+  if (complete) return useFeatureRegistry().section(brings)
+  return broughtBeside(section, brings)
+}
+
+/** `section`, with what an element `brings` built beside it: as it is, where it brings none. */
+const broughtBeside = (section: Feature.FeatureSection, brings: ReadonlyArray<Feature.Feature> | undefined): Feature.FeatureSection => {
+  if (Predicate.isUndefined(brings)) return section
+  const own = useFeatureRegistry().build(brings)
   return Feature.joinSections(section, { services: () => own, pending: constFalse })
 }
 

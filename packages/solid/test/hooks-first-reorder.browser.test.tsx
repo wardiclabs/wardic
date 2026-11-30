@@ -17,6 +17,7 @@
 //   row while it's held, and the other runes' keys still do theirs (`whileDrag`'s scale).
 // - RF2: a row that follows a leader takes its names: the rows go to the leader's `"shown"`, and back with
 //   its `"hidden"`, each by its own variant.
+// - RF3: a row tells `"ready"` once its Features are in: `next("ready")` resolves.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
@@ -358,5 +359,12 @@ describe("createReorder (probe: hooks-first)", () => {
     setState("hidden")
     flush()
     await until(() => Math.abs(opacityOf("a") - 0.2) < 0.01 && Math.abs(opacityOf("b") - 0.2) < 0.01, 3000, "both rows back at its \"hidden\"")
+  })
+
+  it("RF3: a row tells \"ready\" once its Features are in", async () => {
+    const s = await mountList()
+    const row = s.list.rows()[1] as ReturnType<ReorderList<string>["rows"]>[number]
+    const told = await Promise.race([row.next("ready").then(() => "ready"), wait(2000).then(() => "nothing told")])
+    expect(told).toBe("ready")
   })
 })
