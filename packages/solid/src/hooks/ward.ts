@@ -2058,8 +2058,7 @@ export const whenLeft = (ward: object, then: () => void, ends: () => boolean): b
 /**
  * `configs` as one ward's config, its wired keys read through `wired`: runes written plain are read
  * through as they are (`joinedOver`), one of them the config itself and the rest fixed over it. A
- * rune that follows, times its followers or carries timing in its variants is joined, key by key;
- * so is a `createRune(fn)`'s config.
+ * rune that follows, times its followers or carries timing in its variants is joined, key by key.
  */
 const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined =>
   madeBy(throughOf(begun, runes, Arr.some(runes, isFunctionRune)), configs, wired)
@@ -2072,7 +2071,8 @@ const madeBy = (through: ReadThrough | undefined, configs: ReadonlyArray<RuneCon
 
 /**
  * `runes` read through as they're written, where they can be (`readThroughOf`). Not with a function
- * rune among them, whose config is made as it's called. Nor for a binding that makes the ward itself:
+ * rune among them, whose config is made as it's called: a ward of those is read through once they've
+ * been called, from the configs they gave (probe: behaviour-runes). Nor for a binding that makes the ward itself:
  * it adds to the config it's given (a Reorder row's `value`), so that's a config of its own, and not
  * the rune.
  */
@@ -2266,16 +2266,17 @@ const wardOf =
       const keys = keysRuneOf(site, configs)
       if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
     }
-    // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
     // A function rune's config, once it's called, is fixed as a plain rune's is: read through as one, where
     // the ward's runes can be (probe: behaviour-runes, the speed step: the join was a behaviour's row's
-    // largest cost left). One that follows, or gives a callback beside the source, is joined as before.
-    let read = through
-    if (Bool.and(anyFunction, Predicate.isUndefined(begun.make))) {
-      read = readThroughOf(configs)
-      if (Predicate.isNotUndefined(read)) seen = read.seen
+    // largest cost left). What has to be joined is joined as a plain rune's is (`readThroughOf`): one that
+    // follows or times its followers, whose variants need joining, or that gives a callback beside the source.
+    let readThrough = through
+    if (Bool.and(anyFunction, plainKind)) {
+      readThrough = readThroughOf(configs)
+      if (Predicate.isNotUndefined(readThrough)) seen = readThrough.seen
     }
-    const made = madeBy(read, configs, showing(state))
+    // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
+    const made = madeBy(readThrough, configs, showing(state))
     begun.config(made.asRead)
     // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
     if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
@@ -2285,7 +2286,9 @@ const wardOf =
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
     // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
     // ward that drags has grips (Q14), its site made for them where no behaviour made one.
-    const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => (): unknown => (made.config as { readonly drag?: unknown }).drag, onDefined: identity })
+    // Its `drag` as its runes join it, whichever gives it: read through, the config is the source rune alone,
+    // whose `drag` isn't another rune's (the speed step's review).
+    const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => (): unknown => made.value("drag"), onDefined: identity })
     if (drags(axisAt, dragRead)) {
       if (Predicate.isUndefined(site)) site = makeSite()
       withGrips(site, dragAxisOf(dragRead))
