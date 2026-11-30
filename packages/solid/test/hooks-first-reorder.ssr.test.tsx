@@ -6,11 +6,14 @@
 //   until the client's instructions exist.
 // - RG2 (the utilities, found by the round's review): `<Reorder.Item>`'s `key`, and the `drag` and
 //   `layoutId` its group sets, never reach its element, as today's component kept them off it.
+// - RG3 (the owner's word after the review): a group given to `groupRef`, or a ward given to `wardRef`, to
+//   drive, the forms the round dropped (Q6), is an error naming the callback each takes; a callback is
+//   handed what each makes.
 import { renderToString } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { Reorder } from "@wardic/solid"
+import { Reorder, reorderGroup, ward } from "@wardic/solid"
 import { createReorder } from "../src/hooks/index.ts"
 import { serve, tagsOf } from "./ssr.ts"
 
@@ -58,5 +61,32 @@ describe("createReorder on a server (probe: hooks-first, the Reorder round)", ()
     const [, item] = tagsOf(html)
     expect(item?.attrs["data-value"]).toBe("a")
     expect([item?.attrs.key, item?.attrs.drag, item?.attrs.layoutid, item?.attrs.layoutId], "none on the element").toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it("RG3: a group given to groupRef, or a ward given to wardRef, to drive is an error naming the callback each takes", () => {
+    const group = () =>
+      serve(() => {
+        const made = reorderGroup({ values: ["a"], onReorder: () => undefined })
+        return <Reorder.Group values={["a"]} onReorder={() => undefined} groupRef={made as never} />
+      })
+    expect(group).toThrow(/Reorder\.Group: groupRef takes a function/)
+    const item = () =>
+      serve(() => (
+        <Reorder.Group values={["a"]} onReorder={() => undefined}>
+          {(() => {
+            const card = ward({ animate: { opacity: 1 } })
+            return <Reorder.Item value="a" wardRef={card as never} />
+          })()}
+        </Reorder.Group>
+      ))
+    expect(item).toThrow(/Reorder\.Item: wardRef takes a function/)
+    // A callback is handed what each makes.
+    let handed = 0
+    serve(() => (
+      <Reorder.Group values={["a"]} onReorder={() => undefined} groupRef={() => void handed++}>
+        <Reorder.Item value="a" wardRef={() => void handed++} />
+      </Reorder.Group>
+    ))
+    expect(handed, "each callback handed once").toBe(2)
   })
 })

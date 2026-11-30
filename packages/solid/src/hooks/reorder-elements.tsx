@@ -112,6 +112,20 @@ interface ItemProps {
   readonly inherit?: boolean | undefined
 }
 
+/**
+ * A group given to `groupRef`, or a ward given to `wardRef`, to drive: forms of today's components the
+ * round dropped (Q6). Each is a function, as a callback is, so each is known by what it carries: a group
+ * its `controller`, a ward its `next` (the owner's word after the round's review: an error, not a call).
+ */
+const isGroup: Predicate.Predicate<unknown> = Predicate.and(Predicate.isFunction, Predicate.hasProperty("controller"))
+const isWard: Predicate.Predicate<unknown> = Predicate.and(Predicate.isFunction, Predicate.hasProperty("next"))
+const GIVEN_GROUP =
+  "Reorder.Group: groupRef takes a function, handed the group the component makes, `groupRef={(list) => …}`. A group made " +
+  "with reorderGroup isn't given to it to drive: give its config as the component's props."
+const GIVEN_WARD =
+  "Reorder.Item: wardRef takes a function, handed the item's ward, `wardRef={(row) => …}`. A ward made beforehand isn't " +
+  "given to it to drive: give its config as the component's props."
+
 /** The group an item renders in. */
 const ListContext = createContext<ReturnType<ListMaker> | null>(null)
 
@@ -228,6 +242,7 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     }
     const list = listOf(source)
     const groupRef = untrack(() => own.groupRef)
+    if (isGroup(groupRef)) throw new Error(GIVEN_GROUP)
     if (Predicate.isFunction(groupRef)) groupRef(list)
     const Element = UndefinedOr.getOrThrow(elements[UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "ul", onDefined: identity })])
     const rest = omit(props, ...GROUP_KEPT)
@@ -245,6 +260,7 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     const Element = plainOf(UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "li", onDefined: identity }))
     const row = untrack(() => (list.row as (item: unknown, ...runes: ReadonlyArray<Rune>) => object)(own.value, itemRuneOf(props)))
     const wardRef = untrack(() => own.wardRef)
+    if (isWard(wardRef)) throw new Error(GIVEN_WARD)
     if (Predicate.isFunction(wardRef)) wardRef(row)
     // Its spread's props, as a spread of it reads them: called with nothing, as Solid's `merge` calls a
     // ward it spreads (#495), for the keyboard attributes and the drag's style a row's binding gives
