@@ -1,6 +1,7 @@
 import type * as Box from "@wardic/core/Box"
 import * as Reorder from "@wardic/core/Reorder"
 import * as Velocity from "@wardic/core/Velocity"
+import * as Arr from "effect/Array"
 import * as Option from "effect/Option"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
@@ -272,60 +273,59 @@ describe("Reorder.Group's key (probe: hooks-first, the Reorder round)", () => {
     readonly id: string
   }
   /** The app's list made again: new objects, the same ids, as a refetch or a store's copy gives. */
-  const made = (ids: ReadonlyArray<string>): Array<Item> => ids.map((id) => ({ id }))
+  const made = (ids: ReadonlyArray<string>): Array<Item> => Arr.map(ids, (id) => ({ id }))
   /** A column of `ids`, each registered under the object it was first made as; `key` given or not. */
   const keyed = (ids: ReadonlyArray<string>, key: ((item: Item) => unknown) | undefined) => {
     const state = { values: made(ids), calls: [] as Array<ReadonlyArray<string>> }
     const group = Reorder.make<Item>({
       values: () => state.values,
       onReorder: (next) => {
-        state.calls.push(next.map((item) => item.id))
+        state.calls.push(Arr.map(next, (item) => item.id))
         state.values = next
       },
       key,
     })
-    const first = [...state.values]
-    const sources = first.map((item, i) => {
+    const first = Arr.copy(state.values)
+    const sources = Arr.map(first, (item, i) => {
       const s = fakeSource(slot(i))
       Reorder.register(group, item, s)
       return s
     })
     /** A Measure pass: each source takes the slot of its id's index now, and its version rises. */
     const pass = (): void => {
-      first.forEach((item, i) => {
-        const s = sources[i]!
-        s.layout = slot(state.values.findIndex((v) => v.id === item.id))
+      Arr.forEach(Arr.zip(first, sources), ([item, s]) => {
+        s.layout = slot(Option.getOrThrow(Arr.findFirstIndex(state.values, (v) => v.id === item.id)))
         s.version++
       })
     }
     /** The list made again, in its order now. */
     const remake = (): void => {
-      state.values = made(state.values.map((item) => item.id))
+      state.values = made(Arr.map(state.values, (item) => item.id))
     }
     return { state, group, first, sources, pass, remake }
   }
 
   it("KG1: with `key`, values made again are one item each: a drag goes on reordering across a remake, and a lift steps and drops by the new value; left out, a value made again is another item", () => {
     const drag = (h: ReturnType<typeof keyed>) => {
-      const b = h.first[1]!
-      const s = h.sources[1]!
-      const grab = s.layout!
+      const b = Arr.getUnsafe(h.first, 1)
+      const s = Arr.getUnsafe(h.sources, 1)
+      const grab = UndefinedOr.getOrThrow(s.layout)
       const y0 = (grab.y.min + grab.y.max) / 2
       let t = 0
       let points: ReadonlyArray<Velocity.TimedPoint> = [{ x: 100, y: y0, timeStamp: 0 }]
       Reorder.dragStart(h.group, b)
       const to = (dy: number) => {
         t += 50
-        s.offset = { x: 0, y: grab.y.min + dy - s.layout!.y.min }
+        s.offset = { x: 0, y: grab.y.min + dy - UndefinedOr.getOrThrow(s.layout).y.min }
         points = [...points, { x: 100, y: y0 + dy, timeStamp: t }]
         Reorder.dragMove(h.group, b, Velocity.trailing(points, 100))
       }
       // b's bottom (110) passes c's centre (145) past +35: one reorder, then a pass.
-      for (const dy of [20, 40, 50]) to(dy)
+      Arr.forEach([20, 40, 50], to)
       h.pass()
-      // The list is made again mid-drag; b, still held, passes d's centre (205) at +106.
+      // The list is made again mid-drag; b, still held, passes d's centre (205) past +95.
       h.remake()
-      for (const dy of [70, 90, 110]) to(dy)
+      Arr.forEach([70, 90, 110], to)
       Reorder.dragEnd(h.group, b)
     }
     const withKey = keyed(["a", "b", "c", "d", "e"], (item) => item.id)
@@ -339,10 +339,10 @@ describe("Reorder.Group's key (probe: hooks-first, the Reorder round)", () => {
     expect(withoutKey.state.calls).toEqual([["a", "c", "b", "d", "e"]])
 
     const lift = (h: ReturnType<typeof keyed>) => {
-      Reorder.lift(h.group, h.first[0]!)
+      Reorder.lift(h.group, Arr.getUnsafe(h.first, 0))
       // Made again while lifted: the step and the drop name the item by its new object.
       h.remake()
-      const a = h.state.values[0]!
+      const a = Arr.getUnsafe(h.state.values, 0)
       return {
         step: Reorder.moveLifted(h.group, a, { _tag: "Step", arrow: "down" }),
         drop: Reorder.drop(h.group, a),

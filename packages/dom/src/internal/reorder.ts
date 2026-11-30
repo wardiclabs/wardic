@@ -163,6 +163,14 @@ export interface ReorderControllerOptions<V> {
   /** Hears each **Reorder hold**'s end, once, whatever ended it; after `onReorderEnd` when it moved. */
   // #348.
   readonly onHoldEnd?: ((end: ReorderHoldEnd<V>) => void) | undefined
+  /**
+   * What makes two of the app's values one item, where its list makes them again (a refetch, a store's
+   * copy): the group matches by it (core's `GroupOptions.key`), and so does the controller, in an item's
+   * index, its element, its hold and its lift, and in its check of an order it asked for. So an item made
+   * again keeps its place, its drag and its keyboard lift. Left out, values match by identity.
+   */
+  // Probe: hooks-first, the Reorder round.
+  readonly key?: ((value: V) => unknown) | undefined
   /** The app's axis, overriding detection; `None` to detect. */
   readonly axis?: (() => Option.Option<Reorder.Axis>) | undefined
   /** Called when the detected axis changes (once the items are laid out, or {@link ReorderController.resolve}). */
@@ -274,7 +282,19 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
   let asked: ReadonlyArray<V> | undefined
   /** The app's axis, if it sets one. */
   const appAxis = (): Option.Option<Reorder.Axis> => Option.flatMap(Option.fromUndefinedOr(options.axis), (axis) => axis())
+  /** What an item is known by: its `key`, else the value itself. */
+  const idOf: (value: V) => unknown = UndefinedOr.match(options.key, { onUndefined: () => identity, onDefined: identity })
+  /** Whether two values are one item, as the group matches them. */
+  const same = (self: V, that: V): boolean => idOf(self) === idOf(that)
+  /** Whether two orders hold the same items in the same order, as the group matches them. */
+  const sameItems = Arr.makeEquivalence(same)
+  /**
+   * `value` as the app's values hold it now, for what the controller tells the app: the object made again
+   * under its `key`, where an item kept its first; itself without a key, or once it has left them.
+   */
+  const latest = (value: V): V => Option.getOrElse(Arr.findFirst(options.values(), (v) => same(v, value)), () => value)
   const group = Reorder.make<V>({
+    key: options.key,
     values: options.values,
     onReorder: (values) => {
       // A copy of what it hands on: an app that keeps that array, a store's own, may change it in place (#721).
@@ -290,6 +310,8 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
       }),
     debug,
   })
+  /** Whether `value` is the lifted item. */
+  const isLiftedValue = (value: V): boolean => Option.exists(Reorder.liftedValue(group), (lifted) => same(lifted, value))
 
   let detected: Reorder.Axis = "y"
   let reported: Reorder.Axis | undefined
@@ -302,14 +324,14 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
     if (Predicate.isNotUndefined(options.onAxis)) options.onAxis(detected)
   }
   // --- The keyboard reorder (ADR-0037) ---------------------------------------
-  /** The lifted item's element, its handle and its `onLift`, by value, while it's registered. */
+  /** The lifted item's element, its handle and its `onLift`, by what it's known by (`idOf`), while it's registered. */
   interface Keyed {
     readonly element: () => Option.Option<Element>
     handle: Option.Option<ReorderItemHandle>
     readonly onLift: (lifted: boolean) => void
   }
-  const keyed = new Map<V, Keyed>()
-  const keyedOf = (value: V): Option.Option<Keyed> => Option.fromUndefinedOr(keyed.get(value))
+  const keyed = new Map<unknown, Keyed>()
+  const keyedOf = (value: V): Option.Option<Keyed> => Option.fromUndefinedOr(keyed.get(idOf(value)))
   const elementOf = (value: V): Option.Option<Element> => Option.flatMap(keyedOf(value), (k) => k.element())
   // The item whose new place the next layout lays out, to scroll into view then.
   const reveal = MutableRef.make(Option.none<V>())
@@ -329,40 +351,42 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
     ...(Reorder.defaultAnnouncements as Reorder.Announcements<V>),
     ...Option.getOrUndefined(Option.flatMap(Option.fromUndefinedOr(options.announcements), (announcements) => announcements())),
   })
-  const say = (kind: keyof Reorder.Announcements<V>, value: V, placement: Reorder.Placement): string =>
-    wording()[kind]({ value, label: labelOf(elementOf(value), value), position: placement.position, count: placement.count })
+  const say = (kind: keyof Reorder.Announcements<V>, value: V, placement: Reorder.Placement): string => {
+    const now = latest(value)
+    return wording()[kind]({ value: now, label: labelOf(elementOf(value), now), position: placement.position, count: placement.count })
+  }
 
   /** Raise the lifted item (or lower it) and tell its binding (its `whileDrag`). */
   const setLifted = (value: V, lifted: boolean): void => {
-    const k = keyed.get(value)
+    const k = keyed.get(idOf(value))
     if (Predicate.isUndefined(k)) return
     if (Option.isSome(k.handle)) k.handle.value.setLifted(lifted)
     k.onLift(lifted)
   }
-  /** `value`'s index in the app's values now. */
-  const indexOf = (value: V): number => options.values().indexOf(value)
+  /** `value`'s index in the app's values now, found as the group matches its items; -1 when it isn't there. */
+  const indexOf = (value: V): number => Option.getOrElse(Arr.findFirstIndex(options.values(), (v) => same(v, value)), () => -1)
   /** The end of a user's reorder of `value`, begun at `from`: told when it moved (#257 item 3). */
   const ended = (value: V, from: number): void => {
     const to = indexOf(value)
     if (to === from) return
-    UndefinedOr.map(options.onReorderEnd, (tell) => tell({ values: [...options.values()], value, from, to }))
+    UndefinedOr.map(options.onReorderEnd, (tell) => tell({ values: [...options.values()], value: latest(value), from, to }))
   }
   // --- Holds (#348) ------------------------------------------------------------
   /** The open **Reorder hold**: the item in hand, how it was taken, and its index then. One at a time. */
   let held: Option.Option<{ readonly value: V; readonly from: number; readonly by: "drag" | "lift" }> = Option.none()
   /** Whether `value`'s drag is the open hold: a drag a later hold took over tells nothing more. */
-  const holdsDrag = (value: V): boolean => Option.exists(held, (h) => h.by === "drag" && h.value === value)
+  const holdsDrag = (value: V): boolean => Option.exists(held, (h) => h.by === "drag" && same(h.value, value))
   const holdStart = (value: V, from: number, by: "drag" | "lift"): void => {
     held = Option.some({ value, from, by })
-    UndefinedOr.map(options.onHoldStart, (tell) => tell({ value, from }))
+    UndefinedOr.map(options.onHoldStart, (tell) => tell({ value: latest(value), from }))
   }
   /** End `value`'s hold, `how`: told once, and only for the open one. */
   const holdEnd = (value: V, how: ReorderHoldHow): void =>
-    Option.match(Option.filter(held, (h) => h.value === value), {
+    Option.match(Option.filter(held, (h) => same(h.value, value)), {
       onNone: constVoid,
       onSome: (h) => {
         held = Option.none()
-        UndefinedOr.map(options.onHoldEnd, (tell) => tell({ values: [...options.values()], value, from: h.from, to: indexOf(value), how }))
+        UndefinedOr.map(options.onHoldEnd, (tell) => tell({ values: [...options.values()], value: latest(value), from: h.from, to: indexOf(value), how }))
       },
     })
 
@@ -409,7 +433,7 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
     if (Bool.not(event.fromTarget)) return
     // Keys during a pointer drag are left alone.
     if (Reorder.isDragging(group)) return
-    const lifted = Option.contains(Reorder.liftedValue(group), value)
+    const lifted = isLiftedValue(value)
     Option.match(Reorder.keyIntent(event.key), {
       onNone: constVoid,
       onSome: (intent) =>
@@ -514,7 +538,7 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
     // Its index at the drag's start, for its `onReorderEnd` (#257 item 3).
     let draggedFrom = -1
     const k: Keyed = { element: itemElement, handle: Option.none(), onLift }
-    keyed.set(value, k)
+    keyed.set(idOf(value), k)
     const end = (): void => {
       inGesture = false
       Reorder.dragEnd(group, value)
@@ -536,7 +560,7 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
           layoutVersion: handle.layoutVersion,
         })
         k.handle = Option.some(handle)
-        keyed.set(value, k)
+        keyed.set(idOf(value), k)
         return () => {
           if (Option.contains(k.handle, handle)) k.handle = Option.none()
           unregister()
@@ -571,20 +595,20 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
       },
       onKey: onKeyOf(value),
       onBlur: () => {
-        if (Bool.not(Option.contains(Reorder.liftedValue(group), value))) return
+        if (Bool.not(isLiftedValue(value))) return
         // A reorder can blur the node it moves; focus was put back on it, so it's no interruption.
         if (focused(value)) return
         dropLifted()
       },
       onPress: () => {
-        if (Option.contains(Reorder.liftedValue(group), value)) dropLifted()
+        if (isLiftedValue(value)) dropLifted()
       },
       dispose: () => {
         if (inGesture) end()
         // Unmounted while lifted: the lift ends, unsaid.
-        if (Option.contains(Reorder.liftedValue(group), value)) Reorder.drop(group, value)
+        if (isLiftedValue(value)) Reorder.drop(group, value)
         holdEnd(value, "unmount")
-        if (keyed.get(value) === k) keyed.delete(value)
+        if (keyed.get(idOf(value)) === k) keyed.delete(idOf(value))
       },
     }
   }
@@ -610,7 +634,7 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
     valuesChanged: () => {
       // The app changed `values` itself while an item is lifted: it's dropped at its new place. The group's
       // own order is told by its items, not its array: a binding reads a store's order as a new one (#721).
-      if (Option.isSome(Reorder.liftedValue(group)) && Bool.not(isAsked(asked, options.values()))) dropLifted()
+      if (Option.isSome(Reorder.liftedValue(group)) && Bool.not(isAsked(asked, options.values(), sameItems))) dropLifted()
       wiring.layOut()
     },
     dispose: () => {
@@ -625,9 +649,12 @@ const noop = (): void => {}
 /** Whether two orders hold the same items in the same order. */
 export const sameOrder: Equivalence.Equivalence<ReadonlyArray<unknown>> = Arr.makeEquivalence(Equivalence.strictEqual())
 
-/** Whether `values` is the order the group last asked for (ADR-0037, *Amendment (#721)*): its items, in its order. */
-const isAsked = (asked: ReadonlyArray<unknown> | undefined, values: ReadonlyArray<unknown>): boolean =>
-  UndefinedOr.match(asked, { onUndefined: constFalse, onDefined: (order) => sameOrder(order, values) })
+/**
+ * Whether `values` is the order the group last asked for (ADR-0037, *Amendment (#721)*): its items, in its
+ * order, matched as the group matches them (`sameItems`: by `key` where it's given).
+ */
+const isAsked = <V>(asked: ReadonlyArray<V> | undefined, values: ReadonlyArray<V>, sameItems: Equivalence.Equivalence<ReadonlyArray<V>>): boolean =>
+  UndefinedOr.match(asked, { onUndefined: constFalse, onDefined: (order) => sameItems(order, values) })
 
 /**
  * A {@link ReorderController} for a server render (ADR-0021), where there's no projection

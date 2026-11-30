@@ -481,6 +481,8 @@ interface State<V> extends Group<V> {
   readonly keyed: Map<unknown, ItemSource>
   /** Whether two values are one item: by `key`, or by identity. */
   readonly same: Same<V>
+  /** A value's item source: by its `key` where it's given, so a value made again finds it, else by the value. */
+  readonly find: (value: V) => ItemSource | undefined
   readonly gesture: MutableRef.MutableRef<Option.Option<Gesture<V>>>
   readonly lifted: MutableRef.MutableRef<Option.Option<Lift<V>>>
 }
@@ -519,15 +521,23 @@ const Proto = {
 // The registry is a plain `Map` keyed by value. Each sample builds the measured order (an entry per item
 // with a box), and a new order on a reorder: about 17 µs a sample on 1,000 items in Chromium, 11–12 of
 // them that build (#327).
-export const make = <V>(options: GroupOptions<V>): Group<V> =>
-  Object.assign(Object.create(Proto), {
+export const make = <V>(options: GroupOptions<V>): Group<V> => {
+  const sources = new Map<V, ItemSource>()
+  const keyed = new Map<unknown, ItemSource>()
+  return Object.assign(Object.create(Proto), {
     options,
-    sources: new Map<V, ItemSource>(),
-    keyed: new Map<unknown, ItemSource>(),
+    sources,
+    keyed,
     same: sameOf(options.key),
+    find: findOf(options.key, sources, keyed),
     gesture: MutableRef.make(Option.none<Gesture<V>>()),
     lifted: MutableRef.make(Option.none<Lift<V>>()),
   })
+}
+
+/** How a group finds a value's item source, decided once: by its `key` where it's given, else by the value. */
+const findOf = <V>(key: ((value: V) => unknown) | undefined, sources: Map<V, ItemSource>, keyed: Map<unknown, ItemSource>): ((value: V) => ItemSource | undefined) =>
+  UndefinedOr.match(key, { onUndefined: () => (value: V) => sources.get(value), onDefined: (keyOf) => (value: V) => keyed.get(keyOf(value)) })
 
 /** Whether `u` is a reorder group, made by `make`. */
 export const isGroup = (u: unknown): u is Group<unknown> => Predicate.hasProperty(u, TypeId)
@@ -549,11 +559,7 @@ const layoutOf = <V>(group: Group<V>, value: V): Option.Option<Box.Box> =>
   Option.flatMap(Option.fromUndefinedOr(sourceOf(group, value)), (source) => source.layoutBox())
 
 /** `value`'s item source: by its `key` where the group is given one, so a value made again finds it. */
-const sourceOf = <V>(group: Group<V>, value: V): ItemSource | undefined => {
-  const key = group.options.key
-  if (Predicate.isUndefined(key)) return group.sources.get(value)
-  return stateOf(group).keyed.get(key(value))
-}
+const sourceOf = <V>(group: Group<V>, value: V): ItemSource | undefined => stateOf(group).find(value)
 
 /** The measured order: each value with a box, and its index in `values`. */
 const measure = <V>(group: Group<V>, values: ReadonlyArray<V>): ReadonlyArray<Measured<V>> =>

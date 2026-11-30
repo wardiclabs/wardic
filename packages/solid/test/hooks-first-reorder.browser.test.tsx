@@ -22,10 +22,16 @@
 // - RF5 (moved from the scopes round's Q46): rows reordered from the keyboard as soon as they're on the
 //   page, before a frame, slide to their new places and land in their slots: a row brings `layout`
 //   with `drag`.
+// - RK1 (the Reorder round's `key`): items made again (new objects, the same ids) keep their rows, the
+//   same elements, and a drag after it reorders, `onReorder` handed the objects the list holds now.
+// - RK2: a hold survives the list made again: mid-drag, b goes on past d; lifted, an arrow still moves
+//   a; each hold's events tell its places by key, and its item as the list holds it now.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
+import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
-import { createEffect, createSignal, flush, For } from "solid-js"
+import { createEffect, createSignal, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
@@ -325,7 +331,7 @@ describe("createReorder (probe: hooks-first)", () => {
   })
 
   it("RF1: a row's function rune applies: it dims the row while it's held, and the other runes' keys still do theirs", async () => {
-    const dims = createRune((ward) => ({ animate: () => ({ opacity: ward.dragging() ? 0.6 : 1 }), transition: { opacity: { type: "tween", duration: 0.1 } } }))
+    const dims = createRune((ward) => ({ animate: () => ({ opacity: Bool.match(ward.dragging(), { onTrue: () => 0.6, onFalse: () => 1 }) }), transition: { opacity: { type: "tween", duration: 0.1 } } }))
     const s = await mountList(dims, { whileDrag: { scale: 1.1 } })
     const b = s.row("b")
     expect(Number(getComputedStyle(b).opacity), "at rest").toBeCloseTo(1, 2)
@@ -417,5 +423,130 @@ describe("createReorder (probe: hooks-first)", () => {
     expect(cTops.some((top) => top < cFrom - 5 && top > bFrom + 5), `c slides up to b's place: ${cTops.map(Math.round).join(" ")}`).toBe(true)
     expect(topOf("c"), "c in b's slot").toBeCloseTo(bFrom, 0)
     expect(topOf("b"), "b in c's slot").toBeCloseTo(cFrom, 0)
+  })
+})
+
+interface Item {
+  readonly id: string
+}
+
+interface KeyedScene {
+  readonly reorders: ReadonlyArray<ReadonlyArray<Item>>
+  readonly heard: ReadonlyArray<string>
+  /** The list made again, as a refetch gives it: new objects, the same ids, in its order now. */
+  readonly remake: () => ReadonlyArray<Item>
+  readonly row: (id: string) => HTMLElement
+  /** The ids of the rows on the page, in the document's order. */
+  readonly dom: () => string
+}
+
+/**
+ * A list of four objects on `createReorder` with `key`, its reorders and its group's events recorded:
+ * each event's item by its id, its places, and whether it's the object the list holds now.
+ */
+const mountKeyed = async (): Promise<KeyedScene> => {
+  const [order, setOrder] = createSignal<ReadonlyArray<Item>>(Arr.map(["a", "b", "c", "d"], (id) => ({ id })))
+  const reorders: Array<ReadonlyArray<Item>> = []
+  const heard: Array<string> = []
+  const now = (item: Item): string => Bool.match(untrack(order).includes(item), { onTrue: () => "latest", onFalse: () => "stale" })
+  const List = (): JSX.Element => {
+    const list = createReorder({
+      each: order,
+      key: (item) => item.id,
+      onReorder: (next) => {
+        reorders.push(next)
+        setOrder(next)
+      },
+    })
+    createEffect(list.when("holdStart"), (start) => {
+      heard.push(`holdStart ${start.value.id} ${start.from} ${now(start.value)}`)
+    })
+    createEffect(list.when("reorderEnd"), (end) => {
+      heard.push(`reorderEnd ${end.value.id} ${end.from}-${end.to} ${now(end.value)}`)
+    })
+    createEffect(list.when("holdEnd"), (end) => {
+      heard.push(`holdEnd ${end.value.id} ${end.from}-${end.to} ${now(end.value)}`)
+    })
+    return (
+      <div>
+        <style>{CSS}</style>
+        <ul class="hr-list" {...list}>
+          <For each={list.rows()}>
+            {(row) => (
+              <li class="hr-row" data-value={row.item.id} {...row}>
+                {row.item.id}
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+    )
+  }
+  const { host } = mount(() => <List />)
+  await settle()
+  return {
+    reorders,
+    heard,
+    remake: () => {
+      const next = Arr.map(untrack(order), (item) => ({ id: item.id }))
+      setOrder(next)
+      flush()
+      return next
+    },
+    row: (id) => host.querySelector<HTMLElement>(`[data-value="${id}"]`) as HTMLElement,
+    dom: () => Arr.map([...host.querySelectorAll<HTMLElement>("[data-value]")], (el) => el.dataset.value).join(""),
+  }
+}
+
+const ids = (orders: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyArray<string> => Arr.map(orders, (order) => Arr.map(order, (item) => item.id).join(""))
+
+describe("createReorder's key (probe: hooks-first, the Reorder round)", () => {
+  it("RK1: items made again keep their rows: the same elements, and a drag after it reorders, onReorder handed the objects the list holds now", async () => {
+    const s = await mountKeyed()
+    const before = Arr.map(["a", "b", "c", "d"], (id) => s.row(id))
+    const remade = s.remake()
+    await settle()
+    expect(Arr.every(["a", "b", "c", "d"], (id, i) => s.row(id) === Arr.getUnsafe(before, i)), "each row the element it was").toBe(true)
+    expect(s.dom()).toBe("abcd")
+    const g = centreOf(s.row("b"))
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await wait(400)
+    expect(ids(s.reorders)).toEqual(["acbd"])
+    expect(Arr.every(Arr.getUnsafe(s.reorders, 0), (item) => remade.includes(item)), "the objects made again").toBe(true)
+    expect(s.dom(), "the DOM follows").toBe("acbd")
+    await mouse.up(to)
+    await settle()
+  })
+
+  it("RK2: a hold survives the list made again: mid-drag, b goes on past d; lifted, an arrow still moves a; each hold's events tell its places, and its item as the list holds it now", async () => {
+    const s = await mountKeyed()
+    const g = centreOf(s.row("b"))
+    const pastC = add(g, 0, 46)
+    // b, a place down, passes d's centre once its bottom does: 25 px below the pointer.
+    const pastD = add(g, 0, 106)
+    await mouse.down(g)
+    await glide(g, pastC, 23, 20)
+    await wait(300)
+    s.remake()
+    await wait(100)
+    await glide(pastC, pastD, 30, 20)
+    await wait(300)
+    expect(ids(s.reorders), "b past c, then past d once the list was made again").toEqual(["acbd", "acdb"])
+    await mouse.up(pastD)
+    await until(() => s.heard.length === 3, 3000, "the drag's hold heard to its end")
+    expect(s.heard).toEqual(["holdStart b 1 latest", "reorderEnd b 1-3 latest", "holdEnd b 1-3 latest"])
+    // a lifted, then the list made again: the lift goes on.
+    s.row("a").focus()
+    await commands.realKey("press", "Space")
+    s.remake()
+    await settle()
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(ids(s.reorders).slice(2), "a moved a place down").toEqual(["cadb"])
+    expect(s.heard.slice(3)).toEqual(["holdStart a 0 latest", "reorderEnd a 0-1 latest", "holdEnd a 0-1 latest"])
   })
 })

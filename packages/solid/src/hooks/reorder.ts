@@ -13,6 +13,9 @@
  *
  * - **The list** is the app's: `each` is its order, and `onReorder` is handed the new one as an item
  *   is dragged past another or moved by the keys. Set the list from it.
+ * - **`key`** is for a list the app makes again (a refetch, a store's copy): its items match by it, the
+ *   rows' and the group's alike, so an item made again keeps its row and its hold. Left out, they match
+ *   by identity.
  * - **What it returns** is the group, spread on the list's element, with `rows()`: a ward for each
  *   item, in the list's order, each with its `item` and its `index()`, as `createWards` gives. A row is
  *   a layout element the group drags along its axis, raised while it's held, and a tab stop for the
@@ -25,14 +28,12 @@
  * props already, as a ward is, with no context between them: the group is handed to each item. This
  * adds the rows, the runes and the name.
  *
- * Not carried in this probe: `key`, for a list whose items are made again (they match by identity, as
- * the group's `values` do); a `createRune(fn)` among the runes; and `follow`.
- *
  * @module
  */
 import * as Arr from "effect/Array"
 import { identity } from "effect/Function"
 import * as Rec from "effect/Record"
+import * as UndefinedOr from "effect/UndefinedOr"
 import type { Accessor } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
@@ -43,10 +44,16 @@ import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWar
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
-  /** The list, in its order. Its items match by identity. */
+  /** The list, in its order. Its items match by identity, or by `key`. */
   readonly each: Accessor<ReadonlyArray<T>>
   /** Handed the new order as an item is dragged past another, or moved by the keys: set the list from it. */
   readonly onReorder: (items: Array<T>) => void
+  /**
+   * What makes two items one, where the app makes its list again (a refetch, a store's copy): an item
+   * made again keeps its row, its place, its drag and its keyboard lift, and the row's `item` is the
+   * latest. Left out, items match by identity, as `<For>`'s do.
+   */
+  readonly key?: ((item: T) => unknown) | undefined
   /** `false`: the rows of the first list have no entrance. */
   readonly initial?: false | undefined
 }
@@ -95,6 +102,7 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
   const list = reorderGroup<T>({
     values: source.each,
     onReorder: source.onReorder,
+    key: source.key,
     axis: source.axis,
     keyboard: source.keyboard,
     announcements: source.announcements,
@@ -115,8 +123,10 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
       // shared lifecycle (the Reorder round's RF1).
       make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal),
     }))
-  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
-  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, runes)
+  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called. Its rows match as
+  // its group's items do: by `key`, so an item made again keeps its row, or each by itself.
+  const key = UndefinedOr.match(source.key, { onUndefined: () => identity, onDefined: identity })
+  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)
   // Not enumerable, so a spread of the group never sees it.
   return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
 }

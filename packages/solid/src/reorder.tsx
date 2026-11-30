@@ -86,6 +86,13 @@ export interface ReorderGroupConfigValues<V> {
   readonly values: ReadonlyArray<V>
   /** Given each new order, as an item crosses another: set `values` from it. */
   readonly onReorder: (values: Array<V>) => void
+  /**
+   * What makes two of `values` one item, where your app makes them again (a refetch, a store's copy):
+   * matched by it, an item made again keeps its place, its drag and its keyboard lift, and the group's
+   * events hand the item as `values` holds it now. Left out, values match by identity. Read once.
+   */
+  // Probe: hooks-first, the Reorder round.
+  readonly key?: ((value: V) => unknown) | undefined
   /** The list's direction: `"y"`, a column, `"x"`, a row, or `"xy"`, a grid that wraps. Left out, it's found from the items' boxes. */
   readonly axis?: CoreReorder.Axis | undefined
   /** The keyboard reorder: on unless `false`. Off, the items have no keys, no tab stop and no instructions. */
@@ -106,13 +113,13 @@ export interface ReorderGroupConfigValues<V> {
 /**
  * A Reorder group's config: its `values` in order, `onReorder`, given each new order to set them from,
  * and its options. Each key is a value or an accessor of it, such as a signal, a getter, a store's
- * property or a component's prop; `onReorder` is a function.
+ * property or a component's prop; `onReorder` and `key` are functions.
  */
 // Read per key (#259).
-export type ReorderGroupConfig<V> = PerKey<ReorderGroupConfigValues<V>, "onReorder">
+export type ReorderGroupConfig<V> = PerKey<ReorderGroupConfigValues<V>, "onReorder" | "key">
 
 /** A group's config read per key (#259). */
-const GROUP_VIEW = configView<ReorderGroupConfigValues<unknown>>(["values", "onReorder", "axis", "keyboard", "announcements", "instructions", "style"], ["onReorder"])
+const GROUP_VIEW = configView<ReorderGroupConfigValues<unknown>>(["values", "onReorder", "key", "axis", "keyboard", "announcements", "instructions", "style"], ["onReorder", "key"])
 /** A group's config as a view of `config`. */
 const groupViewOf = <V,>(config: ReorderGroupConfig<V>, beside: object): ReorderGroupConfigValues<V> => GROUP_VIEW.of(config, beside) as ReorderGroupConfigValues<V>
 
@@ -372,6 +379,7 @@ export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> 
       onReorderEnd: (end) => events.tell("reorderEnd", () => end),
       onHoldStart: (start) => events.tell("holdStart", () => start),
       onHoldEnd: (end) => events.tell("holdEnd", () => end),
+      key: untrack(() => cfg().key),
       axis: () => Option.fromUndefinedOr(untrack(() => cfg().axis)),
       onAxis: setDetected,
       keyedWith: "<For>",
