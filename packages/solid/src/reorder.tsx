@@ -53,8 +53,8 @@ import * as Rec from "effect/Record"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { isServer, type JSX } from "@solidjs/web"
-import { $PROXY, type Accessor, type Component, createContext, createEffect, createMemo, createSignal, flush, omit, onCleanup, untrack, useContext } from "solid-js"
-import { MOTION_PROPS_V2 as MOTION_PROPS, type WardicMotionPropsV2 as WardicMotionProps } from "./motion-props.ts"
+import { $PROXY, type Accessor, createEffect, createMemo, createSignal, flush, onCleanup, untrack } from "solid-js"
+import type { WardicMotionPropsV2 as WardicMotionProps } from "./motion-props.ts"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import * as Drag from "@wardic/dom/unstable/features/Drag"
 import * as Focus from "@wardic/dom/unstable/features/Focus"
@@ -67,16 +67,13 @@ import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import { watchItemInput } from "@wardic/dom/unstable/ReorderInput"
 import { plainOrder } from "./reorder-values.ts"
-import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import { configView, type PerKey } from "./config-view.ts"
 import { useBrought, useWardicRuntime } from "./provider.tsx"
 import { useLayoutServices } from "./layout-projection.tsx"
-import { type AnyWard, spreadPropsOf, type Ward, withSpreadProps, type WardConfig, type WardConfigValues, wardConfigView, type WardInternals, type WardOptions, type WardShare, type WardStyle, wardWith } from "./ward.tsx"
-import { drivenWard, givenOf, handOver, listOf, refsOf, sets, setKeysOf, staticElementOf, type WardicMotion, type WardRefCallback } from "./element.tsx"
-import { w } from "./w.tsx"
+import { type AnyWard, spreadPropsOf, type Ward, withSpreadProps, type WardConfig, type WardInternals, type WardOptions, type WardStyle, wardWith } from "./ward.tsx"
+import type { WardicMotion, WardRefCallback } from "./element.tsx"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED } from "./solid-reactivity.ts"
 import { eachOf, neverLands, NO_EVENTS, serverWhen, Waiters, whenOf } from "./waiters.ts"
-import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
 
 export type { ReorderBatchColumnSize, ReorderBatchGap, ReorderBatchGroup, ReorderBatchGroupProps, ReorderBatchItemProps, ReorderBatchItemSize, ReorderBatchSizing } from "./batch-reorder-group.tsx"
 
@@ -120,19 +117,12 @@ export type ReorderGroupConfig<V> = PerKey<ReorderGroupConfigValues<V>, "onReord
 
 /** A group's config read per key (#259). */
 const GROUP_VIEW = configView<ReorderGroupConfigValues<unknown>>(["values", "onReorder", "key", "axis", "keyboard", "announcements", "instructions", "style"], ["onReorder", "key"])
-/** A group's config as a view of `config`. */
-const groupViewOf = <V,>(config: ReorderGroupConfig<V>, beside: object): ReorderGroupConfigValues<V> => GROUP_VIEW.of(config, beside) as ReorderGroupConfigValues<V>
-
 /**
- * A group's config as made, and the layer a `Reorder.Group` it's given to lays its element's props in
- * (#398): empty until then, each key it fixes read through the element's prop.
+ * A group's config as a view of `config`, nothing beside it: a `Reorder.Group` given a group laid its
+ * element's props there (#398), a form gone with today's components (probe: hooks-first, the Reorder
+ * round's Q6).
  */
-interface GroupLayer {
-  readonly config: object
-  readonly beside: object
-}
-// Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
-const GROUP_LAYERS = new WeakMap<object, GroupLayer>()
+const groupViewOf = <V,>(config: ReorderGroupConfig<V>): ReorderGroupConfigValues<V> => GROUP_VIEW.of(config, {}) as ReorderGroupConfigValues<V>
 
 /** A Reorder group's events, as a ward's: `list.next(name)`, `list.each(name)` and `list.when(name)`. */
 // #257 item 3, ADR-0046.
@@ -169,12 +159,12 @@ export interface ReorderGroupProps {
 }
 
 /**
- * A **Reorder group**'s mark (#349): what tells a group given to `Reorder.Group`'s `groupRef` from a
- * function handed the component's own. Internal.
+ * A **Reorder group**'s mark (#349): what tells a group from a function, so `Reorder.Group`'s `groupRef`
+ * refuses one in its type ({@link GroupRefCallback}). Internal.
  */
 export const REORDER_GROUP: unique symbol = Symbol("wardic.reorderGroup")
 
-/** A Reorder group of `V`, whatever its config: what `Reorder.Group`'s `groupRef` takes. */
+/** A Reorder group of `V`, whatever its config. */
 // #349.
 export interface AnyReorderGroup<V> {
   readonly [REORDER_GROUP]: V
@@ -324,7 +314,7 @@ const refCarrying = <G,>(attach: (element: HTMLElement) => void, props: Property
  * Makes a list of your own elements reorderable, by dragging or from the keyboard: spread the group on
  * the list's element, and make each item with `reorderItem`, keyed with `<For>`. Your app owns
  * `values`, and sets them from `onReorder`; a reorder it makes itself animates too. Call it where you'd
- * make a signal, under a `WardicProvider`. `Reorder.Group` is built on it.
+ * make a signal, under a `WardicProvider`. `createReorder`, and `Reorder.Group` over it, are built on it.
  *
  * @example
  * const list = reorderGroup({ values: items, onReorder: setItems })
@@ -344,11 +334,10 @@ const refCarrying = <G,>(attach: (element: HTMLElement) => void, props: Property
 // controller, no runtime; its `group`, `move` and `controller` do nothing (ADR-0021).
 export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_GROUP_ACCESSOR)
-  const beside = {}
-  const view = groupViewOf(config, beside)
+  const view = groupViewOf(config)
   const cfg = (): ReorderGroupConfigValues<V> => view
   const runtime = useWardicRuntime()
-  if (isServer) return layered(serverReorderGroup(cfg), config, beside)
+  if (isServer) return serverReorderGroup(cfg)
   const [detected, setDetected] = createSignal<CoreReorder.Axis>("y")
   // The order as a plain array (#721): a store's copied, so a store changed in place is a new order, read
   // untracked by the controller and tracked by the effect below.
@@ -390,8 +379,8 @@ export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> 
   // The app's axis, else the detected one. When the app's is cleared, detected here, from the boxes the
   // engine holds, so the items' touch-action follows in the same flush (#257's audit: an effect that
   // detected it wrote a signal the items read a flush late, EFFECT_RELAY_TEAR). A Measure pass's change
-  // comes through `onAxis`. Lazy: read first by an item, so a given group's `axis` beside it, laid
-  // over its config by the `Reorder.Group` the items render in, is the one it tracks (#398).
+  // comes through `onAxis`. Lazy: read first by an item, so the `axis` it tracks is the config's as the
+  // items read it (#398).
   const axis: Accessor<CoreReorder.Axis> = createMemo(
     () =>
       UndefinedOr.match(cfg().axis, {
@@ -418,7 +407,7 @@ export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> 
     if (element.style.getPropertyValue("overflow-anchor") === "") element.style.setProperty("overflow-anchor", "none")
     controller.attach(element)
   }
-  return layered(refCarrying<ReorderGroup<V>>(
+  return refCarrying<ReorderGroup<V>>(
     attach,
     { style: { get: () => groupStyleOf(cfg().style), enumerable: true } },
     {
@@ -438,35 +427,11 @@ export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> 
       controller,
       ...keyboardOf(cfg),
     },
-  ), config, beside)
+  )
 }
 
 /** The group's axis memo's options: client-only, and lazy (#398). */
 const AXIS_MEMO = { ...CLIENT_ONLY, lazy: true } as const
-
-/** `group`, its config and its layer kept for a `Reorder.Group` it's given to (#398). */
-const layered = <G extends object,>(group: G, config: object, beside: object): G => {
-  GROUP_LAYERS.set(group, { config, beside })
-  return group
-}
-
-/**
- * A given group's element props (#398): each config key its `Reorder.Group` sets, laid over the
- * group's config, read through the element's prop. A key the group's config sets too is an error.
- */
-const besideGroup = (local: object, group: object): void => {
-  const layer = UndefinedOr.getOrThrow(GROUP_LAYERS.get(group))
-  const given = setKeysOf(local, GROUP_CONFIG)
-  const twice = setKeysOf(layer.config, given)
-  if (twice.length > 0) {
-    throw new Error(
-      `Reorder.Group: ${listOf(twice)} set both in the group given to groupRef and on the element (#398). ` +
-        "Set each key in one place: in reorderGroup({ … }), or on the element.",
-    )
-  }
-  Arr.forEach(given, (key) =>
-    Object.defineProperty(layer.beside, key, { enumerable: true, configurable: true, get: () => (local as Readonly<Record<string, unknown>>)[key] }))
-}
 
 /** What a group's Scope reports when one of its finalizers fails as its owner goes. */
 const CLOSE_FAILED = "wardic.reorder: a finalizer failed"
@@ -520,7 +485,7 @@ const keyboardAttributes = <V,>(
 
 /**
  * Makes an element an item of a Reorder group: a ward, spread on the element, `<li {...row}>`, or given
- * to `Reorder.Item`'s `wardRef`. `value` is its value in the group's `values`, read once; the rest is a
+ * to its `ref`. `value` is its value in the group's `values`, read once; the rest is a
  * ward's config, but `layout` (`true` or `"position"`), `layoutId` and `drag`, which the group sets. It's
  * a tab stop for the keyboard reorder: your own `tabindex` and `aria-describedby` go in its config.
  * Call it where you'd make a signal: in a `<For>` callback.
@@ -539,15 +504,14 @@ export function reorderItem<V, const C extends ReorderItemConfig<V>>(list: Reord
 /** A `<Reorder>` item's mark (#349): the group it's in. Internal. */
 export const REORDER_ITEM: unique symbol = Symbol("wardic.reorderItem")
 
-/** A `<Reorder>` item of `V`, whatever its config: what `Reorder.Item`'s `wardRef` takes. */
+/** A `<Reorder>` item of `V`, whatever its config. */
 // #349.
 export interface AnyReorderItem<V> extends AnyWard {
   readonly [REORDER_ITEM]: V
 }
 
 /**
- * `reorderItem()`'s item: a ward in its group. Spread it on the item's element, or give it to
- * `Reorder.Item`'s `wardRef`.
+ * `reorderItem()`'s item: a ward in its group. Spread it on the item's element, or give it to its `ref`.
  */
 export type ReorderItem<V, C extends ReorderItemConfig<V> = ReorderItemConfig<V>> = Ward<C> & AnyReorderItem<V>
 
@@ -627,10 +591,9 @@ export const reorderItemWith = <V,>(list: ReorderGroup<V>, config: ReorderItemCo
   return withSpreadProps(Object.defineProperties(row, { [REORDER_ITEM]: { value: list } }), keyboardAttributes(list, cfg, describedBy))
 }
 
-// --- Components (ADR-0020: built on the factories) ---------------------------------------------
-
-/** The nearest `Reorder.Group`'s group, for its items: `null` for none (Solid 2's contexts). */
-const GroupContext = createContext<ReorderGroup<unknown> | null>(null)
+// --- The components' props (ADR-0020). The components are the hooks' utilities over `createReorder`
+// (`reorder-components.tsx`, probe: hooks-first, the Reorder round), and today's built on the factories
+// here went with the swap. ---------------------------------------------------------------------------
 
 /** An element tag a `<Reorder>` group or item can render. */
 export type ReorderElementTag = keyof JSX.IntrinsicElements
@@ -696,196 +659,3 @@ export type ReorderItemComponentProps<V, Tag extends ReorderElementTag = "li"> =
   & { readonly as?: Tag }
   & Omit<JSX.IntrinsicElements[Tag], "style" | "value">
   & { readonly style?: WardStyle | string | undefined }
-
-/**
- * The props a component body reads, as plain records: instantiating the public prop types over
- * every element tag makes a type checker build a union of every element's props.
- */
-interface GroupLocal<V> {
-  readonly values: ReadonlyArray<V>
-  readonly onReorder: (values: Array<V>) => void
-  readonly groupRef?: unknown
-  readonly axis?: CoreReorder.Axis | undefined
-  readonly keyboard?: boolean | undefined
-  readonly announcements?: Partial<CoreReorder.Announcements<V>> | undefined
-  readonly instructions?: string | undefined
-  readonly as?: string | undefined
-  readonly ref?: unknown
-  readonly style?: WardStyle | string | undefined
-  readonly children?: JSX.Element
-}
-interface ItemLocal<V> {
-  readonly value: V
-  readonly as?: string | undefined
-  readonly ref?: unknown
-  readonly style?: WardStyle | string | undefined
-  readonly children?: JSX.Element
-  readonly tabindex?: number | undefined
-  readonly "aria-describedby"?: string | undefined
-  readonly wardRef?: unknown
-}
-
-const GROUP_OWN = ["values", "onReorder", "axis", "keyboard", "announcements", "instructions", "as", "ref", "style", "children", "groupRef"] as const
-const ITEM_OWN = [...MOTION_PROPS, "value", "as", "ref", "style", "children", "tabindex", "aria-describedby", "wardRef"] as const
-/** A group's config keys: beside a given group, each it doesn't set (#398). */
-const GROUP_CONFIG = ["values", "onReorder", "axis", "keyboard", "announcements", "instructions"] as const
-/** An item's config keys, its motion props and its own: beside a given item, each it doesn't set (#398). */
-const ITEM_CONFIG = [...MOTION_PROPS, "value", "tabindex", "aria-describedby"] as const
-/** A `<Reorder>` item's keyboard reorder attributes (ADR-0037), which a given item's element carries (#349). */
-const KEYBOARD_ATTRIBUTES = ["tabindex", "aria-describedby"] as const
-
-/**
- * The Wardic element for `tag`, as a plain component: a Slim element's (`w[tag]`, #511), so a Reorder
- * brings no Feature but its own (ADR-0067 decision 12) and renders under a `strict` section.
- */
-const wardicTag = (tag: string): Component<Record<string, unknown>> =>
-  UndefinedOr.getOrThrow((w as unknown as Record<string, Component<Record<string, unknown>> | undefined>)[tag])
-
-/** The group given to `groupRef` (#349), or `undefined` for a function or none: read once, untracked, as `ref` is. */
-const givenGroupOf = <V,>(local: GroupLocal<V>): ReorderGroup<V> | undefined => {
-  const ref = untrack(() => local.groupRef)
-  return Bool.match(Predicate.hasProperty(ref, REORDER_GROUP), { onTrue: () => ref as ReorderGroup<V>, onFalse: constUndefined })
-}
-
-/**
- * A list put in order by dragging its items, or from the keyboard, rendered as `as`, `"ul"` by
- * default. Your app owns `values`, and sets them from `onReorder`; or give it a group made with
- * `reorderGroup` as `groupRef`. Key its `Reorder.Item`s with `<For>`.
- *
- * @see https://wardic.dev/reference/solid/reorder/reorder
- */
-// ADR-0020, #349: a `reorderGroup` on `w[as]`, the group in context for its items.
-function Group<V, Tag extends ReorderElementTag = "ul">(props: ReorderGroupComponentProps<V, Tag>): JSX.Element {
-  const local = props as unknown as GroupLocal<V>
-  const given = givenGroupOf(local)
-  const list = UndefinedOr.match(given, {
-    onUndefined: () => {
-      // Its props are its config, read per key (#259).
-      const made = reorderGroup<V>(local as unknown as ReorderGroupConfig<V>)
-      // The group, to its `groupRef` (#257 item 3), read once, untracked, as `ref` is.
-      const give = untrack(() => local.groupRef)
-      if (Predicate.isFunction(give)) give(made)
-      return made
-    },
-    onDefined: (group) => {
-      besideGroup(local, group)
-      return group
-    },
-  })
-  const Tag = wardicTag(UndefinedOr.match(untrack(() => local.as), { onUndefined: () => "ul", onDefined: identity }))
-  const rest = omit(props as unknown as Record<string, unknown>, ...GROUP_OWN)
-  // Its element's style over the group's: `overflow-anchor: none`, under a given group's config (#349).
-  const styleOf: () => JSX.CSSProperties = UndefinedOr.match(given, {
-    onUndefined: () => () => pipe(local.style, Style.over(ReorderController.GROUP_STYLE)) as JSX.CSSProperties,
-    onDefined: (group) => () => pipe(local.style, Style.over(group.style)) as JSX.CSSProperties,
-  })
-  return (
-    <GroupContext value={list as ReorderGroup<unknown>}>
-      <Tag {...rest} style={styleOf()} ref={refsOf(local, [list])}>
-        {local.children}
-      </Tag>
-    </GroupContext>
-  )
-}
-
-/**
- * A `<Reorder>` item given to `Reorder.Item`'s `wardRef` (#349): one of `list`'s, made with
- * {@link reorderItem}. Its element is driven by a ward of the component's, and carries the item's
- * keyboard reorder attributes.
- */
-const givenItem = <V,>(list: ReorderGroup<V>, local: ItemLocal<V>, share: WardShare, tag: string): { readonly row: Ward; readonly keys: object; readonly setup: WardConfigValues } => {
-  if (Predicate.isUndefined(share.internal.group)) {
-    throw new Error("Reorder.Item: the ward in wardRef isn't a Reorder item (#349). Make it with reorderItem(list, { value }), list the group it's in.")
-  }
-  if (share.internal.group !== list) {
-    throw new Error("Reorder.Item: the item in wardRef is another group's (#349). Make it with reorderItem(list, …), list the Reorder.Group it renders in.")
-  }
-  const item = untrack(() => local.wardRef) as object
-  const { ward: row, setup } = drivenWard("Reorder.Item", local, share, { tag }, ITEM_CONFIG)
-  // Its keyboard attributes: the item's, or the element's where it sets one the item doesn't (#398).
-  const keys = Object.defineProperties(
-    {},
-    Object.fromEntries(
-      Arr.map(KEYBOARD_ATTRIBUTES, (key) => [
-        key,
-        Bool.match(sets(local, key), {
-          onTrue: (): PropertyDescriptor => ({ enumerable: true, get: () => (local as unknown as Readonly<Record<string, unknown>>)[key] }),
-          onFalse: () => UndefinedOr.getOrThrow(Object.getOwnPropertyDescriptor(item, key)),
-        }),
-      ]),
-    ),
-  )
-  return { row, keys, setup }
-}
-
-/**
- * An item of the `Reorder.Group` around it, rendered as `as`, `"li"` by default: made from its props,
- * or an item made with `reorderItem` given as `wardRef`. Outside a group it throws, as Motion's does.
- *
- * @see https://wardic.dev/reference/solid/reorder/reorder
- */
-// ADR-0020, #349: a `reorderItem` on the nearest group.
-function Item<V, Tag extends ReorderElementTag = "li">(props: ReorderItemComponentProps<V, Tag>): JSX.Element {
-  const list = useContext(GroupContext) as ReorderGroup<V> | null
-  if (Predicate.isNull(list)) throw new Error("Reorder.Item must be a child of Reorder.Group")
-  const local = props as unknown as ItemLocal<V> & WardicMotionProps
-  const tag = UndefinedOr.match(untrack(() => local.as), { onUndefined: () => "li", onDefined: identity })
-  const given = givenOf(local)
-  // One plain element a tag, as every Wardic element's (#618, M3).
-  const Element = staticElementOf(tag)
-  const rest = omit(props as unknown as Record<string, unknown>, ...ITEM_OWN)
-  const element = UndefinedOr.match(given, {
-    onUndefined: () => {
-      // Its props are its config, read per key (#259); its `layout` is read as a Layout mode.
-      const row = reorderItemWith<V>(list, local as unknown as ReorderItemConfig<V>, { tag })
-      // Its ward, to the item's `wardRef` (#257).
-      handOver(local, row)
-      // The ward's spread props, as an object: spread as the function it is, it's a source `merge`
-      // calls in a computation, whose keys `spread` can't know, so it inserts children too (#525, #618 M3).
-      const rowProps = row()
-      return {
-        row,
-        setup: undefined,
-        render: (): JSX.Element => (
-          <Element {...rest} {...rowProps} ref={refsOf(local, [row])}>
-            {local.children}
-          </Element>
-        ),
-      }
-    },
-    onDefined: (share) => {
-      const { row, keys, setup } = givenItem(list, local, share, tag)
-      return {
-        row,
-        setup,
-        render: (): JSX.Element => (
-          <Element {...rest} {...row.with({ style: local.style })} {...keys} ref={refsOf(local, [row])}>
-            {local.children}
-          </Element>
-        ),
-      }
-    },
-  })
-  // An item that changes what its children read renders its variant context's Provider around them
-  // (#50), as every Wardic element does; any other renders none.
-  const config = UndefinedOr.match(element.setup, { onUndefined: () => wardConfigView(local as unknown as WardConfig), onDefined: identity })
-  return Bool.match(untrack(() => VariantTree.changesContext(config)), {
-    onFalse: element.render,
-    onTrue: () => <element.row.Provider>{element.render()}</element.row.Provider>,
-  })
-}
-
-/**
- * A list put in order by dragging its items, or from the keyboard: `Reorder.Group` and `Reorder.Item`.
- * Your app owns the order: the group takes it as `values`, and `onReorder` hands each new one back.
- * Motion's `Reorder`. A long list of items of one size reorders as one Batch: `Reorder.BatchGroup` and
- * `Reorder.BatchItem`.
- *
- * @example
- * <Reorder.Group values={items()} onReorder={setItems}>
- *   <For each={items()}>{(item) => <Reorder.Item value={item}>{item}</Reorder.Item>}</For>
- * </Reorder.Group>
- * @see https://wardic.dev/reference/solid/reorder/reorder
- */
-// ADR-0020; the Batch pair, ADR-0072 (#712).
-export const Reorder = { Group, Item, BatchGroup, BatchItem } as const
