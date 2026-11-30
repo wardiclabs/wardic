@@ -792,7 +792,7 @@ Not covered, each in the key's comment and pinned by a test:
 
 - **A ward with no `show`, whose element a `<Show>` of the app's own takes away, isn't told.** Solid tells a `ref` nothing of a removal, so its undoing waits for the ward's next Subject or its end (HR16). Agreed in the design.
 - **A ward made inside what a `<Presence>` takes away is undone as its exit starts,** not once it has landed: the boundary ends that ward then, as a framework ends a leaving child, with its element still on the page (HR18). The design's "not as it starts to leave" holds for a ward a hook shows, and not for the boundary's. Found by the review.
-- **Under `<Presence wait>` the next page's `ref` runs before it's on the page.** The boundary builds the next child, its effects among it, while the last one leaves, and puts it on the page only then; nothing tells a ward of that (HR19). The one case found where "once its Subject is on the page" doesn't hold, which the design asked to have reported. Found by the review.
+- **Under `<Presence wait>` the next page's `ref` ran before it was on the page.** The boundary builds the next child, its effects among it, while the last one leaves, and puts it on the page only then; nothing told a ward of that (HR19). The one case found where "once its Subject is on the page" didn't hold, which the design asked to have reported. Found by the review. Gone since the cheap `ref` (behaviour-runes, e9eba35c): the binding holds that page's mount for the boundary and runs its refs with it, and HR19 pins it on the page now (the owner's yes).
 - **A Subject given to the page as an accessor is read once,** as a part's `subject` on the page always was; a Stage's is followed.
 - **A function part on a Stage,** still refused: a Stage's behaviour that needs its ward waits for that step.
 
@@ -2311,6 +2311,52 @@ running its refs from the binding's own mount, where the refs' "on show" is that
 (`list.item` taking its Subject from the drag site, as `layoutBoxOf` takes its box). The `ward.tsx` refactor that
 makes a user's behaviour free of its second binding ward is still the largest, and is measured by nothing here: the
 Reorder page runs Wardic's behaviour, which the stand-in already spares.
+
+### The cheap `ref` (the next speed step)
+
+The owner's choice (2026-11-30), after a talk through what it would run into, with an example of each: a change to
+the binding is fine, and a ward's refs keep their order among the wards on their own path alone. Built at e9eba35c.
+
+- **What it does.** A ward with no `show` has its runes' `ref`s run by its binding: `afterMount`, a slot of the
+  binding's internals the hooks alone give, is called in the mount effect's apply once the mount is kept and its first
+  Retarget done, outside `untrack`, so a signal a `ref` reads is still one Solid reports (HR21), and a `ref` that throws
+  leaves nothing of the mount unended. What it returns is called once the binding's own end has run: at an unmount,
+  before the next element's refs; at the ward's end, after its lifecycle's. Every ward with a `ref` made a settled
+  effect, a memo and an effect for it before (`refsAtWork`, `attending`).
+- **A presence that takes such a ward** has its refs go by its word from then. Taken in the body that made it, before
+  its first mount, they begin at the settle, as before; taken later, as a leaving row takes the wards inside it (Q20),
+  the refs on its element are handed to the memo and effect as they are, not run again there; taken late with nothing
+  mounted, they begin at once.
+- **Which wards take it.** A Reorder item (`<Reorder.Item>`, or a behaviour's row made with `createWard`), and any
+  ward with no `show`. A list's rows each carry the list's `show`, and keep the memo and effect, as a `show` ward does.
+- **The tests.** HR1 to HR21 pass unedited but HR19, which changed for the better: under `<Presence wait>` the next
+  page's `ref` now has its Subject on the page, as the binding holds that page's mount for the boundary and runs its
+  refs with it. HR19 pins that now (the owner's yes). HR22 is new: a ward inside a leaving row that turns back is undone
+  as its own exit lands and run again on the same element; red with the switch at a take turned off, as HR6 and HR17
+  were.
+- **The review** found four things, each fixed before the commit: an undoing that throws ran inside the binding's
+  unmount, before its lifecycle's end and the next element's mount (now handed back to be called last); a ward a
+  component drives for `wardRef` took the given ward's `afterMount`, and its refs would have run where they never did
+  (not taken now); a late take with nothing mounted waited for a settle that needn't come; and `attending`'s handover,
+  a `let` written from two callbacks, is a `MutableRef` of an `Option`, with a match.
+- **Left as it was, for the owner:** a hooks ward given to a component's `wardRef` runs no `ref`s, before this as now.
+  Nothing gives that ward an element of its own: its binding follows the element the component's ward drives.
+
+The profile (head against 57f1211f, per round of 1,000 rows): `attending` and `refsAtWork` are gone from it, the
+binding's call costs about 0.6 ms, and the rest of the round is +11.2 ms over the base where it was +12.3; garbage
+collection +6.4 ms (+5.5 before), allocation +8.4 MB a round. A second profile and the first timing run had another
+session's run on the box beside them (its core bench, its vitest), and were thrown away. The timing:
+
+| at | mount (column, grid) | drag frame (column, grid) | kept per item |
+|---|---|---|---|
+| cd785416, read through | +17.5%, +15.2% | +18.7%, +12.7% | +11.6% |
+| e9eba35c, the cheap `ref` | **+11.3%, +12.5%** | **+14.8%, +6.4%** | **+9.2%** |
+
+The mount moved more than the profile's 1.1 ms says it should, and the frames moved with nothing of a drag changed:
+part of both is a run's own (the column's mount spans +4.3% to +14.5% across its reps). What's kept per item is the
+sure one: three computations a row fewer, 0.7 KB. The 5% bar isn't met. What the profile has left over the base:
+`elements.tsx`'s element (+2.6 ms), `wardOf`'s own body (1.4 ms), the item's `describedByOf` (1.2 ms), the keyboard
+attributes' `props` (0.9 ms), and in the frames the layout box's closure (`drag.ts`, 1.3 to 2.9 ms between profiles).
 
 ## Running it
 
