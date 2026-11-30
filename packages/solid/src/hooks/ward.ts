@@ -2231,7 +2231,9 @@ const wardOf =
         // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
         // and whether it's shown, mounted and leaving are the finished ward's own accessors. And its drag,
         // `ward.drag`, made at its first read (probe: behaviour-runes).
-        if (Predicate.isUndefined(handle)) handle = withDrag(withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)) as RuneWard
+        // Gestureless: it never mounts an element of its own, so a watch for a late gesture on one would
+        // only cost each ward an effect (probe: behaviour-runes, the profile).
+        if (Predicate.isUndefined(handle)) handle = withDrag(withMounted(begun.made(wardWith(NO_CONFIG, gesturelessKind(internalsOf(options, kind)))), mounted, shown)) as RuneWard
         // Its config fixed once it's made, as a rune written as one is.
         return fixedRunes([functionOf(each)(handle)])[0] as RuneConfig
       })

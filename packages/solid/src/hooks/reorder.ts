@@ -32,7 +32,6 @@
  * @module
  */
 import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
-import type * as Box from "@wardic/core/Box"
 import type * as CoreReorder from "@wardic/core/Reorder"
 import * as Bool from "effect/Boolean"
 import { constUndefined, constVoid } from "effect/Function"
@@ -42,6 +41,7 @@ import { isServer } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues } from "../reorder.tsx"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
+import { layoutBoxOf } from "./drag.ts"
 import { type CarriedRune, carriedRune, createRune, type FunctionRuneOf } from "./rune.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
@@ -177,20 +177,10 @@ const itemOf = <T>(list: ReorderGroup<T>, value: T, unentered: boolean): Reorder
     ward.drag.onBlur(driver.onBlur)
     ward.drag.onPress(driver.onPress)
     const measured = ward.drag.measured()
-    // Its box as core's group reads it, at every sample for every item: the same Option while the box is
-    // the same one, so a drag's frames don't make one each.
-    let lastBox: Box.Box | undefined
-    let lastOption: Option.Option<Box.Box> = Option.none()
-    const layoutBox = (): Option.Option<Box.Box> => {
-      const box = measured.box()
-      if (box !== lastBox) {
-        lastBox = box
-        lastOption = Option.fromUndefinedOr(box)
-      }
-      return lastOption
-    }
-    // Its lift's raise is its own `lifted`'s: the group's call to raise it does nothing more.
-    onCleanup(driver.register({ layoutBox, dragOffset: measured.offset, layoutVersion: measured.version, setLifted: constVoid }))
+    // Its box as core's group reads it, at every sample for every item, its node's Option as it is: Wardic's
+    // own way past `box()` (`layoutBoxOf`). Its lift's raise is its own `lifted`'s: the group's call to
+    // raise it does nothing more.
+    onCleanup(driver.register({ layoutBox: layoutBoxOf(measured), dragOffset: measured.offset, layoutVersion: measured.version, setLifted: constVoid }))
     // Its drag's axis the group's, read at each start (Q6), and followed by its `touch-action`: none for
     // a grid's free drag, the other axis's panning for a column or a row, as the group's was.
     return {

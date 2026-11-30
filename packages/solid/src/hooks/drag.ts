@@ -165,6 +165,26 @@ const sourceFocused = (site: Site, doc: Document): boolean => {
   return UndefinedOr.match(site.at, { onUndefined: constFalse, onDefined: (at) => at.element === active })
 }
 
+/** Each `measured()`'s site: what {@link layoutBoxOf} reads through. */
+// Module state (#460, Q7): each ward's own, held weakly by it, so a page's wards share nothing.
+const MEASURED = new WeakMap<Measured, Site>()
+
+/**
+ * `measured`'s box as core's Reorder group reads it, an Option, its node's as it is: Wardic's own
+ * behaviour's way past the plain `box()`, which a reorder's drag reads for every item at every sample, so
+ * it would make a second Option each read (the profile: a drag's allocations under core's `layoutOf`
+ * doubled). Another library's behaviour reads `box()`.
+ */
+export const layoutBoxOf = (measured: Measured): (() => Option.Option<Box.Box>) => {
+  const site = MEASURED.get(measured)
+  if (Predicate.isUndefined(site)) return () => Option.fromUndefinedOr(measured.box())
+  return () => {
+    const node = site.node
+    if (Predicate.isUndefined(node)) return Option.none()
+    return node.layoutBox()
+  }
+}
+
 /** The `ward.drag` of `site`. */
 const apiOf = (site: Site): WardDrag => {
   const measured: Measured = {
@@ -185,6 +205,7 @@ const apiOf = (site: Site): WardDrag => {
       return node.layoutVersion()
     },
   }
+  MEASURED.set(measured, site)
   return {
     onSample: (listener) => heard(site, site.samples, listener),
     onKey: (listener, options) => {
