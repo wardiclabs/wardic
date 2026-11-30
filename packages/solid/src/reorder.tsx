@@ -669,7 +669,8 @@ export type ReorderGroupComponentProps<V, Tag extends ReorderElementTag = "ul"> 
   & { readonly as?: Tag }
   & Omit<JSX.IntrinsicElements[Tag], "style" | "onReorder">
   & { readonly style?: WardStyle | string | undefined }
-  & WardicMotion
+  // Not a ward's presence `key`: the group's, a function of a value (probe: hooks-first, the Reorder round).
+  & Omit<WardicMotion, "key">
 
 /** A `<Reorder>` item's motion props: any but `layoutId` and `drag`, its `layout` a Layout mode. */
 type ItemMotionProps = Omit<WardicMotionProps, "layout" | "layoutId" | "drag">

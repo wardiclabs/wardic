@@ -41,13 +41,15 @@
 // - RW2 (found building the utilities): a list of no runes as a ward's only rune, its rows made by hand of
 //   none: the element is still the group's, where the list alone was taken for the ward's config, and
 //   each row a Reorder item, where a ward of no runes was made a plain one.
+// - RG1 (the utilities): `<Reorder.Group key>` in an app's `<For keyed>`: its values made again, its
+//   items keep their elements, with no exit and no entrance, and it still reorders.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import { createDragControls, domAnimation, layout, reorderGroup } from "@wardic/solid"
+import { createDragControls, domAnimation, layout, Reorder, reorderGroup, WardicProvider } from "@wardic/solid"
 import { createEffect, createSignal, createStore, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
@@ -901,5 +903,49 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     await mouse.up(to)
     await settle()
     expect(reorders, "b dragged past c").toEqual(["acbd"])
+  })
+})
+
+describe("<Reorder.Group key> (probe: hooks-first, the Reorder round's utilities)", () => {
+  it("RG1: a group given key, its values made again, keeps its items' elements with no exit or entrance, and still reorders", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<Item>>(Arr.map(["a", "b", "c", "d"], (id) => ({ id })))
+    const reorders: Array<string> = []
+    const onReorder = (next: Array<Item>): void => {
+      reorders.push(Arr.map(next, (item) => item.id).join(""))
+      setOrder(next)
+    }
+    const { host } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <style>{CSS}</style>
+        <Reorder.Group class="hr-list" values={order()} onReorder={onReorder} key={(item: Item) => item.id}>
+          <For each={order()} keyed={(item) => item.id}>
+            {(item) => (
+              <Reorder.Item class="hr-row" value={item()} data-value={item().id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ opacity: { type: "tween", duration: 0.2 } }}>
+                {item().id}
+              </Reorder.Item>
+            )}
+          </For>
+        </Reorder.Group>
+      </WardicProvider>
+    ))
+    await settle()
+    const rowEl = (id: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${id}"]`) as HTMLElement
+    const ids = ["a", "b", "c", "d"]
+    await until(() => Arr.every(ids, (id) => getComputedStyle(rowEl(id)).opacity === "1"), 2000, "every item in")
+    const before = Arr.map(ids, rowEl)
+    // Made again, as a refetch gives it: new objects, the same ids.
+    setOrder(Arr.map(untrack(order), (item) => ({ id: item.id })))
+    flush()
+    const opacities: Array<number> = []
+    await waitAtMost(300, () => {
+      Arr.forEach(ids, (id) => opacities.push(Number(getComputedStyle(rowEl(id)).opacity)))
+      return false
+    })
+    expect(Arr.every(ids, (id, i) => rowEl(id) === Arr.getUnsafe(before, i)), "each item the element it was").toBe(true)
+    expect(Math.min(...opacities), "no item entering again, nor leaving").toBe(1)
+    const { to } = await dragBy(rowEl("b"), 0, 46, 23)
+    await mouse.up(to)
+    await settle()
+    expect(reorders, "b dragged past c, after the values were made again").toEqual(["acbd"])
   })
 })
