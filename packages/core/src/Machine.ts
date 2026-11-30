@@ -70,6 +70,7 @@ import {
   stopTimesOf,
   timeIn,
   stepTween,
+  type WritableFrame,
   TweenFields,
 } from "./internal/stepper.ts"
 import * as Inertia from "./Inertia.ts"
@@ -95,7 +96,8 @@ export interface Machine<out F extends Frame.Frame<unknown>> extends Pipeable, I
   readonly [TypeId]: { readonly _F: Covariant<F> }
   /**
    * One run: a step from each tick's `dt` (seconds, as the Clock reports it) to that tick's
-   * Frame. Each run holds its own state, so a machine can be started any number of times.
+   * Frame. Each run holds its own state, so a machine can be started any number of times. A Frame
+   * is the run's until its next step, which may rewrite it in place: copy one to keep it.
    */
   readonly start: () => (dt: number) => F
   /**
@@ -729,13 +731,12 @@ const isMultiPhysics = (frame: Frame.Frame<unknown>): frame is Frame.MultiPhysic
   Predicate.isObject((frame as Frame.MultiPhysics).velocity)
 
 /**
- * A Frame its Stream consumer owns: a record `value`, and a record `velocity` beside it, copied,
- * since a step may rewrite them in place (`springValues`, ADR-0030 decision 11). Any other Frame
- * passes as it is: a leaf's is fresh each tick, and a held one is never rewritten. On the
- * per-frame path (ADR-0025): statement `if`s and plain calls.
+ * A Frame its Stream consumer owns, copied, since a step may rewrite it in place: a record `value`, and
+ * a record `velocity` beside it (`springValues`, ADR-0030 decision 11), and any other Frame whole (a
+ * tween's, ADR-0030 *Amendment (#895)*). On the per-frame path (ADR-0025): statement `if`s and plain calls.
  */
 const owned = <F extends Frame.Frame<unknown>>(frame: F): F => {
-  if (!Predicate.isObject(frame.value)) return frame
+  if (!Predicate.isObject(frame.value)) return { ...frame }
   if (isMultiPhysics(frame)) {
     // A `springValues` Frame's arrays are its run's, rewritten each tick: its copy is its records alone (#663).
     if (Frame.isSpringValues(frame)) return { value: { ...frame.value }, velocity: { ...frame.velocity }, done: frame.done } as unknown as F
@@ -759,8 +760,8 @@ export type Streamed<F> = F extends Frame.SpringValues ? Frame.MultiPhysics : F
  * yield* Machine.toStream(fadeIn).pipe(Stream.runForEach((frame) => Effect.sync(() => draw(frame.value))))
  */
 // Each subscription's run under the machine's one span, with a `<name>: subscribe` debug log annotated
-// with its attributes; per-frame work is unlogged. A record Frame is copied (`owned`) before it's
-// emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11). A
+// with its attributes; per-frame work is unlogged. Every Frame is copied (`owned`) before it's
+// emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11; #895). A
 // Stream, not a Channel: measured 2026-11-02, Stream's own layers were ~5% of a pull of the Clock's
 // ticks, and elements never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
 export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stream.Stream<Streamed<F>, never, Clock.Clock> =>
@@ -793,8 +794,8 @@ export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stre
 // A plain call, typed `(frame) => undefined`, so a sink that returns an Effect doesn't compile
 // (ADR-0027, decision 8). Dies if the step or the sink throws, or with the loop's own failure. One span
 // per run, with a `<name>: start` debug log. The token (#200, ADR-0027 *Amendment (#200)*): it leaves the
-// loop at once, as an interrupted run does, about a sixth of the cost. `springValues` rewrites one Frame
-// per run (ADR-0030, decision 11). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
+// loop at once, as an interrupted run does, about a sixth of the cost. `springValues`, a tween and the
+// blends rewrite one Frame per run (ADR-0030, decision 11 and *Amendment (#895)*). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
 export const run: {
   <F extends Frame.Frame<unknown>>(sink: FrameLoop.Sink<F>): (self: Machine<F>) => Effect.Effect<F, never, FrameLoop.FrameLoop>
   <F extends Frame.Frame<unknown>>(
@@ -829,17 +830,19 @@ export interface RunOptions {
 // --- The leaves --------------------------------------------------------------
 
 /** A tween's step from 0 elapsed: `tween`'s, and each of `animate`'s and `keyframes`' Intervals. */
+// In place (#895, ADR-0030 *Amendment (#895)*): its time and its Frame are its run's, made at `start()` and
+// rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
 const tweenLeaf = (from: number, to: number, tween: ResolvedTween, span: Span): Machine<Frame.Frame<number>> =>
   make({
     settles: true,
     span,
     start: () => {
-      let state = initTween()
+      const state = initTween()
+      const frame: WritableFrame<number> = { value: from, done: false }
       // Per frame (ADR-0025): the tween resolved when the machine is built, `dt` clamped (#78).
       return (dt) => {
-        const result = stepTween(state, Math.min(dt, MAX_DT), from, to, tween)
-        state = result.state
-        return { value: result.value, done: result.done }
+        stepTween(state, frame, Math.min(dt, MAX_DT), from, to, tween)
+        return frame
       }
     },
   })
@@ -851,7 +854,8 @@ const tweenSpan = (from: number, to: number, duration: number): Span => ({
 })
 
 /**
- * A tween from `from` to `to` over `options.duration`, eased by its `ease`, after its `delay`.
+ * A tween from `from` to `to` over `options.duration`, eased by its `ease`, after its `delay`. Its Frame is
+ * the run's, rewritten every tick: copy one to keep it.
  *
  * @example
  * const slide = Machine.tween(0, 240, { duration: 0.4, ease: "easeInOut" })
@@ -1375,6 +1379,7 @@ const resolveAnimate: (options: AnimateOptions) => ResolvedAnimate = cachedResol
  * `"mirror"`), and `reverse` swaps its ends. `delay` holds once, before the first play, as Motion's
  * does, and `repeatDelay` after each play but the last, where it ended. Each play starts the moment the
  * one before ends; a finite `repeat` settles once the last ends, and `repeat: Infinity` never settles.
+ * Its Frame may be the run's, rewritten every tick: copy one to keep it.
  *
  * @example
  * const breathe = Machine.animate(1, 1.08, { duration: 1.2, ease: "easeInOut", repeat: Infinity, repeatType: "mirror" })
@@ -1515,26 +1520,48 @@ const blenderFor = (registry: InterpolatorRegistry.InterpolatorRegistry["Service
   Option.getOrElse(registry.keyBlendOf(key, a, b), () => Effect.map(registry.resolve(a, b), (blend): Blender => (t) => blend(t)))
 
 /**
- * Every key's blend at one progress Frame. On the per-frame path (ADR-0025): a loop over the
- * `[key, blender]` pairs built with the machine, not `Rec.map`, which spreads the record and then
- * reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
+ * `progress`'s run with every key blended at the progress `at` reads off its Frame. On the per-frame path
+ * (ADR-0025): a loop over the `[key, blender]` pairs built with the machine, not `Rec.map`, which spreads the
+ * record and then reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
  */
-const blendAt = (
+// In place (#895, ADR-0030 *Amendment (#895)*): its record and its Frame are its run's, made at `start()` and
+// rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
+const blendedBy = <F extends Frame.Frame<unknown>>(
+  progress: Machine<F>,
   blenders: ReadonlyArray<readonly [key: string, blend: Blender]>,
-  t: number,
-  done: boolean,
-): Frame.Frame<Values.Values> => {
-  const value: Record<string, number | string> = {}
-  for (const pair of blenders) value[pair[0]] = pair[1](t, done)
-  return { value, done }
-}
+  at: (frame: F) => number,
+): Machine<Frame.Frame<Values.Values>> =>
+  make({
+    settles: progress.settles,
+    span: progress.span,
+    start: () => {
+      const step = progress.start()
+      const frame: WritableFrame<Record<string, number | string>> = { value: {}, done: false }
+      return (dt) => {
+        const stepped = step(dt)
+        const t = at(stepped)
+        const done = stepped.done
+        const value = frame.value
+        for (const pair of blenders) value[pair[0]] = pair[1](t, done)
+        frame.done = done
+        return frame
+      }
+    },
+  })
+
+/** A tween's progress, 0 to 1. */
+const tweenProgressOf = (frame: Frame.Frame<number>): number => frame.value
+
+/** A progress spring's progress, 0 to 1 from its 0 to 100 (#663: its one key by index). */
+const springProgressOf = (frame: Frame.SpringValues): number => frame.positions[0] / 100
 
 /**
  * A bag of values tweened from `from` to `to`, each key blended as its Environment blends it: numbers,
  * unit strings, complex values, and its own kinds, such as `@wardic/dom`'s colours. One tween drives every
  * key, so the repeats and `delay` apply to the whole bag. A pair that can't blend switches at the first
  * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides an element.
- * Building it needs the `InterpolatorRegistry`, once.
+ * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
+ * every tick: copy one to keep it.
  *
  * @example
  * const fade = yield* Machine.animateValues({ opacity: 0, color: "#bf616a" }, { opacity: 1, color: "#a3be8c" }, { duration: 0.3 })
@@ -1550,7 +1577,7 @@ export const animateValues = (
   // Per leg (#460): the combinators called data-first.
   Effect.map(blendersFor(from, to), (blenders) =>
     withSpan(
-      map(animate(0, 1, options), (progress) => blendAt(blenders, progress.value, progress.done)),
+      blendedBy(animate(0, 1, options), blenders, tweenProgressOf),
       "wardic.animateValues",
       { attributes: { keys: blenders.length } },
     ))
@@ -1558,7 +1585,8 @@ export const animateValues = (
 /**
  * A bag of values blended from `from` to `to` by one spring's progress: the spring runs from rest on a
  * 0 to 100 progress, and each key is blended at progress / 100. It's how a spring moves values that
- * aren't numbers, a colour or a unit string, as Motion's spring does.
+ * aren't numbers, a colour or a unit string, as Motion's spring does. Its Frame and its record are the
+ * run's, rewritten every tick: copy one to keep it.
  *
  * - **The progress spans 0 to 100**, as a number going 100 would, so `restDelta` and `restSpeed` mean
  *   the same for both, and a string key beside an `x` going 0 to 100 lands with it.
@@ -1578,8 +1606,7 @@ export const springBlend = (
   Effect.map(blendersFor(from, to), (blenders) =>
     withSpan(
       // Its one key read by index (#663).
-      map(springValues({ progress: 100 }, options, { from: { progress: 0 }, velocity: { progress: 0 }, records: "value" }), (frame) =>
-        blendAt(blenders, frame.positions[0] / 100, frame.done)),
+      blendedBy(springValues({ progress: 100 }, options, { from: { progress: 0 }, velocity: { progress: 0 }, records: "value" }), blenders, springProgressOf),
       "wardic.springBlend",
       { attributes: { keys: blenders.length } },
     ))

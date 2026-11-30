@@ -14,6 +14,7 @@ import * as Option from "effect/Option"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import { kept } from "./kept.ts"
 
 /**
  * The `Machine` module's Primitives (ADR-0027, ADR-0028):
@@ -80,14 +81,10 @@ const settledLast = (frames: ReadonlyArray<Frame.Frame<unknown>>) => frames.at(-
  */
 const BY_INDEX = new Set(["keys", "positions", "velocities"])
 
-/** A Frame a sink keeps, copied with its records (`value`, `velocity`): `springValues` rewrites one per run. */
-const kept = <F extends Frame.Frame<unknown>>(frame: F): F => {
-  const copy: Record<string, unknown> = {}
-  for (const [field, value] of Object.entries(frame)) {
-    if (BY_INDEX.has(field)) continue
-    if (typeof value === "object" && value !== null) copy[field] = { ...value }
-    else copy[field] = value
-  }
+/** A Frame a sink keeps, copied with its records (`kept`), less the fields the oracle's Frames have none of. */
+const oracleShaped = <F extends Frame.Frame<unknown>>(frame: F): F => {
+  const copy = kept(frame) as Record<string, unknown>
+  for (const field of BY_INDEX) delete copy[field]
   return copy as F
 }
 
@@ -100,7 +97,8 @@ const stepped = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>) =>
   let time = 0
   for (const dt of DTS) {
     time += Math.min(dt, Machine.MAX_DT)
-    const frame = step(dt)
+    // Each copied as it was that tick: a step may rewrite its Frame in place (ADR-0030, #895).
+    const frame = oracleShaped(step(dt))
     frames.push({ frame, time })
     if (frame.done) break
   }
@@ -336,7 +334,7 @@ const bothDrivers = <F extends Frame.Frame<unknown>>(build: () => Effect.Effect<
       const viaLoop: Array<F> = []
       const run = yield* (yield* build()).pipe(
         Machine.run((frame) => {
-          if (viaLoop.length < DTS.length) viaLoop.push(kept(frame))
+          if (viaLoop.length < DTS.length) viaLoop.push(oracleShaped(frame))
           return undefined
         }),
         Effect.forkChild({ startImmediately: true }),

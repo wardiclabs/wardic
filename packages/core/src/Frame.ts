@@ -14,7 +14,7 @@
  */
 // CONTEXT.md's Frame; docs/adr/0001-core-stream-contract.md. A plain shape, so it has no prototype
 // (ADR-0028, decision 1): a step allocates one every tick, or rewrites one per run in place, as
-// `springValues`' does (ADR-0030, decision 11). Only the physics Primitives (`spring`, `decay`, `chase`)
+// `springValues`', a tween's and the blends' do (ADR-0030, decision 11 and *Amendment (#895)*). Only the physics Primitives (`spring`, `decay`, `chase`)
 // emit `velocity`, the field `isPhysics` narrows on.
 import * as Predicate from "effect/Predicate"
 

@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as Spans from "@wardic/core/Spans"
+import { kept } from "./kept.ts"
 
 /**
  * The `Machine` module's combinators (ADR-0028, decisions 5 to 7), each through both drivers:
@@ -55,16 +56,21 @@ const onTheStream = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>
     return { frames: Array.from(yield* Fiber.join(fiber)), spans }
   })
 
-/** `machine` through `Machine.run` on the Frame loop over a pushable Clock fed `dts`: its sink's Frames, and the spans. */
+/**
+ * `machine` through `Machine.run` on the Frame loop over a pushable Clock fed `dts`: its sink's Frames, each
+ * copied as it was that tick, the Frames as the sink was handed them, and the spans.
+ */
 const onTheLoop = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>, dts: ReadonlyArray<number>) =>
   Effect.gen(function* () {
     const clock = yield* TestClock.pushable()
     const { spans, tracer } = makeTracer()
     return yield* Effect.gen(function* () {
       const frames: Array<F> = []
+      const handed: Array<F> = []
       const run = yield* machine.pipe(
         Machine.run((frame) => {
-          frames.push(frame)
+          frames.push(kept(frame))
+          handed.push(frame)
           return undefined
         }),
         Effect.provideService(Tracer.Tracer, tracer),
@@ -74,7 +80,7 @@ const onTheLoop = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>, 
       )
       for (const dt of dts) yield* clock.advance(dt)
       yield* Fiber.interrupt(run)
-      return { frames, spans }
+      return { frames, handed, spans }
     }).pipe(Effect.provide(FrameLoop.layer.pipe(Layer.provide(clock.layer))))
   })
 
@@ -140,7 +146,7 @@ describe("each combinator through both drivers, at 1/16 s ticks", () => {
       for (const run of [yield* onTheStream(machine, ticksOf(4)), yield* onTheLoop(machine, ticksOf(4))]) {
         expect(run.frames.map((frame) => frame.value)).toEqual([0, 0.125 - 0.1, DT, DT])
       }
-      const held = (yield* onTheLoop(Machine.tween(0, 16, QUARTER).pipe(Machine.delay(0.25)), ticksOf(3))).frames
+      const held = (yield* onTheLoop(Machine.tween(0, 16, QUARTER).pipe(Machine.delay(0.25)), ticksOf(3))).handed
       expect(held[1]).toBe(held[0])
       expect(held[2]).toBe(held[0])
     }))
@@ -153,11 +159,11 @@ describe("each combinator through both drivers, at 1/16 s ticks", () => {
 
   it.effect("holdAfter: one re-stamped Frame on every held tick, then self's own settled Frame", () =>
     Effect.gen(function* () {
-      const frames = (yield* onTheLoop(Machine.tween(0, 16, QUARTER).pipe(Machine.holdAfter(0.25)), ticksOf(8))).frames
+      const { frames, handed } = yield* onTheLoop(Machine.tween(0, 16, QUARTER).pipe(Machine.holdAfter(0.25)), ticksOf(8))
       expect(frames.map((frame) => frame.done)).toEqual([false, false, false, false, false, false, false, true])
-      expect(frames[4]).toBe(frames[3])
-      expect(frames[6]).toBe(frames[3])
-      expect(frames[7]).not.toBe(frames[3])
+      expect(handed[4]).toBe(handed[3])
+      expect(handed[6]).toBe(handed[3])
+      expect(handed[7]).not.toBe(handed[3])
     }))
 
   it.effect("holdAfter: a stall counts at most MAX_DT toward the hold, as a step does", () =>
