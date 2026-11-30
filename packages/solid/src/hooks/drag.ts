@@ -44,8 +44,8 @@ export interface KeyOptions {
 
 /** A ward's box as its projection node measures it. */
 export interface Measured {
-  /** Its layout box, its place: none before it's measured. */
-  readonly box: () => Option.Option<Box.Box>
+  /** Its layout box, its place: `undefined` before it's measured. Plain, as the whole contract is (Q1). */
+  readonly box: () => Box.Box | undefined
   /** How far it's dragged from its place. */
   readonly offset: () => Point.Point
   /** A count that rises each time its box is measured. */
@@ -110,7 +110,7 @@ const makeSite = (): Site => {
 /** The `ward.drag` of `site`. */
 const apiOf = (site: Site): WardDrag => {
   const measured: Measured = {
-    box: () => UndefinedOr.match(site.node, { onUndefined: Option.none, onDefined: (node) => node.layoutBox() }),
+    box: () => UndefinedOr.match(site.node, { onUndefined: constUndefined, onDefined: (node) => Option.getOrUndefined(node.layoutBox()) }),
     offset: () => UndefinedOr.match(site.node, { onUndefined: () => ORIGIN, onDefined: (node) => node.dragOffset() }),
     version: () => UndefinedOr.match(site.node, { onUndefined: () => 0, onDefined: (node) => node.layoutVersion() }),
   }

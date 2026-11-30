@@ -1,6 +1,9 @@
 // A behaviour is a rune (probe: behaviour-runes): what a function rune's ward hears of its drag,
 // `ward.drag`, and `lifted`, with real Playwright mouse input and keys.
 //
+// - BV1: a reorder written by hand, a few lines over `ward.drag.onSample`, `measured()` and `lifted` on
+//   `createWards` rows, with no Wardic Reorder and no Effect, reorders three rows by a drag: the contract
+//   is enough for a user to write their own (Q1).
 // - BV2: `ward.drag.onSample` hears a drag's samples in order, a start, its moves and an end, each with
 //   where the pointer is, how far it's come, its step and its velocity. Core has no cancel phase: a
 //   cancelled drag ends with an `"end"` (`Drag.Sample`'s `cancelled`).
@@ -12,10 +15,10 @@
 // - BV6: a rune that listens to `ward.drag` on a ward with no `drag` is told so in development, once;
 //   a ward with one isn't.
 import type * as Drag from "@wardic/core/Drag"
-import { createRoot, createSignal, flush, For } from "solid-js"
+import { createRoot, createSignal, flush, For, onCleanup } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { commands } from "vitest/browser"
-import { createRune, createWard, useAnimateLayout } from "../src/hooks/index.ts"
+import { createRune, createWard, createWards, type Measured, useAnimateLayout } from "../src/hooks/index.ts"
 import type { AnimateLayout } from "../src/provider.tsx"
 import "./browser-commands.ts"
 import { raf, until } from "./browser-helpers.ts"
@@ -44,6 +47,77 @@ const dragDown = async (el: HTMLElement, dy: number, steps: number): Promise<voi
 }
 
 describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
+  it("BV1: a reorder written by hand on the contract, with no Wardic Reorder and no Effect, reorders three rows by a drag", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+    const orders: Array<string> = []
+    let animateLayout!: AnimateLayout
+    // The app's own reorder, plain code: where each row is, and a row dragged past a neighbour's middle
+    // takes its place, waiting after each move for the rows' new places to be measured.
+    const boxes = new Map<string, Measured>()
+    const middleOf = (value: string | undefined): number | undefined => {
+      if (value === undefined) return undefined
+      const box = boxes.get(value)?.box()
+      if (box === undefined) return undefined
+      return (box.y.min + box.y.max) / 2
+    }
+    const sortable = (value: string) =>
+      createRune((ward) => {
+        const [held, setHeld] = createSignal(false)
+        const mine = ward.drag.measured()
+        boxes.set(value, mine)
+        onCleanup(() => boxes.delete(value))
+        let measuredAt = -1
+        ward.drag.onSample((sample) => {
+          if (sample.phase === "start") setHeld(true)
+          if (sample.phase === "end") setHeld(false)
+          if (sample.phase !== "move") return
+          if (mine.version() <= measuredAt) return
+          const box = mine.box()
+          if (box === undefined) return
+          const centre = (box.y.min + box.y.max) / 2 + mine.offset().y
+          const now = order()
+          const at = now.indexOf(value)
+          let to = at
+          const below = middleOf(now[at + 1])
+          const above = middleOf(now[at - 1])
+          if (below !== undefined && centre > below) to = at + 1
+          if (above !== undefined && centre < above) to = at - 1
+          if (to === at) return
+          const moved = [...now]
+          moved.splice(at, 1)
+          moved.splice(to, 0, value)
+          measuredAt = mine.version()
+          orders.push(moved.join(""))
+          void animateLayout(() => setOrder(moved))
+        })
+        return { layout: true, drag: "y" as const, lifted: held }
+      })
+    const { host } = mount(() => {
+      animateLayout = useAnimateLayout()
+      const rows = createWards(order, (row) => sortable(row.item))
+      return (
+        <div>
+          <style>{CSS}</style>
+          <div class="bv-col">
+            <For each={rows()}>{(row) => <div data-value={row.item} {...row}>{row.item}</div>}</For>
+          </div>
+        </div>
+      )
+    })
+    await settle()
+    const a = host.querySelector<HTMLElement>('[data-value="a"]') as HTMLElement
+    const g = centreOf(a)
+    await mouse.down(g)
+    await glide(g, add(g, 0, 130), 26)
+    await wait(200)
+    expect(getComputedStyle(a).zIndex, "raised while held").toBe("2")
+    await mouse.up(add(g, 0, 130))
+    await settle()
+    expect(orders, "past b, then past c").toEqual(["bac", "bca"])
+    const dom = [...host.querySelectorAll<HTMLElement>("[data-value]")].map((el) => el.dataset.value).join("")
+    expect(dom, "the rows follow").toBe("bca")
+  })
+
   it("BV2: onSample hears a drag's start, its moves and its end, in order, each with its point, offset, step and velocity", async () => {
     const samples: Array<Drag.Sample> = []
     const listening = createRune((ward) => {

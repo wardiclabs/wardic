@@ -1738,7 +1738,12 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         onReleaseEnd: () => lifecycle.released(),
       })
     }
-    let dragTrack = UndefinedOr.map(dragGesture, driveDrag)
+    // One that wants a layout node whose `layout` is still on its way holds its drag back until the node
+    // is made, so its track drives the node (probe: behaviour-runes): a hook row's Features come as its
+    // config asks, `drag` before `layout` as often as not, and a node made after the track was left out
+    // of it (#582), so a behaviour's `measured()` never saw the drag.
+    const holdsForNode = Bool.and(Bool.and(wantsNode, Predicate.isUndefined(layout)), untrack(features.pending))
+    let dragTrack = Bool.match(holdsForNode, { onTrue: constUndefined, onFalse: () => UndefinedOr.map(dragGesture, driveDrag) })
     const spineOptions: Spine.ElementSpineOptions = {
       runtime,
       gate,
@@ -1884,7 +1889,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
           onDefined: (gesture) =>
             UndefinedOr.map(mounted, (m) => {
               layoutArrivedIn(m.arriveLayout, services)
-              UndefinedOr.map(m.startDrag, (start) => start(gesture))
+              // One that wants a node starts its drag once it has one, or once nothing more is coming.
+              if (Bool.or(Bool.not(wantsNode), Bool.or(Predicate.isNotUndefined(m.layout), Bool.not(pending)))) UndefinedOr.map(m.startDrag, (start) => start(gesture))
               // Its input with it, for a behaviour's keys (probe: behaviour-runes).
               startRecognizers(m)
             }),
