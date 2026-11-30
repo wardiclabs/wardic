@@ -149,7 +149,11 @@ export const drive: {
             return held
           }
           held = undefined
-          const by = tickOf(head, dt, Machine.MAX_DT)
+          // At speed 1 within the clamp, the frame's own `dt` (#1031): a number made here is boxed again as it's
+          // passed to a step V8 hasn't inlined, 16 B a run a frame, and whether it's inlined turns on when its
+          // optimised code was compiled. `tickOf` gives that same number.
+          let by = dt
+          if (head.speed !== 1 || dt > Machine.MAX_DT) by = tickOf(head, dt, Machine.MAX_DT)
           if (by >= 0) {
             own.time += by
             writable.time = own.time

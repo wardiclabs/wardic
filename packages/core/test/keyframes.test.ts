@@ -24,11 +24,12 @@ import * as Machine from "@wardic/core/Machine"
 import type * as Values from "@wardic/core/Values"
 import * as Effect from "effect/Effect"
 import { describe, expect, it } from "vitest"
+import { kept } from "./kept.ts"
 
 /** A step that sums exactly to every sample time below. */
 const STEP = 1 / 32
 
-/** `machine`'s Frames at each of `seconds`, stepped by {@link STEP} from one start. */
+/** `machine`'s Frames at each of `seconds`, stepped by {@link STEP} from one start, each kept as it was then. */
 const framesAt = <F>(machine: Machine.Machine<{ readonly value: F; readonly done: boolean }>, seconds: ReadonlyArray<number>): ReadonlyArray<{ readonly value: F; readonly done: boolean }> => {
   const step = machine.start()
   let elapsed = 0
@@ -38,7 +39,7 @@ const framesAt = <F>(machine: Machine.Machine<{ readonly value: F; readonly done
       frame = step(STEP)
       elapsed += STEP
     }
-    return frame
+    return kept(frame)
   })
 }
 

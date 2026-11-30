@@ -72,6 +72,7 @@ import {
   stepTween,
   type WritableFrame,
   TweenFields,
+  TweenFrame,
 } from "./internal/stepper.ts"
 import * as Inertia from "./Inertia.ts"
 import type * as Point from "./Point.ts"
@@ -794,8 +795,8 @@ export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stre
 // A plain call, typed `(frame) => undefined`, so a sink that returns an Effect doesn't compile
 // (ADR-0027, decision 8). Dies if the step or the sink throws, or with the loop's own failure. One span
 // per run, with a `<name>: start` debug log. The token (#200, ADR-0027 *Amendment (#200)*): it leaves the
-// loop at once, as an interrupted run does, about a sixth of the cost. `springValues`, a tween and the
-// blends rewrite one Frame per run (ADR-0030, decision 11 and *Amendment (#895)*). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
+// loop at once, as an interrupted run does, about a sixth of the cost. `springValues`, a tween, the
+// blends and `keyframesValues` rewrite one Frame per run (ADR-0030, decision 11 and *Amendments (#895, #1031)*). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
 export const run: {
   <F extends Frame.Frame<unknown>>(sink: FrameLoop.Sink<F>): (self: Machine<F>) => Effect.Effect<F, never, FrameLoop.FrameLoop>
   <F extends Frame.Frame<unknown>>(
@@ -838,7 +839,7 @@ const tweenLeaf = (from: number, to: number, tween: ResolvedTween, span: Span): 
     span,
     start: () => {
       const state = initTween()
-      const frame: WritableFrame<number> = { value: from, done: false }
+      const frame = new TweenFrame(from)
       // Per frame (ADR-0025): the tween resolved when the machine is built, `dt` clamped (#78).
       return (dt) => {
         stepTween(state, frame, Math.min(dt, MAX_DT), from, to, tween)
@@ -1520,6 +1521,33 @@ const blenderFor = (registry: InterpolatorRegistry.InterpolatorRegistry["Service
   Option.getOrElse(registry.keyBlendOf(key, a, b), () => Effect.map(registry.resolve(a, b), (blend): Blender => (t) => blend(t)))
 
 /**
+ * A blend run's record of `keys`, each key there from the start, unset: a number stored there each frame is
+ * boxed once, and every copy of the record takes that box as it is. Made empty, V8 would keep a number
+ * key's field a raw number, and a copy that reads it would box it again.
+ */
+// #1031 (ADR-0030, *Amendment (#1031)*): Chromium's `Object.assign` boxed each number at each of the Blend
+// sink's three copies a frame (the Snapshot, `keepFrame`'s record, the gate's `write`), 12 B a key each. V8
+// decides a field's form from its first value: `null` keeps it one that holds anything.
+// Per element at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
+// key read by a function made once, so a start makes its record and nothing else: an `Arr.map` of the keys and an
+// `Arr.reduce` cost each start 300 B, and bench:solid's bytes per element per round +2% (#1031).
+const seededRecordOf = <A>(items: ReadonlyArray<A>, keyOf: (item: A) => string): Record<string, number | string> => {
+  const record: Record<string, number | string | null> = {}
+  for (let i = 0; i < items.length; i++) {
+    const key = keyOf(items[i])
+    // `__proto__` would set the record's prototype, not add a key: its first store meets it as before.
+    if (key !== "__proto__") record[key] = null
+  }
+  return record as Record<string, number | string>
+}
+
+/** A blend pair's key. */
+const pairKey = (pair: readonly [key: string, blend: Blender]): string => pair[0]
+
+/** A keyframes Track's key. */
+const trackKey = (track: Track): string => track.key
+
+/**
  * `progress`'s run with every key blended at the progress `at` reads off its Frame. On the per-frame path
  * (ADR-0025): a loop over the `[key, blender]` pairs built with the machine, not `Rec.map`, which spreads the
  * record and then reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
@@ -1536,7 +1564,7 @@ const blendedBy = <F extends Frame.Frame<unknown>>(
     span: progress.span,
     start: () => {
       const step = progress.start()
-      const frame: WritableFrame<Record<string, number | string>> = { value: {}, done: false }
+      const frame: WritableFrame<Record<string, number | string>> = { value: seededRecordOf(blenders, pairKey), done: false }
       return (dt) => {
         const stepped = step(dt)
         const t = at(stepped)
@@ -1655,7 +1683,8 @@ const trackFor = (
  * blends it, as `animateValues`' are. One run drives every key: its `duration`, `ease` (one, or one per
  * stretch) and repeats are the bag's. Each key has its own stops, at their places in `times` when there's
  * one per stop, evenly spaced otherwise. A key with one stop holds it, and one with none is left out.
- * Building it needs the `InterpolatorRegistry`, once.
+ * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
+ * every tick: copy one to keep it.
  */
 // #429. An Interval blends as a pair does: a Discrete pair switches at its first Frame past 0, and a Key
 // rule that holds a key until the run's last Frame (`@wardic/dom`'s for a key that hides an element) sees only the
@@ -1682,14 +1711,18 @@ export const keyframesValues: (
       settles: Number.isFinite(resolved.repeat),
       span: { name: "wardic.keyframesValues", attributes: {} },
       start: () => {
-        let elapsed = 0
+        // Its time on a field, which V8 rewrites where it is: a closure's `let` boxed each frame's number (#1031).
+        const state = initTween()
         const pass: Pass = { within: 0, reversed: false, flipped: false }
+        // In place (#1031): its record and its Frame are its run's, rewritten each tick, as `blendedBy`'s are.
+        const frame: WritableFrame<Record<string, number | string>> = { value: seededRecordOf(tracks, trackKey), done: false }
         // Per frame (ADR-0025): one time, `dt` clamped (#78); a loop over the Tracks built with the machine.
         return (dt): Frame.Frame<Values.Values> => {
-          elapsed += Math.min(dt, MAX_DT)
+          const elapsed = state.elapsed + Math.min(dt, MAX_DT)
+          state.elapsed = elapsed
           const done = passAt(elapsed, run, reverse, pass)
           const time = timeIn(pass, duration)
-          const value: Record<string, number | string> = {}
+          const value = frame.value
           for (const track of tracks) {
             const i = intervalAt(time, track.stopTimes)
             const eased = eases[i % eases.length](intervalProgress(time, track.stopTimes, i))
@@ -1697,7 +1730,8 @@ export const keyframesValues: (
             if (pass.flipped) blenders = track.backward
             value[track.key] = blenders[i](eased, done)
           }
-          return { value, done }
+          frame.done = done
+          return frame
         }
       },
     })
