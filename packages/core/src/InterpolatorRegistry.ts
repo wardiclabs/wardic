@@ -22,6 +22,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Interpolator from "./Interpolator.ts"
 import { dual } from "./internal/dual.ts"
+import * as LerpsNumbers from "./internal/lerpsNumbers.ts"
 
 // The registry is heterogeneous by design: its entries are `Interpolator.Entry<any, any>`.
 
@@ -267,6 +268,14 @@ export const make = (
       return blendDecoded(decoded.value, from, to)
     }
 
+    /** Whether a pair of numbers resolves to `Interpolator.number` itself: the first kind that reads it. */
+    // Per key, each leg (#460, compose once): statements. #1036: a blend machine computes such a pair in its loop.
+    const lerpsNumbers = (from: number, to: number): boolean => {
+      const decoded = select(entries, from, to)
+      if (Option.isNone(decoded)) return false
+      return decoded.value.entry === Interpolator.number
+    }
+
     /** A pair of strings, from the cache, or resolved and kept. */
     const resolveCached = (from: string, to: string): Effect.Effect<Blend<any, any>> => {
       const kept = cache.get(from, to)
@@ -282,7 +291,7 @@ export const make = (
 
     MutableRef.set(chain, chainOf(rules, resolve, noRule))
 
-    return {
+    return LerpsNumbers.attach({
       register: Effect.fnUntraced(function* <Decoded, Encoded>(entry: Interpolator.Entry<Decoded, Encoded>) {
         entries.unshift(entry)
         cache.clear()
@@ -303,7 +312,7 @@ export const make = (
       keyBlendOf: (key: string, from: number | string, to: number | string): Option.Option<Effect.Effect<KeyBlend>> =>
         MutableRef.get(chain)(key, from, to),
       forget: Effect.sync(() => cache.clear()),
-    }
+    }, lerpsNumbers)
   })
 
 /**
