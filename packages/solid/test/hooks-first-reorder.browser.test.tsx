@@ -26,13 +26,23 @@
 //   same elements, and a drag after it reorders, `onReorder` handed the objects the list holds now.
 // - RK2: a hold survives the list made again: mid-drag, b goes on past d; lifted, an arrow still moves
 //   a; each hold's events tell its places by key, and its item as the list holds it now.
+// - LW1 (the list as a rune): a list given to a ward beside its own runes, `createWard(fade, list)`:
+//   its element fades in by the ward, keeps the group's style, still reorders by a drag and by the
+//   keys, and its rows are described by the group's instructions.
+// - RT1 (where nothing tested it): a drag handle: rows given no drag listener and drag controls of their
+//   own are dragged by their handle, not by their body, and take no touch-action of the group's.
+// - RT2: `axis: "x"`: a row reorders a past b and c, a staying under the pointer.
+// - RT3: `axis: "xy"`: in a wrapped grid, a dragged down and right lands past e.
+// - RT4: a store's values reorder by a drag and by the keys, the store set from `onReorder`.
+//   RT5 (a server's markup) and RT6 (hydration) are in their own files.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
-import { domAnimation, layout, reorderGroup } from "@wardic/solid"
-import { createEffect, createSignal, flush, For, untrack } from "solid-js"
+import * as Rec from "effect/Record"
+import { createDragControls, domAnimation, layout, reorderGroup } from "@wardic/solid"
+import { createEffect, createSignal, createStore, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
@@ -50,7 +60,12 @@ afterEach(resetScene)
 // Rows 200 px wide and 50 px high, 10 px apart, at left 40 and top 40: inside the test iframe's 414 px.
 const CSS =
   ".hr-list{position:absolute;left:40px;top:40px;display:flex;flex-direction:column;gap:10px;margin:0;padding:0;width:200px}" +
-  ".hr-row{width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}"
+  ".hr-row{width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}" +
+  // The RT tests': a row of 80 px cells (four fit), a grid of them three to a row, and a row's handle.
+  ".rt-cells,.rt-grid{position:absolute;left:40px;top:40px;display:flex;flex-direction:row;gap:10px;margin:0;padding:0}" +
+  ".rt-grid{flex-wrap:wrap;width:280px}" +
+  ".rt-cell{width:80px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}" +
+  ".rt-handled{display:flex}.rt-handle{width:40px;height:50px;background:gray;touch-action:none}"
 
 interface Scene {
   readonly list: ReorderList<string>
@@ -604,5 +619,158 @@ describe("createReorder's list as a rune (probe: hooks-first, the Reorder round)
     const describedBy = rowEl("b").getAttribute("aria-describedby")
     expect(Predicate.isNotNull(describedBy), "a row described").toBe(true)
     expect(document.getElementById(describedBy as string)?.textContent ?? "", "by the group's instructions, on the page").not.toBe("")
+  })
+})
+
+/** What a test of `createReorder` lays its rows out as: a column, a row, or a grid three to a row. */
+type Shape = "hr-list" | "rt-cells" | "rt-grid"
+
+interface Shaped {
+  /** Each `onReorder`'s order, joined. */
+  readonly reorders: ReadonlyArray<string>
+  readonly row: (value: string) => HTMLElement
+}
+
+/** `values` on `createReorder`, laid out as `shape`, with `axis` given, its reorders recorded. */
+const mountShaped = async (shape: Shape, values: ReadonlyArray<string>, axis: "x" | "y" | "xy"): Promise<Shaped> => {
+  const [order, setOrder] = createSignal(values)
+  const reorders: Array<string> = []
+  const Page = (): JSX.Element => {
+    const list = createReorder({
+      each: order,
+      axis,
+      onReorder: (next) => {
+        reorders.push(next.join(""))
+        setOrder(next)
+      },
+    })
+    return (
+      <div>
+        <style>{CSS}</style>
+        <ul class={shape} {...list}>
+          <For each={list.rows()}>{(row) => <li class="rt-cell" data-value={row.item} {...row}>{row.item}</li>}</For>
+        </ul>
+      </div>
+    )
+  }
+  const { host } = mount(() => <Page />)
+  await settle()
+  return { reorders, row: (value) => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement }
+}
+
+/** Press on `el`'s centre and glide by (dx, dy) in `steps`, 20 ms apart, then hold: the grab, where it went, and where on the element it was held. */
+const dragBy = async (el: HTMLElement, dx: number, dy: number, steps: number) => {
+  const g = centreOf(el)
+  const grabOffset = grabOffsetOf(el, g)
+  const to = add(g, dx, dy)
+  await mouse.down(g)
+  await glide(g, to, steps, 20)
+  await wait(300)
+  return { to, grabOffset }
+}
+
+describe("createReorder where nothing tested it (probe: hooks-first, the Reorder round's RT)", () => {
+  it("RT1: a drag handle: rows given no drag listener and drag controls of their own are dragged by their handle, not by their body, and take no touch-action of the group's", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
+    const reorders: Array<string> = []
+    const controls = Rec.fromEntries(Arr.map(["a", "b", "c"], (value) => [value, createDragControls()] as const))
+    const Page = (): JSX.Element => {
+      const list = createReorder(
+        {
+          each: order,
+          onReorder: (next) => {
+            reorders.push(next.join(""))
+            setOrder(next)
+          },
+        },
+        (row) => ({ dragListener: false, dragControls: controls[row.item] }),
+      )
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={list.rows()}>
+              {(row) => (
+                <li class="hr-row rt-handled" data-value={row.item} {...row}>
+                  <div class="rt-handle" data-handle={row.item} onPointerDown={(event) => controls[row.item].start(event)} />
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    await settle()
+    const a = host.querySelector<HTMLElement>('[data-value="a"]') as HTMLElement
+    expect(a.style.getPropertyValue("touch-action"), "no touch-action of the group's").toBe("")
+    // Its body, right of the handle: nothing moves.
+    const body = add(centreOf(a), 60, 0)
+    await mouse.down(body)
+    await glide(body, add(body, 0, 70), 7)
+    await mouse.up(add(body, 0, 70))
+    await settle()
+    expect(reorders, "not by its body").toEqual([])
+    window.getSelection()?.removeAllRanges()
+    const handle = centreOf(host.querySelector<HTMLElement>('[data-handle="a"]') as HTMLElement)
+    await mouse.down(handle)
+    await glide(handle, add(handle, 0, 70), 7)
+    await wait(100)
+    await mouse.up(add(handle, 0, 70))
+    await settle()
+    expect(reorders, "by its handle").toEqual(["bac"])
+  })
+
+  it("RT2: axis x: a row reorders a past b and c, a staying under the pointer", async () => {
+    const s = await mountShaped("rt-cells", ["a", "b", "c", "d"], "x")
+    const { to, grabOffset } = await dragBy(s.row("a"), 201, 0, 67)
+    expect(s.reorders).toEqual(["bacd", "bcad"])
+    expect(offPointer(s.row("a"), to, grabOffset), "a under the pointer").toBeLessThan(1)
+    await mouse.up(to)
+    await settle()
+  })
+
+  it("RT3: axis xy: in a wrapped grid, a dragged down and right lands past e", async () => {
+    const s = await mountShaped("rt-grid", ["a", "b", "c", "d", "e", "f"], "xy")
+    const { to } = await dragBy(s.row("a"), 90, 60, 40)
+    await mouse.up(to)
+    await settle()
+    expect(s.reorders.at(-1), `the last order of ${s.reorders.join(" ")}`).toBe("bcdeaf")
+  })
+
+  it("RT4: a store's values reorder by a drag and by the keys, the store set from onReorder", async () => {
+    const [state, setState] = createStore({ rows: ["a", "b", "c", "d"] })
+    const Page = (): JSX.Element => {
+      const list = createReorder({
+        each: () => state.rows,
+        onReorder: (next) =>
+          setState((draft) => {
+            draft.rows.splice(0, draft.rows.length, ...next)
+          }),
+      })
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    await settle()
+    const row = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    const { to } = await dragBy(row("b"), 0, 46, 23)
+    await mouse.up(to)
+    await settle()
+    expect(untrack(() => state.rows.join("")), "b dragged past c").toBe("acbd")
+    row("b").focus()
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(untrack(() => state.rows.join("")), "then a place down by the keys").toBe("acdb")
+    expect(Arr.map([...host.querySelectorAll<HTMLElement>("[data-value]")], (el) => el.dataset.value).join(""), "the DOM follows").toBe("acdb")
   })
 })

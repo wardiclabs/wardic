@@ -2,8 +2,8 @@
 // a browser by `./hydrate.ts`. The server loads this module too: what a `ref` writes here it writes on
 // whichever side it ran, and a server's stays empty.
 import type { JSX } from "@solidjs/web"
-import { createEffect, createMemo, createSignal } from "solid-js"
-import { createRune, createWard } from "../src/hooks/index.ts"
+import { createEffect, createMemo, createSignal, For } from "solid-js"
+import { createReorder, createRune, createWard } from "../src/hooks/index.ts"
 import { stateOf } from "./hook-ward-states.ts"
 
 /** What each `ref` was handed, on this side. */
@@ -109,6 +109,46 @@ export const HProps = (): JSX.Element => {
       <p data-k="through" {...through.with({ style: { color: "red" } })}>
         through
       </p>
+      <span data-k="plain">plain</span>
+    </section>
+  )
+}
+
+/** Each new order `HReorder`'s list was handed, joined, on this side: a server hands none. */
+export const reordered: Array<string> = []
+
+/**
+ * A list on `createReorder` (the Reorder round's RT6), its rows fading in, before a plain element:
+ * fixed to the viewport, so a drag reaches it wherever the page puts its host. The server's markup
+ * carries the list and its rows; hydrated, the same elements reorder by a drag.
+ */
+export const HReorder = (): JSX.Element => {
+  const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+  const list = createReorder(
+    {
+      each: order,
+      onReorder: (next) => {
+        reordered.push(next.join(""))
+        setOrder(next)
+      },
+    },
+    { initial: { opacity: 0 }, animate: { opacity: 1 } },
+  )
+  return (
+    <section>
+      <style>
+        {".hx-list{position:fixed;left:40px;top:40px;display:flex;flex-direction:column;gap:10px;margin:0;padding:0;width:200px}" +
+          ".hx-row{width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}"}
+      </style>
+      <ul class="hx-list" data-k="list" {...list}>
+        <For each={list.rows()}>
+          {(row) => (
+            <li class="hx-row" data-k={row.item} data-value={row.item} {...row}>
+              {row.item}
+            </li>
+          )}
+        </For>
+      </ul>
       <span data-k="plain">plain</span>
     </section>
   )
