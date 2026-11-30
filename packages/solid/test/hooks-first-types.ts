@@ -830,7 +830,8 @@ export const groupRows: (element: SVGGElement) => void = createReorder({ each: p
 // @ts-expect-error untagged rows are an HTML element's.
 export const untaggedRows: (element: SVGCircleElement) => void = createWards(pieces, { initial: { opacity: 0 } })()[0]!.ref
 
-// LW2 (the Reorder round, 2026-11-30): a Reorder list is a rune as it is, a carried one: what its group
+// RL2 (the Reorder round, 2026-11-30; LW2 in its grill, renamed apart from listening-ward's LW tests): a
+// Reorder list is a rune as it is, a carried one: what its group
 // gives a ward is its `ref` and its style, and the ward takes it unchecked, its keys its maker's. The
 // runes beside it are still checked key by key, and alone, the group still spreads.
 const fadeIn = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })

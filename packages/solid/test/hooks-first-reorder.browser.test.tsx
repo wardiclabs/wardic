@@ -26,7 +26,8 @@
 //   same elements, and a drag after it reorders, `onReorder` handed the objects the list holds now.
 // - RK2: a hold survives the list made again: mid-drag, b goes on past d; lifted, an arrow still moves
 //   a; each hold's events tell its places by key, and its item as the list holds it now.
-// - LW1 (the list as a rune): a list given to a ward beside its own runes, `createWard(fade, list)`:
+// - RL1 (the list as a rune; LW1 in the round's grill, renamed apart from listening-ward's LW tests): a
+//   list given to a ward beside its own runes, `createWard(fade, list)`:
 //   its element fades in by the ward, keeps the group's style, still reorders by a drag and by the
 //   keys, and its rows are described by the group's instructions.
 // - RT1 (where nothing tested it): a drag handle: rows given no drag listener and drag controls of their
@@ -578,7 +579,7 @@ describe("createReorder's key (probe: hooks-first, the Reorder round)", () => {
 })
 
 describe("createReorder's list as a rune (probe: hooks-first, the Reorder round)", () => {
-  it("LW1: a list given to a ward as a rune: its element fades in by the ward, keeps the group's style, still reorders by a drag and by the keys, and its rows are described by the group's instructions", async () => {
+  it("RL1: a list given to a ward as a rune: its element fades in by the ward, keeps the group's style, still reorders by a drag and by the keys, and its rows are described by the group's instructions", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
     const reorders: Array<string> = []
     const Page = (): JSX.Element => {
