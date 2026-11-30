@@ -383,7 +383,8 @@ export const KWhen = (): JSX.Element =>
 
 /**
  * Wards given to `wardRef` (#349): on `wardic.*` with a child made with its `parent`, on
- * `wardic.create`, under a presence, and a group and its items given to `Reorder`'s components.
+ * `wardic.create`, and under a presence. A group and its items given to `Reorder`'s components went
+ * with them, the hooks' utilities since (probe: hooks-first, the Reorder round's Q6).
  */
 export const KGiven = (): JSX.Element =>
   keyed(() => {
@@ -392,8 +393,6 @@ export const KGiven = (): JSX.Element =>
     const row = ward({ variants: VARIANTS }, { parent: list })
     const wrapped = ward({ animate: { opacity: 1 } })
     const toast = ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
-    const [items, setItems] = createSignal(["a", "b"])
-    const group = reorderGroup({ values: items, onReorder: setItems })
     return (
       <>
         <wardic.ul wardRef={list}>
@@ -405,22 +404,15 @@ export const KGiven = (): JSX.Element =>
             <wardic.div wardRef={toast}>toast</wardic.div>
           </Show>
         </AnimatePresence>
-        <Reorder.Group groupRef={group}>
-          <For each={items()}>
-            {(value) => {
-              const item = reorderItem(group, { value })
-              return <Reorder.Item wardRef={item}>{value}</Reorder.Item>
-            }}
-          </For>
-        </Reorder.Group>
       </>
     )
   })
 
 /**
  * Listening wards given to `wardRef` (#398): the element's motion props beside them, a Variant child
- * building its own node in the parent it renders in, one made with a `parent`, and a given group and
- * item with their element props.
+ * building its own node in the parent it renders in, and one made with a `parent`. A given group and
+ * item went with `Reorder`'s components, the hooks' utilities since (probe: hooks-first, the Reorder
+ * round's Q6).
  */
 export const KListening = (): JSX.Element =>
   keyed(() => {
@@ -429,8 +421,6 @@ export const KListening = (): JSX.Element =>
     const row = ward()
     const list = ward({ initial: "a", animate: "b", variants: VARIANTS })
     const tip = ward(undefined, { parent: list })
-    const [items, setItems] = createSignal(["a", "b"])
-    const group = reorderGroup({ values: items, onReorder: setItems })
     return (
       <>
         <wardic.div wardRef={card} initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ width: "10px" }}>card</wardic.div>
@@ -439,14 +429,6 @@ export const KListening = (): JSX.Element =>
         </wardic.ul>
         <wardic.ul wardRef={list} />
         <wardic.p wardRef={tip} variants={VARIANTS}>tip</wardic.p>
-        <Reorder.Group groupRef={group} axis="y">
-          <For each={items()}>
-            {(value) => {
-              const item = reorderItem(group, { value })
-              return <Reorder.Item wardRef={item} initial={{ opacity: 0.5 }} animate={{ opacity: 1 }}>{value}</Reorder.Item>
-            }}
-          </For>
-        </Reorder.Group>
       </>
     )
   })

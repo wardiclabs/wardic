@@ -738,7 +738,7 @@ export const madeRune = (config: object): object =>
  */
 export const fixedRunes = <R extends ReadonlyArray<unknown>>(runes: R): R => {
   if (DEV) Arr.forEach(runes, fixInPlace)
-  if (!Arr.some(runes, isProxied)) return runes
+  if (!Arr.some(runes, readsThrough)) return runes
   return untrack(() => Arr.map(runes, fixedRune)) as unknown as R
 }
 
@@ -751,6 +751,20 @@ const KEPT_AS_GIVEN: ReadonlySet<string> = new Set(["custom", "layoutDependency"
 
 /** A store, or Solid's merged or omitted props: read through, never frozen. */
 const isProxied = (value: unknown): boolean => Predicate.isObject(value) && $PROXY in value
+
+/**
+ * A carried rune ({@link CarriedRune}), a Reorder list, a function whose own keys are what it gives: an
+ * object or a function (`isObjectKeyword`, where `isObject` is no function), asked of every rune of
+ * every ward as it's made, so no `dual` call.
+ */
+const isCarried = (value: unknown): boolean => Predicate.isObjectKeyword(value) && CARRIED in value
+
+/**
+ * A rune read through an object of its keys as they are now: a store, Solid's merged props, or a
+ * carried rune, which as itself was taken for a ward's config where it alone gave the ward keys, and a
+ * function is no config (the Reorder round's utilities: a group with no motion props of its own).
+ */
+const readsThrough = (value: unknown): boolean => isProxied(value) || isCarried(value)
 
 /** Plain data a rune holds: an array, or an object of no class, and no store or Solid's merged props. */
 const isPlainData = (value: unknown): value is Readonly<Record<string, unknown>> => {
@@ -785,11 +799,11 @@ const freezeValues = (rune: Readonly<Record<string, unknown>>): void => {
 
 /**
  * `rune` fixed: frozen, and given back. A store or Solid's merged props, which change by their own
- * rules and aren't ours to freeze, as an object of the keys they have now, frozen, each a getter read
- * through them. An object of a class is given back as it is.
+ * rules and aren't ours to freeze, and a carried rune, as an object of the keys they have now, frozen,
+ * each a getter read through them. An object of a class is given back as it is.
  */
 const fixedRune = (rune: unknown): unknown => {
-  if (isProxied(rune)) return keysThrough(rune as Readonly<Record<string, unknown>>)
+  if (readsThrough(rune)) return keysThrough(rune as Readonly<Record<string, unknown>>)
   if (!isPlainData(rune)) return rune
   if (!Object.isFrozen(rune)) Object.freeze(rune)
   return rune

@@ -7,10 +7,11 @@
 // - GW2: `card.read(key)` and `card.atom(key)`, asked before the element mounts, follow it.
 // - GW3: `style` goes over the config's, key by key, `ref` gets the element, the element's own props
 //   pass through.
-// - GW4 (#398): a key set both in a given ward and on its element is an error naming it, on `wardic.*`,
-//   `wardic.create` and `Reorder.Item` (its `value`), a type error too; a group's config key on a given
-//   group's `Reorder.Group` too (at setup: a group's type doesn't carry its config). One set in one
-//   place only goes (`listening-ward.browser.test.tsx`).
+// - GW4 (#398): a key set both in a given ward and on its element is an error naming it, on `wardic.*`
+//   and `wardic.create`, a type error too. One set in one place only goes
+//   (`listening-ward.browser.test.tsx`). A group or an item given to `Reorder.Group` or `Reorder.Item`
+//   is no form of theirs since they're the hooks' utilities (probe: hooks-first, the Reorder round's Q6),
+//   so GW12 and GW13, which gave them one, went with it.
 // - GW5: `ward(config, { parent })`: a ward made beside its parent inherits its variant name and
 //   joins its stagger, in the order the children were made; a parent's `when: "beforeChildren"` holds
 //   it until the parent, driven by its component, has landed.
@@ -25,30 +26,15 @@
 //   is fine.
 // - GW10: `wardic.create(Component)` drives the forwarded element, with the drag defaults on it.
 // - GW11: a `next` for a gesture, asked of the given ward, starts its recognizer on the element.
-// - GW12: `Reorder.Group groupRef={list}` and `Reorder.Item wardRef={row}` reorder by drag and by
-//   keyboard, and the row's events are its own.
-// - GW13: a plain ward, or another group's item, given to `Reorder.Item` is an error.
 import { DomLive } from "@wardic/dom"
-import {
-  AnimatePresence,
-  fromAtom,
-  Reorder,
-  type ReorderGroup,
-  reorderGroup,
-  reorderItem,
-  type Ward,
-  ward,
-  wardic,
-  WardicProvider,
-} from "@wardic/solid"
+import { AnimatePresence, fromAtom, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createSignal, Errored, flush, For, Show } from "solid-js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { userEvent } from "vitest/browser"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
-import { add, centreOf, glide, mountReorder, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
+import { centreOf, mouse, resetScene, wait } from "./reorder-scene.tsx"
 
 const BOX = { width: "40px", height: "40px" } as const
 const TWEEN = { type: "tween", duration: 0.15 } as const
@@ -163,7 +149,7 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
     expect(got).toBe(box)
   })
 
-  it("GW4: a key set both in a given ward and on its element is an error naming it; a group's config key too", async () => {
+  it("GW4: a key set both in a given ward and on its element is an error naming it", async () => {
     const twice = await caught(() => {
       const card = ward({ animate: { opacity: 1 } })
       // @ts-expect-error -- `animate` set both in the given ward and on the element (#398)
@@ -178,25 +164,6 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
       return <Plain wardRef={card} initial={{ opacity: 0 }} />
     })
     expect(wrapped).toContain("`initial` set both in the ward given to wardRef and on the element")
-
-    const item = await caught(() => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const row = reorderItem(list, { value: "a" })
-      return (
-        <Reorder.Group groupRef={list}>
-          {/* @ts-expect-error -- an item is made with its value (#398) */}
-          <Reorder.Item wardRef={row} value="a" />
-        </Reorder.Group>
-      )
-    })
-    expect(item).toContain("Reorder.Item: `value` set both in the ward given to wardRef and on the element")
-
-    const group = await caught(() => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      // @ts-expect-error -- a group is made with its values (#398)
-      return <Reorder.Group groupRef={list} values={["a"]} />
-    })
-    expect(group).toContain("Reorder.Group: `values` set both in the group given to groupRef and on the element")
     expect(unhandled).toEqual([])
   })
 
@@ -444,53 +411,5 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
     await mouse.up(c)
     const tap = await Promise.race([tapped, wait(1500).then(() => undefined)])
     expect(tap, "the tap, heard").toBeDefined()
-  })
-})
-
-describe("Reorder's components given a group and its items (#349)", () => {
-  it("GW12: Reorder.Group groupRef={list} and Reorder.Item wardRef={row} reorder by drag and by keyboard", async () => {
-    const s = await mountReorder({ given: true })
-    const g = centreOf(s.item("a"))
-    await mouse.down(g)
-    await glide(g, add(g, 0, 130), 14)
-    await wait(200)
-    await mouse.up(add(g, 0, 130))
-    await settle()
-    expect(s.order().indexOf("a"), "dragged two slots down").toBe(2)
-    s.item("b").focus()
-    await userEvent.keyboard(" ")
-    await userEvent.keyboard("{ArrowDown}")
-    await userEvent.keyboard(" ")
-    await settle()
-    expect(s.order().indexOf("b"), "lifted and dropped one down by keyboard").toBe(1)
-    expect(s.item("b").getAttribute("tabindex"), "the item's keyboard tab stop").toBe("0")
-    expect(s.item("b").getAttribute("aria-describedby"), "the group's instructions").toBeTruthy()
-  })
-
-  it("GW13: a plain ward, or another group's item, given to Reorder.Item is an error", async () => {
-    const plain = await caught(() => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const card = ward({ animate: { opacity: 1 } })
-      return (
-        <Reorder.Group groupRef={list}>
-          {/* @ts-expect-error -- a plain ward isn't a Reorder item (#349) */}
-          <Reorder.Item wardRef={card} />
-        </Reorder.Group>
-      )
-    })
-    expect(plain).toContain("Reorder.Item: the ward in wardRef isn't a Reorder item")
-
-    const other = await caught(() => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const elsewhere: ReorderGroup<string> = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const row = reorderItem(elsewhere, { value: "a" })
-      return (
-        <Reorder.Group groupRef={list}>
-          <Reorder.Item wardRef={row} />
-        </Reorder.Group>
-      )
-    })
-    expect(other).toContain("Reorder.Item: the item in wardRef is another group's")
-    expect(unhandled).toEqual([])
   })
 })

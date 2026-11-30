@@ -12,8 +12,7 @@
 // - RS5: `Reorder.Item` outside a `Reorder.Group` throws, as Motion's does.
 // - RS6 (#257 item 3): a group's `next("reorderEnd")` never settles on a server and its `each` ends at
 //   once: nothing happens there. `Reorder.Group`'s `groupRef` hands the group over there too.
-// - RS7 (#748): an item's `value` is of any type, never its element's own `value` attribute; an item made
-//   with `reorderItem` and given as `wardRef` still takes none beside it.
+// - RS7 (#748): an item's `value` is of any type, never its element's own `value` attribute.
 import { Reorder, type ReorderGroup, reorderGroup, type ReorderItemComponentProps, reorderItem } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -169,7 +168,7 @@ describe("<Reorder> on a server, on Solid 2", () => {
     expect(settled, "next never settles").toBe(false)
   })
 
-  it("RS7 (#748): an item's value is of any type, never its element's own value attribute; a kept item takes none beside it", () => {
+  it("RS7 (#748): an item's value is of any type, never its element's own value attribute", () => {
     type Todo = { readonly id: number; readonly name: string }
     const TODOS: ReadonlyArray<Todo> = [{ id: 1, name: "One" }, { id: 2, name: "Two" }]
     const todoList = () => (
@@ -185,12 +184,7 @@ describe("<Reorder> on a server, on Solid 2", () => {
     void direct
     const valueOf = <V,>(props: ReorderItemComponentProps<V>): V | undefined => props.value
     expectTypeOf(valueOf({ value: { id: 1 } })).toEqualTypeOf<{ id: number } | undefined>()
-    const kept = () => {
-      const list = reorderGroup({ values: VALUES, onReorder: () => {} })
-      const row = reorderItem(list, { value: "a" })
-      // @ts-expect-error an item made with `reorderItem` is made with its value: none beside it
-      return <Reorder.Item wardRef={row} value="a" />
-    }
-    void kept
+    // An item made with `reorderItem` and given as `wardRef` went with the component, the hooks'
+    // utility since (probe: hooks-first, the Reorder round's Q6).
   })
 })

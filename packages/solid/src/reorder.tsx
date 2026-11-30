@@ -72,7 +72,7 @@ import { configView, type PerKey } from "./config-view.ts"
 import { useBrought, useWardicRuntime } from "./provider.tsx"
 import { useLayoutServices } from "./layout-projection.tsx"
 import { type AnyWard, spreadPropsOf, type Ward, withSpreadProps, type WardConfig, type WardConfigValues, wardConfigView, type WardInternals, type WardOptions, type WardShare, type WardStyle, wardWith } from "./ward.tsx"
-import { drivenWard, type GivenWard, givenOf, handOver, listOf, refsOf, sets, setKeysOf, staticElementOf, type WardicBeside, type WardicMotion, type WardRefCallback, type WardSetKey } from "./element.tsx"
+import { drivenWard, givenOf, handOver, listOf, refsOf, sets, setKeysOf, staticElementOf, type WardicMotion, type WardRefCallback } from "./element.tsx"
 import { w } from "./w.tsx"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED } from "./solid-reactivity.ts"
 import { eachOf, neverLands, NO_EVENTS, serverWhen, Waiters, whenOf } from "./waiters.ts"
@@ -635,17 +635,14 @@ const GroupContext = createContext<ReorderGroup<unknown> | null>(null)
 /** An element tag a `<Reorder>` group or item can render. */
 export type ReorderElementTag = keyof JSX.IntrinsicElements
 
-/**
- * `Reorder.Group`'s group: its config as props, `groupRef` handing the group out, or a group made with
- * `reorderGroup` given to `groupRef`, with the options its config doesn't set beside it. A key given
- * both ways is an error.
- */
-// #349, #398. A key set twice is caught at setup; in the types only for `values` and `onReorder`, which
-// every group sets: a group's type doesn't carry its config.
+/** `Reorder.Group`'s group: its config as props, `groupRef` handing the group out. */
+// #349, #398.
 export type ReorderGroupOf<V> =
-  | {
+  {
     readonly values: ReadonlyArray<V>
     readonly onReorder: (values: Array<V>) => void
+    /** What makes two of `values` one item, where your app makes them again: see the group config's `key`. Read once. */
+    readonly key?: ((value: V) => unknown) | undefined
     readonly axis?: CoreReorder.Axis | undefined
     readonly keyboard?: boolean | undefined
     readonly announcements?: Partial<CoreReorder.Announcements<V>> | undefined
@@ -656,19 +653,9 @@ export type ReorderGroupOf<V> =
      */
     readonly groupRef?: GroupRefCallback<V> | undefined
   }
-  | {
-    /**
-     * A group made with `reorderGroup`, which the component renders, with the options its config
-     * doesn't set beside it: never `values` or `onReorder`, which a group is made with.
-     */
-    readonly groupRef: AnyReorderGroup<V>
-    readonly values?: never
-    readonly onReorder?: never
-    readonly axis?: CoreReorder.Axis | undefined
-    readonly keyboard?: boolean | undefined
-    readonly announcements?: Partial<CoreReorder.Announcements<V>> | undefined
-    readonly instructions?: string | undefined
-  }
+// A group made with `reorderGroup` given to `groupRef` to drive was a form of the component's too: no
+// more since `Reorder.Group` is the hooks' utility over `createReorder` (probe: hooks-first, the Reorder
+// round's Q6), which makes its own.
 
 /** A function `groupRef` gives the component's group: never a group, which it would take instead. */
 export type GroupRefCallback<V> = ((list: ReorderGroup<V>) => void) & { readonly [REORDER_GROUP]?: never }
@@ -687,26 +674,18 @@ export type ReorderGroupComponentProps<V, Tag extends ReorderElementTag = "ul"> 
 /** A `<Reorder>` item's motion props: any but `layoutId` and `drag`, its `layout` a Layout mode. */
 type ItemMotionProps = Omit<WardicMotionProps, "layout" | "layoutId" | "drag">
 
-/**
- * `Reorder.Item`'s item: its `value`, its `layout` and its motion props, `wardRef` handing its ward out,
- * or an item made with `reorderItem` given to `wardRef`, with the keys its config `C` doesn't set
- * beside it, as beside a ward: never `value`, which an item is made with.
- */
+/** `Reorder.Item`'s item: its `value`, its `layout` and its motion props, `wardRef` handing its ward out. */
 // #349, #398.
-export type ReorderItemOf<V, C = {}> =
-  | (ItemMotionProps & {
+export type ReorderItemOf<V, _C = {}> =
+  ItemMotionProps & {
     /** Its value in the group's `values`, of any type, not its element's `value` attribute. Read once. */
     readonly value: V
     readonly layout?: ReorderItemLayout
     readonly wardRef?: WardRefCallback | undefined
-  })
-  | (WardicBeside<C, ItemMotionProps> & {
-    readonly wardRef: AnyReorderItem<V> & GivenWard<C>
-    readonly value?: never
-    readonly layout?: "layout" extends WardSetKey<C> ? never : ReorderItemLayout
-    readonly tabindex?: "tabindex" extends WardSetKey<C> ? never : number
-    readonly "aria-describedby"?: "aria-describedby" extends WardSetKey<C> ? never : string
-  })
+  }
+// An item made with `reorderItem` given to `wardRef` to drive was a form of the component's too, `C` its
+// config: no more since `Reorder.Item` is the hooks' utility (probe: hooks-first, the Reorder round's Q6).
+// `C` stays, so a type that names it still reads.
 
 /**
  * `Reorder.Item`'s props: its item ({@link ReorderItemOf}), `as`, the element it renders (`"li"` by

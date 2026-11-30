@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest"
 const HOOKS = join(import.meta.dirname, "../src/hooks")
 
 /** The utility components, by their file under `src/hooks/`. */
-const UTILITIES: ReadonlyArray<string> = ["presence.tsx", "elements.tsx"]
+const UTILITIES: ReadonlyArray<string> = ["presence.tsx", "elements.tsx", "reorder-elements.tsx"]
 
 /** What a utility may import from outside Wardic. */
 const outside = (source: string): boolean => source === "solid-js" || source === "@solidjs/web" || source.startsWith("effect/")

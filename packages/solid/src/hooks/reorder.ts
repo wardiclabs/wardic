@@ -119,15 +119,28 @@ const itemConfigOf = <T>(config: WardConfig, item: T, propKeys: PropKeys): Reord
  * </ul>
  */
 export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...runes: ReadonlyArray<RowRune<T>>): ReorderList<T> => {
+  // Each option read through the source where the group reads it, so one that changes is followed: a
+  // component's props, `<Reorder.Group>`'s (the Reorder round's utilities). `onReorder` as it is at each
+  // new order, and `key` once, as the group reads it.
   const list = reorderGroup<T>({
     values: source.each,
-    onReorder: source.onReorder,
+    onReorder: (items) => source.onReorder(items),
     key: source.key,
-    axis: source.axis,
-    keyboard: source.keyboard,
-    announcements: source.announcements,
-    instructions: source.instructions,
-    style: source.style,
+    get axis() {
+      return source.axis
+    },
+    get keyboard() {
+      return source.keyboard
+    },
+    get announcements() {
+      return source.announcements
+    },
+    get instructions() {
+      return source.instructions
+    },
+    get style() {
+      return source.style
+    },
   })
   /**
    * A row's ward: the group's item for `item`, of the config its runes join into. Its Features are a

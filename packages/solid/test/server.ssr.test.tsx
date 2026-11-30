@@ -40,8 +40,7 @@
 // - SV23 (#398): a Listening ward given to `wardRef` renders the Starting style of its element's
 //   motion props, merged with its config: the element's `initial`, the ward's `style` under the
 //   element's; its element's `variants` start from the parent it renders in, or the one it was made
-//   with; its element's names pass down to its children; a given item's element props render on its
-//   element.
+//   with; its element's names pass down to its children.
 import * as Renderer from "@wardic/core/Renderer"
 import * as DomRenderer from "@wardic/dom/DomRenderer"
 import {
@@ -59,9 +58,7 @@ import {
   createTime,
   createTransform,
   createVelocity,
-  Reorder,
   reorderGroup,
-  reorderItem,
   ward,
   wardic,
 } from "@wardic/solid"
@@ -507,19 +504,8 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
       )
     }
     expectStartingStyle(named(serve(() => <Apart />), "p")[0], { opacity: 0 })
-
-    const Rows = () => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const item = reorderItem(list, { value: "a" })
-      return (
-        <Reorder.Group groupRef={list} axis="x">
-          <Reorder.Item wardRef={item} initial={{ opacity: 0.25 }} tabindex={-1} />
-        </Reorder.Group>
-      )
-    }
-    const [li] = named(serve(() => <Rows />), "li")
-    expectStartingStyle(li, { opacity: 0.25 })
-    expect(li?.attrs.tabindex).toBe("-1")
+    // A group and an item given to `Reorder.Group` and `Reorder.Item` went with their components, the
+    // hooks' utilities since (probe: hooks-first, the Reorder round's Q6).
   })
 
   it("SV24: createFollowValue reads its source on a server, a unit string as it is; its jump does nothing (#441)", () => {

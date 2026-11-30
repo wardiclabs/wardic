@@ -14,17 +14,16 @@
 // - LW7: `ward(…, { parent: card })` naming a Listening ward is an error with the ways out.
 // - LW8: a ward that carries its variants keeps the keys its node reads: one on the element is an error
 //   saying so; any other (`exit`, `style`) goes, and its exit plays.
-// - LW9: `Reorder.Group groupRef={list}` with the group's config props it doesn't set on the element:
-//   its `axis` reaches the items, and follows the prop; one it sets is an error.
-// - LW10: `Reorder.Item wardRef={row}` with its motion and its `tabindex` on the element.
+// - LW9 and LW10 gave a group to `Reorder.Group`'s `groupRef` and an item to `Reorder.Item`'s `wardRef`:
+//   no form of theirs since they're the hooks' utilities (probe: hooks-first, the Reorder round's Q6).
 // - LW11: `ward()` spread on a plain element: a listener, with no motion.
 // - LW12: the types: a key set twice, or a node key beside a ward that carries its variants, is a type
 //   error; anything else goes, and a callback's ward is still typed.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, Reorder, reorderGroup, reorderItem, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
-import { createSignal, Errored, flush, For, Show } from "solid-js"
+import { createSignal, Errored, flush, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -245,49 +244,6 @@ describe("a ward that only listens (#398)", () => {
       return Bool.not(el.isConnected)
     }, 2000)
     expect(fading, "the element's exit played").toBe(true)
-  })
-
-  it("LW9: Reorder.Group groupRef={list} with the group's config on the element", async () => {
-    const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
-    const [axis, setAxis] = createSignal<"x" | "y">("x")
-    let list!: ReturnType<typeof reorderGroup<string>>
-    const { host } = mountUi(() => {
-      list = reorderGroup({ values: items, onReorder: setItems })
-      return (
-        <Reorder.Group groupRef={list} axis={axis()} keyboard={false} style={{ display: "flex" }}>
-          <For each={items()}>{(value) => <Reorder.Item value={value} data-at={value} style={BOX} />}</For>
-        </Reorder.Group>
-      )
-    })
-    await frames(4)
-    expect(list.axis(), "the element's axis").toBe("x")
-    expect(at(host, "a").style.getPropertyValue("touch-action"), "an x group's items pan on y").toBe("pan-y")
-    expect(list.keyboard(), "the element's keyboard").toBe(false)
-    setAxis("y")
-    flush()
-    expect(at(host, "a").style.getPropertyValue("touch-action"), "it follows the element's axis").toBe("pan-x")
-
-    const duplicate = await caught(() => {
-      const twice = reorderGroup({ values: ["a"], onReorder: () => {}, axis: "x" })
-      return <Reorder.Group groupRef={twice} axis="y" />
-    })
-    expect(duplicate).toContain("Reorder.Group: `axis` set both in the group given to groupRef and on the element")
-  })
-
-  it("LW10: Reorder.Item wardRef={row} with its motion and its tabindex on the element", async () => {
-    const { host } = mountUi(() => {
-      const list = reorderGroup({ values: ["a"], onReorder: () => {} })
-      const row = reorderItem(list, { value: "a" })
-      return (
-        <Reorder.Group groupRef={list}>
-          <Reorder.Item wardRef={row} data-at="a" tabindex={-1} initial={{ opacity: 0.3 }} animate={{ opacity: 0.7 }} transition={TWEEN} style={BOX} />
-        </Reorder.Group>
-      )
-    })
-    const el = at(host, "a")
-    await until(() => Math.abs(opacityOf(el) - 0.7) < 0.01, 2000)
-    expect(opacityOf(el), "the element's animate").toBeCloseTo(0.7, 2)
-    expect(el.getAttribute("tabindex"), "the element's tabindex over the item's").toBe("-1")
   })
 
   it("LW11: ward() spread on a plain element: a listener, with no motion", async () => {

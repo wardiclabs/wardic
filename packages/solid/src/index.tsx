@@ -295,13 +295,14 @@ export type { FollowAccessor, FollowValueOptions, Live, LiveSource, SpringAccess
 
 /**
  * `<Reorder>` (ADR-0020, ADR-0037; #209 PR 3b): `reorderGroup(config)` and `reorderItem(list, config)`,
- * refs carrying their props as a ward is, and Motion's `Reorder.Group` / `Reorder.Item` on them.
+ * refs carrying their props as a ward is, and Motion's `Reorder.Group` / `Reorder.Item`, the hooks'
+ * utilities over `createReorder` (probe: hooks-first, the Reorder round).
  */
+export { Reorder } from "./reorder-components.tsx"
 export {
   type AnyReorderGroup,
   type AnyReorderItem,
   type GroupRefCallback,
-  Reorder,
   type ReorderElementTag,
   type ReorderGroup,
   type ReorderGroupComponentProps,

@@ -70,7 +70,7 @@ describe("each helper's hydration ids", () => {
     ["KH10", "reorderGroup and reorderItem", "KReorderFactories"],
     ["KH11", "a kept ward: spread, ref, read, Provider", "KWard"],
     ["KH12", "wardic.create(Component)", "KCreate"],
-    ["KH13", "wards given to wardRef and groupRef (#349)", "KGiven"],
+    ["KH13", "wards given to wardRef (#349)", "KGiven"],
     ["KH14", "when(name) on a ward, a group and a presence handle (#355)", "KWhen"],
     ["KH15", "Listening wards given to wardRef, their element's props beside them (#398)", "KListening"],
   ] as const

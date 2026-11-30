@@ -38,6 +38,9 @@
 // - RW1 (rows made by hand): `list.row(item, ...runes)` in an app's own `<For>`: each row takes the
 //   list's runes and its own, b tilting while held where the rest only lift; a drag and the keys
 //   reorder them; and the list makes no `rows()` that nothing reads.
+// - RW2 (found building the utilities): a list of no runes as a ward's only rune, its rows made by hand of
+//   none: the element is still the group's, where the list alone was taken for the ward's config, and
+//   each row a Reorder item, where a ward of no runes was made a plain one.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
@@ -857,5 +860,46 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     await settle()
     expect(reorders, "then c a place down by the keys").toEqual(["acbd", "abcd"])
     expect(made.count, "the rows kept as they moved").toBe(4)
+  })
+
+  it("RW2: a list of no runes as a ward's only rune, its rows made by hand of none: the element is still the group's, and each row a Reorder item, a tab stop that reorders", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+    const reorders: Array<string> = []
+    const Page = (): JSX.Element => {
+      const list = createReorder({
+        each: order,
+        onReorder: (next) => {
+          reorders.push(next.join(""))
+          setOrder(next)
+        },
+      })
+      const shelf = createWard(list)
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" data-shelf {...shelf}>
+            <For each={order()}>
+              {(item) => {
+                const row = list.row(item)
+                return (
+                  <li class="hr-row" data-value={item} {...row}>
+                    {item}
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    await settle()
+    const rowEl = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    expect((host.querySelector("[data-shelf]") as HTMLElement).style.getPropertyValue("overflow-anchor"), "the group's style").toBe("none")
+    expect(Arr.map(["a", "b", "c", "d"], (value) => rowEl(value).getAttribute("tabindex")), "each row a tab stop").toEqual(["0", "0", "0", "0"])
+    const { to } = await dragBy(rowEl("b"), 0, 46, 23)
+    await mouse.up(to)
+    await settle()
+    expect(reorders, "b dragged past c").toEqual(["acbd"])
   })
 })
