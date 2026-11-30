@@ -337,6 +337,24 @@ describe("WardicThree: a scene's objects by Motion's keys", () => {
     expect([shader.uniforms.uProgress!.value, shader.uniforms.uDone!.value]).toEqual([1, 1])
     wardic.dispose()
   })
+
+  it("WT20: a mesh's animation has ended: landed at its landing, not at a stop, nor once a later call takes its key (#955)", async () => {
+    const wardic = WardicThree.make()
+    const clock = { time: 0 }
+    const slow = { type: "tween", duration: 0.5, ease: "linear" } as const
+    const lands = wardic.animate(box(), { x: 1 }, LINEAR)
+    const stops = wardic.animate(box(), { x: 1 }, slow)
+    const taken = box()
+    const takes = wardic.animate(taken, { y: 1 }, slow)
+    await tick()
+    pump(wardic, 3, clock)
+    stops.stop()
+    wardic.animate(taken, { y: 0 }, LINEAR)
+    await tick()
+    pump(wardic, 12, clock)
+    expect(await Promise.all([lands.ended, stops.ended, takes.ended])).toEqual([{ landed: true }, { landed: false }, { landed: false }])
+    wardic.dispose()
+  })
 })
 
 describe("WardicThree: a material other meshes share, in dev", () => {

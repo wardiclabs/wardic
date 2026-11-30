@@ -21,6 +21,8 @@
 //   has lost it, and ends without landing (#951).
 // - CV10: a seek before that call's end, its carried leg ended, takes that key back, and the call lands,
 //   the ward settling too (#951).
+// - CV11: `ended` resolves at any end, with whether it landed: at `complete()`, `cancel()` and `stop()`
+//   (#955).
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
@@ -311,5 +313,29 @@ describe("createAnimate on Solid 2 (#433)", () => {
     expect(call.state).toBe("finished")
     expect(xOf(w)).toBeCloseTo(40, 0)
     await until(() => Bool.not(isPending(() => card.settled())), 4000, "the ward settled")
+  })
+
+  it("CV11: ended resolves at any end with whether it landed: true at complete(), false at cancel() and stop(), where finished never resolves (#955)", async () => {
+    const { animate } = mountScope(() => (
+      <>
+        <div id="e1" style={BOX} />
+        <div id="e2" style={BOX} />
+        <div id="e3" style={BOX} />
+      </>
+    ))
+    await frames(2)
+    const completed = animate(byId("e1"), { x: 100 }, { duration: 2, ease: "linear" })
+    const cancelled = animate(byId("e2"), { x: 100 }, { duration: 2, ease: "linear" })
+    const stopped = animate(byId("e3"), { x: 100 }, { duration: 2, ease: "linear" })
+    let finishedAny = false
+    void cancelled.then(() => (finishedAny = true))
+    void stopped.then(() => (finishedAny = true))
+    await frames(4)
+    completed.complete()
+    cancelled.cancel()
+    stopped.stop()
+    expect(await Promise.all([completed.ended, cancelled.ended, stopped.ended])).toEqual([{ landed: true }, { landed: false }, { landed: false }])
+    await frames(2)
+    expect(finishedAny, "finished resolves only at a landing").toBe(false)
   })
 })
