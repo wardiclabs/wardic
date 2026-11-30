@@ -22,8 +22,9 @@
 // `Renderer` keeps its shape and a Renderer provided over an Environment's (a test's, one that adds a key)
 // is projected with its own `project`.
 import type * as Renderer from "../Renderer.ts"
-import * as Option from "effect/Option"
+import type * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import { carriedOf, carry } from "../internal/carried.ts"
 
 /** One target's projector: its values' patch, which it may rewrite at its next call. */
 export type Projector = (values: Record<string, unknown>) => Renderer.Patch
@@ -37,19 +38,8 @@ type Service = Renderer.Renderer["Service"]
 /** Where a Renderer's value carries its projector's maker. */
 const KEY: unique symbol = Symbol.for("@wardic/core/unstable/Projector")
 
-/** A Renderer carrying its projector's maker. */
-type Carrying = Service & { readonly [KEY]: Make }
-
 /** `renderer`, carrying `make`, which makes a projector for each of its targets. */
-export const attach = (renderer: Service, make: Make): Service => {
-  const carrying: Carrying = { ...renderer, [KEY]: make }
-  return carrying
-}
+export const attach = (renderer: Service, make: Make): Service => carry(renderer, KEY, make)
 
 /** What makes `renderer`'s projectors: `None` for a Renderer that carries none. */
-export const makerOf = (renderer: Service): Option.Option<Make> => {
-  if (!Predicate.hasProperty(renderer, KEY)) return Option.none()
-  const make = renderer[KEY]
-  if (!Predicate.isFunction(make)) return Option.none()
-  return Option.some(make as Make)
-}
+export const makerOf = (renderer: Service): Option.Option<Make> => carriedOf(renderer, KEY, Predicate.isFunction) as Option.Option<Make>

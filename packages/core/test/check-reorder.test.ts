@@ -1,6 +1,7 @@
 import type * as Box from "@wardic/core/Box"
 import * as Reorder from "@wardic/core/Reorder"
 import { expect, it } from "@effect/vitest"
+import { seeded } from "./seeded.ts"
 
 // The Crossover (ADR-0020, grill decisions 3 and 4): Motion's `checkReorder`, ported, and its
 // `detectAxis`'s answers, in linear time (#710), with the single-axis neighbour chosen by position.
@@ -223,15 +224,6 @@ const motionDetectAxis = (layouts: ReadonlyArray<Box.Box>): Reorder.Axis => {
   }
   if (x) return "x"
   return "y"
-}
-
-/** A seeded generator, so every run checks the same lists. */
-const seeded = (seed: number): (() => number) => {
-  let state = seed
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296
-    return state / 4294967296
-  }
 }
 
 /** A list's boxes, as `[left,right|top,bottom]`: JSON would print NaN and the infinities as null. */

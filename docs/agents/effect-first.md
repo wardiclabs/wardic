@@ -70,7 +70,7 @@ Input-event code (recognizers, reorder, the held pointer) runs per gesture event
 - **No `!` here either.**
   - An index that is in range by construction is a plain read, `xs[i]`, never `Arr.getUnsafe(xs, i)`: that's a `dual` call with a bounds check, which V8 doesn't reduce to an index (×2.5–6 a read, and every frame workload faster without it; ADR-0030). tsconfig has no `noUncheckedIndexedAccess`, so `xs[i]` already types as `T`. Lint holds it in the per-frame loop files and `Easing.ts`.
   - A value that is present by construction uses `UndefinedOr.getOrThrow(x)`, which measured free. It throws (a defect) rather than returning `undefined`.
-  - A loop over a record's keys runs over an array of `[key, value]` pairs built when the stream is built (`Rec.toEntries`).
+  - A loop over a record's keys runs over an array of `[key, value]` pairs built when the stream is built (`Rec.toEntries`), or over its keys beside arrays of what each needs, as a blend's keys and their lanes (#1036).
 - **Arithmetic stays arithmetic:** `a + b`, not `Num.sum(a, b)`.
 
 A change on the per-frame path is checked with `bun run bench:core --base main`. A workload fails when it's more than 5% slower with three pairs in four slower, or when Node's bytes per frame rise more than 5% (ADR-0025, decision 4), in an engine's run and again in its rerun (ADR-0025, *Amendment (#545)*). A noisy engine runs once more before the bench gives up on it.
