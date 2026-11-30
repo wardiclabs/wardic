@@ -167,6 +167,9 @@ const GATE = 1.01
  * 410, 381 and 394 B): a blend machine's pairs of numbers that core's number blend takes, computed in its own loop,
  * and the registry's check that says which those are (ADR-0030, *Amendment (#1036)*), core's 1.0 KB of it minified
  * in every app.
+ * #955 raised three, to 201.5, 247.9 and 255.7, by what they measured, 106–137 B each (137, 137 and 106 B): the
+ * Playback controls' `ended`, a promise of any end with whether it landed (ADR-0061, *Amendment (#955)*), in the
+ * apps that bundle the imperative `animate`. `s1-slim` and `s2-slim` don't, and were 0 B.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -187,7 +190,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.2, "s2-slim": 120.9, "f-slim": 201.3, "t2-stage": 247.7, "t2-features": 255.6 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.2, "s2-slim": 120.9, "f-slim": 201.5, "t2-stage": 247.9, "t2-features": 255.7 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

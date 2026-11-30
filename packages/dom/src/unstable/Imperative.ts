@@ -41,6 +41,7 @@ export type {
   AnimateEnv,
   AnimationWatch,
   WardicAnimateOptions,
+  WardicAnimationEnd,
   WardicFunctionSegment,
   WardicPlaybackControls,
   WardicPlayState,
