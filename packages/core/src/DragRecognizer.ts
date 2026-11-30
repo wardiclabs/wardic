@@ -531,7 +531,6 @@ export interface AdoptableDrag extends WatchedDrag {
 /** A plain watch's ends from outside (#539): shared, and doing nothing. */
 const NO_ENDS: AdoptableDrag = { stop: constVoid, cancel: constVoid }
 
-/** A drag's downs (#431): its own presses unless it doesn't `listen`, and those it adopted; each gesture's threshold its `threshold`'s, else 3. */
 /**
  * Which downs a drag claims by its `listen` (#431): every one, only those adopted, or, read at each down,
  * either (probe: behaviour-runes, a grip's). Built once, at module load.
@@ -545,6 +544,7 @@ const claimsOf: (listen: boolean | LazyArg<boolean>) => (down: InputSource.Point
   }),
 )
 
+/** A drag's downs (#431): its own presses unless it doesn't `listen`, and those it adopted; each gesture's threshold its `threshold`'s, else 3. */
 const dragDownsOf = (listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]): Downs => ({
   claims: claimsOf(listen),
   thresholdOf: UndefinedOr.match(threshold, {
