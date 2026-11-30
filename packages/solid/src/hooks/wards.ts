@@ -218,8 +218,8 @@ export interface Keeping<T> {
   readonly wardFor?: ((item: T) => HookWardOf) | undefined
 }
 
-/** A row's own rune: what a function among the runes gives of it, or the rune as it is. */
-const runeFor = <T>(rune: RowRune<T>, row: Row<T>): Rune => {
+/** A row's own rune: what a function among the runes gives of it, or the rune as it is. A Reorder list's row made by hand takes its runes so too (`createReorder`'s `row`). */
+export const runeFor = <T>(rune: RowRune<T>, row: Row<T>): Rune => {
   if (Predicate.isFunction(rune)) return rune(row)
   return rune
 }

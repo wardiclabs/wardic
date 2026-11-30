@@ -21,6 +21,8 @@
  *   a layout element the group drags along its axis, raised while it's held, and a tab stop for the
  *   keyboard reorder.
  * - **The runes** are every row's, and a function among them is called for each row, as a list's are.
+ * - **Rows made by hand:** `list.row(item, ...runes)` in the app's own `<For>`, for runes that differ by
+ *   item: the list's runes, then the item's own. `rows()` is made only once it's read.
  * - **The group's own** is what a Reorder group's is: `move(item, toIndex)`, its `axis()`, and
  *   `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`.
  * - **The list's element** takes motion of its own by a ward: give it the list as a rune beside its
@@ -35,15 +37,17 @@
  */
 import * as Arr from "effect/Array"
 import { identity } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
-import type { Accessor } from "solid-js"
+import { type Accessor, getOwner, runWithOwner, untrack } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
 import { auto, fixed, rawWardOf } from "./ward.ts"
 import { type CarriedRune, carriedRune, type OnThePage } from "./rune.ts"
-import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
+import { type Row, type RowRune, type RowRunesGiven, runeFor, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
@@ -67,8 +71,17 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
  * it gives that ward the group's `ref` and style, and the list's element moves by the ward.
  */
 export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & CarriedRune & {
-  /** A ward for each item, in the list's order: spread each on its item's Subject, the element its runes' `tag` names. */
+  /**
+   * A ward for each item, in the list's order: spread each on its item's Subject, the element its runes'
+   * `tag` names. Made the first time it's read, so a list whose rows the app makes by hand makes none.
+   */
   readonly rows: Accessor<ReadonlyArray<RowWard<T, Tag>>>
+  /**
+   * One item's row, made where it's rendered, for an app that makes its rows by hand: a ward of the
+   * list's runes and then `runes`, the item's own (a rune one item alone has, a `<Reorder.Item>`'s
+   * props). Made under the owner it's called in, an app's `<For>` row's, so it ends with what renders it.
+   */
+  readonly row: <A extends ReadonlyArray<unknown>>(item: T, ...runes: RowRunesGiven<T, A, OnThePage>) => RowWard<T, [RowTagGiven<A>] extends [undefined] ? Tag : RowTagGiven<A>>
 }
 
 /** `createReorder(list, ...runes)`: its rows' runes checked as a list's are, key by key, and its rows typed for their runes' `tag`. */
@@ -130,10 +143,25 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
       // shared lifecycle (the Reorder round's RF1).
       make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal),
     }))
-  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called. Its rows match as
-  // its group's items do: by `key`, so an item made again keeps its row, or each by itself.
+  // Its rows match as its group's items do: by `key`, so an item made again keeps its row, or each by itself.
   const key = UndefinedOr.match(source.key, { onUndefined: () => identity, onDefined: identity })
-  const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)
-  // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
-  return carriedRune(Object.defineProperty(list, "rows", { value: rows })) as ReorderList<T>
+  const owner = getOwner()
+  // The rows once they're read (the Reorder round's RW1): made the first time, under the hook's owner and
+  // untracked, as they were made with the hook, so a list whose rows the app makes by hand makes none.
+  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
+  let made: Accessor<ReadonlyArray<RowWard<T>>> | undefined
+  const rows = (): ReadonlyArray<RowWard<T>> => {
+    if (Predicate.isUndefined(made)) made = untrack(() => runWithOwner(owner, () => rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)))
+    return made()
+  }
+  /** `item`'s place in the list now, found as the rows match theirs; -1 once it has left. */
+  const indexOf = (item: T): number => Option.getOrElse(Arr.findFirstIndex(source.each(), (each) => key(each) === key(item)), () => -1)
+  /** One item's row, made by hand where it's rendered: its own item's ward, of the list's runes and then its own, each function among them handed the row. */
+  const row = (item: T, ...own: ReadonlyArray<RowRune<T>>): RowWard<T> => {
+    const handMade: Row<T> = { item, index: () => indexOf(item) }
+    const ward = itemOf(item)(...Arr.map(Arr.appendAll(runes, own), (rune) => runeFor(rune, handMade)))
+    return Object.defineProperties(ward, { item: { value: item }, index: { value: handMade.index } }) as RowWard<T>
+  }
+  // Not enumerable, so a spread of the group never sees them, nor the mark that makes the list a rune.
+  return carriedRune(Object.defineProperties(list, { rows: { value: rows }, row: { value: row } })) as ReorderList<T>
 }

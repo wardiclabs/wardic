@@ -35,6 +35,9 @@
 // - RT3: `axis: "xy"`: in a wrapped grid, a dragged down and right lands past e.
 // - RT4: a store's values reorder by a drag and by the keys, the store set from `onReorder`.
 //   RT5 (a server's markup) and RT6 (hydration) are in their own files.
+// - RW1 (rows made by hand): `list.row(item, ...runes)` in an app's own `<For>`: each row takes the
+//   list's runes and its own, b tilting while held where the rest only lift; a drag and the keys
+//   reorder them; and the list makes no `rows()` that nothing reads.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
@@ -772,5 +775,87 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
     await settle()
     expect(untrack(() => state.rows.join("")), "then a place down by the keys").toBe("acdb")
     expect(Arr.map([...host.querySelectorAll<HTMLElement>("[data-value]")], (el) => el.dataset.value).join(""), "the DOM follows").toBe("acdb")
+  })
+})
+
+/** `el`'s transform now, as a matrix: the identity where it has none. */
+const matrixOf = (el: HTMLElement): DOMMatrixReadOnly => {
+  const transform = getComputedStyle(el).transform
+  return Bool.match(transform === "none", { onTrue: () => new DOMMatrixReadOnly(), onFalse: () => new DOMMatrixReadOnly(transform) })
+}
+/** `el`'s rotation now, in degrees. */
+const rotationOf = (el: HTMLElement): number => (Math.atan2(matrixOf(el).b, matrixOf(el).a) * 180) / Math.PI
+/** `el`'s scale now. */
+const scaleOf = (el: HTMLElement): number => Math.hypot(matrixOf(el).a, matrixOf(el).b)
+
+describe("createReorder's rows made by hand (probe: hooks-first, the Reorder round)", () => {
+  it("RW1: rows made by hand take the list's runes and their own, reorder by a drag and the keys, and no rows() is made unread", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+    const reorders: Array<string> = []
+    // A function rune among the list's runes runs once for each row ward made.
+    const made = { count: 0 }
+    const counted = createRune(() => {
+      made.count++
+      return {}
+    })
+    const tilt = createRune({ whileDrag: { rotate: 4 } })
+    const own: Readonly<Record<string, ReadonlyArray<RowRune<string>>>> = { a: [], b: [tilt], c: [], d: [] }
+    const Page = (): JSX.Element => {
+      const list = createReorder(
+        {
+          each: order,
+          onReorder: (next) => {
+            reorders.push(next.join(""))
+            setOrder(next)
+          },
+        },
+        { whileDrag: { scale: 1.06 }, transition: { type: "tween", duration: 0.1 } },
+        counted,
+      )
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={order()}>
+              {(item) => {
+                const row = list.row(item, ...own[item])
+                return (
+                  <li class="hr-row" data-value={item} {...row}>
+                    {item}
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    await settle()
+    const rowEl = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    expect(made.count, "a row ward for each row made by hand, and none for a rows() nothing read").toBe(4)
+    // b held: the list's lift and its own tilt.
+    const g = centreOf(rowEl("b"))
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await until(() => scaleOf(rowEl("b")) > 1.05, 2000, "b lifted while held")
+    await wait(150)
+    expect(rotationOf(rowEl("b")), "b tilted while held").toBeCloseTo(4, 0)
+    await mouse.up(to)
+    await settle()
+    expect(reorders, "b dragged past c").toEqual(["acbd"])
+    // c lifted from the keys: the list's lift, no tilt.
+    rowEl("c").focus()
+    await commands.realKey("press", "Space")
+    await until(() => scaleOf(rowEl("c")) > 1.05, 2000, "c lifted")
+    await wait(150)
+    expect(Math.abs(rotationOf(rowEl("c"))), "c lifted, not tilted").toBeLessThan(0.1)
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(reorders, "then c a place down by the keys").toEqual(["acbd", "abcd"])
+    expect(made.count, "the rows kept as they moved").toBe(4)
   })
 })
