@@ -717,6 +717,13 @@ export interface WardInternals {
    */
   readonly onMount?: ((element: HTMLElement, watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void) => () => void) | undefined
   /**
+   * A hooks ward's: told the element once it's mounted, its first Retarget done (probe: behaviour-runes,
+   * the cheap `ref`). Outside `untrack`, so a signal read there is one Solid reports, and after the mount
+   * is kept, so a throw there leaves nothing of it unended. What it returns is called at unmount, once
+   * the binding's own end has run: before the next element's, or after its lifecycle's end.
+   */
+  readonly afterMount?: ((element: HTMLElement) => () => void) | undefined
+  /**
    * Told the element and its gestures' input once both are there (probe: behaviour-runes): at its
    * mount, or as a gesture Feature that brings the input arrives after it. Once a mount, with how to run
    * a watch in its watch Scope and how to fork a response: a behaviour's keys, blur and press.
@@ -1433,6 +1440,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     focus: boolean
     /** Whether `onInput` was told (probe: behaviour-runes). */
     input: boolean
+    /** What `afterMount` returned, called once the mount has ended (probe: behaviour-runes). */
+    afterUnmount: () => void
     readonly dispose: () => void
   }
   /** A handler's throw, reported as a fiber's failure is (ADR-0030, decision 4); the watch goes on. */
@@ -1560,22 +1569,29 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     held = PresenceRecord.presenceHold(presence, el, shown)
     return Predicate.isNotUndefined(held)
   }
-  const unmount = (): void => {
+  /**
+   * Its element's mount ended, and what `afterMount` gave it handed back to be called once the caller's
+   * own work is done (probe: behaviour-runes): a rune's undoing that throws ends nothing of the binding's.
+   */
+  const unmount = (): (() => void) => {
     unhold()
-    if (Predicate.isUndefined(mounted)) return
+    if (Predicate.isUndefined(mounted)) return constVoid
     const left = mounted.element
+    const afterUnmount = mounted.afterUnmount
     mounted.dispose()
     mounted = undefined
     if (justLeft.size === 0) queueMicrotask(forgetJustLeft)
     justLeft.add(left)
+    return afterUnmount
   }
   // Its element's mount goes, and its lifecycle's waits are rejected (#257): one cleanup, which ends
   // what its accessors mounted at their first calls too (#566).
   // A driving ward's lifecycle is its given ward's, which outlives the element (#349).
   onCleanup(() => {
-    unmount()
+    const afterUnmount = unmount()
     if (Predicate.isUndefined(share)) lifecycle.dispose()
     UndefinedOr.map(cleanups, (all) => Arr.forEach(all, runCleanup))
+    afterUnmount()
   })
 
   const mount = (el: HTMLElement): Mounted => {
@@ -1831,6 +1847,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       inView: false,
       focus: false,
       input: false,
+      afterUnmount: constVoid,
       dispose: () => {
         if (Predicate.isNotUndefined(undrive)) undrive()
         UndefinedOr.map(mountedHook, (end) => end())
@@ -1949,6 +1966,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     (mounting) => {
       if (Predicate.isUndefined(mounting)) return
       const { el, resolution } = mounting
+      let mountedNow = false
+      // What the last element's `afterMount` gave, called once this one is mounted and aimed.
+      let afterLast: () => void = constVoid
       if (Predicate.isUndefined(mounted) || mounted.element !== el) {
         // Another element it was spread on, or the one it's on, still on the page: a ward drives one
         // element at a time (#349's Q5). One the page has let go of is left behind.
@@ -1957,19 +1977,26 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         // Held off the page: nothing starts until it's on it.
         if (heldBack(el)) return
         // A new element starts with no gesture on, read from its gesture state (#257's audit).
-        unmount()
+        afterLast = unmount()
         // One that came after the last left the page enters fresh (#414). One that doesn't, read as
         // one that would, reads its style again.
         Bool.match(el === fresh, { onTrue: beginFresh, onFalse: elementStyle.notFresh })
         // Its config is read at mount (its layout node's options, its `onUpdate`, its spine's) through
         // the per-key view (#259): untracked, so said, as the Retarget below.
         mounted = untrack(() => mount(el))
+        mountedNow = true
       }
       // The spine reads the variant context (its gates, its stagger, what it inherits) at the
       // Retarget, once: untracked, so said (Solid 2's dev build warns of a reactive read in an
       // effect's apply, STRICT_READ_UNTRACKED). The effect's compute is what re-runs it.
-      const spine = mounted.spine
+      const m = mounted
+      const spine = m.spine
       untrack(() => spine.retarget(resolution))
+      // A hooks ward's runes' `ref`s, once it's mounted and aimed (probe: behaviour-runes): the last
+      // element's undone, then this one's run. Not untracked, which is the `ref`'s author's to say.
+      afterLast()
+      const afterMount = internal.afterMount
+      if (mountedNow && Predicate.isNotUndefined(afterMount)) m.afterUnmount = afterMount(el)
     },
     CLIENT_ONLY_SYNC,
   )

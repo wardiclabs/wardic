@@ -54,7 +54,7 @@ import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFu
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
-import { attending, runeRefsOf } from "./refs.ts"
+import { type AnyRef, type Attended, attending, refsRun, runeRefsOf } from "./refs.ts"
 
 /**
  * What a ward's exits resolve to, by name, a presence handle's two: `exitStart`, as it starts to
@@ -788,8 +788,9 @@ const elementOnShow =
   }
 
 /**
- * `configs`' `ref`s at work on `ward` (`refs.ts`): each handed the element it's on while `mounted`
- * says that's on show. Nothing is made for a ward whose runes give none.
+ * `refs` at work on `ward` (`refs.ts`): each handed the element it's on while `mounted` says that's on
+ * show. A `show` ward's, a ward's a presence took before it was on the page, and one's a presence takes
+ * after ({@link refsTaken}).
  *
  * Begun once the page has settled, where Solid has what needs an element on the page begin
  * (`onSettled`), under the owner the ward was made under. Not as the ward is made: a presence gives a
@@ -799,14 +800,94 @@ const elementOnShow =
  * and was a write in a component's body, which Solid 2 doesn't allow; begun at the settle, the
  * `mounted` it reads is already the one the ward goes by, and nothing is written.
  */
-const refsAtWork = (configs: ReadonlyArray<RuneConfig>, ward: Ward, mounted: Accessor<boolean>): void => {
-  const refs = runeRefsOf(configs)
-  if (Arr.isReadonlyArrayEmpty(refs)) return
+const refsAtWork = (refs: ReadonlyArray<AnyRef>, ward: Ward, mounted: Accessor<boolean>): void => {
   const owner = getOwner()
   onSettledClientOnly(() => {
-    runWithOwner(owner, () => attending(refs, elementOnShow(ward, mounted)))
+    runWithOwner(owner, () => attending(refs, elementOnShow(ward, mounted), Option.none()))
   })
 }
+
+/**
+ * The cheap `ref` (probe: behaviour-runes): a ward with no `show` has its runes' `ref`s run by its
+ * binding, as it mounts an element and as it lets it go (`afterMount`), and nothing of their own made
+ * for them. Nothing hides such a ward where it is, so the element it's mounted is its element on show,
+ * until a presence takes it: a presence's `createPresence`, or a leaving row that takes what's inside
+ * it (the gap grill's Q20). Its refs go by that presence's word from then on ({@link refsTaken}).
+ *
+ * They run as the binding's mount does, in the flush, where a `show` ward's run once it has settled:
+ * in the order their wards are mounted among themselves, before any of those (the owner's yes, 2026-11-30).
+ */
+interface MountedRefs {
+  readonly refs: ReadonlyArray<AnyRef>
+  readonly mounted: Accessor<boolean>
+  /** The owner its binding was made under, set as it's made: a `layoutId` twin's root, else its ward's. */
+  owner: Owner | null
+  /** The element its refs are on, and what undoes them: none while they're on none. */
+  attended: Attended<HTMLElement> | undefined
+  /** Whether a presence has taken its ward, whose word they go by from then on. */
+  taken: boolean
+}
+
+/** Its runes' `ref`s, where it has any: none on a server, where nothing is on show. */
+const refsIn = (seen: number | undefined, configs: ReadonlyArray<RuneConfig>): ReadonlyArray<AnyRef> | undefined => {
+  if (isServer) return undefined
+  if (!sawOf(seen, SEEN.ref)) return undefined
+  const refs = runeRefsOf(configs)
+  if (Arr.isReadonlyArrayEmpty(refs)) return undefined
+  return refs
+}
+
+/**
+ * `refs` for its binding to run, none run yet: a ward's with no `show` (the cheap `ref`). None for a
+ * ward with none, or with a `show`, whose `refs` go by it ({@link refsAtWork}).
+ */
+const mountedRefsFor = (refs: ReadonlyArray<AnyRef> | undefined, show: unknown, mounted: Accessor<boolean>): MountedRefs | undefined => {
+  if (Predicate.isUndefined(refs)) return undefined
+  if (Predicate.isNotUndefined(show)) return undefined
+  return { refs, mounted, owner: null, attended: undefined, taken: false }
+}
+
+/** What the binding tells of each element it mounts (`afterMount`): `at`'s refs run on it, and undone as it goes. */
+const afterMountOf =
+  (at: MountedRefs) =>
+  (element: HTMLElement): (() => void) => {
+    if (at.taken) return constVoid
+    const attended: Attended<HTMLElement> = { subject: element, undo: refsRun(at.refs, element) }
+    at.attended = attended
+    return () => {
+      // Handed to a presence's word since: that undoes them now.
+      if (at.attended !== attended) return
+      at.attended = undefined
+      attended.undo()
+    }
+  }
+
+/**
+ * `ward`, whose refs `at` are, taken by a presence: they go by that presence's word from now, as a
+ * `show` ward's do. Once: a presence takes a ward once (`takenOf`, `takenLate`).
+ */
+const refsTaken = (at: MountedRefs, ward: Ward): void => {
+  at.taken = true
+  const attended = at.attended
+  at.attended = undefined
+  runWithOwner(at.owner, () => refsByPresence(at, ward, attended))
+}
+
+/**
+ * Where `at`'s refs go by its presence's word from: on an element already, they're handed over as they
+ * are, not run again there, and undone once it says the element has gone. On none, taken before its
+ * binding mounted anything (`createPresence` in the body that made it), they begin at the settle, as a
+ * `show` ward's; taken late, as nothing settles (a leaving row's, held as its mount was), at once.
+ */
+const refsByPresence = (at: MountedRefs, ward: Ward, attended: Attended<HTMLElement> | undefined): void =>
+  UndefinedOr.match(attended, {
+    onDefined: (already) => attending(at.refs, elementOnShow(ward, at.mounted), Option.some(already)),
+    onUndefined: () =>
+      Bool.match(takingLate, {
+        onTrue: () => attending(at.refs, elementOnShow(ward, at.mounted), Option.none()),
+        onFalse: () => refsAtWork(at.refs, ward, at.mounted),
+      }),
+  })
 
 /**
  * A twin's ward, made by `make` under a root of its own, so a leaving ward that holds it can end it
@@ -1641,6 +1722,8 @@ export interface Takeable {
   readonly ward: Ward
   readonly state: ShowState
   readonly runes: (() => Joined) | undefined
+  /** Its runes' `ref`s, where its binding runs them (the cheap `ref`): a presence that takes it has them go by its word. */
+  readonly refs: MountedRefs | undefined
   /** Whether a presence has taken it: one may, once. */
   taken: boolean
 }
@@ -1657,11 +1740,14 @@ export const takenOf = (ward: object): Taken | undefined => {
   return takenBy(take)
 }
 
-/** How `take`'s ward is taken: at once, with nowhere to leave to, else by its runes. */
+/** How `take`'s ward is taken: at once, with nowhere to leave to, else by its runes. Its refs go by its presence's word from then. */
 const takenBy = (take: Takeable): Taken => {
-  const runes = take.runes
-  if (Predicate.isUndefined(runes)) return takenAtOnce(take.state)()
-  return takenLater(take.ward, take.state, runes)()
+  const taken = UndefinedOr.match(take.runes, {
+    onUndefined: () => takenAtOnce(take.state)(),
+    onDefined: (runes) => takenLater(take.ward, take.state, runes)(),
+  })
+  UndefinedOr.map(take.refs, (refs) => refsTaken(refs, take.ward))
+  return taken
 }
 
 /** Whether a ward comes and goes by a `show` or a presence of its own: a row, a `show` ward, a presence's ward. */
@@ -1867,8 +1953,8 @@ export const leavesNow = (ward: object): boolean => {
  * `ward` with what a presence takes it by ({@link Takeable}). Kept of a client's ward (`kept.ts`); its
  * own property on one with no state to keep it by, not enumerable, so a spread never sees it.
  */
-const takeable = (made: HookWard, ward: Ward, state: ShowState, runes: (() => Joined) | undefined): HookWard => {
-  const take: Takeable = { ward, state, runes, taken: false }
+const takeable = (made: HookWard, ward: Ward, state: ShowState, runes: (() => Joined) | undefined, refs: MountedRefs | undefined): HookWard => {
+  const take: Takeable = { ward, state, runes, refs, taken: false }
   if (!keepsState(made)) return Object.defineProperty(made, TAKE, { value: take })
   const kept = keptOf(made)
   kept.take = take
@@ -2164,9 +2250,10 @@ const wardOf =
     }
     /**
      * A ward with no `show`, as it's handed out. One a presence may take is taken by `taking`'s
-     * runes, where it has an `animate` to leave by (`takenLater`); with none, it leaves at once.
+     * runes, where it has an `animate` to leave by (`takenLater`); with none, it leaves at once. Its
+     * runes' `ref`s, where its binding runs them, go by that presence's word once it does (`refs`).
      */
-    const plain = (ward: Ward, taking: (() => Joined) | undefined): HookWard => {
+    const plain = (ward: Ward, taking: (() => Joined) | undefined, refs: MountedRefs | undefined): HookWard => {
       const made = withMounted(ward, mounted, shown)
       if (!open) {
         // No presence takes it, and it has no `show`: nothing more is to come.
@@ -2183,14 +2270,14 @@ const wardOf =
       // Made under a presence: it hears its child's leave from it, its owner ended by then.
       if (!isServer) watchedUnder(made, ward, state)
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
-      return takeable(made, ward, state, taking)
+      return takeable(made, ward, state, taking, refs)
     }
     // The two fast paths are a plain ward's: one its kind makes itself (a Reorder list's row, `reorder.ts`)
     // goes the way below, as `throughOf` sends it, so its maker makes it (the Reorder round's utilities: a
     // row of no rune, or of one plain rune, was made a plain ward).
     const plainKind = Predicate.isUndefined(begun.make)
     // No runes, no keys: it names no gesture.
-    if (runes.length === 0 && plainKind) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined)
+    if (runes.length === 0 && plainKind) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined, undefined)
     // One plain rune is the ward's config as it is.
     if (runes.length === 1 && plainKind) {
       const only = runes[0] as Rune
@@ -2202,7 +2289,7 @@ const wardOf =
         const configs = runes as ReadonlyArray<RuneConfig>
         const told = gesturesTold(kind, kind, (key) => key in only)
         const ward = begun.made(wardFor(configs, () => checked(wardWith(only as WardConfig, told))))
-        return plain(ward, takingOf(configs, () => joinedOf(begun, runes, configs, constUndefined)))
+        return plain(ward, takingOf(configs, () => joinedOf(begun, runes, configs, constUndefined)), undefined)
       }
     }
     // Whether any is a `createRune(fn)`: asked once here, where each step below asked it of them all.
@@ -2320,17 +2407,28 @@ const wardOf =
     // What its runes' `props` set on its Subject, name by name (`props.ts`): none where no rune has any.
     let given: PropKeys = NO_PROP_KEYS
     if (sawOf(seen, SEEN.props)) given = propKeysOf(runePropsOf(configs))
-    const refs = sawOf(seen, SEEN.ref)
+    // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. With no `show`,
+    // its binding runs them as it mounts that element and lets it go (the cheap `ref`), until a
+    // presence takes it; a `show` ward's go by its `show`.
+    const refs = refsIn(seen, configs)
+    const atMount = mountedRefsFor(refs, made.show, mounted)
+    if (Predicate.isNotUndefined(atMount)) internal = { ...internal, afterMount: afterMountOf(atMount) }
     const ward = begun.made(
       wardFor(
         configs,
         () => {
           const bound = bindingWardOf(begun, made.config, internal, given)
-          // Each rune's `ref`, handed its Subject, the element it's on, while that's on show. Made with
-          // the ward, under its own root where it has one (a `layoutId` twin's), so they're undone as
-          // the ward ends: a twin's as the leaving ward that holds it ends it, its element still
-          // there. In a browser alone: nothing is on show on a server.
-          if (!isServer && refs) refsAtWork(configs, bound, mounted)
+          // Made with the ward, under its own root where it has one (a `layoutId` twin's), so they're
+          // undone as the ward ends: a twin's as the leaving ward that holds it ends it, its element
+          // still there.
+          if (Predicate.isNotUndefined(refs)) {
+            UndefinedOr.match(atMount, {
+              onUndefined: () => refsAtWork(refs, bound, mounted),
+              onDefined: (at) => {
+                at.owner = getOwner()
+              },
+            })
+          }
           return checked(bound)
         },
         seen,
@@ -2367,7 +2465,7 @@ const wardOf =
     // an `animate` to leave from or an `exit` to leave to.
     let taking: (() => Joined) | undefined
     if (sawOf(seen, SEEN.animate | SEEN.exit)) taking = takingOf(configs, () => made)
-    return plain(ward, taking)
+    return plain(ward, taking, atMount)
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */

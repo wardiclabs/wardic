@@ -36,13 +36,18 @@
 // - HR18: a ward made inside what a `<Presence>` takes away ends as its exit starts, and its `ref` is
 //   undone then, its element still on the page. The boundary's wards are a framework's to end.
 // - HR19: under `<Presence wait>` the page that's next is built while the last one leaves, and its
-//   `ref` runs then, before it's on the page: the one case found where a `ref` has its Subject early.
+//   `ref` runs once the boundary has put it on the page: its binding holds its mount till then, and
+//   runs its refs with it (the cheap `ref`, probe: behaviour-runes). It ran as the page was built,
+//   before, its Subject not yet on the page.
 // - HR20: a `layoutId` twin ended by the leaving view that holds it: its `ref` is undone as its ward
 //   ends, though its element is still there.
 //
 // - HR21: a signal read as a `ref` runs is read once and never followed, and Solid reports it
 //   (STRICT_READ_UNTRACKED), as it reports one read in a `ref` of its own. The hooks don't say
 //   `untrack` for a rune's author.
+// - HR22: a ward with no `show` inside a list's row, taken by the row as it leaves (the gap grill's
+//   Q20): undone as its own exit lands, its row still leaving, and run again on the same element as
+//   the row comes back. Taken after it's on the page, as no presence had it then.
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -618,10 +623,11 @@ describe("a rune's ref (probe: hooks-first)", () => {
     await until(() => !a.isConnected, 3000, "a off the page")
   })
 
-  // Not as a `ref` is meant to run: a case where "once its Subject is on the page" doesn't hold, pinned
-  // so it's seen when it changes. The boundary builds the next page, its effects among it, while the
-  // last one is still leaving, and puts it on the page only then. Nothing tells a ward of that.
-  it("HR19: under <Presence wait> the next page's ref runs before the boundary has put it on the page", async () => {
+  // The boundary builds the next page, its effects among it, while the last one is still leaving, and
+  // puts it on the page only then. A `ref` ran as it was built, its Subject not yet on the page, till
+  // the cheap `ref` (the owner's yes, 2026-11-30): the binding holds its mount for the boundary, and
+  // runs the page's refs with it.
+  it("HR19: under <Presence wait> the next page's ref runs once the boundary has put it on the page", async () => {
     const handed: Array<Handed> = []
     const [tab, setTab] = createSignal("a")
     const Page = (props: { readonly name: string }): JSX.Element => {
@@ -649,8 +655,8 @@ describe("a rune's ref (probe: hooks-first)", () => {
     await until(() => node("b") !== null && opacityOf(node("b") as HTMLElement) >= 0.99, 4000, "b landed")
     expect(
       handed.map((each) => `${each.rune}: ${each.connected}`),
-      "the first on the page as its ref ran, the next one not yet",
-    ).toEqual(["a: true", "b: false"])
+      "each on the page as its ref ran",
+    ).toEqual(["a: true", "b: true"])
     expect(handed[1]?.subject, "though it's the element that came").toBe(node("b"))
   })
 
@@ -720,5 +726,64 @@ describe("a rune's ref (probe: hooks-first)", () => {
     await aFewFrames()
     expect(titles, "and it didn't: a ref runs once for its Subject").toEqual(["first"])
     expect(host.querySelector<HTMLElement>("[data-piece]")?.title).toBe("first")
+  })
+
+  it("HR22: a ward inside a leaving row: undone as its own exit lands, and run again on the same element as the row comes back", async () => {
+    const log: Array<string> = []
+    const subjects: Array<HTMLElement> = []
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const badges = new Map<string, HookWard>()
+    const Badge = (props: { readonly name: string }): JSX.Element => {
+      // A row's name doesn't change: read once, and said so, where a prop is otherwise read in JSX.
+      const name = untrack(() => props.name)
+      const badge = createWard(
+        { initial: { opacity: 1 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } },
+        logging(log, subjects)(name),
+      )
+      badges.set(name, badge)
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      // The row's exit far longer than its badge's, so the badge has gone while the row's still leaving.
+      const rows = createWards(list, { initial: { x: 0 }, animate: { x: 0 }, exit: { x: 10 }, transition: { type: "tween", duration: 1.5, ease: "linear" } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge name={row.item} />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    const ofB = (): ReadonlyArray<string> => log.filter((line) => line.endsWith(" b"))
+    await until(() => ofB().length >= 1, 2000, "b's badge's ref run")
+    const badge = host.querySelector<HTMLElement>('[data-row="b"] [data-badge]') as HTMLElement
+    const row = host.querySelector<HTMLElement>('[data-row="b"]') as HTMLElement
+    setList(["a"])
+    flush()
+    await until(() => opacityOf(badge) < 0.9, 1000, "the badge is leaving")
+    expect(ofB(), "not undone as it starts to leave").toEqual(["on b"])
+    await until(() => !(badges.get("b") as HookWard).mounted(), 1000, "the badge's exit landed")
+    await aFewFrames()
+    expect(row.isConnected, "its row still leaving").toBe(true)
+    expect(ofB(), "undone as its own exit landed").toEqual(["on b", "off b"])
+    setList(["a", "b"])
+    flush()
+    await until(() => ofB().length >= 3, 2000, "run again as its row came back")
+    await aFewFrames()
+    expect(ofB()).toEqual(["on b", "off b", "on b"])
+    const own = subjects.filter((subject) => subject === badge)
+    expect(own.length, "both times on the same element").toBe(2)
+    expect(badge.isConnected, "which is on the page").toBe(true)
+    expect(log.filter((line) => line.endsWith(" a")), "the row that stayed, its badge run once").toEqual(["on a"])
+    unmount()
   })
 })
