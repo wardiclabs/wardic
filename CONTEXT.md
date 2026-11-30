@@ -193,7 +193,7 @@ The element an **Imperative animation**'s selectors are looked up in, and the ow
 _Avoid_: animation context, root.
 
 **Playback controls**:
-What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time. An animation a later one takes a key from mid-flight never lands, as Motion's never resolves; it ends without landing, as a stop does, once the keys it still draws have landed, or at once with none left (#951). A key taken after it landed, or one that snaps, doesn't count.
+What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time. An animation a later one takes a key from mid-flight never lands, as Motion's never resolves; it ends without landing, as a stop does, once the keys it still draws have landed, or at once with none left (#951). A key taken after it landed, or one that snaps, doesn't count. Beside the promise of its landing, its `ended` resolves at any end, landed or not, with whether it landed, and never rejects: a new one each time it plays again (#955).
 _Avoid_: animation handle, player.
 
 **Sequence**:

@@ -634,3 +634,60 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 - a two-part Segment's options read from its third part, which the options Segment's own timing catches.
 
 **Size:** `f-slim` +16 B gzip, though 7 B fewer minified, its budget raised to 199.4. The other budgeted apps were 0, 0, 0 and −22 B.
+
+## Amendment (#955, 2026-11-30): `ended`, a promise of any end
+
+**What happened.** `finished`, and `await controls`, resolve at a landing or `complete()` and never at `stop()`, `cancel()` or a later animation taking one of the call's keys (#951). That's Motion's, and right for code that means "it arrived". But code after the `await` never runs then, `finally` blocks included: a `setBusy(false)` there stays undone, silently.
+
+**Motion** has no promise of any end. Its `onStop` option fires once per key, at `stop()` and when a later animation takes the value, not at `cancel()`.
+
+**Decided** (grilled 2026-11-30, Q1–Q10):
+1. **A second promise on the Playback controls,** `ended`, and `finished` as it was (Q1). It resolves once per run however the run ends, and never rejects.
+   - **Rejected:**
+     - `finished` resolving at every end: it would run "arrived" code for arrivals that didn't happen;
+     - `finished` rejecting, as the Web Animations API's does: every interrupted fire-and-forget animation would become an unhandled rejection;
+     - Motion's `onStop`: per key, and silent at `cancel()`;
+     - an `onEnd` option: it can't sit in an `await` or a `finally`.
+2. **A run is what the scope's watch hears** (Q2), from its start to its end. A replay after an end (`play()`), a seek after an end, and `complete()` after a `cancel()` each start a new run, with a new `ended`. Read after its run ended, it's resolved already.
+   - `finished` keeps its own renewal: `complete()` after a `cancel()` resolves the `finished` read before the cancel.
+3. **The name** (Q4): `ended`, the watch's word and CONTEXT.md's ("ends without landing"). `settled` means "nothing in flight" on a Solid scope, and settled-or-rejected in JavaScript.
+4. **Its value** (Q5): `{ landed }`, core's `WardicAnimationEnd`, which `@wardic/solid` exports beside `WardicPlaybackControls` (the review's). Foldkit's `AnimationEnd`, which its `animate` Command already succeeds with, is now an alias of it. The Command stays on its own watch, resumed in the same tick.
+5. **How it's built** (Q6):
+   - One per-run promise helper serves `finished` and `ended`: made at its first read, resolved once, renewed for the next run.
+   - It resolves in `controlsOf`'s `end()`, the one place the watch's `ended` is told, so it can't drift from `scope.settled()` or the Foldkit Command.
+   - At a landing, `finished` resolves, then `ended`, then `onComplete` runs; a throwing `onComplete` is reported and `ended` resolves all the same.
+   - A call of no Subject's controls hold one resolved already, as a landing.
+6. **A patch** (Q3): the controls' type is core's `unstable/Imperative.ts`, outside semver, and the addition breaks nothing.
+
+**Not changed: a seek after `stop()`** (found by the review). It starts a new run, which the watch hears, as it did before #955. `play()` and `complete()` then do nothing, since a stopped animation stays stopped, so that run's `ended`, like `scope.settled()`, waits for another `stop()` or `cancel()`.
+
+**Measured** (Q10, `.tmp/955-probe/`): `@wardic/object`'s `animate`, 1,000 calls a round, each taking the last's key, `main` against this change, five processes each.
+- **Per call, with `ended` never read:** +~300 B (32.4 → 32.7 KB, +1%) and +1% time (17.8 → 18.0 µs).
+  - Adding only the getter costs nothing.
+  - The shared helper, a class with its methods shared, and `ended` as two variables read from the run's state all measured the same.
+  - So the cost is carrying a run's end, not its form. V8's sampling profiler nets +60 B, with its sites moving as inlining shifts.
+- **No frame's cost changes:** it's in the call.
+- **The user accepted it** (2026-11-30).
+- **`bench:solid` isn't run:** none of its pages calls `animate` head against base. Its plain page runs wards, and `--batch`'s `createAnimate` page runs in the head alone.
+
+**Tests:**
+- **On plain objects** (`packages/object/test/wardic-object.test.ts`):
+  - **WO35:** `{ landed: true }` at a landing and `complete()`; `false` at `stop()`, running or paused, and `cancel()`.
+  - **WO36:** a takeover: `false` once the call's other Subjects land, at once with none left.
+  - **WO37:** a new `ended` for a replay, a seek after the end and `complete()` after a cancel, the old keeping its run's end.
+  - **WO38:**
+    - a sequence, a Batch call and a call of no Subject have one;
+    - it resolves after `finished`;
+    - a throwing `onComplete` doesn't keep it from landing.
+- **Through the bindings:**
+  - **CA11** (Solid 1) and **CV11** (Solid 2): `complete()`, `cancel()` and `stop()`, where `finished` never resolves;
+  - **WT20** (three): a mesh's landing, stop and takeover.
+
+**Mutations:** 5 of 5 caught, each run alone from a copy:
+- not resolved at `stop()` (WO35, WO37, WT20);
+- not resolved at a takeover (WO36, WT20);
+- `landed` at `cancel()` (WO35, WO37);
+- no new one for a new run (WO37);
+- `ended` before `finished` (WO38).
+
+**Size:** the apps that bundle the imperative `animate` grew 106–137 B gzip: `f-slim` 137, `t2-stage` 137 and `t2-features` 106. `s1-slim` and `s2-slim` don't bundle it, and were 0: `endOf`, a `Bool.match` built at module level, is marked pure, or it would ride into them (+36 B). The user chose to raise the three budgets to what they measured: 201.5, 247.9 and 255.7.
