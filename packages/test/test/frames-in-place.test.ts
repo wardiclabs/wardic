@@ -19,6 +19,7 @@ import { kept } from "./kept.ts"
  *
  * - IP1 (#895): a tween's emissions are each their own Frame, with each tick's value.
  * - IP2 (#895): `animateValues`' emissions' records are each their own, with each tick's values.
+ * - IP3 (#1031): `keyframesValues`' emissions' records are each their own, with each tick's values.
  */
 
 /** A machine that rewrites one Frame per run, its `value` and `velocity` records too, settling on its third step. */
@@ -137,13 +138,17 @@ describe("springValues steps in place", () => {
 const LINEAR = { duration: 1, ease: Easing.linear }
 const EIGHTHS = Array.from({ length: 8 }, () => 0.125)
 
+/** `machine`'s Frames through `Machine.toStream`, each a Frame of values. */
+const streamedValues = (machine: Machine.Machine<Frame.Frame<Values.Values>>) =>
+  Stream.runCollect(Machine.toStream(machine)).pipe(Effect.map((emitted) => Array.from(emitted) as ReadonlyArray<Frame.Frame<Values.Values>>))
+
 /** A run's Frames stepped by hand over `EIGHTHS`, each kept as it was that tick. */
 const steppedOf = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>): ReadonlyArray<F> => {
   const step = machine.start()
   return EIGHTHS.map((dt) => kept(step(dt)))
 }
 
-describe("the tween leaf and the blends step in place (#895)", () => {
+describe("the tween leaf, the blends and the keyframes step in place (#895, #1031)", () => {
   it.effect("IP1: a tween's emissions are each their own Frame, with each tick's value", () =>
     Effect.gen(function* () {
       const tween = Machine.tween(0, 100, LINEAR)
@@ -156,9 +161,19 @@ describe("the tween leaf and the blends step in place (#895)", () => {
   it.effect("IP2: animateValues' emissions' records are each their own, with each tick's values", () =>
     Effect.gen(function* () {
       const machine = yield* Machine.animateValues({ x: 0, y: 10 }, { x: 80, y: 0 }, LINEAR)
-      const frames = yield* Stream.runCollect(Machine.toStream(machine)).pipe(Effect.map((emitted) => Array.from(emitted) as ReadonlyArray<Frame.Frame<Values.Values>>))
+      const frames = yield* streamedValues(machine)
       expect(frames).toEqual(steppedOf(machine))
       expect(frames.map((frame) => frame.value.x)).toEqual([10, 20, 30, 40, 50, 60, 70, 80])
+      expect(new Set(frames.map((frame) => frame.value)).size, "each emission's record its own").toBe(frames.length)
+    }).pipe(Effect.provide(testLayer(EIGHTHS))))
+
+  it.effect("IP3: keyframesValues' emissions' records are each their own, with each tick's values", () =>
+    Effect.gen(function* () {
+      const machine = yield* Machine.keyframesValues({ x: [0, 40, 80] }, LINEAR)
+      const frames = yield* streamedValues(machine)
+      expect(frames).toEqual(steppedOf(machine))
+      expect(frames.map((frame) => frame.value.x)).toEqual([10, 20, 30, 40, 50, 60, 70, 80])
+      expect(new Set(frames).size, "each emission its own").toBe(frames.length)
       expect(new Set(frames.map((frame) => frame.value)).size, "each emission's record its own").toBe(frames.length)
     }).pipe(Effect.provide(testLayer(EIGHTHS))))
 })

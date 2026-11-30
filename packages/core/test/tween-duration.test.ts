@@ -4,6 +4,7 @@ import * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
 import * as Machine from "@wardic/core/Machine"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { kept } from "./kept.ts"
 
 /**
  * A tween's `duration` is optional (#107): when it's missing it's 0.3 s, per field like `ease`
@@ -12,10 +13,10 @@ import * as Effect from "effect/Effect"
  */
 const DTS: ReadonlyArray<number> = Array.from({ length: 40 }, () => 1 / 30)
 
-/** `machine` stepped by hand over `DTS`. */
+/** `machine` stepped by hand over `DTS`, each Frame kept as it was: a step may rewrite its Frame in place. */
 const framesOf = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>): ReadonlyArray<F> => {
   const step = machine.start()
-  return DTS.map((dt) => step(dt))
+  return DTS.map((dt) => kept(step(dt)))
 }
 
 const MODIFIERS = { ease: Easing.easeInOutCubic, delay: 0.1, repeat: 2, repeatType: "reverse" as const, repeatDelay: 0.05 }
