@@ -48,7 +48,7 @@ const Item = (props: Record<string, unknown>): JSX.Element => elements().Item(pr
 // ADR-0020; the Batch pair, ADR-0072 (#712).
 export const Reorder = {
   Group: Group as <V, Tag extends ReorderElementTag = "ul">(props: ReorderGroupComponentProps<V, Tag>) => JSX.Element,
-  Item: Item as <V, Tag extends ReorderElementTag = "li", C = {}>(props: ReorderItemComponentProps<V, Tag, C>) => JSX.Element,
+  Item: Item as <V, Tag extends ReorderElementTag = "li">(props: ReorderItemComponentProps<V, Tag>) => JSX.Element,
   BatchGroup,
   BatchItem,
 } as const

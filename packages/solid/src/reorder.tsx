@@ -677,23 +677,22 @@ type ItemMotionProps = Omit<WardicMotionProps, "layout" | "layoutId" | "drag">
 
 /** `Reorder.Item`'s item: its `value`, its `layout` and its motion props, `wardRef` handing its ward out. */
 // #349, #398.
-export type ReorderItemOf<V, _C = {}> =
+export type ReorderItemOf<V> =
   ItemMotionProps & {
     /** Its value in the group's `values`, of any type, not its element's `value` attribute. Read once. */
     readonly value: V
     readonly layout?: ReorderItemLayout
     readonly wardRef?: WardRefCallback | undefined
   }
-// An item made with `reorderItem` given to `wardRef` to drive was a form of the component's too, `C` its
-// config: no more since `Reorder.Item` is the hooks' utility (probe: hooks-first, the Reorder round's Q6).
-// `C` stays, so a type that names it still reads.
+// An item made with `reorderItem` given to `wardRef` to drive was a form of the component's too, of its
+// config's type: no more since `Reorder.Item` is the hooks' utility (probe: hooks-first, the Reorder round's Q6).
 
 /**
  * `Reorder.Item`'s props: its item ({@link ReorderItemOf}), `as`, the element it renders (`"li"` by
  * default, read once), and that element's own props, but its `value` attribute: `value` is the item's (#748).
  */
-export type ReorderItemComponentProps<V, Tag extends ReorderElementTag = "li", C = {}> =
-  & ReorderItemOf<V, C>
+export type ReorderItemComponentProps<V, Tag extends ReorderElementTag = "li"> =
+  & ReorderItemOf<V>
   & { readonly as?: Tag }
   & Omit<JSX.IntrinsicElements[Tag], "style" | "value">
   & { readonly style?: WardStyle | string | undefined }
@@ -826,7 +825,7 @@ const givenItem = <V,>(list: ReorderGroup<V>, local: ItemLocal<V>, share: WardSh
  * @see https://wardic.dev/reference/solid/reorder/reorder
  */
 // ADR-0020, #349: a `reorderItem` on the nearest group.
-function Item<V, Tag extends ReorderElementTag = "li", C = {}>(props: ReorderItemComponentProps<V, Tag, C>): JSX.Element {
+function Item<V, Tag extends ReorderElementTag = "li">(props: ReorderItemComponentProps<V, Tag>): JSX.Element {
   const list = useContext(GroupContext) as ReorderGroup<V> | null
   if (Predicate.isNull(list)) throw new Error("Reorder.Item must be a child of Reorder.Group")
   const local = props as unknown as ItemLocal<V> & WardicMotionProps

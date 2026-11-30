@@ -19,7 +19,7 @@ const row = reorderItem(list, { value: item, whileDrag: { scale: 1.05 } })
 <li {...row}>{item.name}</li>
 ```
 
-A ward, with a ward's [reads and events](/reference/solid/elements/ward#solid-2-ward): `row.read("y")`, `await row.next("dragEnd")`. Each key of its config is a value or an accessor of it, as a ward's. Your own `tabindex` and `aria-describedby` go in its config, not after the spread, where they'd replace the item's. Call it where you'd make a signal, in a `<For>` callback. Spread it on the element, give it to `ref`, or give it to `Reorder.Item` as `wardRef`.
+A ward, with a ward's [reads and events](/reference/solid/elements/ward#solid-2-ward): `row.read("y")`, `await row.next("dragEnd")`. Each key of its config is a value or an accessor of it, as a ward's. Your own `tabindex` and `aria-describedby` go in its config, not after the spread, where they'd replace the item's. Call it where you'd make a signal, in a `<For>` callback. Spread it on the element, or give it to `ref`.
 
 ## Solid 1: createReorderItem
 
@@ -53,4 +53,4 @@ Motion has only the components. An item of your own element is Wardic's.
 - **`ReorderItemConfig`:** its config.
 - **`ReorderItemWard`**, **`ReorderItemSpread`**, **`ReorderItemUserProps`:** (Solid 1) `createReorderItem`'s result, what its spread gives the element, and what it takes from you.
 - **`ReorderItemDirectiveValue`:** (Solid 1) `use:reorderItem`'s value.
-- **`ReorderItem`:** (Solid 2) `reorderItem`'s ward. **`AnyReorderItem`:** an item of any config, as `wardRef` takes it.
+- **`ReorderItem`:** (Solid 2) `reorderItem`'s ward. **`AnyReorderItem`:** an item of any config.

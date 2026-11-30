@@ -25,7 +25,7 @@
  *   item: the list's runes, then the item's own. `rows()` is made only once it's read.
  * - **The group's own** is what a Reorder group's is: `move(item, toIndex)`, its `axis()`, and
  *   `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`.
- * - **The list's element** takes motion of its own by a ward: give it the list as a rune beside its
+ * - **The list's Subject** moves by a ward of its own: give the ward the list as a rune beside its
  *   own, `createWard(fade, list)`, and spread that ward in the list's place. Alone, the list spreads
  *   as it is.
  *
@@ -68,7 +68,7 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
 /**
  * What `createReorder` returns: the list's group, spread on its element, with a row for each item. A
  * rune as it is too ({@link CarriedRune}): given to a ward beside its own runes, `createWard(fade, list)`,
- * it gives that ward the group's `ref` and style, and the list's element moves by the ward.
+ * it gives that ward the group's `ref` and style, and the list's Subject moves by the ward.
  */
 export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & CarriedRune & {
   /**
@@ -119,7 +119,7 @@ const itemConfigOf = <T>(config: WardConfig, item: T, propKeys: PropKeys): Reord
  * </ul>
  */
 export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...runes: ReadonlyArray<RowRune<T>>): ReorderList<T> => {
-  const { list, itemOf, key } = partsOf(source, runes)
+  const { list, itemOf, key } = piecesOf(source, runes)
   const owner = getOwner()
   // The rows once they're read (the Reorder round's RW1): made the first time, under the hook's owner and
   // untracked, as they were made with the hook, so a list whose rows the app makes by hand makes none.
@@ -133,25 +133,26 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
   return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
 }
 
-/** A Reorder list with no `rows()`: its group, its `row` and the mark that makes it a rune. */
-export type ReorderListOfRows<T> = Omit<ReorderList<T>, "rows">
+/** A Reorder list whose rows are all made by hand: its group, its `row` and the mark that makes it a rune, and no `rows()`. */
+export type ReorderListByHand<T> = ReorderGroup<T> & CarriedRune & Pick<ReorderList<T>, "row">
 
 /**
  * A list with no `rows()`, for one whose rows are all made by hand (`list.row`): `<Reorder.Group>`'s, the
  * main entry's. Its rows' code is `createReorder`'s alone, so an app of it doesn't ship it (the Reorder
- * round's size: `s2-reorder`).
+ * round's size: `s2-reorder`). Not the hooks' export: the one thing the main entry's utility has that an
+ * app building it doesn't (the owner's word).
  */
-export const reorderListOf = <T>(source: ReorderSource<T>): ReorderListOfRows<T> => partsOf<T>(source, []).list
+export const reorderListOf = <T>(source: ReorderSource<T>): ReorderListByHand<T> => piecesOf<T>(source, []).list
 
 /** What a list is made of but its rows: the list, its group with its `row` and its mark; each item's ward; and how its items match. */
-interface ListParts<T> {
-  readonly list: ReorderListOfRows<T>
+interface ListPieces<T> {
+  readonly list: ReorderListByHand<T>
   readonly itemOf: (item: T) => HookWardOf
   readonly key: (item: T) => unknown
 }
 
-/** A list's parts but its rows ({@link ListParts}), of `source`, its rows' runes `runes`. */
-const partsOf = <T>(source: ReorderSource<T>, runes: ReadonlyArray<RowRune<T>>): ListParts<T> => {
+/** A list's pieces but its rows ({@link ListPieces}), of `source`, its rows' runes `runes`. */
+const piecesOf = <T>(source: ReorderSource<T>, runes: ReadonlyArray<RowRune<T>>): ListPieces<T> => {
   // Each option read through the source where the group reads it, so one that changes is followed: a
   // component's props, `<Reorder.Group>`'s (the Reorder round's utilities). `onReorder` as it is at each
   // new order, and `key` once, as the group reads it.
@@ -200,5 +201,5 @@ const partsOf = <T>(source: ReorderSource<T>, runes: ReadonlyArray<RowRune<T>>):
     return Object.defineProperties(ward, { item: { value: item }, index: { value: handMade.index } }) as RowWard<T>
   }
   // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
-  return { list: carriedRune(Object.defineProperty(list, "row", { value: row })) as unknown as ReorderListOfRows<T>, itemOf, key }
+  return { list: carriedRune(Object.defineProperty(list, "row", { value: row })) as unknown as ReorderListByHand<T>, itemOf, key }
 }

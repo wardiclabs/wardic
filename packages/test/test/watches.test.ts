@@ -336,7 +336,7 @@ it.effect("WT16: a focus watch begun with the focus already on its target starts
     /** The source, saying `now` is the focus on its target as a watch begins. */
     const saying = (now: InputSource.FocusLikeEvent | undefined): Layer.Layer<InputSource.InputSource> =>
       Layer.effect(InputSource.InputSource)(
-        Effect.map(InputSource.InputSource, (given): InputSource.InputSource["Service"] => ({ ...given, focusNow: () => now })),
+        Effect.map(InputSource.InputSource, (given): InputSource.InputSource["Service"] => ({ ...given, focusNow: () => Option.fromUndefinedOr(now) })),
       ).pipe(Layer.provide(input.layer))
     /** What a focus watch on "el" is told as it begins, over `layer`, with `options`. */
     const toldAtStart = (layer: Layer.Layer<InputSource.InputSource>, options: Recognizer.FocusOptions) =>

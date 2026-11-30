@@ -4,12 +4,15 @@
 // - RT5: the list's element with `overflow-anchor: none`; its rows in the list's order, each with its
 //   runes' Starting style, a Reorder item's drag defaults, and a tab stop with no `aria-describedby`
 //   until the client's instructions exist.
+// - RG2 (the utilities, found by the round's review): `<Reorder.Item>`'s `key`, and the `drag` and
+//   `layoutId` its group sets, never reach its element, as today's component kept them off it.
 import { renderToString } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Reorder } from "@wardic/solid"
 import { createReorder } from "../src/hooks/index.ts"
-import { tagsOf } from "./ssr.ts"
+import { serve, tagsOf } from "./ssr.ts"
 
 describe("createReorder on a server (probe: hooks-first, the Reorder round)", () => {
   it("RT5: the list's element keeps its anchor; its rows come in order, each with its runes' Starting style, the drag defaults and a tab stop, and no aria-describedby until the client's", () => {
@@ -44,5 +47,16 @@ describe("createReorder on a server (probe: hooks-first, the Reorder round)", ()
       expect(row.attrs.tabindex, `${value}: a tab stop`).toBe("0")
       expect(row.attrs["aria-describedby"], `${value}: no instructions until the client's`).toBeUndefined()
     })
+  })
+
+  it("RG2: an item's key, and the drag and layoutId its group sets, never reach its element", () => {
+    const html = serve(() => (
+      <Reorder.Group values={["a"]} onReorder={() => undefined}>
+        <Reorder.Item value="a" data-value="a" key="kept" {...({ drag: "x", layoutId: "twin" } as object)} />
+      </Reorder.Group>
+    ))
+    const [, item] = tagsOf(html)
+    expect(item?.attrs["data-value"]).toBe("a")
+    expect([item?.attrs.key, item?.attrs.drag, item?.attrs.layoutid, item?.attrs.layoutId], "none on the element").toEqual([undefined, undefined, undefined, undefined])
   })
 })

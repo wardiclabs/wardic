@@ -848,8 +848,7 @@ const focusFeedOf = (input: InputSource.InputSource["Service"], target: unknown)
   return UndefinedOr.match(input.focusNow, {
     onUndefined: () => feed,
     onDefined: (focusNow) => (emit, end) => {
-      const now = focusNow(target)
-      if (Predicate.isNotUndefined(now)) emit(now)
+      Option.match(focusNow(target), { onNone: constVoid, onSome: emit })
       return feed(emit, end)
     },
   })

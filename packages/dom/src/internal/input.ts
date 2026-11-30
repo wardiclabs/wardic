@@ -506,16 +506,19 @@ const focusWithin = (target: unknown): boolean => {
 
 /**
  * The focus on `target` now, or inside it, as its focus feed would tell it (core's `InputSource.focusNow`):
- * shown as the element focus is on shows it, the target's own when it's that element. `undefined` while
- * focus is neither on it nor inside it.
+ * shown as the element focus is on shows it, the target's own when it's that element. `None` while focus
+ * is neither on it nor inside it.
  */
 // Probe: hooks-first, the Reorder round's RF4. As `focusAmongOf` tells a member a focus already within it.
-const focusNow = (target: unknown): InputSource.FocusLikeEvent | undefined => {
-  if (Bool.not(focusWithin(target))) return undefined
+const focusNow = (target: unknown): Option.Option<InputSource.FocusLikeEvent> => {
+  if (Bool.not(focusWithin(target))) return Option.none()
   const win = windowOf(target)
-  const active = deepActiveOf(win.document)
-  if (Predicate.isNull(active)) return undefined
-  return { type: "focus", timeStamp: win.performance.now(), visible: focusVisible(active), fromTarget: active === target }
+  return Option.map(Option.fromNullOr(deepActiveOf(win.document)), (active): InputSource.FocusLikeEvent => ({
+    type: "focus",
+    timeStamp: win.performance.now(),
+    visible: focusVisible(active),
+    fromTarget: active === target,
+  }))
 }
 
 // --- Feeds over many targets (#665's PR 5, Q56): a Batch's members, from one listener set ------------

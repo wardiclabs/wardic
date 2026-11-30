@@ -2165,12 +2165,14 @@ const wardOf =
       // What a presence would take it by, and nothing of how: that's `takenOf`'s.
       return takeable(made, ward, state, taking)
     }
-    // No runes, no keys: it names no gesture. A plain ward's: one its kind makes itself goes the way below.
-    if (runes.length === 0 && Predicate.isUndefined(begun.make)) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined)
-    // One plain rune is the ward's config as it is, for a plain ward: one its kind makes itself (a Reorder
-    // list's row, `reorder.ts`) goes the way below, as `throughOf` sends it, so its maker makes it (the
-    // Reorder round's utilities: an item with no motion props of its own was made a plain ward).
-    if (runes.length === 1 && Predicate.isUndefined(begun.make)) {
+    // The two fast paths are a plain ward's: one its kind makes itself (a Reorder list's row, `reorder.ts`)
+    // goes the way below, as `throughOf` sends it, so its maker makes it (the Reorder round's utilities: a
+    // row of no rune, or of one plain rune, was made a plain ward).
+    const plainKind = Predicate.isUndefined(begun.make)
+    // No runes, no keys: it names no gesture.
+    if (runes.length === 0 && plainKind) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined)
+    // One plain rune is the ward's config as it is.
+    if (runes.length === 1 && plainKind) {
       const only = runes[0] as Rune
       // Its runes are joined only if a presence takes it.
       if (!isFunctionRune(only) && isPlainRune(only)) {

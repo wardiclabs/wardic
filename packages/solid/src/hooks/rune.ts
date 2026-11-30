@@ -754,17 +754,17 @@ const isProxied = (value: unknown): boolean => Predicate.isObject(value) && $PRO
 
 /**
  * A carried rune ({@link CarriedRune}), a Reorder list, a function whose own keys are what it gives: an
- * object or a function (`isObjectKeyword`, where `isObject` is no function), asked of every rune of
- * every ward as it's made, so no `dual` call.
+ * object or a function (`isObjectKeyword`, where `isObject` is no function). Composed once, here: asked of
+ * every rune of every ward as it's made, it makes no `dual` call there.
  */
-const isCarried = (value: unknown): boolean => Predicate.isObjectKeyword(value) && CARRIED in value
+const isCarried: Predicate.Predicate<unknown> = Predicate.and(Predicate.isObjectKeyword, (value: unknown) => CARRIED in (value as object))
 
 /**
  * A rune read through an object of its keys as they are now: a store, Solid's merged props, or a
  * carried rune, which as itself was taken for a ward's config where it alone gave the ward keys, and a
  * function is no config (the Reorder round's utilities: a group with no motion props of its own).
  */
-const readsThrough = (value: unknown): boolean => isProxied(value) || isCarried(value)
+const readsThrough: Predicate.Predicate<unknown> = Predicate.or(isProxied, isCarried)
 
 /** Plain data a rune holds: an array, or an object of no class, and no store or Solid's merged props. */
 const isPlainData = (value: unknown): value is Readonly<Record<string, unknown>> => {

@@ -26,7 +26,7 @@ const list = reorderGroup({ values: items, onReorder: setItems })
 </ul>
 ```
 
-Each key of `config` is a value or an accessor of it, such as a signal, a getter, a store's property or a component's prop, and `style` is the list element's, over `overflow-anchor: none`. Call it where you'd make a signal, under a `WardicProvider`. Spread it on the list's element, give it to `ref`, or give it to `Reorder.Group` as `groupRef`.
+Each key of `config` is a value or an accessor of it, such as a signal, a getter, a store's property or a component's prop, and `style` is the list element's, over `overflow-anchor: none`. Call it where you'd make a signal, under a `WardicProvider`. Spread it on the list's element, or give it to `ref`.
 
 | Member | |
 | --- | --- |
@@ -83,4 +83,4 @@ Motion has only the components. A group of your own elements is Wardic's, for a 
 - **`ReorderGroupConfig`:** its config.
 - **`ReorderGroupSpread`**, **`ReorderGroupUserProps`:** (Solid 1) what its spread gives the element, and what it takes from you.
 - **`ReorderGroupEvents`:** (Solid 2) its events.
-- **`AnyReorderGroup`:** (Solid 2) a group of any config, as `groupRef` takes it.
+- **`AnyReorderGroup`:** (Solid 2) a group of any config.

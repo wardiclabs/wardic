@@ -37,19 +37,21 @@ Beside them, the element's own props and [motion props](/reference/solid/element
 
 To hear a reorder end, say to save it once:
 
-- **On Solid 2,** make the group with [`reorderGroup`](/reference/solid/reorder/reorder-group) and give it as `groupRef`, the options its config doesn't set beside it, or give a function as `groupRef`, which is handed the group the component makes. Either way, its `reorderEnd`, `holdStart` and `holdEnd` events.
+- **On Solid 2,** give a function as `groupRef`: it's handed the group the component makes, as the component is made, with its `reorderEnd`, `holdStart` and `holdEnd` events.
 - **On Solid 1,** `onReorderEnd={(end) => save(end.values)}`, with `onHoldStart` and `onHoldEnd` for an item taken in hand and let go.
 
-On Solid 2, with a group of your own:
+On Solid 2:
 
 ```tsx
-import { Reorder, reorderGroup } from "@wardic/solid"
+import { Reorder, type ReorderGroup } from "@wardic/solid"
 
-const list = reorderGroup({ values: items, onReorder: setItems })
-createEffect(list.when("reorderEnd"), (end) => {
-  void save(end.values)
-})
-<Reorder.Group groupRef={list} axis="x">…</Reorder.Group>
+// Called as the group is made, in its component: its effect is the group's.
+const saveEach = (list: ReorderGroup<string>) => {
+  createEffect(list.when("reorderEnd"), (end) => {
+    void save(end.values)
+  })
+}
+<Reorder.Group values={items()} onReorder={setItems} groupRef={saveEach} axis="x">…</Reorder.Group>
 ```
 
 ## Reorder.Item
@@ -62,7 +64,7 @@ createEffect(list.when("reorderEnd"), (end) => {
 
 Beside them, the element's own props and any motion prop but `drag` and `layoutId`, which the group sets: `whileDrag` for the item in hand, say. To set the element's own `value` attribute, use a `ref`. Each item is a tab stop for the keyboard reorder; your own `tabIndex` (Solid 2: `tabindex`) wins over its `0`, and your `aria-describedby` ids come before its instructions. Outside a `Reorder.Group` it throws.
 
-On Solid 2, an item made with [`reorderItem`](/reference/solid/reorder/reorder-item) can be given as `wardRef`, to hear its events, with the props its config doesn't set beside it; or a function as `wardRef` is handed the item's ward.
+On Solid 2, a function as `wardRef` is handed the item's ward, to hear its events.
 
 ## Reorder.BatchGroup and Reorder.BatchItem
 
@@ -99,7 +101,7 @@ Motion's `Reorder`, with its props. Wardic adds the keyboard reorder, which Moti
 
 - **`ReorderGroupProps`:** (Solid 1) `Reorder.Group`'s props. On Solid 2, the props a group's spread gives its element, as on [its page](/reference/solid/reorder/reorder-group).
 - **`ReorderItemProps`:** (Solid 1) `Reorder.Item`'s props.
-- **`ReorderGroupComponentProps`**, **`ReorderItemComponentProps`:** (Solid 2) `Reorder.Group`'s and `Reorder.Item`'s props. **`ReorderGroupOf`**, **`ReorderItemOf`:** their group and item: the config as props, or one made beforehand given as `groupRef` or `wardRef`.
+- **`ReorderGroupComponentProps`**, **`ReorderItemComponentProps`:** (Solid 2) `Reorder.Group`'s and `Reorder.Item`'s props. **`ReorderGroupOf`**, **`ReorderItemOf`:** their group and item: the config as props.
 - **`GroupRefCallback`:** (Solid 2) a function `groupRef` hands the component's group.
 - **`ReorderElementTag`:** a tag `as` takes.
 - **`ReorderItemLayout`:** an item's `layout`, `true` or `"position"`.

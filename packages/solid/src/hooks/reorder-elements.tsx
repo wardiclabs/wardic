@@ -22,6 +22,7 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
+import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrating, omit, untrack, useContext } from "solid-js"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
@@ -31,9 +32,12 @@ import type { Rune } from "./rune.ts"
  * What makes a group's list: `createReorder`, as an app has it, or one with no `rows()`, whose rows are
  * all made by hand, as these components' are (the main entry's, for what its apps ship).
  */
-export type ListMaker = (source: ReorderSource<unknown>) => Omit<ReorderList<unknown>, "rows">
+export type ListMaker = (source: ReorderSource<unknown>) => ListByHand
 
-/** The motion props an item takes into its rune: an element's, less `drag` and `layoutId`, which the group sets, and `key`. */
+/** A list with no `rows()`, a ref still: what a group is, called with its element. */
+type ListByHand = Omit<ReorderList<unknown>, "rows"> & ((element: HTMLElement) => void)
+
+/** The motion props an item takes into its rune: an element's, `key` among them, less `drag` and `layoutId`, which the group sets. */
 const ITEM_MOTION_KEYS: ReadonlyArray<string> = [
   "initial",
   "animate",
@@ -71,13 +75,17 @@ const ITEM_MOTION_KEYS: ReadonlyArray<string> = [
   "appear",
   "transition",
   "style",
+  "key",
 ]
+
+/** The keys the group sets on its items, which an item takes from nowhere else: off its element, and out of its rune. */
+const GROUP_SET: ReadonlyArray<string> = ["drag", "layoutId"]
 
 /** The item's own attributes beside the keyboard reorder's: given to its row as its rune's `props`. */
 const KEYBOARD_KEYS: ReadonlyArray<string> = ["tabindex", "aria-describedby"]
 
 /** What an item keeps for itself, off its element: its motion props, its keyboard attributes, its `value`, `as`, `ref` and `wardRef`. */
-const ITEM_KEPT: ReadonlyArray<string> = [...ITEM_MOTION_KEYS, ...KEYBOARD_KEYS, "value", "as", "ref", "wardRef"]
+const ITEM_KEPT: ReadonlyArray<string> = [...ITEM_MOTION_KEYS, ...KEYBOARD_KEYS, ...GROUP_SET, "value", "as", "ref", "wardRef"]
 
 /** What a group keeps for itself, off its element: its list's config, `as`, `style` (its list's) and `groupRef`. */
 const GROUP_KEPT: ReadonlyArray<string> = ["values", "onReorder", "key", "axis", "keyboard", "announcements", "instructions", "as", "style", "groupRef"]
@@ -139,12 +147,12 @@ const itemRuneOf = (props: Readonly<Record<string, unknown>>): Rune => {
   Arr.forEach(KEYBOARD_KEYS, (key) => {
     if (key in props) readInto(own, props, key, proxied)
   })
-  if (Object.keys(own).length > 0) rune["props"] = own
+  if (Bool.not(Rec.isEmptyRecord(own))) rune["props"] = own
   return rune as Rune
 }
 
 /** A variant name, or a list of them. */
-const isName = (value: unknown): boolean => Predicate.isString(value) || Array.isArray(value)
+const isName: Predicate.Predicate<unknown> = Predicate.or(Predicate.isString, Arr.isArray)
 
 /** Whether an item's props, as it's made, change what its children read: so its row's Provider goes round them. */
 const changesWhatChildrenRead = (given: Readonly<Record<string, unknown>>): boolean => {
@@ -154,7 +162,7 @@ const changesWhatChildrenRead = (given: Readonly<Record<string, unknown>>): bool
 }
 
 /** The element's refs: the user's, one or a list, then the ward's. Read once, as Solid reads a `ref`. */
-const refsOf = (given: unknown, ward: unknown): ReadonlyArray<unknown> => Arr.append(Arr.filter(Arr.flatten([Arr.ensure(given)]), Predicate.isNotUndefined), ward)
+const refsOf = (given: unknown, ward: unknown): ReadonlyArray<unknown> => Arr.append(Arr.filter(Arr.ensure(given), Predicate.isNotUndefined), ward)
 
 /**
  * A tag's plain element, made once and kept, as `w.<tag>`'s is: a server's render holds what it renders
