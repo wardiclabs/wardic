@@ -619,3 +619,84 @@ The grill's probe (`.tmp/1031-probe/`) found that attribution wrong: removing ev
   - **The bytes per element per round read +1.4% on Solid 1 (76.0 → 77.1 KB) and +0.5% on Solid 2 (76.3 → 77.0),** each 25th percentile just over 0%. Its first run read +2.0% and +1.8%: that was `seededRecordOf` built with an `Arr.map` and an `Arr.reduce`, now a loop (decision 5).
   - **Where the rest comes from isn't found.** In Node, a run's start costs what it did: a tween 176 B, `animateValues` 376 and `springBlend` 3,170. Only `keyframesValues`' grew (152 → 288 B), whose record and Frame are now made once a run instead of every frame, and the page uses none. A frame's bytes fell in Chromium (decision 2's goal).
 - **`bun run size`:** every app grew 112–162 B gzip (236–268 B minified), all of it core's. All five budgets were raised by what they measured: `s1-slim` 97.8, `s2-slim` 120.5, `f-slim` 200.9, `t2-stage` 247.4 and `t2-features` 255.2.
+
+## Amendment (#1036, 2026-11-30): a blend machine computes a pair of numbers core's number blend takes in its own loop
+
+**What it changes.** `blendedBy` (`animateValues`, `springBlend`) and the keyframes step called each key's blender every frame, a pair of two plain numbers included, whose blend is `Interpolator.number`'s `Scalar.lerp`. Such a pair is now computed in the loop, with no call, and with no blend made for it when the machine is built. #1031's probe had measured the idea 5–14% faster a frame (its decision 9). It needed to know which pairs resolve to core's number blend, which only the registry knows.
+
+**Forms measured** (`.tmp/1036-probe/`, on `main` after #1031): 1,000 Subjects on `@wardic/object`'s runtime, per-frame time against `main`, the median of 20 processes per form, the forms interleaved. Chromium is the JS inside the frame callbacks, 1,000 of `@wardic/dom`'s elements on an unminified production build, 5 browsers.
+
+| Form | Node, 1 / 3 keys | Bun, 1 / 3 keys | Chromium, 1 / 3 keys |
+|---|---|---|---|
+| A: any two numbers computed in the loop (no registry asked) | −3.8 / −4.9% | −4.6 / −8.6% | |
+| B: a flag and each end in typed arrays of their own | −7.5 / −2.3% | −2.7 / −5.8% | −1.8 / −5.5% |
+| **C: a `null` blender, the ends at `2i` / `2i + 1` of one array** | **−8.4 / −8.8%** | **−3.7 / −5.1%** | **−6.6 / −6.6%** |
+
+- **A is wrong:** it draws an app's number kind, registered ahead of core's, with core's blend.
+- **B costs where nothing is fast:** +4–9%, and it lost most of keyframes' gain.
+- **Every form drew `main`'s frames,** hashed over 180 frames and over edge values: NaN, ±Infinity, −0, a difference past 1e308 and denormals, through tweens, mirrored keyframes and a spring. Bun's raw bytes differed only in NaN bit patterns, which JS can't observe.
+
+**Decided** (#1036's grill, 2026-11-30, Q1–Q12):
+1. **Go, with C** (Q1, Q5): the re-measurement shows a real gain.
+2. **No public shape changes** (Q2): the Interpolator `Entry`, the `InterpolatorRegistry` service and `KeyBlend` stay. A core patch.
+3. **Only where core's number blend would have run** (Q3): no Key rule takes the key, and the registry resolves the pair to `Interpolator.number` itself. The step is `Scalar.lerp`, the number blend's own (Q8), so a pair's frames are that blend's by construction.
+4. **The registry says which pairs** (Q6). Core's `InterpolatorRegistry.make` gives the registry's value a check (`internal/lerpsNumbers.ts`): whether a pair of numbers resolves to `Interpolator.number` itself, by the first-kind walk `resolve` does, compared by identity.
+   - **Internal:** nothing outside core reads or sets it, so it isn't exported, not even under `unstable/`. It's carried on the registry's value under a key no other module can name, as #1030's projector is carried on the Renderer's, through one helper both use (`internal/carried.ts`).
+   - **A registry an app implements itself** carries none, and every pair blends as before. `withKeyRules`' registry is a spread of the one it layers, so it keeps the check.
+   - **The check answers for its own `resolve`** (the review's): a spread of the registry carries it too, so a registry an app makes from core's with a `resolve` of its own would have skipped that `resolve` for a pair of numbers. The check is kept beside the `resolve` it was made with, and is used only while the registry's `resolve` is that one.
+   - **An app's kind registered ahead,** or one reusing `Interpolator.number`'s `blend`, isn't `Interpolator.number`, so its pairs blend through it.
+   - **Nothing needs clearing:** a machine resolves its pairs when it's built and keeps them, so a kind registered later can't leave one stale.
+5. **Each key's plan is a value made once per leg** (Q8): a `Lerp` with its ends, or a `Blend` with its blender, by the leg's planner, which reads the registry's check once. A leg lays its plans out as C: each key's blender, `null` for a `Lerp`, beside a plain array of the `Lerp`s' ends. The frame loop only reads it.
+   - **The ends' array is a plain one** (Q8): a `Float64Array` cost each start 230–565 B more, and no less a frame.
+   - **The loop's branch is written in `blendedBy`'s loop and in the keyframes step,** not in a function both call: called, one key's frame allocated 36.8 B in Node, not 20.8. It checks `Predicate.isNull` and leaves with `continue`, the per-frame path's early return (`=== null` measured the same).
+   - **A keyframes Track holds each direction's blenders and ends flat,** and the step reads the ends only for a `Lerp`, as C did. Measured in Bun, three ways:
+     - **through a lanes record:** keyframes with an app's kind registered ahead (decision 8) +6.8% to +9.7% a frame;
+     - **flat, every Interval's ends read:** that case +3.9%, but `bench:core`'s `keyframesValues`, a bag of string keys, +5.4% and +6.0%, failing its gate;
+     - **flat, a `Lerp`'s ends alone:** that case +5.4%, and `keyframesValues` −4.6%.
+   - **Built with `Arr`,** as the per-leg rules ask: bench:solid's bytes per element show no helper cost that would make it a mount-path loop (#540).
+6. **The callers** (Q7): `blendedBy`, so `animateValues` and `springBlend`, and the keyframes step, Interval by Interval. `LiveValue`'s `interpolate` and `transform` stay as they are: one blend a read, not a per-key loop. Batch already lerps inline.
+7. **No bytes test** (Q9, then the user's): the probe's one bytes saving, a number key beside a unit string at 84.8 → 68.8 B per Subject per frame in Node, shows only when V8 compiles the frame in the background on an idle thread. Compiled on the main thread (`--no-concurrent-recompilation`, FB's mode), `main`, C and this change all read 84.8. Under load, 9 of 12 processes read 84.8 (decision 7 of *Amendment (#1031)*'s cause). FB1–FB3 read what they did on `main`: 20.8, 52.8 and 20.8 B.
+8. **Accepted** (Q5): keyframes with an app's number kind registered ahead, so that no pair is a `Lerp`, cost +5.4% a frame in Bun (three keys, its rounds 0% to +10%), and Node reads −0.7%. No shipped code registers a kind.
+
+**Measured,** this change against `main`, on the bench box: per-frame time, the median of 10 processes each, `main`'s and this change's interleaved (an earlier run with form C beside them read this change at or past C on every row); bytes per `animate()` that starts a run, the median of 5. Bun ran the TypeScript source, unbundled, so #1033's renamed identifiers don't come into it.
+
+| | Node | Bun | Bytes per start (Node) |
+|---|---|---|---|
+| one numeric key | −10.4% | −8.1% | 50.0 → 49.6 KB |
+| three numeric keys | −8.0% | −6.9% | 94.1 → 90.8 KB |
+| a number and a unit string | −12.8% | −8.9% | 131.0 → 110.8 KB |
+| a unit string only | 0.0% | −3.4% | |
+| one key through three keyframes | −16.9% | −4.3% | 65.9 → 63.9 KB |
+| three keys through three keyframes | −12.0% | −5.6% | |
+| three keys, an app's number kind registered ahead | −2.3% | −0.6% | |
+| three keys through keyframes, an app's number kind registered ahead | −0.7% | +5.4% | |
+| `springBlend`, one key, stepped by hand | −5.2% | −37.0% | |
+| `animateValues`, one key, stepped by hand | −9.8% | −35.4% | |
+
+**Tests** (`packages/core/test/number-lerp.test.ts`):
+- **NL1:** `animateValues` (tweened, and repeating in reverse), `keyframesValues` (and mirrored) and `springBlend` draw, value for value (`Object.is`), what a registry draws where a copy of core's number kind, registered ahead, blends every pair. Over 200 seeded random pairs and the edge values above.
+- **NL2:** a number kind an app registers ahead (`t²`) blends every pair of numbers, in all three.
+- **NL3:** a Key rule that takes a pair of numbers keeps its blend, a tween's and each keyframes Interval's.
+- **NL4:** a registry an app makes from core's with a `resolve` of its own blends every pair through that (the review's).
+
+**Mutations** (Q9): 7 of 8 caught, each run alone from a copy.
+- **NL2 caught** the registry's check saying yes to any pair of numbers.
+- **NL3 caught** the check asked before the Key rule.
+- **NL4 caught** the check used for a `resolve` other than its own.
+- **NL1 caught** another lerp expression, in `blendedBy`'s loop and in the keyframes step.
+- **KF9–KF11 and NL1–NL3 caught** a `Lerp`'s end written at the wrong place; **KF11 caught** keyframes never reading its stops backward.
+- **Not caught, as expected:** no `Lerp` at all (decision 7).
+
+**Cost,** on the bench box, `--base main`:
+- **`bench:core`:** passed.
+  - **The blend rows,** Bun / Node / Chromium:
+    - `animateValues/loop` −18.6% / −8.8% / −11.1%;
+    - `springBlend/loop` −18.3% / −9.9% / 0.0%;
+    - `keyframesValues` −1.4% / −1.0% / −2.6%;
+    - `keyframesValues/loop` +0.7% / −6.7% / −8.3%.
+  - **Node's first run read too noisy** (`ticksOnly` −3.0%) and passed its rerun.
+  - **`batch/probe`'s bytes swing:** this workload, a machine of its own that runs none of this, read +6.1%, +31.0%, −0.8%, +62.0% and −0.5% across five Node runs, on 0.01 MB a frame. It failed the gate of the first `bench:core`, on an earlier commit of this change, and passed the two after.
+  - **An earlier form failed Bun's `keyframesValues`:** reading every Interval's ends (decision 5).
+- **`bench:three`:** passed on both engines. A scene's positions and colour channels are pairs of numbers: `meshes/each` −6.7% in Node and −5.5% in Bun, `meshes/each x10` −21.0% and −15.7%.
+- **`bench:solid`:** passed, every warm task within noise, mount −2.8% (Solid 1) and −5.2% (Solid 2). The bytes per element per round fell 2.1% on Solid 1 (76.8 → 75.1 KB) and 2.3% on Solid 2 (76.8 → 74.9), past #1031's +1.4% and +0.5%: a number key's start makes no blend.
+- **`bun run size`:** every app grew 381–453 B gzip, core's 1.0 KB minified: the registry's check, the plans, their layout and the loops' branch. The user chose to raise the budgets by what they measured: `s1-slim` 98.2, `s2-slim` 120.9, `f-slim` 201.3, `t2-stage` 247.7 and `t2-features` 255.6.
