@@ -461,3 +461,66 @@ Decision 4's "core doesn't report" is for the Frame loop, whose caller may recov
 - **A watch with no `onDefect`** (group G, ADR-0055's amendment) reports its handler's throw, which went up the platform's dispatch before.
 
 Each reports through `Report.failureOn`, on the Effect context it was built or started in, captured once and used only at a failure, so an app's logger and ErrorReporters, installed on the provider's `env`, hear it. `InputFeed.switched`, a plain function with no context of its own, reports on Effect's default runtime when it's called with no `onDefect`; Recognizer hands its keys' switch its own. The engine itself still doesn't report.
+
+## Amendment (#895, 2026-11-29): the tween leaf and the blends step in place, and the per-frame path's other records go
+
+**What happened.** #883's colour probe found that a Subject moving on the Imperative track allocated about 350–385 B per frame with one numeric key. #895's attribution (posted on the issue) found 322 B of it fixed per Subject, in five sites, one of them decision 11's "until a measurement asks". It ran on Node 22.22 with 1,000 Subjects on `@wardic/object`'s runtime, under the sampling heap profiler, counting objects freed by either GC. `@wardic/dom`'s elements paid the same core sites: 205 B per element per frame with one key and 621 B with three (Solid 2's production build, in Chromium).
+
+**Decided** (#895's grill, 2026-11-29, Q1–Q16, and Q17 asked at review):
+1. **The goal is 0 B per moving Subject per frame,** measured the issue's way. Whatever can't reach it is named, measured and decided on its own (Q2).
+2. **The tween leaf and the blends step in place** (Q5, (a)):
+   - **What:** `tweenLeaf`'s time and Frame, and `animateValues`' and `springBlend`'s record and Frame, belong to their run, made at `start()` and rewritten each tick, as decision 11's `springValues` are. `blendedBy` replaces `blendAt`.
+   - **What stays:** `spring`, `decay`, `chase` and `decayVec` as they were, until a measurement asks.
+   - **The contract:** decision 11's covers it. `toStream` now copies a number Frame too, and `Machine`'s `start` says a Frame is the run's until its next step, as a sink's already said.
+3. **A Blend leg keeps its last two frames in two records of its own** (Q6, (a), `keepFrame`). They're swapped each frame, the frame's values copied into the newer, for the leg's velocity (#464). A leg that lands on its first frame keeps none.
+   - **Two fields, not one pair:** the review's version, the two records in one object of the leg's, measured 16 B more per Subject per frame on FB1's probe (52.8 B). So they're the leg's two fields, the newer read with `UndefinedOr.getOrThrow`, which measured free.
+4. **The rest** (Q7):
+   - The Blend sink writes the Snapshot in place (`Object.assign`), as #659's Follow sink does.
+   - Playback's `drive` keeps its run's time as a field of a `{ time }` it makes at `start()`. It's not on the Playhead, which every machine driven through it writes.
+   - The Flush gate's lists keep their storage (`EntryList`: a count, the slots cleared). `length = 0` dropped the storage, so the list grew again every flush.
+5. **Scope** (Q4): the core sites both tracks share. `@wardic/dom`'s own per-frame patch and style strings are #1030's.
+6. **What's left** (Q13, Q14):
+   - **36.8 B of V8 boxing the blend's numbers:** 16 B per Subject for the progress handed to each key's blender, and 16 B per key for each blended number. That's #1031's.
+   - **The Clock's per-frame Effect,** 4.8 KB a frame however many Subjects (ADR-0027's `Stream.map`). Accepted as a per-frame constant.
+   - **In Chromium, `Object.assign` boxes each number it copies** (Q17, (a)): 12 B a key at each of the Blend sink's three copies (into the Snapshot, `keepFrame`'s record, the gate's `write`). Node's V8 doesn't box there, so FB1 never sees it. Added to #1031's scope.
+
+**Measured:** bytes per Subject per frame with one numeric key, by FB1's probe and the issue's method. Node 22.22.3 and 24.22.3 read alike.
+
+| After | B |
+|---|---|
+| `main` | 353.6 |
+| the tween leaf in place | 265.7 |
+| `blendedBy` | 169.5 |
+| `keepFrame` and `Object.assign` | 97.7 |
+| Playback's time on a field | 65.8 |
+| the Flush gate's lists | **36.8** |
+
+- **Three keys** read 68.8 B, against 417.7 before.
+- **`@wardic/dom`'s elements** (Solid 2's production build in Chromium, 1,000 of them): from 205 to 115.5 B per element per frame with one key, and from 621 to 498.1 with three. What's left with one key: 65.7 B of #1030's patch and style strings; 36 B of `Object.assign` boxing its copies' numbers (#1031); and 12 B of the blend's own boxing (#1031).
+- **The leaf's Frame costs nothing to make where its reader takes it at once.** V8's escape analysis removes it on FB1's path and in Chromium's, so the leaf's 104 B was its time, not its Frame. It's in place anyway, for a reader that keeps it: a sink, or Playback's held frame.
+
+**Tests:**
+- **FB1** (`packages/object/test/frame-bytes.test.ts`): at most 60 B per Subject per frame (Q15), red on `main` at 353.6. Its probe, `frame-bytes.run.ts`, runs in a `node` of its own with `--expose-gc --max-semi-space-size=256`. The bound allows a JIT mode that boxes once more (+16 B, seen with three loaded), and still fails if any site comes back, the smallest of them the gate's lists at 29 B.
+- **IP1 and IP2** (`packages/test/test/in-place-frames.test.ts`): `toStream`'s emissions of a tween and of `animateValues` are each their own, with each tick's values.
+- **The test helpers that kept a Frame** now copy it (`packages/test/test/kept.ts`).
+
+**Mutations:** 7 of 7 caught, each run alone from a copy.
+- **FB1 caught:** the leaf's time made each step, `blendedBy`'s record made each step, the spread back, the gate's `length = 0` back, and Playback's time back on a closure `let`.
+- **VLV1, VL1, VL3 and VL5 caught** `keepFrame` keeping the frame's own record.
+- **IP1 caught** `toStream` passing a number Frame as it is.
+- **Not caught, as expected:** the leaf's Frame alone made each step passes FB1, for the reason above.
+
+**Cost,** on the bench box, `--base main`, 11 paired reps:
+- **`bench:core`:** passed.
+  - Bun's first run flagged `springBlend/loop` and `animateRepeatDelay/loop`, and its rerun passed both. The controls read −0.1% (Bun), −2.5% (Node) and 0.0% (Chromium).
+  - Node's bytes per frame fell on every blend row: `animateValues/loop` 0.80 → 0.62 MB, `springBlend/loop` 0.73 → 0.56, `animateRepeat/loop` 0.80 → 0.70 and `animateComplex/loop` 2.64 → 2.45. The Stream rows fell 0.1–0.2 MB each.
+  - Times: Node's `animateRepeat` −14.1%, Chromium's `animateValues/loop` −6.4%.
+  - One row grew: `chase` (Stream), 1.49 → 1.56 MB and +2.2% on Node. That's `toStream` copying a number Frame.
+- **`bench:three`:**
+  - **The gains:** `meshes/each` −8.3% on Bun (−19.9% at ten times), with Node's bytes per frame 0.31 → 0.05 MB (3.09 → 0.48). `stage/ward` −11.9% on Bun, its Node bytes 0.31 → 0.07.
+  - **One row failed both Bun runs:** `raycast/meshes x10`, at +11.4% [+1.8% – +19.3%] and +13.7% [+3.9% – +17.3%]. It runs no animation (a hover watched, 10,000 meshes raycast each frame), so of this change it runs only an empty tick and an empty flush. Node read it at −14.5%.
+  - **On identical code** (`--head main --engines bun`) the same row read +1.6% [−10.5% – +14.9%], and ADR-0073 recorded it at −8.0%. So it's that row's own spread, recorded here rather than counted against this change.
+- **`bench:solid`:** passed.
+  - Bytes per element per round −5.2% (Solid 1, 84.6 → 80.2 KB) and −5.8% (Solid 2, 84.5 → 79.6). The layout scenes' KB per frame −0.9% and −1.3%.
+  - Every warm task within ±2.3%, with the control at +1.6%. Retained heap flat.
+- **`bun run size`** (Q16, (a)): every app grew 134–195 B gzip (328–387 B minified) over #1026's, all of it core's. The five budgets are raised by what they measured.
