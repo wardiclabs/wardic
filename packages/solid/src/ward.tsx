@@ -722,7 +722,7 @@ export interface WardInternals {
    * mount, or as a gesture Feature that brings the input arrives after it. Once a mount, with how to run
    * a watch in its watch Scope and how to fork a response: a behaviour's keys, blur and press.
    */
-  readonly onInput?: ((element: HTMLElement, input: InputSource.InputSource["Service"], watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void, fork: (effect: Effect.Effect<void>) => void) => void) | undefined
+  readonly onInput?: ((element: HTMLElement, input: InputSource.InputSource["Service"], watch: (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices>) => void, fork: (effect: Effect.Effect<void>) => void, runtime: WardicRuntime) => void) | undefined
   /**
    * Values fixed over the config's, read as its own are: a `<Reorder>` item's `layout`, its Layout mode.
    * More is fixed over a ward that's made with {@link fixLater}.
@@ -1287,6 +1287,16 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // (#140)*). Its section's `layout` makes its node (#511): without it, its layout props do nothing,
   // and development says so once, unless `layout` is on its way.
   const wantsNode = Feature.wantsLayoutNode(initialConfig)
+  /**
+   * Whether its drag waits for its layout node (probe: behaviour-runes): it wants one, has none yet, and a
+   * Feature is still on its way (`pending`, read now where not given). A hook row's lazy `layout` that came
+   * after `drag` was left out of the track (#582), so a behaviour's `measured()` never saw the drag.
+   */
+  const holdsForNode = (wants: boolean, node: unknown, pending?: boolean): boolean => {
+    if (Bool.not(wants)) return false
+    if (Predicate.isNotUndefined(node)) return false
+    return UndefinedOr.match(pending, { onUndefined: () => untrack(features.pending), onDefined: identity })
+  }
   if (DEV && wantsNode && Predicate.isUndefined(layoutProjection) && Bool.not(untrack(features.pending))) {
     useFeatureRegistry().warnOnce("layout", Feature.missingMessage("layout", Feature.LAYOUT_PROPS, ENTRY))
   }
@@ -1517,7 +1527,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     if (Predicate.isNotUndefined(onInput) && Bool.not(m.input)) {
       UndefinedOr.map(GestureFeatures.serviceIn(services, InputSource.InputSource), (input) => {
         m.input = true
-        onInput(m.element, input, (make) => m.watch(make(onDefect)), (effect) => void runtime.runFork(effect))
+        onInput(m.element, input, (make) => m.watch(make(onDefect)), (effect) => void runtime.runFork(effect), runtime)
       })
     }
   }
@@ -1748,8 +1758,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     // is made, so its track drives the node (probe: behaviour-runes): a hook row's Features come as its
     // config asks, `drag` before `layout` as often as not, and a node made after the track was left out
     // of it (#582), so a behaviour's `measured()` never saw the drag.
-    const holdsForNode = Bool.and(Bool.and(wantsNode, Predicate.isUndefined(layout)), untrack(features.pending))
-    let dragTrack = Bool.match(holdsForNode, { onTrue: constUndefined, onFalse: () => UndefinedOr.map(dragGesture, driveDrag) })
+    let dragTrack = Bool.match(holdsForNode(wantsNode, layout), { onTrue: constUndefined, onFalse: () => UndefinedOr.map(dragGesture, driveDrag) })
     const spineOptions: Spine.ElementSpineOptions = {
       runtime,
       gate,
@@ -1896,7 +1905,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
             UndefinedOr.map(mounted, (m) => {
               layoutArrivedIn(m.arriveLayout, services)
               // One that wants a node starts its drag once it has one, or once nothing more is coming.
-              if (Bool.or(Bool.not(wantsNode), Bool.or(Predicate.isNotUndefined(m.layout), Bool.not(pending)))) UndefinedOr.map(m.startDrag, (start) => start(gesture))
+              if (Bool.not(holdsForNode(wantsNode, m.layout, pending))) UndefinedOr.map(m.startDrag, (start) => start(gesture))
               // Its input with it, for a behaviour's keys (probe: behaviour-runes).
               startRecognizers(m)
             }),

@@ -453,6 +453,20 @@ const isGrab: Predicate.Predicate<InputSource.PointerLikeEvent> = Predicate.and(
 const isAdopted: Predicate.Predicate<InputSource.PointerLikeEvent> = (e) => e.adopted === true
 
 /**
+ * Which downs grab, by the drag's `listen` (#431): every grab, only an adopted one, or, read at each down,
+ * either (probe: behaviour-runes, a grip's). Built once, at module load.
+ */
+const grabsOf: (listen: boolean | (() => boolean)) => Predicate.Predicate<InputSource.PointerLikeEvent> = Match.type<boolean | (() => boolean)>().pipe(
+  Match.when(true, () => isGrab),
+  Match.when(false, () => Predicate.and(isGrab, isAdopted)),
+  Match.orElse((listening) => (e: InputSource.PointerLikeEvent): boolean => {
+    if (Bool.not(isGrab(e))) return false
+    if (listening()) return true
+    return isAdopted(e)
+  }),
+)
+
+/**
  * A layout node's snap to the cursor ended with no drag (#431): its drag ended at rest, back to its
  * slot. Whether there was one. A module's, not a track's (#507): a track given no Drag controls never
  * snaps, and makes nothing for it.
@@ -960,11 +974,7 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
         onDefect,
       })
       // A down grabs when the drag listens to it (#431): with `listen: false`, only an adopted one.
-      const grabs = Match.value(listens).pipe(
-        Match.when(true, () => isGrab),
-        Match.when(false, () => Predicate.and(isGrab, isAdopted)),
-        Match.orElse((listening) => Predicate.and(isGrab, (e: InputSource.PointerLikeEvent) => Bool.or(listening(), isAdopted(e)))),
-      )
+      const grabs = grabsOf(listens)
       // The adoptable feed with controls (#507), so a grab hears an adopted down; the plain one without.
       const pointerFeed = Bool.match(controlled, { onTrue: () => InputSource.adoptablePointerOf(input, element), onFalse: () => input.pointer(element) })
       yield* InputFeed.watch(pointerFeed, {

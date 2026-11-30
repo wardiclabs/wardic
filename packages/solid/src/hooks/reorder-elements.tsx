@@ -26,7 +26,7 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrating, omit, untrack, useContext } from "solid-js"
 import { createGrip, type DraggingWard } from "./drag.ts"
-import { createWard } from "./make-ward.ts"
+import type { HookWardOf } from "./ward.ts"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
 import type { Rune, RuneConfig } from "./rune.ts"
 
@@ -129,8 +129,11 @@ const ListContext = createContext<ReturnType<ListMaker> | null>(null)
 /** The row a grip renders in (probe: behaviour-runes, Q29): its item's ward. */
 const RowContext = createContext<DraggingWard | null>(null)
 
-/** What a grip keeps for itself, off its element: its motion props, `as` and `ref`. */
-const GRIP_KEPT: ReadonlyArray<string> = [...ITEM_MOTION_KEYS, "as", "ref"]
+/**
+ * What a grip keeps for itself, off its element: its motion props, its own `tabindex` and
+ * `aria-describedby` (its rune's `props`, so they win over the grip's, as an item's do), `as` and `ref`.
+ */
+const GRIP_KEPT: ReadonlyArray<string> = [...ITEM_MOTION_KEYS, ...KEYBOARD_KEYS, "as", "ref"]
 
 /** A grip's `type`, where it's a `<button>`, as it is by default (Q33): one that submits nothing. */
 const BUTTON = { type: "button" } as const
@@ -220,11 +223,13 @@ export interface ReorderElements {
 }
 
 /**
- * `<Reorder.Group>` and `<Reorder.Item>`, a group's list made by `listOf` (`createReorder`, or one with no
- * `rows()`) and its element by `elements`: the Wardic element of each tag, `w`'s (`w.<tag>`), which takes
- * the list as one of its `runes`.
+ * `<Reorder.Group>`, `<Reorder.Item>` and `<Reorder.Grip>`, a group's list made by `listOf` (`createReorder`),
+ * its element by `elements` (the Wardic element of each tag, `w`'s, which takes the list as one of its
+ * `runes`), and each item's and grip's ward by `createWard`: the hooks' own for an app of the hooks, and
+ * for the main entry the same maker without the page the hooks' module sets up as it loads, so the main
+ * entry's components still need a provider (probe: behaviour-runes).
  */
-export const reorderElementsOf = (elements: Readonly<Record<string, Component<Record<string, unknown>>>>, listOf: ListMaker): ReorderElements => {
+export const reorderElementsOf = (elements: Readonly<Record<string, Component<Record<string, unknown>>>>, listOf: ListMaker, createWard: HookWardOf): ReorderElements => {
   const Group = (props: Record<string, unknown>): JSX.Element => {
     const own = props as unknown as GroupProps
     // Each of its list's options read through its prop, as `createReorder` reads its source's.

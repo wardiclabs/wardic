@@ -13,6 +13,7 @@ import type { Component } from "solid-js"
 import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
 import { type ListMaker, type ReorderElements, reorderElementsOf } from "./hooks/reorder-elements.tsx"
 import { createReorder } from "./hooks/reorder.ts"
+import { auto, rawWardOf } from "./hooks/ward.ts"
 import type { ReorderElementTag, ReorderGripComponentProps, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
 import { w } from "./w.tsx"
 
@@ -25,7 +26,10 @@ import { w } from "./w.tsx"
 let made: ReorderElements | undefined
 const elements = (): ReorderElements => {
   // Their lists `createReorder`'s, each item a plain ward of `list.item`'s behaviour (probe: behaviour-runes).
-  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, createReorder as ListMaker)
+  // Their wards the hooks' maker without its module's default page, which `make-ward.ts` sets up as it
+  // loads: imported here, it gave the whole main entry a page outside any provider. A list's row's maker,
+  // as `createWards`' rows are made and as an item's was before: one no presence takes.
+  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, createReorder as ListMaker, rawWardOf(auto))
   return made
 }
 

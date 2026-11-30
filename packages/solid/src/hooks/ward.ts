@@ -49,7 +49,7 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { bothHandles, dragAxisAt, dragAxisOf, givesDrag, siteKeptFor, keysRuneOf, liftedOf, makeSite, raiseOf, siteIfAny, siteInternalsOf, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, siteKeptFor, keysRuneOf, liftedOf, makeSite, raiseOf, siteIfAny, siteInternalsOf, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -160,6 +160,17 @@ export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGi
 export type WardMaker = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
+/** What a behaviour that reads `ward.drag` asks for (probe: behaviour-runes, Q5). */
+const DRAG_WANTED: ReadonlyArray<AutoFeature> = ["drag"]
+
+/**
+ * Whether a ward drags, and so has grips (probe: behaviour-runes, Q14): a `drag` given as an accessor,
+ * or one that's on. The accessor first: the value is read only where there's none.
+ */
+const drags = (axisAt: Accessor<unknown> | undefined, dragRead: Accessor<unknown>): boolean => {
+  if (Predicate.isNotUndefined(axisAt)) return true
+  return dragAxisAt(dragRead)() !== false
+}
 const NEVER: Accessor<boolean> = () => false
 const AT_ONCE = (count: () => void): void => count()
 const NO_EXIT = (): undefined => undefined
@@ -1293,6 +1304,8 @@ export interface Begun {
   /** Told its config before it's made, as its keys read then: asked for only by one whose Features are found by it. */
   readonly config: (config: () => ReadByKey) => void
   readonly made: (ward: Ward) => Ward
+  /** Asks for more Features before its ward is made: a behaviour's drag, where its Features are found by its config. */
+  readonly want?: ((names: ReadonlyArray<AutoFeature>) => void) | undefined
   /**
    * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
    * (`reorder.ts`). Left out, `wardWith`. Handed the names its runes' `props` set too (`props.ts`),
@@ -1575,6 +1588,7 @@ export const auto = (): Begun => {
       features.want(wantedBy(config(), pending))
       if (pending.length > 0) colorsOnceLoaded(config, pending, features.ask)
     },
+    want: (names) => void features.want(names),
     // A server's ward hears nothing: its `when` is left as it is.
     made: (ward) => {
       if (isServer) return ward
@@ -2211,9 +2225,6 @@ const wardOf =
     // A createRune(fn)'s ward: one that listens, which the finished ward drives.
     let handle: RuneWard | undefined
     let configs = runes as ReadonlyArray<RuneConfig>
-    // A `drag` a function rune gives as an accessor: its gestures' axis, read at each one's start (probe:
-    // behaviour-runes, Q6).
-    let axisAt: Accessor<unknown> | undefined
     if (anyFunction) {
       configs = runes.map((each) => {
         if (!isFunctionRune(each)) return each
@@ -2221,12 +2232,13 @@ const wardOf =
         // and whether it's shown, mounted and leaving are the finished ward's own accessors. And its drag,
         // `ward.drag`, made at its first read (probe: behaviour-runes).
         if (Predicate.isUndefined(handle)) handle = withDrag(withMounted(begun.made(wardWith(NO_CONFIG, internalsOf(options, kind))), mounted, shown)) as RuneWard
-        const given = functionOf(each)(handle)
-        if (Predicate.isFunction(given.drag)) axisAt = given.drag as Accessor<unknown>
         // Its config fixed once it's made, as a rune written as one is.
-        return fixedRunes([given])[0] as RuneConfig
+        return fixedRunes([functionOf(each)(handle)])[0] as RuneConfig
       })
     }
+    // A `drag` given as an accessor by the last rune to give one: its gestures' axis, read at each one's
+    // start (probe: behaviour-runes, Q6), and a later rune's `drag` the ward's (Q7).
+    const axisAt = dragAccessorOf(configs)
     // What its runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
     // stop, by a rune after its own that reads theirs, so an app's own `tabindex` wins and its ids come first.
     const behaviour = UndefinedOr.match(handle, { onUndefined: constUndefined, onDefined: siteIfAny })
@@ -2238,13 +2250,15 @@ const wardOf =
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
     const made = madeBy(through, configs, showing(state))
     begun.config(made.asRead)
+    // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
+    if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
     let internal = internalsOf(options, kind)
     if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
     // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
     // ward that drags has grips (Q14), its site made for them where no behaviour made one.
     const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => (): unknown => (made.config as { readonly drag?: unknown }).drag, onDefined: identity })
-    if (Bool.or(Predicate.isNotUndefined(axisAt), dragAxisAt(dragRead)() !== false)) {
+    if (drags(axisAt, dragRead)) {
       if (Predicate.isUndefined(site)) site = makeSite()
       withGrips(site, dragAxisOf(dragRead))
     }

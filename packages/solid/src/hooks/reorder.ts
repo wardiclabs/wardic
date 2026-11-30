@@ -90,6 +90,7 @@ const dragAxisFor: (axis: CoreReorder.Axis) => true | "x" | "y" = Match.type<Cor
  * element, with `item(value)`, a behaviour rune for each item's row. See the module.
  *
  * @example
+ * const [items, setItems] = createSignal([{ name: "Linen" }, { name: "Wool" }])
  * const list = createReorder({ each: items, onReorder: setItems })
  * const rows = createWards(items, (row) => list.item(row.item))
  * <ul {...list}>

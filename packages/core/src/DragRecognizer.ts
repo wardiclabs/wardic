@@ -532,12 +532,21 @@ export interface AdoptableDrag extends WatchedDrag {
 const NO_ENDS: AdoptableDrag = { stop: constVoid, cancel: constVoid }
 
 /** A drag's downs (#431): its own presses unless it doesn't `listen`, and those it adopted; each gesture's threshold its `threshold`'s, else 3. */
+/**
+ * Which downs a drag claims by its `listen` (#431): every one, only those adopted, or, read at each down,
+ * either (probe: behaviour-runes, a grip's). Built once, at module load.
+ */
+const claimsOf: (listen: boolean | LazyArg<boolean>) => (down: InputSource.PointerLikeEvent) => boolean = /*#__PURE__*/ Match.type<boolean | LazyArg<boolean>>().pipe(
+  /*#__PURE__*/ Match.when(true, () => constTrue),
+  /*#__PURE__*/ Match.when(false, () => isAdopted),
+  /*#__PURE__*/ Match.orElse((listening) => (down: InputSource.PointerLikeEvent): boolean => {
+    if (listening()) return true
+    return isAdopted(down)
+  }),
+)
+
 const dragDownsOf = (listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]): Downs => ({
-  claims: Match.value(listen).pipe(
-    Match.when(true, () => constTrue),
-    Match.when(false, () => isAdopted),
-    Match.orElse((listening) => (down: InputSource.PointerLikeEvent) => Bool.or(listening(), isAdopted(down))),
-  ),
+  claims: claimsOf(listen),
   thresholdOf: UndefinedOr.match(threshold, {
     onUndefined: () => () => THRESHOLD,
     onDefined: (of) => (down: InputSource.PointerLikeEvent) => Option.getOrElse(of(down), () => THRESHOLD),
