@@ -829,3 +829,17 @@ export const circleRowsByFunction: (element: SVGCircleElement) => void = createW
 export const groupRows: (element: SVGGElement) => void = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { tag: "g" }).rows()[0]!.ref
 // @ts-expect-error untagged rows are an HTML element's.
 export const untaggedRows: (element: SVGCircleElement) => void = createWards(pieces, { initial: { opacity: 0 } })()[0]!.ref
+
+// LW2 (the Reorder round, 2026-11-30): a Reorder list is a rune as it is, a carried one: what its group
+// gives a ward is its `ref` and its style, and the ward takes it unchecked, its keys its maker's. The
+// runes beside it are still checked key by key, and alone, the group still spreads.
+const fadeIn = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+export const shelf = createWard(fadeIn, reordered)
+export const shelfFirst = createWard(reordered, { whileHover: { scale: 1.01 } })
+// @ts-expect-error "animat" isn't a key a ward on the page takes, a list beside it or not.
+export const misspeltBesideList = createWard({ animat: { opacity: 1 } }, reordered)
+// @ts-expect-error nor a transition's `stiffnes`.
+export const misspeltTransitionBesideList = createWard(reordered, { transition: { type: "spring", stiffnes: 300 } })
+// Alone, the group's spread is its `ref` and its style.
+export const listRef: (element: HTMLElement) => void = reordered.ref
+export const listStyle: JSX.CSSProperties = reordered.style

@@ -262,6 +262,23 @@ export interface FunctionRune {
 /** A rune of a ward: a config, or `createRune(fn)`. */
 export type Rune = RuneConfig | FunctionRune
 
+const CARRIED: unique symbol = Symbol("wardic.carriedRune")
+
+/**
+ * A value that's a rune as it is, beside what else it is: a Reorder list (`createReorder`), whose
+ * group gives the ward it's given to its `ref` and its style, the keys a spread of it gives, and keeps
+ * its reads to itself. A ward takes it as it is: its keys are its maker's to check, where a config's
+ * are the ward's. Not enumerable, so a spread never sees the mark.
+ */
+// The Reorder round's LW2 (2026-11-30): the owner chose a mark any value can carry over a check that
+// knows a Reorder list by name.
+export interface CarriedRune {
+  readonly [CARRIED]: true
+}
+
+/** `value` marked a {@link CarriedRune}: a rune as it is wherever a ward is given it. */
+export const carriedRune = <A extends object>(value: A): A & CarriedRune => Object.defineProperty(value, CARRIED, { value: true }) as A & CarriedRune
+
 /**
  * What a ward takes where it is, which the hooks' types check its runes by: the page's here
  * ({@link OnThePage}), a Stage's in `stage.ts`. One for each place a ward can be, so a check is
@@ -586,16 +603,19 @@ export type NotAConfig = "a function isn't a config"
 
 /**
  * One rune as a ward is given it: a config, checked key by key ({@link GivenRune}); a function rune
- * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't. Anything
- * that's no object is no rune: it's told the rune it should have been.
+ * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't; a carried one
+ * as it is ({@link CarriedRune}). Anything that's no object is no rune: it's told the rune it should
+ * have been.
  */
-export type FitRune<X, Taken extends RunesTaken> = X extends FunctionRune
-  ? Taken["functionRune"] extends true
-    ? X
-    : Taken["functionRune"]
-  : X extends object
-    ? GivenRune<X, Taken>
-    : RuneIn<Taken>
+export type FitRune<X, Taken extends RunesTaken> = X extends CarriedRune
+  ? X
+  : X extends FunctionRune
+    ? Taken["functionRune"] extends true
+      ? X
+      : Taken["functionRune"]
+    : X extends object
+      ? GivenRune<X, Taken>
+      : RuneIn<Taken>
 
 /**
  * The runes a ward is given, each checked as {@link FitRune}. A rune's type is the keys it has, so
@@ -613,16 +633,18 @@ export type PageRunesGiven<A extends ReadonlyArray<unknown>> = { readonly [I in 
 
 /**
  * One rune as {@link FitRune} has it, a config checked for the element its own `tag` names where
- * `Taken` is the page ({@link TakenWithTag}). What's no rune is told `Taken`'s plain rune: that branch
+ * `Taken` is the page ({@link TakenWithTag}), a carried one as it is. What's no rune is told `Taken`'s plain rune: that branch
  * is also what a rune still being worked out, a `ref` alone in it, is typed by, so it names no tag.
  */
-export type FitTaggedRune<X, Taken extends RunesTaken> = X extends FunctionRune
-  ? Taken["functionRune"] extends true
-    ? X
-    : Taken["functionRune"]
-  : X extends object
-    ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>
-    : RuneIn<Taken>
+export type FitTaggedRune<X, Taken extends RunesTaken> = X extends CarriedRune
+  ? X
+  : X extends FunctionRune
+    ? Taken["functionRune"] extends true
+      ? X
+      : Taken["functionRune"]
+    : X extends object
+      ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>
+      : RuneIn<Taken>
 
 /** A rune where `Taken` is, before any check: its config, or a function rune where its ward carries one. */
 export type RuneIn<Taken extends RunesTaken> = Taken["config"] | (Taken["functionRune"] extends true ? FunctionRune : never)

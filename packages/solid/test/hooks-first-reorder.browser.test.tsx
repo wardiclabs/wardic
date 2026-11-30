@@ -30,13 +30,14 @@ import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
+import * as Predicate from "effect/Predicate"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
 import { createEffect, createSignal, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
-import { raf, until } from "./browser-helpers.ts"
+import { raf, until, waitAtMost } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, grabOffsetOf, mouse, offPointer, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -548,5 +549,60 @@ describe("createReorder's key (probe: hooks-first, the Reorder round)", () => {
     await settle()
     expect(ids(s.reorders).slice(2), "a moved a place down").toEqual(["cadb"])
     expect(s.heard.slice(3)).toEqual(["holdStart a 0 latest", "reorderEnd a 0-1 latest", "holdEnd a 0-1 latest"])
+  })
+})
+
+describe("createReorder's list as a rune (probe: hooks-first, the Reorder round)", () => {
+  it("LW1: a list given to a ward as a rune: its element fades in by the ward, keeps the group's style, still reorders by a drag and by the keys, and its rows are described by the group's instructions", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+    const reorders: Array<string> = []
+    const Page = (): JSX.Element => {
+      const list = createReorder({
+        each: order,
+        onReorder: (next) => {
+          reorders.push(next.join(""))
+          setOrder(next)
+        },
+      })
+      const shelf = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } }, list)
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" data-shelf {...shelf}>
+            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    const shelfEl = host.querySelector<HTMLElement>("[data-shelf]") as HTMLElement
+    const rowEl = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    const opacities: Array<number> = []
+    await waitAtMost(400, () => {
+      opacities.push(Number(getComputedStyle(shelfEl).opacity))
+      return false
+    })
+    await settle()
+    expect(Arr.some(opacities, (opacity) => opacity < 0.9), `the list fades in: ${Arr.map(opacities, (o) => o.toFixed(2)).join(" ")}`).toBe(true)
+    expect(getComputedStyle(shelfEl).opacity, "and lands").toBe("1")
+    expect(shelfEl.style.getPropertyValue("overflow-anchor"), "the group's style").toBe("none")
+    const g = centreOf(rowEl("b"))
+    const to = add(g, 0, 46)
+    await mouse.down(g)
+    await glide(g, to, 23, 20)
+    await wait(400)
+    await mouse.up(to)
+    await settle()
+    expect(reorders, "b dragged past c").toEqual(["acbd"])
+    rowEl("b").focus()
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "ArrowDown")
+    await settle()
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(reorders, "then a place down by the keys").toEqual(["acbd", "acdb"])
+    const describedBy = rowEl("b").getAttribute("aria-describedby")
+    expect(Predicate.isNotNull(describedBy), "a row described").toBe(true)
+    expect(document.getElementById(describedBy as string)?.textContent ?? "", "by the group's instructions, on the page").not.toBe("")
   })
 })

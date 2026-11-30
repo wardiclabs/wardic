@@ -23,6 +23,9 @@
  * - **The runes** are every row's, and a function among them is called for each row, as a list's are.
  * - **The group's own** is what a Reorder group's is: `move(item, toIndex)`, its `axis()`, and
  *   `next`, `each` and `when` of `"holdStart"`, `"reorderEnd"` and `"holdEnd"`.
+ * - **The list's element** takes motion of its own by a ward: give it the list as a rune beside its
+ *   own, `createWard(fade, list)`, and spread that ward in the list's place. Alone, the list spreads
+ *   as it is.
  *
  * It's the binding's `reorderGroup` and `reorderItem` underneath, which are refs that carry their
  * props already, as a ward is, with no context between them: the group is handed to each item. This
@@ -39,7 +42,7 @@ import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type Re
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
 import { auto, fixed, rawWardOf } from "./ward.ts"
-import type { OnThePage } from "./rune.ts"
+import { type CarriedRune, carriedRune, type OnThePage } from "./rune.ts"
 import { type RowRune, type RowRunesGiven, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
@@ -58,8 +61,12 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
   readonly initial?: false | undefined
 }
 
-/** What `createReorder` returns: the list's group, spread on its element, with a row for each item. */
-export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & {
+/**
+ * What `createReorder` returns: the list's group, spread on its element, with a row for each item. A
+ * rune as it is too ({@link CarriedRune}): given to a ward beside its own runes, `createWard(fade, list)`,
+ * it gives that ward the group's `ref` and style, and the list's element moves by the ward.
+ */
+export type ReorderList<T, Tag = undefined> = ReorderGroup<T> & CarriedRune & {
   /** A ward for each item, in the list's order: spread each on its item's Subject, the element its runes' `tag` names. */
   readonly rows: Accessor<ReadonlyArray<RowWard<T, Tag>>>
 }
@@ -127,6 +134,6 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
   // its group's items do: by `key`, so an item made again keeps its row, or each by itself.
   const key = UndefinedOr.match(source.key, { onUndefined: () => identity, onDefined: identity })
   const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)
-  // Not enumerable, so a spread of the group never sees it.
-  return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
+  // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
+  return carriedRune(Object.defineProperty(list, "rows", { value: rows })) as ReorderList<T>
 }
