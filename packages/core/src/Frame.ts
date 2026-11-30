@@ -12,9 +12,11 @@
  *   if (Frame.isPhysics(frame)) speed = frame.velocity
  * }
  */
-// CONTEXT.md's Frame; docs/adr/0001-core-stream-contract.md. A plain shape, so it has no prototype
-// (ADR-0028, decision 1): a step allocates one every tick, or rewrites one per run in place, as
-// `springValues`', a tween's and the blends' do (ADR-0030, decision 11 and *Amendment (#895)*). Only the physics Primitives (`spring`, `decay`, `chase`)
+// CONTEXT.md's Frame; docs/adr/0001-core-stream-contract.md. A plain shape, with no methods (ADR-0028,
+// decision 1): a step allocates one every tick, or rewrites one per run in place, as `springValues`', a
+// tween's, the blends' and `keyframesValues`' do (ADR-0030, decision 11 and *Amendments (#895, #1031)*). A
+// tween's is a class's instance, still with no methods, so V8 gives it a hidden class of its own (#1031).
+// Only the physics Primitives (`spring`, `decay`, `chase`)
 // emit `velocity`, the field `isPhysics` narrows on.
 import * as Predicate from "effect/Predicate"
 

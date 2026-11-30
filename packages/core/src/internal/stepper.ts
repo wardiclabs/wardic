@@ -47,10 +47,27 @@ export interface TweenState {
   elapsed: number
 }
 
-/** A run's own Frame, rewritten in place each tick (#895): a tween's, a blend's. */
+/** A run's own Frame, rewritten in place each tick (#895): a blend's and the keyframes step's, a tween's as a {@link TweenFrame}. */
 export interface WritableFrame<A> {
   value: A
   done: boolean
+}
+
+/**
+ * A tween's own Frame, rewritten in place each tick: a class of its own, so no Frame whose `value` is a
+ * record shares its hidden class, and V8 keeps its `value` a number field it rewrites where it is. Its
+ * fields are assigned in the constructor, not declared with values: a field declared that way starts as
+ * `undefined`, and V8 would keep it able to hold anything, boxing each number stored in it.
+ */
+// #1031 (ADR-0030, *Amendment (#1031)*): as a `{ value, done }` literal it shared `blendedBy`'s Frame's hidden
+// class, whose `value` is a record, so each frame's number was boxed into it, 16 B a Subject.
+export class TweenFrame implements WritableFrame<number> {
+  declare value: number
+  declare done: boolean
+  constructor(value: number) {
+    this.value = value
+    this.done = false
+  }
 }
 
 /** A tween's options with every default filled in. */
