@@ -370,6 +370,22 @@ render(() => <WardicProvider env={DomLive}><Grid /></WardicProvider>, document.b
 `
 
 /**
+ * A Reorder group's app (probe: hooks-first, the Reorder round's utilities): `Reorder.Group` over ten
+ * items under a `WardicProvider` with no Features, each item lifting while held: what an app that
+ * reorders a list pays, `<Reorder.*>` the hooks' utilities on one side and the components on the other.
+ */
+const reorderList = (render: string, entry: string): string => `import { createSignal, For } from "solid-js"
+import { render } from "${render}"
+import { DomLive } from "@wardic/dom"
+import { Reorder, WardicProvider } from "${entry}"
+const List = () => {
+  const [items, setItems] = createSignal(Array.from({ length: 10 }, (_, i) => \`item \${i}\`))
+  return <Reorder.Group values={items()} onReorder={setItems}><For each={items()}>{(item) => <Reorder.Item value={item} whileDrag={{ scale: 1.03 }}>{item}</Reorder.Item>}</For></Reorder.Group>
+}
+render(() => <WardicProvider env={DomLive}><List /></WardicProvider>, document.body)
+`
+
+/**
  * A Batch Reorder group's app (#714): `Reorder.BatchGroup` over 100 items of one size under a
  * `WardicProvider` with no Features: what an app that reorders a long list as one Batch pays, its items'
  * sizes one or each their own (the places' code is the same either way).
@@ -542,6 +558,7 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
+  { name: "s2-reorder", binding: "solid2", source: reorderList("@solidjs/web", "@wardic/solid") },
   { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid") },
   routes("@solidjs/web", "@wardic/solid", "s2-routes"),
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },

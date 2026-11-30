@@ -8,13 +8,30 @@
  * @module
  */
 import type { JSX } from "@solidjs/web"
+import * as Predicate from "effect/Predicate"
 import type { Component } from "solid-js"
 import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
-import { reorderElementsOf } from "./hooks/reorder-elements.tsx"
+import { type ListMaker, type ReorderElements, reorderElementsOf } from "./hooks/reorder-elements.tsx"
+import { reorderListOf } from "./hooks/reorder.ts"
 import type { ReorderElementTag, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
 import { w } from "./w.tsx"
 
-const { Group, Item } = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>)
+/**
+ * The two components, made at the first one's first use: nothing is made as the module loads, so an app
+ * that renders the Batch pair alone doesn't ship them, as it shipped none of the components they
+ * replace (the Reorder round's size: `s2-reorder-batch`).
+ */
+// Module state (#460, Q7): the components, the same for every group and item.
+let made: ReorderElements | undefined
+const elements = (): ReorderElements => {
+  // Their lists with no `rows()`, which their items, each made by hand, never read: so an app of them
+  // doesn't ship the rows' code (the Reorder round's size: `s2-reorder`).
+  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, reorderListOf as ListMaker)
+  return made
+}
+
+const Group = (props: Record<string, unknown>): JSX.Element => elements().Group(props)
+const Item = (props: Record<string, unknown>): JSX.Element => elements().Item(props)
 
 /**
  * A list put in order by dragging its items, or from the keyboard: `Reorder.Group` and `Reorder.Item`.

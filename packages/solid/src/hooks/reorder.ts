@@ -45,7 +45,7 @@ import { type Accessor, getOwner, runWithOwner, untrack } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues, type ReorderItemConfig, reorderItemWith } from "../reorder.tsx"
 import { SLIM, type Ward, type WardConfig } from "../ward.tsx"
 import type { PropKeys } from "./props.ts"
-import { auto, fixed, rawWardOf } from "./ward.ts"
+import { auto, fixed, type HookWardOf, rawWardOf } from "./ward.ts"
 import { type CarriedRune, carriedRune, type OnThePage } from "./rune.ts"
 import { type Row, type RowRune, type RowRunesGiven, runeFor, rowsOf, type RowTagGiven, type RowWard } from "./wards.ts"
 
@@ -119,6 +119,39 @@ const itemConfigOf = <T>(config: WardConfig, item: T, propKeys: PropKeys): Reord
  * </ul>
  */
 export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...runes: ReadonlyArray<RowRune<T>>): ReorderList<T> => {
+  const { list, itemOf, key } = partsOf(source, runes)
+  const owner = getOwner()
+  // The rows once they're read (the Reorder round's RW1): made the first time, under the hook's owner and
+  // untracked, as they were made with the hook, so a list whose rows the app makes by hand makes none.
+  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
+  let made: Accessor<ReadonlyArray<RowWard<T>>> | undefined
+  const rows = (): ReadonlyArray<RowWard<T>> => {
+    if (Predicate.isUndefined(made)) made = untrack(() => runWithOwner(owner, () => rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)))
+    return made()
+  }
+  // Not enumerable, so a spread of the group never sees it.
+  return Object.defineProperty(list, "rows", { value: rows }) as ReorderList<T>
+}
+
+/** A Reorder list with no `rows()`: its group, its `row` and the mark that makes it a rune. */
+export type ReorderListOfRows<T> = Omit<ReorderList<T>, "rows">
+
+/**
+ * A list with no `rows()`, for one whose rows are all made by hand (`list.row`): `<Reorder.Group>`'s, the
+ * main entry's. Its rows' code is `createReorder`'s alone, so an app of it doesn't ship it (the Reorder
+ * round's size: `s2-reorder`).
+ */
+export const reorderListOf = <T>(source: ReorderSource<T>): ReorderListOfRows<T> => partsOf<T>(source, []).list
+
+/** What a list is made of but its rows: the list, its group with its `row` and its mark; each item's ward; and how its items match. */
+interface ListParts<T> {
+  readonly list: ReorderListOfRows<T>
+  readonly itemOf: (item: T) => HookWardOf
+  readonly key: (item: T) => unknown
+}
+
+/** A list's parts but its rows ({@link ListParts}), of `source`, its rows' runes `runes`. */
+const partsOf = <T>(source: ReorderSource<T>, runes: ReadonlyArray<RowRune<T>>): ListParts<T> => {
   // Each option read through the source where the group reads it, so one that changes is followed: a
   // component's props, `<Reorder.Group>`'s (the Reorder round's utilities). `onReorder` as it is at each
   // new order, and `key` once, as the group reads it.
@@ -158,15 +191,6 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
     }))
   // Its rows match as its group's items do: by `key`, so an item made again keeps its row, or each by itself.
   const key = UndefinedOr.match(source.key, { onUndefined: () => identity, onDefined: identity })
-  const owner = getOwner()
-  // The rows once they're read (the Reorder round's RW1): made the first time, under the hook's owner and
-  // untracked, as they were made with the hook, so a list whose rows the app makes by hand makes none.
-  // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
-  let made: Accessor<ReadonlyArray<RowWard<T>>> | undefined
-  const rows = (): ReadonlyArray<RowWard<T>> => {
-    if (Predicate.isUndefined(made)) made = untrack(() => runWithOwner(owner, () => rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key, initial: source.initial, waits: false, wardFor: itemOf }, runes)))
-    return made()
-  }
   /** `item`'s place in the list now, found as the rows match theirs; -1 once it has left. */
   const indexOf = (item: T): number => Option.getOrElse(Arr.findFirstIndex(source.each(), (each) => key(each) === key(item)), () => -1)
   /** One item's row, made by hand where it's rendered: its own item's ward, of the list's runes and then its own, each function among them handed the row. */
@@ -175,6 +199,6 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
     const ward = itemOf(item)(...Arr.map(Arr.appendAll(runes, own), (rune) => runeFor(rune, handMade)))
     return Object.defineProperties(ward, { item: { value: item }, index: { value: handMade.index } }) as RowWard<T>
   }
-  // Not enumerable, so a spread of the group never sees them, nor the mark that makes the list a rune.
-  return carriedRune(Object.defineProperties(list, { rows: { value: rows }, row: { value: row } })) as ReorderList<T>
+  // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
+  return { list: carriedRune(Object.defineProperty(list, "row", { value: row })) as unknown as ReorderListOfRows<T>, itemOf, key }
 }

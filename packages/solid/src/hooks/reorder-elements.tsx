@@ -24,8 +24,14 @@ import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrating, omit, untrack, useContext } from "solid-js"
-import { createReorder, type ReorderList, type ReorderSource } from "./reorder.ts"
+import type { ReorderList, ReorderSource } from "./reorder.ts"
 import type { Rune } from "./rune.ts"
+
+/**
+ * What makes a group's list: `createReorder`, as an app has it, or one with no `rows()`, whose rows are
+ * all made by hand, as these components' are (the main entry's, for what its apps ship).
+ */
+export type ListMaker = (source: ReorderSource<unknown>) => Omit<ReorderList<unknown>, "rows">
 
 /** The motion props an item takes into its rune: an element's, less `drag` and `layoutId`, which the group sets, and `key`. */
 const ITEM_MOTION_KEYS: ReadonlyArray<string> = [
@@ -86,7 +92,7 @@ const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "o
 interface GroupProps extends Omit<ReorderSource<unknown>, "each" | "initial"> {
   readonly values: ReadonlyArray<unknown>
   readonly as?: string | undefined
-  readonly groupRef?: ((list: ReorderList<unknown>) => void) | undefined
+  readonly groupRef?: ((list: ReturnType<ListMaker>) => void) | undefined
 }
 
 /** The props an item's body reads. */
@@ -99,7 +105,7 @@ interface ItemProps {
 }
 
 /** The group an item renders in. */
-const ListContext = createContext<ReorderList<unknown> | null>(null)
+const ListContext = createContext<ReturnType<ListMaker> | null>(null)
 
 /** Whether a prop is a value as it's given, not a getter of Solid's that follows a signal. */
 const isGivenAsValue = (given: PropertyDescriptor | undefined): boolean => Predicate.isNotUndefined(given) && Bool.not(Predicate.isFunction(given.get))
@@ -184,10 +190,11 @@ export interface ReorderElements {
 }
 
 /**
- * `<Reorder.Group>` and `<Reorder.Item>` over `createReorder`, a group's element made by `elements`: the
- * Wardic element of each tag, `w`'s (`w.<tag>`), which takes the list as one of its `runes`.
+ * `<Reorder.Group>` and `<Reorder.Item>`, a group's list made by `listOf` (`createReorder`, or one with no
+ * `rows()`) and its element by `elements`: the Wardic element of each tag, `w`'s (`w.<tag>`), which takes
+ * the list as one of its `runes`.
  */
-export const reorderElementsOf = (elements: Readonly<Record<string, Component<Record<string, unknown>>>>): ReorderElements => {
+export const reorderElementsOf = (elements: Readonly<Record<string, Component<Record<string, unknown>>>>, listOf: ListMaker): ReorderElements => {
   const Group = (props: Record<string, unknown>): JSX.Element => {
     const own = props as unknown as GroupProps
     // Each of its list's options read through its prop, as `createReorder` reads its source's.
@@ -211,7 +218,7 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
         return own.style
       },
     }
-    const list = createReorder(source)
+    const list = listOf(source)
     const groupRef = untrack(() => own.groupRef)
     if (Predicate.isFunction(groupRef)) groupRef(list)
     const Element = UndefinedOr.getOrThrow(elements[UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "ul", onDefined: identity })])
