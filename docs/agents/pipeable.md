@@ -61,6 +61,7 @@ Core's and dom's `unstable/<Module>` subpaths hold the code a second binding nee
 - **A port** (an Environment member core's `unstable/` names, #672) is named for its glossary term, beside a dom Tier 2 module of the same concept that holds the DOM's functions: core's `unstable/OwnValues` is the member, dom's `OwnValues` what the DOM reads with. The DOM's implementations of core's ports take the `Dom` prefix, as ADR-0041's do, in one module given together: `@wardic/dom/unstable/DomValues` (PR2-Q2), which a DOM binding's element code falls back to (PR2-Q4).
 - **Long-lived parts are services built by Layers,** ended by their Scope, with plain functions per frame. A part made per use, such as a Reorder group's controller, is a scoped constructor over the context (`ReorderController.make`). A server's stand-ins are values (`FlushGate.inert`), plus a Layer for an Effect-run server.
 - **Pure helpers are `dual` functions over plain records,** read left to right, the top layer first: `pipe(user, Style.over(defaults))` lays the user's style over the defaults.
+- **A projector's patch is the projector's until its next call** (`unstable/Projector`): the Flush gate commits it before then, and a caller that keeps one copies it (ADR-0034, *Amendment (#1030)*). `Renderer.project`'s patch is the caller's.
 
 ## Checks
 

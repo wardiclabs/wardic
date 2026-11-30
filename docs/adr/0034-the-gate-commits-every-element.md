@@ -163,3 +163,100 @@ A Batch (ADR-0069, decisions 10–18) writes each moving member in its own step 
 - **Both write in the tick,** before the Refresh frame's paint: the Batch as it steps, the gate at the tick's end. A Batch member has no layout node, so a Measure pass reads none of what the Batch writes.
 - Rejected: a gate entry per moving member; a gate hook that runs a Batch's writes at the flush, which puts every DOM write in one place at the cost of a second pass over the moving members.
 - **The handover** (PR 4): a Wardic element that takes a member's `transform` writes every transform key the Batch has into its gate entry, seeded at the member's values, so the gate's `transform` keeps them. Giving it back, its spine releases the keys with `keep: ["transform"]` (`["opacity"]` for `opacity`), a new argument: the property drops out of the gate's saved values, so the gate's flush writes nothing over what the Batch draws from its next step.
+
+## Amendment (#1030, 2026-11-30): each element's own projector, and each transform function's text made once
+
+**What happened.** #895's attribution left dom's own per-frame cost, two sites decision 4 had called allocation-free. `project` made a patch object per element per frame, and built `transform` through template literals, a chain of strings per function. `commit` made each number's text. #1030's probe agent measured each piece per call, in Node and in Chromium (`.tmp/1030-probe/`, 1,000 elements, a fresh double per key per frame):
+
+| Per call, B (Node \| Chromium) | `opacity` | `opacity`, `x`, `y` | `x`, `y`, `rotate`, `scale` |
+|---|---|---|---|
+| all of it | 145 \| 98 | 544 \| 367 | 952 \| 633 |
+| the patch object | 56 \| 29 | 56 \| 29 | 56 \| 29 |
+| the transform's intermediate strings | | 256 \| 165 | 577 \| 367 |
+
+- **Each number** cost its box (16 \| 12 B) and its text (40 \| 32).
+- **`setProperty`** allocates nothing on the JS heap.
+- **A layout projection's transform** (`buildProjectionTransform`) cost 887 \| 612 B with no tree scale, and 1,177 \| 829 with a moving one: its array, its `join`, and each term's chain of strings.
+
+**Decided** (#1030's grill, 2026-11-30, Q1–Q15, and the placement at implementation):
+1. **Scope** (Q1): the DOM's own patch and strings. The floor is one string per property written, which `setProperty` needs. Anything else is named and decided apart.
+2. **Each element gets a projector of its own** (Q2, (c)):
+   - **What:** a `project` for one element, whose patch it keeps in its closure and rewrites at its next call, as a machine's `start()` keeps its run's Frame (ADR-0030, decision 11). The Flush gate makes one for each element it registers, and commits each patch before the next call. `project` stays pure: the Starting style, a server render and `applyTo` call it.
+   - **Rejected at Q2:**
+     - `project(values, into)`: an out-parameter on a pure function, for one Environment.
+     - A `WeakMap` by element inside dom: state no caller can see.
+3. **The projector rides on the Renderer's value** (the placement, chosen at implementation):
+   - **How:** core's `unstable/Projector` puts it there (`attach`) under a key of its own, and the gate reads it (`makerOf`, an `Option`) once, from the Renderer it resolves. `DomRenderer.layer`'s Renderer carries the DOM's.
+   - **Why:**
+     - A Renderer provided in place of the DOM's has none, so the gate projects with that Renderer's own `project`.
+     - The stable `Renderer` keeps its shape, so the release is a patch (#957's rule).
+   - **Two placements the grill agreed were found wrong in the code:**
+     - **A `Context.Reference` that `DomLive` provides** (Q5) would stay the DOM's under a Renderer provided over `DomLive`'s. Solid 1's `server-render.hydrate.browser.test.tsx` does exactly that, with a Renderer that adds `--custom`.
+     - **The gate's DOM edges, `DOM_GATE`** (Q13), go with whichever Environment Solid's `WardicProvider` builds dom's gate on, `TestLive` included, so a headless test's patches would have been the DOM's.
+4. **The projector's patch holds text** (Q7): each number as the text `commit` would write anyway, so its box goes. `project`'s output keeps its numbers: its documented `opacity: 0.5`, and what the Starting style reads.
+5. **A key set that changes gets a new patch** (Q8):
+   - **How:** the projector compares the keys it writes, in order, with its last draw's. When they differ, a new patch holds them, so a key that went is never written again, and the gate gives the element its own value back. Keys only added, or the same keys in another order, get a new patch too, so its keys stay in `project`'s order.
+   - **Rejected:**
+     - `delete`: it takes the patch to dictionary mode, and the agent measured that at more than today's cost.
+     - An `undefined` key: it would change what a patch key means to the gate's restore and to `commit`.
+6. **The transform is built from each function's text, made once** (Q6, (b)):
+   - **How:** `TRANSFORM_FUNCS` carries each function's `open`, `openAfter` (` translateX(`) and `close` (`px)`), and the loop joins them around each value. The Batch writer and a Timeline value's keyframe (`transformFunctionOf`) read the same table.
+   - **Rejected:**
+     - A parts array joined, (e), which needs a projector's state for `project`'s path too.
+     - One expression per key set, (a+b): a few bytes less, but it covers only the key sets written out, unless the code is generated (`new Function`, which a page's CSP can block).
+7. **The projection's transform is built term by term** (Q10), in the same order, with no array and no `unshift`.
+8. **Unchanged writes aren't skipped** (Q9): Blink already skips the style recalc for an unchanged value (`RecalcStyleCount` Δ0). A check of our own would save about 0.05 µs a call (0.37 against 0.42).
+9. **Out** (Q14):
+   - **Two direct callers keep `project`:** a leaving node's commit (`projection.ts`, its gate registration gone) and `Renderer.applyTo`. Each still makes a patch a frame, with the new builder's strings.
+   - **An SVG-inner element's `splitPatch`** keeps its routing objects (not measured).
+   - **Firefox and WebKit** (not measured).
+
+**Measured:** FB's probe (`packages/dom/test/frame-bytes.run.ts`: 1,000 stand-in elements on dom's gate and Renderer, a fresh double per key per frame), B per element per frame. Node 22.22.3 and 24.22.3 read alike.
+
+| Moving | `main` | the new builders alone | #1030 |
+|---|---|---|---|
+| `opacity` | 136.3 | 136.3 | **48.3** |
+| `opacity`, `x`, `y` | 584.5 | 424.4 | **321.0** |
+| a layout projection (delta moving, no tree scale) | 900.4 | 593.7 | **537.7** |
+
+- **The builders** (decisions 6 and 7, the gate projecting with `project`) take 160 B off the plain transform and 307 B off the projection's: the intermediate strings, the array and its `join`.
+- **The projector** (decisions 2–5) takes 56–103 B more off every element: its patch object, and the boxes its numbers took on their way to `commit`.
+
+- **What's left is what a style write needs:**
+  - each new number's text and its box;
+  - the `transform` string;
+  - the joins that build it: each term's opening, its values and its close.
+- **`main`'s and #1030's `project` drew the same patch on 200,000 seeded values** (a throwaway check against a copy of `main`'s renderer), 92,896 of them projected, odd values (`-0`, `NaN`, `1e21`, `true`, `null`) included.
+
+**Tests:**
+- **FB1–FB3** (`packages/dom/test/frame-bytes.node.test.ts`): at most 72, 344 and 560 B per element per frame, red on `main`.
+  - Each bound allows a JIT mode that boxes once more (+16 B).
+  - Each still fails if one of #1030's sites comes back, the smallest of them the patch object's 56 B.
+- **PJ1** (`packages/dom/test/projector.node.test.ts`): over seeded frames whose keys come and go, a projector's patch writes what `project`'s does, key for key, in order, as text. The frames cover transform keys at and off their identity, in their units and others, style keys, a Transform template and a layout projection.
+- **PJ2:** a projector hands back the same patch while the keys stay the same, and a new one without the keys that went.
+
+**Mutations:** 5 of 5 caught, each run alone from a copy.
+- **FB1–FB3 caught** the gate ignoring the projector.
+- **PJ2 and FB1–FB3 caught** a patch made per call.
+- **FB2 caught** each function's text made per call.
+- **PJ1 and PJ2 caught** a key that went, kept.
+- **FB3 caught** the projection's builder back to its array and `join`.
+
+**Cost,** on the bench box, `--base main`, 11 paired reps:
+- **`bench:solid`:** passed both runs (the second on the reviewed code, whose per-frame path is the first's).
+  - **Bytes per element per round:** Solid 1 −5.0% and −4.4% (80.3 → 76.5 KB, 79.9 → 76.4); Solid 2 −4.5% and −4.7% (79.7 → 76.1, 79.9 → 75.8).
+  - **The layout scenes' KB per frame:** −4.6% and −5.6% on Solid 1, −4.8% and −3.7% on Solid 2.
+  - **Warm tasks:** every one within ±4%, the control at +0.1%.
+  - **The layout scenes' frame times:** the page and list frames swung both ways between runs (page +4.8% then +10.0% on Solid 1, its quartiles −15.5% to +24.8%; +6.3% then −6.5% on Solid 2), so they read as noise.
+  - **The scaled scene's frame leaned up in all four readings,** under the gate: +3.6% and +4.5% on Solid 1, +3.4% and +2.6% on Solid 2.
+    - **Not the renderer:** timed alone in Chromium, `main`'s `project` + `commit` against #1030's projector + `commit`, on 1,331 elements in 41 alternating blocks (a throwaway page), #1030's read −2.6% to −3.5% with the scene's keys (a projection with a tree scale, a corrected radius and shadow). It also read −5% to −8% with a projection alone, and −2% with plain keys.
+    - **Not found:** where the scaled frame's lean comes from.
+- **`bench:three`:** every row passed on Node, and every row on Bun but one.
+  - **Node:** `meshes/each x10` −0.7%, its bytes a frame equal (0.48 MB).
+  - **Bun failed `meshes/each x10` in both runs, twice:** +28.6% and +30.1%, then +31.6% and +33.7%, from 7.8 to 10.5 ms a frame. The row runs none of the DOM's code, and the cause is Bun's minifier, not the code (#1033):
+    - built from the same two trees with `--minify-syntax` alone, the row read 8.54 against 8.54 ms;
+    - adding `--minify-identifiers` gave 8.92 against 11.59;
+    - esbuild's minifier, which a Vite app ships with, gave 8.54 against 8.29.
+  - **In the renamed bundle every hot function is slower** (the tween step, the Blend sink, `keepFrame`), with code identical but for its names. GC counts are equal, and the gap holds with JavaScriptCore's FTL tier off, and with its DFG tier off. Over the full workload sequence, esbuild's build still leaned +9.3% (25th percentile −2.6%) and the syntax-only build +4.0% (−0.8%), neither past the gate.
+- **`bun run size`** (Q15): every app grew 71–431 B gzip. Four budgets were raised by what they measured: `s1-slim` to 97.7, `s2-slim` to 120.4, `f-slim` to 200.8 and `t2-features` to 255.0. `t2-stage`'s 71 B stayed within 247.2.
+
