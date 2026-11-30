@@ -6,7 +6,7 @@
  * - Its motion props, the ones it was made with, are one rune: each key read through its prop, so a
  *   prop that changes is followed, and a key given only later isn't one (Q27: its keys are fixed as
  *   it's made, as every ward's are). `style` is in it too, laid over the ward's own.
- * - `runes`, beside them, and its `tag`, routing an SVG element's attributes as attributes (Q22).
+ * - `runes`, beside them, and, for an SVG element, its `tag`, routing its attributes as attributes (Q22).
  * - The user's `ref` beside the ward's, and `wardRef`, handed the ward once it's made.
  * - `ward.Provider` round its children where its props change what they read (its own `variants`, a
  *   name on a variant prop, or `inherit: false`), so the wards inside it follow its names without a
@@ -17,7 +17,7 @@
  *
  * @module
  */
-import { dynamic, isServer, type JSX } from "@solidjs/web"
+import { dynamic, isServer, type JSX, SVGElements } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
@@ -101,7 +101,10 @@ const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "o
  * are read through their getters, as they were.
  */
 const runeOf = (props: Readonly<Record<string, unknown>>, tag: string): Rune => {
-  const rune: Record<string, unknown> = { tag }
+  // Its tag where it routes keys: an SVG element's, as `dynamic()` tells one (Solid's `SVGElements`). An
+  // HTML element's routes as none does, and a rune naming one is joined, not taken as it's written: a
+  // `w.div` cost a fifth more to unmount than the same ward spread on an element.
+  const rune: Record<string, unknown> = Bool.match(SVGElements.has(tag), { onTrue: () => ({ tag }), onFalse: () => ({}) })
   const proxied = $PROXY in props
   Arr.forEach(MOTION_KEYS, (key) => {
     if (!(key in props)) return
