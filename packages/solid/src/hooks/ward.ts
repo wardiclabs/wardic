@@ -2267,7 +2267,15 @@ const wardOf =
       if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
     }
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
-    const made = madeBy(through, configs, showing(state))
+    // A function rune's config, once it's called, is fixed as a plain rune's is: read through as one, where
+    // the ward's runes can be (probe: behaviour-runes, the speed step: the join was a behaviour's row's
+    // largest cost left). One that follows, or gives a callback beside the source, is joined as before.
+    let read = through
+    if (Bool.and(anyFunction, Predicate.isUndefined(begun.make))) {
+      read = readThroughOf(configs)
+      if (Predicate.isNotUndefined(read)) seen = read.seen
+    }
+    const made = madeBy(read, configs, showing(state))
     begun.config(made.asRead)
     // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
     if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
