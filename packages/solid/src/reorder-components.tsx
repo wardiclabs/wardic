@@ -13,8 +13,8 @@ import type { Component } from "solid-js"
 import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
 import { type ListMaker, type ReorderElements, reorderElementsOf } from "./hooks/reorder-elements.tsx"
 import { createReorder } from "./hooks/reorder.ts"
-import { auto, rawWardOf } from "./hooks/ward.ts"
-import type { ReorderElementTag, ReorderGripComponentProps, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
+import { fixed, rawWardOf } from "./hooks/ward.ts"
+import { ITEM_BRINGS, type ReorderElementTag, type ReorderGripComponentProps, type ReorderGroupComponentProps, type ReorderItemComponentProps } from "./reorder.tsx"
 import { w } from "./w.tsx"
 
 /**
@@ -28,8 +28,10 @@ const elements = (): ReorderElements => {
   // Their lists `createReorder`'s, each item a plain ward of `list.item`'s behaviour (probe: behaviour-runes).
   // Their wards the hooks' maker without its module's default page, which `make-ward.ts` sets up as it
   // loads: imported here, it gave the whole main entry a page outside any provider. A list's row's maker,
-  // as `createWards`' rows are made and as an item's was before: one no presence takes.
-  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, createReorder as ListMaker, rawWardOf(auto))
+  // as `createWards`' rows are made and as an item's was before: one no presence takes. Bringing an item's
+  // Features at once, as today's item did (`ITEM_BRINGS`): loaded as each row asked, a key pressed as the
+  // list mounted came before the row's input, and its lift was missed (DG5).
+  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, createReorder as ListMaker, rawWardOf(fixed({ brings: ITEM_BRINGS })))
   return made
 }
 

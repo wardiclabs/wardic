@@ -135,8 +135,10 @@ const heard = <A>(site: Site, set: Set<A>, listener: A): void => {
   if (Predicate.isNotNull(getOwner())) onCleanup(() => void set.delete(listener))
 }
 
-/** Each of `set`'s listeners called: one that leaves while they're called is still called. */
-// Walked as it is, with no copy at each sample: a Set walked goes on past one that leaves meanwhile.
+/**
+ * Each of `set`'s listeners called, the Set walked as it is, with no copy at each sample: one that leaves
+ * before it's reached isn't called, and one added meanwhile is.
+ */
 const tellEach = <A>(set: Set<A>, call: (listener: A) => void): void => Iter.forEach(set, call)
 
 /** A ward's drag site, empty: a function rune's ward's at its first `ward.drag`, or a dragging ward's for its grips. */
@@ -247,7 +249,10 @@ export const dragOnly = <R extends object>(rune: R): R => {
 }
 
 /** Whether `rune` reads nothing of its ward but its `drag`. */
-export const isDragOnly = (rune: unknown): boolean => Bool.and(Predicate.isObject(rune), DRAG_ONLY.has(rune as object))
+export const isDragOnly = (rune: unknown): boolean => {
+  if (Predicate.isObject(rune)) return DRAG_ONLY.has(rune)
+  return false
+}
 
 /** What a function rune's ward stands in front of: nothing of its own. */
 const STAND_IN = Object.freeze({})
@@ -267,7 +272,11 @@ export const runeWardOf = (of: () => object): RuneWard => {
       if (Predicate.isFunction(value)) return value.bind(to)
       return value
     },
-    has: (_, key) => Bool.or(key === "drag", Reflect.has(of(), key)),
+    // Its drag without the ward behind it, which `of()` may have to make.
+    has: (_, key) => {
+      if (key === "drag") return true
+      return Reflect.has(of(), key)
+    },
   }) as unknown as RuneWard
   return ward
 }
@@ -390,7 +399,9 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
     // The grips on show before it mounted: each watched now, in a Scope of its own.
     UndefinedOr.map(site.grips, (grips) =>
       Iter.forEach(grips.on, ([grip, close]) => {
-        if (Predicate.isUndefined(close)) grips.on.set(grip, watchGrip(site, at, grip))
+        if (Predicate.isNotUndefined(close)) return
+        warnIfOutside(site, grip)
+        grips.on.set(grip, watchGrip(site, at, grip))
       }))
   },
   ...Bool.match(site.keys.size > 0, { onTrue: () => ({ keysTaken: true }), onFalse: () => ({}) }),
@@ -399,7 +410,7 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
     onDefined: (grips): Partial<WardInternals> => ({
       dragListen: (down) => {
         if (untrack(grips.count) === 0) return true
-        return onAGrip(grips, targetOf(down))
+        return onAGrip(grips, targetOf(down), UndefinedOr.map(site.at, (at) => at.element))
       },
       baseStyle: () => Bool.match(grips.count() > 0, { onTrue: () => WITH_GRIPS, onFalse: () => ({ "touch-action": touchActionOf(grips.axis()) }) }),
     }),
@@ -435,6 +446,8 @@ const NO_GRIP: RuneConfig = {}
  * in use `row` drags from its grips alone (Q15) and hears its keys from them (Q27), each grip a tab stop
  * described as `row`'s behaviour says (Q28). It writes the `touch-action` of `row`'s axis on its Subject,
  * and nothing else: a cursor, a `role` or a label are the app's. It ends with the owner it's made under.
+ * It goes inside its row's element: a press on it reaches the row's own drag, as any press inside the row
+ * does (development says so of one outside).
  *
  * @example
  * const row = createWard(list.item(value), lift)
@@ -463,7 +476,6 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
   }
 }
 
-
 /** A grip of a ward that doesn't drag: development says so, and it drives nothing (Q14, Q20). */
 const notDragging = (): RuneConfig => {
   if (DEV) console.warn(NOT_DRAGGING)
@@ -475,6 +487,7 @@ const notDragging = (): RuneConfig => {
  * keys are watched, in a Scope of its own that closes as it goes (Q18).
  */
 const gripOn = (site: Site, grips: Grips, subject: HTMLElement): (() => void) => {
+  warnIfOutside(site, subject)
   grips.on.set(subject, UndefinedOr.map(site.at, (at) => watchGrip(site, at, subject)))
   return () => {
     UndefinedOr.map(grips.on.get(subject), (close) => close())
@@ -488,11 +501,27 @@ const targetOf = (down: InputSource.PointerLikeEvent): unknown => {
   return undefined
 }
 
-/** Whether `node` is one of `grips` on show, or inside one: a press there is the ward's drag's. */
-const onAGrip = (grips: Grips, node: unknown): boolean => {
+/**
+ * Whether `node` is one of `grips` on show, or inside one: a press there is the ward's drag's. Walked up
+ * to the ward's own element, `row`, where it stops: a grip is inside its row.
+ */
+const onAGrip = (grips: Grips, node: unknown, row: unknown): boolean => {
   if (Bool.not(Predicate.hasProperty(node, "parentNode"))) return false
   if (grips.on.has(node as HTMLElement)) return true
-  return onAGrip(grips, (node as Node).parentNode)
+  if (node === row) return false
+  return onAGrip(grips, (node as Node).parentNode, row)
+}
+
+/** What development says of a grip outside its row (probe: behaviour-runes, the performance round's review). */
+export const GRIP_OUTSIDE = "createGrip(row): this grip isn't inside its row's element: a press on it can't reach the row's drag, and while it's there the row drags from its grips alone, so it can't be dragged. Render the grip inside the row."
+
+/** Development's word on `subject`, a grip, where its ward's element is known and doesn't hold it. */
+const warnIfOutside = (site: Site, subject: HTMLElement): void => {
+  if (DEV) {
+    UndefinedOr.map(site.at, (at) => {
+      if (Bool.not(at.element.contains(subject))) console.warn(GRIP_OUTSIDE)
+    })
+  }
 }
 
 /** Whether `site`'s ward's key source is a tab stop now, as its behaviour's `onKey` said. */

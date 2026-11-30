@@ -390,10 +390,9 @@ export interface DragOptions {
   /**
    * `false`: a press on the target starts no gesture, only a down handed to it does, as Motion's
    * `dragListener={false}` with drag controls. Default `true`: both do. A predicate is asked of each
-   * down: a target with grips inside it listens to a press on one of them alone, and to any press while
-   * it has none.
+   * down, which it hears: a target whose presses drag it only where they land, on a part of it.
    */
-  // #431, **Drag controls**; a predicate: probe: behaviour-runes, a grip.
+  // #431, **Drag controls**; a predicate: probe: behaviour-runes, a binding's handles inside the target.
   readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
   /**
    * `true`: the target was given drag controls, so the drag reads the pointer feed that also delivers the

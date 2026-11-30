@@ -258,7 +258,7 @@ interface ReorderItemOwn<V> {
  * drag, and every other gesture, so `whileHover` or `whileTap` on an item works as on Motion's, for
  * about 0.5 KB gzipped beside the drag's.
  */
-const ITEM_BRINGS: ReadonlyArray<Feature.Feature> = [Layout.layout, Drag.drag, Hover.hover, Press.press, Focus.focus, InView.inView, Pan.pan]
+export const ITEM_BRINGS: ReadonlyArray<Feature.Feature> = [Layout.layout, Drag.drag, Hover.hover, Press.press, Focus.focus, InView.inView, Pan.pan]
 
 const ITEM_VIEW = configView<ReorderItemOwn<unknown>>(["value", "layout", "tabindex", "aria-describedby"], [])
 
