@@ -19,6 +19,9 @@
 //   its `"hidden"`, each by its own variant.
 // - RF3: a row tells `"ready"` once its Features are in: `next("ready")` resolves.
 // - RF4: a row's `focusing()` is its focus: true once Tab reaches it, false once Tab moves on.
+// - RF5 (moved from the scopes round's Q46): rows reordered from the keyboard as soon as they're on the
+//   page, before a frame, slide to their new places and land in their slots: a row brings `layout`
+//   with `drag`.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
@@ -27,7 +30,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
-import { until } from "./browser-helpers.ts"
+import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, grabOffsetOf, mouse, offPointer, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -379,5 +382,40 @@ describe("createReorder (probe: hooks-first)", () => {
     await until(() => focusing(), 2000, "focusing once it has the focus")
     await commands.realKey("press", "Tab")
     await until(() => !focusing(), 2000, "not focusing once Tab moved on")
+  })
+
+  it("RF5: rows reordered from the keyboard as soon as they're on the page slide to their new places and land in their slots", async () => {
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
+    const Page = (): JSX.Element => {
+      const list = createReorder({ each: order, onReorder: setOrder })
+      return (
+        <div>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+          </ul>
+        </div>
+      )
+    }
+    const { host } = mount(() => <Page />)
+    flush()
+    const rowEl = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
+    const topOf = (value: string): number => rowEl(value).getBoundingClientRect().top
+    const bFrom = topOf("b")
+    const cFrom = topOf("c")
+    // On the page, no frame yet: b lifted and moved a place down at once.
+    rowEl("b").focus()
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "ArrowDown")
+    const cTops: Array<number> = []
+    for (let i = 0; i < 30; i++) {
+      cTops.push(topOf("c"))
+      await raf()
+    }
+    await commands.realKey("press", "Space")
+    await settle()
+    expect(cTops.some((top) => top < cFrom - 5 && top > bFrom + 5), `c slides up to b's place: ${cTops.map(Math.round).join(" ")}`).toBe(true)
+    expect(topOf("c"), "c in b's slot").toBeCloseTo(bFrom, 0)
+    expect(topOf("b"), "b in c's slot").toBeCloseTo(cFrom, 0)
   })
 })
