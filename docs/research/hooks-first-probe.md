@@ -2358,6 +2358,23 @@ sure one: three computations a row fewer, 0.7 KB. The 5% bar isn't met. What the
 `elements.tsx`'s element (+2.6 ms), `wardOf`'s own body (1.4 ms), the item's `describedByOf` (1.2 ms), the keyboard
 attributes' `props` (0.9 ms), and in the frames the layout box's closure (`drag.ts`, 1.3 to 2.9 ms between profiles).
 
+**By size** (the owner's question, 2026-11-30: how many items an everyday app's list has). The column alone
+(`--layouts column`, f7f60ede: the grid holds row 10's eleventh item of 40 columns, so it needs more than 415 items),
+at f7f60ede, the cheap `ref` and the lint commit, against 57f1211f, each size its own clean run:
+
+| items | mount, ms (base, head) | drag frame, ms (base, head) | kept per item, KB (base, head) | the control's spread |
+|---|---|---|---|---|
+| 1,000 | 73.4, 80.7: **+11.4%** | 1.86, 2.18: **+16.5%** | 28.9, 31.6: **+9.3%** | -1.7% to +0.3% |
+| 100 | 13.4, 11.6: **-13.5%** (-17.3% to -7.0%) | 1.11, 1.14: **+2.9%** | 31.4, 34.7: **+10.4%** | -7.3% to +2.6% |
+| 50 | 7.7, 7.6: **-0.7%** (-4.9% to +0.5%) | 1.01, 1.04: **+1.8%** | 32.5, 35.8: **+10.0%** | -13.6% to +2.0% |
+
+At an everyday list's size the hooks' Reorder mounts at par with the components', or faster, and drags within a few
+per cent, under the noise a small page has. A component's list has the larger cost that doesn't grow with its items,
+and a hooks item the larger one that does, so the mount's miss is a long list's. What every size pays is memory, about
+a tenth more an item (3.3 KB at 100 items, 2.7 at 1,000). What's left after an unmount reads over the gate's 1 KB an
+item at 100 and 50 on both sides: a fixed few hundred KB shared among fewer items, not a leak a row; the head's is
+about 50 KB more. At 1,000 items the lint commit's numbers are the cheap `ref`'s own.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
