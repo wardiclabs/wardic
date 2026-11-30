@@ -2380,6 +2380,13 @@ long list is the Batch pair's (`Reorder.BatchGroup`). Their speed work ends here
 and the tenth more memory an item, are recorded, not chased. What the profile had left (`elements.tsx`'s element,
 `wardOf`'s body, `describedByOf`, the keyboard attributes, the frames' layout box) is there for a later step.
 
+**The storefront's smoke** (owed since the grip changes; on the bench box, 2026-11-30). The production build's,
+at 3a20b569: **97 of 97 routes.** The dev server's (`smoke:dev`, Solid's development build): 1 of 96, at 3a20b569, at
+a2027a1e and at 57f1211f alike, so from before behaviour runes. Every failure is the hooks' own development warning,
+"a ward was spread on a component that never called its `ref`" (c10d8034), about 1,040 of them a run, the gallery's
+cards among them, which are spread on an `<a>`: the warning misfires in Solid's development build, not a ward unforwarded.
+Not yet diagnosed.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
