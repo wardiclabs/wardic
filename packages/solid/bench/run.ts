@@ -112,6 +112,7 @@
  * rep, with the plain-div noise control: its mount to its first paint and its frames while dragging, in a
  * column and a grid of 40 columns, each gated as a task is (+5%, its p25 above 0); its longest frame
  * reported. Then the retained gate's Reorder page, what an item keeps and what an unmount leaves.
+ * `--layouts column` times the column alone: the grid needs more than 415 items (probe: behaviour-runes).
  *
  * `--v2` (#209, ADR-0045) runs `--head` alone too: the Solid 2 binding's page (`page-v2.tsx`, the
  * same N `wardic.div`s, built with Solid 2's compile) against the Solid 1 binding's, paired per rep.
@@ -159,6 +160,12 @@ const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, setupM
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
+// `--layouts column` (probe: behaviour-runes): `--reorder`'s column alone. Its grid holds row 10's eleventh item of
+// 40 columns, so it needs more than 415 items: a list of 100 or 50 times its column alone.
+const REORDER_LAYOUTS = ["column", "grid"] as const
+const layoutsArg = arg("layouts", REORDER_LAYOUTS.join(","))
+const reorderLayouts = REORDER_LAYOUTS.filter((layout) => layoutsArg.split(",").includes(layout))
+if (reorderLayouts.length === 0) throw new Error(`bench:solid: --layouts is column, grid or both, comma-separated, not ${layoutsArg}`)
 
 /** A build: a side's Solid 1 page (`base`, `head`) or its Solid 2 page (`v2Base`, `v2Head`). */
 type Side = "base" | "head" | "v2Base" | "v2Head"
@@ -744,7 +751,7 @@ if (reorderMode) {
   // plain-div noise control; then what an item keeps, from the retained gate's Reorder page.
   if (Bool.not(runSolid2)) throw new Error("bench:solid --reorder: the base or the head has no Solid 2 binding")
   console.log(`bench:solid --reorder: base ${base} (${baseCommit.slice(0, 7)}) against ${headLabel}, Chromium ${browser.version()}, ${n} items, ${rounds} rounds per page, ${reps} paired reps\n`)
-  const LAYOUTS = ["column", "grid"] as const
+  const LAYOUTS = reorderLayouts
   const V2: Readonly<Record<"base" | "head", Side>> = { base: "v2Base", head: "v2Head" }
   const pagesOf: Record<(typeof LAYOUTS)[number], Record<"base" | "head", Array<ReadonlyArray<ReorderRound>>>> = { column: { base: [], head: [] }, grid: { base: [], head: [] } }
   const plain: Record<"base" | "head", Array<ReadonlyArray<Round>>> = { base: [], head: [] }
