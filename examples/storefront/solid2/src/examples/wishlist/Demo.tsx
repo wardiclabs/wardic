@@ -2,7 +2,8 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product, Wishlist } from "@wardic/example-storefront-shared/server"
-import { createRune, createReorder, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createDragControls, type WardicDragControls } from "@wardic/solid"
+import { createRune, createReorder, createWard, createWards, type Row, type RowWard } from "@wardic/solid/hooks"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
 import { visitorName } from "~/lib/store.ts"
 import { moveInSharedWishlist, resetSharedWishlist } from "~/server/store.ts"
@@ -113,12 +114,26 @@ export function createSharedWishlist() {
  * order it left; the hold's end, after it, lets the piece go.
  */
 export function createWishRows(wishlist: ReturnType<typeof createSharedWishlist>) {
-  const list = createReorder({ each: wishlist.order, onReorder: wishlist.reorder }, states, lift, shadow, springy)
+  // Each piece's drag controls, made the first time its row or its grip asks: a row is picked up by its
+  // grip alone, so a press on its photo or its name doesn't drag it.
+  const controls = new Map<string, WardicDragControls>()
+  const controlsOf = (id: string): WardicDragControls => {
+    const known = controls.get(id)
+    if (known !== undefined) return known
+    const made = createDragControls()
+    controls.set(id, made)
+    return made
+  }
+  // Every row's own: its drag starts from its controls, never from its own press.
+  const byGrip = (row: Row<string>) => ({ dragListener: false, dragControls: controlsOf(row.item) })
+  const list = createReorder({ each: wishlist.order, onReorder: wishlist.reorder }, states, lift, shadow, springy, byGrip)
   createEffect(list.when("holdStart"), (start) => wishlist.hold(start.value))
   createEffect(list.when("reorderEnd"), (end) => wishlist.drop(end.value, end.values))
   createEffect(list.when("holdEnd"), () => wishlist.release())
   const grip = (row: RowWard<string>) => createWard({ follow: row }, handle)
-  return { list, grip }
+  // A press on a row's grip starts its row's drag.
+  const dragFrom = (row: RowWard<string>) => (event: PointerEvent) => controlsOf(row.item).start(event)
+  return { list, grip, dragFrom }
 }
 
 /**
@@ -163,7 +178,7 @@ export default function SharedWishlist() {
                     </span>
                   )}
                 </Show>
-                <span class="grip" aria-hidden="true" {...grip}>
+                <span class="grip" aria-hidden="true" {...grip} onPointerDown={rows.dragFrom(row)}>
                   ⋮⋮
                 </span>
               </li>

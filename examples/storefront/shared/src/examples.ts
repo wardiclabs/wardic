@@ -545,7 +545,7 @@ export const EXAMPLES: ReadonlyArray<Example> = [
     ],
     reducedMotion: "The piece you hold still follows your hand; the others move to their new places at once, and so does the drop.",
     uses: ["Reorder.Group", "Reorder.Item", "live() and the group's holds (Solid\u00a02)", "a group given to groupRef (Solid\u00a02)"],
-    interact: ['drag:.wish[data-id="moon-vase"]:0:130'],
+    interact: ['drag:.wish[data-id="moon-vase"] .grip:0:130'],
     watch: '.wish[data-id="tulip-bowl"]',
   },
   {

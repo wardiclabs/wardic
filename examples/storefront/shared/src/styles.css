@@ -2174,6 +2174,9 @@ button.product-card:hover .photo {
   padding: 0 var(--space-3);
   color: var(--muted);
   letter-spacing: -0.2em;
+  /* Where Solid 2's wishlist picks a row up: a touch on it drags, not scrolls. */
+  cursor: grab;
+  touch-action: none;
 }
 
 .wishlist-foot {
