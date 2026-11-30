@@ -208,7 +208,7 @@ describe("drag controls on Solid 2 (#431)", () => {
     ))
     await settle()
     const a = items.get("a")!
-    expect(getComputedStyle(a).touchAction, "no touch-action of the group's").toBe("auto")
+    expect(a.style.getPropertyValue("touch-action"), "no touch-action of the group's").toBe("")
     const body = add(centreOf(a), 60, 0)
     await mouse.down(body)
     await glide(body, add(body, 0, 70), 7)

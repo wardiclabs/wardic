@@ -33,7 +33,7 @@ describe("createGrip on a server (probe: behaviour-runes)", () => {
     const tags = tagsOf(html)
     const row = tags.find((tag) => tag.attrs["data-value"] === "a")
     const grip = tags.find((tag) => tag.attrs["data-grip"] === "a")
-    expect(row?.style["touch-action"], "the row scrolls by touch").toBe("auto")
+    expect(row?.style["touch-action"], "the row scrolls by touch: none of its own").toBeUndefined()
     expect(row?.attrs["tabindex"], "the row no tab stop").toBeUndefined()
     expect(grip?.style["touch-action"], "a column's grip keeps sideways panning").toBe("pan-x")
     expect(grip?.attrs["tabindex"], "the grip the tab stop").toBe("0")

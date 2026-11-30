@@ -41,8 +41,8 @@
 //   and its own, b tilting while held where the rest only lift; a drag and the keys reorder them.
 // - LI2 (RW2): a list as a ward's only rune, its rows made by hand of the item's behaviour alone: the
 //   element is still the group's, and each row a Reorder item, a tab stop that reorders.
-// - LI3 (RW3): with `createWards`' `initial: false`, the rows of the first list have no entrance, and one
-//   made later has its own.
+// - LI3 (RW3): with the list's `initial: false`, the rows made by hand as it mounts have no entrance, and
+//   one made later has its own.
 // Since behaviour-runes, every list here makes its own rows: `createWards` of `list.item` (`rowsFor`).
 // - RG1 (the utilities): `<Reorder.Group key>` in an app's `<For keyed>`: its values made again, its
 //   items keep their elements, with no exit and no entrance, and it still reorders.
@@ -726,7 +726,7 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
     const { host } = mount(() => <Page />)
     await settle()
     const a = host.querySelector<HTMLElement>('[data-value="a"]') as HTMLElement
-    expect(getComputedStyle(a).touchAction, "no touch-action of the group's").toBe("auto")
+    expect(a.style.getPropertyValue("touch-action"), "no touch-action of the group's").toBe("")
     // Its body, right of the handle: nothing moves.
     const body = add(centreOf(a), 60, 0)
     await mouse.down(body)
@@ -919,21 +919,24 @@ describe("createReorder's list.item (probe: behaviour-runes; RW1-RW3 of the Reor
     expect(reorders, "b dragged past c").toEqual(["acbd"])
   })
 
-  it("LI3: with createWards' initial false, the rows of the first list have no entrance, and one made later has its own", async () => {
+  it("LI3: with the list's initial false, the rows made by hand as it mounts have no entrance, and one made later has its own", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
     const Page = (): JSX.Element => {
-      const list = createReorder({ each: order, onReorder: setOrder })
-      const rows = rowsFor(list, { each: order, initial: false }, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
+      const list = createReorder({ each: order, onReorder: setOrder, initial: false })
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={rows()}>
-              {(row) => (
-                <li class="hr-row" data-value={row.item} {...row}>
-                  {row.item}
-                </li>
-              )}
+            <For each={order()}>
+              {(item) => {
+                const row = rowWard(list.item(item), fade)
+                return (
+                  <li class="hr-row" data-value={item} {...row}>
+                    {item}
+                  </li>
+                )
+              }}
             </For>
           </ul>
         </div>

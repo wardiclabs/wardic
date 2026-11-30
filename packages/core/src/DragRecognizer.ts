@@ -389,11 +389,12 @@ export interface DragOptions {
   readonly lock?: boolean | undefined
   /**
    * `false`: a press on the target starts no gesture, only a down handed to it does, as Motion's
-   * `dragListener={false}` with drag controls. Default `true`: both do. A function is read at each
-   * down: a target whose grips come and go listens to its own presses only while it has none.
+   * `dragListener={false}` with drag controls. Default `true`: both do. A predicate is asked of each
+   * down: a target with grips inside it listens to a press on one of them alone, and to any press while
+   * it has none.
    */
-  // #431, **Drag controls**; a function: probe: behaviour-runes, a grip.
-  readonly listen?: boolean | LazyArg<boolean> | undefined
+  // #431, **Drag controls**; a predicate: probe: behaviour-runes, a grip.
+  readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
   /**
    * `true`: the target was given drag controls, so the drag reads the pointer feed that also delivers the
    * downs they hand it (`InputSource.adoptablePointerOf`), and its `WatchedDrag` ends a gesture from
@@ -531,21 +532,24 @@ export interface AdoptableDrag extends WatchedDrag {
 /** A plain watch's ends from outside (#539): shared, and doing nothing. */
 const NO_ENDS: AdoptableDrag = { stop: constVoid, cancel: constVoid }
 
+/** A drag's `listen`: whether it hears its own presses, or which of them. */
+type Listen = boolean | ((down: InputSource.PointerLikeEvent) => boolean)
+
 /**
- * Which downs a drag claims by its `listen` (#431): every one, only those adopted, or, read at each down,
- * either (probe: behaviour-runes, a grip's). Built once, at module load.
+ * Which downs a drag claims by its `listen` (#431): every one, only those adopted, or those it's asked
+ * of and says it hears, and those adopted (probe: behaviour-runes, a grip's). Built once, at module load.
  */
-const claimsOf: (listen: boolean | LazyArg<boolean>) => (down: InputSource.PointerLikeEvent) => boolean = /*#__PURE__*/ Match.type<boolean | LazyArg<boolean>>().pipe(
+const claimsOf: (listen: Listen) => (down: InputSource.PointerLikeEvent) => boolean = /*#__PURE__*/ Match.type<Listen>().pipe(
   /*#__PURE__*/ Match.when(true, () => constTrue),
   /*#__PURE__*/ Match.when(false, () => isAdopted),
-  /*#__PURE__*/ Match.orElse((listening) => (down: InputSource.PointerLikeEvent): boolean => {
-    if (listening()) return true
+  /*#__PURE__*/ Match.orElse((hears) => (down: InputSource.PointerLikeEvent): boolean => {
+    if (hears(down)) return true
     return isAdopted(down)
   }),
 )
 
 /** A drag's downs (#431): its own presses unless it doesn't `listen`, and those it adopted; each gesture's threshold its `threshold`'s, else 3. */
-const dragDownsOf = (listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]): Downs => ({
+const dragDownsOf = (listen: Listen, threshold: DragOptions["threshold"]): Downs => ({
   claims: claimsOf(listen),
   thresholdOf: UndefinedOr.match(threshold, {
     onUndefined: () => () => THRESHOLD,
@@ -561,7 +565,7 @@ const DRAG_FOLD = /*#__PURE__*/ stepOf(pastThreshold, EVERY_DOWN)
 const LOCKED_FOLD = /*#__PURE__*/ stepOf(locks, EVERY_DOWN)
 
 /** A drag's fold (#431): a shared one for {@link EVERY_DOWN} (#539), else built for its own downs. */
-const dragFoldOf = (lock: boolean, listen: boolean | LazyArg<boolean>, threshold: DragOptions["threshold"]) =>
+const dragFoldOf = (lock: boolean, listen: Listen, threshold: DragOptions["threshold"]) =>
   Bool.match(Bool.and(listen === true, Predicate.isUndefined(threshold)), {
     onTrue: () => Bool.match(lock, { onTrue: () => LOCKED_FOLD, onFalse: () => DRAG_FOLD }),
     onFalse: () => stepOf(Bool.match(lock, { onTrue: () => locks, onFalse: () => pastThreshold }), dragDownsOf(listen, threshold)),

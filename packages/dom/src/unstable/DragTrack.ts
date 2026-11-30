@@ -140,8 +140,9 @@ export interface DragTrackConfig {
    * Motion's `dragListener`: `false`, the element's own presses start no drag and stop no
    * release; only its **Drag controls**' starts do. Default `true`.
    */
-  // A function, read at each down (probe: behaviour-runes): a ward whose grips come and go.
-  readonly listen?: boolean | (() => boolean) | undefined
+  // A predicate, asked of each down (probe: behaviour-runes): a ward with grips inside it hears a press
+  // on one of them alone, and any press while it has none.
+  readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
 }
 
 /** The drag props a track's config is read from: an element's, its axis and its constraints resolved by the binding. */
@@ -452,16 +453,19 @@ const isGrab: Predicate.Predicate<InputSource.PointerLikeEvent> = Predicate.and(
 /** A down the element adopted from its **Drag controls** (#431). */
 const isAdopted: Predicate.Predicate<InputSource.PointerLikeEvent> = (e) => e.adopted === true
 
+/** A drag's `listen`: whether it hears its own presses, or which of them. */
+type Listen = boolean | ((down: InputSource.PointerLikeEvent) => boolean)
+
 /**
- * Which downs grab, by the drag's `listen` (#431): every grab, only an adopted one, or, read at each down,
- * either (probe: behaviour-runes, a grip's). Built once, at module load.
+ * Which downs grab, by the drag's `listen` (#431): every grab, only an adopted one, or one it's asked of
+ * and says it hears, or adopted (probe: behaviour-runes, a grip's). Built once, at module load.
  */
-const grabsOf: (listen: boolean | (() => boolean)) => Predicate.Predicate<InputSource.PointerLikeEvent> = Match.type<boolean | (() => boolean)>().pipe(
+const grabsOf: (listen: Listen) => Predicate.Predicate<InputSource.PointerLikeEvent> = Match.type<Listen>().pipe(
   Match.when(true, () => isGrab),
   Match.when(false, () => Predicate.and(isGrab, isAdopted)),
-  Match.orElse((listening) => (e: InputSource.PointerLikeEvent): boolean => {
+  Match.orElse((hears) => (e: InputSource.PointerLikeEvent): boolean => {
     if (Bool.not(isGrab(e))) return false
-    if (listening()) return true
+    if (hears(e)) return true
     return isAdopted(e)
   }),
 )
@@ -843,7 +847,7 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
         onDefined: (at) => () => toDragAxis(at()),
       })
       const { propagation = false } = config
-      const listens = UndefinedOr.match(config.listen, { onUndefined: (): boolean | (() => boolean) => true, onDefined: identity })
+      const listens = UndefinedOr.match(config.listen, { onUndefined: (): Listen => true, onDefined: identity })
 
       // --- Drag controls (#431), only for an element given them (#507) ----------------------------
       const controlled = Predicate.isNotUndefined(opts.controls)

@@ -24,7 +24,6 @@ import * as InputFeed from "@wardic/core/InputFeed"
 import * as InputSource from "@wardic/core/InputSource"
 import type * as Point from "@wardic/core/Point"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
-import * as DragControls from "@wardic/dom/unstable/DragControls"
 import * as Style from "@wardic/dom/Style"
 import type { WardicServices } from "../runtime.ts"
 import * as Bool from "effect/Boolean"
@@ -99,9 +98,12 @@ interface Site {
   readonly api: WardDrag
 }
 
-/** A ward's grips (Q14, Q15): the controls they start its drag with, how many are made, and those on show. */
+/**
+ * A ward's grips (Q14, Q15): how many are made, and those on show. A press on one reaches the ward's own
+ * drag, as a press inside its element does, so a grip needs no drag controls: the ward's drag hears it,
+ * and no other press while it has one.
+ */
 interface Grips {
-  readonly controls: DragControls.WardicDragControls
   readonly count: Accessor<number>
   readonly setCount: Setter<number>
   /** Each grip on show, with how its watch closes: none until its ward has mounted and its input is there. */
@@ -134,7 +136,8 @@ const heard = <A>(site: Site, set: Set<A>, listener: A): void => {
 }
 
 /** Each of `set`'s listeners called: one that leaves while they're called is still called. */
-const tellEach = <A>(set: Set<A>, call: (listener: A) => void): void => Arr.forEach(Arr.fromIterable(set), call)
+// Walked as it is, with no copy at each sample: a Set walked goes on past one that leaves meanwhile.
+const tellEach = <A>(set: Set<A>, call: (listener: A) => void): void => Iter.forEach(set, call)
 
 /** A ward's drag site, empty: a function rune's ward's at its first `ward.drag`, or a dragging ward's for its grips. */
 export const makeSite = (): Site => {
@@ -165,9 +168,22 @@ const sourceFocused = (site: Site, doc: Document): boolean => {
 /** The `ward.drag` of `site`. */
 const apiOf = (site: Site): WardDrag => {
   const measured: Measured = {
-    box: () => UndefinedOr.match(site.node, { onUndefined: constUndefined, onDefined: (node) => Option.getOrUndefined(node.layoutBox()) }),
-    offset: () => UndefinedOr.match(site.node, { onUndefined: () => ORIGIN, onDefined: (node) => node.dragOffset() }),
-    version: () => UndefinedOr.match(site.node, { onUndefined: () => 0, onDefined: (node) => node.layoutVersion() }),
+    // Read for every item at every sample of a reorder's drag: plain guards, no match made at each read.
+    box: () => {
+      const node = site.node
+      if (Predicate.isUndefined(node)) return undefined
+      return Option.getOrUndefined(node.layoutBox())
+    },
+    offset: () => {
+      const node = site.node
+      if (Predicate.isUndefined(node)) return ORIGIN
+      return node.dragOffset()
+    },
+    version: () => {
+      const node = site.node
+      if (Predicate.isUndefined(node)) return 0
+      return node.layoutVersion()
+    },
   }
   return {
     onSample: (listener) => heard(site, site.samples, listener),
@@ -279,8 +295,11 @@ const watchGrip = (site: Site, at: InputAt, el: HTMLElement): (() => void) => {
 /** How a grip's watch reports a defect: as its ward's own watches do, on its runtime. */
 const reportOf = (at: InputAt): InputFeed.OnDefect => (cause) => at.fork(Report.failure("wardic.createGrip: a grip's input failed", cause))
 
-/** What a ward with a grip in use writes over its drag defaults: no `touch-action`, so it scrolls by touch (Q22). */
-const WITH_GRIPS = { "touch-action": "auto" } as const
+/**
+ * What a ward with a grip in use lays over its drag defaults: its `touch-action` taken away, so it scrolls
+ * by touch (Q22) and an app's stylesheet still says what it does, where an inline `auto` beat it.
+ */
+const WITH_GRIPS = { "touch-action": undefined } as const
 
 /** A drag axis's `touch-action`: none for a free drag, the other axis's panning for one locked to an axis. */
 const touchActionOf = (axis: boolean | "x" | "y"): string => Style.dragDefaults(axis)["touch-action"] as string
@@ -291,7 +310,7 @@ const touchActionOf = (axis: boolean | "x" | "y"): string => Style.dragDefaults(
  */
 export const withGrips = (site: Site, axis: () => boolean | "x" | "y"): void => {
   const [count, setCount] = createSignal(0, { ownedWrite: true })
-  site.grips = { controls: DragControls.createDragControls(), count, setCount, on: new Map(), axis }
+  site.grips = { count, setCount, on: new Map(), axis }
 }
 
 /**
@@ -321,8 +340,10 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
   ...UndefinedOr.match(site.grips, {
     onUndefined: () => ({}),
     onDefined: (grips): Partial<WardInternals> => ({
-      dragControls: grips.controls,
-      dragListen: () => untrack(grips.count) === 0,
+      dragListen: (down) => {
+        if (untrack(grips.count) === 0) return true
+        return onAGrip(grips, targetOf(down))
+      },
       baseStyle: () => Bool.match(grips.count() > 0, { onTrue: () => WITH_GRIPS, onFalse: () => ({ "touch-action": touchActionOf(grips.axis()) }) }),
     }),
   }),
@@ -385,14 +406,6 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
   }
 }
 
-/**
- * Whether a platform `pointerdown` is the **Primary pointer**'s, as core's `InputSource.isPrimaryPointer`
- * has it of its own events: a mouse's main button, any other pointer's primary contact.
- */
-const isPrimaryDown = (event: PointerEvent): boolean => {
-  if (event.pointerType === "mouse") return event.button === 0
-  return event.isPrimary
-}
 
 /** A grip of a ward that doesn't drag: development says so, and it drives nothing (Q14, Q20). */
 const notDragging = (): RuneConfig => {
@@ -401,20 +414,28 @@ const notDragging = (): RuneConfig => {
 }
 
 /**
- * `subject` a grip of `site`'s ward while it's on show: its presses start the ward's drag, and its keys
- * are watched, in a Scope of its own that closes as it goes (Q18).
+ * `subject` a grip of `site`'s ward while it's on show: a press on it is one the ward's drag hears, and its
+ * keys are watched, in a Scope of its own that closes as it goes (Q18).
  */
 const gripOn = (site: Site, grips: Grips, subject: HTMLElement): (() => void) => {
-  const down = (event: PointerEvent): void => {
-    if (isPrimaryDown(event)) grips.controls.start(event)
-  }
-  subject.addEventListener("pointerdown", down)
   grips.on.set(subject, UndefinedOr.map(site.at, (at) => watchGrip(site, at, subject)))
   return () => {
-    subject.removeEventListener("pointerdown", down)
     UndefinedOr.map(grips.on.get(subject), (close) => close())
     grips.on.delete(subject)
   }
+}
+
+/** Where a down landed: its platform event's target, on the page. */
+const targetOf = (down: InputSource.PointerLikeEvent): unknown => {
+  if (Predicate.hasProperty(down.raw, "target")) return down.raw.target
+  return undefined
+}
+
+/** Whether `node` is one of `grips` on show, or inside one: a press there is the ward's drag's. */
+const onAGrip = (grips: Grips, node: unknown): boolean => {
+  if (Bool.not(Predicate.hasProperty(node, "parentNode"))) return false
+  if (grips.on.has(node as HTMLElement)) return true
+  return onAGrip(grips, (node as Node).parentNode)
 }
 
 /** Whether `site`'s ward's key source is a tab stop now, as its behaviour's `onKey` said. */

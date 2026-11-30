@@ -701,11 +701,10 @@ export interface WardInternals {
   /** A `<Reorder>` item's: its node raised while dragged. */
   readonly raiseWhileDragged?: boolean | undefined
   /**
-   * A hooks ward's grips' (probe: behaviour-runes): the controls its grips start its drag with, over its
-   * config's `dragControls`, and whether its own presses drag it, read at each down, over `dragListener`.
+   * A hooks ward's grips' (probe: behaviour-runes): which of its presses drag it, asked of each down, over
+   * its config's `dragListener`: a press on one of its grips while it has any, and any while it has none.
    */
-  readonly dragControls?: WardConfigValues["dragControls"] | undefined
-  readonly dragListen?: (() => boolean) | undefined
+  readonly dragListen?: ((down: InputSource.PointerLikeEvent) => boolean) | undefined
   /** A `<Reorder>` item's: its Enter and Space are its **Keyboard reorder**'s (ADR-0037), so its press hears no keys (#427). */
   readonly keysTaken?: boolean | undefined
   /** A `<Reorder>` item's: whether a **Keyboard reorder** has it lifted (ADR-0037), which turns its `whileDrag` on. */
@@ -1738,7 +1737,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
           listen: UndefinedOr.match(internal.dragListen, { onUndefined: () => initialConfig.dragListener, onDefined: identity }),
         },
         container: constraints.container,
-        controls: UndefinedOr.match(internal.dragControls, { onUndefined: () => initialConfig.dragControls, onDefined: identity }),
+        controls: initialConfig.dragControls,
         ...UndefinedOr.match(layout, { onUndefined: () => ({}), onDefined: (projectionNode) => ({ projection: projectionNode }) }),
         ...UndefinedOr.match(internal.dragAxis, { onUndefined: () => ({}), onDefined: (axisAt) => ({ axisAt }) }),
         // Its samples to a `<Reorder>` item's group, and to the lifecycle for `next("dragStart")` (#257)

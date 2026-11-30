@@ -32,14 +32,16 @@
  * @module
  */
 import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
+import type * as Box from "@wardic/core/Box"
 import type * as CoreReorder from "@wardic/core/Reorder"
+import * as Bool from "effect/Boolean"
 import { constUndefined, constVoid } from "effect/Function"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import { isServer } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues } from "../reorder.tsx"
-import { CLIENT_ONLY } from "../solid-reactivity.ts"
+import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { type CarriedRune, carriedRune, createRune, type FunctionRuneOf } from "./rune.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
@@ -53,6 +55,12 @@ export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "val
    * made again keeps its place, its drag and its keyboard lift. Left out, items match by identity.
    */
   readonly key?: ((item: T) => unknown) | undefined
+  /**
+   * `false`: the rows made as the list mounts have no entrance, each item's behaviour giving it
+   * `enter: false` until the list's first settle, a server's every one (the Reorder round's RW3, LI3).
+   * `createWards`' rows take their own `initial`.
+   */
+  readonly initial?: false | undefined
 }
 
 /** What an item's behaviour gives its row: what `list.item(value)`'s rune is typed by. */
@@ -120,7 +128,12 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>): Reord
       return source.style
     },
   })
-  const item = (value: T): ReorderItemRune => itemOf(list, value)
+  // With `initial: false`, an item made before the list's first settle is the first list's, with no
+  // entrance (RW3, LI3); on a server nothing settles, and every one is. Client-only, so it takes no
+  // hydration id of the server's.
+  let mounting = source.initial === false
+  if (mounting) onSettledClientOnly(() => void (mounting = false))
+  const item = (value: T): ReorderItemRune => itemOf(list, value, mounting)
   // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
   return carriedRune(Object.defineProperty(list, "item", { value: item })) as unknown as ReorderList<T>
 }
@@ -149,11 +162,11 @@ const describedByOf = <T>(list: ReorderGroup<T>): { readonly describedBy: Access
  * while the group's keyboard is on. Its handle is its row's box as its node measures it, registered as
  * it's made and let go as it ends.
  */
-const itemOf = <T>(list: ReorderGroup<T>, value: T): ReorderItemRune =>
+const itemOf = <T>(list: ReorderGroup<T>, value: T, unentered: boolean): ReorderItemRune =>
   createRune((ward) => {
-    let subject: HTMLElement | undefined
+    let shown: HTMLElement | undefined
     const [lifted, setLifted] = createSignal(false)
-    const driver = list.controller.item(value, () => Option.fromUndefinedOr(subject), (on) => {
+    const driver = list.controller.item(value, () => Option.fromUndefinedOr(shown), (on) => {
       setLifted(on)
     })
     // An item that ends mid-gesture gets no end sample: its end ends the gesture, and a lift.
@@ -164,20 +177,36 @@ const itemOf = <T>(list: ReorderGroup<T>, value: T): ReorderItemRune =>
     ward.drag.onBlur(driver.onBlur)
     ward.drag.onPress(driver.onPress)
     const measured = ward.drag.measured()
+    // Its box as core's group reads it, at every sample for every item: the same Option while the box is
+    // the same one, so a drag's frames don't make one each.
+    let lastBox: Box.Box | undefined
+    let lastOption: Option.Option<Box.Box> = Option.none()
+    const layoutBox = (): Option.Option<Box.Box> => {
+      const box = measured.box()
+      if (box !== lastBox) {
+        lastBox = box
+        lastOption = Option.fromUndefinedOr(box)
+      }
+      return lastOption
+    }
     // Its lift's raise is its own `lifted`'s: the group's call to raise it does nothing more.
-    onCleanup(driver.register({ layoutBox: () => Option.fromUndefinedOr(measured.box()), dragOffset: measured.offset, layoutVersion: measured.version, setLifted: constVoid }))
+    onCleanup(driver.register({ layoutBox, dragOffset: measured.offset, layoutVersion: measured.version, setLifted: constVoid }))
     // Its drag's axis the group's, read at each start (Q6), and followed by its `touch-action`: none for
     // a grid's free drag, the other axis's panning for a column or a row, as the group's was.
     return {
       layout: true,
       drag: () => dragAxisFor(list.axis()),
       lifted,
-      ref: (element: HTMLElement) => {
-        subject = element
-        instructions.seen(element)
+      ...Bool.match(unentered, { onTrue: () => NO_ENTRANCE, onFalse: () => ({}) }),
+      ref: (subject: HTMLElement) => {
+        shown = subject
+        instructions.seen(subject)
         return () => {
-          if (subject === element) subject = undefined
+          if (shown === subject) shown = undefined
         }
       },
     }
   }) as unknown as ReorderItemRune
+
+/** What an item made as a list with `initial: false` mounts gives its row: no entrance (RW3, LI3). */
+const NO_ENTRANCE = { enter: false } as const

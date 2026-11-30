@@ -2263,7 +2263,8 @@ const wardOf =
       withGrips(site, dragAxisOf(dragRead))
     }
     if (Predicate.isNotUndefined(site)) internal = { ...internal, ...siteInternalsOf(site) }
-    if (DEV && Predicate.isNotUndefined(behaviour)) warnIfUndragged(behaviour, made.has("drag"))
+    // At its first settle (Q19), so a listener its runes add later is counted too.
+    if (DEV && Predicate.isNotUndefined(behaviour)) onSettledClientOnly(() => warnIfUndragged(behaviour, made.has("drag")))
     const lifted = liftedOf(made.own("lifted"))
     if (Predicate.isNotUndefined(lifted)) internal = { ...internal, lifted, raiseWhileDragged: true, onLayoutHandle: bothHandles(internal.onLayoutHandle, raiseOf(lifted)) }
     if (Predicate.isNotUndefined(axisAt)) internal = { ...internal, dragAxis: dragAxisAt(axisAt) }
