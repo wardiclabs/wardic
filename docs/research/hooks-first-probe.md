@@ -2375,6 +2375,11 @@ a tenth more an item (3.3 KB at 100 items, 2.7 at 1,000). What's left after an u
 item at 100 and 50 on both sides: a fixed few hundred KB shared among fewer items, not a leak a row; the head's is
 about 50 KB more. At 1,000 items the lint commit's numbers are the cheap `ref`'s own.
 
+**The owner's call (2026-11-30): accepted.** Behaviour runes' speed is good enough at an everyday list's size, and a
+long list is the Batch pair's (`Reorder.BatchGroup`). Their speed work ends here: the 5% bar's miss at 1,000 items,
+and the tenth more memory an item, are recorded, not chased. What the profile had left (`elements.tsx`'s element,
+`wardOf`'s body, `describedByOf`, the keyboard attributes, the frames' layout box) is there for a later step.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
