@@ -44,12 +44,13 @@
  *
  * @module
  */
-import { type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
+import { type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
@@ -269,7 +270,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   /** The list's items by key, as it is now. */
   const present = createMemo(() => {
     const byKey = new Map<unknown, T>()
-    for (const item of each()) byKey.set(keeping.key(item), item)
+    Arr.forEach(each(), (item) => void byKey.set(keeping.key(item), item))
     return byKey
   })
   const kept = new Map<unknown, Kept<T>>()
@@ -437,45 +438,44 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     // The rows this change takes out, measured now, while the page is still as it was and every one
     // of them is in the flow: each that pops is then pinned where it was, however many leave together
     // and whatever comes in beside them (a presence measures its leavers ahead the same way).
-    for (const entry of order) {
+    Arr.forEach(order, (entry) => {
       const leaving = leavingIn(entry, now)
       const anchors = popAnchorsFor(entry.ward)
-      if (leaving && !entry.popped.leaving && Predicate.isNotUndefined(anchors)) {
-        const el = untrack(() => sensedOf(entry.ward)?.element())
-        entry.popped.box = Predicate.isUndefined(el) ? undefined : popBoxOf(el, anchors, undefined)
-      }
+      if (leaving && !entry.popped.leaving && Predicate.isNotUndefined(anchors)) entry.popped.box = popBoxNow(entry.ward, anchors)
       if (!leaving) entry.popped.box = undefined
       entry.popped.leaving = leaving
-    }
+    })
     const next: Array<Kept<T>> = []
     // Waiting: while a row is still leaving, a new item stays out, and comes once the last has gone.
     const held = keeping.waits && order.some((entry) => leavingIn(entry, now))
     const inFirstList = !started
     started = true
-    for (const [key, item] of now) {
-      let entry = kept.get(key)
-      if (Predicate.isUndefined(entry)) {
-        if (held) continue
-        const startAt = next.length
-        entry = untrack(() => rowFor(key, item, inFirstList, startAt))
-        kept.set(key, entry)
+    Iter.forEach(now, ([key, item]) => {
+      const known = kept.get(key)
+      if (Predicate.isNotUndefined(known)) {
+        next.push(known)
+        return
       }
-      next.push(entry)
-    }
+      if (held) return
+      const startAt = next.length
+      const made = untrack(() => rowFor(key, item, inFirstList, startAt))
+      kept.set(key, made)
+      next.push(made)
+    })
     // The rows still leaving go back where they were, among the rows that stay. One with nowhere to
     // leave to and nothing to wait for goes at once, here.
-    for (let at = 0; at < order.length; at++) {
-      const entry = order[at] as Kept<T>
-      if (!leavingIn(entry, now)) continue
+    Arr.forEach(order, (entry, at) => {
+      if (!leavingIn(entry, now)) return
       if (!leavesNow(entry.ward)) {
         goneAtOnce(entry)
-        continue
+        return
       }
       next.splice(Math.min(at, next.length), 0, entry)
-    }
+    })
     order = next
     return next
   })
+  // eslint-disable-next-line solid/reactivity -- made once, after the rows' memo it reads; `index` reads it late
   positions = createMemo(() => {
     const places = new Map<object, number>()
     Arr.forEach(rows(), (entry, at) => places.set(entry.ward, at))
@@ -507,16 +507,25 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     leavingBefore = now.leaving
   })
   const list = createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
+  // eslint-disable-next-line solid/reactivity -- the accessor itself handed back, read where the app reads it
   return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 }
 
 /** `createWards` over a `createWard`: each row's ward is that function's. `Taken` is where its wards are, for its rows' types. */
+/** How a source's items are matched: by its `key`, or each by itself. */
+const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
+  if (Predicate.isUndefined(key)) return identity
+  return key
+}
+
+/** Where `ward`'s element is now, pinned by `anchors`, as a list measures a row that pops: nowhere for one on none. */
+const popBoxNow = (ward: Parameters<typeof sensedOf>[0], anchors: PopAnchors): PopBox | undefined => {
+  const el = untrack(() => UndefinedOr.map(sensedOf(ward), (sensed) => sensed.element()))
+  if (Predicate.isUndefined(el)) return undefined
+  return popBoxOf(el, anchors, undefined)
+}
+
 export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWardOf): HookWardsOf<Taken> => {
-  /** How a source's items are matched: by its `key`, or each by itself. */
-  const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
-    if (Predicate.isUndefined(key)) return identity
-    return key
-  }
   const wards = <T>(source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout), ...runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
     if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes)
     const affectsLayout = source.affectsLayout
@@ -528,7 +537,7 @@ export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWard
 }
 
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
-const isShown = <T>(value: T): value is NonNullable<T> => value !== undefined && value !== null && value !== false
+const isShown = <T>(value: T): value is NonNullable<T> => Predicate.isNotNullish(value) && value !== false
 
 /** `value` as a list: itself alone, or nothing for `undefined`, `null` or `false`. */
 const listOfOne =
@@ -546,14 +555,14 @@ const listOfOne =
  * ({@link hookPresence}).
  */
 export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, runes: ReadonlyArray<RowRune<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
-  const options: Partial<StagePresenceSource<T>> = Predicate.isFunction(source) ? {} : source
-  const value = Predicate.isFunction(source) ? source : source.value
-  const one = (): ReadonlyArray<NonNullable<T>> => {
-    const now = value()
-    if (isShown(now)) return [now]
-    return []
-  }
-  return rowsOf(ward, one, { key: options.key ?? identity, initial: options.initial, waits: true }, runes)
+  const { options, value } = stagePresenceOf(source)
+  return rowsOf(ward, listOfOne(value), { key: keyOf(options.key), initial: options.initial, waits: true }, runes)
+}
+
+/** A Stage's presence source as its options and its value: none of the first for one given as its value alone. */
+const stagePresenceOf = <T>(source: Accessor<T> | StagePresenceSource<T>): { readonly options: Partial<StagePresenceSource<T>>; readonly value: Accessor<T> } => {
+  if (Predicate.isFunction(source)) return { options: {}, value: source }
+  return { options: source, value: source.value }
 }
 
 const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row."
@@ -643,8 +652,10 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
     if (untrack(shown)) return
     setLeft(untrack(on))
   }
+  // eslint-disable-next-line solid/reactivity -- the accessor handed to the ward, which reads it where it's tracked
   taken.drive(shown)
   state.shown = shown
+  // eslint-disable-next-line solid/reactivity -- an accessor, read where the ward's `mounted` is, which tracks it
   state.mounted = () => Predicate.isNotUndefined(on())
   // What's on the page is the value itself: one that takes another's place leaves `mounted` as it was.
   state.onPage = on
@@ -660,6 +671,7 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
     return now.last
   })
   // Its own exits (Q13) are its one ward's: the value leaving is that ward's to leave by.
+  // eslint-disable-next-line solid/reactivity -- the accessor itself handed back, read where the app reads it
   return Object.defineProperties(onThePage, {
     next: { value: <E extends ExitEvent>(name: E) => given.next(name) },
     when: { value: <E extends ExitEvent>(name: E) => given.when(name) },

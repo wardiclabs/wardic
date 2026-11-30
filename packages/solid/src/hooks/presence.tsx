@@ -62,5 +62,6 @@ export function Presence(props: PresenceProps): JSX.Element {
   const scope = scopeOf(props)
   const ref = untrack(() => props.ref)
   if (Predicate.isNotUndefined(ref)) ref(scope)
+  // eslint-disable-next-line solid/reactivity -- its children read under the scope as they're made, which Solid tracks as any children
   return scope.within(() => props.children)
 }

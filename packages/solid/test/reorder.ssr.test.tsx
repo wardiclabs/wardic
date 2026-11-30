@@ -182,6 +182,7 @@ describe("<Reorder> on a server, on Solid 2", () => {
     // element's `value` attribute's.
     const direct = () => <Reorder.Item value={{ id: 1 }}>one</Reorder.Item>
     void direct
+    // eslint-disable-next-line solid/reactivity -- a type check: no component reads it
     const valueOf = <V,>(props: ReorderItemComponentProps<V>): V | undefined => props.value
     expectTypeOf(valueOf({ value: { id: 1 } })).toEqualTypeOf<{ id: number } | undefined>()
     // An item made with `reorderItem` and given as `wardRef` went with the component, the hooks'

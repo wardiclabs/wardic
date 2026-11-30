@@ -350,6 +350,7 @@ export const pageContextOf = (props: Omit<Parameters<typeof WardicProvider>[0], 
 
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
 const pageValueOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
+  // eslint-disable-next-line solid/reactivity -- a server renders once: its props read as its context is made
   if (isServer) return serverContext(props.env, WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
   return contextOf(props)
 }

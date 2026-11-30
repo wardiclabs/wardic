@@ -33,7 +33,10 @@
 import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
+import * as Rec from "effect/Record"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
@@ -1018,9 +1021,7 @@ const mergeVariant = (earlier: unknown, later: unknown): unknown => {
 const mergeVariants = (earlier: unknown, later: unknown): unknown => {
   if (Predicate.isUndefined(later)) return earlier
   if (!isPlain(earlier) || !isPlain(later)) return later
-  const merged: Record<string, unknown> = { ...earlier }
-  for (const name of Object.keys(later)) merged[name] = mergeVariant(earlier[name], later[name])
-  return merged
+  return { ...earlier, ...Rec.map(later, (variant, name) => mergeVariant(earlier[name], variant)) }
 }
 
 /** `followers`' timing as the transition keys core reads. */
@@ -1049,21 +1050,18 @@ const variantWithTiming = (variant: unknown): unknown => {
   return { ...target, transition: withTiming(transition, followers) }
 }
 
+/** Whether a variant carries `followers`. */
+const hasFollowers = (variant: unknown): boolean => isPlain(variant) && "followers" in variant
+
 /** Whether any variant in `variants` carries `followers`. */
 const anyTiming = (variants: unknown): boolean => {
   if (!isPlain(variants)) return false
-  for (const name of Object.keys(variants)) {
-    const variant = variants[name]
-    if (isPlain(variant) && "followers" in variant) return true
-  }
-  return false
+  return Rec.some(variants, hasFollowers)
 }
 
 const variantsWithTiming = (variants: unknown): unknown => {
   if (!anyTiming(variants)) return variants
-  const out: Record<string, unknown> = {}
-  for (const name of Object.keys(variants as Loose)) out[name] = variantWithTiming((variants as Loose)[name])
-  return out
+  return Rec.map(variants as Loose, variantWithTiming)
 }
 
 const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Predicate.isString(value) || Array.isArray(value)
@@ -1071,14 +1069,7 @@ const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Pr
 /** A follower's own names as targets: each name's variant, a function's called with `custom`, merged in order. */
 const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
   if (!isPlain(variants)) return undefined
-  const names = Predicate.isString(labels) ? [labels] : labels
-  let target: unknown
-  for (const name of names) {
-    let variant = variants[name]
-    if (Predicate.isFunction(variant)) variant = (variant as (custom: unknown) => unknown)(custom)
-    target = mergeObjects(target, variant)
-  }
-  return target
+  return Arr.reduce(Arr.ensure(labels), undefined as unknown, (target, name) => mergeObjects(target, variantWith(variants[name], custom)))
 }
 
 /**
@@ -1088,8 +1079,7 @@ const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, cus
  */
 const namesWithoutVariants = (config: Loose): boolean => {
   if ("variants" in config) return false
-  for (const key of TARGET_KEYS) if (isLabels(config[key])) return true
-  return false
+  return Iter.some(TARGET_KEYS, (key) => isLabels(config[key]))
 }
 
 const NO_VARIANTS: Loose = {}
@@ -1110,7 +1100,7 @@ const namesGesture = (config: Loose): boolean => Arr.some(GESTURE_KEYS, (key) =>
 /** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
 export const isPlainConfig = (config: RuneConfig): boolean => {
   const loose = config as Loose
-  for (const key of OWN_KEYS) if (key in loose) return false
+  if (Iter.some(OWN_KEYS, (key) => key in loose)) return false
   if (namesWithoutVariants(loose)) return false
   // A getter's variants are read where the ward reads them; a plain object is checked here.
   const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
@@ -1485,16 +1475,21 @@ export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown
   return self
 }
 
+/** What a `show`'s wiring gives a ward's `style`, where it gives one. */
+const styleOfShown = (shown: Shown): Shown["style"] => shown.style
+
 /** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give. */
-const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown => {
-  let value: unknown
-  for (const config of runes) {
-    if (!(key in config)) continue
-    const next = read(config, key)
-    if (key === "variants") value = mergeVariants(value, next)
-    else if (OBJECT_KEYS.has(key)) value = mergeObjects(value, next)
-    else if (Predicate.isNotUndefined(next)) value = next
-  }
+const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown =>
+  Arr.reduce(runes, undefined as unknown, (value, config) => {
+    if (!(key in config)) return value
+    return overIn(key, value, read(config, key))
+  })
+
+/** `next`, a later rune's `key`, over `value`, what the runes before it gave: variants and objects merged, else the later one's where it gives one. */
+const overIn = (key: string, value: unknown, next: unknown): unknown => {
+  if (key === "variants") return mergeVariants(value, next)
+  if (OBJECT_KEYS.has(key)) return mergeObjects(value, next)
+  if (Predicate.isNotUndefined(next)) return next
   return value
 }
 
@@ -1505,8 +1500,7 @@ const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown => {
  */
 export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined) => Shown | undefined, omitted: ReadonlySet<string> = NONE_OMITTED): Joined => {
   const loose = configs as ReadonlyArray<Loose>
-  const keys = new Set<string>()
-  for (const config of loose) for (const key of Object.keys(config)) keys.add(key)
+  const keys = new Set<string>(Arr.flatMap(loose, (config) => Object.keys(config)))
 
   /** `key` across the runes, a later one winning, objects merged where the key takes them. */
   const across = (key: string): unknown => acrossIn(loose, key)
@@ -1545,17 +1539,17 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   const wiring = shown(self)
   if (keys.has("followers")) keys.add("transition")
   if (unentered) keys.add("initial")
-  const styled = wiring?.style
+  const styled = UndefinedOr.map(wiring, styleOfShown)
   if (Predicate.isNotUndefined(wiring)) keys.add("animate")
   if (Predicate.isNotUndefined(styled)) keys.add("style")
   // The keys its wiring reads are read through it; every other, as the runes give it.
   const wired = wiredOf(wiring, unentered, value, self.has)
-  for (const key of keys) {
-    if (OWN_KEYS.has(key)) continue
-    if (omitted.has(key)) continue
+  Iter.forEach(keys, (key) => {
+    if (OWN_KEYS.has(key)) return
+    if (omitted.has(key)) return
     let get = (): unknown => value(key)
     if (Object.hasOwn(wired, key)) get = wired[key] as () => unknown
     Object.defineProperty(config, key, { get, enumerable: true })
-  }
+  })
   return self
 }

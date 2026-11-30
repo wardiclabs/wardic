@@ -771,6 +771,7 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
             draft.rows.splice(0, draft.rows.length, ...next)
           }),
       })
+      // eslint-disable-next-line solid/reactivity -- an accessor handed to the rows, which read it where they track
       const rows = rowsFor(list, () => state.rows)
       return (
         <div>

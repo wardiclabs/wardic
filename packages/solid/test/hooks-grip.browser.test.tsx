@@ -181,6 +181,7 @@ describe("createGrip (probe: behaviour-runes)", () => {
     expect(grip.getAttribute("tabindex"), "the tab stop").toBe("0")
     expect(host.querySelector('[data-value="a"]')?.getAttribute("tabindex"), "its item none").toBeNull()
     await pressAndDrag(centreOf(grip))
+    // eslint-disable-next-line solid/reactivity -- the test reads the order once, as it is now
     expect(order(), "it drags its item").toEqual(["b", "a", "c"])
   })
 

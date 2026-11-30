@@ -537,6 +537,12 @@ export const exitsNow = (ward: object): void => {
   sync()
 }
 
+/** The leave a `show` ward's exit counts as landed in as it's made: none yet for one shown, the first for one hidden. */
+const exitedAtFirst = (shown: boolean): number => {
+  if (shown) return -1
+  return 0
+}
+
 /** The wiring of `show` over `runes`, and its state in `state`; none without a `show`. */
 export const showing =
   (state: ShowState) =>
@@ -553,7 +559,7 @@ export const showing =
     // makes an earlier landing stale with nothing to reset (as @solid-primitives/presence does).
     const turnsNow = (): number => untrack(shows.turns)
     // Written as its exit lands: from an effect's callback, or a frame or a handover's end after it.
-    const [exitedIn, setExitedIn] = createSignal<number>(untrack(show) ? -1 : 0)
+    const [exitedIn, setExitedIn] = createSignal<number>(exitedAtFirst(untrack(show)))
     /** Where it goes to leave: its `exit`, else its `initial`; none with `exit: false`, or with neither. */
     const exit = (): unknown => {
       const own = runes.value("exit")
@@ -651,13 +657,17 @@ const customAtLeave = (runes: Joined, show: Accessor<boolean>): Shown["custom"] 
   }
 }
 
+/** The layout projection told that what's on the page has changed. */
+const notified = (projection: { readonly notify: () => void }): void => projection.notify()
+
+/** Where a list measured a row before the change, asked now. */
+const boxNow = (box: () => PopBox | undefined): PopBox | undefined => box()
+
 /** What `pin` sets on a popped element, taken off again when it comes back or has gone. */
 const PINNED = ["position", "width", "height", "top", "bottom", "left", "right", "pointer-events"] as const
 
 /** A popped element back in the flow: every property its pin set, removed. */
-const unpin = (el: HTMLElement): void => {
-  for (const property of PINNED) el.style.removeProperty(property)
-}
+const unpin = (el: HTMLElement): void => Arr.forEach(PINNED, (property) => void el.style.removeProperty(property))
 
 /** The edges a `pop` pins by, a ward's or a `<Presence>`'s: its top left for `true`, the corner it names, and none without one. */
 export const popAnchorsOf = (pop: unknown): PopAnchors | undefined => {
@@ -1133,7 +1143,7 @@ const poppedOf = (
   const sensed = sensedOf(ward)
   const told = (): void => {
     if (!state.affectsLayout) return
-    projection()?.notify()
+    UndefinedOr.map(projection(), notified)
   }
   let pinned: HTMLElement | undefined
   const back = (): void => {
@@ -1278,26 +1288,28 @@ const poppedOf = (
         leaveWithIt(leaving)
       }
     }
-    if (shown) back()
-    else if (Predicate.isNotUndefined(anchors) && untrack(state.leaves)) {
-      // Read where it's used, not followed: an effect's callback doesn't track.
-      const el = untrack(() => sensed?.element())
-      if (Predicate.isNotUndefined(el)) {
-        // Where it was before the change, when a list measured it then (`createWards`); else where it is,
-        // measured with every other ward leaving in this flush, before any of them is pinned.
-        const ahead = (made.own("popBox") as (() => PopBox | undefined) | undefined)?.()
-        const pinAt = (box: PopBox | undefined): void => {
-          if (Predicate.isUndefined(box)) return
-          if (untrack(show)) return
-          pin(box)
-          pinned = el
-        }
-        if (Predicate.isNotUndefined(ahead)) pinAt(ahead)
-        else popTogether({ el, anchors, pinAt, told })
-        return told()
-      }
+    if (shown) {
+      back()
+      told()
+      return
     }
+    if (Predicate.isNotUndefined(anchors) && untrack(state.leaves)) popOut(anchors)
     told()
+  }
+  /** It pops as it leaves (`pop`), by `anchors`: its element, where it's on one, pinned where it is. */
+  const popOut = (anchors: PopAnchors): void => {
+    const el = elementNow()
+    if (Predicate.isUndefined(el)) return
+    // Where it was before the change, when a list measured it then (`createWards`); else where it is,
+    // measured with every other ward leaving in this flush, before any of them is pinned.
+    const ahead = UndefinedOr.map(made.own("popBox") as (() => PopBox | undefined) | undefined, boxNow)
+    const pinAt = (box: PopBox | undefined): void => {
+      if (Predicate.isUndefined(box)) return
+      if (untrack(show)) return
+      pin(box)
+      pinned = el
+    }
+    UndefinedOr.match(ahead, { onDefined: pinAt, onUndefined: () => popTogether({ el, anchors, pinAt, told }) })
   }
   // Gone: hidden by its `style`, so its pin comes off, and what's beside it closes up if it wasn't popped.
   const gone = (): void => {
@@ -1375,6 +1387,9 @@ const gesturelessKind = (kind: WardInternals): WardInternals => {
 
 /** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
 const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
+
+/** A follower's options: the ward it follows, its variant parent. */
+const parentOptions = <P>(parent: P): { readonly parent: P } => ({ parent })
 
 /**
  * Where one ward's Features come from: its internals, what's told its config before it's made, and
@@ -1864,6 +1879,7 @@ const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
   const [ended, setEnded] = createSignal(false)
   const watched: Watched = { waiters: new Waiters<PresenceEvents>(WATCHED_GONE), late: undefined }
   state.shown = present
+  // eslint-disable-next-line solid/reactivity -- an accessor, read where the ward's `mounted` is, which tracks it
   state.mounted = () => !ended()
   const kept = keptOf(made)
   kept.watched = watched
@@ -2303,7 +2319,7 @@ const wardOf =
     // A rune read through follows nothing: one that follows is joined.
     let follow: RuneConfig["follow"]
     if (Predicate.isUndefined(through)) follow = followOf(runes)
-    const options = Predicate.isUndefined(follow) ? undefined : { parent: follow }
+    const options = UndefinedOr.map(follow, parentOptions)
     // Whether it's shown, where a plain rune says so, before any function rune reads it.
     if (anyFunction) {
       const known = knownBeforeFunctionRunes(runes, "show")

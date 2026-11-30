@@ -323,9 +323,11 @@ const MADE = {
  */
 const hooksApp = (render: string, entry: string, features: ReadonlyArray<string>, kind: keyof typeof HOOKS, having: keyof typeof MADE = "auto"): string => {
   const app = HOOKS[kind]!
-  const solid = app.solid === undefined ? "" : `import { ${app.solid} } from "solid-js"\n`
+  let solid = ""
+  if (app.solid !== undefined) solid = `import { ${app.solid} } from "solid-js"\n`
   const { imported, made, named } = MADE[having]
-  const featureImport = having === "auto" ? "" : `import { ${features.join(", ")} } from "${entry}"\n`
+  let featureImport = ""
+  if (having !== "auto") featureImport = `import { ${features.join(", ")} } from "${entry}"\n`
   return `${solid}import { render } from "${render}"
 ${featureImport}import { ${imported} } from "${entry}/hooks/index"
 ${made(features.join(", "))}${named}const Card = () => {
@@ -570,7 +572,7 @@ const EVERY_APP: ReadonlyArray<App> = [
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.
 const ONLY = arg("only", "")
-const APPS: ReadonlyArray<App> = ONLY === "" ? EVERY_APP : EVERY_APP.filter((app) => ONLY.split(",").includes(app.name))
+const APPS: ReadonlyArray<App> = EVERY_APP.filter((app) => ONLY === "" || ONLY.split(",").includes(app.name))
 // `--modules a,b` (probe: hooks-first): write what each of those apps' first page loads, module by module, on each side.
 const MODULES = arg("modules", "")
 

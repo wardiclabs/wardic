@@ -67,6 +67,7 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
         boxes.set(value, mine)
         onCleanup(() => boxes.delete(value))
         let measuredAt = -1
+        // eslint-disable-next-line solid/reactivity -- a listener, called with each sample, not a tracked read
         ward.drag.onSample((sample) => {
           if (sample.phase === "start") setHeld(true)
           if (sample.phase === "end") setHeld(false)
