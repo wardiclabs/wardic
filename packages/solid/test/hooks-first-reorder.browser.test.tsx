@@ -15,6 +15,8 @@
 //   by its name; and a ward that follows the row takes the name, by a drag and by a keyboard lift.
 // - RF1 (the Reorder round): a row's function rune applies: reading its ward's `dragging()`, it dims the
 //   row while it's held, and the other runes' keys still do theirs (`whileDrag`'s scale).
+// - RF2: a row that follows a leader takes its names: the rows go to the leader's `"shown"`, and back with
+//   its `"hidden"`, each by its own variant.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
@@ -329,5 +331,32 @@ describe("createReorder (probe: hooks-first)", () => {
     await until(() => b.getBoundingClientRect().width > 219, 3000, "scaled by whileDrag while it's held")
     await mouse.up(add(g, 0, 10))
     await until(() => Math.abs(Number(getComputedStyle(b).opacity) - 1) < 0.01, 3000, "back once it's let go")
+  })
+
+  it("RF2: a row that follows a leader takes its names: the rows go to the leader's \"shown\", and back with its \"hidden\", each by its own variant", async () => {
+    const [state, setState] = createSignal<"hidden" | "shown">("shown")
+    const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    let host!: HTMLElement
+    const Page = (): JSX.Element => {
+      const leader = createWard({ initial: "hidden", animate: () => state() })
+      const list = createReorder(
+        { each: order, onReorder: setOrder },
+        { follow: leader, variants: { hidden: { opacity: 0.2 }, shown: { opacity: 0.7 } }, transition: { type: "tween", duration: 0.1 } },
+      )
+      return (
+        <div {...leader}>
+          <style>{CSS}</style>
+          <ul class="hr-list" {...list}>
+            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row} />}</For>
+          </ul>
+        </div>
+      )
+    }
+    host = mount(() => <Page />).host
+    const opacityOf = (value: string): number => Number(getComputedStyle(host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement).opacity)
+    await until(() => Math.abs(opacityOf("a") - 0.7) < 0.01 && Math.abs(opacityOf("b") - 0.7) < 0.01, 3000, "both rows at the leader's \"shown\"")
+    setState("hidden")
+    flush()
+    await until(() => Math.abs(opacityOf("a") - 0.2) < 0.01 && Math.abs(opacityOf("b") - 0.2) < 0.01, 3000, "both rows back at its \"hidden\"")
   })
 })
