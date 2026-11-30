@@ -27,7 +27,7 @@ import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
 import * as Arr from "effect/Array"
-import { constTrue, constUndefined } from "effect/Function"
+import { constTrue, constUndefined, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -40,6 +40,11 @@ import type { RuneConfig } from "./rune.ts"
 export interface KeyOptions {
   /** The ids of what describes the ward to a screen reader, its instructions: its `aria-describedby`. */
   readonly describedBy?: Accessor<string | undefined> | undefined
+  /**
+   * Whether its Subject is a tab stop now: true when left out. A Reorder group's with its keyboard off
+   * is none (probe: behaviour-runes, found rebuilding `<Reorder.*>`: ADR-0037's "no tab stop").
+   */
+  readonly tabStop?: Accessor<boolean> | undefined
 }
 
 /** A ward's box as its projection node measures it. */
@@ -72,7 +77,8 @@ interface Site {
   readonly keys: Set<(event: InputSource.KeyboardLikeEvent) => void>
   readonly blurs: Set<() => void>
   readonly presses: Set<() => void>
-  describedBy: Accessor<string | undefined> | undefined
+  /** What its last `onKey` was told of its Subject as a tab stop. */
+  keyOptions: KeyOptions | undefined
   node: ProjectionSystem.NodeHandle | undefined
   /** Whether anything listened, for development's word on a ward with no drag (Q19). */
   listened: boolean
@@ -100,7 +106,7 @@ const makeSite = (): Site => {
     keys: new Set(),
     blurs: new Set(),
     presses: new Set(),
-    describedBy: undefined,
+    keyOptions: undefined,
     node: undefined,
     listened: false,
   }
@@ -118,10 +124,9 @@ const apiOf = (site: Site): WardDrag => {
     onSample: (listener) => heard(site, site.samples, listener),
     onKey: (listener, options) => {
       heard(site, site.keys, listener)
-      UndefinedOr.map(options, (given) =>
-        UndefinedOr.map(given.describedBy, (describedBy) => {
-          site.describedBy = describedBy
-        }))
+      UndefinedOr.map(options, (given) => {
+        site.keyOptions = given
+      })
     },
     onBlur: (listener) => heard(site, site.blurs, listener),
     onPress: (listener) => heard(site, site.presses, listener),
@@ -208,14 +213,37 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
   ...Bool.match(site.keys.size > 0, { onTrue: () => ({ keysTaken: true }), onFalse: () => ({}) }),
 })
 
+/** A `props` value as a rune gives it: plain, or an accessor of it. */
+const readProp = (value: unknown): unknown => {
+  if (Predicate.isFunction(value)) return (value as () => unknown)()
+  return value
+}
+
+/** The last of `configs` to give `name` in its `props`, read where it's read: the app's own. */
+const ownProp = (configs: ReadonlyArray<RuneConfig>, name: string) => (): unknown =>
+  UndefinedOr.match(
+    Arr.findLast(configs, (config) => Bool.and(Predicate.isNotUndefined(config.props), Predicate.hasProperty(config.props, name))).pipe(Option.getOrUndefined),
+    { onUndefined: constUndefined, onDefined: (config) => readProp((config.props as Readonly<Record<string, unknown>>)[name]) },
+  )
+
 /**
- * The rune that makes a ward whose behaviour hears keys a tab stop described by what it's given: put
- * before the ward's own, so an app's own `tabindex` wins. None for a ward with no key listener.
+ * The rune that makes a ward whose behaviour hears keys a tab stop described by what it's given, put
+ * after the ward's own `configs`: an app's own `tabindex`, read from them, wins, and its own ids come
+ * before what the behaviour's describedBy gives, an id list joining across runes in their order, as a
+ * Reorder item's did (#209 PR 3b's R2). None for a
+ * ward with no key listener.
  */
-export const keysRuneOf = (site: Site): RuneConfig | undefined => {
+export const keysRuneOf = (site: Site, configs: ReadonlyArray<RuneConfig>): RuneConfig | undefined => {
   if (site.keys.size === 0) return undefined
-  const describedBy = UndefinedOr.match(site.describedBy, { onUndefined: () => constUndefined, onDefined: (read) => read })
-  return { props: { tabindex: 0, "aria-describedby": describedBy } }
+  const options = UndefinedOr.match(site.keyOptions, { onUndefined: (): KeyOptions => ({}), onDefined: identity })
+  const describedBy = UndefinedOr.match(options.describedBy, { onUndefined: () => constUndefined, onDefined: identity })
+  const tabStop = UndefinedOr.match(options.tabStop, { onUndefined: () => constTrue, onDefined: identity })
+  const ownTabindex = ownProp(configs, "tabindex")
+  const tabindex = (): number | string | undefined =>
+    UndefinedOr.match(ownTabindex() as number | string | undefined, { onDefined: identity, onUndefined: () => Bool.match(tabStop(), { onTrue: () => 0, onFalse: constUndefined }) })
+  // An id list joins across runes in their order (`props.ts`): the app's own first, then this.
+  const described = (): string | undefined => Bool.match(tabStop(), { onTrue: describedBy, onFalse: constUndefined })
+  return { props: { tabindex, "aria-describedby": described } }
 }
 
 /** Whether development has said a ward's `drag` is listened to with none to hear: once a page (Q19). */

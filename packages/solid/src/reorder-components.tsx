@@ -12,7 +12,7 @@ import * as Predicate from "effect/Predicate"
 import type { Component } from "solid-js"
 import { BatchGroup, BatchItem } from "./batch-reorder-group.tsx"
 import { type ListMaker, type ReorderElements, reorderElementsOf } from "./hooks/reorder-elements.tsx"
-import { reorderListOf } from "./hooks/reorder.ts"
+import { createReorder } from "./hooks/reorder.ts"
 import type { ReorderElementTag, ReorderGroupComponentProps, ReorderItemComponentProps } from "./reorder.tsx"
 import { w } from "./w.tsx"
 
@@ -24,9 +24,8 @@ import { w } from "./w.tsx"
 // Module state (#460, Q7): the components, the same for every group and item.
 let made: ReorderElements | undefined
 const elements = (): ReorderElements => {
-  // Their lists with no `rows()`, which their items, each made by hand, never read: so an app of them
-  // doesn't ship the rows' code (the Reorder round's size: `s2-reorder`).
-  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, reorderListOf as ListMaker)
+  // Their lists `createReorder`'s, each item a plain ward of `list.item`'s behaviour (probe: behaviour-runes).
+  if (Predicate.isUndefined(made)) made = reorderElementsOf(w as unknown as Readonly<Record<string, Component<Record<string, unknown>>>>, createReorder as ListMaker)
   return made
 }
 

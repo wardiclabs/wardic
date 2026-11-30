@@ -25,17 +25,15 @@ import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrating, omit, untrack, useContext } from "solid-js"
+import { createWard } from "./make-ward.ts"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
-import type { Rune } from "./rune.ts"
+import type { Rune, RuneConfig } from "./rune.ts"
 
-/**
- * What makes a group's list: `createReorder`, as an app has it, or one with no `rows()`, whose rows are
- * all made by hand, as these components' are (the main entry's, for what its apps ship).
- */
-export type ListMaker = (source: ReorderSource<unknown>) => ListByHand
+/** What makes a group's list: `createReorder`, as an app has it. */
+export type ListMaker = (source: ReorderSource<unknown>) => ListOf
 
-/** A list with no `rows()`, a ref still: what a group is, called with its element. */
-type ListByHand = Omit<ReorderList<unknown>, "rows"> & ((element: HTMLElement) => void)
+/** A list, a ref still: what a group is, called with its element. */
+type ListOf = ReorderList<unknown> & ((element: HTMLElement) => void)
 
 /** The motion props an item takes into its rune: an element's, `key` among them, less `drag` and `layoutId`, which the group sets. */
 const ITEM_MOTION_KEYS: ReadonlyArray<string> = [
@@ -258,7 +256,9 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     if (Predicate.isNull(list)) throw new Error("Reorder.Item must be a child of Reorder.Group")
     const own = props as unknown as ItemProps
     const Element = plainOf(UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "li", onDefined: identity }))
-    const row = untrack(() => (list.row as (item: unknown, ...runes: ReadonlyArray<Rune>) => object)(own.value, itemRuneOf(props)))
+    // Its row a plain ward of its group's behaviour and its own props (probe: behaviour-runes, Q12): what
+    // an app writes, `createWard(list.item(value), ...)`.
+    const row = untrack(() => createWard(list.item(own.value), itemRuneOf(props) as RuneConfig)) as object
     const wardRef = untrack(() => own.wardRef)
     if (isWard(wardRef)) throw new Error(GIVEN_WARD)
     if (Predicate.isFunction(wardRef)) wardRef(row)

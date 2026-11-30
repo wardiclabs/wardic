@@ -2223,11 +2223,11 @@ const wardOf =
       })
     }
     // What its runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
-    // stop, by a rune before its own, so an app's own `tabindex` wins.
+    // stop, by a rune after its own that reads theirs, so an app's own `tabindex` wins and its ids come first.
     const site = UndefinedOr.match(handle, { onUndefined: constUndefined, onDefined: siteIfAny })
     if (Predicate.isNotUndefined(site)) {
-      const keys = keysRuneOf(site)
-      if (Predicate.isNotUndefined(keys)) configs = [keys, ...configs]
+      const keys = keysRuneOf(site, configs)
+      if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
     }
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
     const made = madeBy(through, configs, showing(state))

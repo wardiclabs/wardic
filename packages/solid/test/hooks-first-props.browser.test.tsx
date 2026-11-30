@@ -244,19 +244,23 @@ describe("a rune's props (probe: hooks-first)", () => {
 
   it("HT10: a Reorder row's own two attributes take a rune's as they take the row's own: its tabindex, and what describes it before the group's instructions", async () => {
     const Lists = (): JSX.Element => {
-      const plain = createReorder({ each: () => ["a"], onReorder: () => undefined }, { whileDrag: { scale: 1.03 } })
-      const runed = createReorder({ each: () => ["b"], onReorder: () => undefined }, { props: { tabindex: -1, "aria-describedby": "hint", "data-row": true } })
-      const through = createReorder({ each: () => ["c"], onReorder: () => undefined }, { props: { tabindex: -1, "aria-describedby": "hint", "data-row": true } })
+      const plain = createReorder({ each: () => ["a"], onReorder: () => undefined })
+      const runed = createReorder({ each: () => ["b"], onReorder: () => undefined })
+      const through = createReorder({ each: () => ["c"], onReorder: () => undefined })
+      // Their rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+      const plainRows = createWards(() => ["a"], (row) => plain.item(row.item), { whileDrag: { scale: 1.03 } })
+      const runedRows = createWards(() => ["b"], (row) => runed.item(row.item), { props: { tabindex: -1, "aria-describedby": "hint", "data-row": true } })
+      const throughRows = createWards(() => ["c"], (row) => through.item(row.item), { props: { tabindex: -1, "aria-describedby": "hint", "data-row": true } })
       return (
         <section>
           <ul {...plain}>
-            <For each={plain.rows()}>{(row) => <li data-item={row.item} {...row} />}</For>
+            <For each={plainRows()}>{(row) => <li data-item={row.item} {...row} />}</For>
           </ul>
           <ul {...runed}>
-            <For each={runed.rows()}>{(row) => <li data-item={row.item} {...row} />}</For>
+            <For each={runedRows()}>{(row) => <li data-item={row.item} {...row} />}</For>
           </ul>
           <ul {...through}>
-            <For each={through.rows()}>{(row) => <li data-item={row.item} {...row.with({ style: { color: "rgb(255, 0, 0)" } })} />}</For>
+            <For each={throughRows()}>{(row) => <li data-item={row.item} {...row.with({ style: { color: "rgb(255, 0, 0)" } })} />}</For>
           </ul>
         </section>
       )
@@ -275,11 +279,12 @@ describe("a rune's props (probe: hooks-first)", () => {
     expect(document.getElementById(described[1] as string), "which are on the page").not.toBeNull()
     expect(item("b").getAttribute("tabindex"), "the rune's in the default's place").toBe("-1")
     expect(item("b").getAttribute("data-row"), "and any other name as on any ward").toBe("")
-    // Through `with`, the binding's own two are as a Reorder row's `with` has them, which is left
-    // out: a rune's go where the row's own go, and aren't set apart from the group's instructions.
+    // Through `with`: since behaviour-runes the two are a rune's props, the item's behaviour's, so `with`
+    // carries them as it carries any rune's, where a Reorder row's binding once left them out.
     expect(item("c").style.color, "its own style is there").toBe("rgb(255, 0, 0)")
     expect(item("c").getAttribute("data-row"), "a rune's other names are carried").toBe("")
-    expect([item("c").getAttribute("tabindex"), item("c").getAttribute("aria-describedby")], "the binding's two as its `with` has them").toEqual([null, null])
+    expect(item("c").getAttribute("tabindex"), "the rune's tabindex, through with").toBe("-1")
+    expect((item("c").getAttribute("aria-describedby") ?? "").split(" ")[0], "the rune's ids first, through with").toBe("hint")
   })
 
   it("HT11: they're on the element for as long as it's rendered: as it leaves, and hidden where it is", async () => {

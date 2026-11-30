@@ -146,8 +146,9 @@ export const misspeltExit = shown.next("exitComplet")
 
 // T5: the built `createReorder`: its rows carry the list's items, and its group its own events.
 declare const pieces: Accessor<ReadonlyArray<{ readonly id: string }>>
-const reordered = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { whileDrag: { scale: 1.03 } })
-export const firstPiece: { readonly id: string } | undefined = reordered.rows()[0]?.item
+const reordered = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next })
+// Its rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+export const firstPiece: { readonly id: string } | undefined = createWards(pieces, (row) => reordered.item(row.item), { whileDrag: { scale: 1.03 } })()[0]?.item
 export const dropped = reordered.next("reorderEnd")
 // @ts-expect-error a list its visitor reorders has somewhere to tell the new order: `onReorder`.
 export const untold = createReorder({ each: pieces })
@@ -699,7 +700,7 @@ export const whyNotInARow: '"tabindx" isn\'t a prop a ward on the page sets' = t
 // @ts-expect-error and a handler there.
 export const listensInARow = createWards(pieces, (row) => ({ props: { "data-id": row.item.id, onClick: () => undefined } }))
 // A list its visitor reorders takes a row's own `tabindex` and what describes it.
-export const reorderProps = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { props: { tabindex: -1, "aria-describedby": "hint" } })
+export const reorderProps = createWards(pieces, (row) => reordered.item(row.item), { props: { tabindex: -1, "aria-describedby": "hint" } })
 // A Stage has no `props`: its Subject is the app's own object, with no markup to spread into.
 // @ts-expect-error "props" isn't a key a ward on a Stage takes.
 export const propsInAScene = scene.createRune({ props: { role: "dialog" } })
@@ -829,7 +830,7 @@ export const taggedPresence = createPresence(createWard({ tag: "circle" }), () =
 // A list's rows and a Reorder's, by their runes' tag, a row's function's too.
 export const circleRows: (element: SVGCircleElement) => void = createWards(pieces, { tag: "circle" })()[0]!.ref
 export const circleRowsByFunction: (element: SVGCircleElement) => void = createWards(pieces, (row) => ({ tag: "circle", custom: row.item.id }))()[0]!.ref
-export const groupRows: (element: SVGGElement) => void = createReorder({ each: pieces, onReorder: (next: ReadonlyArray<{ readonly id: string }>) => void next }, { tag: "g" }).rows()[0]!.ref
+export const groupRows: (element: SVGGElement) => void = createWards(pieces, (row) => reordered.item(row.item), { tag: "g" })()[0]!.ref
 // @ts-expect-error untagged rows are an HTML element's.
 export const untaggedRows: (element: SVGCircleElement) => void = createWards(pieces, { initial: { opacity: 0 } })()[0]!.ref
 

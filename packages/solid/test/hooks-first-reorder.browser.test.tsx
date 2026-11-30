@@ -36,14 +36,14 @@
 // - RT3: `axis: "xy"`: in a wrapped grid, a dragged down and right lands past e.
 // - RT4: a store's values reorder by a drag and by the keys, the store set from `onReorder`.
 //   RT5 (a server's markup) and RT6 (hydration) are in their own files.
-// - RW1 (rows made by hand): `list.row(item, ...runes)` in an app's own `<For>`: each row takes the
-//   list's runes and its own, b tilting while held where the rest only lift; a drag and the keys
-//   reorder them; and the list makes no `rows()` that nothing reads.
-// - RW2 (found building the utilities): a list of no runes as a ward's only rune, its rows made by hand of
-//   none: the element is still the group's, where the list alone was taken for the ward's config, and
-//   each row a Reorder item, where a ward of no runes was made a plain one.
-// - RW3 (the owner's word after the round's review): with `initial: false`, the rows made by hand as the
-//   list mounts have no entrance, as `rows()`'s first rows have none, and one made later has its own.
+// - LI1 (RW1 of the Reorder round, moved to `list.item`, probe: behaviour-runes, Q10): rows made by hand,
+//   `createWard(list.item(item), ...runes)` in an app's own `<For>`: each row takes the app's shared runes
+//   and its own, b tilting while held where the rest only lift; a drag and the keys reorder them.
+// - LI2 (RW2): a list as a ward's only rune, its rows made by hand of the item's behaviour alone: the
+//   element is still the group's, and each row a Reorder item, a tab stop that reorders.
+// - LI3 (RW3): with `createWards`' `initial: false`, the rows of the first list have no entrance, and one
+//   made later has its own.
+// Since behaviour-runes, every list here makes its own rows: `createWards` of `list.item` (`rowsFor`).
 // - RG1 (the utilities): `<Reorder.Group key>` in an app's `<For keyed>`: its values made again, its
 //   items keep their elements, with no exit and no entrance, and it still reorders.
 import type { JSX } from "@solidjs/web"
@@ -53,10 +53,10 @@ import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import { createDragControls, domAnimation, layout, Reorder, reorderGroup, WardicProvider } from "@wardic/solid"
-import { createEffect, createSignal, createStore, flush, For, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, createStore, flush, For, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
-import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
+import { createReorder, createRune, createWard as rowWard, createWards, makeWard, type ReorderList, type Row, type RowRune, type RowWard, type RuneConfig, type WardsSource } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { raf, until, waitAtMost } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -80,6 +80,8 @@ const CSS =
 
 interface Scene {
   readonly list: ReorderList<string>
+  /** The rows' wards, in the list's order. */
+  readonly wards: () => ReadonlyArray<RowWard<string>>
   readonly reorders: ReadonlyArray<ReadonlyArray<string>>
   readonly heard: ReadonlyArray<string>
   readonly setOrder: (next: ReadonlyArray<string>) => void
@@ -90,23 +92,26 @@ interface Scene {
   readonly rows: () => string
 }
 
+/** The rows an app makes of a list (probe: behaviour-runes, Q10): `createWards` of each item's behaviour and `runes`. */
+const rowsFor = <T,>(list: ReorderList<T>, each: Accessor<ReadonlyArray<T>> | WardsSource<T>, ...runes: ReadonlyArray<RowRune<T, RuneConfig>>): (() => ReadonlyArray<RowWard<T>>) =>
+  createWards(each, (row: Row<T>) => list.item(row.item), ...runes) as () => ReadonlyArray<RowWard<T>>
+
 /** A list of four on `createReorder`, its reorders and its group's events recorded. */
 const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scene> => {
   const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
   const reorders: Array<ReadonlyArray<string>> = []
   const heard: Array<string> = []
   let list!: ReorderList<string>
+  let rows!: () => ReadonlyArray<RowWard<string>>
   const List = (): JSX.Element => {
-    list = createReorder(
-      {
-        each: order,
-        onReorder: (next) => {
-          reorders.push(next)
-          setOrder(next)
-        },
+    list = createReorder({
+      each: order,
+      onReorder: (next) => {
+        reorders.push(next)
+        setOrder(next)
       },
-      ...runes,
-    )
+    })
+    rows = rowsFor(list, order, ...(runes as ReadonlyArray<RowRune<string, RuneConfig>>))
     createEffect(list.when("holdStart"), (start) => {
       heard.push(`holdStart ${start.value}`)
     })
@@ -120,7 +125,7 @@ const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scen
       <div>
         <style>{CSS}</style>
         <ul class="hr-list" {...list}>
-          <For each={list.rows()}>
+          <For each={rows()}>
             {(row) => (
               <li class="hr-row" data-value={row.item} {...row}>
                 {row.item}
@@ -136,6 +141,7 @@ const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scen
   const values = (): Array<string> => [...host.querySelectorAll<HTMLElement>("[data-value]")].map((el) => el.dataset.value as string)
   return {
     list,
+    wards: () => rows(),
     reorders,
     heard,
     setOrder: (next) => {
@@ -144,7 +150,7 @@ const mountList = async (...runes: ReadonlyArray<RowRune<string>>): Promise<Scen
     },
     row: (value) => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement,
     dom: () => values().join(""),
-    rows: () => list.rows().map((row) => row.item).join(""),
+    rows: () => rows().map((row) => row.item).join(""),
   }
 }
 
@@ -262,8 +268,10 @@ describe("createReorder (probe: hooks-first)", () => {
   it("HR7: a row made of runes joined by a state's name, and a ward that follows the row takes the name, by a drag and by a keyboard lift", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     const List = (): JSX.Element => {
-      const list = createReorder(
-        { each: order, onReorder: setOrder },
+      const list = createReorder({ each: order, onReorder: setOrder })
+      const rows = rowsFor(
+        list,
+        order,
         // What a row calls being held; what that is, in two runes; and how it gets there.
         { whileDrag: "held" },
         { variants: { held: { scale: 1.1 } } },
@@ -274,7 +282,7 @@ describe("createReorder (probe: hooks-first)", () => {
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={list.rows()}>
+            <For each={rows()}>
               {(row) => {
                 // The row's grip: it names nothing itself, and says what the row's "held" means for it.
                 const grip = createWard({ follow: row, initial: false, animate: { opacity: 0.4 }, variants: { held: { opacity: 1 } }, transition: { type: "tween", duration: 0.1 } })
@@ -327,11 +335,12 @@ describe("createReorder (probe: hooks-first)", () => {
       // where `{...list}` calls the group for its spread's props alone.
       const made = { list: createReorder({ each: order, onReorder: setOrder }), plain: reorderGroup({ values: order, onReorder: setOrder }) }
       moved = made.list
+      const rows = rowsFor(made.list, order)
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" data-list="hook" {...made.list}>
-            <For each={made.list.rows()}>
+            <For each={rows()}>
               {(row) => (
                 <li class="hr-row" data-value={row.item} {...row}>
                   {row.item}
@@ -377,15 +386,13 @@ describe("createReorder (probe: hooks-first)", () => {
     let host!: HTMLElement
     const Page = (): JSX.Element => {
       const leader = createWard({ initial: "hidden", animate: () => state() })
-      const list = createReorder(
-        { each: order, onReorder: setOrder },
-        { follow: leader, variants: { hidden: { opacity: 0.2 }, shown: { opacity: 0.7 } }, transition: { type: "tween", duration: 0.1 } },
-      )
+      const list = createReorder({ each: order, onReorder: setOrder })
+      const rows = rowsFor(list, order, { follow: leader, variants: { hidden: { opacity: 0.2 }, shown: { opacity: 0.7 } }, transition: { type: "tween", duration: 0.1 } })
       return (
         <div {...leader}>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row} />}</For>
+            <For each={rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row} />}</For>
           </ul>
         </div>
       )
@@ -400,14 +407,14 @@ describe("createReorder (probe: hooks-first)", () => {
 
   it("RF3: a row tells \"ready\" once its Features are in", async () => {
     const s = await mountList()
-    const row = s.list.rows()[1] as ReturnType<ReorderList<string>["rows"]>[number]
+    const row = s.wards()[1] as RowWard<string>
     const told = await Promise.race([row.next("ready").then(() => "ready"), wait(2000).then(() => "nothing told")])
     expect(told).toBe("ready")
   })
 
   it("RF4: a row's focusing() is its focus: true once Tab reaches it, false once Tab moves on", async () => {
     const s = await mountList()
-    const focusing = (s.list.rows()[1] as ReturnType<ReorderList<string>["rows"]>[number]).focusing
+    const focusing = (s.wards()[1] as RowWard<string>).focusing
     expect(focusing(), "not focused as it's made").toBe(false)
     s.row("a").focus()
     await commands.realKey("press", "Tab")
@@ -421,11 +428,12 @@ describe("createReorder (probe: hooks-first)", () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
     const Page = (): JSX.Element => {
       const list = createReorder({ each: order, onReorder: setOrder })
+      const rows = rowsFor(list, order)
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+            <For each={rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
           </ul>
         </div>
       )
@@ -494,11 +502,13 @@ const mountKeyed = async (): Promise<KeyedScene> => {
     createEffect(list.when("holdEnd"), (end) => {
       heard.push(`holdEnd ${end.value.id} ${end.from}-${end.to} ${now(end.value)}`)
     })
+    // The rows matched by the same key (probe: behaviour-runes: `createWards`' own).
+    const rows = rowsFor(list, { each: order, key: (item) => item.id })
     return (
       <div>
         <style>{CSS}</style>
         <ul class="hr-list" {...list}>
-          <For each={list.rows()}>
+          <For each={rows()}>
             {(row) => (
               <li class="hr-row" data-value={row.item.id} {...row}>
                 {row.item.id}
@@ -591,11 +601,12 @@ describe("createReorder's list as a rune (probe: hooks-first, the Reorder round)
         },
       })
       const shelf = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } }, list)
+      const rows = rowsFor(list, order)
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" data-shelf {...shelf}>
-            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+            <For each={rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
           </ul>
         </div>
       )
@@ -655,11 +666,12 @@ const mountShaped = async (shape: Shape, values: ReadonlyArray<string>, axis: "x
         setOrder(next)
       },
     })
+    const rows = rowsFor(list, order)
     return (
       <div>
         <style>{CSS}</style>
         <ul class={shape} {...list}>
-          <For each={list.rows()}>{(row) => <li class="rt-cell" data-value={row.item} {...row}>{row.item}</li>}</For>
+          <For each={rows()}>{(row) => <li class="rt-cell" data-value={row.item} {...row}>{row.item}</li>}</For>
         </ul>
       </div>
     )
@@ -686,21 +698,19 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
     const reorders: Array<string> = []
     const controls = Rec.fromEntries(Arr.map(["a", "b", "c"], (value) => [value, createDragControls()] as const))
     const Page = (): JSX.Element => {
-      const list = createReorder(
-        {
-          each: order,
-          onReorder: (next) => {
-            reorders.push(next.join(""))
-            setOrder(next)
-          },
+      const list = createReorder({
+        each: order,
+        onReorder: (next) => {
+          reorders.push(next.join(""))
+          setOrder(next)
         },
-        (row) => ({ dragListener: false, dragControls: controls[row.item] }),
-      )
+      })
+      const rows = rowsFor(list, order, (row) => ({ dragListener: false, dragControls: controls[row.item] }))
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={list.rows()}>
+            <For each={rows()}>
               {(row) => (
                 <li class="hr-row rt-handled" data-value={row.item} {...row}>
                   <div class="rt-handle" data-handle={row.item} onPointerDown={(event) => controls[row.item].start(event)} />
@@ -759,11 +769,12 @@ describe("createReorder where nothing tested it (probe: hooks-first, the Reorder
             draft.rows.splice(0, draft.rows.length, ...next)
           }),
       })
+      const rows = rowsFor(list, () => state.rows)
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={list.rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
+            <For each={rows()}>{(row) => <li class="hr-row" data-value={row.item} {...row}>{row.item}</li>}</For>
           </ul>
         </div>
       )
@@ -796,8 +807,8 @@ const rotationOf = (el: HTMLElement): number => (Math.atan2(matrixOf(el).b, matr
 /** `el`'s scale now. */
 const scaleOf = (el: HTMLElement): number => Math.hypot(matrixOf(el).a, matrixOf(el).b)
 
-describe("createReorder's rows made by hand (probe: hooks-first, the Reorder round)", () => {
-  it("RW1: rows made by hand take the list's runes and their own, reorder by a drag and the keys, and no rows() is made unread", async () => {
+describe("createReorder's list.item (probe: behaviour-runes; RW1-RW3 of the Reorder round, moved, Q10)", () => {
+  it("LI1: rows made by hand of the item's behaviour, the app's shared runes and their own, reorder by a drag and the keys", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
     const reorders: Array<string> = []
     // A function rune among the list's runes runs once for each row ward made.
@@ -809,24 +820,22 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     const tilt = createRune({ whileDrag: { rotate: 4 } })
     const own: Readonly<Record<string, ReadonlyArray<RowRune<string>>>> = { a: [], b: [tilt], c: [], d: [] }
     const Page = (): JSX.Element => {
-      const list = createReorder(
-        {
-          each: order,
-          onReorder: (next) => {
-            reorders.push(next.join(""))
-            setOrder(next)
-          },
+      const list = createReorder({
+        each: order,
+        onReorder: (next) => {
+          reorders.push(next.join(""))
+          setOrder(next)
         },
-        { whileDrag: { scale: 1.06 }, transition: { type: "tween", duration: 0.1 } },
-        counted,
-      )
+      })
+      const lift = createRune({ whileDrag: { scale: 1.06 }, transition: { type: "tween", duration: 0.1 } })
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
             <For each={order()}>
               {(item) => {
-                const row = list.row(item, ...own[item])
+                // The hooks' own `createWard`, whose Features come as the row asks: `drag` among them.
+                const row = rowWard(list.item(item), lift, counted, ...(own[item] as ReadonlyArray<RuneConfig>))
                 return (
                   <li class="hr-row" data-value={item} {...row}>
                     {item}
@@ -841,7 +850,7 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     const { host } = mount(() => <Page />)
     await settle()
     const rowEl = (value: string): HTMLElement => host.querySelector<HTMLElement>(`[data-value="${value}"]`) as HTMLElement
-    expect(made.count, "a row ward for each row made by hand, and none for a rows() nothing read").toBe(4)
+    expect(made.count, "a row ward for each row made by hand").toBe(4)
     // b held: the list's lift and its own tilt.
     const g = centreOf(rowEl("b"))
     const to = add(g, 0, 46)
@@ -867,7 +876,7 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     expect(made.count, "the rows kept as they moved").toBe(4)
   })
 
-  it("RW2: a list of no runes as a ward's only rune, its rows made by hand of none: the element is still the group's, and each row a Reorder item, a tab stop that reorders", async () => {
+  it("LI2: a list as a ward's only rune, its rows made by hand of the item's behaviour alone: the element is still the group's, and each row a Reorder item, a tab stop that reorders", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
     const reorders: Array<string> = []
     const Page = (): JSX.Element => {
@@ -885,7 +894,7 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
           <ul class="hr-list" data-shelf {...shelf}>
             <For each={order()}>
               {(item) => {
-                const row = list.row(item)
+                const row = rowWard(list.item(item))
                 return (
                   <li class="hr-row" data-value={item} {...row}>
                     {item}
@@ -908,23 +917,21 @@ describe("createReorder's rows made by hand (probe: hooks-first, the Reorder rou
     expect(reorders, "b dragged past c").toEqual(["acbd"])
   })
 
-  it("RW3: with initial false, the rows made by hand as the list mounts have no entrance, and one made later has its own", async () => {
+  it("LI3: with createWards' initial false, the rows of the first list have no entrance, and one made later has its own", async () => {
     const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b"])
     const Page = (): JSX.Element => {
-      const list = createReorder({ each: order, onReorder: setOrder, initial: false }, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
+      const list = createReorder({ each: order, onReorder: setOrder })
+      const rows = rowsFor(list, { each: order, initial: false }, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { opacity: { type: "tween", duration: 0.3 } } })
       return (
         <div>
           <style>{CSS}</style>
           <ul class="hr-list" {...list}>
-            <For each={order()}>
-              {(item) => {
-                const row = list.row(item)
-                return (
-                  <li class="hr-row" data-value={item} {...row}>
-                    {item}
-                  </li>
-                )
-              }}
+            <For each={rows()}>
+              {(row) => (
+                <li class="hr-row" data-value={row.item} {...row}>
+                  {row.item}
+                </li>
+              )}
             </For>
           </ul>
         </div>

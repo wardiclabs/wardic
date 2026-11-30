@@ -3,7 +3,7 @@
 // whichever side it ran, and a server's stays empty.
 import type { JSX } from "@solidjs/web"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
-import { createReorder, createRune, createWard } from "../src/hooks/index.ts"
+import { createReorder, createRune, createWard, createWards } from "../src/hooks/index.ts"
 import { stateOf } from "./hook-ward-states.ts"
 
 /** What each `ref` was handed, on this side. */
@@ -124,16 +124,15 @@ export const reordered: Array<string> = []
  */
 export const HReorder = (): JSX.Element => {
   const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c", "d"])
-  const list = createReorder(
-    {
-      each: order,
-      onReorder: (next) => {
-        reordered.push(next.join(""))
-        setOrder(next)
-      },
+  const list = createReorder({
+    each: order,
+    onReorder: (next) => {
+      reordered.push(next.join(""))
+      setOrder(next)
     },
-    { initial: { opacity: 0 }, animate: { opacity: 1 } },
-  )
+  })
+  // Its rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+  const rows = createWards(order, (row) => list.item(row.item), { initial: { opacity: 0 }, animate: { opacity: 1 } })
   return (
     <section>
       <style>
@@ -141,7 +140,7 @@ export const HReorder = (): JSX.Element => {
           ".hx-row{width:200px;height:50px;box-sizing:border-box;border:1px solid #333;background:#9cf;list-style:none}"}
       </style>
       <ul class="hx-list" data-k="list" {...list}>
-        <For each={list.rows()}>
+        <For each={rows()}>
           {(row) => (
             <li class="hx-row" data-k={row.item} data-value={row.item} {...row}>
               {row.item}

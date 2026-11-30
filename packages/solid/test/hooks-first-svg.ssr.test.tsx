@@ -13,7 +13,7 @@
 import { type JSX, renderToString } from "@solidjs/web"
 import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createReorder, createRune, createWard } from "../src/hooks/index.ts"
+import { createReorder, createRune, createWard, createWards } from "../src/hooks/index.ts"
 import { headCss, propertyOf } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -114,12 +114,14 @@ describe("a hook ward on an SVG element, on a server (probe: hooks-first)", () =
 
   it("SG6: a createReorder row given tag g renders a presentation attribute as an attribute", () => {
     const Rows = () => {
-      const list = createReorder({ each: () => ["a", "b"], onReorder: () => {} }, { tag: "g", initial: { opacity: 0.5 } })
+      const list = createReorder({ each: () => ["a", "b"], onReorder: () => {} })
+      // Its rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+      const rows = createWards(() => ["a", "b"], (row) => list.item(row.item), { tag: "g", initial: { opacity: 0.5 } })
       // The group's own ward is left off: what it's spread on isn't this test's.
       return (
         <svg>
           <g>
-            <For each={list.rows()}>{(row) => <g data-k={`row-${row.item}`} {...row} />}</For>
+            <For each={rows()}>{(row) => <g data-k={`row-${row.item}`} {...row} />}</For>
           </g>
         </svg>
       )

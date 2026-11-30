@@ -504,15 +504,21 @@ describe("a rune's ref (probe: hooks-first)", () => {
     const rows: Array<string> = []
     const Pieces = (): JSX.Element => {
       const piece = createWard({ ref: (subject) => void alone.push(subject) })
-      const list = createReorder({ each: () => ["a", "b"], onReorder: () => undefined }, (row) => {
-        const item = row.item
-        return { ref: (subject) => void rows.push(`${item}:${subject.getAttribute("data-row")}`) }
-      })
+      const list = createReorder({ each: () => ["a", "b"], onReorder: () => undefined })
+      // Its rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+      const made = createWards(
+        () => ["a", "b"],
+        (row) => list.item(row.item),
+        (row) => {
+          const item = row.item
+          return { ref: (subject: HTMLElement) => void rows.push(`${item}:${subject.getAttribute("data-row")}`) }
+        },
+      )
       return (
         <section>
           <div data-piece {...piece} />
           <ul {...list}>
-            <For each={list.rows()}>
+            <For each={made()}>
               {(row) => (
                 <li data-row={row.item} {...row}>
                   {row.item}

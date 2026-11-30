@@ -14,16 +14,18 @@ import * as Arr from "effect/Array"
 import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { Reorder, reorderGroup, ward } from "@wardic/solid"
-import { createReorder } from "../src/hooks/index.ts"
+import { createReorder, createWards } from "../src/hooks/index.ts"
 import { serve, tagsOf } from "./ssr.ts"
 
 describe("createReorder on a server (probe: hooks-first, the Reorder round)", () => {
   it("RT5: the list's element keeps its anchor; its rows come in order, each with its runes' Starting style, the drag defaults and a tab stop, and no aria-describedby until the client's", () => {
     const html = renderToString(() => {
-      const list = createReorder({ each: () => ["a", "b", "c"], onReorder: () => undefined }, { initial: { opacity: 0 }, animate: { opacity: 1 } })
+      const list = createReorder({ each: () => ["a", "b", "c"], onReorder: () => undefined })
+      // Its rows the app's (probe: behaviour-runes, Q10): `createWards` of each item's behaviour.
+      const rows = createWards(() => ["a", "b", "c"], (row) => list.item(row.item), { initial: { opacity: 0 }, animate: { opacity: 1 } })
       return (
         <ul {...list}>
-          <For each={list.rows()}>
+          <For each={rows()}>
             {(row) => (
               <li data-value={row.item} {...row}>
                 {row.item}
