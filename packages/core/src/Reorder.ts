@@ -34,6 +34,7 @@ import * as Order from "effect/Order"
 import { type Pipeable, pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import type { Invariant } from "effect/Types"
+import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Box from "./Box.ts"
 import type * as InputSource from "./InputSource.ts"
 import type * as Point from "./Point.ts"
@@ -76,9 +77,19 @@ export const moveItem = <T>(arr: ReadonlyArray<T>, fromIndex: number, toIndex: n
 const fromEnd = (index: number, length: number): number =>
   Bool.match(index < 0, { onTrue: () => length + index, onFalse: () => index })
 
-/** `value`'s index in `order`. */
-const indexOf = <V>(order: ReadonlyArray<ItemData<V>>, value: V): Option.Option<number> =>
-  Arr.findFirstIndex(order, (item) => item.value === value)
+/** `value`'s index in `order`, its items matched by `same`. */
+const indexOf = <V>(order: ReadonlyArray<ItemData<V>>, value: V, same: Same<V>): Option.Option<number> =>
+  Arr.findFirstIndex(order, (item) => same(item.value, value))
+
+/** Whether two values are one item. */
+type Same<V> = (self: V, that: V) => boolean
+
+/** Two values are one item when they're the same value: a group given no `key`'s. */
+const identical = <V>(self: V, that: V): boolean => self === that
+
+/** Whether two values are one item: by `key` where it's given, else by identity (probe: hooks-first, the Reorder round's KG1). */
+const sameOf = <V>(key: ((value: V) => unknown) | undefined): Same<V> =>
+  UndefinedOr.match(key, { onUndefined: () => identical, onDefined: (keyOf) => (self: V, that: V) => keyOf(self) === keyOf(that) })
 
 /**
  * The order after the item holding `value` has been dragged `offset` from its place, moving at
@@ -92,6 +103,8 @@ const indexOf = <V>(order: ReadonlyArray<ItemData<V>>, value: V): Option.Option<
  * - **A grid** (`"xy"`), as Motion's: the dragged centre picks the nearest row. In another row, the item
  *   goes before the first item whose centre is past it in `direction`; in its own, it steps one place
  *   toward the nearest box.
+ *
+ * `value` is found in `order` by `same`: by identity unless it's given, as a group with a `key` gives it.
  */
 // The **Crossover**. Motion's Group.tsx compares by reference too. `"xy"` is Motion's `check`
 // (Reorder/utils/check-reorder.ts @ 16c61222c4166bbef5ff6ab0051192faa79fa8c8,
@@ -104,9 +117,9 @@ const indexOf = <V>(order: ReadonlyArray<ItemData<V>>, value: V): Option.Option<
 // far end in 30 px away from one (motion/react 13.4.6, every run in Chromium and Firefox:
 // .tmp/reorder/runs-*-{rtl,reverse}.json; framer-motion 13.0 sorted by position). In normal flow the two
 // rules pick the same neighbour. Tier 2 (ADR-0008): Effect-free, for binding and Environment authors.
-export const check = <V>(order: ReadonlyArray<ItemData<V>>, value: V, movement: Movement): ReadonlyArray<ItemData<V>> => {
+export const check = <V>(order: ReadonlyArray<ItemData<V>>, value: V, movement: Movement, same: Same<V> = identical): ReadonlyArray<ItemData<V>> => {
   const { offset, velocity, axis, direction = "ltr" } = movement
-  return Option.match(indexOf(order, value), {
+  return Option.match(indexOf(order, value, same), {
     onNone: () => order,
     onSome: (index) =>
       Match.value(axis).pipe(
@@ -385,6 +398,12 @@ export interface GroupOptions<V> {
   /** The group's inline direction, read at each drag's start: `"ltr"` when it's left out. */
   readonly direction?: (() => "ltr" | "rtl") | undefined
   /**
+   * What makes two of the app's values one item, where its list makes them again (a refetch, a
+   * store's copy): matched by it, an item made again keeps its place, its drag and its keyboard lift.
+   * Left out, values match by identity.
+   */
+  readonly key?: ((value: V) => unknown) | undefined
+  /**
    * Hears what happens, for a debug log: `reorder` { value, from, to, axis, direction } once per reorder,
    * `reorder waits` { value } once per wait for the boxes to be measured, `reorder start` { value, axis,
    * direction }, and `move` { value, from, to }.
@@ -458,6 +477,10 @@ export interface Group<in out V> extends Pipeable, Inspectable.Inspectable {
 // Hidden from the public type (#618, F1): a caller that set them would break the group's state.
 interface State<V> extends Group<V> {
   readonly sources: Map<V, ItemSource>
+  /** Its item sources by their values' `key`, where it's given one: what a value made again is found by. */
+  readonly keyed: Map<unknown, ItemSource>
+  /** Whether two values are one item: by `key`, or by identity. */
+  readonly same: Same<V>
   readonly gesture: MutableRef.MutableRef<Option.Option<Gesture<V>>>
   readonly lifted: MutableRef.MutableRef<Option.Option<Lift<V>>>
 }
@@ -500,6 +523,8 @@ export const make = <V>(options: GroupOptions<V>): Group<V> =>
   Object.assign(Object.create(Proto), {
     options,
     sources: new Map<V, ItemSource>(),
+    keyed: new Map<unknown, ItemSource>(),
+    same: sameOf(options.key),
     gesture: MutableRef.make(Option.none<Gesture<V>>()),
     lifted: MutableRef.make(Option.none<Lift<V>>()),
   })
@@ -521,7 +546,14 @@ const log = <V>(group: Group<V>, event: string, annotations: Record<string, unkn
 
 /** An item's box, while it is registered and has one. */
 const layoutOf = <V>(group: Group<V>, value: V): Option.Option<Box.Box> =>
-  Option.flatMap(Option.fromUndefinedOr(group.sources.get(value)), (source) => source.layoutBox())
+  Option.flatMap(Option.fromUndefinedOr(sourceOf(group, value)), (source) => source.layoutBox())
+
+/** `value`'s item source: by its `key` where the group is given one, so a value made again finds it. */
+const sourceOf = <V>(group: Group<V>, value: V): ItemSource | undefined => {
+  const key = group.options.key
+  if (Predicate.isUndefined(key)) return group.sources.get(value)
+  return stateOf(group).keyed.get(key(value))
+}
 
 /** The measured order: each value with a box, and its index in `values`. */
 const measure = <V>(group: Group<V>, values: ReadonlyArray<V>): ReadonlyArray<Measured<V>> =>
@@ -556,11 +588,12 @@ const reorderOn = <V>(group: Group<V>, g: Gesture<V>, value: V, source: ItemSour
   if (waiting(group, g, value, source)) return
   const values = group.options.values()
   const measured = measure(group, values)
-  const next = check(measured, value, { offset: source.dragOffset(), velocity, axis: g.axis, direction: g.direction })
+  const same = stateOf(group).same
+  const next = check(measured, value, { offset: source.dragOffset(), velocity, axis: g.axis, direction: g.direction }, same)
   if (next === measured) return
   const newValues = refill(values, measured, next)
   const indexIn = (list: ReadonlyArray<V>): number =>
-    Option.getOrElse(Arr.findFirstIndex(list, (v) => v === value), () => -1)
+    Option.getOrElse(Arr.findFirstIndex(list, (v) => same(v, value)), () => -1)
   g.guard = Option.some(source.layoutVersion())
   g.waited = false
   log(group, "reorder", { value, from: indexIn(values), to: indexIn(newValues), axis: g.axis, direction: g.direction })
@@ -579,9 +612,14 @@ export const register: {
   <V>(value: V, source: ItemSource): (group: Group<V>) => () => void
   <V>(group: Group<V>, value: V, source: ItemSource): () => void
 } = dual(3, <V>(group: Group<V>, value: V, source: ItemSource): (() => void) => {
-  stateOf(group).sources.set(value, source)
+  const state = stateOf(group)
+  state.sources.set(value, source)
+  // By its key too, where the group is given one: a value made again finds the source of the one before.
+  const key = UndefinedOr.map(group.options.key, (keyOf) => keyOf(value))
+  if (Predicate.isNotUndefined(group.options.key)) state.keyed.set(key, source)
   return () => {
-    if (group.sources.get(value) === source) stateOf(group).sources.delete(value)
+    if (group.sources.get(value) === source) state.sources.delete(value)
+    if (state.keyed.get(key) === source) state.keyed.delete(key)
   }
 })
 
@@ -619,10 +657,10 @@ export const dragMove: {
   <V>(value: V, velocity: Point.Point): (group: Group<V>) => Point.Point
   <V>(group: Group<V>, value: V, velocity: Point.Point): Point.Point
 } = dual(3, <V>(group: Group<V>, value: V, velocity: Point.Point): Point.Point =>
-  Option.match(Option.filter(MutableRef.get(stateOf(group).gesture), (g) => g.value === value), {
+  Option.match(Option.filter(MutableRef.get(stateOf(group).gesture), (g) => stateOf(group).same(g.value, value)), {
     onNone: () => ZERO,
     onSome: (g) => {
-      Option.match(Option.fromUndefinedOr(group.sources.get(value)), {
+      Option.match(Option.fromUndefinedOr(sourceOf(group, value)), {
         onNone: constVoid,
         onSome: (source) => reorderOn(group, g, value, source, velocity),
       })
@@ -635,7 +673,7 @@ export const dragEnd: {
   <V>(value: V): (group: Group<V>) => void
   <V>(group: Group<V>, value: V): void
 } = dual(isGroup, <V>(group: Group<V>, value: V): void => {
-  if (Option.exists(MutableRef.get(stateOf(group).gesture), (g) => g.value === value)) {
+  if (Option.exists(MutableRef.get(stateOf(group).gesture), (g) => stateOf(group).same(g.value, value))) {
     MutableRef.set(stateOf(group).gesture, Option.none())
   }
 })
@@ -654,13 +692,13 @@ export const move: {
   <V>(group: Group<V>, value: V, toIndex: number): Option.Option<Placement>
 } = dual(3, <V>(group: Group<V>, value: V, toIndex: number): Option.Option<Placement> => {
   const values = group.options.values()
-  return Option.flatMap(Arr.findFirstIndex(values, (v) => v === value), (from) => {
+  return Option.flatMap(Arr.findFirstIndex(values, (v) => stateOf(group).same(v, value)), (from) => {
     const to = Math.min(Math.max(0, toIndex), values.length - 1)
-    if (to === from) return placementIn(values, value, false)
+    if (to === from) return placementIn(group, values, value, false)
     log(group, "move", { value, from, to })
     const next = moveItem(values, from, to)
     group.options.onReorder(next)
-    return placementIn(next, value, true)
+    return placementIn(group, next, value, true)
   })
 })
 
@@ -782,12 +820,12 @@ export interface Placement {
   readonly waiting: boolean
 }
 
-/** `value`'s placement in `values`, `None` when it isn't in it. */
-const placementIn = <V>(values: ReadonlyArray<V>, value: V, moved: boolean, waiting = false): Option.Option<Placement> =>
-  Option.map(Arr.findFirstIndex(values, (v) => v === value), (index) => ({ position: index + 1, count: values.length, moved, waiting }))
+/** `value`'s placement in `values`, `None` when it isn't in it: found as `group` matches its items. */
+const placementIn = <V>(group: Group<V>, values: ReadonlyArray<V>, value: V, moved: boolean, waiting = false): Option.Option<Placement> =>
+  Option.map(Arr.findFirstIndex(values, (v) => stateOf(group).same(v, value)), (index) => ({ position: index + 1, count: values.length, moved, waiting }))
 
 /** The lifted item, when it's `value`. */
-const liftOf = <V>(group: Group<V>, value: V): Option.Option<Lift<V>> => Option.filter(MutableRef.get(stateOf(group).lifted), (lift) => lift.value === value)
+const liftOf = <V>(group: Group<V>, value: V): Option.Option<Lift<V>> => Option.filter(MutableRef.get(stateOf(group).lifted), (lift) => stateOf(group).same(lift.value, value))
 
 /**
  * Lifts `value`'s item for a keyboard reorder: its axis and direction are fixed now, as a drag's are at
@@ -800,7 +838,7 @@ export const lift: {
   <V>(group: Group<V>, value: V): Option.Option<Placement>
 } = dual(isGroup, <V>(group: Group<V>, value: V): Option.Option<Placement> => {
   const values = group.options.values()
-  return Option.map(placementIn(values, value, false), (placement) => {
+  return Option.map(placementIn(group, values, value, false), (placement) => {
     const axis = resolveAxis(group)
     const direction = directionOf(group)
     MutableRef.set(stateOf(group).lifted, Option.some({ value, origin: Arr.copy(values), axis, direction, guard: Option.none() }))
@@ -822,23 +860,23 @@ export const moveLifted: {
 } = dual(3, <V>(group: Group<V>, value: V, intent: Extract<KeyIntent, { readonly _tag: "Step" | "End" }>): Option.Option<Placement> =>
   Option.flatMap(liftOf(group, value), (l) => {
     const values = group.options.values()
-    const source = group.sources.get(value)
+    const source = sourceOf(group, value)
     const version = Option.match(Option.fromUndefinedOr(source), { onNone: () => 0, onSome: (s) => s.layoutVersion() })
-    if (Option.exists(l.guard, (guard) => version <= guard)) return placementIn(values, value, false, true)
+    if (Option.exists(l.guard, (guard) => version <= guard)) return placementIn(group, values, value, false, true)
     l.guard = Option.none()
     const measured = measure(group, values)
-    return Option.flatMap(Arr.findFirstIndex(measured, (item) => item.value === value), (index) => {
+    return Option.flatMap(Arr.findFirstIndex(measured, (item) => stateOf(group).same(item.value, value)), (index) => {
       const target = Match.value(intent).pipe(
         Match.tag("Step", ({ arrow }) => arrowTarget(measured, index, arrow, l.axis, l.direction)),
         Match.tag("End", ({ end }) => Bool.match(end === "first", { onTrue: () => 0, onFalse: () => measured.length - 1 })),
         Match.exhaustive,
       )
-      if (target === index) return placementIn(values, value, false)
+      if (target === index) return placementIn(group, values, value, false)
       const newValues = refill(values, measured, moveItem(measured, index, target))
       log(group, "keyboard step", { value, from: Arr.getUnsafe(measured, index).index, to: Arr.getUnsafe(measured, target).index })
       l.guard = Option.some(version)
       group.options.onReorder(newValues)
-      return placementIn(newValues, value, true)
+      return placementIn(group, newValues, value, true)
     })
   }))
 
@@ -850,7 +888,7 @@ export const drop: {
 } = dual(isGroup, <V>(group: Group<V>, value: V): Option.Option<Placement> =>
   Option.flatMap(liftOf(group, value), () => {
     MutableRef.set(stateOf(group).lifted, Option.none())
-    const placement = placementIn(group.options.values(), value, false)
+    const placement = placementIn(group, group.options.values(), value, false)
     log(group, "keyboard drop", { value, position: Option.map(placement, (p) => p.position) })
     return placement
   }))
@@ -867,10 +905,11 @@ export const cancel: {
   Option.flatMap(liftOf(group, value), (l) => {
     MutableRef.set(stateOf(group).lifted, Option.none())
     const values = group.options.values()
-    const restored = restore(values, l.origin, value)
-    if (Bool.not(sameOrder(restored, values))) group.options.onReorder(restored)
+    const same = stateOf(group).same
+    const restored = restore(values, l.origin, value, same)
+    if (Bool.not(Arr.makeEquivalence(same)(restored, values))) group.options.onReorder(restored)
     log(group, "keyboard cancel", { value })
-    return placementIn(restored, value, false)
+    return placementIn(group, restored, value, false)
   }))
 
 /**
@@ -878,10 +917,10 @@ export const cancel: {
  * rest in their current order. Only the lifted item moved during the lift, so this is the lift's
  * order unless the app changed `values` (which drops the lift first).
  */
-const restore = <V>(values: ReadonlyArray<V>, origin: ReadonlyArray<V>, value: V): Array<V> =>
-  Option.match(Arr.findFirstIndex(values, (v) => v === value), {
+const restore = <V>(values: ReadonlyArray<V>, origin: ReadonlyArray<V>, value: V, same: Same<V>): Array<V> =>
+  Option.match(Arr.findFirstIndex(values, (v) => same(v, value)), {
     onNone: () => Arr.copy(values),
-    onSome: (from) => moveItem(values, from, Option.getOrElse(Arr.findFirstIndex(origin, (v) => v === value), () => from)),
+    onSome: (from) => moveItem(values, from, Option.getOrElse(Arr.findFirstIndex(origin, (v) => same(v, value)), () => from)),
   })
 
 /** The lifted value, while a keyboard reorder runs. */

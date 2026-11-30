@@ -267,6 +267,96 @@ describe("Reorder.Group", () => {
   })
 })
 
+describe("Reorder.Group's key (probe: hooks-first, the Reorder round)", () => {
+  interface Item {
+    readonly id: string
+  }
+  /** The app's list made again: new objects, the same ids, as a refetch or a store's copy gives. */
+  const made = (ids: ReadonlyArray<string>): Array<Item> => ids.map((id) => ({ id }))
+  /** A column of `ids`, each registered under the object it was first made as; `key` given or not. */
+  const keyed = (ids: ReadonlyArray<string>, key: ((item: Item) => unknown) | undefined) => {
+    const state = { values: made(ids), calls: [] as Array<ReadonlyArray<string>> }
+    const group = Reorder.make<Item>({
+      values: () => state.values,
+      onReorder: (next) => {
+        state.calls.push(next.map((item) => item.id))
+        state.values = next
+      },
+      key,
+    })
+    const first = [...state.values]
+    const sources = first.map((item, i) => {
+      const s = fakeSource(slot(i))
+      Reorder.register(group, item, s)
+      return s
+    })
+    /** A Measure pass: each source takes the slot of its id's index now, and its version rises. */
+    const pass = (): void => {
+      first.forEach((item, i) => {
+        const s = sources[i]!
+        s.layout = slot(state.values.findIndex((v) => v.id === item.id))
+        s.version++
+      })
+    }
+    /** The list made again, in its order now. */
+    const remake = (): void => {
+      state.values = made(state.values.map((item) => item.id))
+    }
+    return { state, group, first, sources, pass, remake }
+  }
+
+  it("KG1: with `key`, values made again are one item each: a drag goes on reordering across a remake, and a lift steps and drops by the new value; left out, a value made again is another item", () => {
+    const drag = (h: ReturnType<typeof keyed>) => {
+      const b = h.first[1]!
+      const s = h.sources[1]!
+      const grab = s.layout!
+      const y0 = (grab.y.min + grab.y.max) / 2
+      let t = 0
+      let points: ReadonlyArray<Velocity.TimedPoint> = [{ x: 100, y: y0, timeStamp: 0 }]
+      Reorder.dragStart(h.group, b)
+      const to = (dy: number) => {
+        t += 50
+        s.offset = { x: 0, y: grab.y.min + dy - s.layout!.y.min }
+        points = [...points, { x: 100, y: y0 + dy, timeStamp: t }]
+        Reorder.dragMove(h.group, b, Velocity.trailing(points, 100))
+      }
+      // b's bottom (110) passes c's centre (145) past +35: one reorder, then a pass.
+      for (const dy of [20, 40, 50]) to(dy)
+      h.pass()
+      // The list is made again mid-drag; b, still held, passes d's centre (205) at +106.
+      h.remake()
+      for (const dy of [70, 90, 110]) to(dy)
+      Reorder.dragEnd(h.group, b)
+    }
+    const withKey = keyed(["a", "b", "c", "d", "e"], (item) => item.id)
+    drag(withKey)
+    expect(withKey.state.calls).toEqual([
+      ["a", "c", "b", "d", "e"],
+      ["a", "c", "d", "b", "e"],
+    ])
+    const withoutKey = keyed(["a", "b", "c", "d", "e"], undefined)
+    drag(withoutKey)
+    expect(withoutKey.state.calls).toEqual([["a", "c", "b", "d", "e"]])
+
+    const lift = (h: ReturnType<typeof keyed>) => {
+      Reorder.lift(h.group, h.first[0]!)
+      // Made again while lifted: the step and the drop name the item by its new object.
+      h.remake()
+      const a = h.state.values[0]!
+      return {
+        step: Reorder.moveLifted(h.group, a, { _tag: "Step", arrow: "down" }),
+        drop: Reorder.drop(h.group, a),
+      }
+    }
+    const lifted = keyed(["a", "b", "c"], (item) => item.id)
+    expect(lift(lifted)).toEqual({ step: Option.some({ position: 2, count: 3, moved: true, waiting: false }), drop: Option.some({ position: 2, count: 3, moved: false, waiting: false }) })
+    expect(lifted.state.calls).toEqual([["b", "a", "c"]])
+    const strange = keyed(["a", "b", "c"], undefined)
+    expect(lift(strange)).toEqual({ step: Option.none(), drop: Option.none() })
+    expect(strange.state.calls).toEqual([])
+  })
+})
+
 describe("Reorder.Group, the data type (ADR-0028, decision 1)", () => {
   const options: Reorder.GroupOptions<string> = { values: () => ["a", "b"], onReorder: () => {} }
 
