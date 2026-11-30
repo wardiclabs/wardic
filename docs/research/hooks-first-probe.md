@@ -2079,6 +2079,134 @@ The names stay in the domain's word (Q18): `createPresenceScope` and `<Presence>
 
 111 of the 147 name a component other than the provider, and 118 name the provider. 32 give an Environment other than the plain one, which the hooks can't do test by test. Eight helper files use components.
 
+## Behaviour runes: the spike
+
+**What it asked** (the behaviour-runes grill, 2026-11-30, 34 answers): can a Reorder group and item be built
+on the hooks' own primitives, so a user could write the reorder or swap in another library's; and can drag
+controls be a rune. Built on `probe/behaviour-runes`, cut from `probe/hooks-first` at 57f1211f, a throwaway
+spike at seams agreed in the grill (Q31).
+
+**What was built**, a commit a piece:
+
+1. `ward.drag` on a function rune's ward (Q5, Q17, Q34): `onSample`, `onKey(fn, { describedBy, tabStop })`,
+   `onBlur`, `onPress`, `measured()`, each listener ended with its owner (Q18), and nothing of Effect in it
+   (Q1): `measured().box()` is a box or `undefined`. A `lifted` key raises any layout ward until it lands (Q9).
+   A `drag` given as an accessor is read at each gesture's start (Q6). BV2–BV6.
+2. A reorder written by hand on that contract, a few lines of plain code on `createWards` rows, reorders three
+   rows by a drag (BV1). **The contract is enough for a user to write their own reorder.**
+3. `createReorder(list)` gives the group and `list.item(value)`, an item's behaviour as a rune (Q3, Q10):
+   rows are the app's, `createWards(each, (row) => list.item(row.item), ...)`; `rows()`, `row()` and the
+   list's runes are gone. `<Reorder.*>` is rebuilt on it (Q12). Today's Reorder tests pass unedited but the two
+   the grill set aside (DV6, RT1); RW1–RW3 moved to LI1–LI3.
+4. `createGrip(row)`, a grip as a rune (Q14, Q26): a press on it starts its row's drag, and while one is in use
+   the row drags and hears its keys from its grips alone (Q15, Q27), each grip the tab stop with the
+   instructions (Q28); it writes its row's axis's `touch-action` and the row none (Q22), a server's render
+   too. A ward one of whose runes gives a `drag` is a `DraggingWard` in its type, and `createGrip` refuses any
+   other (Q20). `dragListener` and `dragControls` left the hooks (Q30). `<Reorder.Grip>` joins the utilities,
+   a `<button type="button">` by default (Q29, Q33). GP1–GP7, LI4; DV6 and RT1 rewritten with grips.
+5. The storefront: the wishlist picks a row up by `createGrip`, a labelled button; the three other Reorder
+   demos make their rows with `createWards` of `list.item`. Smoke 94 of 97: every Reorder demo passes; the
+   three WebGL scenes failed twice under 50–60% host CPU, and weren't run at the base.
+
+**What the grill didn't foresee, found building:**
+
+- **A hook row's lazy `layout` came after its `drag`,** so the drag track was made with no node to drive (#582's
+  limit) and `measured()` never saw the drag. A ward that wants a node now holds its drag back until it has one.
+- **The main entry can't import the hooks' `createWard`:** `make-ward.ts` sets up a default page as it loads,
+  and the main entry's components worked outside any provider (three error tests). The utilities are handed
+  their ward maker; the main entry passes the hooks' row maker without the page. HU1's "public names only"
+  holds by name, not by module.
+- **A lifted ward's raise made an effect on a server,** which took a hydration id the client's didn't (KH9).
+- **`onKey` needed `tabStop`** for ADR-0037's keyboard off, and the keys' rune goes after an app's runes so its
+  `tabindex` wins and its ids come first, as an item's did. `with()` now carries a row's keyboard attributes
+  (HT10, edited), where a Reorder row's binding once left them out.
+- **Core's `Drag.Sample` has no `"cancel"` phase,** which Q17 named: a cancel ends with an `"end"`, and only a
+  drag-controls cancel sets `cancelled`, so a behaviour can't tell a pointercancel from a release.
+
+**The gap list** (Q13), each change outside the hooks, with its diff:
+
+- **Core, an addition:** a drag's `listen` may be a function, read at each down (a grip that comes and goes).
+
+  ```diff
+  -  readonly listen?: boolean | undefined
+  +  readonly listen?: boolean | LazyArg<boolean> | undefined
+  ...
+  -  claims: Bool.match(listen, { onTrue: () => constTrue, onFalse: () => isAdopted }),
+  +  claims: claimsOf(listen),   // module level: true, false, or a function read at each down
+  ...
+  -  Bool.match(Bool.and(listen, Predicate.isUndefined(threshold)), {
+  +  Bool.match(Bool.and(listen === true, Predicate.isUndefined(threshold)), {
+  ```
+
+- **Dom, the same addition in the drag track:**
+
+  ```diff
+  -  readonly listen?: boolean | undefined
+  +  readonly listen?: boolean | (() => boolean) | undefined
+  ...
+  -      const listens = config.listen !== false
+  +      const listens = UndefinedOr.match(config.listen, { onUndefined: (): boolean | (() => boolean) => true, onDefined: identity })
+  ...
+  -      const grabs = Bool.match(listens, { onTrue: () => isGrab, onFalse: () => Predicate.and(isGrab, isAdopted) })
+  +      const grabs = grabsOf(listens)   // module level, as core's
+  ```
+
+- **The binding (`ward.tsx`), four:**
+  - `onInput(element, input, watch, fork, runtime)`, a new internal: told once a mount, once the gestures'
+    input is there (at mount, or as a lazy Feature arrives, which now also runs the recognizers' start).
+  - `dragControls` and `dragListen`, new internals over the config's: a hooks ward's grips' controls, and
+    whether its own presses drag it, read at each down.
+  - A ward that wants a layout node holds its drag back until the node is made (`holdsForNode`).
+  - A server ward's style is worked out at its first read, so a grip made after the row and before its
+    element renders still takes the row's `touch-action` away.
+- **The main entry:** `Reorder.Grip` and its props type; `<Reorder.Item>`'s props lose `dragControls` and
+  `dragListener`; its components take the hooks' row maker (`rawWardOf(auto)`).
+- **Focus after a keyboard move** is kept by the hooks (a key source that lost focus during its own key's
+  handling gets it back), not by dom's `keepFocus`, which still focuses the row; it does nothing on a row that
+  isn't a tab stop. dom is unchanged for it.
+
+**The review** (two axes, at 3fae6417's parent): fixed at the owner's word, each verified by the suite or a
+throwaway check: a later rune's `drag` now wins over a function rune's accessor (Q7); a `<Reorder.Grip>`'s own
+`tabindex` and ids win; a grip's watches run in a Scope of its own, closed as it goes (Q18); reading `ward.drag`
+asks for the drag Feature (Q5); core's and dom's matchers built once at module level, no calling operand in
+`Bool.and`/`Bool.or`, the grip's casts replaced by guards. **Left, for the real build:**
+
+1. Rows made by hand (`createWard(list.item(v))`, `<Reorder.Item>`) have no way to skip their entrance with the
+   first list (RW3's), which `ReorderSource.initial` gave; LI3 tests `createWards`' own.
+2. No cancel phase (above).
+3. Q19's warning fires as the ward is made, not at its first settle, so a listener added later isn't warned of.
+4. A row with a grip writes an inline `touch-action: auto`, which beats a stylesheet's.
+5. Every hooks ward that drags makes a site, its own drag controls and a signal for grips it may never have, and
+   a single dragging rune leaves the fast path for it.
+6. Smells: "a grip is in use" worked out four ways; `boolean | "x" | "y"` written out seven times; `drag.ts`
+   holds six jobs; `lifted` took four lists in `rune.ts`.
+7. Words: "grip", "behaviour" and "site" aren't in `CONTEXT.md`, and a grip is the "drag handle" that **Drag
+   controls** lists under *Avoid*: for `/domain-modeling` before it leaves the probe.
+
+**Size** (`bun run size --base 57f1211f`, gzip): the Reorder components' app shrinks, 181.8 → 178.4 KB (−1.8%),
+its Features loading as its rows ask for them. Every other Solid 2 and hooks app grows +1.0% to +1.4% (1.5–1.9 KB):
+`drag.ts` comes with every hooks ward. Reported, not gated (Q31). The budget lines that fail failed at the base.
+
+**Timing** (`bench:solid --reorder --base 57f1211f`, 1,000 items, 11 paired reps, the bench box at 3fae6417 with
+nothing else running; a first run at c6ab426f was thrown away, a full browser test run having started beside it):
+
+| layout | task | base (ms) | head (ms) | change |
+|---|---|---|---|---|
+| column | mount | 72.67 | 98.24 | **+35.4%** [+21.7% – +36.5%] |
+| column | drag frame | 1.84 | 2.27 | **+25.5%** [+20.1% – +27.5%] |
+| grid | mount | 71.65 | 97.81 | **+36.5%** [+34.6% – +37.1%] |
+| grid | drag frame | 2.14 | 2.59 | **+23.1%** [+17.8% – +25.2%] |
+| retained | KB per item | 28.93 | 41.95 | **+45.0%** |
+
+Control −0.2%. **The bar isn't met** (Q2: mount within 5% of today's components). The base here is the Reorder
+round's end, itself +9.6% and +10.3% over the components before that round, so against those the spike's mount
+is about half again. Not profiled: what follows is the shape of the change, not a measurement of where the time
+is. Each row is now a ward of a function rune, which the hooks make as two binding wards (the rune's own, which
+listens, and the finished one), with a drag site, its own drag controls, a grips signal, and an instructions memo
+and effect per row where the binding's item made one each per row before; the drag frames run the behaviour's
+listeners and the site's per sample. A profile (`.tmp/hooks-first/profile-hooks.ts` on the box, pointed at the
+Reorder page) would say which of those is the time.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
