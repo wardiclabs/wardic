@@ -7,6 +7,9 @@
  * `?kind=layout` (#385) is `page.tsx`'s too: #383's tree of 1,331 `layout` wards and its four scenes,
  * each scene's landing the promise this binding's `animateLayout` returns.
  *
+ * `--reorder` (probe: hooks-first, the Reorder round): `?kind=reorder-group` is `page.tsx`'s Reorder group,
+ * on this binding, timed head against base.
+ *
  * `--features` (#460 Q3): `page.tsx`'s feature pages on this binding (`?kind=keyframes`, `auto`,
  * `transition-end`), and two of its own:
  * - `?kind=ward`: the `wardic` page's elements as wards, each spread on a `div`;
@@ -19,6 +22,7 @@ import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
 import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
+import * as Bool from "effect/Boolean"
 import { createContext, createSignal, flush, For, isPending, Show } from "solid-js"
 
 const realRaf = window.requestAnimationFrame.bind(window)
@@ -61,7 +65,10 @@ style.textContent =
   ".item{position:relative;width:9%;height:8px;margin:1px;border-radius:2px;box-shadow:0 1px 1px rgb(0 0 0 / 0.2);background:#888}" +
   ".item.shifted{left:24px}.badge{display:block;width:50%;height:4px;border-radius:2px;background:#222}" +
   // The `auto` page: a container `50%` resolves against (12px; `auto` is 0, the elements being empty).
-  ".fp{height:24px;overflow:hidden}"
+  ".fp{height:24px;overflow:hidden}" +
+  // `--reorder`'s list (probe: hooks-first, the Reorder round), `page.tsx`'s: a `Reorder.Group` laid out by CSS grid.
+  ".rl{margin:0;padding:0;list-style:none}.ri{background:#888}" +
+  ".rg{display:grid;gap:4px;grid-template-columns:120px;grid-auto-rows:16px}.rg.grid{grid-template-columns:repeat(40,16px)}"
 document.head.append(style)
 
 /** `text` when `cond` holds, else nothing. */
@@ -212,6 +219,27 @@ const RetainedReorder = () => (
     <Show when={shown()}>
       <Reorder.Group values={items} onReorder={() => undefined}>
         <For each={items}>{(item) => <Reorder.Item value={item} class="b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} />}</For>
+      </Reorder.Group>
+    </Show>
+  </WardicProvider>
+)
+// `?kind=reorder-group` (`--reorder`, probe: hooks-first, the Reorder round): `page.tsx`'s page on this
+// binding, N `Reorder.Item`s in a `Reorder.Group` with its `axis` given, in a column (`?layout=column`) or a
+// grid of 40 columns (`?layout=grid`), reordered by a drag: the hooks' utilities on a head of the round, the
+// components they replace on a base before it.
+const reorderGrid = params.get("layout") === "grid"
+const REORDER_COLUMNS = 40
+const REORDER_AXIS = Bool.match(reorderGrid, { onTrue: () => "xy" as const, onFalse: () => "y" as const })
+const REORDER_SPRING = { type: "spring", stiffness: 400, damping: 40 } as const
+const [order, setOrder] = createSignal<ReadonlyArray<number>>(items)
+const reorderValues = (values: Array<number>): void => {
+  setOrder(values)
+}
+const ReorderGroupPage = () => (
+  <WardicProvider env={DomLive}>
+    <Show when={shown()}>
+      <Reorder.Group class={`rl rg${when(reorderGrid, " grid")}`} values={order()} onReorder={reorderValues} axis={REORDER_AXIS}>
+        <For each={order()}>{(value) => <Reorder.Item class="ri" value={value} transition={REORDER_SPRING} />}</For>
       </Reorder.Group>
     </Show>
   </WardicProvider>
@@ -537,6 +565,7 @@ const pages = {
   tapped: Tapped,
   retained: Retained,
   "retained-reorder": RetainedReorder,
+  "reorder-group": ReorderGroupPage,
   layout: Layout,
 } as const
 render(() => {
@@ -595,6 +624,118 @@ const nextFrame = (): Promise<number> =>
       channel.port2.postMessage(undefined)
     })
   })
+
+/**
+ * One round of `?kind=reorder-group` (`--reorder`), in ms, `page.tsx`'s: the **mount** to its first paint,
+ * and the drag's moves' frames, each from its first rAF callback to just after its paint: their **frame**
+ * mean, a crossover's Measure pass included, and the **longest**.
+ */
+interface ReorderRound {
+  readonly mount: number
+  readonly frame: number
+  readonly longest: number
+}
+
+/** The item held: the sixteenth in a column, row 10's eleventh in the grid, mid-viewport, clear of its edges. */
+const HELD = Bool.match(reorderGrid, { onTrue: () => 10 * REORDER_COLUMNS + 10, onFalse: () => 15 })
+/** How far the drag goes: five places, along the column or the row. */
+const PLACES = 5
+const DRAG_MOVES = 30
+const reorderItems = (): ReadonlyArray<HTMLElement> => [...host.querySelectorAll<HTMLElement>(".ri")]
+const pointerAt = (target: Element, type: string, x: number, y: number, buttons: number): void => {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+      button: Bool.match(type === "pointermove", { onTrue: () => -1, onFalse: () => 0 }),
+      buttons,
+      clientX: x,
+      clientY: y,
+    }),
+  )
+}
+
+/** A drag of `target` by `(dx, dy)`, one pointer event at the start of each frame, each move's frame timed, as `page.tsx`'s. */
+const dragFrames = (target: Element, x: number, y: number, dx: number, dy: number): Promise<ReadonlyArray<number>> =>
+  new Promise((resolve) => {
+    const out: Array<number> = []
+    let step = 0
+    const frame = (): void => {
+      const start = performance.now()
+      if (step === DRAG_MOVES + 1) {
+        pointerAt(target, "pointerup", x + dx, y + dy, 0)
+        resolve(out)
+        return
+      }
+      realRaf(frame)
+      if (step === 0) pointerAt(target, "pointerdown", x, y, 1)
+      else {
+        const along = step / DRAG_MOVES
+        pointerAt(target, "pointermove", x + dx * along, y + dy * along, 1)
+        const channel = new MessageChannel()
+        channel.port1.onmessage = () => {
+          channel.port1.close()
+          out.push(performance.now() - start)
+        }
+        channel.port2.postMessage(undefined)
+      }
+      step++
+    }
+    realRaf(frame)
+  })
+
+/** `mount`, timed to its first paint, in ms, as `page.tsx`'s: through the microtasks it queues, then its first frame. */
+const mountToPaint = (mount: () => void): Promise<number> =>
+  new Promise((resolve) => {
+    let start = 0
+    let settled = 0
+    let frameStart = 0
+    const next = new MessageChannel()
+    next.port1.onmessage = () => {
+      next.port1.close()
+      if (settled === 0) settled = performance.now()
+    }
+    const painted = new MessageChannel()
+    painted.port1.onmessage = () => {
+      painted.port1.close()
+      resolve(settled - start + (performance.now() - frameStart))
+    }
+    realRaf(() => {
+      frameStart = performance.now()
+      if (settled === 0) settled = frameStart
+      painted.port2.postMessage(undefined)
+    })
+    gc()
+    start = performance.now()
+    next.port2.postMessage(undefined)
+    mount()
+  })
+
+const reorderRound = async (): Promise<ReorderRound> => {
+  setOrder(items)
+  await afterPaint()
+  const mount = await mountToPaint(() => setShown(true))
+  if (reorderItems().length !== n) throw new Error(`bench:solid: mounted ${reorderItems().length} of ${n}`)
+  await frames(30)
+  const held = reorderItems()[HELD]!
+  const from = held.getBoundingClientRect()
+  const step = Bool.match(reorderGrid, { onTrue: () => ({ x: PLACES * 20, y: 0 }), onFalse: () => ({ x: 0, y: PLACES * 20 }) })
+  const drag = await dragFrames(held, from.left + from.width / 2, from.top + from.height / 2, step.x, step.y)
+  await frames(90)
+  // The drag moved the item held five places, and it landed there.
+  if (order()[HELD + PLACES] !== HELD) throw new Error(`bench:solid: the item held is at ${order().indexOf(HELD)}, not ${HELD + PLACES}`)
+  const to = held.getBoundingClientRect()
+  if (Math.hypot(to.left - from.left - step.x, to.top - from.top - step.y) > 0.5) {
+    throw new Error(`bench:solid: the item held landed at ${to.left - from.left},${to.top - from.top}, not ${step.x},${step.y}`)
+  }
+  setShown(false)
+  await frames(6)
+  return { mount, frame: drag.reduce((sum, ms) => sum + ms, 0) / drag.length, longest: Math.max(...drag) }
+}
 
 const round = async () => {
   setTarget({ o: 1, c: WHITE })
@@ -744,6 +885,11 @@ const layoutRound = async (): Promise<LayoutRound> => {
     const layout: Array<LayoutRound> = []
     for (let i = 0; i < rounds; i++) layout.push(await layoutRound())
     return layout
+  }
+  if (kind === "reorder-group") {
+    const reorderOut: Array<ReorderRound> = []
+    for (let i = 0; i < rounds; i++) reorderOut.push(await reorderRound())
+    return reorderOut
   }
   const out: Array<Awaited<ReturnType<typeof round>>> = []
   if (kind === "presence" || kind === "hook-rows") {

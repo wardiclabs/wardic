@@ -107,6 +107,12 @@
  * rest 1.5× (the observer's cost in every frame drawn); or the app's sizes' frame while dragging more than
  * 0.75×, or its mount more than 1.1× the one size's (G1–G3).
  *
+ * `--reorder` (probe: hooks-first, the Reorder round) runs the Solid 2 binding's `Reorder.Group`
+ * (`page-v2.tsx`'s `?kind=reorder-group`, `page.tsx`'s page on that binding) head against base, paired per
+ * rep, with the plain-div noise control: its mount to its first paint and its frames while dragging, in a
+ * column and a grid of 40 columns, each gated as a task is (+5%, its p25 above 0); its longest frame
+ * reported. Then the retained gate's Reorder page, what an item keeps and what an unmount leaves.
+ *
  * `--v2` (#209, ADR-0045) runs `--head` alone too: the Solid 2 binding's page (`page-v2.tsx`, the
  * same N `wardic.div`s, built with Solid 2's compile) against the Solid 1 binding's, paired per rep.
  * It reports each task and the first frame after the mount, where every element's Starting-style
@@ -138,6 +144,8 @@ const retainedReps = Number(arg("retained-reps", "3"))
 const liveMode = process.argv.includes("--live")
 const batchMode = process.argv.includes("--batch")
 const batchFramesMode = process.argv.includes("--batch-frames")
+// Exactly `--reorder`, not `--reorder-batch` (probe: hooks-first, the Reorder round).
+const reorderMode = process.argv.includes("--reorder")
 const reorderBatchMode = process.argv.includes("--reorder-batch")
 const v2Mode = process.argv.includes("--v2")
 // `--hooks` (probe: hooks-first): the hooks' pages against today's, on the head's Solid 2 page alone.
@@ -726,6 +734,61 @@ if (batchFramesMode) {
       )
     }
   }
+  if (noisy) process.exit(2)
+  process.exit(Bool.match(failed, { onTrue: () => 1, onFalse: () => 0 }))
+}
+
+if (reorderMode) {
+  // The Solid 2 binding's `Reorder.Group`, head against base, paired per rep (probe: hooks-first, the Reorder
+  // round): its mount to its first paint and its frames while dragging, in a column and a grid, with the
+  // plain-div noise control; then what an item keeps, from the retained gate's Reorder page.
+  if (Bool.not(runSolid2)) throw new Error("bench:solid --reorder: the base or the head has no Solid 2 binding")
+  console.log(`bench:solid --reorder: base ${base} (${baseCommit.slice(0, 7)}) against ${headLabel}, Chromium ${browser.version()}, ${n} items, ${rounds} rounds per page, ${reps} paired reps\n`)
+  const LAYOUTS = ["column", "grid"] as const
+  const V2: Readonly<Record<"base" | "head", Side>> = { base: "v2Base", head: "v2Head" }
+  const pagesOf: Record<(typeof LAYOUTS)[number], Record<"base" | "head", Array<ReadonlyArray<ReorderRound>>>> = { column: { base: [], head: [] }, grid: { base: [], head: [] } }
+  const plain: Record<"base" | "head", Array<ReadonlyArray<Round>>> = { base: [], head: [] }
+  for (let r = 0; r < reps; r++) {
+    const order = orderOf(r)
+    for (const layout of LAYOUTS) for (const side of order) pagesOf[layout][side].push((await runPage(V2[side], "reorder-group", `&layout=${layout}`)) as unknown as ReadonlyArray<ReorderRound>)
+    for (const side of order) plain[side].push(await runPage(side, "plain"))
+    process.stderr.write(`rep ${r + 1}/${reps}\r`)
+  }
+  const kept: Record<"base" | "head", Array<Retained>> = { base: [], head: [] }
+  for (let r = 0; r < retainedReps; r++) {
+    for (const side of orderOf(r)) kept[side].push(await retainedPage(V2[side], "retained-reorder"))
+    process.stderr.write(`retained ${r + 1}/${retainedReps}\r`)
+  }
+  await browser.close()
+  const plainTotal = (page: ReadonlyArray<Round>): number => TASKS.reduce((sum, task) => sum + median(page.slice(1).map((round) => round[task])), 0)
+  const controlRatios = plain.head.map((page, r) => plainTotal(page) / plainTotal(plain.base[r]!))
+  const control = median(controlRatios)
+  const noisy = Math.abs(control - 1) > NOISE
+  console.log(`control (${n * CONTROL_SCALE} plain divs, all four tasks, warm): ${spread(controlRatios)}${when(noisy, "  too noisy: rerun on a quiet host")}\n`)
+  const warmOf = (page: ReadonlyArray<ReorderRound>, task: keyof ReorderRound): number => median(page.slice(1).map((round) => round[task]))
+  console.log(`warm (ms, median across reps; head / base paired per rep: median [p25 – p75]); the longest frame reported, not gated`)
+  console.log(`  ${"layout".padEnd(10)}${"task".padEnd(10)}${"base".padEnd(10)}${"head".padEnd(10)}change`)
+  let failed = false
+  for (const layout of LAYOUTS) {
+    const pages = pagesOf[layout]
+    for (const task of ["mount", "frame", "longest"] as const) {
+      const ratios = pages.head.map((page, r) => warmOf(page, task) / warmOf(pages.base[r]!, task))
+      const fails = Bool.and(task !== "longest", failsGate(ratios))
+      failed ||= fails
+      console.log(
+        `  ${layout.padEnd(10)}${task.padEnd(10)}${median(pages.base.map((page) => warmOf(page, task))).toFixed(3).padEnd(10)}` +
+          `${median(pages.head.map((page) => warmOf(page, task))).toFixed(3).padEnd(10)}${spread(ratios)}${when(fails, "  FAIL")}`,
+      )
+    }
+  }
+  const keptRatios = kept.head.map((h, r) => h.kept / kept.base[r]!.kept)
+  const keptFails = failsGate(keptRatios)
+  const left = median(kept.head.map((h) => h.left))
+  const leftFails = left > LEFT_CEILING
+  failed = Bool.some([failed, keptFails, leftFails])
+  console.log(`\nretained (KB per Reorder item; head / base paired per rep: median [p25 – p75]; left, the head's at most ${(LEFT_CEILING / 1024).toFixed(0)} KB)`)
+  console.log(`  ${"kept".padEnd(10)}${(median(kept.base.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}${(median(kept.head.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}${spread(keptRatios)}${when(keptFails, "  FAIL")}`)
+  console.log(`  ${"left".padEnd(10)}${(median(kept.base.map((h) => h.left)) / 1024).toFixed(2).padEnd(10)}${(left / 1024).toFixed(2)}${when(leftFails, "  FAIL")}`)
   if (noisy) process.exit(2)
   process.exit(Bool.match(failed, { onTrue: () => 1, onFalse: () => 0 }))
 }
