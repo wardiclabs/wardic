@@ -25,6 +25,10 @@
 // - WT14: touch moves nothing, even while a mouse hovers the target.
 // - WT15: a held pointer that leaves: its moves off the target tell nothing while its leave waits
 //   for the release.
+// - WT16 (probe: hooks-first, the Reorder round's RF4): a focus watch begun with the focus already on
+//   its target starts from it, where the source says (`focusNow`): a focus that shows is told at once,
+//   one that doesn't only without `visible`, one inside the target not; with none there, or no
+//   `focusNow`, nothing is told until a focus.
 import * as DragActivity from "@wardic/core/DragActivity"
 import * as InputSource from "@wardic/core/InputSource"
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
@@ -34,6 +38,7 @@ import { expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
@@ -323,4 +328,29 @@ it.effect("WT15: a held pointer that leaves tells no move while its leave waits 
       yield* input.push(hovering("up", 6, { onTarget: false }))
       expect(heard).toEqual(["hover true", "move 3", "hover false"])
     }).pipe(Effect.provide(input.layer))
+  }))
+
+it.effect("WT16: a focus watch begun with the focus already on its target starts from it, where the source says (focusNow): a focus that shows told at once, one that doesn't only without `visible`, one inside it not; none there, or no focusNow, tells nothing", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    /** The source, saying `now` is the focus on its target as a watch begins. */
+    const saying = (now: InputSource.FocusLikeEvent | undefined): Layer.Layer<InputSource.InputSource> =>
+      Layer.effect(InputSource.InputSource)(
+        Effect.map(InputSource.InputSource, (given): InputSource.InputSource["Service"] => ({ ...given, focusNow: () => now })),
+      ).pipe(Layer.provide(input.layer))
+    /** What a focus watch on "el" is told as it begins, over `layer`, with `options`. */
+    const toldAtStart = (layer: Layer.Layer<InputSource.InputSource>, options: Recognizer.FocusOptions) =>
+      Effect.gen(function* () {
+        const heard: Array<boolean> = []
+        const scope = yield* opened(Recognizer.watchFocus("el", options, { on: (focused) => heard.push(focused) })).pipe(Effect.provide(layer))
+        yield* Scope.close(scope, Exit.void)
+        return heard
+      })
+    const shown: InputSource.FocusLikeEvent = { type: "focus", timeStamp: 0, visible: true, fromTarget: true }
+    expect(yield* toldAtStart(saying(shown), { visible: true }), "a focus that shows, on it").toEqual([true])
+    expect(yield* toldAtStart(saying({ ...shown, visible: false }), { visible: true }), "a click's, with visible").toEqual([false])
+    expect(yield* toldAtStart(saying({ ...shown, visible: false }), {}), "a click's, without").toEqual([true])
+    expect(yield* toldAtStart(saying({ ...shown, fromTarget: false }), {}), "a focus inside it").toEqual([false])
+    expect(yield* toldAtStart(saying(undefined), {}), "none there").toEqual([])
+    expect(yield* toldAtStart(input.layer, {}), "no focusNow").toEqual([])
   }))

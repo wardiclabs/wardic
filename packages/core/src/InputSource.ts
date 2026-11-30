@@ -276,6 +276,13 @@ export class InputSource extends Context.Service<InputSource, {
   // #460: a **Keyboard press**.
   readonly focusWithin?: ((target: unknown) => boolean) | undefined
   /**
+   * The focus on `target` now, or inside it, as `focus(target)` would tell it, from an Environment that
+   * can say; `undefined` while there's none. A focus watch begun with the focus already there starts
+   * from it, where its feed tells only what comes after. Absent: a watch starts with nothing told.
+   */
+  // Probe: hooks-first, the Reorder round's RF4.
+  readonly focusNow?: ((target: unknown) => FocusLikeEvent | undefined) | undefined
+  /**
    * `pointer(target)` with the downs `adoptPointer` hands `target` too: for a target that can be handed
    * one, a drag given drag controls. The plain `pointer` then subscribes to no handing, so an element
    * that's only hovered or pressed pays for none. Absent: `pointer` delivers the handed downs itself.

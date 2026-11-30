@@ -832,10 +832,27 @@ export const watchFocus = (
     watchFeed(
       "wardic.focus",
       { visibleOnly },
-      input.focus(target),
+      focusFeedOf(input, target),
       statesOf(ownFocusFold(visibleOnly), handlers.on, false),
       handlers,
     ))
+}
+
+/**
+ * `target`'s focus feed, begun with the focus already on it or inside it where the source can say
+ * (`focusNow`): the feed tells only what comes after, so a watch begun after the focus started unfocused.
+ */
+// Probe: hooks-first, the Reorder round's RF4.
+const focusFeedOf = (input: InputSource.InputSource["Service"], target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEvent> => {
+  const feed = input.focus(target)
+  return UndefinedOr.match(input.focusNow, {
+    onUndefined: () => feed,
+    onDefined: (focusNow) => (emit, end) => {
+      const now = focusNow(target)
+      if (Predicate.isNotUndefined(now)) emit(now)
+      return feed(emit, end)
+    },
+  })
 }
 
 /**
