@@ -525,7 +525,7 @@ const keyboardAttributes = <V,>(
 // ADR-0020. Given to `ref` alone, it's client-only. The element takes the drag defaults, with the
 // group's axis's touch-action, which its `style` can override.
 export function reorderItem<V, const C extends ReorderItemConfig<V>>(list: ReorderGroup<V>, config: C, options?: WardOptions): ReorderItem<V, C> {
-  return reorderItemWith(list, config as ReorderItemConfig<V>, UndefinedOr.map(options, (o) => o.parent), undefined, undefined) as unknown as ReorderItem<V, C>
+  return reorderItemWith(list, config as ReorderItemConfig<V>, { parent: UndefinedOr.map(options, (o) => o.parent) }) as unknown as ReorderItem<V, C>
 }
 
 /** A `<Reorder>` item's mark (#349): the group it's in. Internal. */
@@ -544,23 +544,21 @@ export interface AnyReorderItem<V> extends AnyWard {
 export type ReorderItem<V, C extends ReorderItemConfig<V> = ReorderItemConfig<V>> = Ward<C> & AnyReorderItem<V>
 
 /**
- * {@link reorderItem} for `tag` (`Reorder.Item`'s `as`, a hook row's `tag`), and what the hooks are told
- * of a ward they made (`told`: a hook row's, none for a component's). Internal.
+ * {@link reorderItem} over `internal`, the internals its ward was given: its parent and its tag
+ * (`Reorder.Item`'s `as`, a hook row's `tag`), and a hook row's own besides (what the hooks are told of a
+ * ward they made, a function rune's shared lifecycle, a Variant child by its own word, a ward that names
+ * no gesture, the keys the hooks fix over its config), each kept under what an item sets itself. Internal.
  */
-export const reorderItemWith = <V,>(
-  list: ReorderGroup<V>,
-  config: ReorderItemConfig<V>,
-  parent: AnyWard | undefined,
-  tag: string | undefined,
-  told: Pick<WardInternals, "handed" | "madeUnder"> | undefined,
-): Ward => {
+// The Reorder round's RF1: an item took its parent and its tag alone, so a hook row's function rune
+// never heard its row, its lifecycle unshared.
+export const reorderItemWith = <V,>(list: ReorderGroup<V>, config: ReorderItemConfig<V>, internal: WardInternals): Ward => {
   if (Predicate.isFunction(config)) throw new Error(WHOLE_ITEM_ACCESSOR)
   // Its own keys read per key (#259); the rest are its ward's config, read by the ward. Its `layout`
   // is its Layout mode, `true` or `"position"` whatever the config gives, read at each layout
   // animation's start as any ward's is (ADR-0009, *Amendment (#42)*).
   const own = ITEM_VIEW.of(config) as ReorderItemOwn<V>
   const cfg = (): ReorderItemOwn<V> => own
-  const fixed = { layout: (): ReorderItemLayout => itemLayoutOf(own.layout) }
+  const fixed = { ...internal.fixed, layout: (): ReorderItemLayout => itemLayoutOf(own.layout) }
   const wardConfig = config as unknown as WardConfig
   // Its group's axis's `touch-action`, under its style: none when its own presses don't drag it
   // (`dragListener={false}`, #431), as with its other drag defaults, so a list dragged by handles scrolls by touch.
@@ -571,7 +569,7 @@ export const reorderItemWith = <V,>(
   // On a server the item renders the drag defaults with its group's touch-action, and joins no
   // controller (ADR-0021); the instructions element exists on the client only.
   if (isServer) {
-    const row = wardWith(wardConfig, { tag, brings: ITEM_BRINGS, dragAxis: () => true, baseStyle: touchAction, fixed, group: list, parent })
+    const row = wardWith(wardConfig, { ...internal, brings: ITEM_BRINGS, dragAxis: () => true, baseStyle: touchAction, fixed, group: list })
     return withSpreadProps(Object.defineProperties(row, { [REORDER_ITEM]: { value: list } }), keyboardAttributes(list, cfg, constUndefined))
   }
   const runtime = useWardicRuntime()
@@ -596,12 +594,10 @@ export const reorderItemWith = <V,>(
     CLIENT_ONLY,
   )
   const row = wardWith(wardConfig, {
-    ...told,
-    tag,
+    ...internal,
     brings: ITEM_BRINGS,
     fixed,
     group: list,
-    parent,
     dragAxis: () => dragAxisFor(driver.dragAxis()),
     onDragSample: driver.onSample,
     onLayoutHandle: driver.register,
@@ -854,7 +850,7 @@ function Item<V, Tag extends ReorderElementTag = "li", C = {}>(props: ReorderIte
   const element = UndefinedOr.match(given, {
     onUndefined: () => {
       // Its props are its config, read per key (#259); its `layout` is read as a Layout mode.
-      const row = reorderItemWith<V>(list, local as unknown as ReorderItemConfig<V>, undefined, tag, undefined)
+      const row = reorderItemWith<V>(list, local as unknown as ReorderItemConfig<V>, { tag })
       // Its ward, to the item's `wardRef` (#257).
       handOver(local, row)
       // The ward's spread props, as an object: spread as the function it is, it's a source `merge`

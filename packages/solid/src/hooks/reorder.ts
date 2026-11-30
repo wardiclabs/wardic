@@ -107,9 +107,10 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>, ...run
       kind: { ...SLIM, ...HOOK_TOLD },
       config: constVoid,
       made: identity,
-      // With the parent it follows and the tag a rune names (the gap grill's Q22), as `Reorder.Item`'s
-      // `as`, and telling the hooks what every ward they make tells them.
-      make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal.parent, internal.tag, HOOK_TOLD),
+      // With every internal the hooks gave its ward: the parent it follows, the tag a rune names (the gap
+      // grill's Q22) as `Reorder.Item`'s `as`, what every ward they make tells them, and a function rune's
+      // shared lifecycle (the Reorder round's RF1).
+      make: (config, internal, propKeys): Ward => reorderItemWith(list, itemConfigOf(config, item, propKeys), internal),
     }))
   // Every row's ward is its own item's (`wardFor`): the list's own maker is never called.
   const rows = rowsOf<T>(rawWardOf(fixed(SLIM)), source.each, { key: identity, initial: source.initial, waits: false, wardFor: itemOf }, runes)

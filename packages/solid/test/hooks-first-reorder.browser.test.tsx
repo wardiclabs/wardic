@@ -13,13 +13,15 @@
 //   reorder by a drag.
 // - HR7: a row made of runes: one names its state while it's held, two say what that state is, joined
 //   by its name; and a ward that follows the row takes the name, by a drag and by a keyboard lift.
+// - RF1 (the Reorder round): a row's function rune applies: reading its ward's `dragging()`, it dims the
+//   row while it's held, and the other runes' keys still do theirs (`whileDrag`'s scale).
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout, reorderGroup } from "@wardic/solid"
 import { createEffect, createSignal, flush, For } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
-import { createReorder, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
+import { createReorder, createRune, makeWard, type ReorderList, type RowRune } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -313,5 +315,19 @@ describe("createReorder (probe: hooks-first)", () => {
     flush()
     await settle()
     expect([...hook.querySelectorAll<HTMLElement>("[data-value]")].map((el) => el.dataset.value).join("")).toBe("ba")
+  })
+
+  it("RF1: a row's function rune applies: it dims the row while it's held, and the other runes' keys still do theirs", async () => {
+    const dims = createRune((ward) => ({ animate: () => ({ opacity: ward.dragging() ? 0.6 : 1 }), transition: { opacity: { type: "tween", duration: 0.1 } } }))
+    const s = await mountList(dims, { whileDrag: { scale: 1.1 } })
+    const b = s.row("b")
+    expect(Number(getComputedStyle(b).opacity), "at rest").toBeCloseTo(1, 2)
+    const g = centreOf(b)
+    await mouse.down(g)
+    await glide(g, add(g, 0, 10), 5, 20)
+    await until(() => Math.abs(Number(getComputedStyle(b).opacity) - 0.6) < 0.01, 3000, "dimmed while it's held")
+    await until(() => b.getBoundingClientRect().width > 219, 3000, "scaled by whileDrag while it's held")
+    await mouse.up(add(g, 0, 10))
+    await until(() => Math.abs(Number(getComputedStyle(b).opacity) - 1) < 0.01, 3000, "back once it's let go")
   })
 })
