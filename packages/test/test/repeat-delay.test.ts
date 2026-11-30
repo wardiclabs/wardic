@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import { kept } from "./kept.ts"
 
 /**
  * `repeatDelay` (#91): each run but the last holds where it ended (a turned run, at its turning
@@ -49,7 +50,7 @@ const onTheLoop = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>, 
       const frames: Array<F> = []
       const run = yield* machine.pipe(
         Machine.run((frame) => {
-          frames.push(frame)
+          frames.push(kept(frame))
           return undefined
         }),
         Effect.forkChild({ startImmediately: true }),

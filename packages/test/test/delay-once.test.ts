@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import { kept } from "./kept.ts"
 
 /**
  * `delay` holds once, before an `animate` run's first segment and before `keyframes`' first stop,
@@ -50,7 +51,7 @@ const onTheLoop = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>, 
       const frames: Array<F> = []
       const run = yield* machine.pipe(
         Machine.run((frame) => {
-          frames.push(frame)
+          frames.push(kept(frame))
           return undefined
         }),
         Effect.forkChild({ startImmediately: true }),

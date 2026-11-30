@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import { kept } from "./kept.ts"
 
 /**
  * `springValues` clamps `dt` at `MAX_DT`, as every leaf does (#78): one 30 s dt, a hidden tab's
@@ -32,14 +33,6 @@ const expectClamped = <F extends Frame.Frame<unknown>>(stalled: ReadonlyArray<F>
   expect(stalled.at(0)?.done).toBe(false)
 }
 
-/** A Frame a sink keeps, copied with its records (`value`, `velocity`): `springValues` rewrites one per run. */
-const kept = <F extends Frame.Frame<unknown>>(frame: F): F => {
-  const records: Record<string, unknown> = {}
-  for (const [field, value] of Object.entries(frame)) {
-    if (typeof value === "object" && value !== null) records[field] = { ...value }
-  }
-  return { ...frame, ...records }
-}
 
 /**
  * `machine` on the Frame loop over a pushable Clock fed `dts`: the Frames its sink gets, each
