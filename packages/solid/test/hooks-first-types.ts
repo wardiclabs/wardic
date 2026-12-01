@@ -13,7 +13,7 @@ import type { Accessor } from "solid-js"
 import { createDragControls } from "@wardic/dom/unstable/DragControls"
 import { createGrip, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
-import { createRune, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
+import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { AnyWard, Ward, WardConfig, WardRead } from "../src/ward.tsx"
@@ -878,3 +878,34 @@ declare const todaysWard: AnyWard & { readonly read: WardRead<{}> }
 export const drivenHooksWard: ComponentWardRef = hooksWard
 export const drivenTodaysWard: ComponentWardRef = todaysWard
 export const handedTheWard: ComponentWardRef = (ward) => void ward
+
+// T19: `createRuneWith(rune, api)` (the rune-with grill, 2026-12-01): a rune that carries an API, its
+// rune's keys checked where it's written (Q6), the value typed as both (Q7), an API member named like a
+// rune key refused (Q10), and a Stage's own, checked by a Stage's keys (Q14).
+const carousel = createRuneWith({ animate: { x: 0 }, transition: { type: "tween", duration: 0.2 } }, { next: (): void => undefined, index: (): number => 0 })
+export const carouselMoves: void = carousel.next()
+export const carouselIndex: number = carousel.index()
+export const carouselAlone: HookWard = createWard(carousel)
+export const carouselBeside: HookWard = createWard(lifts, carousel)
+// @ts-expect-error "animat" isn't a key a ward on the page takes, where the rune is written.
+export const misspeltWithApi = createRuneWith({ animat: { x: 0 } }, { next: (): void => undefined })
+// @ts-expect-error an API member named like a rune's key, `animate`, though this rune has none.
+export const clashingApi = createRuneWith({ transition: { type: "tween" } }, { animate: (): void => undefined })
+// @ts-expect-error a bare function isn't a rune: a behaviour is `createRune(fn)`.
+export const bareFunctionWithApi = createRuneWith((_ward: RuneWard) => ({ drag: "x" as const }), { swiped: (): number => 0 })
+// A behaviour carries one too, and is a function rune still where a ward is given it.
+const swipe = createRuneWith(
+  createRune((ward) => {
+    ward.drag.onSample(() => undefined)
+    return { drag: "x" as const }
+  }),
+  { swiped: (): number => 0 },
+)
+export const swipeRead: number = swipe.swiped()
+export const swipeWard: HookWard = createWard(swipe)
+// A Stage's: checked by a Stage's keys, and given to a Stage's ward.
+const spinner = scene.createRuneWith({ animate: { opacity: 1 } }, { spin: (): void => undefined })
+export const spinnerSpins: void = spinner.spin()
+export const spinnerInAScene: HookWard = scene.createWard(crate, spinner)
+// @ts-expect-error "pop" isn't a key a ward on a Stage takes, where it's written.
+export const popsWithApiInAScene = scene.createRuneWith({ pop: true }, { spin: (): void => undefined })

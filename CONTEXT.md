@@ -569,8 +569,8 @@ One Subject's motion binding: its config, its Recognizers, its Override stack, i
 _Avoid_: motion component (Motion's), controller, spine (the code that runs it).
 
 **Rune**:
-One part of a **Ward**'s config on the hooks, given beside others to `createWard(...runes)`, each doing one job: a fade, a lift, a spring, a list's place. The Ward's config is its Runes read together, a later one's key over an earlier one's, objects merged. A function Rune (`createRune(ward => …)`) is handed the Ward it's part of, to read its state and hear its gestures.
-_Avoid_: part (its first name), preset, mixin, plugin.
+One part of a **Ward**'s config on the hooks, given beside others to `createWard(...runes)`, each doing one job: a fade, a lift, a spring, a list's place. The Ward's config is its Runes read together, a later one's key over an earlier one's, objects merged. A function Rune (`createRune(ward => …)`) is handed the Ward it's part of, to read its state and hear its gestures. A Rune can carry an API of its own (`createRuneWith(rune, api)`), as a **Utility** hands one back: an app gives it to a Ward as any Rune, and calls its API, which the Ward never sees.
+_Avoid_: part (its first name), preset, mixin, plugin; carried rune (the code's internal mark), tool, handle (Foldkit's **Handle**).
 
 **Behaviour**:
 A **Rune** that drives its **Ward**'s drag: a function Rune that listens to the Ward's `drag` (its samples, its keys, its blur and its press) and gives the keys that respond to them. A Reorder item's is one (`list.item`), and an app can write its own, so what a drag does is the app's to say.

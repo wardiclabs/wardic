@@ -33,7 +33,10 @@
 import type { JSX } from "@solidjs/web"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
 import * as Iter from "effect/Iterable"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -293,6 +296,105 @@ export interface CarriedRune {
 
 /** `value` marked a {@link CarriedRune}: a rune as it is wherever a ward is given it. */
 export const carriedRune = <A extends object>(value: A): A & CarriedRune => Object.defineProperty(value, CARRIED, { value: true }) as A & CarriedRune
+
+/** What `createRuneWith(rune, api)` gives back: the rune, and its API beside it. */
+export type RuneWith<R, Api> = R & Readonly<Api>
+
+/** The mark on a value that carries an API ({@link createRuneWith}): not enumerable, so a spread never sees it. */
+const RUNE_API: unique symbol = Symbol("wardic.runeApi")
+
+/**
+ * `api`'s own members as a value carrying them has them: hidden, not enumerable, so a ward and a spread never
+ * see them, and read-only, as the API it is; and the mark that says the value carries one.
+ */
+const hiddenMembersOf = (api: object): PropertyDescriptorMap => ({
+  ...Rec.map(Object.getOwnPropertyDescriptors(api), (member): PropertyDescriptor => ({
+    ...member,
+    enumerable: false,
+    configurable: false,
+    ...Bool.match("value" in member, { onTrue: () => ({ writable: false }), onFalse: () => ({}) }),
+  })),
+  [RUNE_API]: { value: true },
+})
+
+/** What an API member named like a rune's key is told, where `createRuneWith` is given one (the rune-with grill's Q10). */
+export type ApiClash<K> = `"${K & string}" is a rune's key: an API member can't share its name`
+
+/**
+ * An API as `createRuneWith` takes it where `Taken` is: its members as they are, one named like a key of
+ * `Taken`'s runes told {@link ApiClash}, which the API's own would hide from the ward. `& A` is what `A` is
+ * inferred from.
+ */
+export type ApiFor<A, Taken extends RunesTaken> = A & { readonly [K in keyof A & keyof Taken["config"]]: ApiClash<K> }
+
+/**
+ * `rune` carrying `api` (probe: behaviour-runes, the rune-with grill): one value that's a rune where a ward
+ * is given it, and an API where an app calls it, as a utility of an app's own hands one back. The rune is
+ * a config, checked where it's written as `createRune(config)`'s is, or a behaviour (`createRune(fn)`). A
+ * config's keys are the ones it has as `createRuneWith` is called, and a ward reads each one live. The API's
+ * members are invisible to a ward and to a spread, and read-only; one named like a rune's key is refused. A
+ * rune given to it is never changed.
+ *
+ * ```tsx
+ * const createCarousel = (count: number) => {
+ *   const [index, setIndex] = createSignal(0)
+ *   return createRuneWith(
+ *     { get animate() { return { x: `${-index() * 100}%` } }, transition: { type: "spring", bounce: 0 } },
+ *     { index, next: () => setIndex((i) => Math.min(i + 1, count - 1)), prev: () => setIndex((i) => Math.max(i - 1, 0)) },
+ *   )
+ * }
+ *
+ * const carousel = createCarousel(slides.length)
+ * const track = createWard({ drag: "x" }, carousel)   // a rune, beside the app's own
+ * <div {...track}>…</div>
+ * <button onClick={carousel.next}>Next</button>       // and its API
+ * ```
+ */
+export function createRuneWith<F extends FunctionRune, A extends object>(behaviour: F, api: ApiFor<A, OnThePage>): RuneWith<F, A>
+/**
+ * A function that's a ref carrying its props, its keys its maker's to check (a Reorder group): given its API as
+ * it is, so it's still a ref. One with no `ref` of its own isn't one: a behaviour is `createRune(fn)`.
+ */
+export function createRuneWith<F extends ((...args: never) => unknown) & { readonly ref: unknown }, A extends object>(ref: F, api: ApiFor<A, OnThePage>): RuneWith<F, A> & CarriedRune
+export function createRuneWith<P extends { readonly tag: ElementTag }, A extends object>(rune: GivenRune<P, PageTaken<P["tag"]>>, api: ApiFor<A, OnThePage>): RuneWith<MadeRune<P, PageTaken<P["tag"]>>, A> & CarriedRune
+export function createRuneWith<P extends object, A extends object>(rune: GivenRune<P, OnThePage>, api: ApiFor<A, OnThePage>): RuneWith<MadeRune<P, OnThePage>, A> & CarriedRune
+export function createRuneWith(rune: object, api: object): object {
+  if (DEV) refusedInDevelopment(rune, api)
+  return carrierOf(rune)(hiddenMembersOf(api))
+}
+
+/** What development says of `key`, an API member named like one of its rune's keys (the rune-with grill's Q10). */
+const clashOf = (key: string): string =>
+  `createRuneWith(rune, api): "${key}" is one of its rune's keys, and the API's would hide it from the ward. Give the API member another name.`
+
+/** What development says of an API given to a value that carries one already (the rune-with grill's Q8). */
+const SECOND_API = "createRuneWith(rune, api): this rune already carries an API. Give its rune as it was written, with one API that has every member."
+
+/** What development says of a function that's no ref carrying its props, a behaviour written without `createRune` (the review of Q8). */
+const BARE_FUNCTION = "createRuneWith(rune, api): a bare function isn't a rune, and a ward would read nothing of it. A behaviour is `createRune((ward) => …)`."
+
+/** Whether `key` is one of `value`'s own keys a ward or a spread reads: an enumerable one. */
+const isOwnKeyOf =
+  (value: object) =>
+  (key: string): boolean =>
+    Object.prototype.propertyIsEnumerable.call(value, key)
+
+/** Whether `rune` is a function that's no ref carrying its props, nor a behaviour. */
+const isBareFunction = (rune: object): boolean => {
+  if (!Predicate.isFunction(rune)) return false
+  return Bool.not(isOwnKeyOf(rune)("ref"))
+}
+
+/**
+ * Development's word on `rune` given `api`: refused where it carries one already, where it's a bare function,
+ * or where the API would hide one of its keys.
+ */
+const refusedInDevelopment = (rune: object, api: object): void => {
+  if (RUNE_API in rune) throw new Error(SECOND_API)
+  if (isBareFunction(rune)) throw new Error(BARE_FUNCTION)
+  const clash = Arr.findFirst(Object.keys(api), isOwnKeyOf(rune))
+  if (Option.isSome(clash)) throw new Error(clashOf(clash.value))
+}
 
 /**
  * What a ward takes where it is, which the hooks' types check its runes by: the page's here
@@ -847,14 +949,18 @@ const fixInPlace = (rune: unknown): void => {
   if (!Object.isFrozen(rune)) Object.freeze(rune)
 }
 
-/** `source`'s keys as they are now, frozen, each read through `source` where it's read. Called untracked. */
-const keysThrough = (source: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
-  const through: Record<string, unknown> = {}
+/** The descriptors of `source`'s keys as they are now, each a getter read through `source` where it's read. */
+const descriptorsThrough = (source: Readonly<Record<string, unknown>>): PropertyDescriptorMap => {
+  const through: PropertyDescriptorMap = {}
   Arr.forEach(Object.keys(source), (key) => {
-    Object.defineProperty(through, key, { enumerable: true, get: () => source[key] })
+    through[key] = { enumerable: true, get: () => source[key] }
   })
-  return Object.freeze(through)
+  return through
 }
+
+/** `source`'s keys as they are now, frozen, each read through `source` where it's read. Called untracked. */
+const keysThrough = (source: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+  Object.freeze(Object.defineProperties({}, descriptorsThrough(source)))
 
 /**
  * What a ward works out of one rune of its own, the same for every ward that takes it: worked out
@@ -968,6 +1074,20 @@ export const isFunctionRune = (value: unknown): value is FunctionRune => {
 
 /** `value`'s function: what `createRune(fn)` holds. */
 export const functionOf = (value: FunctionRune): ((ward: RuneWard) => RuneConfig) => value[RUNE]
+
+/**
+ * The value that carries an API's `members` beside `rune` (the rune-with grill's Q8), by what the rune is:
+ * a behaviour, frozen, in a new one of its own; a function (a ref carrying its props, a Reorder group) as it
+ * is, so it's still called as a ref; a plain rune, a fresh value read through it, so a rune shared between
+ * calls is never changed, its keys as they are now, each read live (Q3). Built once, at module load: after
+ * {@link isFunctionRune}, which it reads.
+ */
+const carrierOf: (rune: object) => (members: PropertyDescriptorMap) => object = Match.type<object>().pipe(
+  Match.when(isFunctionRune, (behaviour) => (members: PropertyDescriptorMap): object => Object.freeze(Object.defineProperties({ [RUNE]: functionOf(behaviour) }, members))),
+  Match.when(Predicate.isFunction, (ref) => (members: PropertyDescriptorMap): object => carriedRune(Object.defineProperties(ref, members))),
+  // Its keys read untracked, as `createRune(config)` reads them: a store's are what they are, not followed.
+  Match.orElse((plain) => (members: PropertyDescriptorMap): object => Object.freeze(carriedRune(Object.defineProperties({}, { ...untrack(() => descriptorsThrough(plain as Loose)), ...members })))),
+)
 
 type Loose = Readonly<Record<string, unknown>>
 

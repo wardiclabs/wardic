@@ -40,7 +40,26 @@ import { type Accessor, createEffect } from "solid-js"
 import type * as Config from "@wardic/core/unstable/Config"
 import type { Stage, StageDragConfig, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
-import { fixedRunes, type FitRune, type GivenRune, isFunctionRune, joined, madeRune, type MadeRune, type Rune, type RuneConfig, type RuneRef, type RunesGiven, type RunesTaken, type TransitionKey, type WardicKeys } from "./rune.ts"
+import {
+  type ApiFor,
+  type CarriedRune,
+  createRuneWith,
+  fixedRunes,
+  type FitRune,
+  type GivenRune,
+  isFunctionRune,
+  joined,
+  madeRune,
+  type MadeRune,
+  type Rune,
+  type RuneConfig,
+  type RuneRef,
+  type RunesGiven,
+  type RunesTaken,
+  type RuneWith,
+  type TransitionKey,
+  type WardicKeys,
+} from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 import { type HookWard, type HookWardOf, showing, type ShowState, showState, type WardMaker, withMounted } from "./ward.ts"
 import { hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
@@ -191,6 +210,16 @@ export type StageRuneOf = <P extends object>(config: GivenRune<P, OnAStage>) => 
 const stageRune = ((config: object): object => madeRune(config)) as StageRuneOf
 
 /**
+ * `createRuneWith(rune, api)` on a Stage (the rune-with grill's Q14): a rune of a Stage's keys, checked where
+ * it's written, carrying an API, its members named like none of a Stage's rune keys. A config alone: a
+ * Stage's ward carries no function rune.
+ */
+export type StageRuneWithApiOf = <P extends object, A extends object>(rune: GivenRune<P, OnAStage>, api: ApiFor<A, OnAStage>) => RuneWith<MadeRune<P, OnAStage>, A> & CarriedRune
+
+/** The page's own: only its type is a Stage's. */
+const stageRuneWithApi = createRuneWith as unknown as StageRuneWithApiOf
+
+/**
  * What a Stage's ward is given first: its Subject as it is, else a rune. Not an accessor of its
  * Subject, which is a rune's `subject`: a Stage tells a Subject from a rune (`isSubject`), and a
  * function is neither to it.
@@ -302,7 +331,15 @@ const stageWardOf =
   }
 
 /** The hooks whose wards are `stage`'s. */
-export const stageHooksOf = (stage: HookStage): { readonly createRune: StageRuneOf; readonly createWard: StageWardOf; readonly createWards: StageWardsOf; readonly createPresence: StagePresenceOf } => {
+export const stageHooksOf = (
+  stage: HookStage,
+): {
+  readonly createRune: StageRuneOf
+  readonly createRuneWith: StageRuneWithApiOf
+  readonly createWard: StageWardOf
+  readonly createWards: StageWardsOf
+  readonly createPresence: StagePresenceOf
+} => {
   const raw = stageWardOf(stage) as HookWardOf
   // Its Subject first, as `ward(subject, config)` takes it: read as the rune that gives it. What's
   // given after it are runes, a Stage's by their types, and joined as every rune is, by their keys.
@@ -318,5 +355,5 @@ export const stageHooksOf = (stage: HookStage): { readonly createRune: StageRune
     return () => rows()[0]
   }
   // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
-  return { createRune: stageRune, createWard, createWards: hookWardsOf<OnAStage>(raw) as StageWardsOf, createPresence }
+  return { createRune: stageRune, createRuneWith: stageRuneWithApi, createWard, createWards: hookWardsOf<OnAStage>(raw) as StageWardsOf, createPresence }
 }

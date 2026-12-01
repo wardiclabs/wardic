@@ -42,7 +42,7 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues } from "../reorder.tsx"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import { dragOnly, layoutBoxOf } from "./drag.ts"
-import { type CarriedRune, carriedRune, createRune, type FunctionRuneOf } from "./rune.ts"
+import { type CarriedRune, createRune, createRuneWith, type FunctionRuneOf } from "./rune.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
 export interface ReorderSource<T> extends Omit<ReorderGroupConfigValues<T>, "values" | "onReorder"> {
@@ -134,8 +134,9 @@ export const createReorder: HookReorderOf = <T>(source: ReorderSource<T>): Reord
   let mounting = source.initial === false
   if (mounting) onSettledClientOnly(() => void (mounting = false))
   const item = (value: T): ReorderItemRune => itemOf(list, value, mounting)
-  // Not enumerable, so a spread of the group never sees it, nor the mark that makes the list a rune.
-  return carriedRune(Object.defineProperty(list, "item", { value: item })) as unknown as ReorderList<T>
+  // A rune that carries its API, as an app's own utility makes one (the rune-with grill's Q9): the group as
+  // it is, still its ref, `item` beside it, which a spread of the group never sees.
+  return createRuneWith(list, { item }) as unknown as ReorderList<T>
 }
 
 /**

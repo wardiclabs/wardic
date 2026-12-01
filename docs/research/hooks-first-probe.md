@@ -2555,7 +2555,69 @@ it's a Capability rune, made by Wardic for each Environment. Neither answer grow
 **What's still owed by the rule:** the one gap that isn't an Environment's, a value that's a rune beside what else it
 is (`carriedRune`, which makes a Reorder list spreadable), is what an app needs to build a list-like utility in
 Wardic's own shape, and one concept, not a growing list. `list.item`'s two shortcuts (`dragOnly`, `layoutBoxOf`) are
-speed alone, not capabilities, and an app's behaviour does without them (BV1).
+speed alone, not capabilities, and an app's behaviour does without them (BV1). *Paid by `createRuneWith`, below.*
+
+### `createRuneWith`: a rune that carries an API
+
+The gap the rule named, opened (the rune-with grill, 2026-12-01, Q1–Q15, the owner's): `createRuneWith(rune, api)`
+gives back one value that's a rune where a ward is given it and an API where an app calls it, as an app's own utility
+hands one back, the way `createReorder`'s list is.
+
+```tsx
+const createCarousel = (count: number) => {
+  const [index, setIndex] = createSignal(0)
+  return createRuneWith(
+    { get animate() { return { x: `${-index() * 100}%` } }, transition: { type: "spring", bounce: 0 } },
+    { index, next: () => setIndex((i) => Math.min(i + 1, count - 1)), prev: () => setIndex((i) => Math.max(i - 1, 0)) },
+  )
+}
+const carousel = createCarousel(slides.length)
+const track = createWard({ drag: "x" }, carousel)   // a rune, beside the app's own
+<button onClick={carousel.next}>Next</button>       // and its API
+```
+
+**The grill's decisions:**
+
+- **Its shape and name** (Q1, Q5): a constructor, `createRuneWith(rune, api)`, in `createRune`'s family; not an overload of
+  `createRune`, whose `createRune(config)` reads a getter once where a rune carrying an API reads it live, and no new noun.
+- **What can carry an API** (Q2, Q8): a plain rune, copied into a fresh value read through it, so a rune shared between
+  calls is never changed; a behaviour (`createRune(fn)`, frozen), in a new value of its own, still a function rune where a
+  ward is given it; a function that's a ref carrying its props (a Reorder group), given its API as it is, so it's still a
+  ref. Development refuses a second API on a value that carries one.
+- **How a ward reads it** (Q3): a fixed set of keys, each read live. A ref's are the ones it has when a ward is made, as
+  Q3 put it; a plain rune's are the ones it has as `createRuneWith` copies it (Q8's copy, the review found), the same
+  for a rune written in place, and a key a store gains in between isn't one.
+- **Its keys** (Q6, corrected while building): checked where it's written, by the types alone, as every rune's are; there
+  is no runtime check of a rune's keys to add one to, and the owner chose types only. A function's keys stay its maker's:
+  TypeScript can't tell a ref's rune keys from its API, and only Wardic's group is one.
+- **Its API** (Q7, Q10, Q15): typed as both halves, `RuneWith<R, Api>`; a member named like a rune's key is refused in the
+  types (`ApiClash`) and, where it would hide one of the rune's own keys, in development, by name.
+- **Where** (Q4, Q14): this branch; the page's hooks and a Stage's (`stageHooksOf(stage).createRuneWith`, a Stage's keys,
+  no behaviour, as a Stage's ward carries none).
+- **Wardic's own use** (Q9): `createReorder` makes its list with it, `createRuneWith(group, { item })`; `carriedRune` is the
+  internal mark it sets.
+- **Words** (Q11, Q12): the glossary's Rune entry says a Rune can carry an API, with no new term; its TSDoc carries the
+  carousel; no site page while the hooks are this branch's.
+
+**A correction found while building:** a plain rune carrying an API isn't a ward, so spreading it straight onto an
+element does nothing a ward does (its keys land as attributes). It's given to a ward, `createWard(carousel)`. Only a
+rune whose rune half is a ref already, as the Reorder group is, spreads on its own.
+
+**The tests** (Q13), each red first, or by a mutation where the code was already in: CW1, a plain rune with an API, a
+ward of it alone and beside the app's own rune, moving live as its API says, a spread of it its rune's keys alone; CW2, a
+behaviour with an API hearing `ward.drag`; CW3, development's clash, second API and a rune given twice unchanged; T19, the
+types (a misspelt key where it's written, a clash, both halves typed, a Stage's); CW4 on a server. With the API made
+enumerable, CW1, CW2 and CW4 go red. A ward ignores a key it doesn't take, so "its API never reaches the element" can't
+fail through a ward: the value's own spread is what shows it. Every Reorder test passes unedited.
+
+**The review** (two axes). Fixed: a bare function passed as the rune half, a behaviour written without `createRune`,
+was taken as a ref and did nothing; it's refused now, in the types (the ref form needs a `ref` of its own) and in
+development (CW3, T19). An API's members were writable, so `createReorder`'s `item`, read-only before, could be
+reassigned; each member is read-only now (CW3). The values that carry an API are marked by a hidden symbol, as `RUNE`
+and `CARRIED` mark theirs, where a module-level set held them; a plain rune's keys are read untracked, as
+`createRune(config)` reads them; the predicates are named. Left as they are: `StageRuneWithApiOf`'s name, where
+`StageRuneWithOf` would sit beside `StageRuneWith`, a Stage rune's config, which means something else; the test file's
+own `frames`, as fifty test files have one; and the matcher's closure a call, which runs once a utility, not a frame.
 
 ## Running it
 
