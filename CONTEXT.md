@@ -288,10 +288,10 @@ _Avoid_: stop propagation (the platform's, which stops every listener), tap lock
 
 **Drag controls**:
 A drag's start from outside its element (#431, Motion's `useDragControls`): controls made apart and given to one element or more, whose `start(event)` begins each one's drag from a pointer that went down elsewhere, a handle or a track, which the drag then follows as if it had pressed the element. `stop()` ends a drag as a release would; `cancel()` ends it where it is. With `dragListener={false}`, an element's own presses start none. A drag the controls start takes its **Drag claim** as any drag does. On Foldkit, `DragControls.make()` makes them, `w.DragControls(controls)` gives them to an element, and the `StartsDrag` element (`w.StartsDrag(controls, options)`) is the one a press on starts them from.
-_Avoid_: drag handle (a **Grip**; on Foldkit, a **Handle** is `Wardic.make`'s), drag trigger.
+_Avoid_: drag handle (one use of them; on the hooks, a **Grip**; on Foldkit, a **Handle** is `Wardic.make`'s), drag trigger.
 
 **Grip**:
-An element a user drags another **Ward** by, inside that Ward's **Subject** (the Ward it grips): a press on it starts that Ward's drag, and while one of the Ward's Grips is on the page, nothing else in it starts one. It's the Ward's tab stop for its keys, a **Keyboard reorder**'s lift among them, and touch still scrolls the page on the rest of the Subject. Its own motion is a Ward of its own. On the hooks, `createGrip(ward)` makes the Subject it's spread on one; on Reorder, `<Reorder.Grip>`.
+An element a user drags another **Ward** by, inside that Ward's **Subject** (the Ward it grips): a press on it starts that Ward's drag, and while one of the Ward's Grips is on the page, nothing else in it starts one. It's the Ward's tab stop for its keys, a **Keyboard reorder**'s lift among them, and touch still scrolls the page on the rest of the Subject. Its own motion is a Ward of its own. The hooks' alone: `createGrip(ward)` makes the Subject it's spread on one, and Reorder's `<Reorder.Grip>` is one. Foldkit and the components start a drag from part of an element with **Drag controls**, and have no Grip.
 _Avoid_: drag handle, handle (Foldkit's **Handle**), grabber, drag trigger.
 
 **Reorder group**:
@@ -644,7 +644,7 @@ _Avoid_: full element, motion component.
 - A **Chase** never **Settle**s on its own; it ends only when cancelled. Every other Primitive Settles and completes.
 - A **Recognizer** consumes an **Environment**'s input/geometry and emits an interaction signal — a **State recognizer** a boolean, a **Sample recognizer** Drag samples. A Recognizer is *not* a Primitive: event-driven, no **Settle**.
 - A **Fling** composes the `drag` Sample recognizer with an `inertia` Primitive, in the binding.
-- A **Grip** starts the drag of the **Ward** it grips from inside that Ward's **Subject**; **Drag controls** start one from anywhere.
+- On the hooks, a **Grip** starts the drag of the **Ward** it grips from inside that Ward's **Subject**; on Foldkit and the components, **Drag controls** start one, from inside it or from anywhere.
 - A **Ward** on the hooks is made of **Runes**; a **Behaviour** is the Rune that drives its drag, and a **Grip** says where that drag starts.
 - Stacked gesture states resolve through an **Override stack** to the target that feeds the multi-value Primitives (`springValues`/`animateValues`).
 - **FLIP** animates from a prior **Measurement** to the current one; a **Measurement** is geometry and a **Snapshot** is a cached value — never interchanged.

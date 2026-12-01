@@ -10,7 +10,7 @@
  * const controls = DragControls.make()
  * w.div([w.Drag("y"), w.DragControls(controls), w.DragListener(false)], [
  *   w.div([w.StartsDrag(controls), h.Style({ "touch-action": "none" })], ["⋮⋮"]),
- *   "a row dragged by its grip",
+ *   "a row dragged from its ⋮⋮ alone",
  * ])
  *
  * @module
