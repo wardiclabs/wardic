@@ -1,7 +1,7 @@
 ---
 title: Ward events
 description: On Solid 2, a ward tells its element's animations and gestures as events, to await, iterate or run an effect on.
-api: [WardEvents, WardEvent, WardSettled, WardGestures, WardElement, WardPoint, WardPointInfo, WardPressInfo, WardDragInfo]
+api: [WardEvents, WardEvent, WardSettled, WardGestures, WardElement, WardPoint, WardPointInfo, WardPressInfo, WardDragInfo, WardDragEndInfo]
 ---
 
 # Ward events
@@ -43,7 +43,7 @@ for await (const info of card.each("drag")) console.log(info.offset)
 | `settled` | An animation lands. | `onAnimationComplete` |
 | `hoverStart`, `hover`, `hoverEnd` | The pointer comes over the element, moves on it, and leaves. | `onHoverStart`, `onHoverEnd` |
 | `pressStart`, `tap`, `tapCancel` | A press begins, ends on the element, or ends elsewhere or is cancelled. | `onTapStart`, `onTap`, `onTapCancel` |
-| `dragStart`, `drag`, `dragEnd` | A drag starts, moves, and is let go. | `onDragStart`, `onDrag`, `onDragEnd` |
+| `dragStart`, `drag`, `dragEnd` | A drag starts, moves, and ends: let go, or taken away by the page. | `onDragStart`, `onDrag`, `onDragEnd` |
 | `directionLock` | With `dragDirectionLock`, the axis a drag locked to. | `onDirectionLock` |
 | `dragTransitionEnd` | The element comes to rest after it's let go. | `onDragTransitionEnd` |
 | `panSessionStart`, `panStart`, `pan`, `panEnd` | A pan's pointer goes down, it starts, moves, and ends. | `onPan…` |
@@ -60,3 +60,4 @@ A gesture's events need its [Feature](/guides/features), as its `while*` prop do
 - **`WardElement`:** the element an event happened on.
 - **`WardPoint`:** a point in the viewport, as `clientX` and `clientY` measure it.
 - **`WardPointInfo`**, **`WardPressInfo`**, **`WardDragInfo`:** a hover's or a press's event, a press's (with how it was made: `input` is `"pointer"` or `"keyboard"`), and a drag's or a pan's (its `point`, `delta`, `offset` and `velocity`).
+- **`WardDragEndInfo`:** a drag's or a pan's end, `dragEnd`'s and `panEnd`'s: its `WardDragInfo` and how it ended, `endedBy`: `"release"`, let go; `"cancel"`, the page took the pointer away (a `pointercancel`, a touch it scrolled by), which doesn't fling; `"lost"`, its release was never seen.

@@ -407,7 +407,7 @@ IN14, the limit's test, also catches the guard's run never ending.
 - **Motion** (`PanSession.handlePointerUp`, motion-dom 14.6.0) ends its session first, then maps the release. A throw there skips `onEnd` and `onSessionEnd`, unreported. It never maps a cancel.
 
 **Decided** (#1000's grill, 2026-11-29, Q1–Q9, and Q10–Q11 asked once built, each the recommendation):
-1. **A release whose mapping throws ends the gesture as a pointercancel does** (Q1, (a)). It's folded as a cancel: its `end` at the last mapped point, with the moves' velocity, so a drag with momentum still flings, and its claim or count given back, all in that event.
+1. **A release whose mapping throws ends the gesture as a pointercancel does** (Q1, (a)). It's folded as a cancel: its `end` at the last mapped point, with the moves' velocity, so a drag with momentum still flings, and its claim or count given back, all in that event. *Since ADR-0019's Amendment (#1042), a pointercancel ends with no velocity and says `endedBy: "cancel"`; this stand-in is marked, and still ends with the moves' velocity, as the release it is (`endedBy: "release"`).*
    - Rejected: drag controls' `cancel` (no velocity, `cancelled`), since the pointer was let go.
    - Rejected: the release's unmapped point, which mixes the screen's coordinates with the gesture's.
 2. **A pan's the same** (Q2): both watches' handlers are one, `mappedHandler`, and an event's stand-in is `standInFor`'s. Three's drag passes no mapping.
