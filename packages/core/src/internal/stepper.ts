@@ -42,8 +42,32 @@ export const durationOf = (duration: number): number => {
 
 // --- Tween -------------------------------------------------------------------
 
+/** A tween run's time, rewritten in place each tick (#895): a field, which V8 rewrites where it is. */
 export interface TweenState {
-  readonly elapsed: number
+  elapsed: number
+}
+
+/** A run's own Frame, rewritten in place each tick (#895): a blend's and the keyframes step's, a tween's as a {@link TweenFrame}. */
+export interface WritableFrame<A> {
+  value: A
+  done: boolean
+}
+
+/**
+ * A tween's own Frame, rewritten in place each tick: a class of its own, so no Frame whose `value` is a
+ * record shares its hidden class, and V8 keeps its `value` a number field it rewrites where it is. Its
+ * fields are assigned in the constructor, not declared with values: a field declared that way starts as
+ * `undefined`, and V8 would keep it able to hold anything, boxing each number stored in it.
+ */
+// #1031 (ADR-0030, *Amendment (#1031)*): as a `{ value, done }` literal it shared `blendedBy`'s Frame's hidden
+// class, whose `value` is a record, so each frame's number was boxed into it, 16 B a Subject.
+export class TweenFrame implements WritableFrame<number> {
+  declare value: number
+  declare done: boolean
+  constructor(value: number) {
+    this.value = value
+    this.done = false
+  }
 }
 
 /** A tween's options with every default filled in. */
@@ -102,19 +126,21 @@ export const resolveTween: (options: TweenOptions) => ResolvedTween = /*#__PURE_
 
 export const initTween = (): TweenState => ({ elapsed: 0 })
 
-/** One frame of a resolved tween. */
+/** One frame of a resolved tween, into its run's `state` and `frame`: nothing made (#895). */
 export const stepTween = (
   state: TweenState,
+  frame: WritableFrame<number>,
   dt: number,
   from: number,
   to: number,
   tween: ResolvedTween,
-): StepResult<TweenState, number> => {
+): void => {
   const elapsed = state.elapsed + dt
+  state.elapsed = elapsed
   const active = Math.max(0, elapsed - tween.delay)
   const t = Scalar.clamp(active / tween.duration, 0, 1)
-  const eased = tween.ease(t)
-  return { state: { elapsed }, value: Scalar.lerp(from, to, eased), done: elapsed >= tween.delay + tween.duration }
+  frame.value = Scalar.lerp(from, to, tween.ease(t))
+  frame.done = elapsed >= tween.delay + tween.duration
 }
 
 // --- A run of repeats, and keyframes (#226) ----------------------------------

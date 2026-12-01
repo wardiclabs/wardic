@@ -127,7 +127,9 @@ export const drive: {
       start: () => {
         const writable = writableOf(head)
         const at = head.time
-        let time = at
+        // Its own time, on a field (#895): a number a closure holds is boxed again at every store. Not the
+        // head's: every machine driven through it keeps its own, and writes it there.
+        const own = { time: at }
         let step = runFrom(self, at)
         // Its first tick lands at `at` when it starts partway through, whatever the `dt`.
         let landing = at > 0
@@ -138,7 +140,7 @@ export const drive: {
           if (landing) {
             landing = false
             last = step(0)
-            writable.time = time
+            writable.time = own.time
             return last
           }
           if (head.paused) {
@@ -147,18 +149,22 @@ export const drive: {
             return held
           }
           held = undefined
-          const by = tickOf(head, dt, Machine.MAX_DT)
+          // At speed 1 within the clamp, the frame's own `dt` (#1031): a number made here is boxed again as it's
+          // passed to a step V8 hasn't inlined, 16 B a run a frame, and whether it's inlined turns on when its
+          // optimised code was compiled. `tickOf` gives that same number.
+          let by = dt
+          if (head.speed !== 1 || dt > Machine.MAX_DT) by = tickOf(head, dt, Machine.MAX_DT)
           if (by >= 0) {
-            time += by
-            writable.time = time
+            own.time += by
+            writable.time = own.time
             last = step(by)
             return last
           }
-          time = Math.max(0, time + by)
-          writable.time = time
-          step = runFrom(self, time)
+          own.time = Math.max(0, own.time + by)
+          writable.time = own.time
+          step = runFrom(self, own.time)
           last = step(0)
-          if (time === 0) return settled(last)
+          if (own.time === 0) return settled(last)
           return last
         }
       },

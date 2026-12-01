@@ -51,6 +51,7 @@ import * as Frame from "./Frame.ts"
 import * as FrameLoop from "./FrameLoop.ts"
 import * as InterpolatorRegistry from "./InterpolatorRegistry.ts"
 import { sourceOf } from "./internal/driven.ts"
+import * as LerpsNumbers from "./internal/lerpsNumbers.ts"
 import { cachedResolver, checked, finite } from "./internal/options.ts"
 import {
   initDecay,
@@ -70,9 +71,12 @@ import {
   stopTimesOf,
   timeIn,
   stepTween,
+  type WritableFrame,
   TweenFields,
+  TweenFrame,
 } from "./internal/stepper.ts"
 import * as Inertia from "./Inertia.ts"
+import * as Scalar from "./Scalar.ts"
 import type * as Point from "./Point.ts"
 import * as Spring from "./Spring.ts"
 import * as UnitScale from "./UnitScale.ts"
@@ -95,7 +99,8 @@ export interface Machine<out F extends Frame.Frame<unknown>> extends Pipeable, I
   readonly [TypeId]: { readonly _F: Covariant<F> }
   /**
    * One run: a step from each tick's `dt` (seconds, as the Clock reports it) to that tick's
-   * Frame. Each run holds its own state, so a machine can be started any number of times.
+   * Frame. Each run holds its own state, so a machine can be started any number of times. A Frame
+   * is the run's until its next step, which may rewrite it in place: copy one to keep it.
    */
   readonly start: () => (dt: number) => F
   /**
@@ -729,13 +734,12 @@ const isMultiPhysics = (frame: Frame.Frame<unknown>): frame is Frame.MultiPhysic
   Predicate.isObject((frame as Frame.MultiPhysics).velocity)
 
 /**
- * A Frame its Stream consumer owns: a record `value`, and a record `velocity` beside it, copied,
- * since a step may rewrite them in place (`springValues`, ADR-0030 decision 11). Any other Frame
- * passes as it is: a leaf's is fresh each tick, and a held one is never rewritten. On the
- * per-frame path (ADR-0025): statement `if`s and plain calls.
+ * A Frame its Stream consumer owns, copied, since a step may rewrite it in place: a record `value`, and
+ * a record `velocity` beside it (`springValues`, ADR-0030 decision 11), and any other Frame whole (a
+ * tween's, ADR-0030 *Amendment (#895)*). On the per-frame path (ADR-0025): statement `if`s and plain calls.
  */
 const owned = <F extends Frame.Frame<unknown>>(frame: F): F => {
-  if (!Predicate.isObject(frame.value)) return frame
+  if (!Predicate.isObject(frame.value)) return { ...frame }
   if (isMultiPhysics(frame)) {
     // A `springValues` Frame's arrays are its run's, rewritten each tick: its copy is its records alone (#663).
     if (Frame.isSpringValues(frame)) return { value: { ...frame.value }, velocity: { ...frame.velocity }, done: frame.done } as unknown as F
@@ -759,8 +763,8 @@ export type Streamed<F> = F extends Frame.SpringValues ? Frame.MultiPhysics : F
  * yield* Machine.toStream(fadeIn).pipe(Stream.runForEach((frame) => Effect.sync(() => draw(frame.value))))
  */
 // Each subscription's run under the machine's one span, with a `<name>: subscribe` debug log annotated
-// with its attributes; per-frame work is unlogged. A record Frame is copied (`owned`) before it's
-// emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11). A
+// with its attributes; per-frame work is unlogged. Every Frame is copied (`owned`) before it's
+// emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11; #895). A
 // Stream, not a Channel: measured 2026-11-02, Stream's own layers were ~5% of a pull of the Clock's
 // ticks, and elements never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
 export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stream.Stream<Streamed<F>, never, Clock.Clock> =>
@@ -793,8 +797,8 @@ export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stre
 // A plain call, typed `(frame) => undefined`, so a sink that returns an Effect doesn't compile
 // (ADR-0027, decision 8). Dies if the step or the sink throws, or with the loop's own failure. One span
 // per run, with a `<name>: start` debug log. The token (#200, ADR-0027 *Amendment (#200)*): it leaves the
-// loop at once, as an interrupted run does, about a sixth of the cost. `springValues` rewrites one Frame
-// per run (ADR-0030, decision 11). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
+// loop at once, as an interrupted run does, about a sixth of the cost. `springValues`, a tween, the
+// blends and `keyframesValues` rewrite one Frame per run (ADR-0030, decision 11 and *Amendments (#895, #1031)*). A machine built with a service: `Effect.flatMap(Machine.run(sink))`.
 export const run: {
   <F extends Frame.Frame<unknown>>(sink: FrameLoop.Sink<F>): (self: Machine<F>) => Effect.Effect<F, never, FrameLoop.FrameLoop>
   <F extends Frame.Frame<unknown>>(
@@ -829,17 +833,19 @@ export interface RunOptions {
 // --- The leaves --------------------------------------------------------------
 
 /** A tween's step from 0 elapsed: `tween`'s, and each of `animate`'s and `keyframes`' Intervals. */
+// In place (#895, ADR-0030 *Amendment (#895)*): its time and its Frame are its run's, made at `start()` and
+// rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
 const tweenLeaf = (from: number, to: number, tween: ResolvedTween, span: Span): Machine<Frame.Frame<number>> =>
   make({
     settles: true,
     span,
     start: () => {
-      let state = initTween()
+      const state = initTween()
+      const frame = new TweenFrame(from)
       // Per frame (ADR-0025): the tween resolved when the machine is built, `dt` clamped (#78).
       return (dt) => {
-        const result = stepTween(state, Math.min(dt, MAX_DT), from, to, tween)
-        state = result.state
-        return { value: result.value, done: result.done }
+        stepTween(state, frame, Math.min(dt, MAX_DT), from, to, tween)
+        return frame
       }
     },
   })
@@ -851,7 +857,8 @@ const tweenSpan = (from: number, to: number, duration: number): Span => ({
 })
 
 /**
- * A tween from `from` to `to` over `options.duration`, eased by its `ease`, after its `delay`.
+ * A tween from `from` to `to` over `options.duration`, eased by its `ease`, after its `delay`. Its Frame is
+ * the run's, rewritten every tick: copy one to keep it.
  *
  * @example
  * const slide = Machine.tween(0, 240, { duration: 0.4, ease: "easeInOut" })
@@ -1375,6 +1382,7 @@ const resolveAnimate: (options: AnimateOptions) => ResolvedAnimate = cachedResol
  * `"mirror"`), and `reverse` swaps its ends. `delay` holds once, before the first play, as Motion's
  * does, and `repeatDelay` after each play but the last, where it ended. Each play starts the moment the
  * one before ends; a finite `repeat` settles once the last ends, and `repeat: Infinity` never settles.
+ * Its Frame may be the run's, rewritten every tick: copy one to keep it.
  *
  * @example
  * const breathe = Machine.animate(1, 1.08, { duration: 1.2, ease: "easeInOut", repeat: Infinity, repeatType: "mirror" })
@@ -1478,8 +1486,62 @@ export const keyframes = (stops: ReadonlyArray<number>, options: KeyframesOption
 /** One key's blend at a progress `t`, given whether that progress Frame is the run's last. */
 type Blender = InterpolatorRegistry.KeyBlend
 
+/** An `InterpolatorRegistry`'s service. */
+type Registry = InterpolatorRegistry.InterpolatorRegistry["Service"]
+
 /**
- * Each key's blender from `from[key]` (its target when absent) to `to[key]`, built once through the
+ * How a key moves from one value to the next, decided once per leg: a `Lerp` is a pair of numbers core's
+ * number blend takes, computed in the run's loop from its ends; a `Blend` is any other, through its blender.
+ */
+// #1036 (ADR-0030, *Amendment (#1036)*): the number blend's frames with no call to make.
+type Plan =
+  | { readonly _tag: "Lerp"; readonly from: number; readonly to: number }
+  | { readonly _tag: "Blend"; readonly blend: Blender }
+
+/** A key's plan through its blender. */
+const blendPlan = (blend: Blender): Plan => ({ _tag: "Blend", blend })
+
+/** A key's plan computed in the loop, from `from` to `to`. */
+const lerpPlan = (from: number, to: number): Plan => ({ _tag: "Lerp", from, to })
+
+/**
+ * A leg's plans laid out for its run's loop: key `i`'s blender at `blenders[i]`, `null` for a `Lerp`, whose
+ * ends are at `2i` and `2i + 1` of `ends`.
+ */
+// #1036: the layout measured fastest. A key that isn't a `Lerp` reads what it read before; a flag and each end in
+// arrays of their own lost most of keyframes' gain, and cost 4–9% where no key was a `Lerp`. The ends in a plain
+// array: a `Float64Array` cost each start 230–565 B more, and no less a frame.
+interface Lanes {
+  readonly blenders: ReadonlyArray<Blender | null>
+  readonly ends: ReadonlyArray<number>
+}
+
+/** A plan's blender, `null` for a `Lerp`. */
+const blenderOf = (plan: Plan): Blender | null => {
+  if (plan._tag === "Lerp") return null
+  return plan.blend
+}
+
+/** `plans`, laid out. */
+const lanesOf = (plans: ReadonlyArray<Plan>): Lanes => {
+  // Per leg (#460): `Arr`'s loops.
+  const ends = new Array<number>(2 * plans.length).fill(0)
+  Arr.forEach(plans, (plan, i) => {
+    if (plan._tag === "Blend") return
+    ends[2 * i] = plan.from
+    ends[2 * i + 1] = plan.to
+  })
+  return { blenders: Arr.map(plans, blenderOf), ends }
+}
+
+/** Each key of a leg, in `to`'s order, and its lanes. */
+interface KeyLanes {
+  readonly keys: ReadonlyArray<string>
+  readonly lanes: Lanes
+}
+
+/**
+ * Each key's plan from `from[key]` (its target when absent) to `to[key]`, built once through the
  * `InterpolatorRegistry`.
  *
  * - **A Key rule first** (ADR-0035): the Environment's rule for the key by name, when one takes the
@@ -1487,18 +1549,19 @@ type Blender = InterpolatorRegistry.KeyBlend
  *   element at its old value until the run's last Frame (ADR-0024, decision 4), grow a value from its
  *   Animatable none (ADR-0015, *Amendment (#61)*), and blend a list item by item.
  * - **Else by value**: the registry's blend. A pair it can't blend is a Discrete pair and switches
- *   at the first Frame past 0 (ADR-0024, decision 3).
+ *   at the first Frame past 0 (ADR-0024, decision 3). A pair of numbers the registry blends with
+ *   core's number blend is a `Lerp`.
  */
-const blendersFor: (
+const keyLanesFor: (
   from: Readonly<Values.Values>,
   to: Readonly<Values.Values>,
-) => Effect.Effect<ReadonlyArray<readonly [key: string, blend: Blender]>, never, InterpolatorRegistry.InterpolatorRegistry> =
+) => Effect.Effect<KeyLanes, never, InterpolatorRegistry.InterpolatorRegistry> =
   // Per leg (#460): one Effect a key, in `to`'s order, and no record built between.
   Effect.fnUntraced(function* (from: Readonly<Values.Values>, to: Readonly<Values.Values>) {
-    const registry = yield* InterpolatorRegistry.InterpolatorRegistry
+    const plan = yield* planner
     const keys = Rec.keys(to)
-    const blenders = yield* Effect.forEach(keys, (key) => blenderFor(registry, key, startOf(from, key, to[key]), to[key]))
-    return Arr.zip(keys, blenders)
+    const plans = yield* Effect.forEach(keys, (key) => plan(key, startOf(from, key, to[key]), to[key]))
+    return { keys, lanes: lanesOf(plans) }
   })
 
 /** `key`'s start in `from`, else its target `b`: a statement (#460), as `Rec.get` reads an own key. */
@@ -1507,58 +1570,136 @@ const startOf = (from: Values.Values, key: string, b: number | string): number |
   return from[key]
 }
 
-/** `key`'s blender from `a` to `b` ({@link blendersFor}'s, and each of a keyframes Interval's, #429). */
-const blenderFor = (registry: InterpolatorRegistry.InterpolatorRegistry["Service"], key: string, a: number | string, b: number | string): Effect.Effect<Blender> =>
+/** A leg's planner: `key`'s plan from `a` to `b` ({@link keyLanesFor}'s, and each of a keyframes Interval's, #429). */
+type Planner = (key: string, a: number | string, b: number | string) => Effect.Effect<Plan>
+
+/** `registry`'s planner, its number check read once a leg. */
+const plannerOf = (registry: Registry): Planner => {
+  const lerps = LerpsNumbers.lerpsNumbersOf(registry)
+  // Per key, each leg (#460): statements. #1036: a Key rule is asked first, and keeps any pair it takes; the
+  // registry then says whether core's number blend reads a pair of numbers, not a kind an app registered ahead.
+  return (key, a, b) => {
+    const ruled = registry.keyBlendOf(key, a, b)
+    if (Option.isSome(ruled)) return Effect.map(ruled.value, blendPlan)
+    if (Predicate.isString(a)) return resolvedPlan(registry, a, b)
+    if (Predicate.isString(b)) return resolvedPlan(registry, a, b)
+    if (lerps(a, b)) return Effect.succeed(lerpPlan(a, b))
+    return resolvedPlan(registry, a, b)
+  }
+}
+
+/** The Environment's planner. */
+const planner: Effect.Effect<Planner, never, InterpolatorRegistry.InterpolatorRegistry> = Effect.map(InterpolatorRegistry.InterpolatorRegistry, plannerOf)
+
+/** The registry's blend of `a` and `b`, as a plan. */
+const resolvedPlan = (registry: Registry, a: number | string, b: number | string): Effect.Effect<Plan> =>
   // No rule takes it: the registry's blend, through a blender made here, as before #61. A blender
   // made by one shared factory for every key made its call site megamorphic, and Node's string
   // workloads 7–9% slower per frame (#61's bench).
-  Option.getOrElse(registry.keyBlendOf(key, a, b), () => Effect.map(registry.resolve(a, b), (blend): Blender => (t) => blend(t)))
+  Effect.map(registry.resolve(a, b), (blend) => blendPlan((t) => blend(t)))
 
 /**
- * Every key's blend at one progress Frame. On the per-frame path (ADR-0025): a loop over the
- * `[key, blender]` pairs built with the machine, not `Rec.map`, which spreads the record and then
- * reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
+ * A blend run's record of `keys`, each key there from the start, unset: a number stored there each frame is
+ * boxed once, and every copy of the record takes that box as it is. Made empty, V8 would keep a number
+ * key's field a raw number, and a copy that reads it would box it again.
  */
-const blendAt = (
-  blenders: ReadonlyArray<readonly [key: string, blend: Blender]>,
-  t: number,
-  done: boolean,
-): Frame.Frame<Values.Values> => {
-  const value: Record<string, number | string> = {}
-  for (const pair of blenders) value[pair[0]] = pair[1](t, done)
-  return { value, done }
+// #1031 (ADR-0030, *Amendment (#1031)*): Chromium's `Object.assign` boxed each number at each of the Blend
+// sink's three copies a frame (the Snapshot, `keepFrame`'s record, the gate's `write`), 12 B a key each. V8
+// decides a field's form from its first value: `null` keeps it one that holds anything.
+// Per element at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
+// key read by a function made once, so a start makes its record and nothing else: an `Arr.map` of the keys and an
+// `Arr.reduce` cost each start 300 B, and bench:solid's bytes per element per round +2% (#1031).
+const seededRecordOf = <A>(items: ReadonlyArray<A>, keyOf: (item: A) => string): Record<string, number | string> => {
+  const record: Record<string, number | string | null> = {}
+  for (let i = 0; i < items.length; i++) {
+    const key = keyOf(items[i])
+    // `__proto__` would set the record's prototype, not add a key: its first store meets it as before.
+    if (key !== "__proto__") record[key] = null
+  }
+  return record as Record<string, number | string>
 }
+
+/** A keyframes Track's key. */
+const trackKey = (track: Track): string => track.key
+
+/**
+ * `progress`'s run with every key blended at the progress `at` reads off its Frame. On the per-frame path
+ * (ADR-0025): a loop over the keys and their lanes, laid out with the leg, not `Rec.map`, which spreads the
+ * record and then reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
+ */
+// In place (#895, ADR-0030 *Amendment (#895)*): its record and its Frame are its run's, made at `start()` and
+// rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
+const blendedBy = <F extends Frame.Frame<unknown>>(
+  progress: Machine<F>,
+  { keys, lanes }: KeyLanes,
+  at: (frame: F) => number,
+): Machine<Frame.Frame<Values.Values>> =>
+  make({
+    settles: progress.settles,
+    span: progress.span,
+    start: () => {
+      const step = progress.start()
+      const frame: WritableFrame<Record<string, number | string>> = { value: seededRecordOf(keys, identity), done: false }
+      const { blenders, ends } = lanes
+      return (dt) => {
+        const stepped = step(dt)
+        const t = at(stepped)
+        const done = stepped.done
+        const value = frame.value
+        // A `Lerp` through `Scalar.lerp`, the number blend's own step, so its frames are that blend's. In each
+        // loop, not a function both call: called, one key's frame allocated 36.8 B in Node, not 20.8 (#1036).
+        for (let i = 0; i < keys.length; i++) {
+          const blend = blenders[i]
+          if (Predicate.isNull(blend)) {
+            value[keys[i]] = Scalar.lerp(ends[2 * i], ends[2 * i + 1], t)
+            continue
+          }
+          value[keys[i]] = blend(t, done)
+        }
+        frame.done = done
+        return frame
+      }
+    },
+  })
+
+/** A tween's progress, 0 to 1. */
+const tweenProgressOf = (frame: Frame.Frame<number>): number => frame.value
+
+/** A progress spring's progress, 0 to 1 from its 0 to 100 (#663: its one key by index). */
+const springProgressOf = (frame: Frame.SpringValues): number => frame.positions[0] / 100
 
 /**
  * A bag of values tweened from `from` to `to`, each key blended as its Environment blends it: numbers,
  * unit strings, complex values, and its own kinds, such as `@wardic/dom`'s colours. One tween drives every
  * key, so the repeats and `delay` apply to the whole bag. A pair that can't blend switches at the first
  * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides an element.
- * Building it needs the `InterpolatorRegistry`, once.
+ * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
+ * every tick: copy one to keep it.
  *
  * @example
  * const fade = yield* Machine.animateValues({ opacity: 0, color: "#bf616a" }, { opacity: 1, color: "#a3be8c" }, { duration: 0.3 })
  */
 // One `animate(0, 1, options)` progress drives every key; `done` is its Frame's. Key rules: ADR-0024,
-// ADR-0035. The registry is consulted once: each key resolves to a pure blender; per tick,
-// `keys.length` direct calls.
+// ADR-0035. The registry is consulted once: each key resolves to a pure blender, or, a pair of numbers
+// core's number blend takes, to its ends (#1036); per tick, a direct call for each key but those.
 export const animateValues = (
   from: Readonly<Values.Values>,
   to: Readonly<Values.Values>,
   options: AnimateOptions = NO_OPTIONS,
 ): Effect.Effect<Machine<Frame.Frame<Values.Values>>, never, InterpolatorRegistry.InterpolatorRegistry> =>
   // Per leg (#460): the combinators called data-first.
-  Effect.map(blendersFor(from, to), (blenders) =>
+  Effect.map(keyLanesFor(from, to), (keyed) =>
     withSpan(
-      map(animate(0, 1, options), (progress) => blendAt(blenders, progress.value, progress.done)),
+      blendedBy(animate(0, 1, options), keyed, tweenProgressOf),
       "wardic.animateValues",
-      { attributes: { keys: blenders.length } },
+      { attributes: { keys: keyed.keys.length } },
     ))
 
 /**
  * A bag of values blended from `from` to `to` by one spring's progress: the spring runs from rest on a
  * 0 to 100 progress, and each key is blended at progress / 100. It's how a spring moves values that
- * aren't numbers, a colour or a unit string, as Motion's spring does.
+ * aren't numbers, a colour or a unit string, as Motion's spring does. Its Frame and its record are the
+ * run's, rewritten every tick: copy one to keep it.
  *
  * - **The progress spans 0 to 100**, as a number going 100 would, so `restDelta` and `restSpeed` mean
  *   the same for both, and a string key beside an `x` going 0 to 100 lands with it.
@@ -1575,41 +1716,40 @@ export const springBlend = (
   options: SpringOptions = NO_OPTIONS,
 ): Effect.Effect<Machine<Frame.Frame<Values.Values>>, never, InterpolatorRegistry.InterpolatorRegistry> =>
   // Per leg (#460): the combinators called data-first.
-  Effect.map(blendersFor(from, to), (blenders) =>
+  Effect.map(keyLanesFor(from, to), (keyed) =>
     withSpan(
       // Its one key read by index (#663).
-      map(springValues({ progress: 100 }, options, { from: { progress: 0 }, velocity: { progress: 0 }, records: "value" }), (frame) =>
-        blendAt(blenders, frame.positions[0] / 100, frame.done)),
+      blendedBy(springValues({ progress: 100 }, options, { from: { progress: 0 }, velocity: { progress: 0 }, records: "value" }), keyed, springProgressOf),
       "wardic.springBlend",
-      { attributes: { keys: blenders.length } },
+      { attributes: { keys: keyed.keys.length } },
     ))
 
 /**
- * One key's keyframes in a bag (#429): its stops' times in a pass, and a blender for each Interval,
- * read from first to last (`forward`) and, when a pass can read them from last to first, that way
- * too (`backward`), as Motion's mirrored generator builds its own.
+ * One key's keyframes in a bag (#429): its stops' times in a pass, and each Interval's plan, laid out,
+ * read from first to last (`forward`, `forwardEnds`) and, when a pass can read them from last to first,
+ * that way too (`backward`, `backwardEnds`), as Motion's mirrored generator builds its own.
  */
+// #1036: each direction's lanes flat on the Track, read in one step a frame. Read through a `Lanes` record,
+// keyframes with no `Lerp` (an app's number kind registered ahead) ran 7% slower a frame in Bun.
 interface Track {
   readonly key: string
   readonly stopTimes: ReadonlyArray<number>
-  readonly forward: ReadonlyArray<Blender>
-  readonly backward: ReadonlyArray<Blender>
+  readonly forward: Lanes["blenders"]
+  readonly forwardEnds: Lanes["ends"]
+  readonly backward: Lanes["blenders"]
+  readonly backwardEnds: Lanes["ends"]
 }
 
-/** No blenders: a Track whose passes never read its stops from last to first. */
-const NO_BLENDERS: ReadonlyArray<Blender> = []
+/** No lanes: a Track whose passes never read its stops from last to first. */
+const NO_LANES: Lanes = { blenders: [], ends: [] }
 
-/** `key`'s blender for each Interval through `stops` (two or more). */
-const intervalBlenders = (
-  registry: InterpolatorRegistry.InterpolatorRegistry["Service"],
-  key: string,
-  stops: ReadonlyArray<number | string>,
-): Effect.Effect<ReadonlyArray<Blender>> =>
-  Effect.all(Arr.map(Arr.range(0, stops.length - 2), (i) => blenderFor(registry, key, stops[i], stops[i + 1])))
+/** `key`'s plan for each Interval through `stops` (two or more), laid out. */
+const intervalLanes = (plan: Planner, key: string, stops: ReadonlyArray<number | string>): Effect.Effect<Lanes> =>
+  Effect.map(Effect.all(Arr.map(Arr.range(0, stops.length - 2), (i) => plan(key, stops[i], stops[i + 1]))), lanesOf)
 
 /** `key`'s Track through `given` in a pass of `duration` seconds, its stops at `times` when there's one each. */
 const trackFor = (
-  registry: InterpolatorRegistry.InterpolatorRegistry["Service"],
+  plan: Planner,
   key: string,
   given: Arr.NonEmptyReadonlyArray<number | string>,
   times: ReadonlyArray<number> | undefined,
@@ -1618,9 +1758,16 @@ const trackFor = (
 ): Effect.Effect<Track> => {
   const stops = stopsOf(given, given[0])
   return Effect.all({
-    forward: intervalBlenders(registry, key, stops),
-    backward: Bool.match(flips, { onTrue: () => intervalBlenders(registry, key, Arr.reverse(stops)), onFalse: () => Effect.succeed(NO_BLENDERS) }),
-  }).pipe(Effect.map(({ forward, backward }): Track => ({ key, stopTimes: stopTimesOf(stops.length, times, duration), forward, backward })))
+    forward: intervalLanes(plan, key, stops),
+    backward: Bool.match(flips, { onTrue: () => intervalLanes(plan, key, Arr.reverse(stops)), onFalse: () => Effect.succeed(NO_LANES) }),
+  }).pipe(Effect.map(({ forward, backward }): Track => ({
+    key,
+    stopTimes: stopTimesOf(stops.length, times, duration),
+    forward: forward.blenders,
+    forwardEnds: forward.ends,
+    backward: backward.blenders,
+    backwardEnds: backward.ends,
+  })))
 }
 
 /**
@@ -1628,7 +1775,8 @@ const trackFor = (
  * blends it, as `animateValues`' are. One run drives every key: its `duration`, `ease` (one, or one per
  * stretch) and repeats are the bag's. Each key has its own stops, at their places in `times` when there's
  * one per stop, evenly spaced otherwise. A key with one stop holds it, and one with none is left out.
- * Building it needs the `InterpolatorRegistry`, once.
+ * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
+ * every tick: copy one to keep it.
  */
 // #429. An Interval blends as a pair does: a Discrete pair switches at its first Frame past 0, and a Key
 // rule that holds a key until the run's last Frame (`@wardic/dom`'s for a key that hides an element) sees only the
@@ -1641,36 +1789,50 @@ export const keyframesValues: (
   function* (stops: Readonly<Record<string, ReadonlyArray<number | string>>>, options: KeyframesOptions = NO_OPTIONS) {
     const resolved = resolveKeyframes(options)
     const { run, eases, reverse } = resolved
-    const registry = yield* InterpolatorRegistry.InterpolatorRegistry
+    const plan = yield* planner
     const flips = Bool.or(reverse, run.mirrors)
     const duration = run.tween.duration
     const tracks = yield* Effect.all(
       Arr.filterMap(Rec.toEntries(stops), ([key, given]) =>
         Arr.match(given, {
           onEmpty: () => Result.failVoid,
-          onNonEmpty: (some) => Result.succeed(trackFor(registry, key, some, resolved.times, duration, flips)),
+          onNonEmpty: (some) => Result.succeed(trackFor(plan, key, some, resolved.times, duration, flips)),
         })),
     )
     const machine = make({
       settles: Number.isFinite(resolved.repeat),
       span: { name: "wardic.keyframesValues", attributes: {} },
       start: () => {
-        let elapsed = 0
+        // Its time on a field, which V8 rewrites where it is: a closure's `let` boxed each frame's number (#1031).
+        const state = initTween()
         const pass: Pass = { within: 0, reversed: false, flipped: false }
+        // In place (#1031): its record and its Frame are its run's, rewritten each tick, as `blendedBy`'s are.
+        const frame: WritableFrame<Record<string, number | string>> = { value: seededRecordOf(tracks, trackKey), done: false }
         // Per frame (ADR-0025): one time, `dt` clamped (#78); a loop over the Tracks built with the machine.
         return (dt): Frame.Frame<Values.Values> => {
-          elapsed += Math.min(dt, MAX_DT)
+          const elapsed = state.elapsed + Math.min(dt, MAX_DT)
+          state.elapsed = elapsed
           const done = passAt(elapsed, run, reverse, pass)
           const time = timeIn(pass, duration)
-          const value: Record<string, number | string> = {}
+          const value = frame.value
           for (const track of tracks) {
             const i = intervalAt(time, track.stopTimes)
             const eased = eases[i % eases.length](intervalProgress(time, track.stopTimes, i))
             let blenders = track.forward
             if (pass.flipped) blenders = track.backward
-            value[track.key] = blenders[i](eased, done)
+            // A `Lerp` through `Scalar.lerp`, as `blendedBy`'s loop computes one (#1036). Its ends are read
+            // only for a `Lerp`: read for every Interval, a bag of string keys ran 5–6% slower a frame in Bun.
+            const blend = blenders[i]
+            if (Predicate.isNull(blend)) {
+              let ends = track.forwardEnds
+              if (pass.flipped) ends = track.backwardEnds
+              value[track.key] = Scalar.lerp(ends[2 * i], ends[2 * i + 1], eased)
+              continue
+            }
+            value[track.key] = blend(eased, done)
           }
-          return { value, done }
+          frame.done = done
+          return frame
         }
       },
     })

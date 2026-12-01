@@ -70,7 +70,7 @@ Input-event code (recognizers, reorder, the held pointer) runs per gesture event
 - **No `!` here either.**
   - An index that is in range by construction is a plain read, `xs[i]`, never `Arr.getUnsafe(xs, i)`: that's a `dual` call with a bounds check, which V8 doesn't reduce to an index (×2.5–6 a read, and every frame workload faster without it; ADR-0030). tsconfig has no `noUncheckedIndexedAccess`, so `xs[i]` already types as `T`. Lint holds it in the per-frame loop files and `Easing.ts`.
   - A value that is present by construction uses `UndefinedOr.getOrThrow(x)`, which measured free. It throws (a defect) rather than returning `undefined`.
-  - A loop over a record's keys runs over an array of `[key, value]` pairs built when the stream is built (`Rec.toEntries`).
+  - A loop over a record's keys runs over an array of `[key, value]` pairs built when the stream is built (`Rec.toEntries`), or over its keys beside arrays of what each needs, as a blend's keys and their lanes (#1036).
 - **Arithmetic stays arithmetic:** `a + b`, not `Num.sum(a, b)`.
 
 A change on the per-frame path is checked with `bun run bench:core --base main`. A workload fails when it's more than 5% slower with three pairs in four slower, or when Node's bytes per frame rise more than 5% (ADR-0025, decision 4), in an engine's run and again in its rerun (ADR-0025, *Amendment (#545)*). A noisy engine runs once more before the bench gives up on it.
@@ -114,6 +114,7 @@ Code that runs **once per element as it mounts** follows the hot path's rules, b
 - dom's Batch members (`unstable/BatchMembers`, solid's `batch.ts` until #672; #665): a Batch's per-member loops at creation and at each change, as core's change (ADR-0025, *Amendment (#665)*).
 - `@wardic/dom`'s Keyboard press check (`internal/keyboard-press.ts`, #709): `takesFocus` and `makeFocusable`, per pressable element as it mounts (ADR-0025, *Amendment (#709)*).
 - solid's `Reorder.BatchItem` on Solid 1 (`batch-reorder-group.tsx`, #712): its element made as `<Dynamic>` makes one, and its style, tab stop and `aria-describedby` written on it directly, the group's shared by every item (ADR-0025, *Amendment (#712)*).
+- core's blend and keyframes records (`seededRecordOf`, `Machine.ts`, a per-frame file lint already lets loop; #1031): each run's record made with its keys at its start, a mount's and every Retarget's (ADR-0030, *Amendment (#1031)*).
 
 Measured with `bench:solid --base main`: a warm mount −3.3% on Solid 1 and −1.9% on Solid 2, cold −3.9% and −2.4%, and each element allocating 5.0% and 4.1% less a round.
 

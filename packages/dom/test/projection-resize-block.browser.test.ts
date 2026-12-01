@@ -19,7 +19,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { afterEach, beforeEach } from "vitest"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
-import { clearStages, el, endOfTask, type Engine, fireFrame, fireFrames, makeEngine, makeSink, stage, stubFrames, unstubFrames, wait } from "./projection-harness.ts"
+import { clearStages, el, endOfTask, type Engine, fireFrame, fireFrames, makeEngine, makeSink, realNow, stage, stubFrames, unstubFrames, wait } from "./projection-harness.ts"
 import { resizeTo, viewportSettled } from "./viewport.ts"
 import * as Option from "effect/Option"
 import * as Scheduler from "effect/Scheduler"
@@ -229,7 +229,7 @@ describe("a window resize blocks the next Measure pass (ADR-0018, Amendment (#39
     const at: Array<number> = []
     for (let k = 0; k < 5; k++) {
       fakeWidth(width - 40 * (k + 1))
-      at.push(performance.now())
+      at.push(realNow())
       if (k < 4) await wait(100)
     }
     const gaps = at.slice(1).map((t, i) => t - at[i]!)

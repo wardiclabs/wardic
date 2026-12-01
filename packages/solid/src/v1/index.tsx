@@ -17,7 +17,7 @@
  *
  * @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566).
  */
-export const VERSION = "2.1.1"
+export const VERSION = "2.1.2"
 
 /**
  * `WardicProvider` (one Effect runtime + `AtomRegistry` per ADR-0006), the
@@ -184,6 +184,8 @@ export {
   streamToSignal,
 } from "./bridge.tsx"
 export type {
+  /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */
+  WardicDragEndInfo,
   /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */
   WardicDragInfo,
   /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */

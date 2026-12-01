@@ -13,6 +13,7 @@
 import type * as Drag from "@wardic/core/Drag"
 import type * as InputSource from "@wardic/core/InputSource"
 import type * as Recognizer from "@wardic/core/Recognizer"
+import * as Match from "effect/Match"
 
 /** A point in the viewport. */
 export interface WardicPoint {
@@ -36,6 +37,16 @@ export interface WardicDragInfo {
   readonly offset: WardicPoint
   readonly delta: WardicPoint
   readonly velocity: WardicPoint
+}
+
+/** A drag's or a pan's end (Motion's `PanInfo` at `onDragEnd`): its {@link WardicDragInfo}, and how it ended (#1042). */
+export interface WardicDragEndInfo extends WardicDragInfo {
+  /**
+   * How it ended: `"release"`, let go; `"cancel"`, the platform took the pointer away (a `pointercancel`:
+   * the page scrolled under a touch), which doesn't fling; `"lost"`, its release never came (a **Stale
+   * gesture**). A drag its controls cancelled tells no end.
+   */
+  readonly endedBy: Exclude<Drag.EndedBy, "controls">
 }
 
 /** How a press was made: by a pointer, or a **Keyboard press**. */
@@ -70,6 +81,19 @@ export const pointInfoOf = (event: InputSource.PointerLikeEvent): WardicPointInf
 
 /** What a drag's or a pan's sample carries for its info. */
 type Sampled = Pick<Drag.Sample, "point" | "scroll" | "offset" | "delta" | "velocity">
+
+/**
+ * How a told end ended (#1042): a pointer's cancel, a lost release, or a release. Drag controls' cancel
+ * is never told, and a pan has none. Built once, at module load.
+ */
+const endedByOf: (sample: Pick<Drag.Sample, "endedBy">) => WardicDragEndInfo["endedBy"] = /*#__PURE__*/ Match.type<Pick<Drag.Sample, "endedBy">>().pipe(
+  Match.when({ endedBy: "cancel" }, (): WardicDragEndInfo["endedBy"] => "cancel"),
+  Match.when({ endedBy: "lost" }, (): WardicDragEndInfo["endedBy"] => "lost"),
+  Match.orElse((): WardicDragEndInfo["endedBy"] => "release"),
+)
+
+/** A drag's or a pan's end sample's info: {@link dragInfoOf}'s, and how it ended (#1042). */
+export const dragEndInfoOf = (sample: Sampled & Pick<Drag.Sample, "endedBy">): WardicDragEndInfo => ({ ...dragInfoOf(sample), endedBy: endedByOf(sample) })
 
 /** A drag sample's info: its point less the scroll its hold counted into it, and its own offset, delta and velocity. */
 export const dragInfoOf = (sample: Sampled): WardicDragInfo => ({

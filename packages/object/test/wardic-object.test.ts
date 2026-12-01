@@ -6,6 +6,7 @@
  * A run asks for its first frame a microtask after `animate()` (the canvas note's P5), so each test lets
  * one pass before it pumps.
  */
+import type * as Imperative from "@wardic/core/unstable/Imperative"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { describe, expect, it } from "@effect/vitest"
 import { reportsDuring } from "./reports.ts"
@@ -983,6 +984,130 @@ describe("WardicObject: animate on plain objects, on pumped frames", () => {
     // Told each frame of the sequence, its first stop held before its turn: its own move is the values between.
     expect(quick.filter((value) => value > 0 && value < 1).length, "on its 0.1 s, not the default 0.3").toBeLessThan(10)
     await sequence
+    wardic.dispose()
+  })
+  it("WO35: ended resolves at any end with whether it landed: true at a landing and complete(), false at stop(), paused or not, and cancel() (#955)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const tween = { type: "tween", duration: 0.2, ease: "linear" } as const
+    const lands = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const completes = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const stops = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const pausedStops = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const cancels = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const finishedOf: Array<string> = []
+    ;[stops, pausedStops, cancels].forEach((controls, i) => void controls.finished.then(() => finishedOf.push(`${i}`)))
+    await tick()
+    pump(wardic, 3, () => undefined, clock)
+    completes.complete()
+    stops.stop()
+    pausedStops.pause()
+    pausedStops.stop()
+    cancels.cancel()
+    pump(wardic, 20, () => undefined, clock)
+    const ends = await Promise.all([lands, completes, stops, pausedStops, cancels].map((controls) => controls.ended))
+    expect(ends).toEqual([{ landed: true }, { landed: true }, { landed: false }, { landed: false }, { landed: false }])
+    // `finished` stays Motion's: never resolved for the three that didn't land.
+    await tick()
+    expect(finishedOf).toEqual([])
+    expect([lands.state, completes.state, stops.state, pausedStops.state, cancels.state]).toEqual(["finished", "finished", "idle", "idle", "idle"])
+    wardic.dispose()
+  })
+  it("WO36: a call a later one takes a key from ends without landing: ended resolves false once its other Subjects land, and at once with nothing left (#955, #951)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const tween = { type: "tween", duration: 0.5, ease: "linear" } as const
+    const short = { type: "tween", duration: 0.1, ease: "linear" } as const
+    const endsOf = (controls: Imperative.WardicPlaybackControls): Array<boolean> => {
+      const seen: Array<boolean> = []
+      void controls.ended.then(({ landed }) => {
+        seen.push(landed)
+      })
+      return seen
+    }
+    const alone = { v: 0 }
+    const aloneEnds = endsOf(wardic.animate(alone, { v: 1 }, tween))
+    const a = { v: 0 }
+    const b = { v: 0 }
+    const pairEnds = endsOf(wardic.animate([a, b], { v: 1 }, tween))
+    await tick()
+    pump(wardic, 6, () => undefined, clock)
+    wardic.animate(alone, { v: 0 }, short)
+    wardic.animate(a, { v: 0 }, short)
+    await tick()
+    pump(wardic, 2, () => undefined, clock)
+    await tick()
+    // The lone call has nothing left: it ended. The pair's b still runs, so it hasn't.
+    expect(aloneEnds).toEqual([false])
+    expect(pairEnds).toEqual([])
+    pump(wardic, 40, () => undefined, clock)
+    await tick()
+    expect(b.v).toBe(1)
+    expect(pairEnds).toEqual([false])
+    wardic.dispose()
+  })
+  it("WO37: each run has its own ended: play() after it lands, a seek after it ends and complete() after a cancel each give a new one, the old keeping its run's end (#955)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const tween = { type: "tween", duration: 0.1, ease: "linear" } as const
+    const replayed = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const sought = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    const completed = wardic.animate({ x: 0 }, { x: 1 }, tween)
+    await tick()
+    pump(wardic, 2, () => undefined, clock)
+    completed.cancel()
+    pump(wardic, 12, () => undefined, clock)
+    const firsts = [replayed.ended, sought.ended, completed.ended]
+    expect(await Promise.all(firsts)).toEqual([{ landed: true }, { landed: true }, { landed: false }])
+    // A new run of each: played again, sought back into it, completed after the cancel.
+    replayed.play()
+    sought.time = 0.05
+    completed.complete()
+    const seconds = [replayed.ended, sought.ended, completed.ended]
+    expect(seconds.map((second, i) => second === firsts[i])).toEqual([false, false, false])
+    const settled: Array<string> = []
+    seconds.forEach((second, i) => void second.then(({ landed }) => settled.push(`${i}:${landed}`)))
+    await tick()
+    pump(wardic, 1, () => undefined, clock)
+    await tick()
+    // The replay runs on and the seek holds, paused: theirs wait. complete() landed at its next frame.
+    expect(settled).toEqual(["2:true"])
+    sought.stop()
+    pump(wardic, 12, () => undefined, clock)
+    await tick()
+    expect(settled.sort()).toEqual(["0:true", "1:false", "2:true"])
+    // The first runs' ends are as they were.
+    expect(await Promise.all(firsts)).toEqual([{ landed: true }, { landed: true }, { landed: false }])
+    wardic.dispose()
+  })
+  it("WO38: a sequence, a Batch call and a call of no Subject have ended too; it resolves after finished, and a throwing onComplete doesn't keep it from landing (#955)", async () => {
+    const wardic = WardicObject.make()
+    const clock = { time: 0 }
+    const tween = { type: "tween", duration: 0.1, ease: "linear" } as const
+    const order: Array<string> = []
+    const reports = await reportsDuring(async () => {
+      const throwing = wardic.animate({ x: 0 }, { x: 1 }, {
+        ...tween,
+        onComplete: () => {
+          order.push("onComplete")
+          throw new Error("its onComplete threw")
+        },
+      })
+      // Read ended first: finished still resolves before it.
+      void throwing.ended.then(({ landed }) => order.push(`ended:${landed}`))
+      void throwing.finished.then(() => order.push("finished"))
+      const sequence = wardic.animate([[{ y: 0 }, { y: 1 }, tween], [{ y: 0 }, { y: 1 }, tween]])
+      const batch = wardic.animate(wardic.batch([{ x: 0 }, { x: 0 }]), { x: 1 }, tween)
+      const nothing: Array<{ x: number }> = []
+      const none = wardic.animate(nothing, { x: 1 }, tween)
+      expect(await none.ended).toEqual({ landed: true })
+      await tick()
+      pump(wardic, 20, () => undefined, clock)
+      expect(await Promise.all([sequence.ended, batch.ended])).toEqual([{ landed: true }, { landed: true }])
+      await throwing.ended
+    })
+    expect(reports).toEqual(["wardic.animate: an onComplete failed"])
+    expect(order).toEqual(["onComplete", "finished", "ended:true"])
     wardic.dispose()
   })
 })

@@ -9,8 +9,8 @@
 // at the next Refresh frame (ADR-0033), starts from the drag target, ends on the latest
 // slot, and always writes the node's projection before it settles.
 //
-// Deterministic: requestAnimationFrame is stubbed before the runtime builds (the Clock
-// reads it when its Layer builds), so the test fires Refresh frames by hand;
+// Deterministic: the frames are `projection-harness.ts`'s, stubbed before the runtime builds (the
+// Clock reads `requestAnimationFrame` when its Layer builds), so the test fires Refresh frames by hand;
 // ResizeObserver is stubbed to a no-op, so every Measure pass here comes from `notify`.
 import * as Projection from "@wardic/core/Projection"
 import { describe, expect, it } from "@effect/vitest"
@@ -20,57 +20,19 @@ import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Tracer from "effect/Tracer"
 import * as Spans from "@wardic/core/Spans"
-import { afterEach, beforeEach, vi } from "vitest"
+import { afterEach, beforeEach } from "vitest"
+import { endOfTask, fireFrame, stubFrames, unstubFrames } from "./projection-harness.ts"
 import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
 import * as Option from "effect/Option"
 
-type FrameCallback = (t: number) => void
-
-let pendingFrames: Map<number, FrameCallback>
-let nextHandle: number
-let frameTime: number
-
-beforeEach(() => {
-  pendingFrames = new Map()
-  nextHandle = 1
-  frameTime = 1000
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
-    const handle = nextHandle++
-    pendingFrames.set(handle, cb)
-    return handle
-  })
-  vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-    pendingFrames.delete(handle)
-  })
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    },
-  )
-})
+beforeEach(stubFrames)
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  unstubFrames()
   document.body.querySelectorAll("[data-drag-stage]").forEach((el) => el.remove())
 })
-
-/** Fire every pending Refresh frame at the next timestamp (one nominal interval later). */
-const fireFrame = (): void => {
-  frameTime += 1000 / 60
-  const callbacks = [...pendingFrames.values()]
-  pendingFrames.clear()
-  for (const cb of callbacks) cb(frameTime)
-}
-
-/** Every microtask queued so far (and the ones they queue) has run; no timer has. */
-const endOfTask = async (): Promise<void> => {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
-}
 
 type LogEntry =
   | { readonly kind: "write"; readonly id: string; readonly tx: number; readonly ty: number }

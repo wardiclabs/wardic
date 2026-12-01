@@ -14,6 +14,8 @@
 // - DG9: a flick carries on past the release; with `dragMomentum: false` it doesn't (#139). Pushed with
 //   its own timestamps (#783, as RT7's is for #778): on the real mouse a loaded runner can land the up
 //   late, and the release reads low.
+// - DG13 (#1042): a flick the platform cancels (a `pointercancel`) stops where it was taken, with no fling,
+//   and its `dragEnd` says it ended by `"cancel"`; one let go flings, as before, ended by `"release"`.
 // - DG10: a claiming `createDrag` on the parent is refused while the ward drags; `claim: false` sees it (#29).
 // - DG11: with `dragPropagation`, the ward claims nothing: the parent's claiming `createDrag` sees it too.
 // - DG12 (#691): in the lab's s12 scene, a `layoutRoot` alone rides its dragged item's layout animation:
@@ -21,7 +23,7 @@
 //   DG12b: a `layout layoutRoot` is at its new place at that grab, and at its place in the item at the end.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
-import { createDrag, ward, wardic, type WardicEnv, WardicProvider } from "@wardic/solid"
+import { createDrag, type Ward, ward, wardic, type WardicEnv, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import * as Option from "effect/Option"
 import { createSignal, flush } from "solid-js"
@@ -239,6 +241,37 @@ describe("a fling on Solid 2 (ADR-0004, Amendment (#139))", () => {
     const slot = el.getBoundingClientRect()
     return { dx: () => el.getBoundingClientRect().left - slot.left }
   }
+
+  it("DG13: a flick the platform cancels stops where it was taken, its dragEnd ended by cancel; one let go flings, ended by release", async () => {
+    let box!: Ward
+    const pointer = pushedPointer()
+    mount(() => (
+      <WardicProvider env={pointer.env}>
+        <div style={{ position: "absolute", top: "400px", left: "40px" }}>
+          <wardic.div data-box drag wardRef={(given: Ward) => (box = given)} style={{ position: "relative", width: "120px", height: "80px" }} />
+        </div>
+      </WardicProvider>
+    ))
+    await settle()
+    const el = document.querySelector<HTMLElement>("[data-box]") as HTMLElement
+    const slot = el.getBoundingClientRect()
+    const dx = (): number => el.getBoundingClientRect().left - slot.left
+    const cancelledEnd = box.next("dragEnd")
+    const end = await pushedFling(pointer, { fast: 50 })
+    const taken = dx()
+    // The page took the pointer, as it does a touch it scrolls by: a pointercancel, not a release.
+    pointer.push("cancel", end, 5)
+    expect((await cancelledEnd).endedBy, "told how it ended").toBe("cancel")
+    await wait(1500)
+    expect(Math.abs(dx() - taken), "it didn't fling: it stayed where it was taken").toBeLessThan(0.5)
+    const releasedEnd = box.next("dragEnd")
+    const end2 = await pushedFling(pointer, { from: end, fast: 50 })
+    const released = dx()
+    pointer.push("up", end2, 5)
+    expect((await releasedEnd).endedBy, "let go").toBe("release")
+    await wait(1500)
+    expect(dx() - released, "a release flings, as before").toBeGreaterThan(30)
+  })
 
   it("DG9: a flick carries on past where it was let go; with dragMomentum false it stays", async () => {
     const pointer = pushedPointer()

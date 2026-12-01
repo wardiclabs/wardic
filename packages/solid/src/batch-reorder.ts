@@ -98,9 +98,12 @@ export type BatchReorderExit<V> = BatchMembers.WardicBatchExit | ((item: V, i: n
 
 const ORIGIN: XY = { x: 0, y: 0 }
 
-/** A let-go's speed: its release's, or none for a cancelled drag (#431). Built once, at module load. */
+/**
+ * A let-go's speed: its release's, or none for a drag its controls cancelled (#431). A pointer's cancel
+ * has none already (#1042). Built once, at module load.
+ */
 const releaseVelocityOf: (sample: Drag.Sample) => XY = Match.type<Drag.Sample>().pipe(
-  Match.when({ cancelled: true }, (): XY => ORIGIN),
+  Match.when({ endedBy: "controls" }, (): XY => ORIGIN),
   Match.orElse((sample): XY => sample.velocity),
 )
 

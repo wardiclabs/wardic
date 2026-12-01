@@ -70,6 +70,7 @@ The props keep Motion's names and meanings: `initial`, `animate`, `exit`, `varia
 
 ## Where Wardic differs
 
+- **The controls say when an animation ends however it ends.** Beside Motion's `finished`, which resolves only when it lands, `controls.ended` resolves at a stop, a cancel or a takeover too, with `{ landed }`, so code after `await controls.ended` always runs.
 - **A spring field makes a spring.** With no `type`, a spring's field (`stiffness`, `damping`, `mass`, `bounce`, `visualDuration`, …) makes a spring, where Motion quietly tweens `{ stiffness: 300 }`. `repeat` with no `type` makes a tween, since Wardic's springs don't repeat.
 - **`visualDuration` alone is honoured,** with no bounce, where Motion ignores it, and a `visualDuration` spring keeps the velocity it's handed.
 - **An animation lands once every key it set has landed,** the ones it left running included. So a hover that starts mid-entrance is told it landed once the entrance has landed too.
@@ -78,6 +79,7 @@ The props keep Motion's names and meanings: `initial`, `animate`, `exit`, `varia
 - **A value you move is never written to.** It's an input the element follows; what Wardic draws comes out of the element's ward, `ward.read(key)` on Solid 2 and `ward.value(key)` on Solid 1.
 - **`reducedMotion` is followed as it changes,** where Motion reads it once, as each element mounts.
 - **An interrupted path lands back on its line.** An axis the target leaves out, `y` under `animate={{ x }}`, ends where the path in flight was taking it, where Motion's ends where the Retarget caught it, a little further off each time.
+- **A drag the page takes away doesn't fling.** When the browser takes the pointer (a `pointercancel`: the page scrolling under a touch), the drag ends where it is with no throw, and `onDragEnd`'s info says how it ended, `endedBy: "cancel"`, where Motion's flings as if it were let go.
 - **A locked drag starts at its lock.** With `dragDirectionLock`, the drag starts once its axis is decided and claims only that axis, so a card that drags sideways inside a sheet that drags down doesn't start on a vertical swipe.
 - **Space presses too,** as a button takes it, beside Motion's Enter.
 - **`skipAnimations` lands everything,** layout animations and springs included, which Motion's leaves animating.

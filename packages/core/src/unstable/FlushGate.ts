@@ -14,7 +14,8 @@
  *      clobber the grouped transform.
  *   2. Resolves the Renderer's PURE `project` ONCE at creation and uses it to
  *      turn each dirty element's merged value-map into a `Patch` exactly once
- *      per element per frame.
+ *      per element per frame; or, for a Renderer with a projector (`unstable/Projector`),
+ *      the element's own, made when it registers, whose patch it rewrites in place.
  *   3. Commits each resulting Patch onto its element with the Renderer's `commit`, a plain
  *      call (ADR-0034) — one pass over the elements per frame, shared by every element: at the end of the
  *      Frame loop's tick, in the Refresh frame that computed the values (ADR-0033). No
@@ -64,11 +65,13 @@
 import * as FrameLoop from "../FrameLoop.ts"
 import * as RefreshFrameSource from "../RefreshFrameSource.ts"
 import * as Renderer from "../Renderer.ts"
+import * as Projector from "./Projector.ts"
 import * as Cause from "effect/Cause"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
 import type * as Fiber from "effect/Fiber"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -112,10 +115,37 @@ export interface FlushSink {
   readonly onCommit?: ((values: Readonly<Record<string, unknown>>) => void) | undefined
 }
 
+/**
+ * A flush's entries, in order, kept from one flush to the next (#895): `count` of them in use, the rest
+ * cleared. Emptied by its count, not `length = 0`, which V8 answers by dropping the array's storage, so it
+ * grew again every flush.
+ */
+interface EntryList {
+  readonly entries: Array<Entry | undefined>
+  count: number
+}
+
+const entryListOf = (): EntryList => ({ entries: [], count: 0 })
+
+/** `entry`, last in `list`. */
+const addTo = (list: EntryList, entry: Entry): void => {
+  list.entries[list.count] = entry
+  list.count++
+}
+
+/** `list` cleared in place: its storage kept, its slots emptied, so it keeps no entry alive. */
+const clear = (list: EntryList): void => {
+  for (let i = 0; i < list.count; i++) list.entries[i] = undefined
+  list.count = 0
+}
+
 /** Accumulated pre-`project` state for one registered element. */
 interface Entry {
   /** Its gate id: what a failure of its own is reported with (#969). */
   readonly id: string
+  /** What projects its values: its Renderer's projector, made for it, or else the Renderer's `project`. */
+  // #1030: its own, so a moving element's frames make no patch.
+  readonly projector: Projector.Projector
   /** Merged value-map (partials `Object.assign`ed in by key). */
   readonly values: Record<string, unknown>
   /** Where this element's projected Patch goes. */
@@ -295,7 +325,8 @@ export interface FlushGateOptions {
  * switches through the binding's `batch`.
  *
  * Resolves both ONCE here: `project` is pure and `commit` a plain call (both called directly at
- * flush, ADR-0034), `requestFrame` /
+ * flush, ADR-0034), and a Renderer's projector maker makes each element's projector as it registers;
+ * `requestFrame` /
  * `cancelFrame` schedule and cancel the flush of a write made outside a tick, and the Frame
  * loop's `afterTick` takes the gate's hook for its lifetime. All come from whichever env the
  * provider was given (`DomLive` / `TestLive`), so the gate inherits that environment's
@@ -308,14 +339,16 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
   // `requestFrame` and `cancelFrame` are called detached, never as `frames.requestFrame(cb)`: a
   // browser throws "Illegal invocation" when `requestAnimationFrame` runs with `this` bound to
   // anything but the window (ADR-0031, decision 7).
-  const { commit, project, requestFrame, cancelFrame, afterTick } = runtime.runSync(
+  const { commit, project, maker, requestFrame, cancelFrame, afterTick } = runtime.runSync(
     Effect.gen(function* () {
-      const { commit, project } = yield* Renderer.Renderer
+      const renderer = yield* Renderer.Renderer
       const { requestFrame, cancelFrame } = yield* RefreshFrameSource.RefreshFrameSource
       const { afterTick } = yield* FrameLoop.FrameLoop
-      return { commit, project, requestFrame, cancelFrame, afterTick }
+      return { commit: renderer.commit, project: renderer.project, maker: Projector.makerOf(renderer), requestFrame, cancelFrame, afterTick }
     }),
   )
+  // What makes a new element's projector, at its register: its Renderer's maker, or the Renderer's `project` for all.
+  const projectorOf: Projector.Make = Option.getOrElse(maker, () => () => project)
 
   const accumulator = new Map<string, Entry>()
   // Every live output asked for (`valueOf`), by id: an entry registered later picks its map up.
@@ -338,8 +371,8 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
   const endings = new Map<Entry, Array<GateTimeline>>()
   // A frame flush's entries, in order, prepared and waiting for their commit; and those whose
   // keys held changed, which the binding hears first. Reused each flush: the per-frame path.
-  const prepared: Array<Entry> = []
-  const heldChanged: Array<Entry> = []
+  const prepared = entryListOf()
+  const heldChanged = entryListOf()
 
   /**
    * Project one dirty entry's patch and restore the keys it dropped (once per element per flush),
@@ -347,11 +380,11 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
    * hears them. Its commit waits for the binding's `batch` of those (ADR-0034, *Amendment
    * (#209)*). Plain calls only: this is the per-frame path.
    */
-  const prepare = (entry: Entry, into: Array<Entry>, held: Array<Entry>): void => {
-    const patch = project(entry.values)
+  const prepare = (entry: Entry, into: EntryList, held: EntryList): void => {
+    const patch = entry.projector(entry.values)
     entry.dirty = false
     entry.patch = patch
-    into.push(entry)
+    addTo(into, entry)
     const sink = entry.sink
     const target = sink.target
     const committed = entry.committed
@@ -383,7 +416,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
     }
     // The keys held changed (the usual frame changes none), or its sink threw before it heard them: the
     // binding hears before the commit.
-    if ((added || Predicate.isNotUndefined(restore) || entry.heldUntold) && Predicate.isNotUndefined(sink.onHeld)) held.push(entry)
+    if ((added || Predicate.isNotUndefined(restore) || entry.heldUntold) && Predicate.isNotUndefined(sink.onHeld)) addTo(held, entry)
   }
 
   /**
@@ -456,25 +489,25 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
    * The prepared entries, committed, after the binding has heard the keys held change, together, in
    * its `batch` (#209); both lists emptied for the next flush.
    */
-  const commitAll = (entries: Array<Entry>, held: Array<Entry>): void => {
-    if (held.length > 0) batch(() => tellHeld(held))
+  const commitAll = (entries: EntryList, held: EntryList): void => {
+    if (held.count > 0) batch(() => tellHeld(held))
     // A try for each element, its call direct (#969): a shared helper taking the step measured +20% a frame.
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i]
+    for (let i = 0; i < entries.count; i++) {
+      const entry = entries.entries[i] as Entry
       try {
         commitPrepared(entry)
       } catch (defect) {
         failedAt(entry, "a commit", defect)
       }
     }
-    entries.length = 0
-    held.length = 0
+    clear(entries)
+    clear(held)
   }
 
   /** Each entry's `onHeld`, with every key the gate holds on its element now. */
-  const tellHeld = (held: ReadonlyArray<Entry>): void => {
-    for (let i = 0; i < held.length; i++) {
-      const entry = held[i]
+  const tellHeld = (held: EntryList): void => {
+    for (let i = 0; i < held.count; i++) {
+      const entry = held.entries[i] as Entry
       const onHeld = entry.sink.onHeld
       if (Predicate.isUndefined(onHeld)) continue
       try {
@@ -592,8 +625,8 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       commitAll(prepared, heldChanged)
       if (committedSince.size > 0) tellCommitted()
     } catch (defect) {
-      prepared.length = 0
-      heldChanged.length = 0
+      clear(prepared)
+      clear(heldChanged)
       runtime.runFork(Report.failure("wardic.gate: a flush failed", Cause.die(defect)))
     }
     if (afterFlushes.length > 0) runAfterFlushes()
@@ -642,6 +675,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       committed: new Map(),
       outputs: outputsById.get(id),
       id,
+      projector: projectorOf(),
       latest: undefined,
       onCommitFailing: false,
       stepFailing: false,
@@ -730,8 +764,8 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
     // flush (a frame later for an element mounted inside a frame). The frame flush switches.
     // A commit here is told at the frame flush (#233): the write that made it scheduled that flush.
     // Its own lists: a pass may run from a hook the frame flush's `batch` runs.
-    const entries: Array<Entry> = []
-    const held: Array<Entry> = []
+    const entries = entryListOf()
+    const held = entryListOf()
     for (const id of written) {
       const entry = accumulator.get(id)
       if (Predicate.isUndefined(entry) || !entry.dirty) continue

@@ -20,6 +20,7 @@
 import type * as Point from "@wardic/core/Point"
 import * as Projection from "@wardic/core/Projection"
 import * as Renderer from "@wardic/core/Renderer"
+import * as Projector from "@wardic/core/unstable/Projector"
 import { dashCase, isSvgInner, setSvgAttrs, splitPatch } from "./svg.ts"
 import { LENGTH_KEY_SET } from "./length-keys.ts"
 import * as TransformKeys from "./transform-keys.ts"
@@ -30,6 +31,74 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 
+/** Default unit appended to a bare numeric transform value, by transform key. */
+type TransformUnit = "px" | "deg" | ""
+
+/**
+ * Default-unit map for transform values: translate (and the x/y/z shorthands)
+ * are lengths → `px`, as is the element's own depth; rotate/skew are angles → `deg`; scale* are unitless.
+ * A value that is already a string is used verbatim (explicit units honoured),
+ * so this map only drives the formatting of bare numbers.
+ */
+const TRANSFORM_UNITS: Record<string, TransformUnit> = {
+  [TransformKeys.PERSPECTIVE]: "px",
+  x: "px",
+  y: "px",
+  z: "px",
+  translateX: "px",
+  translateY: "px",
+  translateZ: "px",
+  scale: "",
+  scaleX: "",
+  scaleY: "",
+  scaleZ: "",
+  rotate: "deg",
+  pathRotation: "deg",
+  rotateX: "deg",
+  rotateY: "deg",
+  rotateZ: "deg",
+  skewX: "deg",
+  skewY: "deg",
+}
+
+/** A transform key's default unit; none for a key the table doesn't name. */
+// Exported for the Batch writer (#665).
+export const unitOf = (key: string): TransformUnit => {
+  const unit: TransformUnit | undefined = TRANSFORM_UNITS[key]
+  if (Predicate.isUndefined(unit)) return ""
+  return unit
+}
+
+/** A transform function `project` draws, and the text either side of its value, made once. */
+export interface TransformFunc {
+  /** The property name accepted on engine values, shorthands `x`/`y`/`z` included. */
+  readonly key: string
+  /** The CSS function name it renders as. */
+  readonly fn: string
+  /** The value at which `project` leaves the key out (ADR-0023). */
+  readonly identity: number
+  /** What goes before its value as the transform's first function: `translateX(`. */
+  readonly open: string
+  /** What goes before its value after another function: ` translateX(`. */
+  readonly openAfter: string
+  /** What goes after a number of it: its unit, and the bracket, `px)`. */
+  readonly close: string
+}
+
+/** `key`'s transform function, drawn as `fn`, with its identity and its text. */
+const funcOf = (key: string, fn: string): TransformFunc => ({
+  key,
+  fn,
+  identity: UndefinedOr.getOrThrow(TransformKeys.TRANSFORM_IDENTITY[key]),
+  open: `${fn}(`,
+  openAfter: ` ${fn}(`,
+  close: `${unitOf(key)})`,
+})
+
+/** The element's own depth's function, `perspective()`: a plain render, a projection and a Batch draw it first. */
+// Exported for the Batch writer (#665).
+export const DEPTH_FUNC: TransformFunc = funcOf(TransformKeys.PERSPECTIVE, "perspective")
+
 /**
  * CSS transform functions in their canonical emission order: the element's own
  * depth, then the translate group, then scale, then rotate, then skew. `project` walks this list and emits a
@@ -37,38 +106,37 @@ import * as UndefinedOr from "effect/UndefinedOr"
  * resulting `transform` string is always grouped in this order regardless of
  * input key order.
  *
- * `key` is the property name accepted on engine values (shorthands `x`/`y`/`z`
- * included); `fn` is the CSS function name it renders as; `identity` is the DOM's
- * (core's, ADR-0022, and the DOM's own), the value at which `project` leaves the key out (ADR-0023).
- * The element's own depth is left out below it too (`TransformKeys.drawsDepth`).
+ * `identity` is the DOM's (core's, ADR-0022, and the DOM's own). The element's own depth is left out below it
+ * too (`TransformKeys.drawsDepth`).
  */
-// Exported for the Batch writer (#665), which draws a member's transform in the same order.
-export const TRANSFORM_FUNCS: ReadonlyArray<{ readonly key: string; readonly fn: string; readonly identity: number }> = [
+// Exported for the Batch writer (#665), which draws a member's transform in the same order. #1030: each
+// function's text is made here once, so a frame's transform costs its numbers' text and the joins alone.
+export const TRANSFORM_FUNCS: ReadonlyArray<TransformFunc> = [
   // The element's own depth (#887), Motion's `transformPerspective`: first, so it projects what follows.
-  { key: TransformKeys.PERSPECTIVE, fn: "perspective" },
+  DEPTH_FUNC,
   // translate group — shorthands x/y/z map onto translateX/Y/Z
-  { key: "x", fn: "translateX" },
-  { key: "y", fn: "translateY" },
-  { key: "z", fn: "translateZ" },
-  { key: "translateX", fn: "translateX" },
-  { key: "translateY", fn: "translateY" },
-  { key: "translateZ", fn: "translateZ" },
+  funcOf("x", "translateX"),
+  funcOf("y", "translateY"),
+  funcOf("z", "translateZ"),
+  funcOf("translateX", "translateX"),
+  funcOf("translateY", "translateY"),
+  funcOf("translateZ", "translateZ"),
   // scale group — `scale` is uniform scale(v); scaleX/scaleY are per-axis (flip)
-  { key: "scale", fn: "scale" },
-  { key: "scaleX", fn: "scaleX" },
-  { key: "scaleY", fn: "scaleY" },
+  funcOf("scale", "scale"),
+  funcOf("scaleX", "scaleX"),
+  funcOf("scaleY", "scaleY"),
   // A scene's third scale (#883), core's transform key since ADR-0069 decision 4: CSS's `scaleZ()`.
-  { key: "scaleZ", fn: "scaleZ" },
+  funcOf("scaleZ", "scaleZ"),
   // rotate group: a path's turn after the element's own (#438), which `rotate(a) rotate(b)` adds up
-  { key: "rotate", fn: "rotate" },
-  { key: "pathRotation", fn: "rotate" },
-  { key: "rotateX", fn: "rotateX" },
-  { key: "rotateY", fn: "rotateY" },
-  { key: "rotateZ", fn: "rotateZ" },
+  funcOf("rotate", "rotate"),
+  funcOf("pathRotation", "rotate"),
+  funcOf("rotateX", "rotateX"),
+  funcOf("rotateY", "rotateY"),
+  funcOf("rotateZ", "rotateZ"),
   // skew group
-  { key: "skewX", fn: "skewX" },
-  { key: "skewY", fn: "skewY" },
-].map((f) => ({ ...f, identity: UndefinedOr.getOrThrow(TransformKeys.TRANSFORM_IDENTITY[f.key]) }))
+  funcOf("skewX", "skewX"),
+  funcOf("skewY", "skewY"),
+]
 
 /**
  * What a plain render walks: every transform function but the element's own depth, which it draws ahead
@@ -109,37 +177,6 @@ const numberOr = (value: unknown, fallback: number): number => {
   return fallback
 }
 
-/** Default unit appended to a bare numeric transform value, by transform key. */
-type TransformUnit = "px" | "deg" | ""
-
-/**
- * Default-unit map for transform values: translate (and the x/y/z shorthands)
- * are lengths → `px`, as is the element's own depth; rotate/skew are angles → `deg`; scale* are unitless.
- * A value that is already a string is used verbatim (explicit units honoured),
- * so this map only drives the formatting of bare numbers.
- */
-const TRANSFORM_UNITS: Record<string, TransformUnit> = {
-  [TransformKeys.PERSPECTIVE]: "px",
-  x: "px",
-  y: "px",
-  z: "px",
-  translateX: "px",
-  translateY: "px",
-  translateZ: "px",
-  scale: "",
-  scaleX: "",
-  scaleY: "",
-  scaleZ: "",
-  rotate: "deg",
-  pathRotation: "deg",
-  rotateX: "deg",
-  rotateY: "deg",
-  rotateZ: "deg",
-  skewX: "deg",
-  skewY: "deg",
-}
-
-
 // The lengths a bare number on is drawn in px: a module of their own, which `LiveStyle` reads too without
 // bringing the renderer (#887; a three Stage's apps ship `LiveStyle`, not the renderer).
 export { LENGTH_KEYS, type LengthKey } from "./length-keys.ts"
@@ -155,20 +192,38 @@ const formatTransformValue = (key: string, value: unknown): string => {
 }
 
 /**
+ * `transform` with `func` drawn after it at `value`: a number in the function's unit, a string verbatim, as
+ * {@link formatTransformValue} formats it. Per frame: the function's text is its own, made once, so this
+ * makes the value's text and the joins alone.
+ */
+// #1030 (Q6): the loop's form, prefix and suffix made once; byte for byte what the template literal drew.
+const withFunction = (transform: string, func: TransformFunc, value: unknown): string => {
+  const open = termOf(transform, func.open, func.openAfter)
+  if (Predicate.isNumber(value)) return open + value + func.close
+  if (Predicate.isString(value)) return open + value + ")"
+  return open + String(value) + ")"
+}
+
+/** `transform` and `term` after it, with a space between them: either alone when the other is `""`. */
+const spaced = (transform: string, term: string): string => {
+  if (term === "") return transform
+  if (transform === "") return term
+  return transform + " " + term
+}
+
+/** `transform` and what opens a term after it: `first` when it's the first, else `after`, its text with a space ahead. */
+const termOf = (transform: string, first: string, after: string): string => {
+  if (transform === "") return first
+  return transform + after
+}
+
+/**
  * `key`'s own transform function for `value`, drawn even at its identity: a Timeline value's keyframe
  * (#240), so each blends with its neighbours as one function, as the gate's values do. `None` for a key
  * that isn't a transform key.
  */
 export const transformFunctionOf = (key: string, value: unknown): Option.Option<string> =>
-  Option.map(Arr.findFirst(TRANSFORM_FUNCS, (f) => f.key === key), ({ fn }) => `${fn}(${formatTransformValue(key, value)})`)
-
-/** A transform key's default unit; none for a key the table doesn't name. */
-// Exported for the Batch writer (#665).
-export const unitOf = (key: string): TransformUnit => {
-  const unit: TransformUnit | undefined = TRANSFORM_UNITS[key]
-  if (Predicate.isUndefined(unit)) return ""
-  return unit
-}
+  Option.map(Arr.findFirst(TRANSFORM_FUNCS, (f) => f.key === key), (func) => withFunction("", func, value))
 
 /**
  * The unit {@link project} draws a bare number of `key` in: a transform key's (`px`, `deg`, or none
@@ -187,6 +242,9 @@ const formatStyleValue = (key: string, value: unknown): unknown => {
   return value
 }
 
+/** The keys {@link PROJECTION_WOVEN} weaves. */
+const WOVEN_KEYS: ReadonlySet<string> = new Set(["rotate", "pathRotation", "rotateX", "rotateY", "rotateZ", "skewX", "skewY"])
+
 /**
  * User-animated transform funcs woven INTO a projection transform (ADR-0009,
  * Motion's `buildProjectionTransform`): `rotate`/`skew` compose with a layout
@@ -196,15 +254,8 @@ const formatStyleValue = (key: string, value: unknown): unknown => {
  * `scale`/`scaleX`/`scaleY` multiply the element scale ({@link ownScale}), and `z` is folded
  * into the projection's `translate3d` (handled inline).
  */
-const PROJECTION_WOVEN: ReadonlyArray<{ readonly key: string; readonly fn: string }> = [
-  { key: "rotate", fn: "rotate" },
-  { key: "pathRotation", fn: "rotate" },
-  { key: "rotateX", fn: "rotateX" },
-  { key: "rotateY", fn: "rotateY" },
-  { key: "rotateZ", fn: "rotateZ" },
-  { key: "skewX", fn: "skewX" },
-  { key: "skewY", fn: "skewY" },
-]
+// The table's own entries, in its order, so each one's text is made once (#1030).
+const PROJECTION_WOVEN: ReadonlyArray<TransformFunc> = Arr.filter(TRANSFORM_FUNCS, (f) => WOVEN_KEYS.has(f.key))
 
 /**
  * The element's own scale on one axis (ADR-0009 *Amendment (Reorder)*): `scale` times
@@ -315,7 +366,18 @@ const buildProjectionTransform = (
   latest: Readonly<Record<string, unknown>>,
   rotate: number | undefined,
 ): string => {
-  const funcs: Array<string> = []
+  // #1030 (Q10): built term by term in its order, each term's text made once, with no array joined: what
+  // `funcs.join(" ")` drew, byte for byte. Per element per frame, while a layout animation moves it.
+  let transform = ""
+  // The element's own depth heads it all, as Motion's `buildProjectionTransform` puts it, so it projects
+  // what follows (#887).
+  const depth = latest[TransformKeys.PERSPECTIVE]
+  if (Predicate.isNotUndefined(depth) && TransformKeys.drawsDepth(depth)) transform = withFunction(transform, DEPTH_FUNC, depth)
+  // An own translate in another unit than px (`x: "-100%"`) can't be added to the projection's pixels,
+  // so it's drawn before them, and the browser resolves it against the element's own box (#594). The
+  // projection's own math (a handover's start) counts it as 0.
+  transform = spaced(transform, otherUnitTranslate(latest["x"], latest["y"]))
+  transform = spaced(transform, otherUnitTranslate(latest["translateX"], latest["translateY"]))
 
   // The element's own translate, in page pixels, on the projection's: divided by the tree scale
   // together, as Motion's target box carries it (#363).
@@ -324,39 +386,30 @@ const buildProjectionTransform = (
   const z = latest["z"]
   const translateZ = latest["translateZ"]
   if (tx !== 0 || ty !== 0 || (Predicate.isNotUndefined(z) && !isIdentity(z, 0)) || (Predicate.isNotUndefined(translateZ) && !isIdentity(translateZ, 0))) {
-    funcs.push(`translate3d(${tx}px, ${ty}px, ${zArgOf(z, translateZ)})`)
+    transform = termOf(transform, "translate3d(", " translate3d(") + tx + "px, " + ty + "px, " + zArgOf(z, translateZ) + ")"
   }
 
   if (treeScale.x !== 1 || treeScale.y !== 1) {
-    funcs.push(`scale(${1 / treeScale.x}, ${1 / treeScale.y})`)
+    transform = termOf(transform, "scale(", " scale(") + 1 / treeScale.x + ", " + 1 / treeScale.y + ")"
   }
 
-  for (const { key, fn } of PROJECTION_WOVEN) {
+  for (let i = 0; i < PROJECTION_WOVEN.length; i++) {
+    const func = PROJECTION_WOVEN[i]
+    const key = func.key
     // A handover's blended rotation stands in for the element's own (ADR-0010, *Amendment (#166)*).
     if (key === "rotate" && Predicate.isNotUndefined(rotate)) {
-      if (rotate !== 0) funcs.push(`rotate(${formatTransformValue(key, rotate)})`)
+      if (rotate !== 0) transform = withFunction(transform, func, rotate)
       continue
     }
-    if (Object.hasOwn(latest, key) && !isIdentity(latest[key], 0)) funcs.push(`${fn}(${formatTransformValue(key, latest[key])})`)
+    if (Object.hasOwn(latest, key) && !isIdentity(latest[key], 0)) transform = withFunction(transform, func, latest[key])
   }
 
   const sx = delta.x.scale * treeScale.x * ownScale(latest, "scaleX")
   const sy = delta.y.scale * treeScale.y * ownScale(latest, "scaleY")
-  if (sx !== 1 || sy !== 1) funcs.push(`scale(${sx}, ${sy})`)
+  if (sx !== 1 || sy !== 1) transform = termOf(transform, "scale(", " scale(") + sx + ", " + sy + ")"
 
-  // An own translate in another unit than px (`x: "-100%"`) can't be added to the projection's pixels,
-  // so it's drawn before them, and the browser resolves it against the element's own box (#594). The
-  // projection's own math (a handover's start) counts it as 0.
-  const ownByUnit = otherUnitTranslate(latest["x"], latest["y"])
-  const translateByUnit = otherUnitTranslate(latest["translateX"], latest["translateY"])
-  if (translateByUnit !== "") funcs.unshift(translateByUnit)
-  if (ownByUnit !== "") funcs.unshift(ownByUnit)
-  // The element's own depth heads it all, as Motion's `buildProjectionTransform` puts it, so it projects
-  // what follows (#887).
-  const depth = latest[TransformKeys.PERSPECTIVE]
-  if (Predicate.isNotUndefined(depth) && TransformKeys.drawsDepth(depth)) funcs.unshift(`perspective(${formatTransformValue(TransformKeys.PERSPECTIVE, depth)})`)
-  if (funcs.length === 0) return "none"
-  return funcs.join(" ")
+  if (transform === "") return "none"
+  return transform
 }
 
 /**
@@ -448,23 +501,19 @@ const projectsNothing = (projection: Projection.Value): boolean => {
  */
 const plainTransformOf = (values: Record<string, unknown>): string | undefined => {
   let transform = ""
-  let separator = ""
   let present = false
   const depth = values[TransformKeys.PERSPECTIVE]
   if (Predicate.isNotUndefined(depth)) {
     present = true
-    if (TransformKeys.drawsDepth(depth)) {
-      transform = `perspective(${formatTransformValue(TransformKeys.PERSPECTIVE, depth)})`
-      separator = " "
-    }
+    if (TransformKeys.drawsDepth(depth)) transform = withFunction(transform, DEPTH_FUNC, depth)
   }
-  for (const { key, fn, identity } of WALKED_FUNCS) {
-    if (!Object.hasOwn(values, key)) continue
+  for (let i = 0; i < WALKED_FUNCS.length; i++) {
+    const func = WALKED_FUNCS[i]
+    if (!Object.hasOwn(values, func.key)) continue
     present = true
-    const value = values[key]
-    if (isIdentity(value, identity)) continue
-    transform = `${transform}${separator}${fn}(${formatTransformValue(key, value)})`
-    separator = " "
+    const value = values[func.key]
+    if (isIdentity(value, func.identity)) continue
+    transform = withFunction(transform, func, value)
   }
   if (!present) return undefined
   return transform
@@ -546,53 +595,121 @@ const projectedOpacity = (projection: Projection.Value, values: Record<string, u
  * @example
  * DomRenderer.project({ x: 0, scale: 1, width: 200 }) // { transform: "none", width: "200px" }
  */
+// The same function `RendererDomLive` provides (ADR-0021, decision 2), with each element's projector for the
+// gate (#1030). Tier 2, for binding authors.
+export const project = (values: Readonly<Record<string, unknown>>): Renderer.Patch => {
+  const patch: Renderer.Patch = {}
+  drawInto(values, patch, undefined)
+  return patch
+}
+
+/**
+ * What a projector keeps of its last draw (#1030): the keys it wrote, in order, and how far this draw is
+ * through them, so it tells a draw whose keys differ.
+ */
+interface Drawn {
+  readonly keys: Array<string>
+  at: number
+  changed: boolean
+}
+
+/**
+ * `value` under `key` in `patch`: as it is for {@link project}; for a projector, a number as its text, and the
+ * key checked against its last draw's.
+ */
+const put = (patch: Renderer.Patch, drawn: Drawn | undefined, key: string, value: unknown): void => {
+  if (Predicate.isUndefined(drawn)) {
+    patch[key] = value
+    return
+  }
+  patch[key] = textOf(value)
+  if (drawn.keys[drawn.at] !== key) {
+    drawn.keys[drawn.at] = key
+    drawn.changed = true
+  }
+  drawn.at++
+}
+
+/**
+ * A projector's patch value (#1030, Q7): a number as its text, which `commit` would write anyway; anything
+ * else as it is.
+ */
+const textOf = (value: unknown): unknown => {
+  if (Predicate.isNumber(value)) return String(value)
+  return value
+}
+
+/** `values` drawn into `patch` as {@link project} draws them, through `drawn` for a projector. */
 // Two modes. PROJECTION (ADR-0009): the transform is assembled by `buildProjectionTransform` from the
 // node's `delta`/`treeScale`, adding the element's own translate (`x`, `y`, `translate*`, #363), weaving
 // its own animated `rotate`/`skew` and multiplying in its own `scale`/`scaleX`/`scaleY`. NORMAL: the
-// value-spine path, `none` at every identity (ADR-0023). The same function `RendererDomLive` provides
-// (ADR-0021, decision 2). Tier 2, for binding authors.
-export const project = (values: Readonly<Record<string, unknown>>): Renderer.Patch => {
-  const patch: Renderer.Patch = {}
-
+// value-spine path, `none` at every identity (ADR-0023). Its one call that can throw, a Transform
+// template's, comes before its first write, so a draw that throws leaves a projector's patch as it was.
+const drawInto = (values: Readonly<Record<string, unknown>>, patch: Renderer.Patch, drawn: Drawn | undefined): void => {
   const projection = values[Projection.KEY] as Projection.Value | undefined
   if (Predicate.isNotUndefined(projection)) {
     // Projection owns the transform; weave this element's rotate/skew from `values`, through its
     // Transform template when it has one (#443).
-    patch.transform = projectedTransformOf(projection, values)
+    put(patch, drawn, "transform", projectedTransformOf(projection, values))
     // Copy non-transform style keys (transform keys are consumed by the weave /
     // owned by the projection; the reserved keys never render).
     for (const key in values) {
       if (key === Projection.KEY || key === TEMPLATE_KEY || TransformKeys.TRANSFORM_KEYS.has(key)) continue
-      patch[key] = formatStyleValue(key, values[key])
+      put(patch, drawn, key, formatStyleValue(key, values[key]))
     }
     // Shared-element crossfade (ADR-0010): compose the crossfade factor with the
     // user's opacity — `finalOpacity = (userOpacity ?? 1) × factor`. Pure: both
     // values are already in the value-map (like buildProjectionTransform above).
     // A Switch's blended opacity is drawn as it is (ADR-0010, *Amendment (#166)*).
     const opacity = projectedOpacity(projection, values)
-    if (Predicate.isNotUndefined(opacity)) patch.opacity = opacity
+    if (Predicate.isNotUndefined(opacity)) put(patch, drawn, "opacity", opacity)
     // A dragged node's raise (ADR-0016 *Amendment (Reorder)*): kebab-case, as the
     // scale correctors' keys are, so the commit's `setProperty` takes it.
-    if (Predicate.isNotUndefined(projection.raise)) patch["z-index"] = projection.raise
+    if (Predicate.isNotUndefined(projection.raise)) put(patch, drawn, "z-index", projection.raise)
     // A Follower takes no pointer input (`Projection`'s `passesPointer`, ADR-0010, *Amendment
     // (#165)*; Motion's): `pointer-events: none`. A Lead's write leaves the key out, and the gate
     // gives the element its own value back.
-    if (projection.passesPointer === true) patch["pointer-events"] = "none"
-    return patch
+    if (projection.passesPointer === true) put(patch, drawn, "pointer-events", "none")
+    return
   }
 
   // Grouped transform: the present keys in the canonical order, through the Transform template
   // when the element has one (#443).
   const transform = drawnTransformOf(values)
-  if (Predicate.isNotUndefined(transform)) patch.transform = transform
+  if (Predicate.isNotUndefined(transform)) put(patch, drawn, "transform", transform)
 
   // Non-transform keys: copy across with default-unit handling.
   for (const key in values) {
     if (key === TEMPLATE_KEY || TransformKeys.TRANSFORM_KEYS.has(key)) continue
-    patch[key] = formatStyleValue(key, values[key])
+    put(patch, drawn, key, formatStyleValue(key, values[key]))
   }
+}
 
-  return patch
+/**
+ * One element's projector (#1030): its values drawn as {@link project} draws them, each number as the text
+ * `commit` writes, into a patch of its own that it rewrites in place at its next call. Its patch stays the
+ * same object while the element's keys do; when they change, a new one holds them, so a key that went is
+ * never written again. The gate makes one for each element it registers.
+ */
+// ADR-0034, *Amendment (#1030)*. Q8: a new patch, never a `delete` (which takes it to dictionary mode) nor
+// an `undefined` key (which `commit` and the gate would read as written).
+export const makeProjector = (): Projector.Projector => {
+  let patch: Renderer.Patch = {}
+  const drawn: Drawn = { keys: [], at: 0, changed: false }
+  return (values) => {
+    const before = drawn.keys.length
+    drawn.at = 0
+    drawn.changed = false
+    drawInto(values, patch, drawn)
+    if (!drawn.changed && drawn.at === before) return patch
+    drawn.keys.length = drawn.at
+    // Its first draw: nothing in its patch that this one didn't write.
+    if (before === 0) return patch
+    patch = {}
+    drawn.at = 0
+    drawInto(values, patch, drawn)
+    return patch
+  }
 }
 
 /**
@@ -621,6 +738,10 @@ const writeStyle = (style: CSSStyleDeclaration, patch: Record<string, unknown>):
   for (const key in patch) style.setProperty(dashCase(key), String(patch[key]))
 }
 
-/** Core's `Renderer` for the DOM: `project` and a `commit` that writes a patch onto an element's style. It needs nothing. */
-// `project` and `commit` have no service dependencies, so this is a plain `Layer.succeed`.
-export const RendererDomLive: Layer.Layer<Renderer.Renderer> = Layer.succeed(Renderer.Renderer, { project, commit })
+/**
+ * Core's `Renderer` for the DOM: `project` and a `commit` that writes a patch onto an element's style, with a
+ * projector for each element the Flush gate draws. It needs nothing.
+ */
+// `project` and `commit` have no service dependencies, so this is a plain `Layer.succeed`. The projector
+// rides on the value (#1030, core's `unstable/Projector`), so a Renderer provided over this one has none.
+export const RendererDomLive: Layer.Layer<Renderer.Renderer> = Layer.succeed(Renderer.Renderer, Projector.attach({ project, commit }, makeProjector))

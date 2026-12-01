@@ -339,6 +339,12 @@ export const OBJECTS: Environment = {
  * itself. `make` builds its runtime on it; `environment` is plain objects' unless given.
  */
 export const layer = (frames: PumpedFrames.PumpedFrames, options: Options = {}, environment: Environment = OBJECTS): Layer.Layer<WardicServices.WardicServices> =>
+  layerWith(environment, frames, options)
+
+/** `environment`'s services, on `frames`: what `layer` gives, with no Environment to fall back on. */
+// #972: `makeWith` builds on this, not on `layer`, whose default would keep `OBJECTS` (plain objects' renderer,
+// gate and own-value read) in every app that gives an Environment of its own, `@wardic/three`'s.
+const layerWith = (environment: Environment, frames: PumpedFrames.PumpedFrames, options: Options): Layer.Layer<WardicServices.WardicServices> =>
   FrameLoop.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -413,7 +419,7 @@ export const make = (options: Options = {}): WardicObject => makeWith(OBJECTS, o
 /** A runtime on frames the host pumps, for `environment`'s objects: what `@wardic/three` builds on. */
 export const makeWith = (environment: Environment, options: Options = {}): WardicObject => {
   const frames = PumpedFrames.make(options.now)
-  const runtime = ManagedRuntime.make(gateLayerOf(environment.gate).pipe(Layer.provideMerge(layer(frames, options, environment))))
+  const runtime = ManagedRuntime.make(gateLayerOf(environment.gate).pipe(Layer.provideMerge(layerWith(environment, frames, options))))
   const { gate, positionalKeys, defaultTransition } = runtime.runSync(
     Effect.all({ gate: Gate, positionalKeys: ReducedMotion.PositionalKeys, defaultTransition: DefaultTransition.DefaultTransition }),
   )

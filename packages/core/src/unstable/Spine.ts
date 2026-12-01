@@ -525,7 +525,10 @@ export interface Running extends Machine.RunOptions {
   frames: number
   /** When it drew its last frame, on {@link FrameTime.frameNow}'s clock; -Infinity before its first (#464). */
   lastAt: number
-  /** A Blend leg's last frame's values, and the ones before them (the Snapshot's, before its first) (#464). */
+  /**
+   * A Blend leg's last frame's values, and the ones before them (the Snapshot's, before its first) (#464):
+   * two records of its own, swapped each frame (`keepFrame`).
+   */
   last: Values.Values | undefined
   before: Values.Values | undefined
   /** The time, in ms, its last frame's step covered: its run's dt then, which a Blend's change is over (#865). */
@@ -754,6 +757,28 @@ const blendVelocityOf = (running: Running, key: string): number => {
   const apart = Math.min(running.lastStep, FrameTime.MAX_VELOCITY_DELTA)
   if (apart <= 0) return 0
   return (((last as number) - (before as number)) * 1000) / apart
+}
+
+/**
+ * A Blend leg's last two frames' values, kept for its velocity (#464): two records of its own, swapped each
+ * frame, the frame's values copied into the newer, since its Frame is its run's, rewritten each tick. Before
+ * its first frame, the Snapshot's values are its older. A leg that lands on its first frame keeps none: its
+ * velocity is 0.
+ */
+// #895: per frame, plain calls; its two records made at its first frame, nothing after.
+const keepFrame = (running: Running, frame: Frame.Frame<Values.Values>, snapshotValues: Values.Values): void => {
+  const older = running.last
+  if (Predicate.isUndefined(older)) {
+    if (frame.done) return
+    running.before = { ...snapshotValues }
+    running.last = { ...frame.value }
+    return
+  }
+  // Set with `last` at its first frame: present by construction.
+  const newer = UndefinedOr.getOrThrow(running.before)
+  Object.assign(newer, frame.value)
+  running.before = older
+  running.last = newer
 }
 
 /** A leg's frame drawn (#325) at `now`: its last lands the keys it draws. Per frame: plain calls. */
@@ -2595,19 +2620,15 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
         }, running)
       )
     }
-    // A snap's or a blend's frames: merged into the Snapshot (ADR-0004), as the spring's are. A blend's
-    // last two are kept, its keys' velocities read from them (#464): the frame's own values, which a
-    // blend makes anew each frame (`values` writes one object for a leg that lost keys).
+    // A snap's or a blend's frames: merged into the Snapshot (ADR-0004) in place, as the spring's are
+    // (#659; #895: a spread made a record per element per frame). A blend's last two are kept for its keys'
+    // velocities (#464), copied, since its Frame is its run's, rewritten each tick (`keepFrame`).
     const sink = (frame: Frame.Frame<Values.Values>, dt: number): undefined => {
       const value = running.values(frame.value)
-      let before = running.last
-      // Its first frame: from the Snapshot's values.
-      if (Predicate.isUndefined(before)) before = snapshot.values
-      running.before = before
+      keepFrame(running, frame, snapshot.values)
       // Over the time its step covered (#865), its first's included: its run's dt, in ms.
       running.lastStep = dt * 1000
-      running.last = frame.value
-      snapshot.values = { ...snapshot.values, ...value }
+      Object.assign(snapshot.values, value)
       gate.write(id, value)
       recordFrame(value)
       drew(running, frame.done, snapshot.now())

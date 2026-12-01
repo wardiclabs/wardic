@@ -48,10 +48,9 @@ export class Wardic extends Context.Service<Wardic, HandleRef>()("@wardic/foldki
 /** The Layer a program's `resources` takes, giving its Commands the Handle (decision 9): read when built, so the Handle can hold it. */
 export const resourcesOf = (handle: () => HandleRef): Layer.Layer<Wardic> => Layer.sync(Wardic)(handle)
 
-/** What `animate` ends with: whether every key landed, or a later animation took its keys (#791, Q21). */
-export interface AnimationEnd {
-  readonly landed: boolean
-}
+/** What `animate` ends with: whether every key landed, or a later animation took its keys. */
+// #791, Q21. Since #955, the Playback controls' own `ended`: one type for the end an animation reaches.
+export type AnimationEnd = Imperative.WardicAnimationEnd
 
 /** `animate` found nothing to animate: a selector matching no element under the root, or an empty list. */
 export class AnimationFailed extends Data.TaggedError("AnimationFailed")<{

@@ -23,7 +23,8 @@
  * - **Reported:** each app's minified, gzip (level 9) and brotli bytes, head against base, and the
  *   head's minified bytes split by package through its source map.
  * - **Gate:** an app fails when its gzip grows more than 1% over the base's, and the Slim element's
- *   base apps when they pass their budgets (`BUDGETS`). Sizes are deterministic, so no reps and no
+ *   base apps when they pass their budgets (`BUDGETS`). An app that names source files it must not ship
+ *   (`notBundled`, #972) fails when the head's holds a byte of one. Sizes are deterministic, so no reps and no
  *   quiet host: it runs in seconds. Exits 1 when an app fails.
  *
  * Run it for any change to a package's `src` (`docs/agents/effect-first.md`'s *Checks*). CI runs it
@@ -37,6 +38,7 @@ import { build } from "vite"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constUndefined } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { APP_TARGET, type Binding, BINDINGS, commitOf, depsOf, PACKAGES, REPO, sideResolver, sourcesInto } from "./sides.ts"
@@ -143,6 +145,41 @@ const GATE = 1.01
  * minified): a server's Appear rule kicking a key at its target that its transition gives a velocity, with the
  * spine's check of one moved into `RetargetLegs` for both to read (ADR-0044, *Amendment (#1018)*), each just over;
  * the other apps 1 B minified, between −20 and +19 B gzip as the code moved.
+ * #1026 raised all five, to 97.1, 119.8, 200.2, 247.0 and 254.7, by what it measured, 0.3–0.4 each (375, 335,
+ * 395, 404 and 397 B; `t2-stage`'s 0.4, as 404 B took it 21 B past 246.9): a run made in a long task taking
+ * none of the task's time from before it was on the page, the Frame loop told a late frame where its
+ * Environment says (`Clock.LateFrames`, ADR-0027's loop), core's 0.6–0.7 KB of it minified in every app,
+ * since every app has the loop; every other app grew alike, within the 1% gate.
+ * #895 raised all five, to 97.2, 120.0, 200.4, 247.2 and 254.9, by what it measured over #1026, 0.1–0.2 each
+ * (149, 134, 195, 190 and 185 B; `s2-slim`'s and `t2-stage`'s 0.2, as their 134 and 190 B took them 14 and 7 B
+ * past 119.9 and 247.1): a moving animation's per-frame records gone, its tween's and its blends' Frames
+ * rewritten in place, a Blend leg's last two frames kept in two records of its own, and the Flush gate's lists
+ * kept (ADR-0030, *Amendment (#895)*), core's 0.3–0.4 KB of it minified in every app, since every app has the
+ * loop and the gate; every other app grew alike, within the 1% gate.
+ * #1030 raised four, to 97.7, 120.4, 200.8 and 255.0, by what they measured, 0.1–0.5 each (426, 431, 360 and
+ * 115 B): a moving DOM element's frames make no patch, each element projected by a projector of its own that
+ * the DOM's Renderer carries, and each transform function's text is made once (ADR-0034, *Amendment
+ * (#1030)*), dom's 0.6 KB of it minified and core's 0.2 in the page's apps; `t2-stage`'s 71 B, core's alone
+ * (a Stage's gate has no projector), stayed within 247.2. Every other app grew alike, within the 1% gate.
+ * #1031 raised all five, to 97.8, 120.5, 200.9, 247.4 and 255.2, by what they measured, 112–162 B each (124, 112,
+ * 139, 120 and 162 B; 236–268 B minified): the tween's Frame a class of its own, a blend's record made with its
+ * keys, the keyframes step's record, Frame and time kept as its run's, and Playback handing a run the frame's own
+ * dt at speed 1 (ADR-0030, *Amendment (#1031)*), core's 0.2 KB of it minified in every app.
+ * #1036 raised all five, to 98.2, 120.9, 201.3, 247.7 and 255.6, by what they measured, 381–453 B each (446, 453,
+ * 410, 381 and 394 B): a blend machine's pairs of numbers that core's number blend takes, computed in its own loop,
+ * and the registry's check that says which those are (ADR-0030, *Amendment (#1036)*), core's 1.0 KB of it minified
+ * in every app.
+ * #955 raised three, to 201.5, 247.9 and 255.7, by what they measured, 106–137 B each (137, 137 and 106 B): the
+ * Playback controls' `ended`, a promise of any end with whether it landed (ADR-0061, *Amendment (#955)*), in the
+ * apps that bundle the imperative `animate`. `s1-slim` and `s2-slim` don't, and were 0 B.
+ * #972 lowered `t2-stage`'s and `t2-features`' to 247.5 and 255.3, by what they measured, 409 and 380 B gzip less:
+ * `@wardic/object`'s `makeWith` builds on no default Environment, so plain objects' (`OBJECTS`: its renderer and
+ * gate, `ObjectRenderer.ts`, and its own-value read), which `layer`'s default had kept, is gone from three's apps,
+ * `@wardic/object`'s 1.3 and 1.4 KB of them minified. Their `notBundled` keeps `ObjectRenderer.ts` out.
+ * #1042 raised three, `s1-slim`'s, `s2-slim`'s and `t2-features`', to 98.3, 121.0 and 255.5, by what they measured,
+ * 109, 73 and 149 B gzip (248, 170 and 378 B minified): a drag's end saying how it ended (`endedBy`), a cancel's with
+ * no velocity, a release its mapping can't place kept a release, and the end info the bindings tell (ADR-0019,
+ * *Amendment (#1042)*), core's and dom's. `f-slim` and `t2-stage` grew 88 and 57 B, within theirs.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -163,7 +200,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 96.7, "s2-slim": 119.5, "f-slim": 199.8, "t2-stage": 246.6, "t2-features": 254.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 121.0, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
@@ -184,6 +221,11 @@ interface App {
    * them.
    */
   readonly pages?: ReadonlyArray<string>
+  /**
+   * Source files the app must not ship, each by its path in the repo (`packages/object/src/…`): it fails when
+   * what its first page loads holds any byte of one. For code the app's imports reach but never call.
+   */
+  readonly notBundled?: ReadonlyArray<string>
 }
 
 const plain = (render: string): string => `import { render } from "${render}"
@@ -519,6 +561,11 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
+/** The source of plain objects' own Environment's renderer and gate, which an app of three's never calls. */
+// #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment. Plain objects' (`OBJECTS`:
+// this file's renderer and gate, and its own-value read) rode along through `layer`'s default until #972.
+const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
+
 const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
@@ -566,8 +613,8 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },
   { name: "f-slim", binding: "foldkit", source: foldkitSlim() },
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
-  { name: "t2-stage", binding: "three-solid2", source: threeStage() },
-  { name: "t2-features", binding: "three-solid2", source: threeFeatures() },
+  { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
+  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
 ]
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.
@@ -593,6 +640,11 @@ const groupOf = (source: string): Group => {
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
+/** `bytes` more under `file` in `tally`. */
+const tallyInto = (tally: Map<string, number>, file: string, bytes: number): void => {
+  tally.set(file, (tally.get(file) ?? 0) + bytes)
+}
+
 /** One source-map segment's fields, from its base64 VLQs. */
 const fieldsOf = (segment: string): Array<number> => {
   const fields: Array<number> = []
@@ -613,9 +665,12 @@ const fieldsOf = (segment: string): Array<number> => {
   return fields
 }
 
-/** A bundle's bytes by group: each generated column range counted under the source its segment maps to. */
-const bytesByGroup = (js: string, map: { readonly sources: ReadonlyArray<string>; readonly mappings: string }): Record<Group, number> => {
-  const bytes = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+/**
+ * A bundle's bytes by source file: each generated column range counted under the source its segment maps to,
+ * `""` for a range mapped to none.
+ */
+const bytesBySource = (js: string, map: { readonly sources: ReadonlyArray<string>; readonly mappings: string }): Map<string, number> => {
+  const bytes = new Map<string, number>()
   const lines = js.split("\n")
   let source = 0
   map.mappings.split(";").forEach((line, row) => {
@@ -629,9 +684,9 @@ const bytesByGroup = (js: string, map: { readonly sources: ReadonlyArray<string>
     })
     segments.forEach((segment, i) => {
       const end = UndefinedOr.match(segments[i + 1], { onUndefined: () => text.length, onDefined: (next) => next.column })
-      let group: Group = "other"
-      if (segment.mapped) group = groupOf(map.sources[segment.source] ?? "")
-      bytes[group] += Buffer.byteLength(text.slice(segment.column, end))
+      let file = ""
+      if (segment.mapped) file = map.sources[segment.source] ?? ""
+      tallyInto(bytes, file, Buffer.byteLength(text.slice(segment.column, end)))
     })
   })
   return bytes
@@ -642,6 +697,8 @@ interface Size {
   readonly gz: number
   readonly br: number
   readonly groups: Record<Group, number>
+  /** Its minified bytes by source file, as the source maps name them. */
+  readonly sources: ReadonlyMap<string, number>
   /**
    * The chunks its first page doesn't load (probe: hooks-first): each one a dynamic `import()` gives,
    * gzipped with what it imports that the first page hasn't loaded. A Feature a ward loads when it's first used.
@@ -711,7 +768,7 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
   }
   visit(entryOf(entry))
   Arr.forEach(Arr.take(pages, 1), (page) => visit(entryOf(page)))
-  const groups = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+  const sources = new Map<string, number>()
   let min = 0
   let gz = 0
   let br = 0
@@ -722,8 +779,7 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
     gz += gzipSync(js, { level: 9 }).length
     br += brotliCompressSync(js).length
     if (chunk.map) {
-      const per = bytesByGroup(chunk.code!, chunk.map)
-      for (const g of GROUPS) groups[g] += per[g]
+      for (const [source, bytes] of bytesBySource(chunk.code!, chunk.map)) tallyInto(sources, source, bytes)
     }
   }
   // `--modules`: each module the first page loads, by the bytes it renders, for what a change moved in or out.
@@ -748,7 +804,9 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
       const bytes = [...fetched].reduce((sum, file) => sum + gzipSync(Buffer.from(byName.get(file)!.code!), { level: 9 }).length, 0)
       return { name: chunk.name ?? chunk.fileName, gz: bytes }
     })
-  return { min, gz, br, groups, later }
+  const groups = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+  for (const [source, bytes] of sources) groups[groupOf(source)] += bytes
+  return { min, gz, br, groups, sources, later }
 }
 
 /** Build every app on one side: its sources from `commit` (the working tree when undefined). */
@@ -794,6 +852,8 @@ const change = (head: number, base: number): string => {
 }
 
 let failed = false
+/** A check's verdict, as each table prints it. */
+const verdictOf = (fails: boolean): string => Bool.match(fails, { onTrue: () => "FAIL", onFalse: () => "ok" })
 console.log("\nKB; gzip at level 9, brotli at its default; gated on gzip, head against base (+1%)")
 console.log(`${"app".padEnd(14)}${pad("min", 9)}${pad("gzip", 15)}${pad("change", 9)}${pad("brotli", 15)}   gate`)
 for (const app of APPS) {
@@ -806,9 +866,7 @@ for (const app of APPS) {
   const fails = h.gz > b.gz * GATE
   if (fails) failed = true
   console.log(
-    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${
-      Bool.match(fails, { onTrue: () => "FAIL", onFalse: () => "ok" })
-    }`,
+    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${verdictOf(fails)}`,
   )
 }
 
@@ -826,7 +884,18 @@ for (const [name, budget] of Object.entries(BUDGETS)) {
   if (h === undefined) continue
   const over = h.gz > budget * 1024
   if (over) failed = true
-  console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${Bool.match(over, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
+  console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${verdictOf(over)}`)
+}
+
+console.log("\nnot bundled: source files an app must not ship, the head's minified bytes of each")
+for (const app of APPS) {
+  const h = headSizes.get(app.name)!
+  for (const file of app.notBundled ?? []) {
+    const bytes = Iter.reduce(h.sources, 0, (total, [source, n]) => total + Bool.match(source.endsWith(`/${file}`), { onTrue: () => n, onFalse: () => 0 }))
+    const ships = bytes > 0
+    if (ships) failed = true
+    console.log(`${app.name.padEnd(14)}${pad(`${bytes} B`, 9)} of ${file}   ${verdictOf(ships)}`)
+  }
 }
 
 console.log("\nthe head's minified KB by package (change from the base)")

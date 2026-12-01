@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as Spans from "@wardic/core/Spans"
+import { kept } from "./kept.ts"
 
 /**
  * The `ReducedMotion` module (ADR-0029): the policy a binding applies when a run starts, and the
@@ -54,7 +55,7 @@ const onTheLoop = <F extends Frame.Frame<unknown>>(machine: Machine.Machine<F>, 
       const frames: Array<F> = []
       const run = yield* machine.pipe(
         Machine.run((frame) => {
-          frames.push(frame)
+          frames.push(kept(frame))
           return undefined
         }),
         Effect.provideService(Tracer.Tracer, tracer),

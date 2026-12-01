@@ -193,7 +193,7 @@ The element an **Imperative animation**'s selectors are looked up in, and the ow
 _Avoid_: animation context, root.
 
 **Playback controls**:
-What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time. An animation a later one takes a key from mid-flight never lands, as Motion's never resolves; it ends without landing, as a stop does, once the keys it still draws have landed, or at once with none left (#951). A key taken after it landed, or one that snaps, doesn't count.
+What an **Imperative animation** returns (Motion's): awaitable, and able to stop it where it is, cancel it back to where it started, complete it at its end, pause and play it, change its speed, and seek its time. An animation a later one takes a key from mid-flight never lands, as Motion's never resolves; it ends without landing, as a stop does, once the keys it still draws have landed, or at once with none left (#951). A key taken after it landed, or one that snaps, doesn't count. Beside the promise of its landing, its `ended` resolves at any end, landed or not, with whether it landed, and never rejects: a new one each time it plays again (#955).
 _Avoid_: animation handle, player.
 
 **Sequence**:
@@ -247,7 +247,7 @@ A Recognizer that emits an event-driven stream of samples carrying positional da
 _Avoid_: continuous recognizer, tracker.
 
 **Drag sample**:
-One emission of the `drag` Sample recognizer — four `{ x, y }` vectors plus a phase: `point` (current pointer position), `offset` (total movement since drag start — for positioning), `delta` (movement since the last sample — for incremental work), `velocity` (per-axis: the pointer's speed over its last 100 ms, up to this sample, as Motion's `info.velocity`), and `phase` (`"start" | "move" | "end"`). The `end` sample counts the release point too, so letting go after a pause gives a lower velocity, down to none. It is the only drag velocity Wardic reads: the `end` sample's feeds a Fling (a fresh `inertia` seeded from it) and a layout drag's release, and each move's gives a Reorder group its direction. All four vectors are **2D**: a pointer has no z, so 3D "z-drag" is a consumer-side *projection* (camera/raycast) — response, not recognition. A genuinely spatial input environment (VR/AR, raycast-with-depth) would warrant a dedicated spatial Recognizer, not a z bolted onto this sample.
+One emission of the `drag` Sample recognizer — four `{ x, y }` vectors plus a phase: `point` (current pointer position), `offset` (total movement since drag start — for positioning), `delta` (movement since the last sample — for incremental work), `velocity` (per-axis: the pointer's speed over its last 100 ms, up to this sample, as Motion's `info.velocity`), and `phase` (`"start" | "move" | "end"`). The `end` sample counts the release point too, so letting go after a pause gives a lower velocity, down to none. It also says how the drag ended: let go (or stopped by its **Drag controls**), taken away by the platform (a cancel: a touch it took to scroll), lost (a **Stale gesture**), or cancelled by its Drag controls. A drag taken away or lost ends where it last was with no velocity, so it doesn't fling (ADR-0019, *Amendment (#1042)*). It is the only drag velocity Wardic reads: the `end` sample's feeds a Fling (a fresh `inertia` seeded from it) and a layout drag's release, and each move's gives a Reorder group its direction. All four vectors are **2D**: a pointer has no z, so 3D "z-drag" is a consumer-side *projection* (camera/raycast) — response, not recognition. A genuinely spatial input environment (VR/AR, raycast-with-depth) would warrant a dedicated spatial Recognizer, not a z bolted onto this sample.
 _Avoid_: drag event, pointer sample.
 
 **Drag transition**:
@@ -271,7 +271,7 @@ The pointer `drag` and `press` listen to: a mouse event with its main button or 
 _Avoid_: main pointer, first pointer.
 
 **Stale gesture**:
-A gesture whose release was lost, e.g. swallowed by another listener or released outside the window. It ends as a cancel, at its last pressed point with no velocity, at the owning pointer's first move with no button pressed, at its next down, or at the next press anywhere by it or by a new primary pointer of its kind (ADR-0019).
+A gesture whose release was lost, e.g. swallowed by another listener or released outside the window. It ends at its last pressed point with no velocity, at the owning pointer's first move with no button pressed, at its next down, or at the next press anywhere by it or by a new primary pointer of its kind, and its end says it was lost, not let go nor taken away by the platform (ADR-0019, *Amendment (#1042)*).
 _Avoid_: stuck drag.
 
 **Drag activity**:
@@ -471,6 +471,10 @@ _Avoid_: default (Motion's `defaultTransformValue`), zero, rest value.
 **Commit**:
 The imperative half of the Renderer — writing a projected patch onto a target.
 _Avoid_: apply, flush, paint.
+
+**Projector**:
+One target's own **Project**, which a Renderer can carry: the same projection, kept for one target, so that a target moving every frame is given no new patch each frame. The **Flush gate** makes one for each element it registers. A Renderer without one is projected with **Project** (#1030, ADR-0034 *Amendment (#1030)*).
+_Avoid_: patch pool, project cache.
 
 **Flush gate**:
 The accumulator every binding writes an element's values into. It merges each element's writes by key and commits them onto each element once per Refresh frame, all in one flush (ADR-0006, ADR-0034): at the end of the **Frame loop**'s tick, in the Refresh frame that computed them, or, for a write made outside a tick (a drag's move, a release), at the next Refresh frame (ADR-0033). A **Measure pass**'s own writes are applied at the end of its task (ADR-0018). An element whose writes fail is reported, and the others still commit (#969). A server render gets one that does nothing (ADR-0021).

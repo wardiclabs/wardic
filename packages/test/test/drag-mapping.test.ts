@@ -1,6 +1,6 @@
 // A gesture's point mapping (`mapPoint`, an app's `transformPagePoint`, #443) that throws (#1000, ADR-0074):
 // - DM1: a drag whose mapping throws at its release ends there, at its last mapped point with its moves'
-//   velocity, as a pointercancel ends: nothing active, its claim given back, the throw reported once a run.
+//   velocity, as a release (#1042): nothing active, its claim given back, the throw reported once a run.
 // - DM2: a pan's the same: its end told at the release, and its count in the Drag activity given back.
 // - DM3: a pointercancel isn't mapped, its point never read: a mapping that throws at (0, 0), where
 //   Chromium's pointercancel lands, doesn't keep the gesture going, and reports nothing.
@@ -73,6 +73,7 @@ it.effect("DM1: a drag whose mapping throws at its release ends there, at its la
       expect(told.map(said), "its end told at the release, at the last mapped point").toEqual(["start 20", "move 40", "end 40"])
       expect(told[2].velocity.x, "the moves' velocity: 40 px in 32 ms").toBeCloseTo(1250, 6)
       expect(told[2].velocity.y).toBe(0)
+      expect(told[2].endedBy, "let go, not taken away (#1042)").toBe("release")
       expect(activity.isDragActive(), "nothing active after the release").toBe(false)
       expect(Option.isSome(activity.claim("b", "xy")), "its claim given back: another target takes it").toBe(true)
       expect(defects, "the move's throw and the release's, one run, reported once").toHaveLength(1)

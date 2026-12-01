@@ -39,7 +39,7 @@ A Primitive is its machine, built by its constructor in the `Machine` module (`M
 - **Compose with the combinators,** `dual` where they take more than the machine: `map`, `concat`, `delay`, `holdAfter`, `clampDt`, `withSpan`, and `run`; `concatAll` takes an array of machines, and `forever` the machine alone.
 - **A combinator's `start()` starts its inner machine and resolves everything once; its step makes plain calls only,** in effect-first.md's per-frame forms. It allocates only the Frame it returns, and only when it changes it.
 - **Defaults add no layer:** `delay(0)`, `holdAfter(0)` and a one-interval `concatAll` return their input.
-- **A Frame handed to a sink is the run's until the next tick.** A sink that keeps a Frame, its `value` or its `velocity` copies it: `springValues` rewrites one Frame per run each tick (ADR-0030, decision 11). `Machine.run`'s settled Frame is stable, and `Machine.toStream` hands each Stream consumer its own.
+- **A Frame handed to a sink is the run's until the next tick.** A sink that keeps a Frame, its `value` or its `velocity` copies it: `springValues`, a tween, the blends and `keyframesValues` rewrite one Frame per run each tick (ADR-0030, decision 11 and *Amendments (#895, #1031)*). `Machine.run`'s settled Frame is stable, and `Machine.toStream` hands each Stream consumer its own.
 - **`withSpan` replaces the span,** it doesn't nest one: a machine's span is data until a driver opens it.
 - **A combinator needs a caller.** Add one when something uses it, not before.
 - **A layer is a call per element per frame.** Each combinator's step is one function shared by every machine, so V8 doesn't inline the call inside it. A constructor keeps a per-step concern inline in its leaf rather than as a layer: the `MAX_DT` clamp is each leaf's `Math.min` and `delay`'s hold, not `clampDt` (ADR-0028, *Implementation in #94*). Count a constructor's layers against main's, and run the bench.
@@ -61,6 +61,7 @@ Core's and dom's `unstable/<Module>` subpaths hold the code a second binding nee
 - **A port** (an Environment member core's `unstable/` names, #672) is named for its glossary term, beside a dom Tier 2 module of the same concept that holds the DOM's functions: core's `unstable/OwnValues` is the member, dom's `OwnValues` what the DOM reads with. The DOM's implementations of core's ports take the `Dom` prefix, as ADR-0041's do, in one module given together: `@wardic/dom/unstable/DomValues` (PR2-Q2), which a DOM binding's element code falls back to (PR2-Q4).
 - **Long-lived parts are services built by Layers,** ended by their Scope, with plain functions per frame. A part made per use, such as a Reorder group's controller, is a scoped constructor over the context (`ReorderController.make`). A server's stand-ins are values (`FlushGate.inert`), plus a Layer for an Effect-run server.
 - **Pure helpers are `dual` functions over plain records,** read left to right, the top layer first: `pipe(user, Style.over(defaults))` lays the user's style over the defaults.
+- **A projector's patch is the projector's until its next call** (`unstable/Projector`): the Flush gate commits it before then, and a caller that keeps one copies it (ADR-0034, *Amendment (#1030)*). `Renderer.project`'s patch is the caller's.
 
 ## Checks
 

@@ -461,3 +461,242 @@ Decision 4's "core doesn't report" is for the Frame loop, whose caller may recov
 - **A watch with no `onDefect`** (group G, ADR-0055's amendment) reports its handler's throw, which went up the platform's dispatch before.
 
 Each reports through `Report.failureOn`, on the Effect context it was built or started in, captured once and used only at a failure, so an app's logger and ErrorReporters, installed on the provider's `env`, hear it. `InputFeed.switched`, a plain function with no context of its own, reports on Effect's default runtime when it's called with no `onDefect`; Recognizer hands its keys' switch its own. The engine itself still doesn't report.
+
+## Amendment (#895, 2026-11-29): the tween leaf and the blends step in place, and the per-frame path's other records go
+
+**What happened.** #883's colour probe found that a Subject moving on the Imperative track allocated about 350–385 B per frame with one numeric key. #895's attribution (posted on the issue) found 322 B of it fixed per Subject, in five sites, one of them decision 11's "until a measurement asks". It ran on Node 22.22 with 1,000 Subjects on `@wardic/object`'s runtime, under the sampling heap profiler, counting objects freed by either GC. `@wardic/dom`'s elements paid the same core sites: 205 B per element per frame with one key and 621 B with three (Solid 2's production build, in Chromium).
+
+**Decided** (#895's grill, 2026-11-29, Q1–Q16, and Q17 asked at review):
+1. **The goal is 0 B per moving Subject per frame,** measured the issue's way. Whatever can't reach it is named, measured and decided on its own (Q2).
+2. **The tween leaf and the blends step in place** (Q5, (a)):
+   - **What:** `tweenLeaf`'s time and Frame, and `animateValues`' and `springBlend`'s record and Frame, belong to their run, made at `start()` and rewritten each tick, as decision 11's `springValues` are. `blendedBy` replaces `blendAt`.
+   - **What stays:** `spring`, `decay`, `chase` and `decayVec` as they were, until a measurement asks.
+   - **The contract:** decision 11's covers it. `toStream` now copies a number Frame too, and `Machine`'s `start` says a Frame is the run's until its next step, as a sink's already said.
+3. **A Blend leg keeps its last two frames in two records of its own** (Q6, (a), `keepFrame`). They're swapped each frame, the frame's values copied into the newer, for the leg's velocity (#464). A leg that lands on its first frame keeps none.
+   - **Two fields, not one pair:** the review's version, the two records in one object of the leg's, measured 16 B more per Subject per frame on FB1's probe (52.8 B). So they're the leg's two fields, the newer read with `UndefinedOr.getOrThrow`, which measured free.
+4. **The rest** (Q7):
+   - The Blend sink writes the Snapshot in place (`Object.assign`), as #659's Follow sink does.
+   - Playback's `drive` keeps its run's time as a field of a `{ time }` it makes at `start()`. It's not on the Playhead, which every machine driven through it writes.
+   - The Flush gate's lists keep their storage (`EntryList`: a count, the slots cleared). `length = 0` dropped the storage, so the list grew again every flush.
+5. **Scope** (Q4): the core sites both tracks share. `@wardic/dom`'s own per-frame patch and style strings are #1030's.
+6. **What's left** (Q13, Q14):
+   - **36.8 B of V8 boxing the blend's numbers:** 16 B per Subject for the progress handed to each key's blender, and 16 B per key for each blended number. That's #1031's.
+   - **The Clock's per-frame Effect,** 4.8 KB a frame however many Subjects (ADR-0027's `Stream.map`). Accepted as a per-frame constant.
+   - **In Chromium, `Object.assign` boxes each number it copies** (Q17, (a)): 12 B a key at each of the Blend sink's three copies (into the Snapshot, `keepFrame`'s record, the gate's `write`). Node's V8 doesn't box there, so FB1 never sees it. Added to #1031's scope.
+
+**Measured:** bytes per Subject per frame with one numeric key, by FB1's probe and the issue's method. Node 22.22.3 and 24.22.3 read alike.
+
+| After | B |
+|---|---|
+| `main` | 353.6 |
+| the tween leaf in place | 265.7 |
+| `blendedBy` | 169.5 |
+| `keepFrame` and `Object.assign` | 97.7 |
+| Playback's time on a field | 65.8 |
+| the Flush gate's lists | **36.8** |
+
+- **Three keys** read 68.8 B, against 417.7 before.
+- **`@wardic/dom`'s elements** (Solid 2's production build in Chromium, 1,000 of them): from 205 to 115.5 B per element per frame with one key, and from 621 to 498.1 with three. What's left with one key: 65.7 B of #1030's patch and style strings; 36 B of `Object.assign` boxing its copies' numbers (#1031); and 12 B of the blend's own boxing (#1031).
+- **The leaf's Frame costs nothing to make where its reader takes it at once.** V8's escape analysis removes it on FB1's path and in Chromium's, so the leaf's 104 B was its time, not its Frame. It's in place anyway, for a reader that keeps it: a sink, or Playback's held frame.
+
+**Tests:**
+- **FB1** (`packages/object/test/frame-bytes.test.ts`): at most 60 B per Subject per frame (Q15), red on `main` at 353.6. Its probe, `frame-bytes.run.ts`, runs in a `node` of its own with `--expose-gc --max-semi-space-size=256`. The bound allows a JIT mode that boxes once more (+16 B, seen with three loaded), and still fails if any site comes back, the smallest of them the gate's lists at 29 B.
+- **IP1 and IP2** (`packages/test/test/in-place-frames.test.ts`): `toStream`'s emissions of a tween and of `animateValues` are each their own, with each tick's values.
+- **The test helpers that kept a Frame** now copy it (`packages/test/test/kept.ts`).
+
+**Mutations:** 7 of 7 caught, each run alone from a copy.
+- **FB1 caught:** the leaf's time made each step, `blendedBy`'s record made each step, the spread back, the gate's `length = 0` back, and Playback's time back on a closure `let`.
+- **VLV1, VL1, VL3 and VL5 caught** `keepFrame` keeping the frame's own record.
+- **IP1 caught** `toStream` passing a number Frame as it is.
+- **Not caught, as expected:** the leaf's Frame alone made each step passes FB1, for the reason above.
+
+**Cost,** on the bench box, `--base main`, 11 paired reps:
+- **`bench:core`:** passed.
+  - Bun's first run flagged `springBlend/loop` and `animateRepeatDelay/loop`, and its rerun passed both. The controls read −0.1% (Bun), −2.5% (Node) and 0.0% (Chromium).
+  - Node's bytes per frame fell on every blend row: `animateValues/loop` 0.80 → 0.62 MB, `springBlend/loop` 0.73 → 0.56, `animateRepeat/loop` 0.80 → 0.70 and `animateComplex/loop` 2.64 → 2.45. The Stream rows fell 0.1–0.2 MB each.
+  - Times: Node's `animateRepeat` −14.1%, Chromium's `animateValues/loop` −6.4%.
+  - One row grew: `chase` (Stream), 1.49 → 1.56 MB and +2.2% on Node. That's `toStream` copying a number Frame.
+- **`bench:three`:**
+  - **The gains:** `meshes/each` −8.3% on Bun (−19.9% at ten times), with Node's bytes per frame 0.31 → 0.05 MB (3.09 → 0.48). `stage/ward` −11.9% on Bun, its Node bytes 0.31 → 0.07.
+  - **One row failed both Bun runs:** `raycast/meshes x10`, at +11.4% [+1.8% – +19.3%] and +13.7% [+3.9% – +17.3%]. It runs no animation (a hover watched, 10,000 meshes raycast each frame), so of this change it runs only an empty tick and an empty flush. Node read it at −14.5%.
+  - **On identical code** (`--head main --engines bun`) the same row read +1.6% [−10.5% – +14.9%], and ADR-0073 recorded it at −8.0%. So it's that row's own spread, recorded here rather than counted against this change.
+- **`bench:solid`:** passed.
+  - Bytes per element per round −5.2% (Solid 1, 84.6 → 80.2 KB) and −5.8% (Solid 2, 84.5 → 79.6). The layout scenes' KB per frame −0.9% and −1.3%.
+  - Every warm task within ±2.3%, with the control at +1.6%. Retained heap flat.
+- **`bun run size`** (Q16, (a)): every app grew 134–195 B gzip (328–387 B minified) over #1026's, all of it core's. The five budgets are raised by what they measured.
+
+## Amendment (#1031, 2026-11-30): the tween's Frame a class of its own, a blend's record made with its keys, and the keyframes step in place
+
+**What happened.** #895 left a moving Subject 36.8 B per frame with one numeric key, and 68.8 B with three (FB1's probe). #1031 blamed that on the blender calls: the progress boxed as it's passed (16 B a Subject), and each key's number boxed as its blender returns it (16 B a key). In Chromium, #895's probe of `@wardic/dom`'s elements also found `Object.assign` boxing each number at the Blend sink's three copies a frame, 12 B a key each.
+
+The grill's probe (`.tmp/1031-probe/`) found that attribution wrong: removing every blender call saves nothing. What it found instead:
+- **The 16 B a Subject is the tween leaf's Frame.** As a `{ value, done }` literal it shared V8's hidden class with `blendedBy`'s Frame, whose `value` is a record. So its `value` field held anything, and each frame's number was boxed into it.
+- **The 16 B a key is the store into `blendedBy`'s record,** not the blender's return.
+- **Chromium's `Object.assign` boxes only a record's raw-number fields.** V8 picks a field's form from its first value. `blendedBy`'s record was made empty, so its numbers went in as raw doubles, and each copy read them boxed again.
+- **The keyframes step** (`keyframesValues`, #429) still made a record and a Frame every frame, and kept its time in a closure's `let`, boxed each frame: 132.8 B a Subject with one key.
+
+**Forms measured.** The probe's forms: Node in B per Subject per frame, Chromium in B per element per frame, each at 1 key / 3 keys. Every form drew `main`'s frames, hashed over 180 frames.
+
+| Form | Node | Chromium | Time a frame |
+|---|---|---|---|
+| `main` | 36.8 / 68.8 | 39.6 / 341.5 | |
+| A: a number pair computed inline, with no blender call | 36.8 / 68.8 | 39.0 / 342.3 | Node −5% / −7%, Bun −10% / −14% |
+| B: the progress through a cell | 36.8 / 68.8 | 39.4 / 342.7 | flat |
+| C: the blender writing into the record | 36.8 / 68.8 | 39.2 / 342.2 | +3% |
+| F: the tween's Frame, a class of its own | 20.8 / 52.8 | 26.3 / 329.0 | flat |
+| T: the blend record made with its keys, `null` | 36.8 / 68.8 | 26.6 / 192.9 | flat |
+| **F and T** | **20.8 / 52.8** | **14.8 / 181.6** | flat |
+| D1 / D2: the copies as a `for…in` / an indexed loop | 36.8 / 68.8 | no saving | D2: Node +19% |
+
+**Decided** (#1031's grill, 2026-11-30, Q1–Q14):
+1. **Scope** (Q1): the blend's boxing wherever the blend runs, and the copies'.
+   - **Out:** the Clock's per-frame Effect, accepted in #895; a non-number key's own result; dom's strings, which are #1030's.
+2. **The goal** (Q2): 0 B for numeric keys in Node, and nothing from the blend or the copies in Chromium. Whatever can't reach it is named.
+3. **The public blend shapes stay** (Q3): `KeyBlend`, `KeyRule` and the interpolators.
+4. **The tween's Frame is a class of its own** (Q5, F): `TweenFrame`, in `internal/stepper.ts`.
+   - Its fields are assigned in its constructor, and declared with `declare`.
+   - A field declared with a value starts as `undefined`, which keeps it generic: the probe's first try saved nothing.
+5. **A blend's record is made with its keys, `null`** (Q6, T, `seededRecordOf`). A key named `__proto__` is left out, since setting it would set the record's prototype (the review's). It's a plain loop over the items, each key read by a function made once: built with an `Arr.map` of the keys and an `Arr.reduce`, a run's start cost 300 B more (`animateValues`' 376 → 681 B), and `bench:solid`'s bytes per element per round read +2%. It's a mount-path site (#540), marked and listed in `effect-first.md` as one.
+   - **What it does:** its fields then hold anything, so a number is boxed once, as it's stored, and every copy takes that box. Node already did this; Chromium's three copies stop boxing.
+   - **The catch:** it rests on V8's choice of a field's form, so no Node test sees it. #895's probe of `@wardic/dom`'s elements, in Chromium, is its check.
+6. **The keyframes step runs in place** (Q9):
+   - its record and its Frame are its run's, made at `start()` and rewritten each tick (decision 11);
+   - its record is made as T's;
+   - `toStream` copies it, as it copies every Frame whose `value` is a record.
+   - **Found while implementing:** its time was a closure's `let`, boxed each frame. It's now on a field (`initTween()`'s `{ elapsed }`), as Playback's is (#895, Q7).
+7. **Playback hands a run the frame's own `dt` at speed 1** (found while implementing, when FB2 failed under the node tier's load).
+   - **The cause:** each driven run's tick, `dt` times the Playhead's speed, is a new number, and a step V8 hasn't inlined is passed it boxed: 16 B a run a frame.
+   - **Why it came and went:** whether the step was inlined turned on when its optimised code finished compiling in the background. A loaded machine, or compiling on the main thread (`--no-concurrent-recompilation`), left it out. That's #895's "JIT mode that boxes once more".
+   - **The fix:** at speed 1, within the clamp, the tick is the frame's `dt` itself, the number `tickOf` gives there, which arrives boxed once for every run. With it, every case reads the same in both modes and under load.
+8. **What's left is accepted** (Q7):
+   - **Each key's number, boxed as it's stored into the record:** 16 B a key in Node, 12 in Chromium. Only a channel that isn't a record would remove it: a `Float64Array` carried from the blend through the Snapshot, the sink's copies, the gate and the renderer.
+   - **The Clock's per-frame Effect:** 4.8 B a Subject.
+9. **The number fast path is out** (Q8, A). It saves no bytes, though it's 5–14% faster a frame. It needs to know that a pair resolves to core's number blend, which is a question for the registry: #1036.
+10. **Rejected** (Q10):
+   - **B and C:** they save nothing, and they change `KeyBlend`.
+   - **D1 and D2:** they save nothing in Chromium, whose keyed reads box as `Object.assign` does. D2 also costs Node 19%.
+
+**Measured.** In Node, FB's probe, in B per Subject per frame; Node 22.22 and 24.22 read alike. In Chromium 147, #895's probe of `@wardic/dom`'s elements (Solid 2's production build, 1,000 of them), in B per element per frame.
+
+| | `main` | #1031 |
+|---|---|---|
+| one numeric key, Node | 36.8 | **20.8** |
+| three numeric keys, Node | 68.8 | **52.8** |
+| one key through three keyframes, Node | 132.8 | **20.8** |
+| one key, Chromium | 39.8 | **14.6** |
+| three keys, Chromium | 342.1 | **181.0** |
+
+- **Chromium's 181.0 B at three keys** breaks down as:
+  - 142.8 B `@wardic/dom`'s own write (#1030's remainder): 102.2 B in its projector, and 40.6 B attributed to the Flush gate's flush, which calls it;
+  - 36.2 B the three stores' boxes, in the Frame loop's `tick`.
+- **The keyframes step's last 16 B was its time:** with no blender call at all it still read 36.8 B. Its time on a field took it to 20.8.
+
+**Tests:**
+- **FB1–FB3** (`packages/object/test/frame-bytes.test.ts`, Q11): at most 28, 60 and 28 B, red on `main`.
+  - Each reads the lowest of three processes, each compiling its optimised code on the main thread (`--no-concurrent-recompilation`), so a box that shows only when a step isn't inlined always shows (decision 7).
+  - So each bound sits 7 B over what's left, and the smallest site, a box at 16 B, fails it.
+- **IP3** (`packages/test/test/frames-in-place.test.ts`, Q12): `keyframesValues`' `toStream` emissions are each their own.
+- **The keyframes and duration tests** (`keyframes.test.ts`, `tween-duration.test.ts`) keep each Frame they read, through `packages/core/test/kept.ts`. It's a copy of `packages/test`'s `kept`, which core's tests can't import, since their `rootDir` is core.
+  - `tween-duration.test.ts` had kept the same Frame object 40 times since #895, so it compared only the last one (the review's).
+
+**Mutations** (Q13): 6 of 7 caught, each run alone from a copy.
+- **FB1 and FB2 caught** the tween's Frame back to a literal.
+- **FB1–FB3 caught** Playback's tick back to `tickOf` at every speed.
+- **FB3 caught** the keyframes record made each frame, the keyframes Frame made each frame, and its time back in a closure's `let`.
+- **IP2 and IP3 caught** `toStream` passing a record Frame as it is.
+- **Not caught, as expected:** T removed (decision 5).
+
+**Cost,** on the bench box, `--base main`, 11 paired reps:
+- **`bench:core`:** passed.
+  - **Bun:** `animateRepeatDelay/loop` failed its first run (+9.1%) and passed its rerun (+3.6%), as it did for #895.
+  - **Node:** `batch/probe`, which runs none of this, failed its first run and passed its rerun. `keyframesValues` was −4.2% and `animateRepeatDelay/loop` −5.8%. The keyframes rows' bytes a frame fell 2.18 → 2.07 MB (Stream) and 0.78 → 0.67 (loop).
+  - **Chromium:** every row passed, `keyframesValues/loop` −8.9%.
+  - An earlier run, on the code before decision 7, read Node as too noisy twice while two review agents read the tree beside it. Bun and Chromium passed there too.
+- **`bench:three`:** passed on both engines.
+  - **Node:** `meshes/each x10` was −5.3%, its bytes a frame 0.48 → 0.32 MB. `meshes/each` fell 0.08 → 0.06, and `stage/ward` and `stage/sceneObject` 0.07 → 0.05.
+  - **Bun:** every row passed. `main`'s `meshes/each x10` read 10.5 ms, as Bun's renamed bundles do (#1033).
+- **`bench:solid`:** passed, every warm task and layout frame within noise.
+  - **The bytes per element per round read +1.4% on Solid 1 (76.0 → 77.1 KB) and +0.5% on Solid 2 (76.3 → 77.0),** each 25th percentile just over 0%. Its first run read +2.0% and +1.8%: that was `seededRecordOf` built with an `Arr.map` and an `Arr.reduce`, now a loop (decision 5).
+  - **Where the rest comes from isn't found.** In Node, a run's start costs what it did: a tween 176 B, `animateValues` 376 and `springBlend` 3,170. Only `keyframesValues`' grew (152 → 288 B), whose record and Frame are now made once a run instead of every frame, and the page uses none. A frame's bytes fell in Chromium (decision 2's goal).
+- **`bun run size`:** every app grew 112–162 B gzip (236–268 B minified), all of it core's. All five budgets were raised by what they measured: `s1-slim` 97.8, `s2-slim` 120.5, `f-slim` 200.9, `t2-stage` 247.4 and `t2-features` 255.2.
+
+## Amendment (#1036, 2026-11-30): a blend machine computes a pair of numbers core's number blend takes in its own loop
+
+**What it changes.** `blendedBy` (`animateValues`, `springBlend`) and the keyframes step called each key's blender every frame, a pair of two plain numbers included, whose blend is `Interpolator.number`'s `Scalar.lerp`. Such a pair is now computed in the loop, with no call, and with no blend made for it when the machine is built. #1031's probe had measured the idea 5–14% faster a frame (its decision 9). It needed to know which pairs resolve to core's number blend, which only the registry knows.
+
+**Forms measured** (`.tmp/1036-probe/`, on `main` after #1031): 1,000 Subjects on `@wardic/object`'s runtime, per-frame time against `main`, the median of 20 processes per form, the forms interleaved. Chromium is the JS inside the frame callbacks, 1,000 of `@wardic/dom`'s elements on an unminified production build, 5 browsers.
+
+| Form | Node, 1 / 3 keys | Bun, 1 / 3 keys | Chromium, 1 / 3 keys |
+|---|---|---|---|
+| A: any two numbers computed in the loop (no registry asked) | −3.8 / −4.9% | −4.6 / −8.6% | |
+| B: a flag and each end in typed arrays of their own | −7.5 / −2.3% | −2.7 / −5.8% | −1.8 / −5.5% |
+| **C: a `null` blender, the ends at `2i` / `2i + 1` of one array** | **−8.4 / −8.8%** | **−3.7 / −5.1%** | **−6.6 / −6.6%** |
+
+- **A is wrong:** it draws an app's number kind, registered ahead of core's, with core's blend.
+- **B costs where nothing is fast:** +4–9%, and it lost most of keyframes' gain.
+- **Every form drew `main`'s frames,** hashed over 180 frames and over edge values: NaN, ±Infinity, −0, a difference past 1e308 and denormals, through tweens, mirrored keyframes and a spring. Bun's raw bytes differed only in NaN bit patterns, which JS can't observe.
+
+**Decided** (#1036's grill, 2026-11-30, Q1–Q12):
+1. **Go, with C** (Q1, Q5): the re-measurement shows a real gain.
+2. **No public shape changes** (Q2): the Interpolator `Entry`, the `InterpolatorRegistry` service and `KeyBlend` stay. A core patch.
+3. **Only where core's number blend would have run** (Q3): no Key rule takes the key, and the registry resolves the pair to `Interpolator.number` itself. The step is `Scalar.lerp`, the number blend's own (Q8), so a pair's frames are that blend's by construction.
+4. **The registry says which pairs** (Q6). Core's `InterpolatorRegistry.make` gives the registry's value a check (`internal/lerpsNumbers.ts`): whether a pair of numbers resolves to `Interpolator.number` itself, by the first-kind walk `resolve` does, compared by identity.
+   - **Internal:** nothing outside core reads or sets it, so it isn't exported, not even under `unstable/`. It's carried on the registry's value under a key no other module can name, as #1030's projector is carried on the Renderer's, through one helper both use (`internal/carried.ts`).
+   - **A registry an app implements itself** carries none, and every pair blends as before. `withKeyRules`' registry is a spread of the one it layers, so it keeps the check.
+   - **The check answers for its own `resolve`** (the review's): a spread of the registry carries it too, so a registry an app makes from core's with a `resolve` of its own would have skipped that `resolve` for a pair of numbers. The check is kept beside the `resolve` it was made with, and is used only while the registry's `resolve` is that one.
+   - **An app's kind registered ahead,** or one reusing `Interpolator.number`'s `blend`, isn't `Interpolator.number`, so its pairs blend through it.
+   - **Nothing needs clearing:** a machine resolves its pairs when it's built and keeps them, so a kind registered later can't leave one stale.
+5. **Each key's plan is a value made once per leg** (Q8): a `Lerp` with its ends, or a `Blend` with its blender, by the leg's planner, which reads the registry's check once. A leg lays its plans out as C: each key's blender, `null` for a `Lerp`, beside a plain array of the `Lerp`s' ends. The frame loop only reads it.
+   - **The ends' array is a plain one** (Q8): a `Float64Array` cost each start 230–565 B more, and no less a frame.
+   - **The loop's branch is written in `blendedBy`'s loop and in the keyframes step,** not in a function both call: called, one key's frame allocated 36.8 B in Node, not 20.8. It checks `Predicate.isNull` and leaves with `continue`, the per-frame path's early return (`=== null` measured the same).
+   - **A keyframes Track holds each direction's blenders and ends flat,** and the step reads the ends only for a `Lerp`, as C did. Measured in Bun, three ways:
+     - **through a lanes record:** keyframes with an app's kind registered ahead (decision 8) +6.8% to +9.7% a frame;
+     - **flat, every Interval's ends read:** that case +3.9%, but `bench:core`'s `keyframesValues`, a bag of string keys, +5.4% and +6.0%, failing its gate;
+     - **flat, a `Lerp`'s ends alone:** that case +5.4%, and `keyframesValues` −4.6%.
+   - **Built with `Arr`,** as the per-leg rules ask: bench:solid's bytes per element show no helper cost that would make it a mount-path loop (#540).
+6. **The callers** (Q7): `blendedBy`, so `animateValues` and `springBlend`, and the keyframes step, Interval by Interval. `LiveValue`'s `interpolate` and `transform` stay as they are: one blend a read, not a per-key loop. Batch already lerps inline.
+7. **No bytes test** (Q9, then the user's): the probe's one bytes saving, a number key beside a unit string at 84.8 → 68.8 B per Subject per frame in Node, shows only when V8 compiles the frame in the background on an idle thread. Compiled on the main thread (`--no-concurrent-recompilation`, FB's mode), `main`, C and this change all read 84.8. Under load, 9 of 12 processes read 84.8 (decision 7 of *Amendment (#1031)*'s cause). FB1–FB3 read what they did on `main`: 20.8, 52.8 and 20.8 B.
+8. **Accepted** (Q5): keyframes with an app's number kind registered ahead, so that no pair is a `Lerp`, cost +5.4% a frame in Bun (three keys, its rounds 0% to +10%), and Node reads −0.7%. No shipped code registers a kind.
+
+**Measured,** this change against `main`, on the bench box: per-frame time, the median of 10 processes each, `main`'s and this change's interleaved (an earlier run with form C beside them read this change at or past C on every row); bytes per `animate()` that starts a run, the median of 5. Bun ran the TypeScript source, unbundled, so #1033's renamed identifiers don't come into it.
+
+| | Node | Bun | Bytes per start (Node) |
+|---|---|---|---|
+| one numeric key | −10.4% | −8.1% | 50.0 → 49.6 KB |
+| three numeric keys | −8.0% | −6.9% | 94.1 → 90.8 KB |
+| a number and a unit string | −12.8% | −8.9% | 131.0 → 110.8 KB |
+| a unit string only | 0.0% | −3.4% | |
+| one key through three keyframes | −16.9% | −4.3% | 65.9 → 63.9 KB |
+| three keys through three keyframes | −12.0% | −5.6% | |
+| three keys, an app's number kind registered ahead | −2.3% | −0.6% | |
+| three keys through keyframes, an app's number kind registered ahead | −0.7% | +5.4% | |
+| `springBlend`, one key, stepped by hand | −5.2% | −37.0% | |
+| `animateValues`, one key, stepped by hand | −9.8% | −35.4% | |
+
+**Tests** (`packages/core/test/number-lerp.test.ts`):
+- **NL1:** `animateValues` (tweened, and repeating in reverse), `keyframesValues` (and mirrored) and `springBlend` draw, value for value (`Object.is`), what a registry draws where a copy of core's number kind, registered ahead, blends every pair. Over 200 seeded random pairs and the edge values above.
+- **NL2:** a number kind an app registers ahead (`t²`) blends every pair of numbers, in all three.
+- **NL3:** a Key rule that takes a pair of numbers keeps its blend, a tween's and each keyframes Interval's.
+- **NL4:** a registry an app makes from core's with a `resolve` of its own blends every pair through that (the review's).
+
+**Mutations** (Q9): 7 of 8 caught, each run alone from a copy.
+- **NL2 caught** the registry's check saying yes to any pair of numbers.
+- **NL3 caught** the check asked before the Key rule.
+- **NL4 caught** the check used for a `resolve` other than its own.
+- **NL1 caught** another lerp expression, in `blendedBy`'s loop and in the keyframes step.
+- **KF9–KF11 and NL1–NL3 caught** a `Lerp`'s end written at the wrong place; **KF11 caught** keyframes never reading its stops backward.
+- **Not caught, as expected:** no `Lerp` at all (decision 7).
+
+**Cost,** on the bench box, `--base main`:
+- **`bench:core`:** passed.
+  - **The blend rows,** Bun / Node / Chromium:
+    - `animateValues/loop` −18.6% / −8.8% / −11.1%;
+    - `springBlend/loop` −18.3% / −9.9% / 0.0%;
+    - `keyframesValues` −1.4% / −1.0% / −2.6%;
+    - `keyframesValues/loop` +0.7% / −6.7% / −8.3%.
+  - **Node's first run read too noisy** (`ticksOnly` −3.0%) and passed its rerun.
+  - **`batch/probe`'s bytes swing:** this workload, a machine of its own that runs none of this, read +6.1%, +31.0%, −0.8%, +62.0% and −0.5% across five Node runs, on 0.01 MB a frame. It failed the gate of the first `bench:core`, on an earlier commit of this change, and passed the two after.
+  - **An earlier form failed Bun's `keyframesValues`:** reading every Interval's ends (decision 5).
+- **`bench:three`:** passed on both engines. A scene's positions and colour channels are pairs of numbers: `meshes/each` −6.7% in Node and −5.5% in Bun, `meshes/each x10` −21.0% and −15.7%.
+- **`bench:solid`:** passed, every warm task within noise, mount −2.8% (Solid 1) and −5.2% (Solid 2). The bytes per element per round fell 2.1% on Solid 1 (76.8 → 75.1 KB) and 2.3% on Solid 2 (76.8 → 74.9), past #1031's +1.4% and +0.5%: a number key's start makes no blend.
+- **`bun run size`:** every app grew 381–453 B gzip, core's 1.0 KB minified: the registry's check, the plans, their layout and the loops' branch. The user chose to raise the budgets by what they measured: `s1-slim` 98.2, `s2-slim` 120.9, `f-slim` 201.3, `t2-stage` 247.7 and `t2-features` 255.6.

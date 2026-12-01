@@ -12,13 +12,15 @@
 // - HD8: the dragged item unmounting mid-drag ends its hold as an `unmount`; its release tells nothing.
 // - HD9: another item unmounting mid-drag leaves the hold be. HD10: an item unmounting after its
 //   hold ended tells nothing more. HD11: a lift outlives a re-read of the values that changes nothing.
+// - HD12 (#1042): a drag the page takes away (a `pointercancel`) keeps the order it reached and ends
+//   as a drop, its item going to its slot with no throw past it; a release on the move throws it.
 import type { ReorderGroup } from "@wardic/solid"
 import { createSignal } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import "./browser-commands.ts"
 import { raf } from "./browser-helpers.ts"
-import { add, centreOf, glide, mountReorder, mouse, resetScene, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
+import { add, centreOf, glide, mountReorder, mouse, type Pt, resetScene, sampleFrames, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
@@ -39,6 +41,23 @@ const record = (list: ReorderGroup<string>): ReadonlyArray<string> => {
     for await (const end of list.each("holdEnd")) log.push(`end ${end.value} ${end.from}→${end.to} ${end.how}`)
   })()
   return log
+}
+
+/** The real mouse's `pointerId`, read from its next down. */
+const nextDownId = (): Promise<number> =>
+  new Promise((resolve) => window.addEventListener("pointerdown", (event) => resolve(event.pointerId), { once: true, capture: true }))
+
+/** The page taking the pointer away at `at`, as it does a touch it scrolls by: a `pointercancel`, not a release. */
+const cancelPointer = (on: Element, pointerId: number, at: Pt): void => {
+  on.dispatchEvent(new PointerEvent("pointercancel", { pointerId, pointerType: "mouse", isPrimary: true, clientX: at.x, clientY: at.y, bubbles: true }))
+}
+
+/** How far (px) `el` paints past where it was at the first frame from now, down, until it settles. */
+const throwDown = async (el: Element): Promise<number> => {
+  const tops = sampleFrames(() => el.getBoundingClientRect().top)
+  await wait(600)
+  const frames = tops.stop()
+  return Math.max(...frames.map((frame) => frame.v)) - frames[0]!.v
 }
 
 const SCENE = (o: SceneOptions = {}): Promise<Scene> => mountReorder({ factories: false, ...o })
@@ -205,5 +224,34 @@ describe("a Reorder group's holds on Solid 2 (#348)", () => {
     await commands.realKey("press", "Space")
     await frames(2)
     expect([...log]).toEqual(["start b 1", "reorder b 1→2", "end b 1→2 drop"])
+  })
+
+  it("HD12 (#1042): a pointercancel keeps the order reached and ends as a drop, with no throw; a release on the move throws", async () => {
+    const s = await SCENE()
+    const log = LOG(s)
+    const g = centreOf(s.item("a"))
+    const id = nextDownId()
+    await mouse.down(g)
+    const pointerId = await id
+    await glide(g, add(g, 0, 100), 10)
+    await glide(add(g, 0, 100), add(g, 0, 130), 3, 0)
+    const reached = [...s.order()]
+    expect(reached.indexOf("a"), "moved on the way").toBeGreaterThan(1)
+    // Taken away on the move: a release here would throw it on down.
+    const thrown = throwDown(s.item("a"))
+    cancelPointer(s.item("a"), pointerId, add(g, 0, 130))
+    expect(await thrown, "no throw past where it was taken").toBeLessThanOrEqual(1)
+    await settle()
+    const to = reached.indexOf("a")
+    expect([...s.order()], "the order it reached").toEqual(reached)
+    expect([...log]).toEqual(["start a 0", `reorder a 0→${to}`, `end a 0→${to} drop`])
+    // The same drag let go on the move: a release, thrown on.
+    await mouse.up(add(g, 0, 130))
+    const h = centreOf(s.item("a"))
+    await mouse.down(h)
+    await glide(h, add(h, 0, 70), 5, 0)
+    const flung = throwDown(s.item("a"))
+    await mouse.up(add(h, 0, 70))
+    expect(await flung, "a release on the move throws it on").toBeGreaterThan(5)
   })
 })
