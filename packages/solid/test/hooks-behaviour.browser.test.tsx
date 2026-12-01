@@ -6,7 +6,7 @@
 //   is enough for a user to write their own (Q1).
 // - BV2: `ward.drag.onSample` hears a drag's samples in order, a start, its moves and an end, each with
 //   where the pointer is, how far it's come, its step and its velocity. Core has no cancel phase: a
-//   cancelled drag ends with an `"end"` (`Drag.Sample`'s `cancelled`).
+//   cancelled drag ends with an `"end"`, its `endedBy` saying how (#1042, BV7).
 // - BV3: `ward.drag.onKey(fn, { describedBy })` makes the ward a tab stop described by what it's given,
 //   an app's own `tabindex` winning; it hears the keys, `onBlur` focus leaving it, `onPress` a press.
 // - BV4: `lifted` raises a layout ward until it lands, not only until it's let down.
@@ -14,6 +14,8 @@
 //   ward still drags.
 // - BV6: a rune that listens to `ward.drag` on a ward with no `drag` is told so in development, once;
 //   a ward with one isn't.
+// - BV7 (#1042): `onSample`'s end says how the drag ended: one the page took away (a `pointercancel`)
+//   `"cancel"`, with no velocity; one let go on the move `"release"`, with its velocity.
 import type * as Drag from "@wardic/core/Drag"
 import { createRoot, createSignal, flush, For, onCleanup } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -23,7 +25,7 @@ import type { AnimateLayout } from "../src/provider.tsx"
 import "./browser-commands.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
-import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
+import { add, centreOf, glide, mouse, type Pt, resetScene, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
@@ -44,6 +46,15 @@ const dragDown = async (el: HTMLElement, dy: number, steps: number): Promise<voi
   await glide(g, add(g, 0, dy), steps)
   await mouse.up(add(g, 0, dy))
   await settle()
+}
+
+/** The real mouse's `pointerId`, read from its next down. */
+const nextDownId = (): Promise<number> =>
+  new Promise((resolve) => window.addEventListener("pointerdown", (event) => resolve(event.pointerId), { once: true, capture: true }))
+
+/** The page taking the pointer away at `at`, as it does a touch it scrolls by: a `pointercancel`, not a release. */
+const cancelPointer = (on: Element, pointerId: number, at: Pt): void => {
+  on.dispatchEvent(new PointerEvent("pointercancel", { pointerId, pointerType: "mouse", isPrimary: true, clientX: at.x, clientY: at.y, bubbles: true }))
 }
 
 describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
@@ -151,6 +162,44 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
         expect(Number.isFinite(point.x) && Number.isFinite(point.y), "each a point").toBe(true)
       }
     }
+  })
+
+  it("BV7 (#1042): onSample's end says how the drag ended: a pointercancel's cancel, with no velocity; a release's release", async () => {
+    const ends: Array<Drag.Sample> = []
+    const listening = createRune((ward) => {
+      ward.drag.onSample((sample) => {
+        if (sample.phase === "end") ends.push(sample)
+      })
+      return { drag: "y" as const }
+    })
+    const { host } = mount(() => {
+      const box = createWard(listening)
+      return (
+        <div>
+          <style>{CSS}</style>
+          <div class="bv-box" data-id="box" {...box} />
+        </div>
+      )
+    })
+    await settle()
+    const box = host.querySelector<HTMLElement>('[data-id="box"]') as HTMLElement
+    const g = centreOf(box)
+    const id = nextDownId()
+    await mouse.down(g)
+    const pointerId = await id
+    await glide(g, add(g, 0, 60), 4, 0)
+    cancelPointer(box, pointerId, add(g, 0, 60))
+    await mouse.up(add(g, 0, 60))
+    await settle()
+    expect(ends.map((end) => end.endedBy), "taken away").toEqual(["cancel"])
+    expect(ends[0]!.velocity, "no velocity: it doesn't fling").toEqual({ x: 0, y: 0 })
+    const h = centreOf(box)
+    await mouse.down(h)
+    await glide(h, add(h, 0, 60), 4, 0)
+    await mouse.up(add(h, 0, 60))
+    await settle()
+    expect(ends.map((end) => end.endedBy), "then let go").toEqual(["cancel", "release"])
+    expect(ends[1]!.velocity.y, "let go on the move, with its velocity").toBeGreaterThan(0)
   })
 
   it("BV3: onKey with describedBy makes the ward a tab stop described by it, an app's own tabindex winning; it hears keys, blur and press", async () => {

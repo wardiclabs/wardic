@@ -2121,7 +2121,10 @@ spike at seams agreed in the grill (Q31).
   `tabindex` wins and its ids come first, as an item's did. `with()` now carries a row's keyboard attributes
   (HT10, edited), where a Reorder row's binding once left them out.
 - **Core's `Drag.Sample` has no `"cancel"` phase,** which Q17 named: a cancel ends with an `"end"`, and only a
-  drag-controls cancel sets `cancelled`, so a behaviour can't tell a pointercancel from a release.
+  drag-controls cancel sets `cancelled`, so a behaviour can't tell a pointercancel from a release. *Settled on
+  main by #1042 (PR #1044, ADR-0019's Amendment (#1042)), merged in here: every end says how it ended,
+  `endedBy` (`"release"`, `"cancel"`, `"lost"`, `"controls"`), and a pointercancel ends with no velocity.
+  `ward.drag.onSample` hears it as core gives it (BV7).*
 
 **The gap list** (Q13), each change outside the hooks, with its diff:
 
@@ -2174,7 +2177,7 @@ asks for the drag Feature (Q5); core's and dom's matchers built once at module l
 
 1. Rows made by hand (`createWard(list.item(v))`, `<Reorder.Item>`) have no way to skip their entrance with the
    first list (RW3's), which `ReorderSource.initial` gave; LI3 tests `createWards`' own.
-2. No cancel phase (above).
+2. No cancel phase (above). *Done: #1042's `endedBy`, from main (BV7).*
 3. Q19's warning fires as the ward is made, not at its first settle, so a listener added later isn't warned of.
 4. A row with a grip writes an inline `touch-action: auto`, which beats a stylesheet's.
 5. Every hooks ward that drags makes a site, its own drag controls and a signal for grips it may never have, and
