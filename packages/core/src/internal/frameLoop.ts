@@ -393,9 +393,10 @@ export const make = Effect.fnUntraced(
     let windowRanAt = Number.NaN
     let windowLate = 0
     let lastStamp = Number.NaN
-    // Whether the step running now is a Late step (#1028): a member made in its window owes its first step
-    // none of the window's frame, whose dt the Late step takes.
-    let lateStepping = false
+    // Whether the tick is stepping its runs now (#1028): a step in its window after them is a Late step, the
+    // loop's own or one a run takes there itself (the projection's after-tick step), and a member made in the
+    // window owes it none of the window's frame, whose dt it takes.
+    let tickStepping = false
     // The `run` runs added in the window, in add order: their Late step is due. The `runLast` runs added
     // in it take none, and are marked only so the dt-0 step leaves them out: they step at the next tick.
     const lateFirst: Array<Entry> = []
@@ -460,7 +461,7 @@ export const make = Effect.fnUntraced(
         if (windowOpen) return FirstSteps.madeOwing(windowLate)
         return FirstSteps.madeOwing(0)
       },
-      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, lateAfter, lateStepping),
+      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, lateAfter, windowOpen && !tickStepping),
       owedAfter: (owed) => FirstSteps.owedAfter(owed, windowLate),
     }
 
@@ -525,6 +526,7 @@ export const make = Effect.fnUntraced(
       // Late step at the window's end, a `runLast` run waits for the next tick (#680).
       const count = entries.length
       const lastCount = lastEntries.length
+      tickStepping = true
       for (let i = 0; i < count; i++) {
         const entry = entries[i]
         if (entry.removed) continue
@@ -539,6 +541,7 @@ export const make = Effect.fnUntraced(
       }
       // The last lane, after every other run (ADR-0027, *Amendment (#137)*).
       if (lastCount > 0) stepLast(lastCount, dt)
+      tickStepping = false
       // Drop the removed entries in place, keeping order (and those added during the pass).
       let kept = 0
       for (let i = 0; i < entries.length; i++) {
@@ -612,9 +615,7 @@ export const make = Effect.fnUntraced(
       entry.late = false
       if (entry.removed) return false
       if (Predicate.isNotUndefined(entry.span)) entry.span.attribute("late", true)
-      lateStepping = true
       stepOne(entry, dtOf(entry, windowDt))
-      lateStepping = false
       return true
     }
 

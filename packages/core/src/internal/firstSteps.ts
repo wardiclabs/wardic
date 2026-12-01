@@ -56,10 +56,21 @@ export interface Reader {
   readonly now: () => number
   /** What a member made now owes (`madeOwing`): 0, nothing, where the loop tells no late frame. */
   readonly madeOwing: () => number
-  /** The dt of a step, now, of a member made at `madeAt` that owes `owed` (not 0): `owingDt`'s. */
+  /**
+   * The dt of a step, now, of a member made at `madeAt` that owes `owed` (not 0): `owingDt`'s. A step in a
+   * tick's Late window, after its steps, is a Late step: the loop's own, or one a run takes there itself.
+   */
   readonly owingDt: (owed: number, madeAt: number, dt: number) => number
   /** What a member that owed `owed` owes after its step now: `owedAfter`'s. */
   readonly owedAfter: (owed: number) => number
+}
+
+/** A `Reader` under which nothing owes: for a loop that carries none, so its runs step at the tick's dt. */
+export const owingNothing: Reader = {
+  now: () => 0,
+  madeOwing: () => 0,
+  owingDt: (_owed, _madeAt, dt) => dt,
+  owedAfter: () => 0,
 }
 
 /** Where the Frame loop carries its `Reader`, under a key no other module can name. */
