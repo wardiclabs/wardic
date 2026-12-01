@@ -71,6 +71,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/gestures/orbit-dial";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/orbit-dial")>;
+      $$route?: undefined;
+    },
+    {
       path: "/gestures/shelf-grid";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/gestures/shelf-grid")>;
@@ -578,6 +584,14 @@ declare module "virtual:file-routes" {
       id: "/shipping/rearrange";
       page: true;
       $component: FileRouteLazyRef<typeof import("./src/routes/shipping/rearrange")>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/gestures/orbit-dial";
+      id: "/gestures/orbit-dial";
+      page: true;
+      $component: FileRouteLazyRef<typeof import("./src/routes/gestures/orbit-dial")>;
       $$route?: undefined;
       children?: undefined;
     },

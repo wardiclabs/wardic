@@ -2602,6 +2602,258 @@ button.product-card:hover .photo {
   object-fit: cover;
 }
 
+/*
+ * The orbit dial: the collection on a wheel turning under the stage, only its top showing. Each card
+ * rides a spoke of the wheel, so it leans away as it goes down either side; the wheel's own turn and each
+ * card's size and fade are the demo's. Sized by the dial's width: `--r` is the wheel's radius.
+ */
+.orbit {
+  --count: 12;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.orbit-stage {
+  --r: clamp(220px, 50cqi + 80px, 440px);
+  --card-w: calc(var(--r) * 0.46);
+  --card-h: calc(var(--card-w) * 1.15);
+  /* The front card's middle, from the stage's top: the top of the wheel. */
+  --front: calc(var(--space-5) + var(--card-h) / 2);
+  /* The ring of marks, inside the cards. */
+  --ring: calc(var(--card-h) / 2 + 22px);
+  position: relative;
+  height: calc(var(--front) + var(--card-h) / 2 + 96px);
+  border-radius: var(--radius-l);
+  background: radial-gradient(120% 90% at 50% 0%, var(--surface), var(--tile));
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.orbit-stage:active {
+  cursor: grabbing;
+}
+
+.orbit-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.orbit-glow {
+  position: absolute;
+  left: 50%;
+  top: var(--front);
+  width: calc(var(--card-w) * 3.4);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(closest-side, #000, transparent);
+  mask: radial-gradient(closest-side, #000, transparent);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.orbit-wheel {
+  position: absolute;
+  left: calc(50% - var(--r));
+  top: var(--front);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+}
+
+/* The dial's fine marks, one every 6°, on a thin ring; each card's long mark rides its spoke. */
+.orbit-wheel::before {
+  content: "";
+  position: absolute;
+  inset: var(--ring);
+  border-radius: 50%;
+  background:
+    radial-gradient(farthest-side, transparent calc(100% - 1.5px), color-mix(in srgb, var(--ink) 22%, transparent) calc(100% - 1px)),
+    repeating-conic-gradient(from -0.3deg, color-mix(in srgb, var(--ink) 30%, transparent) 0 0.6deg, transparent 0.6deg 6deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  pointer-events: none;
+}
+
+/* A spoke: a point at the wheel's middle, turned to its card's place. */
+.orbit-spoke {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  rotate: calc(var(--i) * 360deg / var(--count));
+}
+
+.orbit-card {
+  position: absolute;
+  left: calc(var(--card-w) / -2);
+  top: calc(-1 * var(--r) - var(--card-h) / 2);
+  width: var(--card-w);
+  height: var(--card-h);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
+  overflow: hidden;
+  cursor: inherit;
+}
+
+.orbit-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* A glint: a band of light the card turns under as it passes the front. */
+.orbit-glint {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 30%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.7) 50%, transparent);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.orbit-mark {
+  position: absolute;
+  top: calc(-1 * var(--r) + var(--ring));
+  width: 2px;
+  height: 14px;
+  translate: -50% 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+  pointer-events: none;
+}
+
+.orbit-numeral {
+  position: absolute;
+  top: calc(-1 * var(--r) + var(--ring) + 22px);
+  translate: -50% 0;
+  font: 600 0.72rem / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.orbit-spoke:has([aria-current="true"]) .orbit-numeral {
+  color: var(--ink);
+}
+
+.orbit-spoke:has([aria-current="true"]) .orbit-mark {
+  background: var(--accent);
+}
+
+/* The dial's pointer, fixed over the marks: the front card's mark turns under it. */
+.orbit-notch {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--front) + var(--ring) - 13px);
+  translate: -50% 0;
+  border: 7px solid transparent;
+  border-top-color: var(--accent);
+  pointer-events: none;
+}
+
+.orbit-readout {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.orbit-count {
+  font: 600 var(--text-s) / 1 var(--font-mono);
+  color: var(--muted);
+}
+
+/* The names stack in one cell, so the last one rolls out over the next. */
+.orbit-names {
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  padding: 0 var(--space-2);
+}
+
+.orbit-name {
+  grid-area: 1 / 1;
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  white-space: nowrap;
+}
+
+.orbit-price {
+  justify-self: end;
+  color: var(--muted);
+}
+
+.orbit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.orbit-dots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* A dot is a target 24 px high; its pill inside is what shows. */
+.orbit-dot {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.orbit-pill {
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  overflow: hidden;
+}
+
+.orbit-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.orbit-hint {
+  text-align: center;
+  font-size: var(--text-s);
+}
+
+/* Narrow, the dots take a row of their own, over the buttons. */
+@container (max-width: 520px) {
+  .orbit-dots {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
 /* The quick view: a smaller detail panel, with its suggestions. */
 .quick-view {
   position: relative;

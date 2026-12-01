@@ -608,6 +608,24 @@ export const EXAMPLES: ReadonlyArray<Example> = [
     watch: ".test-tile-wall li:nth-child(6) .test-tile",
   },
   {
+    id: "orbit-dial",
+    area: "gestures",
+    docs: "/guides/drag",
+    title: "The collection on a dial that turns",
+    summary: "All twelve pieces ride a wheel turning under the page: drag it and throw it, and it settles on a piece, its name rolling over like a counter.",
+    why: [
+      "A carousel needn't slide in a line. Here the pieces ride a wheel whose top shows over the stage: the one at the front stands upright and full size, and its neighbours lean away down the wheel, smaller and fainter, as a dial's marks do. Drag it and it turns under your hand; let go and it carries on by the speed you gave it, then settles on a piece with a small click past it.",
+      "The dial is one utility, `createOrbit`, written from the hooks alone: `createRuneWith(dial, { wheel, card, at, go, next, prev, … })` hands back one value that's a rune where a ward is given it and the dial's controls where the page calls it. The rune is the stage's behaviour, a function rune that hears its ward's drag (`ward.drag.onSample`), its keys (`ward.drag.onKey`) and a press, and listens for the scroll wheel and the pointer in its `ref`. `orbit.wheel` and `orbit.card(index)` are runes for the parts it moves; the arrows, the dots and the play button call `next`, `go` and `toggle`.",
+      "All of it follows one value: how far the dial has turned, on a spring (`createSpring`). The wheel turns by it; each card's size, fade and stacking come from how far it is from the front (`createTransform`); and how fast it's turning (`createVelocity`) sways the cards, as if they hung from the wheel, and sends a glint across each one as it turns past the front (`orbit.place(index)`). A card's own look is runes beside the place the orbit gives it: it lifts under the pointer. The name below rolls over by the way the dial turned, the gallery's `custom` pattern on `createWards`.",
+      "Autoplay turns it a piece every few seconds, and the front dot fills as it counts down. It waits while the pointer or the focus is on the dial, and stops for good once you turn it yourself; the play button starts it again. Scroll sideways over the dial to turn it, or hold Shift; once the dial has focus, the wheel turns it too, and the arrow keys, Home and End.",
+    ],
+    reducedMotion: "Each turn lands at once, the cards don't sway, and the name changes in place. Autoplay waits for the play button. A drag still turns the dial under your hand.",
+    uses: ["createRuneWith", "createRune(fn) with ward.drag", "a rune's ref", "createSpring", "createVelocity", "createTransform", "createAnimationFrame", "custom on createWards"],
+    apps: ["solid2"],
+    interact: ["drag:.orbit-stage:-260:0"],
+    watch: ".orbit-wheel",
+  },
+  {
     id: "toasts",
     foldkit: {
       note: "On Foldkit each toast's stay is a Command's sleep ending in a Message, and the add a Command over the store that tells the app the cart changed.",
