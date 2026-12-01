@@ -20,7 +20,7 @@ import type * as ProjectionSystem from "../ProjectionSystem.ts"
 import type { WardicDragConstraints, WardicMeasureDragConstraints } from "./DragConstraints.ts"
 import type { WardicDragControls } from "./DragControls.ts"
 import type * as Feature from "./Feature.ts"
-import type { WardicDragInfo, WardicPointInfo, WardicPressEvent, WardicPressInfo } from "./GestureInfo.ts"
+import type { WardicDragEndInfo, WardicDragInfo, WardicPointInfo, WardicPressEvent, WardicPressInfo } from "./GestureInfo.ts"
 
 /** What "in view" means: an element's `viewport`, and `createInView`'s. Motion's `viewport` and `useInView` options. */
 // #273, ADR-0047.
@@ -497,8 +497,8 @@ export interface WardPanConfig {
   readonly onPanStart?: (event: PointerEvent, info: WardicDragInfo) => void
   /** Called as the pan moves: at its start, and each move after. Solid 1; Solid 2's ward gives `"pan"`. */
   readonly onPan?: (event: PointerEvent, info: WardicDragInfo) => void
-  /** Called when a pan that started ends, or is cancelled. Solid 1; Solid 2's ward gives `"panEnd"`. */
-  readonly onPanEnd?: (event: PointerEvent, info: WardicDragInfo) => void
+  /** Called when a pan that started ends, or is cancelled, its info saying how (`endedBy`, #1042). Solid 1; Solid 2's ward gives `"panEnd"`. */
+  readonly onPanEnd?: (event: PointerEvent, info: WardicDragEndInfo) => void
 }
 
 /** The motion props the `drag` Feature reads: {@link WardConfig}'s `drag` group (#516). */
@@ -587,8 +587,8 @@ export interface WardDragConfig {
   readonly onDragStart?: (event: PointerEvent, info: WardicDragInfo) => void
   /** Called as the drag moves: at its start, and each move after. Solid 1; Solid 2's ward gives `"drag"`. */
   readonly onDrag?: (event: PointerEvent, info: WardicDragInfo) => void
-  /** Called when the drag is let go. Solid 1; Solid 2's ward gives `"dragEnd"`. */
-  readonly onDragEnd?: (event: PointerEvent, info: WardicDragInfo) => void
+  /** Called when the drag ends, its info saying how: let go, or taken away (`endedBy`, #1042). Solid 1; Solid 2's ward gives `"dragEnd"`. */
+  readonly onDragEnd?: (event: PointerEvent, info: WardicDragEndInfo) => void
   /** Called when the element comes to rest after it's let go. Not when a new grab stops it. Solid 1; Solid 2's ward gives `"dragTransitionEnd"`. */
   readonly onDragTransitionEnd?: () => void
   /** With `dragDirectionLock`: called with the axis a drag locked to, before `onDragStart`. Solid 1; Solid 2's ward gives `"directionLock"`. */

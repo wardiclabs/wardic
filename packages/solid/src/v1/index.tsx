@@ -185,6 +185,8 @@ export {
 } from "./bridge.tsx"
 export type {
   /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */
+  WardicDragEndInfo,
+  /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */
   WardicDragInfo,
   /** @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566). */
   WardicPoint,

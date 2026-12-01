@@ -100,6 +100,11 @@ export interface WardDragInfo extends GestureInfo.WardicDragInfo {
   readonly element: WardElement
 }
 
+/** A drag's or a pan's end (Motion's `PanInfo` at `onDragEnd`): its {@link WardDragInfo}, and how it ended, `endedBy` (#1042). */
+export interface WardDragEndInfo extends GestureInfo.WardicDragEndInfo {
+  readonly element: WardElement
+}
+
 /** What each of `next(name)`'s names resolves to. */
 export interface WardEvents {
   /** The next landing. */
@@ -135,8 +140,8 @@ export interface WardEvents {
   readonly directionLock: "x" | "y"
   /** That drag moved: its start and each move after (Motion's `onDrag`). */
   readonly drag: WardDragInfo
-  /** That drag ended at its release (Motion's `onDragEnd`). */
-  readonly dragEnd: WardDragInfo
+  /** That drag ended: at its release, a cancel or a lost release, as its `endedBy` says (Motion's `onDragEnd`). */
+  readonly dragEnd: WardDragEndInfo
   /**
    * The drag's release came to rest on its own (Motion's `onDragTransitionEnd`): its Fling
    * or its spring back, or at once for one released in place. Not for one a grab stopped.
@@ -152,8 +157,8 @@ export interface WardEvents {
   readonly panStart: WardDragInfo
   /** That pan moved: its start and each move after (Motion's `onPan`). */
   readonly pan: WardDragInfo
-  /** That pan ended at its release, or was cancelled (Motion's `onPanEnd`). Only a pan that started. */
-  readonly panEnd: WardDragInfo
+  /** That pan ended at its release, or was cancelled, as its `endedBy` says (Motion's `onPanEnd`). Only a pan that started. */
+  readonly panEnd: WardDragEndInfo
   /**
    * The element came into view, as its `viewport` says (Motion's `onViewportEnter`). One that
    * starts out of view tells nothing until it enters.
@@ -249,21 +254,16 @@ const PRESS_EVENT: Record<Recognizer.PressPhase, WardEvent | undefined> = {
 }
 
 /** A drag's or a pan's start or end. */
-type MovementEvent = "dragStart" | "dragEnd" | "panStart" | "panEnd"
-
-/** Each drag phase's event: its end; its start, which `drag` hears too, is told on its own. */
-const DRAG_EVENT: Record<Drag.Sample["phase"], MovementEvent | undefined> = {
-  start: "dragStart",
-  move: undefined,
-  end: "dragEnd",
+interface MovementEvents {
+  readonly start: "dragStart" | "panStart"
+  readonly end: "dragEnd" | "panEnd"
 }
 
-/** Each pan phase's event past its session's start: as {@link DRAG_EVENT}, `pan` its every move. */
-const PAN_EVENT: Record<Drag.Sample["phase"], MovementEvent | undefined> = {
-  start: "panStart",
-  move: undefined,
-  end: "panEnd",
-}
+/** A drag's start and end events: its start, which `drag` hears too, is told on its own. */
+const DRAG_EVENTS: MovementEvents = { start: "dragStart", end: "dragEnd" }
+
+/** A pan's, past its session's start: as {@link DRAG_EVENTS}, `pan` its every move. */
+const PAN_EVENTS: MovementEvents = { start: "panStart", end: "panEnd" }
 
 /**
  * A ward's lifecycle, made under its `owner`. It's the spine's {@link AnimationHooks}; the ward
@@ -420,9 +420,9 @@ export class Lifecycle implements Spine.AnimationHooks {
   dragged(sample: Drag.Sample, locked: boolean, element: WardElement): void {
     // A sensor given the ward reads every sample, as one on its element would (#884).
     UndefinedOr.map(this.samples, (heard) => Iter.forEach(heard, (listener) => listener(sample)))
-    if (sample.cancelled === true) return
+    if (sample.endedBy === "controls") return
     if (Bool.and(locked, sample.phase === "start")) this.tell("directionLock", () => sample.axis as "x" | "y")
-    this.moved(DRAG_EVENT[sample.phase], "drag", sample, element)
+    this.moved(DRAG_EVENTS, "drag", sample, element)
   }
 
   /** A pan's sample (#273): its session's start, then as a drag's. */
@@ -432,7 +432,7 @@ export class Lifecycle implements Spine.AnimationHooks {
       this.tell("panSessionStart", () => ({ ...GestureInfo.pointOfSample(sample), element }))
       return
     }
-    this.moved(PAN_EVENT[sample.phase], "pan", sample as Drag.Sample, element)
+    this.moved(PAN_EVENTS, "pan", sample as Drag.Sample, element)
   }
 
   /** The drag's release came to rest on its own (#273). */
@@ -455,12 +455,20 @@ export class Lifecycle implements Spine.AnimationHooks {
     this.tell(Bool.match(edge.active, { onTrue: (): WardEvent => "viewportEnter", onFalse: () => "viewportLeave" }), constUndefined)
   }
 
-  /** A drag's or a pan's sample past a pan's session's start: its start's or end's event (`named`), then `every` at its start and each move. */
-  private moved(named: MovementEvent | undefined, every: "drag" | "pan", sample: Drag.Sample, element: WardElement): void {
+  /**
+   * A drag's or a pan's sample past a pan's session's start: its start's event, then `every` at its start
+   * and each move; at its end, its end's event, told how it ended (#1042). Each info built only for a
+   * reader. Plain statements: it runs at every move.
+   */
+  private moved(events: MovementEvents, every: "drag" | "pan", sample: Drag.Sample, element: WardElement): void {
     if (Predicate.isUndefined(this.events)) return
     const info = (): WardDragInfo => ({ ...GestureInfo.dragInfoOf(sample), element })
-    if (Predicate.isNotUndefined(named)) this.tell(named, info)
-    if (sample.phase !== "end") this.tell(every, info)
+    if (sample.phase === "end") {
+      this.tell(events.end, (): WardDragEndInfo => ({ ...GestureInfo.dragEndInfoOf(sample), element }))
+      return
+    }
+    if (sample.phase === "start") this.tell(events.start, info)
+    this.tell(every, info)
   }
 
   /** Resolve the `next(name)` calls waiting, with `value()`, made once there are any. */

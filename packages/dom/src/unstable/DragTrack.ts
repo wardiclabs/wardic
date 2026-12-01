@@ -878,9 +878,10 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
               FiberHandle.clear(releasing).pipe(Effect.andThen(measureAtStart), Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
             Match.when("move", () =>
               FiberHandle.clear(releasing).pipe(Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
-            // A cancelled end (#431) stays where it is: no release, `x`/`y` handed back.
+            // An end drag controls cancelled (#431) stays where it is: no release, `x`/`y` handed back. Any
+            // other is released, a pointer's cancel too, which carries no velocity and so doesn't fling (#1042).
             Match.when("end", () =>
-              Bool.match(sample.cancelled === true, {
+              Bool.match(sample.endedBy === "controls", {
                 onTrue: () => Effect.sync(() => UndefinedOr.match(opts.projection, { onUndefined: () => opts.setDragging(false), onDefined: constVoid })),
                 onFalse: () => releaseFrom(sample),
               }).pipe(Effect.andThen(Effect.sync(() => reportSample(opts, sample))))),
