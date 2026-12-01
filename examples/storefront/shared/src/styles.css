@@ -2699,11 +2699,22 @@ button.product-card:hover .photo {
   border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-l);
-  overflow: hidden;
   cursor: inherit;
 }
 
-.orbit-card img {
+/*
+ * The card's photo, which flies into the piece's details and back: it clips itself, and the card
+ * doesn't clip it, so on its way back it's in sight before it's home. The card's frame stays behind.
+ */
+.orbit-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: calc(var(--radius-m) - 1px);
+  overflow: hidden;
+}
+
+.orbit-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2840,6 +2851,14 @@ button.product-card:hover .photo {
   transform-origin: left;
 }
 
+/* The play button's icon: two shapes, filled and stroked alike, so their corners are round. */
+.orbit-play path {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
 .orbit-hint {
   text-align: center;
   font-size: var(--text-s);
@@ -2851,6 +2870,124 @@ button.product-card:hover .photo {
     order: -1;
     flex-basis: 100%;
     justify-content: center;
+  }
+}
+
+/*
+ * The details' backdrop dims and doesn't blur: blurring what's behind it each frame, the dial with its
+ * cards, its rings and the photo's hidden twin moving under it, cost the flight most of its frames
+ * where the browser draws without a GPU.
+ */
+.orbit-backdrop {
+  background: rgb(46 52 64 / 0.62);
+  backdrop-filter: none;
+}
+
+/*
+ * A piece's details, over the dial. The dialog itself is unclipped and has no background, so the photo
+ * flying into it is never cut off; its sheet, behind, is what shows as a panel, the piece's glaze glowing
+ * in its corner. The text scrolls on its own where the window is short.
+ */
+.orbit-detail {
+  position: relative;
+  pointer-events: auto;
+  width: min(760px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+  padding: var(--space-5);
+}
+
+.orbit-detail:focus {
+  outline: none;
+}
+
+.orbit-detail-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
+  overflow: hidden;
+}
+
+.orbit-detail-glow {
+  position: absolute;
+  left: -15%;
+  top: -25%;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.35;
+}
+
+.orbit-detail-photo {
+  position: relative;
+  aspect-ratio: 1 / 1.15;
+  border-radius: var(--radius-m);
+  background: var(--tile);
+  box-shadow: var(--shadow-m);
+  overflow: hidden;
+}
+
+.orbit-detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.orbit-detail-text {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  max-height: calc(100dvh - 4 * var(--space-5));
+  overflow: auto;
+  padding-top: var(--space-4);
+  color: var(--muted);
+}
+
+.orbit-detail-kicker {
+  font: 600 var(--text-s) / 1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.orbit-detail-name {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.orbit-detail-price {
+  font-size: var(--text-l);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.orbit-detail .close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .orbit-detail {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .orbit-detail-photo {
+    justify-self: center;
+    width: min(100%, 200px);
+  }
+
+  .orbit-detail-text {
+    padding-top: 0;
+    max-height: calc(100dvh - 4 * var(--space-5) - 260px);
   }
 }
 

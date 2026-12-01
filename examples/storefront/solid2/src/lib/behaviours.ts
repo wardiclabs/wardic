@@ -38,6 +38,23 @@ export const closesOnEscape = (close: () => void) =>
 export const inertAsItLeaves = createRune((ward) => ({ props: { inert: ward.exiting } }))
 
 /**
+ * The focus, for as long as its Subject is on show: it's moved there as it comes, and handed back to
+ * what had it once it has gone, so a dialog opened by a key or a click leaves the visitor where they
+ * were. Its Subject takes the focus without being a tab stop (`tabindex="-1"`), and neither move
+ * scrolls the page.
+ */
+export const holdsFocus = createRune({
+  props: { tabindex: "-1" },
+  ref: (subject) => {
+    const before = document.activeElement
+    subject.focus({ preventScroll: true })
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+    }
+  },
+})
+
+/**
  * A dialog that Escape closes: what it's said to be ({@link dialog}) and what it does
  * ({@link closesOnEscape}), in one rune, for a ward that's the dialog's own and ends as the dialog
  * goes. Where the dialog's ward is a follower of what comes and goes, with no end of its own, each
