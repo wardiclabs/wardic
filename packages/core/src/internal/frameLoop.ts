@@ -393,6 +393,14 @@ export const make = Effect.fnUntraced(
     let windowRanAt = Number.NaN
     let windowLate = 0
     let lastStamp = Number.NaN
+    // The line a run waits past for its first frame (`FirstSteps.waitedLine`), once a tick, on the last two
+    // gaps between the frames' timestamps (#1048). The time between bursts is no frame's gap: a burst's first
+    // tick times none (`gapFrom` is `NaN` from its start), nor does a frame that repeats the one before's
+    // timestamp. `gapBefore` is a 60 Hz frame until the loop has timed one, so the line is `lateAfter` until
+    // it has timed two.
+    let gapFrom = Number.NaN
+    let gapBefore = FirstSteps.NOMINAL_FRAME_MS
+    let waitedAfter = lateAfter
     // Whether the tick is stepping its runs now (#1028): a step in its window after them is a Late step, the
     // loop's own or one a run takes there itself (the projection's after-tick step), and a member made in the
     // window owes it none of the window's frame, whose dt it takes.
@@ -438,13 +446,21 @@ export const make = Effect.fnUntraced(
     /**
      * The tick's frame, told late or on time (#1026): late once its callback ran past the line after its
      * timestamp, a long task holding it. A frame that repeats the one before's timestamp (Firefox's after
-     * an input), which the Clock times by `now()`, is on time. Once a tick, where late frames are told.
+     * an input), which the Clock times by `now()`, is on time. Its gap from the frame before, in a burst, times
+     * the line a run waits past for its first frame (`FirstSteps.waitedLine`). Once a tick, where late frames
+     * are told.
      */
     const tellLate = (): void => {
       const stamp = clock.frameAt()
       const ranAt = clock.now()
       let late = 0
       if (stamp !== lastStamp && ranAt - stamp > lateAfter) late = (ranAt - stamp) / 1000
+      const gap = stamp - gapFrom
+      if (gap > 0) {
+        waitedAfter = FirstSteps.waitedLine(lateAfter, gap, gapBefore)
+        gapBefore = gap
+      }
+      gapFrom = stamp
       lastStamp = stamp
       windowRanAt = ranAt
       windowLate = late
@@ -461,7 +477,7 @@ export const make = Effect.fnUntraced(
         if (windowOpen) return FirstSteps.madeOwing(windowLate)
         return FirstSteps.madeOwing(0)
       },
-      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, lateAfter, windowOpen && !tickStepping),
+      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, waitedAfter, windowOpen && !tickStepping),
       owedAfter: (owed) => FirstSteps.owedAfter(owed, windowLate),
     }
 
@@ -764,6 +780,8 @@ export const make = Effect.fnUntraced(
         onTrue: () => Effect.void,
         onFalse: () => {
           bursting = true
+          // The time since the last burst's last frame is no frame's gap (#1048).
+          gapFrom = Number.NaN
           // Detached and started at once, as `FiberHandle.run` forks: no scheduler hop before the
           // subscription, and no caller's fiber its parent.
           return Effect.map(Effect.forkDetach(ticking, START_NOW), hold)

@@ -69,8 +69,8 @@ export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshF
 //   held 25–33 ms is followed by one stamped a frame after it, whose dt holds none. Faster displays' two frames
 //   are shorter, so there a 25–33 ms hold hitches too, and 25 catches it.
 // - What 25 costs: nothing at 60 Hz or faster, since the rule leaves a step of a 60 Hz frame or less alone.
-//   Slower, a misread trims one step of a new run to 1/60 s, and so does the line's other use, a run that
-//   waited past it for its first frame: below 40 Hz (iOS's Low Power Mode, 30 Hz), a run made in a frame's
-//   first 8 ms waits past 25 on time, so its first step is 1/60 s, not 1/30. No jump: it lands half a frame later
-//   (#1048).
+//   Slower, a misread trims one step of a new run to 1/60 s: no jump, it lands half a frame later. The line's
+//   other use, a run that waited past it for its first frame, allows for the frames' interval (#1048, core's
+//   `FirstSteps.waitedLine`): 25 ms and what a frame is longer than a 60 Hz one, up to a 30 Hz one's 41.7 ms.
+//   On time, a run waits past that only below 30 Hz, or before the loop has timed two gaps between frames.
 export const LateFramesDomLive = Layer.succeed(Clock.LateFrames, { ranAfter: 25 })
