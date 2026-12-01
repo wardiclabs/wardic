@@ -1898,7 +1898,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       () => ({ services: features.services(), pending: features.pending() }),
       // Its apply returns nothing: a function returned there would be its cleanup.
       ({ services, pending }) => {
-        UndefinedOr.map(mounted, (m) => layoutArrivedIn(m.arriveLayout, services))
+        // Its node reads its config's options (its `layoutId`, an accessor's): untracked, as at its mount, so said.
+        UndefinedOr.map(mounted, (m) => untrack(() => layoutArrivedIn(m.arriveLayout, services)))
         if (DEV && Predicate.isUndefined(Keys.projectionIn(services)) && Bool.not(pending)) {
           featureRegistry.warnOnce("layout", Feature.missingMessage("layout", Feature.LAYOUT_PROPS, ENTRY))
         }
@@ -1919,7 +1920,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
           // A `layout` from the same load makes its node first, so the track drives it (#582).
           onDefined: (gesture) =>
             UndefinedOr.map(mounted, (m) => {
-              layoutArrivedIn(m.arriveLayout, services)
+              untrack(() => layoutArrivedIn(m.arriveLayout, services))
               // One that wants a node starts its drag once it has one, or once nothing more is coming.
               if (Bool.not(holdsForNode(wantsNode, m.layout, pending))) UndefinedOr.map(m.startDrag, (start) => start(gesture))
               // Its input with it, for a behaviour's keys (probe: behaviour-runes).

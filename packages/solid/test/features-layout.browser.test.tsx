@@ -8,6 +8,9 @@
 //   animates its layout change.
 // - FLV7 (#582), an element mounted while `layout` is on its way makes its node as it arrives, and
 //   animates its next layout change, as Motion's does.
+// - FLV10 (#582), one mounted while `layout` is on its way, its `layoutId` a memo's, makes its node as it
+//   arrives with no read Solid reports: the node reads its config as at a mount, untracked. It read it in an
+//   effect's callback, which the storefront's dev smoke failed on (a twin's `layoutId`, `/presence/saved`).
 // - FLV8 (#582), a lazy load that lands without `layout`: development says so then, once.
 // - FLV9 (#582), `drag` and `layout` from one lazy load: an element mounted while they're on their way
 //   drags as one that had both at mount, through its layout node.
@@ -23,10 +26,11 @@ import { DomLive } from "@wardic/dom"
 import { AnimatePresence, colors, drag, type FeatureLoad, type FeaturesProp, hover, layout, LayoutGroup, LazyWardic, useAnimateLayout, w, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { constVoid } from "effect/Function"
-import { createSignal, flush, For, Show } from "solid-js"
+import { createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { useBuiltProjection } from "../src/provider.tsx"
 import { leftOf, raf, until } from "./browser-helpers.ts"
+import { seenDiagnostics } from "./diagnostics.ts"
 import { pushedPointer } from "./pushed-pointer.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
@@ -182,6 +186,29 @@ describe("The layout Feature (#511), Solid 2", () => {
     const base = leftOf(el)
     expect((await between(() => el, base, () => setLeft(200))).length, "frames between").toBeGreaterThan(3)
     await until(() => Math.abs(leftOf(el) - (base + 200)) < 1)
+  })
+
+  it("FLV10: `layout` loaded lazily: an element mounted while it's on its way, its `layoutId` a memo's, makes its node as it arrives with no read Solid reports (#582)", async () => {
+    let arrive!: () => void
+    const load: FeatureLoad = () =>
+      new Promise((resolve) => {
+        arrive = () => resolve([layout])
+      })
+    const piece = createMemo(() => "a")
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <LazyWardic features={load}>
+          <SlimDiv data-twin style={BOX} layoutId={`piece-${piece()}`} />
+        </LazyWardic>
+      </WardicProvider>
+    ))
+    await settle()
+    arrive()
+    await wait(50)
+    expect(
+      seenDiagnostics().map((each) => each.code),
+      "its node read its layoutId as at a mount, untracked",
+    ).not.toContain("STRICT_READ_UNTRACKED")
   })
 
   it("FLV8: a lazy load that lands without `layout`: development says so then, once (#582)", async () => {
