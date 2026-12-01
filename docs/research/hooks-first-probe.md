@@ -2619,6 +2619,10 @@ and `CARRIED` mark theirs, where a module-level set held them; a plain rune's ke
 `StageRuneWithOf` would sit beside `StageRuneWith`, a Stage rune's config, which means something else; the test file's
 own `frames`, as fifty test files have one; and the matcher's closure a call, which runs once a utility, not a frame.
 
+After the review, HS9 (a Stage's `createRuneWith` at run time, red with the plain copy's values snapshotted) and a
+behaviour's API clash in T19 (red with its API unchecked) closed the last two gaps (7908140a). The whole browser tier
+at 7908140a, on the bench box with nothing else running: 3,268 passed, none failed, the load-sensitive tests among them.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
