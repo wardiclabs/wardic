@@ -76,6 +76,7 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import { animationOf, delayOf, headCss, propertyOf, said, stopsOf, timing, xIn } from "./appear-markup.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { tagsOf } from "./ssr.ts"
 
 type ProviderProps = { readonly appear?: boolean | "explain"; readonly reducedMotion?: "user" | "always" | "never"; readonly nonce?: string }
@@ -543,6 +544,7 @@ describe("Appear animations on a server, on Solid 2 (#48, ADR-0044)", () => {
   })
 
   it("AR19: a key setup fixes, still loading on a server, is the client's error", () => {
+    allowDiagnostic("SSR_RENDER_ERROR_CONTAINED", "the test makes the error on purpose, and its <Errored> contains it")
     const Card = () => {
       const layout = after(20, true as const)
       const card = ward({ animate: { x: 100 }, layout: () => layout() })

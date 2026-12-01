@@ -15,5 +15,8 @@ export default defineConfig({
     environment: "node",
     include: ["test/**/*.ssr.test.tsx"],
     exclude: ["test/v1/**", "**/node_modules/**"],
+    // A test fails on a diagnostic Solid 2's server build reports, as the browser projects' do (probe:
+    // behaviour-runes): a signal written in a server render (SERVER_WRITE) passed GP2 with no word.
+    setupFiles: ["./test/diagnostics-setup.ts"],
   },
 })
