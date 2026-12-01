@@ -1051,6 +1051,10 @@ export const EXAMPLES: ReadonlyArray<Example> = [
     uses: ["w.create(Component)", "Kobalte's Dialog, forceMount", "AnimatePresence", "exit"],
     interact: ".size-guide-button",
     watch: ".size-guide",
+    allowDiagnostics: {
+      STRICT_READ_UNTRACKED:
+        "Kobalte 2.0's Dialog.Content reads its props in its own body (its focus trap's `onOpenAutoFocus`); a ward spread on it makes them a merge, so the read is a reactive one (alpha.4)",
+    },
   },
   {
     id: "sort-by",
