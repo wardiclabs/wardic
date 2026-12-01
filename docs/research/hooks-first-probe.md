@@ -2396,12 +2396,21 @@ smoke showed what it had hidden, three diagnostics:
   itself with a signal's setter in a component's body, on a server too. Fixed (1b6a545e): a grip count is a plain number
   on a server (GP8, red before the fix, in a file of its own, as Solid reports a code once in a module graph). The SSR
   tier gates no diagnostic, which is how GP2 passed with it.
-- **`/presence/saved`: STRICT_READ_UNTRACKED** of `createSaved.saved.id` in an effect's callback, and
-  **`/library/size-guide`: STRICT_READ_UNTRACKED** of a `merge` read in Kobalte's `<Dialog.Content>`. Both at 57f1211f
-  too, so from before behaviour runes; the first looks like the saved demo's `onFlush` reading its piece's `id`, the
-  second Kobalte's or its example's. Not yet diagnosed.
+- **`/presence/saved`: STRICT_READ_UNTRACKED,** from before behaviour runes (at 57f1211f too), two causes, found
+  with the smoke's new `--only` and the stack at Solid's warning (the guess that it was the demo's `onFlush`, tried
+  first, was wrong). The binding's: a ward mounted before `layout` arrived made its node in an effect's callback,
+  where the node's read of a `layoutId` accessor is reported; made untracked now, as at its mount (17521c72, FLV10
+  red before the fix). The example's: the cart's fly-in read its row's item as its landing was told; it reads its
+  id in its row's own function now (c881e740).
+- **`/library/size-guide`: STRICT_READ_UNTRACKED,** Kobalte 2.0 alpha.4's own: `Dialog.Content` reads its props in
+  its body (its focus trap's `onOpenAutoFocus`), and a ward spread on it makes them a merge. The stack's top frame is
+  `DialogContent`, nothing of the hooks' above it. Allowed on that example, with why, as details-tabs allows its
+  others (43bec87b).
 
-At 1b6a545e: the production build's smoke 97 of 97, the dev server's 93 of 96 (from 1 of 96).
+The SSR tier gates Solid's diagnostics now, as the browser projects do (6f1a29ed): GP2 fails under it with
+1b6a545e's fix taken out, and the whole tier found one other, AR19's error, made on purpose and now said so.
+
+At 43bec87b: the production build's smoke **97 of 97**, the dev server's **96 of 96** (from 1 of 96).
 
 ## Running it
 
