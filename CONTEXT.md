@@ -576,6 +576,14 @@ _Avoid_: part (its first name), preset, mixin, plugin.
 A **Rune** that drives its **Ward**'s drag: a function Rune that listens to the Ward's `drag` (its samples, its keys, its blur and its press) and gives the keys that respond to them. A Reorder item's is one (`list.item`), and an app can write its own, so what a drag does is the app's to say.
 _Avoid_: controller, plugin, gesture handler.
 
+**Capability rune**:
+A **Rune** Wardic makes for one **Environment**, for a job whose hard parts are that Environment's own: its input, its layout, its focus, its server render. An app composes it onto a **Ward** as any Rune, and needs nothing else to use it. The page's **Grip** is one (`createGrip(ward)`); another Environment can make its own under the same name, to the same contract, its parts its own.
+_Avoid_: primitive (a **Primitive** is what produces Frames), plugin, feature (a **Feature** is a binding's loadable part).
+
+**Utility** (on the hooks):
+A hook built from **Wards** and **Runes** alone, as an app would build it, knowing nothing of an **Environment**'s details: `w.<tag>` over `createWard`, `<Presence>` over its presence scope.
+_Avoid_: helper, primitive, capability (a **Capability rune** is what isn't one).
+
 **Spine**:
 What runs a **Ward**, whatever binding attaches it: it resolves the Ward's config into targets, starts and Retargets its Legs, and keeps its Snapshot. Every binding drives the same one, and it reaches the **Subject** only through the **Environment**'s members (#672).
 _Avoid_: engine (core's Frame loop and Primitives), controller, runtime.
@@ -650,6 +658,7 @@ _Avoid_: full element, motion component.
 - A **Fling** composes the `drag` Sample recognizer with an `inertia` Primitive, in the binding.
 - On the hooks, a **Grip** starts the drag of the **Ward** it grips from inside that Ward's **Subject**; on Foldkit and the components, **Drag controls** start one, from inside it or from anywhere.
 - A **Ward** on the hooks is made of **Runes**; a **Behaviour** is the Rune that drives its drag, and a **Grip** says where that drag starts.
+- On the hooks, **Wards** and **Runes** are the language in every **Environment**: a job built from them alone is a **Utility**, and a job whose hard parts are an Environment's own is a **Capability rune**. Neither grows the Ward or the Rune.
 - Stacked gesture states resolve through an **Override stack** to the target that feeds the multi-value Primitives (`springValues`/`animateValues`).
 - **FLIP** animates from a prior **Measurement** to the current one; a **Measurement** is geometry and a **Snapshot** is a cached value — never interchanged.
 - A key that leaves the target animates to its **Base value**, whose last link is the element's **Own value**.

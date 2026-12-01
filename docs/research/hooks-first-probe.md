@@ -2520,6 +2520,43 @@ beside what else it is (`carriedRune`, a Reorder list's); and the group's coordi
 `reorderGroup()` over dom's `ReorderController` rather than a hook primitive. And `createPresenceScope` is
 `<AnimatePresence>`'s controller under a hook, not ward machinery. Each is a design question for the owner.
 
+### The rule: ward and rune are the language
+
+The owner's aim (2026-12-01): whatever the Environment, an app reaches for a ward or a rune to solve a problem. The
+rule that holds the hooks' API to it, against which a later feature is judged:
+
+> **Ward and rune are the language; capabilities ship as runes; utilities are built from both.**
+
+- **The ward and the rune stay small, and the same in every Environment.** A feature isn't made by growing them: a
+  capability folded into the ward costs every app its bytes, and fills the one contract every Environment shares with
+  one Environment's words (a grip's are the page's: pointer events, `touch-action`, a `MutationObserver`, tab stops,
+  the server render; a Stage's would be raycasts and meshes).
+- **A Utility** is built from wards and runes alone, as an app would build it, knowing nothing of an Environment's
+  details. Wardic writes it as an app would.
+- **A Capability rune** is a job whose hard parts are an Environment's own: Wardic makes it, for each Environment,
+  as a rune an app composes onto a ward, so the app's way of working is the same either way. Each Environment can make
+  its own under the same name and contract. It lives in a module of its own, so only an app that uses it pays for it.
+
+**The test, for each new feature:** can it be built from the public ward and rune alone, without an Environment's
+knowledge? Then it's a Utility, and Wardic builds it that way. Are its hard parts an Environment's own, the traps an
+app would fall into (a grip's: knowing it's on the page when a `<Show>` hides it, the server's count, its order of
+arrival, a watch per grip closed as it goes, `touch-action`'s precedence, its keys and focus, the warnings)? Then
+it's a Capability rune, made by Wardic for each Environment. Neither answer grows the ward or the rune.
+
+**Today's, by the test:**
+
+| | Verdict |
+|---|---|
+| `w.<tag>`, `<Reorder.*>`, `<Presence>` | Utilities, built from the public hooks alone |
+| `createGrip` | A Capability rune: keep it a primitive, in a rune's shape (it is one) |
+| `createPresenceScope` | A capability: a component tree's boundary and its timing (`createPresence(ward, show)` is ward-level) |
+| `createReorder` | Mostly a Utility: its rows are a behaviour on the public contract (BV1), and core's `Reorder` group is every Environment's; its keyboard, live-region announcements and auto-scroll are the page's capabilities |
+
+**What's still owed by the rule:** the one gap that isn't an Environment's, a value that's a rune beside what else it
+is (`carriedRune`, which makes a Reorder list spreadable), is what an app needs to build a list-like utility in
+Wardic's own shape, and one concept, not a growing list. `list.item`'s two shortcuts (`dragOnly`, `layoutBoxOf`) are
+speed alone, not capabilities, and an app's behaviour does without them (BV1).
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
