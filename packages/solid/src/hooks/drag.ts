@@ -99,18 +99,23 @@ interface Site {
 }
 
 /**
- * A ward's grips (Q14, Q15): how many are made, and those on show. A press on one reaches the ward's own
- * drag, as a press inside its element does, so a grip needs no drag controls: the ward's drag hears it,
- * and no other press while it has one.
+ * A ward's grips (Q14, Q15): how many are on the page, and those its `ref`s were handed. A press on one
+ * reaches the ward's own drag, as a press inside its element does, so a grip needs no drag controls: the
+ * ward's drag hears it, and no other press while it has one on the page (the glossary's Grip).
  */
 interface Grips {
+  /** How many are on the page: in a browser, those whose elements are; on a server, each counted as it's made. */
   readonly count: Accessor<number>
-  /** The count moved by `by`: a grip made, or one ended. */
-  readonly counted: (by: number) => void
-  /** Each grip on show, with how its watch closes: none until its ward has mounted and its input is there. */
+  readonly setCount: (count: number) => void
+  /** Each grip its `ref` was handed, with how its watch closes: none until its ward has mounted and its input is there. */
   readonly on: Map<HTMLElement, (() => void) | undefined>
   /** The ward's drag axis now, for a grip's touch-action. */
   readonly axis: () => boolean | "x" | "y"
+  /**
+   * What watches the ward's element for a grip taken off the page or put back, while it has a grip: the app
+   * takes one off with a `<Show>` and tells its `ref` nothing (HR16). A browser's alone.
+   */
+  watcher: { readonly observer: MutationObserver; readonly element: HTMLElement } | undefined
 }
 
 /** A mounted ward's element, its input, and how to run a watch and fork a response with them. */
@@ -376,26 +381,61 @@ const touchActionOf = (axis: boolean | "x" | "y"): string => Style.dragDefaults(
  * its grips, counted as a grip is made, in a component's body, so a server's render has it too.
  */
 export const withGrips = (site: Site, axis: () => boolean | "x" | "y"): void => {
-  site.grips = { ...gripCountOf(), on: new Map(), axis }
+  site.grips = { ...gripCountOf(), on: new Map(), axis, watcher: undefined }
 }
 
 /**
- * A ward's count of its grips. A signal's in a browser, where a grip that comes or goes after its row has
- * rendered changes what the row renders. A plain number on a server, whose render writes no signal
- * (Solid's SERVER_WRITE, GP8): there each grip is counted as it's made, before its row's spread is read.
+ * A ward's count of its grips on the page. A signal's in a browser, where a grip that comes or goes after
+ * its row has rendered changes what the row renders. A plain number on a server, whose render writes no
+ * signal (Solid's SERVER_WRITE, GP8): there each grip is counted as it's made, before its row's spread is read.
  */
-const gripCountOf = (): Pick<Grips, "count" | "counted"> => {
+const gripCountOf = (): Pick<Grips, "count" | "setCount"> => {
   if (isServer) {
-    let made = 0
+    let onThePage = 0
     return {
-      count: () => made,
-      counted: (by) => {
-        made += by
+      count: () => onThePage,
+      setCount: (count) => {
+        onThePage = count
       },
     }
   }
   const [count, setCount] = createSignal(0, { ownedWrite: true })
-  return { count, counted: (by) => void setCount((now) => now + by) }
+  return { count, setCount: (to) => void setCount(to) }
+}
+
+/**
+ * `grips` counted again from the page, and their ward's element watched while it has any: a grip the app
+ * takes off the page with a `<Show>` tells its `ref` nothing (HR16), so the element it was in is watched
+ * for it leaving and coming back (GP9). A browser's alone: a server puts nothing on a page.
+ */
+const gripsWatched = (site: Site, grips: Grips): void => {
+  grips.setCount(onThePage(grips))
+  if (grips.on.size === 0) {
+    unwatched(grips)
+    return
+  }
+  UndefinedOr.map(site.at, (at) => watchedOn(grips, at.element))
+}
+
+/** How many of `grips` are on the page now. */
+const onThePage = (grips: Grips): number => Arr.filter(Arr.fromIterable(grips.on.keys()), isOnThePage).length
+
+const isOnThePage = (element: HTMLElement): boolean => element.isConnected
+
+/** `grips` watched on `element`, their ward's: a grip taken off it or put back counts them again. One watcher, moved with the ward. */
+const watchedOn = (grips: Grips, element: HTMLElement): void => {
+  const watcher = grips.watcher
+  if (Predicate.isNotUndefined(watcher) && watcher.element === element) return
+  unwatched(grips)
+  const observer = new MutationObserver(() => grips.setCount(onThePage(grips)))
+  observer.observe(element, { childList: true, subtree: true })
+  grips.watcher = { observer, element }
+}
+
+/** `grips` watched no more: their ward has none. */
+const unwatched = (grips: Grips): void => {
+  UndefinedOr.map(grips.watcher, (watcher) => watcher.observer.disconnect())
+  grips.watcher = undefined
 }
 
 /**
@@ -415,13 +455,17 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
     const at: InputAt = { element, input, watch, fork, runtime }
     site.at = at
     watchSource(site, at, element)
-    // The grips on show before it mounted: each watched now, in a Scope of its own.
-    UndefinedOr.map(site.grips, (grips) =>
+    // The grips on show before it mounted: each watched now, in a Scope of its own, and its element watched
+    // for them leaving the page. Nothing for a ward with no grip: a Reorder list's thousand rows.
+    UndefinedOr.map(site.grips, (grips) => {
+      if (grips.on.size === 0) return
       Iter.forEach(grips.on, ([grip, close]) => {
         if (Predicate.isNotUndefined(close)) return
         warnIfOutside(site, grip)
         grips.on.set(grip, watchGrip(site, at, grip))
-      }))
+      })
+      gripsWatched(site, grips)
+    })
   },
   ...Bool.match(site.keys.size > 0, { onTrue: () => ({ keysTaken: true }), onFalse: () => ({}) }),
   ...UndefinedOr.match(site.grips, {
@@ -478,8 +522,12 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
   if (Predicate.isUndefined(site)) return notDragging()
   const grips = site.grips
   if (Predicate.isUndefined(grips)) return notDragging()
-  grips.counted(1)
-  if (Predicate.isNotNull(getOwner())) onCleanup(() => grips.counted(-1))
+  // A server puts nothing on a page: there each grip counts as it's made, before its row's spread is read
+  // (GP2). A browser counts those on the page, as each grip's `ref` runs and as the page changes (GP9).
+  if (isServer) {
+    grips.setCount(untrack(grips.count) + 1)
+    if (Predicate.isNotNull(getOwner())) onCleanup(() => grips.setCount(untrack(grips.count) - 1))
+  }
   // A tab stop where its ward's behaviour hears keys, and as long as it says (Q28).
   const keyed = (): boolean => {
     if (site.keys.size === 0) return false
@@ -508,9 +556,11 @@ const notDragging = (): RuneConfig => {
 const gripOn = (site: Site, grips: Grips, subject: HTMLElement): (() => void) => {
   warnIfOutside(site, subject)
   grips.on.set(subject, UndefinedOr.map(site.at, (at) => watchGrip(site, at, subject)))
+  gripsWatched(site, grips)
   return () => {
     UndefinedOr.map(grips.on.get(subject), (close) => close())
     grips.on.delete(subject)
+    gripsWatched(site, grips)
   }
 }
 

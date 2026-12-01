@@ -7,6 +7,8 @@
 // - GP3: keys from the grip alone: the grip is the tab stop, described by the group's instructions, and
 //   the row isn't; a keyboard move leaves focus on the grip (Q27, Q28).
 // - GP4: a grip shown later takes over, and the row drags from itself again once its last grip goes.
+// - GP9: a grip whose ward is made with its row, its element alone shown by the app: a row has a grip while
+//   one is on the page, so it drags by its body and is the tab stop while it's hidden (the glossary's Grip).
 // - LI4: `<Reorder.Grip>` is its item's grip (Q29, Q33): a `<button type="button">` by default, another
 //   tag by `as`, the tab stop where its item isn't, and what drags its item.
 // - GP6: a grip of a ward that doesn't drag, typed loosely, is told so in development.
@@ -47,8 +49,11 @@ const Grip = (props: { readonly row: Parameters<typeof createGrip>[0]; readonly 
   return <button class="gp-grip" data-grip={props.item} {...grip} />
 }
 
-/** Three rows on `createReorder`, each made by hand with a grip, shown while `shown` is. */
-const mountGripped = async (initiallyShown = true): Promise<GripScene> => {
+/**
+ * Three rows on `createReorder`, each made by hand with a grip, shown while `shown` is. The grip's ward is
+ * made where it's shown (`<Grip>`), or, `madeInRow`, in its row's own function, its element alone shown.
+ */
+const mountGripped = async (initiallyShown = true, madeInRow = false): Promise<GripScene> => {
   const [order, setOrder] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
   const [shown, setShown] = createSignal(initiallyShown)
   const reorders: Array<string> = []
@@ -67,6 +72,17 @@ const mountGripped = async (initiallyShown = true): Promise<GripScene> => {
           <For each={order()}>
             {(item) => {
               const row = createWard(list.item(item))
+              if (madeInRow) {
+                const grip = createWard(createGrip(row))
+                return (
+                  <li class="gp-row" data-value={item} {...row}>
+                    <Show when={shown()}>
+                      <button class="gp-grip" data-grip={item} {...grip} />
+                    </Show>
+                    {item}
+                  </li>
+                )
+              }
               return (
                 <li class="gp-row" data-value={item} {...row}>
                   <Show when={shown()}>
@@ -154,6 +170,25 @@ describe("createGrip (probe: behaviour-runes)", () => {
     await settle()
     await pressAndDrag(centreOf(s.row("a")))
     expect(s.reorders, "its grip gone: by its body again").toEqual(["bac", "abc", "bac"])
+  })
+
+  it("GP9: a grip whose ward lives on with its row but whose element the app hides: the row drags by its body and is the tab stop while the grip is off the page", async () => {
+    const s = await mountGripped(false, true)
+    await pressAndDrag(centreOf(s.row("a")))
+    expect(s.reorders, "its grip made but not on the page: by its body").toEqual(["bac"])
+    expect(s.row("a").getAttribute("tabindex"), "and the row the tab stop").toBe("0")
+    s.setShown(true)
+    await settle()
+    await pressAndDrag(add(centreOf(s.row("a")), 60, 0))
+    expect(s.reorders, "its grip on the page: not by its body").toEqual(["bac"])
+    expect(s.row("a").getAttribute("tabindex"), "nor the row the tab stop").toBeNull()
+    await pressAndDrag(centreOf(s.grip("b") as HTMLElement))
+    expect(s.reorders, "by its grip").toEqual(["bac", "abc"])
+    s.setShown(false)
+    await settle()
+    await pressAndDrag(centreOf(s.row("a")))
+    expect(s.reorders, "its grip off the page again: by its body").toEqual(["bac", "abc", "bac"])
+    expect(s.row("b").getAttribute("tabindex"), "and the row the tab stop again").toBe("0")
   })
 
   it("LI4: <Reorder.Grip> is its item's grip: a button that submits nothing by default, another tag by as, the tab stop, and what drags its item", async () => {
