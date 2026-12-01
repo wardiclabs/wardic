@@ -23,7 +23,8 @@
  * - **Reported:** each app's minified, gzip (level 9) and brotli bytes, head against base, and the
  *   head's minified bytes split by package through its source map.
  * - **Gate:** an app fails when its gzip grows more than 1% over the base's, and the Slim element's
- *   base apps when they pass their budgets (`BUDGETS`). Sizes are deterministic, so no reps and no
+ *   base apps when they pass their budgets (`BUDGETS`). An app that names source files it must not ship
+ *   (`notBundled`, #972) fails when the head's holds a byte of one. Sizes are deterministic, so no reps and no
  *   quiet host: it runs in seconds. Exits 1 when an app fails.
  *
  * Run it for any change to a package's `src` (`docs/agents/effect-first.md`'s *Checks*). CI runs it
@@ -211,9 +212,14 @@ interface App {
    * them.
    */
   readonly pages?: ReadonlyArray<string>
+  /**
+   * Source files the app must not ship, each by its path in the repo (`packages/object/src/…`): it fails when
+   * what its first page loads holds any byte of one. For code the app's imports reach but never call.
+   */
+  readonly notBundled?: ReadonlyArray<string>
 }
 
-const plain = (render: string): string => `import { render } from "${render}"
+const plain =(render: string): string => `import { render } from "${render}"
 render(() => <div style={{ opacity: 1 }}>hi</div>, document.body)
 `
 
@@ -427,6 +433,11 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
+/** Plain objects' own Environment's renderer and gate, which an app of three's never calls. */
+// #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment; plain objects'
+// (`OBJECTS`) had ridden along through `layer`'s default, its renderer and gate this file and its own-value read.
+const PLAIN_OBJECTS: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
+
 const APPS: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
@@ -461,8 +472,8 @@ const APPS: ReadonlyArray<App> = [
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },
   { name: "f-slim", binding: "foldkit", source: foldkitSlim() },
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
-  { name: "t2-stage", binding: "three-solid2", source: threeStage() },
-  { name: "t2-features", binding: "three-solid2", source: threeFeatures() },
+  { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS },
+  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS },
 ]
 
 /** What a source map's sources are counted under: the packages, then the frameworks (`foldkit-lib` is the Foldkit framework, `foldkit` the binding; `three-lib` three.js, `three` Wardic's). */
@@ -502,9 +513,12 @@ const fieldsOf = (segment: string): Array<number> => {
   return fields
 }
 
-/** A bundle's bytes by group: each generated column range counted under the source its segment maps to. */
-const bytesByGroup = (js: string, map: { readonly sources: ReadonlyArray<string>; readonly mappings: string }): Record<Group, number> => {
-  const bytes = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+/**
+ * A bundle's bytes by source file: each generated column range counted under the source its segment maps to,
+ * `""` for a range mapped to none.
+ */
+const bytesBySource = (js: string, map: { readonly sources: ReadonlyArray<string>; readonly mappings: string }): Map<string, number> => {
+  const bytes = new Map<string, number>()
   const lines = js.split("\n")
   let source = 0
   map.mappings.split(";").forEach((line, row) => {
@@ -518,9 +532,9 @@ const bytesByGroup = (js: string, map: { readonly sources: ReadonlyArray<string>
     })
     segments.forEach((segment, i) => {
       const end = UndefinedOr.match(segments[i + 1], { onUndefined: () => text.length, onDefined: (next) => next.column })
-      let group: Group = "other"
-      if (segment.mapped) group = groupOf(map.sources[segment.source] ?? "")
-      bytes[group] += Buffer.byteLength(text.slice(segment.column, end))
+      let file = ""
+      if (segment.mapped) file = map.sources[segment.source] ?? ""
+      bytes.set(file, (bytes.get(file) ?? 0) + Buffer.byteLength(text.slice(segment.column, end)))
     })
   })
   return bytes
@@ -531,6 +545,8 @@ interface Size {
   readonly gz: number
   readonly br: number
   readonly groups: Record<Group, number>
+  /** Its minified bytes by source file, as the source maps name them. */
+  readonly sources: ReadonlyMap<string, number>
 }
 
 /** One output chunk as `appSizeOf` reads it. */
@@ -592,7 +608,7 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
   }
   visit(entryOf(entry))
   Arr.forEach(Arr.take(pages, 1), (page) => visit(entryOf(page)))
-  const groups = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+  const sources = new Map<string, number>()
   let min = 0
   let gz = 0
   let br = 0
@@ -603,11 +619,12 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
     gz += gzipSync(js, { level: 9 }).length
     br += brotliCompressSync(js).length
     if (chunk.map) {
-      const per = bytesByGroup(chunk.code!, chunk.map)
-      for (const g of GROUPS) groups[g] += per[g]
+      for (const [source, bytes] of bytesBySource(chunk.code!, chunk.map)) sources.set(source, (sources.get(source) ?? 0) + bytes)
     }
   }
-  return { min, gz, br, groups }
+  const groups = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
+  for (const [source, bytes] of sources) groups[groupOf(source)] += bytes
+  return { min, gz, br, groups, sources }
 }
 
 /** Build every app on one side: its sources from `commit` (the working tree when undefined). */
@@ -677,6 +694,17 @@ for (const [name, budget] of Object.entries(BUDGETS)) {
   const over = h.gz > budget * 1024
   if (over) failed = true
   console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${Bool.match(over, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
+}
+
+console.log("\nnot bundled: source files an app must not ship, the head's minified bytes of each")
+for (const app of APPS) {
+  const h = headSizes.get(app.name)!
+  for (const file of app.notBundled ?? []) {
+    const bytes = Arr.reduce(h.sources, 0, (total, [source, n]) => total + Bool.match(source.endsWith(`/${file}`), { onTrue: () => n, onFalse: () => 0 }))
+    const ships = bytes > 0
+    if (ships) failed = true
+    console.log(`${app.name.padEnd(14)}${pad(`${bytes} B`, 9)} of ${file}   ${Bool.match(ships, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
+  }
 }
 
 console.log("\nthe head's minified KB by package (change from the base)")
