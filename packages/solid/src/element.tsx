@@ -94,9 +94,10 @@ export type WardicBeside<C, P = WardicMotionProps> = {
 
 /**
  * A ward given to `wardRef`, its config's type `C` carried with no call signature, so a
- * callback's `(card) => …` keeps its contextual type.
+ * callback's `(card) => …` keeps its contextual type. One `ward(config)` made: a hooks ward, which
+ * carries `exiting`, is spread instead (probe: behaviour-runes, the wardRef gap's B).
  */
-export type GivenWard<C> = AnyWard & { readonly read: WardRead<C> }
+export type GivenWard<C> = AnyWard & { readonly read: WardRead<C>; readonly exiting?: never }
 
 /**
  * A Wardic component's motion: its motion props, with `wardRef` handing its own ward out
@@ -273,6 +274,22 @@ export interface Driven {
 }
 
 /**
+ * Whether `given`, a ward given to `wardRef`, is one the hooks made (`createWard`): they tell themselves
+ * of each element their wards are handed (`handed`), and nothing else sets it. On a server too.
+ */
+const madeByTheHooks = (given: WardShare): boolean => Predicate.isNotUndefined(given.internal.handed)
+
+/**
+ * What a component says of a hooks ward given to its `wardRef` to drive (probe: behaviour-runes, the
+ * owner's B): it's refused. Driven, its runes' `ref`s never ran, their `props` never reached the element,
+ * and its reads of its element (`focusing()`) never told anything, as only the component's own ward
+ * knew the element. Spread, a hooks ward has them all.
+ */
+const hookWardGiven = (name: string): string =>
+  `${name}: a ward createWard made isn't given to wardRef to drive. Spread it on the element, \`{...ward}\`, or on a ` +
+  "component that forwards its ref. wardRef takes a ward made with ward(config), or a function handed the component's own ward."
+
+/**
  * The ward a component drives its element with, for a ward given to `wardRef` (#349): one of its
  * own, on the given ward's config, variant node and lifecycle, under the component's presence, with
  * the component's `internal` (its tag). The given ward follows it while its element is mounted. The
@@ -285,11 +302,9 @@ export const drivenWard = (name: string, props: object, share: WardShare, intern
   // What's fixed over the given ward's config as it is now: what was fixed since it was made too.
   const under = share.fixed()
   // Plain checks: a match's objects would cost every given ward's element (#349).
-  // Not the given ward's `afterMount` (probe: behaviour-runes): a hooks ward's refs ran by the given
-  // ward's own element, which a ward driven here never has, and still do.
-  if (beside.length === 0) return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed: under, afterMount: undefined }), setup: share.setup }
+  if (beside.length === 0) return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed: under }), setup: share.setup }
   const fixed = fixedOf(props, beside, under) as WardInternals["fixed"]
-  return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed, afterMount: undefined }), setup: setupWith(share.setup, props, beside) }
+  return { ward: wardWith(share.config, { ...share.internal, ...internal, name, share, fixed }), setup: setupWith(share.setup, props, beside) }
 }
 
 /**
@@ -468,6 +483,7 @@ const tagComponent = (tag: string, routing: string | undefined, forward: boolean
     const wardRef = untrack(() => own.wardRef)
     const given = shareOf(wardRef)
     if (Predicate.isNotUndefined(given)) {
+      if (madeByTheHooks(given)) throw new Error(hookWardGiven(name))
       const { ward: driving, setup } = drivenWard(name, own, given, { ...kind, tag: routing }, MOTION_PROPS)
       return withProvider(driving, setup, () => <Element {...rest} {...driving.with({ style: own.style })} ref={refsOf(own, [driving])} />)
     }
@@ -527,6 +543,7 @@ const wrapComponent = (Wrapped: Component<Record<string, unknown>>, routing: str
     const wardRef = untrack(() => own.wardRef)
     const given = shareOf(wardRef)
     if (Predicate.isNotUndefined(given)) {
+      if (madeByTheHooks(given)) throw new Error(hookWardGiven(name))
       const { ward: driving, setup } = drivenWard(name, own, given, { ...kind, defaultsOnElement: true, tag: routing }, MOTION_PROPS)
       return withProvider(driving, setup, () => checked(() => <Element {...rest} {...driving.with({ style: own.style })} ref={refsOf(own, [driving, seen])} />))
     }

@@ -16,7 +16,8 @@ import type { JSX } from "@solidjs/web"
 import { createRune, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
-import type { Ward, WardConfig } from "../src/ward.tsx"
+import type { AnyWard, Ward, WardConfig, WardRead } from "../src/ward.tsx"
+import type { WardicMotion } from "../src/element.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
 
 // A scene's own key, for T8, as an Environment adds its own: `@wardic/three/solid`'s is this one, a plane.
@@ -866,3 +867,14 @@ export const gripOfAStillRow = createWards(pieces, (row) => ({ custom: row.item.
 export const noListener = createWard({ drag: true, dragListener: false })
 // @ts-expect-error nor `dragControls`.
 export const noControls = createRune({ drag: "y", dragControls: createDragControls() })
+
+// DW5 (probe: behaviour-runes, the wardRef gap's B): a hooks ward isn't given to a component's `wardRef`
+// to drive, where its refs, its props and its element's reads never reached the element: it's spread.
+// A ward made with `ward(config)` still is, and a callback.
+type ComponentWardRef = NonNullable<WardicMotion["wardRef"]>
+declare const hooksWard: HookWard
+declare const todaysWard: AnyWard & { readonly read: WardRead<{}> }
+// @ts-expect-error a ward createWard made.
+export const drivenHooksWard: ComponentWardRef = hooksWard
+export const drivenTodaysWard: ComponentWardRef = todaysWard
+export const handedTheWard: ComponentWardRef = (ward) => void ward

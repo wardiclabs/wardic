@@ -2316,8 +2316,12 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
-  it("HP31: a ward a presence takes leaves and enters on a component it's given to (`wardRef`), as on an element it's spread on", async () => {
+  // A hooks ward isn't given to a component's `wardRef` to drive (probe: behaviour-runes, the wardRef
+  // gap's B: its refs, props and element's reads never reached the element): it's spread, on a component
+  // that forwards its props, its `ref` among them, to its element.
+  it("HP31: a ward a presence takes leaves and enters on a component it's spread on, as on an element", async () => {
     const [tab, setTab] = createSignal<string | undefined>("a")
+    const Paragraph = (props: JSX.HTMLAttributes<HTMLParagraphElement>): JSX.Element => <p {...props} />
     const Tabs = (): JSX.Element => {
       const panel = createWard(fadeUp)
       const shown = createPresence(panel, tab)
@@ -2325,9 +2329,9 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
         <section>
           <Show when={shown()} keyed>
             {(name) => (
-              <wardic.p data-tab={name} wardRef={panel}>
+              <Paragraph data-tab={name} {...panel}>
                 {name}
-              </wardic.p>
+              </Paragraph>
             )}
           </Show>
         </section>
