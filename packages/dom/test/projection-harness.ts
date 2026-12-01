@@ -1,8 +1,8 @@
 // A fake-sink harness for projection engine tests: requestAnimationFrame is stubbed before the
 // runtime builds, so the test fires Refresh frames by hand, and `performance.now()` reads the last
-// fired frame's timestamp; ResizeObserver is a no-op, so every Measure pass comes from `notify` (or
-// the engine's own resize handling). Call `stubFrames()` in a `beforeEach` and `unstubFrames()` in an
-// `afterEach`.
+// fired frame's timestamp, or past it for a frame a long task held (`fireLateFrame`); ResizeObserver is
+// a no-op, so every Measure pass comes from `notify` (or the engine's own resize handling). Call
+// `stubFrames()` in a `beforeEach` and `unstubFrames()` in an `afterEach`.
 import * as Projection from "@wardic/core/Projection"
 import * as Bool from "effect/Boolean"
 import type * as Exit from "effect/Exit"
@@ -28,12 +28,14 @@ export const FRAMES_FROM = 1000
 
 let pendingFrames = new Map<number, FrameCallback>()
 let nextHandle = 1
-let frameTime = FRAMES_FROM
+// What `performance.now()` reads: the last frame's timestamp, or past it once a long task held that frame.
+let now = FRAMES_FROM
 let clock: MockInstance<() => number> | undefined
 
 /**
  * Stub the Refresh frames, from {@link FRAMES_FROM}: `performance.now()` reads the last fired frame's timestamp, so
- * every frame runs on time, as a frame does in a browser with no long task before it.
+ * every frame runs on time, as a frame does in a browser with no long task before it; one fired with
+ * {@link fireLateFrame} runs late.
  */
 // #1028: the DOM's Frame loop tells a frame late by how long after its timestamp it ran, on
 // `performance.now()` (#1026). With the real clock, a frame read late once the real clock passed it, and
@@ -41,8 +43,8 @@ let clock: MockInstance<() => number> | undefined
 export const stubFrames = (): void => {
   pendingFrames = new Map()
   nextHandle = 1
-  frameTime = FRAMES_FROM
-  clock = vi.spyOn(performance, "now").mockImplementation(() => frameTime)
+  now = FRAMES_FROM
+  clock = vi.spyOn(performance, "now").mockImplementation(() => now)
   vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
     const handle = nextHandle++
     pendingFrames.set(handle, cb)
@@ -67,13 +69,25 @@ export const unstubFrames = (): void => {
   clock = undefined
 }
 
-/** Fire every pending Refresh frame `ms` after the last one: a stall, when it's longer than a frame (#23). */
-export const fireFrameAfter = (ms: number): void => {
-  frameTime += ms
+/** Fire every pending Refresh frame, stamped `stamp`, with `performance.now()` at `ranAt` while it runs and after. */
+const fireAt = (stamp: number, ranAt: number): void => {
+  now = ranAt
   const callbacks = [...pendingFrames.values()]
   pendingFrames.clear()
-  for (const cb of callbacks) cb(frameTime)
+  for (const cb of callbacks) cb(stamp)
 }
+
+/** Fire every pending Refresh frame `ms` after the last one ran: a stall, when it's longer than a frame (#23). */
+export const fireFrameAfter = (ms: number): void => fireAt(now + ms, now + ms)
+
+/**
+ * Fire every pending Refresh frame `after` ms after the last one ran (a 60 Hz frame by default), run `late` ms
+ * past its timestamp: a long task held it, so `performance.now()` reads `late` ms on while it runs, and the
+ * next frame comes once it has run, its dt holding the task's time.
+ */
+// #1028: the DOM's Frame loop tells it late past its line (`LateFramesDomLive`), as a browser's frame
+// after a long task (#1026).
+export const fireLateFrame = (late: number, after = 1000 / 60): void => fireAt(now + after, now + after + late)
 
 /**
  * Fire every pending Refresh frame at the next timestamp (one nominal interval later). Synchronous: a
