@@ -288,7 +288,11 @@ _Avoid_: stop propagation (the platform's, which stops every listener), tap lock
 
 **Drag controls**:
 A drag's start from outside its element (#431, Motion's `useDragControls`): controls made apart and given to one element or more, whose `start(event)` begins each one's drag from a pointer that went down elsewhere, a handle or a track, which the drag then follows as if it had pressed the element. `stop()` ends a drag as a release would; `cancel()` ends it where it is. With `dragListener={false}`, an element's own presses start none. A drag the controls start takes its **Drag claim** as any drag does. On Foldkit, `DragControls.make()` makes them, `w.DragControls(controls)` gives them to an element, and the `StartsDrag` element (`w.StartsDrag(controls, options)`) is the one a press on starts them from.
-_Avoid_: drag handle (one use of them; on Foldkit, a **Handle** is `Wardic.make`'s), drag trigger.
+_Avoid_: drag handle (a **Grip**; on Foldkit, a **Handle** is `Wardic.make`'s), drag trigger.
+
+**Grip**:
+An element a user drags another **Ward** by, inside that Ward's **Subject** (the Ward it grips): a press on it starts that Ward's drag, and while one of the Ward's Grips is on the page, nothing else in it starts one. It's the Ward's tab stop for its keys, a **Keyboard reorder**'s lift among them, and touch still scrolls the page on the rest of the Subject. Its own motion is a Ward of its own. On the hooks, `createGrip(ward)` makes the Subject it's spread on one; on Reorder, `<Reorder.Grip>`.
+_Avoid_: drag handle, handle (Foldkit's **Handle**), grabber, drag trigger.
 
 **Reorder group**:
 The items a drag can reorder, and the rules that do it. Core's `Reorder.Group` (built by `Reorder.make`) holds each item's box, read from its projection handle at each drag sample, or, in a **Batch Reorder group**, computed from the item's place, and decides each **Crossover**. `@wardic/dom`'s controller wires it to the items' drags, Auto-scroll and the axis. The binding owns the `values` array, `onReorder`, the elements and JSX. After a reorder it makes no further one until the new order's boxes are known: a Measure pass has measured them, or the Batch has placed them (ADR-0020).
@@ -310,7 +314,7 @@ While a **Reorder group** item is dragged toward, and within 50 px of, its scrol
 _Avoid_: edge scroll, drag scroll.
 
 **Keyboard reorder**:
-A **Reorder group** item moved with the keyboard instead of a drag: lifted with a key, moved one place per arrow key, then dropped or cancelled, each step animating as a drag's reorder does and each announced to assistive technology. Built into every group (#43); Motion has none.
+A **Reorder group** item moved with the keyboard instead of a drag: lifted with a key on the item, or on its **Grip** when it has one, moved one place per arrow key, then dropped or cancelled, each step animating as a drag's reorder does and each announced to assistive technology. Built into every group (#43); Motion has none.
 _Avoid_: keyboard drag (nothing is dragged), keyboard sort.
 
 **Reorder hold**:
@@ -560,6 +564,14 @@ _Avoid_: frame callback, render effect (Solid's `createRenderEffect`, a render-p
 One Subject's motion binding: its config, its Recognizers, its Override stack, its Legs and its Snapshot, however a binding attaches it. Solid 2's binding has two ways to put one on an element: a `wardic.*` component, and `ward(config)`, a ref carrying its props, spread when it's kept or given to `ref`. A ward made with `ward(config)` can also be given to any Wardic component, `Reorder.Item` too, through its `wardRef`: the component then drives its element with that ward, the element's own motion props laid over its config (#349, #398). On a scene's Subject, which has no markup to take a ref, it's `ward(subject, config)`, its Subject first: the same ward as `ward(config)(subject)`, as a `dual` operation's two forms are (#564). Solid 1's has three: a `wardic.*` component, `createWard`'s spread, and the `use:wardic` directive. Foldkit's binding has two: a `w.*` element from `wardic.html(h)`, and the **Bundle**, `w.attributes(config)`, on any other element (ADR-0071).
 _Avoid_: motion component (Motion's), controller, spine (the code that runs it).
 
+**Rune**:
+One part of a **Ward**'s config on the hooks, given beside others to `createWard(...runes)`, each doing one job: a fade, a lift, a spring, a list's place. The Ward's config is its Runes read together, a later one's key over an earlier one's, objects merged. A function Rune (`createRune(ward => …)`) is handed the Ward it's part of, to read its state and hear its gestures.
+_Avoid_: part (its first name), preset, mixin, plugin.
+
+**Behaviour**:
+A **Rune** that drives its **Ward**'s drag: a function Rune that listens to the Ward's `drag` (its samples, its keys, its blur and its press) and gives the keys that respond to them. A Reorder item's is one (`list.item`), and an app can write its own, so what a drag does is the app's to say.
+_Avoid_: controller, plugin, gesture handler.
+
 **Spine**:
 What runs a **Ward**, whatever binding attaches it: it resolves the Ward's config into targets, starts and Retargets its Legs, and keeps its Snapshot. Every binding drives the same one, and it reaches the **Subject** only through the **Environment**'s members (#672).
 _Avoid_: engine (core's Frame loop and Primitives), controller, runtime.
@@ -632,6 +644,8 @@ _Avoid_: full element, motion component.
 - A **Chase** never **Settle**s on its own; it ends only when cancelled. Every other Primitive Settles and completes.
 - A **Recognizer** consumes an **Environment**'s input/geometry and emits an interaction signal — a **State recognizer** a boolean, a **Sample recognizer** Drag samples. A Recognizer is *not* a Primitive: event-driven, no **Settle**.
 - A **Fling** composes the `drag` Sample recognizer with an `inertia` Primitive, in the binding.
+- A **Grip** starts the drag of the **Ward** it grips from inside that Ward's **Subject**; **Drag controls** start one from anywhere.
+- A **Ward** on the hooks is made of **Runes**; a **Behaviour** is the Rune that drives its drag, and a **Grip** says where that drag starts.
 - Stacked gesture states resolve through an **Override stack** to the target that feeds the multi-value Primitives (`springValues`/`animateValues`).
 - **FLIP** animates from a prior **Measurement** to the current one; a **Measurement** is geometry and a **Snapshot** is a cached value — never interchanged.
 - A key that leaves the target animates to its **Base value**, whose last link is the element's **Own value**.
