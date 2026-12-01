@@ -81,6 +81,7 @@ import * as Supersede from "../Supersede.ts"
 import type * as FrameLoop from "../FrameLoop.ts"
 import type * as Machine from "../Machine.ts"
 import * as Report from "../unstable/Report.ts"
+import * as FirstSteps from "./firstSteps.ts"
 import { none, SpansGiven, traced } from "./tracing.ts"
 
 // @wardic/core compiles against ES2022 alone, which does not declare `performance` (see
@@ -188,15 +189,13 @@ interface Entry {
   /** Its span, when traced: marked `late` at its Late step (#680). */
   readonly span: Tracer.Span | undefined
   /**
-   * What a long task held of its first frames, in seconds, for it to leave out (#1026, `firstDt`): `NaN`
-   * until its first step, then what of that frame a long task held, which its second step leaves out, then
-   * 0. 0 from the start for a run on the frame timeline, and on an Environment that tells no late frame.
+   * What it owes of a long task's time (`FirstSteps`, #1026): its first step, until it's taken, then what
+   * of that frame a long task held, which its second step leaves out, then 0. 0 from the start for a run on
+   * the frame timeline, and on an Environment that tells no late frame.
    */
   owed: number
-  /** When it was made, on the Clock's `now()` (ms), where `owed` starts `NaN`. */
+  /** When it was made, on the Clock's `now()` (ms), where it owes its first step. */
   readonly madeAt: number
-  /** Made in the Late window of a frame a long task held: what it held, in seconds, which a first step at a later tick leaves out. */
-  readonly madeLate: number
 }
 
 /** How many Late rounds a window runs before the rest wait for the next tick: the Measure pass's cap (#680). */
@@ -213,9 +212,6 @@ const onFrameTimeline = (options: RunOptions | undefined): boolean => {
   if (Predicate.isUndefined(options)) return false
   return options.onFrameTimeline === true
 }
-
-/** `dt`, less `left` seconds left out of it: a nominal frame at least, and never more than `dt`. */
-const leavingOut = (dt: number, left: number): number => Math.min(dt, Math.max(dt - left, Clock.NOMINAL_DT))
 
 /**
  * The Frame loop's metrics: the running animations, the runs that settled and failed, and each tick's
@@ -397,6 +393,9 @@ export const make = Effect.fnUntraced(
     let windowRanAt = Number.NaN
     let windowLate = 0
     let lastStamp = Number.NaN
+    // Whether the step running now is a Late step (#1028): a member made in its window owes its first step
+    // none of the window's frame, whose dt the Late step takes.
+    let lateStepping = false
     // The `run` runs added in the window, in add order: their Late step is due. The `runLast` runs added
     // in it take none, and are marked only so the dt-0 step leaves them out: they step at the next tick.
     const lateFirst: Array<Entry> = []
@@ -451,37 +450,30 @@ export const make = Effect.fnUntraced(
     }
 
     /**
+     * The loop's ticks as the rule reads them (`FirstSteps`): its own entries' dt, and a run's that keeps the
+     * rule per member, a Batch's, carried on the service (#1028). Its reads are the loop's own fields.
+     */
+    const reader: FirstSteps.Reader = {
+      now: () => clock.now(),
+      madeOwing: () => {
+        if (!tellsLate) return 0
+        if (windowOpen) return FirstSteps.madeOwing(windowLate)
+        return FirstSteps.madeOwing(0)
+      },
+      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, lateAfter, lateStepping),
+      owedAfter: (owed) => FirstSteps.owedAfter(owed, windowLate),
+    }
+
+    /**
      * The dt `entry` steps at (#1026): the tick's, but a run takes none of a long task's time from before it
-     * was on the page. A long task delays a frame, whose timestamp is the time it was due, from before the
-     * task, so the next frame's dt holds the task's time. A run made in that task leaves out what that
-     * frame was held of its second step; one made in that frame's Late window and first stepped at the next
-     * tick, of its first; and one that waited past the line for its first frame (Motion's
-     * `MAX_START_DELAY`, however its frame is stamped) begins there, a 60 Hz frame at most. What was
-     * running catches up, as before; a run on the frame timeline keeps the ticks' dt. Per frame: a field
-     * read, and nothing made.
+     * began (`FirstSteps`). What was running catches up, as before; a run on the frame timeline keeps the
+     * ticks' dt. Per frame: a field read, and nothing made.
      */
     const dtOf = (entry: Entry, dt: number): number => {
       const owed = entry.owed
       if (owed === 0) return dt
-      if (owed > 0) {
-        entry.owed = 0
-        return leavingOut(dt, owed)
-      }
-      return firstDt(entry, dt, entry.madeLate)
-    }
-
-    /** A run's first step (`owed` `NaN`): what of its frame a long task held, owed to its second; `before` left out. */
-    const firstDt = (entry: Entry, dt: number, before: number): number => {
-      entry.owed = windowLate
-      if (windowRanAt - entry.madeAt > lateAfter) return Math.min(dt, Clock.NOMINAL_DT)
-      if (before > 0) return leavingOut(dt, before)
-      return dt
-    }
-
-    /** A Late step's dt: its first step, in the window it was made in, with nothing of the window's left out. */
-    const lateDtOf = (entry: Entry, dt: number): number => {
-      if (entry.owed === 0) return dt
-      return firstDt(entry, dt, 0)
+      entry.owed = reader.owedAfter(owed)
+      return reader.owingDt(owed, entry.madeAt, dt)
     }
 
     /**
@@ -603,7 +595,7 @@ export const make = Effect.fnUntraced(
 
     /**
      * One step of `entry` at `at`: its Frame to its sink, its settle, or its defect, as a tick's. A Late
-     * step's dt is its first's (`lateDtOf`); a dt-0 step leaves what it owes as it was.
+     * step's dt is its first's; a dt-0 step leaves what it owes as it was.
      */
     const stepOne = (entry: Entry, at: number): void => {
       try {
@@ -620,7 +612,9 @@ export const make = Effect.fnUntraced(
       entry.late = false
       if (entry.removed) return false
       if (Predicate.isNotUndefined(entry.span)) entry.span.attribute("late", true)
-      stepOne(entry, lateDtOf(entry, windowDt))
+      lateStepping = true
+      stepOne(entry, dtOf(entry, windowDt))
+      lateStepping = false
       return true
     }
 
@@ -843,14 +837,12 @@ export const make = Effect.fnUntraced(
       let checkedSink: FrameLoop.Sink<F> = sink
       if (check) checkedSink = checked(sink)
       // What a long task held of its first frames (#1026), where late frames are told and it isn't on the
-      // frame timeline: when it was made, and, made in a window, what its frame was held.
+      // frame timeline: when it was made, and its first step owed, made in a window or not.
       let owed = 0
       let madeAt = Number.NaN
-      let madeLate = 0
       if (tellsLate && !onFrameTimeline(options)) {
-        owed = Number.NaN
+        owed = reader.madeOwing()
         madeAt = clock.now()
-        if (windowOpen) madeLate = windowLate
       }
       const entry: Entry = {
         name: machine.span.name,
@@ -863,7 +855,6 @@ export const make = Effect.fnUntraced(
         span,
         owed,
         madeAt,
-        madeLate,
       }
       lane.push(entry)
       if (entry.late) late.push(entry)
@@ -873,7 +864,9 @@ export const make = Effect.fnUntraced(
 
     const inLateWindow = (): boolean => windowOpen
 
-    return { run: runIn(entries, lateFirst), runLast: runIn(lastEntries, lateLast), afterTick, inLateWindow, tickCount, hint } satisfies Shape
+    const shape = { run: runIn(entries, lateFirst), runLast: runIn(lastEntries, lateLast), afterTick, inLateWindow, tickCount, hint } satisfies Shape
+    // Its `Reader`, carried beside the stable shape (#1028): a Batch keeps the rule per member by it.
+    return FirstSteps.carrying(shape, reader)
   },
   (self) => traced(self, "wardic.frameloop.make"),
 )

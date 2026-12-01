@@ -10,6 +10,14 @@ import { expect } from "vitest"
 /** Resolve after the next real animation frame. */
 export const raf = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
 
+/** Spin for `ms` of the task: a long task, the rest of a mount's work (#1026). */
+export const busy = (ms: number): void => {
+  const until = performance.now() + ms
+  while (performance.now() < until) {
+    // A long task.
+  }
+}
+
 export const leftOf = (el: Element): number => el.getBoundingClientRect().left
 export const topOf = (el: Element): number => el.getBoundingClientRect().top
 export const widthOf = (el: Element): number => el.getBoundingClientRect().width
