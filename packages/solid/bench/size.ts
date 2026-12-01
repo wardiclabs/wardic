@@ -38,6 +38,7 @@ import { build } from "vite"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constUndefined } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { APP_TARGET, type Binding, BINDINGS, commitOf, depsOf, PACKAGES, REPO, sideResolver, sourcesInto } from "./sides.ts"
@@ -171,6 +172,10 @@ const GATE = 1.01
  * #955 raised three, to 201.5, 247.9 and 255.7, by what they measured, 106–137 B each (137, 137 and 106 B): the
  * Playback controls' `ended`, a promise of any end with whether it landed (ADR-0061, *Amendment (#955)*), in the
  * apps that bundle the imperative `animate`. `s1-slim` and `s2-slim` don't, and were 0 B.
+ * #972 lowered `t2-stage`'s and `t2-features`' to 247.5 and 255.3, by what they measured, 409 and 380 B gzip less:
+ * `@wardic/object`'s `makeWith` builds on no default Environment, so plain objects' (`OBJECTS`: its renderer and
+ * gate, `ObjectRenderer.ts`, and its own-value read), which `layer`'s default had kept, is gone from three's apps,
+ * `@wardic/object`'s 1.3 and 1.4 KB of them minified. Their `notBundled` keeps `ObjectRenderer.ts` out.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -191,7 +196,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.2, "s2-slim": 120.9, "f-slim": 201.5, "t2-stage": 247.9, "t2-features": 255.7 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.2, "s2-slim": 120.9, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.3 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
@@ -219,7 +224,7 @@ interface App {
   readonly notBundled?: ReadonlyArray<string>
 }
 
-const plain =(render: string): string => `import { render } from "${render}"
+const plain = (render: string): string => `import { render } from "${render}"
 render(() => <div style={{ opacity: 1 }}>hi</div>, document.body)
 `
 
@@ -433,10 +438,10 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
-/** Plain objects' own Environment's renderer and gate, which an app of three's never calls. */
-// #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment; plain objects'
-// (`OBJECTS`) had ridden along through `layer`'s default, its renderer and gate this file and its own-value read.
-const PLAIN_OBJECTS: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
+/** The source of plain objects' own Environment's renderer and gate, which an app of three's never calls. */
+// #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment. Plain objects' (`OBJECTS`:
+// this file's renderer and gate, and its own-value read) rode along through `layer`'s default until #972.
+const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
 
 const APPS: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
@@ -472,8 +477,8 @@ const APPS: ReadonlyArray<App> = [
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },
   { name: "f-slim", binding: "foldkit", source: foldkitSlim() },
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
-  { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS },
-  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS },
+  { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
+  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
 ]
 
 /** What a source map's sources are counted under: the packages, then the frameworks (`foldkit-lib` is the Foldkit framework, `foldkit` the binding; `three-lib` three.js, `three` Wardic's). */
@@ -492,6 +497,11 @@ const groupOf = (source: string): Group => {
 }
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/** `bytes` more under `file` in `tally`. */
+const tallyInto = (tally: Map<string, number>, file: string, bytes: number): void => {
+  tally.set(file, (tally.get(file) ?? 0) + bytes)
+}
 
 /** One source-map segment's fields, from its base64 VLQs. */
 const fieldsOf = (segment: string): Array<number> => {
@@ -534,7 +544,7 @@ const bytesBySource = (js: string, map: { readonly sources: ReadonlyArray<string
       const end = UndefinedOr.match(segments[i + 1], { onUndefined: () => text.length, onDefined: (next) => next.column })
       let file = ""
       if (segment.mapped) file = map.sources[segment.source] ?? ""
-      bytes.set(file, (bytes.get(file) ?? 0) + Buffer.byteLength(text.slice(segment.column, end)))
+      tallyInto(bytes, file, Buffer.byteLength(text.slice(segment.column, end)))
     })
   })
   return bytes
@@ -619,7 +629,7 @@ const appSizeOf = async (root: string, deps: string, app: App, entry: string, si
     gz += gzipSync(js, { level: 9 }).length
     br += brotliCompressSync(js).length
     if (chunk.map) {
-      for (const [source, bytes] of bytesBySource(chunk.code!, chunk.map)) sources.set(source, (sources.get(source) ?? 0) + bytes)
+      for (const [source, bytes] of bytesBySource(chunk.code!, chunk.map)) tallyInto(sources, source, bytes)
     }
   }
   const groups = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>
@@ -670,6 +680,8 @@ const change = (head: number, base: number): string => {
 }
 
 let failed = false
+/** A check's verdict, as each table prints it. */
+const verdictOf = (fails: boolean): string => Bool.match(fails, { onTrue: () => "FAIL", onFalse: () => "ok" })
 console.log("\nKB; gzip at level 9, brotli at its default; gated on gzip, head against base (+1%)")
 console.log(`${"app".padEnd(14)}${pad("min", 9)}${pad("gzip", 15)}${pad("change", 9)}${pad("brotli", 15)}   gate`)
 for (const app of APPS) {
@@ -682,9 +694,7 @@ for (const app of APPS) {
   const fails = h.gz > b.gz * GATE
   if (fails) failed = true
   console.log(
-    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${
-      Bool.match(fails, { onTrue: () => "FAIL", onFalse: () => "ok" })
-    }`,
+    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${verdictOf(fails)}`,
   )
 }
 
@@ -693,17 +703,17 @@ for (const [name, budget] of Object.entries(BUDGETS)) {
   const h = headSizes.get(name)!
   const over = h.gz > budget * 1024
   if (over) failed = true
-  console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${Bool.match(over, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
+  console.log(`${name.padEnd(14)}${pad(kb(h.gz), 9)} of ${budget}   ${verdictOf(over)}`)
 }
 
 console.log("\nnot bundled: source files an app must not ship, the head's minified bytes of each")
 for (const app of APPS) {
   const h = headSizes.get(app.name)!
   for (const file of app.notBundled ?? []) {
-    const bytes = Arr.reduce(h.sources, 0, (total, [source, n]) => total + Bool.match(source.endsWith(`/${file}`), { onTrue: () => n, onFalse: () => 0 }))
+    const bytes = Iter.reduce(h.sources, 0, (total, [source, n]) => total + Bool.match(source.endsWith(`/${file}`), { onTrue: () => n, onFalse: () => 0 }))
     const ships = bytes > 0
     if (ships) failed = true
-    console.log(`${app.name.padEnd(14)}${pad(`${bytes} B`, 9)} of ${file}   ${Bool.match(ships, { onTrue: () => "FAIL", onFalse: () => "ok" })}`)
+    console.log(`${app.name.padEnd(14)}${pad(`${bytes} B`, 9)} of ${file}   ${verdictOf(ships)}`)
   }
 }
 
