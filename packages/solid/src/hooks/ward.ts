@@ -49,7 +49,7 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, keysRuneOf, liftedOf, makeSite, raiseOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -2334,21 +2334,33 @@ const wardOf =
       const known = knownBeforeFunctionRunes(runes, "show")
       if (Predicate.isNotUndefined(known)) showingEarly(state, known)
     }
-    // A createRune(fn)'s ward (probe: behaviour-runes, the ward split's Q6 and Q8): a holder, made now,
-    // under this owner, before any rune runs, whatever its runes read. The finished ward adopts its
-    // lifecycle and drives it, so its events, reads and gestures are that ward's, and it's no binding ward
-    // of its own: a second `wardWith` a row was half of what a Reorder row allocated. Whether it's shown,
-    // mounted and leaving are the finished ward's own accessors; its `drag`, `ward.drag`, is made at its
-    // first read. Gestureless, as it never mounts an element of its own.
+    // A createRune(fn)'s ward (probe: behaviour-runes, the ward split's Q6, Q8 and Q12): a holder, made
+    // now, under this owner, before any rune runs. The finished ward adopts its lifecycle and drives it, so
+    // its events, reads and gestures are that ward's, and it's no binding ward of its own: a second
+    // `wardWith` a row was half of what a Reorder row allocated. Whether it's shown, mounted and leaving are
+    // the finished ward's own accessors; its `drag`, `ward.drag`, is made at its first read. Gestureless,
+    // as it never mounts an element of its own. Where every function rune reads nothing but its `drag`
+    // (`dragOnly`, Wardic's `list.item`), a stand-in instead, which costs a row less than a holder (Q12):
+    // anything else read of it is a holder's, made then, or the finished ward's once that's made.
     let handle: RuneWard | undefined
+    let holder: Ward | undefined
+    let finished: Ward | undefined
+    const holderNow = (): Ward => {
+      if (Predicate.isUndefined(holder)) holder = withMounted(begun.made(holderWard(gesturelessKind(internalsOf(options, kind)))), mounted, shown)
+      return holder
+    }
     let configs = runes as ReadonlyArray<RuneConfig>
     if (anyFunction) {
-      const holder = withDrag(withMounted(begun.made(holderWard(gesturelessKind(internalsOf(options, kind)))), mounted, shown)) as RuneWard
-      handle = holder
+      const standIn = Arr.every(runes, (rune) => Bool.or(Bool.not(isFunctionRune(rune)), isDragOnly(rune)))
+      const given = Bool.match(standIn, {
+        onTrue: () => runeWardOf(() => UndefinedOr.match(finished, { onUndefined: holderNow, onDefined: identity })),
+        onFalse: () => withDrag(holderNow()) as RuneWard,
+      })
+      handle = given
       configs = runes.map((each) => {
         if (!isFunctionRune(each)) return each
         // Its config fixed once it's made, as a rune written as one is.
-        return fixedRunes([functionOf(each)(holder)])[0] as RuneConfig
+        return fixedRunes([functionOf(each)(given)])[0] as RuneConfig
       })
     }
     // A `drag` given as an accessor by the last rune to give one: its gestures' axis, read at each one's
@@ -2377,8 +2389,8 @@ const wardOf =
     // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
     if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
     let internal = internalsOf(options, kind)
-    // Driving its function runes' ward, where it has any: that ward's lifecycle is this one's.
-    if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
+    // Driving its function runes' holder, where it has one: that holder's lifecycle is this one's.
+    if (Predicate.isNotUndefined(holder)) internal = { ...kind, name: NAME, share: shareOf(holder) }
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
     // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
     // ward that drags has grips (Q14), its site made for them where no behaviour made one.
@@ -2443,11 +2455,12 @@ const wardOf =
         seen,
       ),
     )
-    // Its function runes' ward reads this one's element for its focus (`reads.ts`), and hands on to it
-    // what only this one has.
-    if (Predicate.isNotUndefined(handle)) {
-      drivenBy(handle, ward)
-      holderFinished(handle, ward)
+    // Its function runes' holder reads this one's element for its focus (`reads.ts`), and hands on to it
+    // what only this one has; a stand-in reads it from here on.
+    finished = ward
+    if (Predicate.isNotUndefined(holder)) {
+      drivenBy(holder, ward)
+      holderFinished(holder, ward)
     }
     // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
     if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)

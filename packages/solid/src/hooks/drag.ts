@@ -42,7 +42,7 @@ import { type Accessor, createEffect, createSignal, DEV, getOwner, onCleanup, un
 import type { WardicRuntime } from "../runtime.ts"
 import { CLIENT_ONLY_DEFERRED } from "../solid-reactivity.ts"
 import type { WardInternals } from "../ward.tsx"
-import type { RuneConfig } from "./rune.ts"
+import type { RuneConfig, RuneWard } from "./rune.ts"
 import type { HookWard } from "./ward.ts"
 
 /** `onKey`'s options. */
@@ -243,6 +243,54 @@ export const siteIfAny = (ward: object): Site | undefined => SITES.get(ward)
 /** Gives a function rune's ward its `drag`, made the first time it's read. */
 export const withDrag = <W extends object>(ward: W): W =>
   Object.defineProperty(ward, "drag", { get: () => siteOf(ward).api, configurable: true }) as W
+
+/** The function runes that read nothing of their ward but its `drag`: Wardic's own behaviours'. */
+// Module state (#460, Q7): each rune's own, held weakly by it.
+const DRAG_ONLY = new WeakSet<object>()
+
+/**
+ * Marks `rune` as one that reads nothing of its ward but its `drag`, so its ward can be a stand-in
+ * (`runeWardOf`). Internal: Wardic's `list.item` alone (the ward split's Q12, (b)). A holder costs a
+ * row about 0.5 KB more than this stand-in, which a Reorder pays at every row.
+ */
+export const dragOnly = <R extends object>(rune: R): R => {
+  DRAG_ONLY.add(rune)
+  return rune
+}
+
+/** Whether `rune` reads nothing of its ward but its `drag`. */
+export const isDragOnly = (rune: unknown): boolean => {
+  if (Predicate.isObject(rune)) return DRAG_ONLY.has(rune)
+  return false
+}
+
+/** What a function rune's ward stands in front of: nothing of its own. */
+const STAND_IN = Object.freeze({})
+
+/**
+ * A function rune's ward (Q5, Q34): its `drag` its own, made at its first read, and every other member
+ * the ward `of` gives as it's read, a holder made for it, or the finished ward once that's made. A
+ * stand-in, so a rune that reads only its drag, Wardic's own behaviour's, costs its row no holder
+ * (probe: behaviour-runes, the profile; the ward split's Q12). A member that's a function is handed
+ * bound to its ward.
+ */
+export const runeWardOf = (of: () => object): RuneWard => {
+  const ward: RuneWard = new Proxy(STAND_IN, {
+    get: (_, key) => {
+      if (key === "drag") return siteOf(ward).api
+      const to = of()
+      const value: unknown = Reflect.get(to, key, to)
+      if (Predicate.isFunction(value)) return value.bind(to)
+      return value
+    },
+    // Its drag without the ward behind it, which `of()` may have to make.
+    has: (_, key) => {
+      if (key === "drag") return true
+      return Reflect.has(of(), key)
+    },
+  }) as unknown as RuneWard
+  return ward
+}
 
 const isPress = (event: InputSource.PointerLikeEvent): boolean => Bool.and(event.type === "down", InputSource.isPrimaryPointer(event))
 
