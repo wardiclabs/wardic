@@ -18,6 +18,8 @@
 //   holds those in flight.
 // - CA10: a key taken while it returns to its Base value (its target dropped), here its `style` value,
 //   stays the call's: a later Retarget of another key, landing, doesn't hand it back.
+// - CA11: `ended` resolves at any end, with whether it landed: at `complete()`, `cancel()` and `stop()`
+//   (#955).
 import { cleanup, render } from "@solidjs/testing-library"
 import { DomLive } from "@wardic/dom"
 import { createAnimate, wardic, type WardicAnimate, type WardicAnimationScope, WardicProvider } from "@wardic/solid/v1"
@@ -314,5 +316,29 @@ describe("createAnimate on Solid 1 (#433)", () => {
     await until(() => Math.abs(xOf(w) - 10) < 0.1, 3000)
     await frames(4)
     expect(opacityOf(w), "not handed back").toBeCloseTo(0.2, 2)
+  })
+
+  it("CA11: ended resolves at any end with whether it landed: true at complete(), false at cancel() and stop(), where finished never resolves (#955)", async () => {
+    const { animate } = mountScope(() => (
+      <>
+        <div id="e1" style={BOX} />
+        <div id="e2" style={BOX} />
+        <div id="e3" style={BOX} />
+      </>
+    ))
+    await frames(2)
+    const completed = animate(byId("e1"), { x: 100 }, { duration: 2, ease: "linear" })
+    const cancelled = animate(byId("e2"), { x: 100 }, { duration: 2, ease: "linear" })
+    const stopped = animate(byId("e3"), { x: 100 }, { duration: 2, ease: "linear" })
+    let finishedAny = false
+    void cancelled.then(() => (finishedAny = true))
+    void stopped.then(() => (finishedAny = true))
+    await frames(4)
+    completed.complete()
+    cancelled.cancel()
+    stopped.stop()
+    expect(await Promise.all([completed.ended, cancelled.ended, stopped.ended])).toEqual([{ landed: true }, { landed: false }, { landed: false }])
+    await frames(2)
+    expect(finishedAny, "finished resolves only at a landing").toBe(false)
   })
 })

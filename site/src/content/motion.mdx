@@ -70,6 +70,7 @@ The props keep Motion's names and meanings: `initial`, `animate`, `exit`, `varia
 
 ## Where Wardic differs
 
+- **The controls say when an animation ends however it ends.** Beside Motion's `finished`, which resolves only when it lands, `controls.ended` resolves at a stop, a cancel or a takeover too, with `{ landed }`, so code after `await controls.ended` always runs.
 - **A spring field makes a spring.** With no `type`, a spring's field (`stiffness`, `damping`, `mass`, `bounce`, `visualDuration`, …) makes a spring, where Motion quietly tweens `{ stiffness: 300 }`. `repeat` with no `type` makes a tween, since Wardic's springs don't repeat.
 - **`visualDuration` alone is honoured,** with no bounce, where Motion ignores it, and a `visualDuration` spring keeps the velocity it's handed.
 - **An animation lands once every key it set has landed,** the ones it left running included. So a hover that starts mid-entrance is told it landed once the entrance has landed too.

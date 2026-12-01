@@ -255,6 +255,7 @@ export type {
 export type {
   WardicAnimate,
   WardicAnimateOptions,
+  WardicAnimationEnd,
   WardicAnimationSequence,
   WardicAnimationSubject,
   WardicBatchSegment,

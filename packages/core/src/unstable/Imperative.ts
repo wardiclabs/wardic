@@ -761,6 +761,12 @@ const skipsBatchCall = (env: AnimateEnv, options: WardicAnimateOptions | undefin
 /** Where an animation is: `"idle"`, `"running"`, `"paused"` or `"finished"`. Motion's `AnimationPlayState`. */
 export type WardicPlayState = "idle" | "running" | "paused" | "finished"
 
+/** How an animation ended: whether it landed. */
+export interface WardicAnimationEnd {
+  /** It arrived: it landed at its end, or `complete()` took it there. False when it was stopped, cancelled or taken over. */
+  readonly landed: boolean
+}
+
 /**
  * What `animate` returns: an animation's controls, and a promise of its landing, so it can be awaited.
  * Motion's `AnimationPlaybackControls`.
@@ -783,6 +789,22 @@ export interface WardicPlaybackControls extends PromiseLike<void> {
    * animation takes one of its keys, as Motion's.
    */
   readonly finished: Promise<void>
+  /**
+   * Resolves once it ends, however it ends, with whether it landed: `landed` at its landing or
+   * `complete()`, and not at `stop()`, `cancel()`, or once a later animation takes one of its keys.
+   * It never rejects. Each time it plays has its own: played again, sought or completed after it ended,
+   * it gives a new one.
+   *
+   * @example
+   * setBusy(true)
+   * try {
+   *   await controls.ended
+   * } finally {
+   *   setBusy(false)
+   * }
+   */
+  // #955 (ADR-0061, *Amendment (#955)*): Wardic's own, beside Motion's `finished`.
+  readonly ended: Promise<WardicAnimationEnd>
   /** Play it on: from where it's paused, or again from its start once it's finished or cancelled. Not after `stop()`. */
   readonly play: () => void
   /** Hold it where it is. */
@@ -802,6 +824,57 @@ export interface AnimationWatch {
   readonly ended: (controls: WardicPlaybackControls, landed: boolean) => void
 }
 
+/**
+ * A run's outcome as a promise: made at its first read, resolved once, and renewed for the next run. A run
+ * is what the scope's watch hears of an animation, from a start to its end.
+ */
+interface RunPromise<A> {
+  /** This run's promise, made as it's first read: resolved already when the run has its outcome. */
+  readonly get: () => Promise<A>
+  /** The run's outcome, `value`, read yet or not. */
+  readonly resolve: (value: A) => void
+  /** A new run: the next read makes a new promise. */
+  readonly renew: () => void
+}
+
+/** A promise of each run's outcome, nothing made until it's read (#955: `finished` and `ended`). */
+const runPromiseOf = <A>(): RunPromise<A> => {
+  let promise: Promise<A> | undefined
+  let settle: ((value: A) => void) | undefined
+  let outcome: Option.Option<A> = Option.none()
+  return {
+    get: () => {
+      if (Predicate.isNotUndefined(promise)) return promise
+      promise = Option.match(outcome, {
+        onSome: (value) => Promise.resolve(value),
+        onNone: () =>
+          new Promise<A>((settleWith) => {
+            settle = settleWith
+          }),
+      })
+      return promise
+    },
+    resolve: (value) => {
+      outcome = Option.some(value)
+      if (Predicate.isNotUndefined(settle)) settle(value)
+    },
+    renew: () => {
+      promise = undefined
+      settle = undefined
+      outcome = Option.none()
+    },
+  }
+}
+
+/** A run that landed, as `ended` gives it. */
+const LANDED: WardicAnimationEnd = Object.freeze({ landed: true })
+
+/** A run that ended without landing: stopped, cancelled or taken over. */
+const NOT_LANDED: WardicAnimationEnd = Object.freeze({ landed: false })
+
+/** How a run ended, as `ended` gives it. */
+const endOf: (landed: boolean) => WardicAnimationEnd = /*#__PURE__*/ Bool.match({ onTrue: () => LANDED, onFalse: () => NOT_LANDED })
+
 /** Playback controls over `tracks`, all run through `head`, started now: a throw from `onComplete` reported on `runtime`. */
 const controlsOf = (
   tracks: ReadonlyArray<Spine.ImperativeTrack>,
@@ -818,9 +891,9 @@ const controlsOf = (
   let landed = 0
   // Whether a Subject's part ended without landing, a key of it taken by a later animation (#951).
   let anyTaken = false
-  let resolve: (() => void) | undefined
-  let finished: Promise<void> | undefined
-  let isResolved = false
+  const finished = runPromiseOf<void>()
+  // Each run's end, however it ended (#955): a run is what `watch` hears, from its start to its end.
+  const ended = runPromiseOf<WardicAnimationEnd>()
   let duration: number | undefined
   const durationNow = (): number => {
     if (Predicate.isUndefined(duration)) duration = Arr.reduce(tracks, 0, (longest, track) => Math.max(longest, track.duration()))
@@ -831,20 +904,23 @@ const controlsOf = (
     anyTaken = false
     Arr.forEach(tracks, (track) => track.run())
   }
-  const fresh = (): void => {
-    finished = undefined
-    resolve = undefined
-    isResolved = false
-  }
   const end = (how: WardicPlayState, landedNow: boolean): void => {
     const was = state
     state = how
-    if (Bool.or(was === "running", was === "paused")) watch.ended(controls, landedNow)
+    if (Bool.or(was === "running", was === "paused")) {
+      ended.resolve(endOf(landedNow))
+      watch.ended(controls, landedNow)
+    }
+  }
+  // A new run, from an end: its own `ended`, and the watch told it started.
+  const newRun = (): void => {
+    ended.renew()
+    watch.started(controls)
   }
   const restart = (): void => {
     const was = state
     state = "running"
-    if (Bool.or(was === "finished", was === "idle")) watch.started(controls)
+    if (Bool.or(was === "finished", was === "idle")) newRun()
   }
   const controls: WardicPlaybackControls = {
     get time() {
@@ -856,8 +932,8 @@ const controlsOf = (
       if (state !== "running") {
         Playback.pause(head)
         if (Bool.or(state === "finished", state === "idle")) {
-          fresh()
-          watch.started(controls)
+          finished.renew()
+          newRun()
         }
         state = "paused"
       }
@@ -876,16 +952,10 @@ const controlsOf = (
       return state
     },
     get finished() {
-      if (Predicate.isUndefined(finished)) {
-        finished = Bool.match(isResolved, {
-          onTrue: () => Promise.resolve(),
-          onFalse: () =>
-            new Promise<void>((done) => {
-              resolve = done
-            }),
-        })
-      }
-      return finished
+      return finished.get()
+    },
+    get ended() {
+      return ended.get()
     },
     then: (onResolve, onReject) => controls.finished.then(onResolve, onReject),
     play: () => {
@@ -897,7 +967,7 @@ const controlsOf = (
       }
       if (state === "running") return
       // Again from its start: its end when it plays backwards.
-      fresh()
+      finished.renew()
       Playback.play(head)
       Playback.seek(head, Bool.match(head.speed < 0, { onTrue: durationNow, onFalse: () => 0 }))
       restart()
@@ -936,8 +1006,7 @@ const controlsOf = (
       stopped = true
       return end("idle", false)
     }
-    isResolved = true
-    UndefinedOr.map(resolve, (done) => done())
+    finished.resolve(undefined)
     // Finished before its onComplete runs, as Motion's `finish()`: a throw there leaves it finished, and
     // is reported each time it lands (#977; ADR-0074, *Amendment (#979, group A)*).
     end("finished", true)
@@ -961,6 +1030,7 @@ export const finishedControls = (): WardicPlaybackControls => {
     duration: 0,
     state: "finished",
     finished: done,
+    ended: Promise.resolve(LANDED),
     then: (onResolve, onReject) => done.then(onResolve, onReject),
     play: constVoid,
     pause: constVoid,
