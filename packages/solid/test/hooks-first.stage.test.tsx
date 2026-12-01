@@ -17,6 +17,8 @@
 //   landed and not as it starts to leave, and run again when it's shown again.
 // - HS8: a row's `ref` is handed that row's Subject, and a Subject given as an accessor is followed:
 //   the last one's undone and the next one's run.
+// - HS9 (the rune-with grill's Q14): a Stage's `createRuneWith`, a rune carrying an API: the ward of it
+//   moves its Subject as the API says, its getter read live, and a spread of it is its rune's keys alone.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { type Stage, stageWard } from "@wardic/solid"
@@ -311,5 +313,35 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     setAsked(1)
     await frames(2)
     expect(log, "the same Subject again is no change: nothing undone, nothing run").toEqual(["on first", "off first", "on second"])
+  })
+
+  it("HS9: a Stage's rune carrying an API moves its Subject as its API says, read live", async () => {
+    const { hooks, frames } = makeStage()
+    const crate = box("crate")
+    const [to, setTo] = createSignal(0)
+    const pusher = hooks.createRuneWith(
+      {
+        get animate() {
+          return { x: to() }
+        },
+        transition: LINEAR,
+      },
+      {
+        push: (): void => {
+          setTo(100)
+        },
+      },
+    )
+    const Crate = () => {
+      hooks.createWard(crate, pusher)
+      return undefined
+    }
+    mountTree(() => <Crate />)
+    await frames(12)
+    expect(crate.x, "where its getter says first").toBe(0)
+    pusher.push()
+    await frames(12)
+    expect(crate.x, "where its API sent it, read live").toBe(100)
+    expect(Object.keys({ ...pusher }), "a spread of it: its rune's keys alone").toEqual(["animate", "transition"])
   })
 })

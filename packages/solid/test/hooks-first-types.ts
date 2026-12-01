@@ -903,6 +903,8 @@ const swipe = createRuneWith(
 )
 export const swipeRead: number = swipe.swiped()
 export const swipeWard: HookWard = createWard(swipe)
+// @ts-expect-error a behaviour's API named like a rune's key, `drag`, as a plain rune's is.
+export const clashingBehaviour = createRuneWith(createRune(() => ({ drag: "x" as const })), { drag: (): void => undefined })
 // A Stage's: checked by a Stage's keys, and given to a Stage's ward.
 const spinner = scene.createRuneWith({ animate: { opacity: 1 } }, { spin: (): void => undefined })
 export const spinnerSpins: void = spinner.spin()
