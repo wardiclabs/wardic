@@ -55,7 +55,7 @@ const crossfade = async (start: number): Promise<ReadonlyArray<ReadonlyArray<num
 describe("the projection harness's frames (#1028)", () => {
   it("PH1: a run writes the same values with the real clock behind its frames and far past them", async () => {
     // Frames stamped from half a second ahead of the real clock, then, the real clock moved past them all
-    // (21 frames, 700 ms) and the 40 ms line, the same frames again.
+    // (21 frames, 700 ms) and the DOM's line, the same frames again.
     const start = Math.ceil(realNow()) + 500
     const behind = await crossfade(start)
     await wait(start + 800 - realNow())

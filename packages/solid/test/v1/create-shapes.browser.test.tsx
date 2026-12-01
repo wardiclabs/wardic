@@ -145,7 +145,12 @@ interface Mounted {
 type MountTiming = "task" | "frame"
 
 const enter = (timing: MountTiming): Promise<void> =>
-  Bool.match(timing === "frame", { onTrue: () => raf(), onFalse: () => new Promise<void>((resolve) => setTimeout(resolve, 0)) })
+  Bool.match(timing === "frame", {
+    onTrue: async (): Promise<void> => {
+      await raf()
+    },
+    onFalse: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+  })
 
 /** Mount `name` wrapped with opacity 0 -> 1 and a user style `{ color }` the test can change. */
 const mountShape = (name: ShapeName, options: { readonly drag?: "x"; readonly layout?: true } = {}): Mounted => {
