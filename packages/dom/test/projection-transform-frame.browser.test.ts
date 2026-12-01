@@ -9,7 +9,7 @@
 // (one that isn't `none`, so containing blocks stay as they are), and puts back exactly
 // what it replaced. A transform mid CSS transition is left as it is: the documented limit.
 //
-// Deterministic: requestAnimationFrame is stubbed before the runtime builds and
+// Deterministic: the frames are `projection-harness.ts`'s, stubbed before the runtime builds, and
 // ResizeObserver is a no-op, so every Measure pass here comes from `notify`.
 import type * as Box from "@wardic/core/Box"
 import * as Projection from "@wardic/core/Projection"
@@ -21,6 +21,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Tracer from "effect/Tracer"
 import * as Spans from "@wardic/core/Spans"
 import { afterEach, beforeEach, vi } from "vitest"
+import { endOfTask, fireFrame, stubFrames, unstubFrames, wait } from "./projection-harness.ts"
 import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
@@ -28,52 +29,12 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 
-type FrameCallback = (t: number) => void
-
-let pendingFrames: Map<number, FrameCallback>
-let nextHandle: number
-let frameTime: number
-
-beforeEach(() => {
-  pendingFrames = new Map()
-  nextHandle = 1
-  frameTime = 1000
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
-    const handle = nextHandle++
-    pendingFrames.set(handle, cb)
-    return handle
-  })
-  vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-    pendingFrames.delete(handle)
-  })
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    },
-  )
-})
+beforeEach(stubFrames)
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  unstubFrames()
   document.body.querySelectorAll("[data-tf-stage]").forEach((el) => el.remove())
 })
-
-const fireFrame = (): void => {
-  frameTime += 1000 / 60
-  const callbacks = [...pendingFrames.values()]
-  pendingFrames.clear()
-  for (const cb of callbacks) cb(frameTime)
-}
-
-const endOfTask = async (): Promise<void> => {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
-}
-
-/** Real time, for CSS transitions and animations: the stubbed rAF doesn't drive them. */
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 type Write = { readonly id: string; readonly tx: number; readonly ty: number; readonly sx: number }
 
@@ -220,7 +181,7 @@ describe("a box carries no ancestor transform (ADR-0012, Amendment (#136))", () 
     parent.className = "tf6"
     const child = div(parent, "width:60px;height:60px")
     const handle = await mount(e, child)
-    await sleep(50)
+    await wait(50)
     const runs: Array<string> = []
     parent.addEventListener("transitionrun", (event) => runs.push(event.propertyName))
     const inline = parent.style.cssText
@@ -228,7 +189,7 @@ describe("a box carries no ancestor transform (ADR-0012, Amendment (#136))", () 
     child.style.marginLeft = "20px"
     await pass(e, handle)
     expect(parent.style.cssText).toBe(inline)
-    await sleep(100)
+    await wait(100)
     expect(runs).toEqual([])
     expect(parent.getAnimations()).toEqual([])
     e.dispose()
@@ -258,7 +219,7 @@ describe("a box carries no ancestor transform (ADR-0012, Amendment (#136))", () 
     const handle = await mount(e, div(parent, "width:60px;height:60px"))
     const rest = Option.getOrThrow(handle.layoutBox()).x.min
     parent.style.transform = "translateX(100px)"
-    await sleep(300)
+    await wait(300)
     const [transition] = parent.getAnimations()
     expect(transition).toBeInstanceOf(CSSTransition)
     await pass(e, handle)
@@ -277,7 +238,7 @@ describe("a box carries no ancestor transform (ADR-0012, Amendment (#136))", () 
     const parent = div(root, "position:absolute;left:40px;top:40px;width:300px;height:200px")
     parent.className = "tf9"
     const handle = await mount(e, div(parent, "width:60px;height:60px"))
-    await sleep(300)
+    await wait(300)
     expect((await pass(e, handle))?.seeded).toBe(0)
     const [animation] = parent.getAnimations()
     expect(animation?.playState).toBe("running")

@@ -9,9 +9,9 @@
 // (ADR-0033: no Priming step). A trigger during the pass's own flush repeats the pass,
 // at most 5 rounds; a running node whose box didn't change is left alone.
 //
-// Deterministic: requestAnimationFrame is stubbed before the runtime builds (the
-// Clock reads it when its Layer builds), so the test fires Refresh frames with chosen
-// timestamps; ResizeObserver is stubbed to a no-op so no real observer delivery adds
+// Deterministic: the frames are `projection-harness.ts`'s, stubbed before the runtime builds (the
+// Clock reads `requestAnimationFrame` when its Layer builds), so the test fires Refresh frames by
+// hand; ResizeObserver is stubbed to a no-op so no real observer delivery adds
 // a pass mid-test (the solid browser tests cover that path).
 import * as Clock from "@wardic/core/Clock"
 import * as Projection from "@wardic/core/Projection"
@@ -22,60 +22,21 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Stream from "effect/Stream"
-import { afterEach, beforeEach, vi } from "vitest"
+import { afterEach, beforeEach } from "vitest"
+import { endOfTask, fireFrame, stubFrames, unstubFrames, wait } from "./projection-harness.ts"
 import { DomLive } from "@wardic/dom"
 import * as internalProjection from "../src/internal/projection.ts"
 import * as Option from "effect/Option"
 import * as UndefinedOr from "effect/UndefinedOr"
 
-type FrameCallback = (t: number) => void
-
-let pendingFrames: Map<number, FrameCallback>
-let nextHandle: number
-let frameTime: number
-
-beforeEach(() => {
-  pendingFrames = new Map()
-  nextHandle = 1
-  frameTime = 1000
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
-    const handle = nextHandle++
-    pendingFrames.set(handle, cb)
-    return handle
-  })
-  vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-    pendingFrames.delete(handle)
-  })
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    },
-  )
-})
+beforeEach(stubFrames)
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  unstubFrames()
   document.body.querySelectorAll("[data-mp-stage]").forEach((el) => el.remove())
 })
 
-/** Fire every pending Refresh frame at the next timestamp (one nominal interval later). */
-const fireFrame = (): void => {
-  frameTime += 1000 / 60
-  const callbacks = [...pendingFrames.values()]
-  pendingFrames.clear()
-  for (const cb of callbacks) cb(frameTime)
-}
-
-/** Every microtask queued so far (and the ones they queue) has run; no timer has. */
-const endOfTask = async (): Promise<void> => {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
-}
-
 /** A later task: timers queued before it have run. */
-const nextTask = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 type LogEntry =
   | { readonly kind: "write"; readonly id: string; readonly translateX: number | undefined }
@@ -263,10 +224,10 @@ describe("the Measure pass (ADR-0018)", () => {
     expect(s.flushes() - before).toBe(5) // capped within the task
     expect(writesFor(afterLastFlush(s.log), "n")).toHaveLength(0) // nothing after the last round (ADR-0033)
 
-    await nextTask()
+    await wait(0)
     await endOfTask()
     expect(s.flushes() - before).toBe(6) // the leftover, in the next task
-    await nextTask(20)
+    await wait(20)
     expect(s.flushes() - before).toBe(6) // and nothing after it
     engine.dispose()
   })
@@ -393,7 +354,7 @@ describe("the Measure pass (ADR-0018)", () => {
     h.notify()
     e.dispose()
     await endOfTask()
-    await nextTask(20)
+    await wait(20)
     expect(s.flushes()).toBe(0)
     expect(s.log.filter((l) => l.kind === "write")).toHaveLength(0)
   })
