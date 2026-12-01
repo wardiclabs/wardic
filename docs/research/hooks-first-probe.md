@@ -2422,6 +2422,104 @@ The SSR tier gates Solid's diagnostics now, as the browser projects do (6f1a29ed
 
 At 43bec87b: the production build's smoke **97 of 97**, the dev server's **96 of 96** (from 1 of 96).
 
+### The ward split: a function rune's ward is a holder
+
+**What it was.** A function rune's body runs before its ward exists: the binding's ward (`wardWith`, `ward.tsx`) is
+built from the finished config, which needs every rune's return. So `createWard` made a second binding ward a row
+for the runes to hold, the listening ward, `wardWith(NO_CONFIG)`, which the finished ward then drove (#349, #398).
+Wardic's `list.item` was spared it by the stand-in (`dragOnly`); a user's own behaviour always paid.
+
+**Measured first** (the grill's Q1–Q4, 2026-12-01): the Reorder bench's pages with each row carrying BV1's
+hand-written reorder, the same rows given a listening ward against the stand-in, on the bench box, the column, 11
+paired reps. Both sides of a bench run copy the working tree's page files, so the two sides differed in `src`: the
+base's `dragOnly` marked nothing (throwaway branch `probe/ward-split-measure`). What a second ward costs a user's
+behaviour, by removing it:
+
+| Rows | Mount | Frames while dragging | Memory kept a row |
+|---|---|---|---|
+| 50 | −7.7% [−14.9, −5.6] | +0.5% | −15.5% |
+| 100 | −27.1% [−30.4, −26.3] | +1.1% | −17.5% |
+| 1,000 | −9.0% [−14.2, −7.2] | +0.7% | −16.5% |
+
+Past the owner's bar (Q2: 5% of mount or memory at 100 rows) on both. The first 100- and 50-row runs overlapped
+another session's vitest on the box and were thrown away and rerun; memory, a heap reading, was the same in each.
+
+**The grill's decisions** (Q5–Q11, the owner's):
+
+- Q5: on this branch alone; `main` has no function runes.
+- Q6: a light holder in `ward.tsx`, adopted through the `share` a ward given to a component already uses, not a split
+  of `wardWith`. A ward's lifecycle needs no config, and `wardWith` already takes another's through its share.
+- Q7: what only the finished ward has (`Provider`, the spread, `with`, `style`, the element) is that ward's; used in
+  the rune's body, before it's made, development says so, once a member. `read` and `atom` as before: the finished
+  ward's element's value while it drives the holder, the resting value of a ward with no config otherwise.
+- Q8: made up front, under `createWard`'s owner, before any rune runs. The stand-in had been kept from plain runes
+  because making the listening ward lazily broke RF1 and HD17 (inferred from the code: made inside the finished
+  ward's own construction for RF1, and inside an effect that later disposed it for HD17).
+- Q9: `dragOnly` and the stand-in go: `list.item` and a user's behaviour take one path.
+- Q10: judged by two A/Bs on the bench box (below).
+- Q11: the same holder on a server; no hydration id on either side, where each listening ward took one on both; every
+  test that pins the listening ward unedited, and no new one: the bench is the evidence.
+
+**Built** (a2c40f1c): `holderWard` and `holderFinished` in `ward.tsx` (a browser's holder is a lifecycle, a driven
+`read` and `atom`, and a share, on the prototype every ward shares; a server's, a server ward's members over the same
+share), the hooks making one in the listening ward's place, and `dragOnly` and `runeWardOf` removed. `WardState`'s
+`target` may be missing, a holder's: `targetAgain` skips it. `wardWith` itself is unchanged.
+
+**Checks:** lint and typecheck clean; 2,363 unit tests; the hooks' browser files (218), SSR (207), hydrate (69),
+Stage (16) and the Reorder files (98), all unedited. The full browser tier on a loaded host (Windows' FL Studio and
+Voicemeeter) failed the real-mouse reorders, releases and hydration timeouts it fails under load, every file passing
+run alone; BV7's release half among them, which reads a real-mouse release's velocity, as HD12's does.
+
+**The A/Bs** (Q10), against a2116cf6, on the bench box, the column, 11 paired reps:
+
+1. A user's behaviour on each row, the listening ward against the holder (`probe/ward-split-measure2`): most of what
+   removing the second ward is worth (at 100 rows, 23 of the stand-in's 27 points of mount and 15.6 of its 17.5 of
+   memory).
+
+   | Rows | Mount | Frames while dragging | Memory kept a row |
+   |---|---|---|---|
+   | 50 | −8.3% [−12.3, −7.7] | −0.7% | −13.8% |
+   | 100 | −22.8% [−23.6, −19.9] | −0.3% | −15.6% |
+   | 1,000 | −8.5% [−12.4, −5.9] | −3.1% [−5.0, −0.6] | −14.6% |
+
+2. Wardic's own Reorder page (`list.item`), the stand-in against the holder (a2c40f1c): within the bench's gate
+   (+5% with its p25 above 0) at every size, but a little slower, where Q9 asked for no slower. A row held one Proxy
+   (the stand-in); it holds the holder now, an owner root, the lifecycle the finished ward adopts, a state and its
+   closures: about 0.5 KB and 3 µs a row.
+
+   | Rows | Mount | Frames while dragging | Memory kept a row |
+   |---|---|---|---|
+   | 50 | +2.9% [−3.1, +3.4] | −1.1% | +1.7% |
+   | 100 | +6.6% [−0.4, +8.2] | −0.3% | +1.5% |
+   | 1,000 | +2.9% [+1.8, +6.3] | −3.7% [−6.5, −1.3] | +1.7% |
+
+**Q12, the owner's (c), then (b).** One round of trims first: the holder's state and its share in one class, its
+constants its prototype's, each member made at its first read, and its `style` and `drag` one descriptor every
+holder shares. It saved 30 bytes a row (32.29 to 32.26 KB, a heap reading, the same on this machine as on the bench
+box): the cost is the holder being there, an owner root, the hooks' record, a drive at each mount, where a Reorder
+row held one Proxy. The trims were dropped, and, as Q12 said for a page still measurably slower, the stand-in came
+back for `list.item` alone (12bde2cd): a row whose every function rune is `dragOnly` is handed the stand-in, which
+makes a holder only if something but its drag is read before the finished ward is made; every other function rune is
+handed a holder up front. A user's behaviour keeps the first A/B's gain, its path unchanged; Wardic's Reorder page's
+memory a row is the stand-in's again (31.59 against 31.76 KB at 1,000 rows).
+
+The fallback's A/B 2 (12bde2cd against a2116cf6, the bench box, 11 paired reps): at par. The 1,000-row run overlapped
+another session's vitest on the box, and its timings are thrown away; its memory, a heap reading, stands.
+
+| Rows | Mount | Frames while dragging | Memory kept a row |
+|---|---|---|---|
+| 50 | +0.9% [−3.6, +16.0] | −1.2% | −0.5% |
+| 100 | +1.2% [−2.0, +1.5] | −2.6% | −0.5% |
+| 1,000 | (interfered) | (interfered) | −0.5% |
+
+**What's left of the contract** (asked by the owner after): `createGrip` and `createReorder` still reach past
+`createWard`, `createWards` and `createRune`. Speed is why for two of it alone, `list.item`'s `dragOnly` and
+`layoutBoxOf`. The rest are capabilities the public contract lacks: one element starting another ward's drag, and a
+ward dragging only from given elements (`createGrip` reads the row's drag site for both); a value that's a rune
+beside what else it is (`carriedRune`, a Reorder list's); and the group's coordination, which is the main entry's
+`reorderGroup()` over dom's `ReorderController` rather than a hook primitive. And `createPresenceScope` is
+`<AnimatePresence>`'s controller under a hook, not ward machinery. Each is a design question for the owner.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
