@@ -45,8 +45,15 @@ if (!(app in APPS)) throw new Error(`smoke: an app is solid1, solid2 or foldkit,
 const dev = process.argv.includes("--dev")
 if (dev && app !== "solid2") throw new Error("smoke: --dev is the Solid 2 app's, whose dev build reports coded diagnostics")
 const config = APPS[app as AppId]
+/**
+ * `--only <route,…>`: those examples alone, each as a visitor lands on it and from the gallery's link, for a
+ * question about a few of them; the gallery, the store and the crawlers' checks are left out. Not the gate.
+ */
+const onlyAt = process.argv.indexOf("--only")
+const only = onlyAt === -1 ? undefined : (process.argv[onlyAt + 1] ?? "").split(",")
 /** The examples this app has: all of them, less those for another binding's pattern alone. */
-const examples = EXAMPLES.filter((example) => hasExample(config.id, example))
+const examples = EXAMPLES.filter((example) => hasExample(config.id, example) && (only === undefined || only.includes(routeOf(example))))
+if (only !== undefined && examples.length === 0) throw new Error(`smoke: --only names no example of ${app}'s: ${only.join(", ")}`)
 /** A deployment to check instead of this app's build (examples/storefront/deploy): its address, as `STOREFRONT_SMOKE_URL`. Nothing is started then. */
 const deployed = process.env.STOREFRONT_SMOKE_URL
 if (dev && deployed !== undefined) throw new Error("smoke: --dev runs the app's own dev server, not a deployment")
@@ -471,16 +478,18 @@ const results: Array<Result> = []
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   if (dev) await context.addInitScript(beginAtInstall)
-  results.push(await check(await context.newPage(), "/", undefined, undefined))
-  const storeContext = await browser.newContext()
-  if (dev) await storeContext.addInitScript(beginAtInstall)
-  results.push(await checkStore(storeContext, await storeContext.newPage()))
-  await storeContext.close()
+  if (only === undefined) {
+    results.push(await check(await context.newPage(), "/", undefined, undefined))
+    const storeContext = await browser.newContext()
+    if (dev) await storeContext.addInitScript(beginAtInstall)
+    results.push(await checkStore(storeContext, await storeContext.newPage()))
+    await storeContext.close()
+  }
   for (const example of examples) {
     results.push(await check(await context.newPage(), routeOf(example), example.watch, example.interact, example.allowDiagnostics))
   }
   results.push(...(await checkNavigation(await context.newPage())))
-  if (!dev) results.push(await checkCrawlers())
+  if (!dev && only === undefined) results.push(await checkCrawlers())
 } finally {
   await browser.close()
   stop()

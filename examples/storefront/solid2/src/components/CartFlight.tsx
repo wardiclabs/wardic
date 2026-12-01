@@ -30,11 +30,15 @@ const shrinks = createRune({ exit: { scale: 0.3, opacity: 0, transition: { type:
  */
 export function createCartArrivals() {
   const { arrivals, landed } = useArrivals()
-  const lands = (row: Row<Arrival>) =>
-    createRune((flight) => {
-      createEffect(flight.when("layoutComplete"), () => landed(row.item.id))
+  const lands = (row: Row<Arrival>) => {
+    // Its piece's id, read here, in the row's own function, which the list calls untracked: a row's key
+    // never changes, and read as its landing is told, Solid would report it.
+    const id = row.item.id
+    return createRune((flight) => {
+      createEffect(flight.when("layoutComplete"), () => landed(id))
       return {}
     })
+  }
   return createWards({ each: arrivals, key: (piece) => piece.id }, (row) => arrivalTwin(() => row.item.id), tossed, shrinks, lands)
 }
 
