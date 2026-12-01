@@ -536,7 +536,7 @@ type Listen = boolean | ((down: InputSource.PointerLikeEvent) => boolean)
 
 /**
  * Which downs a drag claims by its `listen` (#431): every one, only those adopted, or those it's asked
- * of and says it hears, and those adopted (probe: behaviour-runes, a grip's). Built once, at module load.
+ * of and says it hears, and those adopted (probe: behaviour-runes, the hooks' Grips). Built once, at module load.
  */
 const claimsOf: (listen: Listen) => (down: InputSource.PointerLikeEvent) => boolean = /*#__PURE__*/ Match.type<Listen>().pipe(
   /*#__PURE__*/ Match.when(true, () => constTrue),

@@ -140,8 +140,8 @@ export interface DragTrackConfig {
    * Motion's `dragListener`: `false`, the element's own presses start no drag and stop no
    * release; only its **Drag controls**' starts do. Default `true`.
    */
-  // A predicate, asked of each down (probe: behaviour-runes): a ward with grips inside it hears a press
-  // on one of them alone, and any press while it has none.
+  // A predicate, asked of each down (probe: behaviour-runes): an element that drags from part of itself
+  // alone hears a press there, and any press while it doesn't (the hooks' Grips).
   readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
 }
 
@@ -458,7 +458,7 @@ type Listen = boolean | ((down: InputSource.PointerLikeEvent) => boolean)
 
 /**
  * Which downs grab, by the drag's `listen` (#431): every grab, only an adopted one, or one it's asked of
- * and says it hears, or adopted (probe: behaviour-runes, a grip's). Built once, at module load.
+ * and says it hears, or adopted (probe: behaviour-runes, the hooks' Grips). Built once, at module load.
  */
 const grabsOf: (listen: Listen) => Predicate.Predicate<InputSource.PointerLikeEvent> = Match.type<Listen>().pipe(
   Match.when(true, () => isGrab),
