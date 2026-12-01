@@ -1391,8 +1391,8 @@ describe("the Frame loop: a run's first step (#1026)", () => {
   }
 
   // A frame a long task held: due at 1032.67 ms, its callback ran at 1100, 67.33 ms after its timestamp,
-  // past the DOM's 40 ms line (`Clock.LateFrames`). The Clock keeps the timestamps, so the frame after it,
-  // at 1116.67, has a dt of 0.084, the task's time in it.
+  // past this test's 40 ms line (`Clock.LateFrames`; the DOM's before #1028). The Clock keeps the timestamps,
+  // so the frame after it, at 1116.67, has a dt of 0.084, the task's time in it.
   const LATE = { ranAfter: 40 } as const
 
   // FL1: what was running catches up at the frame after, as before. A run made in the task, or in the held

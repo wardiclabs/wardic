@@ -109,7 +109,7 @@ export type LateFrameTiming = "timestamp" | { readonly ranAfter: number }
  * the page before its first frame ran, and the loop leaves that time out of its first steps. The Clock's
  * time stays the frames' timestamps, what every other run and reading counts.
  */
-// The DOM provides `{ ranAfter: 40 }` to its Frame loop (`DomLive`); `@wardic/object`'s pumped frames,
+// The DOM provides its own line to its Frame loop (`DomLive`'s `LateFramesDomLive`); `@wardic/object`'s pumped frames,
 // whose times are its host's, keep the default.
 export const LateFrames: Context.Reference<LateFrameTiming> = /*#__PURE__*/ Context.Reference<LateFrameTiming>("@wardic/core/Clock/LateFrames", {
   defaultValue: () => "timestamp",
