@@ -110,11 +110,12 @@ it.effect("cancel emits a final end sample then nothing", () =>
     expect(end.offset).toEqual({ x: 20, y: 0 })
   }))
 
-it.effect("a cancel ends at the last move's point, not its own: Chromium's pointercancel carries (0, 0)", () =>
+it.effect("a cancel ends at the last move's point, not its own: Chromium's pointercancel carries (0, 0); with no velocity", () =>
   Effect.gen(function* () {
     // Motion's pan session does the same (PanSession.ts:329-333 at
-    // 16c61222c4166bbef5ff6ab0051192faa79fa8c8): a cancel's info is the last move's, and
-    // its velocity comes from the moves alone.
+    // 16c61222c4166bbef5ff6ab0051192faa79fa8c8): a cancel's info is the last move's. Its
+    // velocity is none, where Motion's comes from the moves: a drag the platform took away
+    // doesn't fling (#1042, ADR-0019's *Amendment (#1042)*).
     const events = [
       ev("down", 0, 0, 0),
       ev("move", 10, 0, 10), // start
@@ -124,11 +125,12 @@ it.effect("a cancel ends at the last move's point, not its own: Chromium's point
     const samples = (yield* collect(events)) as ReadonlyArray<Drag.Sample>
 
     expect(samples.map((s) => s.phase)).toEqual(["start", "move", "end"])
-    const [, move, end] = samples
+    const [, , end] = samples
     expect(end!.point).toEqual({ x: 20, y: 0 })
     expect(end!.offset).toEqual({ x: 20, y: 0 })
     expect(end!.delta).toEqual({ x: 0, y: 0 })
-    expect(end!.velocity).toEqual(move!.velocity)
+    expect(end!.velocity).toEqual({ x: 0, y: 0 })
+    expect(end!.endedBy).toBe("cancel")
   }))
 
 // A drag's `axis` (#29: it replaced `Drag.axisLock`): a one-axis drag's samples have their

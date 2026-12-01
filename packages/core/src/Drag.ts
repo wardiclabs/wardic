@@ -38,9 +38,9 @@ export interface Sample {
   readonly velocity: Point.Point
   /**
    * `"start"` once it's past its threshold, `"move"` as it moves, `"end"` at its release or a cancel. A
-   * cancel ends at the last move's point, with the moves' velocity. A drag whose release was lost ends
-   * at the pointer's first move with no button pressed, or at its next down: an `"end"` at the last
-   * pressed point, with no delta and no velocity.
+   * cancel ends at the last move's point, with no velocity. A drag whose release was lost ends at the
+   * pointer's first move with no button pressed, or at its next down: an `"end"` at the last pressed
+   * point, with no delta and no velocity. How it ended is its `endedBy`.
    */
   // A `pointercancel`'s own coordinates aren't the pointer's (Chromium's carries (0, 0)). The lost
   // release is a **Stale gesture** (ADR-0019).
@@ -59,10 +59,28 @@ export interface Sample {
   /**
    * `true` on an `"end"` its watch's `cancel` gave: the drag ended where it is, which a binding
    * releases with no fling and tells no app. Absent on every other sample.
+   *
+   * @deprecated `endedBy === "controls"` says the same. It goes at the next major.
    */
-  // #431, Motion's drag controls' `cancel`.
+  // #431, Motion's drag controls' `cancel`; deprecated by #1042.
   readonly cancelled?: boolean
+  /** How the drag ended, on its `"end"` ({@link EndedBy}). Absent on a `"start"` and a `"move"`. */
+  // #1042.
+  readonly endedBy?: EndedBy
 }
+
+/**
+ * How a drag ended:
+ *
+ * - `"release"`: its pointer let go, or its drag controls' `stop()` ended it as a release would.
+ * - `"cancel"`: the platform took its pointer away, its Environment's cancel (a touch taken to scroll, a
+ *   system gesture). It ends at its last point with no velocity, so it doesn't fling.
+ * - `"lost"`: its release never came (a **Stale gesture**), found at its pointer's next move with no
+ *   button pressed, or its next down. No velocity either.
+ * - `"controls"`: its drag controls' `cancel()` ended it where it is.
+ */
+// #1042 (ADR-0019, *Amendment (#1042)*).
+export type EndedBy = "release" | "cancel" | "lost" | "controls"
 
 /** A range on one axis. Either end can be left out: `{ min: 0 }` holds it above 0, and lets it go as far as it likes the other way. */
 export interface AxisRange {

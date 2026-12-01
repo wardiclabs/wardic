@@ -1,7 +1,7 @@
 ---
 title: Motion props
 description: Every prop a w.* or wardic.* element takes, and a ward's config, from animation and gestures to drag, layout, the callbacks and their types.
-api: [WardConfig, WardicMotionProps, WardicValues, WardicTargetValues, WardicTransformShorthands, WardicVariant, WardicVariants, WardicVariantLabels, WardicVariantResolver, WardicKeyframes, WardicValueKey, WardicTransformTemplate, WardicPropagate, WardicAnimationDefinition, WardicPointInfo, WardicPoint, WardicPressEvent, WardicPressInfo, WardicPressInput, WardicDragInfo, WardicDragConstraints, WardicMeasureDragConstraints, WardicBoundingBox, WardicDragTransition, WardicLayoutBox, WardicViewport]
+api: [WardConfig, WardicMotionProps, WardicValues, WardicTargetValues, WardicTransformShorthands, WardicVariant, WardicVariants, WardicVariantLabels, WardicVariantResolver, WardicKeyframes, WardicValueKey, WardicTransformTemplate, WardicPropagate, WardicAnimationDefinition, WardicPointInfo, WardicPoint, WardicPressEvent, WardicPressInfo, WardicPressInput, WardicDragInfo, WardicDragEndInfo, WardicDragConstraints, WardicMeasureDragConstraints, WardicBoundingBox, WardicDragTransition, WardicLayoutBox, WardicViewport]
 ---
 
 # Motion props
@@ -99,7 +99,7 @@ Each gesture callback is called `(event, info)`, the DOM's event first, with `in
 - **`WardicTransformTemplate`:** `transformTemplate`'s function, `(values, generated) => transform`.
 - **`WardicPropagate`:** `propagate`'s options.
 - **`WardicAnimationDefinition`:** what an animation animates to, as its callbacks are given it: a variant name, or values.
-- **`WardicPointInfo`**, **`WardicPressInfo`**, **`WardicDragInfo`:** (Solid 1) a hover's or a press's `info`, a press's (with `input`, a **`WardicPressInput`**: `"pointer"` or `"keyboard"`), and a drag's or a pan's: its `point` (a **`WardicPoint`**), `delta`, `offset` and `velocity`. **`WardicPressEvent`:** the event a press callback is given.
+- **`WardicPointInfo`**, **`WardicPressInfo`**, **`WardicDragInfo`:** (Solid 1) a hover's or a press's `info`, a press's (with `input`, a **`WardicPressInput`**: `"pointer"` or `"keyboard"`), and a drag's or a pan's: its `point` (a **`WardicPoint`**), `delta`, `offset` and `velocity`. **`WardicDragEndInfo`:** (Solid 1) `onDragEnd`'s and `onPanEnd`'s `info`, with how it ended, `endedBy`: `"release"`, `"cancel"` (the page took the pointer away, with no fling) or `"lost"`. **`WardicPressEvent`:** the event a press callback is given.
 - **`WardicDragConstraints`:** `dragConstraints`'s forms. **`WardicBoundingBox`:** a box's edges, `top`, `left`, `right` and `bottom`. **`WardicMeasureDragConstraints`:** `onMeasureDragConstraints`'s function. **`WardicDragTransition`:** `dragTransition`'s options.
 - **`WardicLayoutBox`:** a layout element's box: each axis's `min` and `max` in page pixels.
 - **`WardicViewport`:** `viewport`'s options, and `createInView`'s.

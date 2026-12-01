@@ -176,6 +176,10 @@ const GATE = 1.01
  * `@wardic/object`'s `makeWith` builds on no default Environment, so plain objects' (`OBJECTS`: its renderer and
  * gate, `ObjectRenderer.ts`, and its own-value read), which `layer`'s default had kept, is gone from three's apps,
  * `@wardic/object`'s 1.3 and 1.4 KB of them minified. Their `notBundled` keeps `ObjectRenderer.ts` out.
+ * #1042 raised three, `s1-slim`'s, `s2-slim`'s and `t2-features`', to 98.3, 121.0 and 255.5, by what they measured,
+ * 109, 73 and 149 B gzip (248, 170 and 378 B minified): a drag's end saying how it ended (`endedBy`), a cancel's with
+ * no velocity, a release its mapping can't place kept a release, and the end info the bindings tell (ADR-0019,
+ * *Amendment (#1042)*), core's and dom's. `f-slim` and `t2-stage` grew 88 and 57 B, within theirs.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -196,7 +200,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.2, "s2-slim": 120.9, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 121.0, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

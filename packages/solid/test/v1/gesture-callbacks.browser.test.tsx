@@ -8,6 +8,8 @@
 //   leaves `point` where the pointer is on the screen.
 // - GC4: a press a drag took over calls neither `onTap` nor `onTapCancel`.
 // - GC5: `onDragStart`, `onDrag` (its start and each move) and `onDragEnd`, with Motion's info.
+// - GC21 (#1042): `onDragEnd`'s info says how the drag ended: `"cancel"`, as the platform took the pointer
+//   (a `pointercancel`), or `"release"`. Pushed, so the pointer's cancel is one Playwright can't make.
 // - GC6: a scroll during a drag: `onDrag` hears its move, `point` stays where the pointer is on the
 //   screen and `offset` counts the scroll, as Motion's does.
 // - GC7: `onDragTransitionEnd` with no momentum: once, at the release.
@@ -43,6 +45,7 @@ import * as Bool from "effect/Boolean"
 import { createSignal, For, type JSX } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { raf, until } from "../browser-helpers.ts"
+import { pushedFling, pushedPointer } from "../pushed-pointer.ts"
 import { add, centreOf, glide, mouse, type Pt, resetScene, settle, wait } from "./reorder-harness.tsx"
 
 afterEach(resetScene)
@@ -188,6 +191,27 @@ describe("Solid 1's gesture callbacks (#273)", () => {
       `drag pointermove true ${at(add(c, 80, 0))} off 80,0 d 0`,
       `end pointerup true ${at(add(c, 80, 0))} off 80,0 d 0`,
     ])
+  })
+
+  it("GC21: onDragEnd's info says how the drag ended: cancel, as the platform took the pointer, or release", async () => {
+    const pointer = pushedPointer()
+    const ends: Array<string> = []
+    render(() => (
+      <WardicProvider env={pointer.env}>
+        <div style={{ position: "absolute", top: "100px", left: "100px" }}>
+          <wardic.div drag="x" dragMomentum={false} onDragEnd={(_, info) => ends.push(info.endedBy)} style={BOX} />
+        </div>
+      </WardicProvider>
+    ))
+    await settle()
+    const end = await pushedFling(pointer, { fast: 30 })
+    // The page took the pointer, as it does a touch it scrolls by: a pointercancel, not a release.
+    pointer.push("cancel", end, 5)
+    await frames(2)
+    const end2 = await pushedFling(pointer, { from: end, fast: 30 })
+    pointer.push("up", end2, 5)
+    await frames(2)
+    expect(ends).toEqual(["cancel", "release"])
   })
 
   it("GC6: a scroll during a drag: onDrag hears it, point stays on the screen, offset counts the scroll", async () => {

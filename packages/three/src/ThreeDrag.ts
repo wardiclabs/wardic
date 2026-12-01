@@ -323,9 +323,10 @@ export const make = (options: Options): ThreeDrag => {
             }
             if (sample.phase === "move") UndefinedOr.map(grab, (g) => moveTo(g, sample.point))
             if (sample.phase === "end") {
-              // A cancelled gesture stops where it is: no release, as Motion's `cancel`.
+              // A gesture its controls cancelled stops where it is: no release, as Motion's `cancel`. A
+              // pointer's cancel is released, with no velocity (#1042).
               UndefinedOr.map(grab, (g) => {
-                if (sample.cancelled === true) return
+                if (sample.endedBy === "controls") return
                 moveTo(g, sample.point)
                 release(g, sample, handlers)
               })

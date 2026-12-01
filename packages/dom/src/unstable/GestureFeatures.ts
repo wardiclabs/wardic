@@ -176,7 +176,19 @@ export interface Telling {
   readonly invoke: (handler: unknown, args: ReadonlyArray<unknown>) => void
   /** Report that the callback `name` threw `defect`. */
   readonly report: (name: GestureCallbackName, defect: unknown) => void
+  /**
+   * Whether a drag's and a pan's end callbacks are told how it ended, as `endedBy` (#1042): Solid 1's
+   * are. Absent, their info is a move's, as Foldkit's is.
+   */
+  readonly tellsEndedBy?: boolean | undefined
 }
+
+/** A drag's or a pan's sample's info: an end's with how it ended, where its binding tells it (#1042). */
+const movementInfoOf = (tellsEndedBy: boolean, sample: Drag.Sample): GestureInfo.WardicDragInfo =>
+  Bool.match(Bool.and(tellsEndedBy, sample.phase === "end"), {
+    onTrue: (): GestureInfo.WardicDragInfo => GestureInfo.dragEndInfoOf(sample),
+    onFalse: () => GestureInfo.dragInfoOf(sample),
+  })
 
 /**
  * What tells an element's gestures to its config's callbacks, for every binding (#273, ADR-0047):
@@ -203,7 +215,7 @@ type MovementCallback = "onDragStart" | "onDragEnd" | "onPanStart" | "onPanEnd"
 
 /** A {@link GestureTeller} over `telling`'s config, invoking and reporting as the binding says. */
 // #793 (PR 2): solid's `gestureCallbacksOf`, moved to dom for both bindings: each gives how a handler is invoked.
-export const gestureTellerOf = ({ config, invoke, report }: Telling): GestureTeller => {
+export const gestureTellerOf = ({ config, invoke, report, tellsEndedBy }: Telling): GestureTeller => {
   const guard = callbackGuard(report)
   /** Tell the config's `name`, if it has one, `args`: reported at a run of throws' first. */
   const tell = (name: GestureCallbackName, ...args: ReadonlyArray<unknown>): void => {
@@ -222,7 +234,7 @@ export const gestureTellerOf = ({ config, invoke, report }: Telling): GestureTel
     const each = Bool.match(sample.phase !== "end", { onTrue: () => c[every], onFalse: constUndefined })
     if (Bool.and(Predicate.isUndefined(own), Predicate.isUndefined(each))) return
     const raw = sample.raw as PointerEvent
-    const info = GestureInfo.dragInfoOf(sample)
+    const info = movementInfoOf(tellsEndedBy === true, sample)
     UndefinedOr.map(named, (key) => UndefinedOr.map(own, (handler) => guard(key, () => invoke(handler, [raw, info]))))
     UndefinedOr.map(each, (handler) => guard(every, () => invoke(handler, [raw, info])))
   }
@@ -238,7 +250,7 @@ export const gestureTellerOf = ({ config, invoke, report }: Telling): GestureTel
     },
     dragged: (sample) => {
       // A drag its controls cancelled (#431) ends untold, as Motion's `cancel` tells no `onDragEnd`.
-      if (sample.cancelled === true) return
+      if (sample.endedBy === "controls") return
       // A direction-locked drag's lock, at its start, before `onDragStart` (Motion's order).
       if (Bool.and(sample.phase === "start", config().dragDirectionLock === true)) tell("onDirectionLock", sample.axis as "x" | "y")
       moved(DRAG_CALLBACK[sample.phase], "onDrag", sample)

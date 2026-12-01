@@ -169,7 +169,8 @@ describe("a ward's gesture events on Solid 2 (#257)", () => {
     const end = await ended
     expect(end.point).toEqual({ x: 170, y: 172 })
     expect(end.offset).toEqual({ x: 40, y: 32 })
-    expect(Object.keys(end).sort()).toEqual(["delta", "element", "offset", "point", "velocity"])
+    expect(Object.keys(end).sort()).toEqual(["delta", "element", "endedBy", "offset", "point", "velocity"])
+    expect(end.endedBy, "let go (#1042)").toBe("release")
     expect(end.element, "the element dragged (#397)").toBe(el)
   })
 

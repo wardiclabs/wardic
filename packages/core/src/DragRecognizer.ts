@@ -114,6 +114,13 @@ type StaleRule = "unpressed move" | "second down"
 // Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
 const staleEnds = /*#__PURE__*/ new WeakMap<Drag.Sample, StaleRule>()
 
+/**
+ * The cancels folded in place of a release whose point its mapping couldn't give ({@link standInFor}):
+ * a release all the same, which {@link onRelease} ends as one, with its moves' velocity.
+ */
+// Module state (#1042): a mark held weakly by the event it's on, so it goes with it.
+const unmappedReleases = /*#__PURE__*/ new WeakSet<InputSource.PointerLikeEvent>()
+
 /** No samples: the event changes nothing a consumer sees. */
 const NO_SAMPLES: ReadonlyArray<Drag.Sample> = []
 
@@ -136,6 +143,7 @@ const staleEnd = (state: DragState, rule: StaleRule, timeStamp: number, raw: unk
         scroll: state.lastScroll,
         raw,
         axis: "xy",
+        endedBy: "lost",
       }
       staleEnds.set(sample, rule)
       return [sample]
@@ -207,19 +215,26 @@ const onRelease = (state: DragState, event: InputSource.PointerLikeEvent): Step 
     onFalse: () => [initState, NO_SAMPLES],
     onTrue: () => {
       // A cancel's coordinates aren't the pointer's (Chromium's pointercancel carries
-      // (0, 0)), so it ends at the last move's point, with the moves' velocity, as
-      // Motion's pan session does (PanSession.ts:329-333 at 16c6122).
+      // (0, 0)), so it ends at the last move's point, as Motion's pan session does
+      // (PanSession.ts:329-333 at 16c6122). With no velocity, where Motion's keeps the
+      // moves': a gesture the platform took away doesn't fling, as a lost release doesn't
+      // (#1042, ADR-0019's *Amendment (#1042)*).
+      // A release its mapping couldn't place comes as a cancel too, and ends at the last point all the
+      // same, but it was let go: a release, with its moves' velocity (#1000, #1042).
       const sample: Drag.Sample = Bool.match(event.type === "cancel", {
         onTrue: () => ({
           point: state.last,
           offset: { x: state.last.x - state.origin.x, y: state.last.y - state.origin.y },
           delta: { x: 0, y: 0 },
-          velocity: windowVelocity(state.history),
           phase: "end",
           timeStamp: event.timeStamp,
           scroll: state.lastScroll,
           raw: event.raw,
           axis: "xy",
+          ...Bool.match(unmappedReleases.has(event), {
+            onTrue: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: windowVelocity(state.history), endedBy: "release" }),
+            onFalse: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: { x: 0, y: 0 }, endedBy: "cancel" }),
+          }),
         }),
         onFalse: () => {
           const point = pointOf(event)
@@ -235,6 +250,7 @@ const onRelease = (state: DragState, event: InputSource.PointerLikeEvent): Step 
             scroll: event.scroll,
             raw: event.raw,
             axis: "xy",
+            endedBy: "release",
           }
         },
       })
@@ -302,8 +318,9 @@ const onMove = (state: DragState, event: InputSource.PointerLikeEvent, starts: S
 /**
  * The gesture ended from outside its pointer (#431, Motion's drag controls): an `"end"` at its last
  * point, with that event's time and platform event, as a cancel's. `stop`'s has the moves' velocity,
- * a release; `cancel`'s none, marked `cancelled`. A gesture that hasn't started resets with no sample,
- * as a tap does. Either way its pointer's later events are left out, until a down claims again.
+ * a release; `cancel`'s none, ended by `"controls"` and marked `cancelled`. A gesture that hasn't
+ * started resets with no sample, as a tap does. Either way its pointer's later events are left out,
+ * until a down claims again.
  */
 const endedFromOutside = (state: DragState, cancelled: boolean): Step =>
   Bool.match(state.phase === "active", {
@@ -313,14 +330,17 @@ const endedFromOutside = (state: DragState, cancelled: boolean): Step =>
         point: state.last,
         offset: { x: state.last.x - state.origin.x, y: state.last.y - state.origin.y },
         delta: { x: 0, y: 0 },
-        velocity: Bool.match(cancelled, { onTrue: () => ({ x: 0, y: 0 }), onFalse: () => windowVelocity(state.history) }),
         phase: "end",
         timeStamp: Option.match(Arr.last(state.history), { onNone: () => 0, onSome: (p) => p.timeStamp }),
         scroll: state.lastScroll,
         raw: state.lastRaw,
         axis: "xy",
+        ...Bool.match(cancelled, {
+          onTrue: (): Pick<Drag.Sample, "velocity" | "endedBy" | "cancelled"> => ({ velocity: { x: 0, y: 0 }, endedBy: "controls", cancelled: true }),
+          onFalse: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: windowVelocity(state.history), endedBy: "release" }),
+        }),
       }
-      return [initState, [Bool.match(cancelled, { onTrue: (): Drag.Sample => ({ ...end, cancelled: true }), onFalse: () => end })]]
+      return [initState, [end]]
     },
   })
 
@@ -417,7 +437,8 @@ export interface DragOptions {
    *
    * A mapping that throws is reported through `onDefect`, once a run of throws, and the gesture goes on
    * without that point: a move is left out; a release ends the gesture at its last point, with its moves'
-   * velocity, as a cancel does; a down starts nothing, and ends a gesture its pointer had left open.
+   * velocity, a release all the same (`endedBy: "release"`); a down starts nothing, and ends a gesture its
+   * pointer had left open.
    */
   // #443; an `Option` (#618, A1). #1000 (ADR-0074): the points mapped, and a throw's.
   readonly mapPoint?: LazyArg<Option.Option<PointMap>> | undefined
@@ -464,14 +485,18 @@ const mappedEvents = (mapPoint: DragOptions["mapPoint"]): ((event: InputSource.P
 
 /**
  * The event folded in place of one whose point its mapping can't give, an event whose point isn't read:
- * a release's a cancel, which ends the gesture at its last point with its moves' velocity; a down's an
- * unpressed move, a lost release, which ends a gesture of its pointer's still open, at its last point
- * with no velocity, and starts none. None for a move, left out.
+ * a release's a cancel marked as a release ({@link unmappedReleases}), which ends the gesture at its last
+ * point with its moves' velocity; a down's an unpressed move, a lost release, which ends a gesture of its
+ * pointer's still open, at its last point with no velocity, and starts none. None for a move, left out.
  */
 // #1000 (ADR-0074): a release left out kept its gesture going, active and claimed, until the next press;
 // a down left out kept one a lost release had left open, for good while the mapping threw at each down.
 const standInFor: (event: InputSource.PointerLikeEvent) => Option.Option<InputSource.PointerLikeEvent> = /*#__PURE__*/ Match.type<InputSource.PointerLikeEvent>().pipe(
-  Match.when({ type: "up" }, (up) => Option.some<InputSource.PointerLikeEvent>({ ...up, type: "cancel" })),
+  Match.when({ type: "up" }, (up) => {
+    const standIn: InputSource.PointerLikeEvent = { ...up, type: "cancel" }
+    unmappedReleases.add(standIn)
+    return Option.some(standIn)
+  }),
   Match.when({ type: "down" }, (down) => Option.some<InputSource.PointerLikeEvent>({ ...down, type: "move", pressed: false })),
   Match.orElse(() => Option.none()),
 )
@@ -523,7 +548,7 @@ export interface WatchedDrag {}
 export interface AdoptableDrag extends WatchedDrag {
   /** Ends the gesture as its pointer's release would: an `"end"` at its last point, with its moves' velocity. */
   readonly stop: () => void
-  /** Ends the gesture where it is: an `"end"` with no velocity, marked `cancelled`. */
+  /** Ends the gesture where it is: an `"end"` with no velocity, `endedBy: "controls"` (and the deprecated `cancelled`). */
   readonly cancel: () => void
 }
 
