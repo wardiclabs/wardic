@@ -1,7 +1,7 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createWards, type Row } from "@wardic/solid/hooks"
+import { createRune, createRuneWith, createWards } from "@wardic/solid/hooks"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
@@ -12,8 +12,8 @@ import { useReducedMotion } from "~/lib/preferences.tsx"
 const stages = createRune({ initial: "enter", animate: "center", exit: "exit" })
 
 // Where each name puts it: in from the side you're heading to, and out by the other. Both photos read
-// which way you went from the one `custom`, each as it moves: a photo's ward is the hook's, not the
-// photo's, so it's still there to read the way while its photo leaves.
+// which way you went from the one `custom` the slideshow gives them (below), each as it moves: a photo's
+// ward is the hook's, not the photo's, so it's still there to read the way while its photo leaves.
 const travels = createRune({
   variants: {
     enter: (way: number) => ({ x: way * 320 }),
@@ -57,15 +57,16 @@ const PIECES = ["lagoon-vase", "moon-vase", "bottle-vase", "tulip-bowl", "blosso
 })
 
 /**
- * A gallery of `pieces`, one photo at a time, as motion and state with no markup.
+ * A slideshow over `pieces`: one value that's both a rune, given to each photo's ward, and the controls
+ * that step it (`createRuneWith`). A utility of this kind is how a hook hands back motion and an API
+ * together: the photos take the rune beside their own, and the buttons and keys call the controls.
  *
- * - `photos()` is a ward for each photo on the stage: the one showing, and the one it took the place
- *   of until that has slid off. The first is there as the page opens; only a change slides.
- * - `go(to)` shows another, round the ends, and says which way it went: the new photo comes in from
- *   that side and the old one leaves by the other.
- * - A photo dragged and thrown far enough steps on, its photo going out the way it was thrown.
+ * - The rune gives each photo which way you went, its `custom`, and hears its release: a photo dragged
+ *   and thrown far enough steps on, going out the way it was thrown.
+ * - `piece()` is the photo showing and `at()` its place. `go(to)` shows another, round the ends, and
+ *   says which way it went: the new photo comes in from that side and the old one leaves by the other.
  */
-export function createGallery(pieces: ReadonlyArray<Product>) {
+export function createSlideshow(pieces: ReadonlyArray<Product>) {
   const [at, setAt] = createSignal(0)
   // +1 forward, -1 back: set as the photo changes, so both photos read it.
   const [direction, setDirection] = createSignal(1)
@@ -80,24 +81,34 @@ export function createGallery(pieces: ReadonlyArray<Product>) {
     setDirection(Math.sign(to - at()))
     setAt((to + pieces.length) % pieces.length)
   }
-  // Each photo's release, heard on its own ward: a swipe steps. A rune that only listens: it adds
-  // nothing to the photo's config. Only the photo showing counts: one already on its way out has
-  // been swiped.
-  const swipes = (photo: Row<Product>) =>
+  return createRuneWith(
+    // Each photo's release, heard on its own ward: a swipe steps. Only the photo showing counts: one
+    // already on its way out has been swiped.
     createRune((ward) => {
       createEffect(ward.when("dragEnd"), ({ offset, velocity }) => {
-        if (photo.item !== piece()) return
+        if (ward.exiting()) return
         const step = stepOf(offset.x, velocity.x)
         if (step !== 0) go(at() + step)
       })
-      return {}
-    })
-  const photos = createWards({ value: piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, { custom: way }, held, grabbed, swipes)
-  return { photos, piece, at, go }
+      return { custom: way }
+    }),
+    { piece, at, go },
+  )
+}
+
+/**
+ * A gallery of `pieces`, one photo at a time, as motion and state with no markup: `photos()` is a ward
+ * for each photo on the stage, the one showing and the one it took the place of until that has slid
+ * off, and `slideshow` steps them. The first photo is there as the page opens; only a change slides.
+ */
+export function createGallery(pieces: ReadonlyArray<Product>) {
+  const slideshow = createSlideshow(pieces)
+  const photos = createWards({ value: slideshow.piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, held, grabbed, slideshow)
+  return { photos, slideshow }
 }
 
 export default function Gallery() {
-  const gallery = createGallery(PIECES)
+  const { photos, slideshow } = createGallery(PIECES)
 
   return (
     <div class="gallery">
@@ -108,11 +119,11 @@ export default function Gallery() {
         aria-roledescription="carousel"
         aria-label="Photos: left and right arrow keys move between them"
         onKeyDown={(event) => {
-          if (event.key === "ArrowRight") gallery.go(gallery.at() + 1)
-          if (event.key === "ArrowLeft") gallery.go(gallery.at() - 1)
+          if (event.key === "ArrowRight") slideshow.go(slideshow.at() + 1)
+          if (event.key === "ArrowLeft") slideshow.go(slideshow.at() - 1)
         }}
       >
-        <For each={gallery.photos()}>
+        <For each={photos()}>
           {(slide) => {
             // A row's item follows its key: read where it's followed.
             const photo = createMemo(() => photoOf(slide.item.id))
@@ -133,15 +144,15 @@ export default function Gallery() {
             )
           }}
         </For>
-        <button class="icon-button gallery-prev" aria-label="Previous photo" onClick={() => gallery.go(gallery.at() - 1)}>
+        <button class="icon-button gallery-prev" aria-label="Previous photo" onClick={() => slideshow.go(slideshow.at() - 1)}>
           ‹
         </button>
-        <button class="icon-button gallery-next" aria-label="Next photo" onClick={() => gallery.go(gallery.at() + 1)}>
+        <button class="icon-button gallery-next" aria-label="Next photo" onClick={() => slideshow.go(slideshow.at() + 1)}>
           ›
         </button>
       </div>
       <p class="gallery-caption" aria-live="polite">
-        <strong>{gallery.piece().name}</strong> · {gallery.at() + 1} of {PIECES.length}
+        <strong>{slideshow.piece().name}</strong> · {slideshow.at() + 1} of {PIECES.length}
       </p>
       <ol class="thumbs">
         <For each={PIECES}>
@@ -149,7 +160,7 @@ export default function Gallery() {
             const photo = photoOf(piece.id)
             return (
               <li>
-                <button class="thumb" aria-label={`Show ${piece.name}`} aria-pressed={String(index() === gallery.at()) as "true" | "false"} onClick={() => gallery.go(index())}>
+                <button class="thumb" aria-label={`Show ${piece.name}`} aria-pressed={String(index() === slideshow.at()) as "true" | "false"} onClick={() => slideshow.go(index())}>
                   <img src={photo.small} width={photo.width} height={photo.height} alt="" />
                 </button>
               </li>
