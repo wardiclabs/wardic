@@ -2341,6 +2341,13 @@ the binding is fine, and a ward's refs keep their order among the wards on their
   a `let` written from two callbacks, is a `MutableRef` of an `Option`, with a match.
 - **Left as it was, for the owner:** a hooks ward given to a component's `wardRef` runs no `ref`s, before this as now.
   Nothing gives that ward an element of its own: its binding follows the element the component's ward drives.
+  **Settled (e193cd62), the owner's B:** a throwaway check found more, the same ward spread and driven: driven by
+  `wardic.<tag>`, it animated, but its `ref`s never ran, its runes' `props` never reached the element, and its reads
+  of its element (`focusing()`) never told anything. A ward `createWard` made isn't given to a component's `wardRef`
+  to drive now: a type error (`GivenWard` refuses a ward that carries `exiting`), and an error naming its spread at
+  `wardic.<tag>`'s and `wardic.create(Component)`'s drive sites, a server's too, as `w.<tag>` and `<Reorder.Item>`
+  had it already (Q27, Q49, RG3). A ward `ward(config)` made still drives. DW5 pins both halves; HP31 spreads its
+  ward on a component that forwards its props.
 
 The profile (head against 57f1211f, per round of 1,000 rows): `attending` and `refsAtWork` are gone from it, the
 binding's call costs about 0.6 ms, and the rest of the round is +11.2 ms over the base where it was +12.3; garbage
