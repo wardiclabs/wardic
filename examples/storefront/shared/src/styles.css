@@ -2787,6 +2787,27 @@ button.product-card:hover .photo {
   color: var(--muted);
 }
 
+/* A digit's place in the count: its digits stack in one cell and roll over in it, an odometer's wheel. */
+.orbit-digit {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.orbit-digit > span {
+  grid-area: 1 / 1;
+}
+
+/* What's read out where what's drawn rolls or counts. */
+.orbit-for-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The names stack in one cell, so the last one rolls out over the next. */
 .orbit-names {
   display: grid;
@@ -2802,9 +2823,11 @@ button.product-card:hover .photo {
   white-space: nowrap;
 }
 
+/* The price counts to the next: its figures keep one width, so it doesn't shiver as it does. */
 .orbit-price {
   justify-self: end;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .orbit-controls {
@@ -2884,19 +2907,65 @@ button.product-card:hover .photo {
 }
 
 /*
+ * While a piece's details are open, the header comes over their backdrop, its cart in sight: adding the
+ * piece tosses its photo up into the cart's icon there. The frame keeps the dialog clear of it.
+ */
+:root:has(.orbit-detail) .site-header {
+  z-index: 42;
+}
+
+.orbit-detail-frame {
+  padding-top: calc(var(--space-5) + 64px);
+}
+
+/*
  * A piece's details, over the dial. The dialog itself is unclipped and has no background, so the photo
  * flying into it is never cut off; its sheet, behind, is what shows as a panel, the piece's glaze glowing
- * in its corner. The text scrolls on its own where the window is short.
+ * in its corner. Its size is set as it opens, by the photo and the button under it, so nothing moves as
+ * the rest of its details arrive.
  */
 .orbit-detail {
+  --photo-w: min(300px, 38vw);
   position: relative;
   pointer-events: auto;
   width: min(760px, 100%);
   display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-columns: var(--photo-w) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-6);
   padding: var(--space-5);
+}
+
+/* The photo and, under it, "Add to cart": positioned, so it's drawn over the sheet behind it. */
+.orbit-detail-side {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.orbit-add {
+  width: 100%;
+  justify-content: center;
+}
+
+/*
+ * The cart's twin: a square from the photo's middle, hidden, in a holder that fades as it goes. The
+ * photo that flies to the cart starts here.
+ */
+.orbit-detail-toss-hold {
+  position: absolute;
+  inset: 6.52% 0;
+  display: block;
+  pointer-events: none;
+}
+
+.orbit-detail-photo .orbit-detail-toss {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
 }
 
 .orbit-detail:focus {
@@ -2943,10 +3012,99 @@ button.product-card:hover .photo {
   display: grid;
   gap: var(--space-3);
   justify-items: start;
-  max-height: calc(100dvh - 4 * var(--space-5));
-  overflow: auto;
+  align-content: start;
   padding-top: var(--space-4);
   color: var(--muted);
+}
+
+/*
+ * The store's part of the details: the waiting lines, then what arrives in their place. It holds room
+ * for the longest piece's, so neither moves the dialog; the lines leaving step out of the flow
+ * (`<Presence pop>`), here, while they fade.
+ */
+.orbit-detail-more {
+  position: relative;
+  width: 100%;
+  min-height: 240px;
+}
+
+.orbit-detail-waiting,
+.orbit-detail-arrived {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.orbit-detail-waiting {
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.orbit-waiting-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+/* As the details run: the tagline, four of description, three details, the stock. */
+.orbit-waiting-line:nth-of-type(1) {
+  width: 62%;
+}
+
+.orbit-waiting-line:nth-of-type(2) {
+  width: 100%;
+}
+
+.orbit-waiting-line:nth-of-type(3) {
+  width: 96%;
+}
+
+.orbit-waiting-line:nth-of-type(4) {
+  width: 92%;
+}
+
+.orbit-waiting-line:nth-of-type(5) {
+  width: 54%;
+}
+
+.orbit-waiting-line:nth-of-type(6) {
+  width: 44%;
+}
+
+.orbit-waiting-line:nth-of-type(7) {
+  width: 52%;
+}
+
+.orbit-waiting-line:nth-of-type(8) {
+  width: 38%;
+}
+
+.orbit-waiting-line:nth-of-type(9) {
+  width: 30%;
+}
+
+/* A little more room after the tagline, the description and the details, as their lines have. */
+.orbit-waiting-line:nth-of-type(1),
+.orbit-waiting-line:nth-of-type(5),
+.orbit-waiting-line:nth-of-type(8) {
+  margin-bottom: 8px;
+}
+
+.orbit-detail-tagline {
+  font-style: italic;
+  color: var(--ink);
+}
+
+.orbit-detail-stock {
+  font-size: var(--text-s);
+}
+
+.orbit-detail-problem {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  color: var(--ink);
 }
 
 .orbit-detail-kicker {
@@ -2974,10 +3132,16 @@ button.product-card:hover .photo {
   right: var(--space-3);
 }
 
+/*
+ * Narrow, the dialog is a column of a set height, the photo and its button over the text, which
+ * scrolls in what's left: the details arriving never move it either.
+ */
 @media (max-width: 640px) {
   .orbit-detail {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: var(--space-4);
+    height: min(720px, calc(100dvh - 2 * var(--space-5) - 64px));
   }
 
   .orbit-detail-photo {
@@ -2987,7 +3151,8 @@ button.product-card:hover .photo {
 
   .orbit-detail-text {
     padding-top: 0;
-    max-height: calc(100dvh - 4 * var(--space-5) - 260px);
+    min-height: 0;
+    overflow: auto;
   }
 }
 
