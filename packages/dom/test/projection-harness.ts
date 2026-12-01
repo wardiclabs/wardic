@@ -1,8 +1,8 @@
-// A fake-sink harness for projection engine tests (the pattern of
-// projection-drag.browser.test.ts): requestAnimationFrame is stubbed before the runtime
-// builds, so the test fires Refresh frames by hand; ResizeObserver is a no-op, so every
-// Measure pass comes from `notify` (or the engine's own resize handling). Call
-// `stubFrames()` in a `beforeEach` and `unstubFrames()` in an `afterEach`.
+// A fake-sink harness for projection engine tests: requestAnimationFrame is stubbed before the
+// runtime builds, so the test fires Refresh frames by hand, and `performance.now()` reads the last
+// fired frame's timestamp; ResizeObserver is a no-op, so every Measure pass comes from `notify` (or
+// the engine's own resize handling). Call `stubFrames()` in a `beforeEach` and `unstubFrames()` in an
+// `afterEach`.
 import * as Projection from "@wardic/core/Projection"
 import * as Bool from "effect/Boolean"
 import type * as Exit from "effect/Exit"
@@ -13,21 +13,36 @@ import * as References from "effect/References"
 import * as Scheduler from "effect/Scheduler"
 import * as Tracer from "effect/Tracer"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { vi } from "vitest"
+import { type MockInstance, vi } from "vitest"
 import { DomLive, WardicSpans } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
 
 type FrameCallback = (t: number) => void
 
+/** The real clock, which a test reads for real time while `stubFrames` has `performance.now()` on its frames. */
+export const realNow: () => number = performance.now.bind(performance)
+
+/** Where the stubbed frames' time starts, in ms: what `performance.now()` reads before the first frame. */
+export const FRAMES_FROM = 1000
+
 let pendingFrames = new Map<number, FrameCallback>()
 let nextHandle = 1
-let frameTime = 1000
+let frameTime = FRAMES_FROM
+let clock: MockInstance<() => number> | undefined
 
+/**
+ * Stub the Refresh frames, from {@link FRAMES_FROM}: `performance.now()` reads the last fired frame's timestamp, so
+ * every frame runs on time, as a frame does in a browser with no long task before it.
+ */
+// #1028: the DOM's Frame loop tells a frame late by how long after its timestamp it ran, on
+// `performance.now()` (#1026). With the real clock, a frame read late once the real clock passed it, and
+// a test's values depended on how fast it ran: AT4 (projection-ancestor-transforms) flaked so in CI.
 export const stubFrames = (): void => {
   pendingFrames = new Map()
   nextHandle = 1
-  frameTime = 1000
+  frameTime = FRAMES_FROM
+  clock = vi.spyOn(performance, "now").mockImplementation(() => frameTime)
   vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
     const handle = nextHandle++
     pendingFrames.set(handle, cb)
@@ -48,6 +63,8 @@ export const stubFrames = (): void => {
 
 export const unstubFrames = (): void => {
   vi.unstubAllGlobals()
+  clock?.mockRestore()
+  clock = undefined
 }
 
 /** Fire every pending Refresh frame `ms` after the last one: a stall, when it's longer than a frame (#23). */

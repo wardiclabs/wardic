@@ -8,7 +8,7 @@
 // container's is, so a scroll between passes never reaches a box. A `position: fixed`
 // element stops the fold, as a fixed `layoutScroll` root does.
 //
-// Deterministic: requestAnimationFrame is stubbed before the runtime builds and
+// Deterministic: the frames are `projection-harness.ts`'s, stubbed before the runtime builds, and
 // ResizeObserver is a no-op, so every Measure pass here comes from `notify`.
 import * as Projection from "@wardic/core/Projection"
 import { describe, expect, it } from "@effect/vitest"
@@ -19,55 +19,19 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Tracer from "effect/Tracer"
 import * as Spans from "@wardic/core/Spans"
 import { afterEach, beforeEach, vi } from "vitest"
+import { endOfTask, fireFrame, stubFrames, unstubFrames } from "./projection-harness.ts"
 import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as internalProjection from "../src/internal/projection.ts"
 import * as Option from "effect/Option"
 
-type FrameCallback = (t: number) => void
-
-let pendingFrames: Map<number, FrameCallback>
-let nextHandle: number
-let frameTime: number
-
-beforeEach(() => {
-  pendingFrames = new Map()
-  nextHandle = 1
-  frameTime = 1000
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameCallback) => {
-    const handle = nextHandle++
-    pendingFrames.set(handle, cb)
-    return handle
-  })
-  vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-    pendingFrames.delete(handle)
-  })
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    },
-  )
-})
+beforeEach(stubFrames)
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  unstubFrames()
   document.body.querySelectorAll("[data-fold-stage]").forEach((el) => el.remove())
   window.scrollTo(0, 0)
 })
-
-const fireFrame = (): void => {
-  frameTime += 1000 / 60
-  const callbacks = [...pendingFrames.values()]
-  pendingFrames.clear()
-  for (const cb of callbacks) cb(frameTime)
-}
-
-const endOfTask = async (): Promise<void> => {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
-}
 
 type Write = { readonly id: string; readonly tx: number; readonly ty: number }
 

@@ -19,6 +19,29 @@ Wardic draws on animation frames, and fake timers fake them with the rest. After
 - An animation starts on the frame after it's asked for, so a 0.2 s one lands a frame after 200 ms: move past the end to see it land.
 - The values are the same on every run.
 
+If a test stubs `requestAnimationFrame` itself instead, move `performance.now()` with its frames. Wardic reads a frame that runs well after its timestamp as late, because a long task held it, and leaves that time out of the first steps of anything that starts in it. With the real clock running on past the stubbed frames, the values would change from run to run. Fake timers move both together. A test with its own stub does it like this, before it renders, since Wardic picks up `requestAnimationFrame` as its provider starts:
+
+```ts
+let now = 1000
+let lastHandle = 0
+const frames = new Map<number, FrameRequestCallback>()
+vi.spyOn(performance, "now").mockImplementation(() => now)
+vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+  frames.set(++lastHandle, callback)
+  return lastHandle
+})
+vi.stubGlobal("cancelAnimationFrame", (handle: number) => frames.delete(handle))
+
+const fireFrame = (ms = 1000 / 60) => {
+  now += ms
+  const due = [...frames.values()]
+  frames.clear()
+  for (const callback of due) callback(now)
+}
+```
+
+After the test, `vi.restoreAllMocks()` and `vi.unstubAllGlobals()` put the real ones back.
+
 ## Skipping the animations
 
 To test what a component shows rather than how it moves, wrap it in `<WardicConfig skipAnimations>`. Every animation lands on its next frame, exits and layout animations included, so after one frame each element is at its end. Put it in the test's provider once, and every test gets it.
