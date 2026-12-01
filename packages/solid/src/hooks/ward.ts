@@ -714,8 +714,9 @@ const presenceOn = (ward: object): PresenceRecord.PresenceContextValue<Element> 
 // Module state (#460, Q7; the gap grill's Q29): in development, each hook ward whose `style` an element's
 // props have read, held weakly. Nothing is added to it in a production build.
 const STYLE_READ = new WeakSet<object>()
-// And each that its `ref` has handed an element, as it's handed it: what the warning below goes by. Its element
-// itself is a signal's, and a hydration's writes land only after the ward's owner has settled (DW4).
+// Module state (#460, Q7; the gap grill's Q29, DW4): in development, each hook ward its `ref` has handed an
+// element, as it's handed it, held weakly: what the warning below goes by. Its element itself is a signal's,
+// and a hydration's writes land only after the ward's owner has settled. Nothing is added in a production build.
 const HANDED = new WeakSet<object>()
 
 /**
