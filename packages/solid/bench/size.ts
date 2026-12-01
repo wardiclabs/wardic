@@ -185,6 +185,10 @@ const GATE = 1.01
  * pass beside its start pass, and the Frame loop's reader of its ticks (ADR-0027, *Amendment (#1028)*), core's
  * 0.2–0.4 KB of it minified in every app and 2.0–2.2 KB in the apps with a Batch, three's two among them. Every
  * app within the 1% gate, `s1-batch` at it (84.3 → 85.1).
+ * #1048 raised all five, to 98.6, 121.2, 201.8, 248.4 and 256.4, by what they measured, 98.53, 121.19, 201.71,
+ * 248.33 and 256.31: the line a run waits past for its first frame allows for the frames' interval, which the
+ * Frame loop times once a tick (ADR-0027, *Amendment (#1048)*), core's 0.1–0.4 KB of it minified in every app.
+ * Every app within the 1% gate, at +0.0% to +0.1%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -205,7 +209,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.5, "s2-slim": 121.1, "f-slim": 201.7, "t2-stage": 248.3, "t2-features": 256.3 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.6, "s2-slim": 121.2, "f-slim": 201.8, "t2-stage": 248.4, "t2-features": 256.4 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

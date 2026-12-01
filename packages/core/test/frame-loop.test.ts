@@ -1385,7 +1385,9 @@ describe("the Frame loop: a sink's dt (ADR-0027 *Amendment (#865)*)", () => {
 })
 
 describe("the Frame loop: a run's first step (#1026)", () => {
-  const frame = async (h: Awaited<ReturnType<typeof makeHarness>>, t: number): Promise<void> => {
+  /** Fire a frame stamped `t`, its callback run at `ranAt` on the Clock's `now()` where one is given. */
+  const frame = async (h: Awaited<ReturnType<typeof makeHarness>>, t: number, ranAt?: number): Promise<void> => {
+    if (Predicate.isNotUndefined(ranAt)) h.frames.setNow(ranAt)
     h.frames.fire(t)
     await endOfTask()
   }
@@ -1497,5 +1499,100 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     await endOfTask()
     await frame(h, 2016) // a second's jump, on time
     expect(dtsOf(before.received)).toEqual([expect.closeTo(1, 9)])
+  })
+
+  // A 25 ms line, the DOM's since #1028: at this test's 40, no run on 30 Hz frames waits past it on time.
+  const LINE_25 = { ranAfter: 25 } as const
+  /** A 30 Hz frame, in ms. */
+  const F30 = 1000 / 30
+
+  /** A loop on the 25 ms line with a run going on, its frames stamped `stamps` and each run on time. */
+  const runningOn = async (stamps: ReadonlyArray<number>) => {
+    const h = await makeHarness({ lateFrames: LINE_25 })
+    h.start(counting(Infinity))
+    await endOfTask()
+    for (const t of stamps) await frame(h, t, t)
+    return h
+  }
+
+  /** A run made on `h`'s loop at `ms`, on the Clock's `now()`. */
+  const madeAt = async (h: Awaited<ReturnType<typeof makeHarness>>, ms: number): Promise<CountingRun> => {
+    h.frames.setNow(ms)
+    const made = h.start(counting(Infinity))
+    await endOfTask()
+    return made
+  }
+
+  // FL6 (#1048): on 30 Hz frames, a run made 1 ms after a frame ran, beside one running, waits 32.8 ms for
+  // its first frame, on time: past 25, short of the line on 30 Hz frames, 25 and what a 30 Hz frame is longer
+  // than a 60 Hz one (41.7). It takes that frame's whole dt, where it took 1/60 s, half a frame, before.
+  it("FL6: on 30 Hz frames, a run made just after a frame takes the next one's whole dt as its first step, on time", async () => {
+    const h = await runningOn([1000, 1000 + F30, 1000 + 2 * F30])
+    const made = await madeAt(h, 1000 + 2 * F30 + 1)
+    await frame(h, 1100, 1100.5)
+    await frame(h, 1000 + 4 * F30, 1000 + 4 * F30)
+    expect(dtsOf(made.received), "made at 1067.67, its first frame run at 1100.5: a 30 Hz frame, then the tick's").toEqual(
+      [1 / 30, 1 / 30].map((dt) => expect.closeTo(dt, 4)),
+    )
+  })
+
+  // FL7 (#1048): a frame a long task held still trims on 30 Hz frames. Stamped when it ran, as WebKit stamps
+  // one, its own gap holds the task, and the smaller of the last two gaps is a 30 Hz frame. A run made at the
+  // task's start waited 82.8 ms, past the line on 30 Hz frames: its first step is a 60 Hz frame.
+  it("FL7: on 30 Hz frames, a run that waited past the line for a held frame, stamped when it ran, takes a 60 Hz frame as its first step", async () => {
+    const h = await runningOn([1000, 1000 + F30, 1000 + 2 * F30])
+    const waiting = await madeAt(h, 1000 + 2 * F30 + 1)
+    await frame(h, 1150, 1150.5)
+    await frame(h, 1000 + 5 * F30, 1000 + 5 * F30)
+    expect(dtsOf(waiting.received), "made at 1067.67, its first frame run at 1150.5: a 60 Hz frame, then the tick's").toEqual(
+      [Clock.NOMINAL_DT, 0.01667].map((dt) => expect.closeTo(dt, 4)),
+    )
+  })
+
+  // FL8 (#1048): a held frame's own gap doesn't lift the line. On 60 Hz frames, a task holds the next one
+  // 35 ms after the last, stamped when it ran: a run made at the task's start waited 34.5 ms, past the line
+  // on 60 Hz frames, the smaller of the last two gaps, and its first step is a 60 Hz frame. Read on the held
+  // frame's gap alone, the line would be a 30 Hz frame's, 41.7 ms, and the run would take the 35 ms.
+  it("FL8: on 60 Hz frames, the gap of the held frame a run waited for doesn't lift the line past it", async () => {
+    const h = await runningOn([1000, 1016.67, 1033.33])
+    const waiting = await madeAt(h, 1034.33)
+    await frame(h, 1068.33, 1068.83)
+    await frame(h, 1083.33, 1083.33)
+    expect(dtsOf(waiting.received), "made at 1034.33, its first frame run at 1068.83: a 60 Hz frame, then the tick's").toEqual(
+      [Clock.NOMINAL_DT, 0.015].map((dt) => expect.closeTo(dt, 4)),
+    )
+  })
+
+  // FL9 (#1048): the line allows for frames no slower than 30 Hz. Frames 100 ms apart, held one after
+  // another, keep it at 41.7 ms: a run made just after one waited 99.5 ms for the next, past it, and its
+  // first step is a 60 Hz frame, not the 100 ms.
+  it("FL9: on frames 100 ms apart, a run that waited a frame takes a 60 Hz frame as its first step: the line allows a 30 Hz frame at most", async () => {
+    const h = await runningOn([1000, 1100, 1200])
+    const waiting = await madeAt(h, 1201)
+    await frame(h, 1300, 1300.5)
+    await frame(h, 1400, 1400)
+    expect(dtsOf(waiting.received), "made at 1201, its first frame run at 1300.5: a 60 Hz frame, then the tick's").toEqual(
+      [Clock.NOMINAL_DT, 0.1].map((dt) => expect.closeTo(dt, 4)),
+    )
+  })
+
+  // FL10 (#1048): the time between bursts is no frame's gap, so a burst's first tick times none. After a rest,
+  // on 60 Hz frames, a run made beside one just started, in a task that holds the burst's second frame 35 ms,
+  // stamped when it ran, waited 34.5 ms, past the line: its first step is a 60 Hz frame. Timed across the rest,
+  // the last two gaps would be the rest's and the held frame's own, and the line a 30 Hz frame's.
+  it("FL10: after a rest, a run that waited for a held frame at a burst's second tick takes a 60 Hz frame as its first step", async () => {
+    const h = await makeHarness({ lateFrames: LINE_25 })
+    h.start(counting(3))
+    await endOfTask()
+    // At rest after these: the burst ends with its run, and the Clock at the frame after.
+    for (const t of [1000, 1016.67, 1033.33, 1050]) await frame(h, t, t)
+    await madeAt(h, 5000)
+    await frame(h, 5000, 5000)
+    const waiting = await madeAt(h, 5001)
+    await frame(h, 5035, 5035.5)
+    await frame(h, 5050, 5050)
+    expect(dtsOf(waiting.received), "made at 5001, its first frame run at 5035.5: a 60 Hz frame, then the tick's").toEqual(
+      [Clock.NOMINAL_DT, 0.015].map((dt) => expect.closeTo(dt, 4)),
+    )
   })
 })
