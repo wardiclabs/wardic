@@ -5,8 +5,8 @@
  * - **One plain rune** with none of the hooks' keys is today's ward on that config, with nothing
  *   between: what `ward(config)` costs.
  * - **Runes join** into one config (`rune.ts`). A `createRune(fn)` is handed a ward before the finished one
- *   exists: a Listening ward (#398), which the finished ward then drives, as a component given a
- *   `wardRef` does (#349), so the rune's `when`, `next` and `read` are the finished ward's.
+ *   exists: a holder (`holderWard`, the ward split), which the finished ward then drives, as a component
+ *   given a `wardRef` does (#349), so the rune's `when`, `next` and `read` are the finished ward's.
  * - **`follow`** is the ward's variant parent (`ward(config, { parent })`).
  * - **`show`** (an accessor): shown, it animates to `animate` from `initial`; not shown, it animates to
  *   its `exit` (its `initial`, with none; `exit: false` leaves at once), then sets `display: none`.
@@ -47,9 +47,9 @@ import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
-import { fixLater, GESTURE_KEYS, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, keysRuneOf, liftedOf, makeSite, raiseOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -2334,37 +2334,21 @@ const wardOf =
       const known = knownBeforeFunctionRunes(runes, "show")
       if (Predicate.isNotUndefined(known)) showingEarly(state, known)
     }
-    // A createRune(fn)'s ward: one that listens, which the finished ward drives.
+    // A createRune(fn)'s ward (probe: behaviour-runes, the ward split's Q6 and Q8): a holder, made now,
+    // under this owner, before any rune runs, whatever its runes read. The finished ward adopts its
+    // lifecycle and drives it, so its events, reads and gestures are that ward's, and it's no binding ward
+    // of its own: a second `wardWith` a row was half of what a Reorder row allocated. Whether it's shown,
+    // mounted and leaving are the finished ward's own accessors; its `drag`, `ward.drag`, is made at its
+    // first read. Gestureless, as it never mounts an element of its own.
     let handle: RuneWard | undefined
-    // The ward a function rune listens on, a binding ward of its own: made only if a rune reads more than
-    // its `drag` before the finished ward is made (probe: behaviour-runes, the profile: it was a second
-    // `wardWith` for every row, half of what a Reorder row allocated). Read after, the finished ward answers.
-    let listening: RuneWard | undefined
-    let finished: Ward | undefined
-    const listeningWard = (): RuneWard => {
-      // With the finished ward's reads: the two share a lifecycle, so its hover is this one's to read,
-      // and whether it's shown, mounted and leaving are the finished ward's own accessors. Gestureless: it
-      // never mounts an element of its own, so a watch for a late gesture on one would only cost an effect.
-      if (Predicate.isUndefined(listening)) listening = withMounted(begun.made(wardWith(NO_CONFIG, gesturelessKind(internalsOf(options, kind)))), mounted, shown) as RuneWard
-      return listening
-    }
     let configs = runes as ReadonlyArray<RuneConfig>
     if (anyFunction) {
-      // A stand-in where every function rune reads nothing but its ward's `drag`, Wardic's own behaviours'
-      // (`list.item`): anything else read of it is the listening ward's, or the finished ward's once it's
-      // made. Any other function rune is handed the listening ward itself, made now, as it always was.
-      const standIn = Arr.every(runes, (rune) => Bool.or(Bool.not(isFunctionRune(rune)), isDragOnly(rune)))
+      const holder = withDrag(withMounted(begun.made(holderWard(gesturelessKind(internalsOf(options, kind)))), mounted, shown)) as RuneWard
+      handle = holder
       configs = runes.map((each) => {
         if (!isFunctionRune(each)) return each
-        // Its `drag`, `ward.drag`, made at its first read (probe: behaviour-runes).
-        if (Predicate.isUndefined(handle)) {
-          handle = Bool.match(standIn, {
-            onTrue: () => runeWardOf(() => UndefinedOr.match(finished, { onUndefined: listeningWard, onDefined: identity })),
-            onFalse: () => withDrag(listeningWard()),
-          })
-        }
         // Its config fixed once it's made, as a rune written as one is.
-        return fixedRunes([functionOf(each)(handle)])[0] as RuneConfig
+        return fixedRunes([functionOf(each)(holder)])[0] as RuneConfig
       })
     }
     // A `drag` given as an accessor by the last rune to give one: its gestures' axis, read at each one's
@@ -2393,8 +2377,8 @@ const wardOf =
     // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
     if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
     let internal = internalsOf(options, kind)
-    // Driving the listening ward, where a rune's read before now made one.
-    if (Predicate.isNotUndefined(listening)) internal = { ...kind, name: NAME, share: shareOf(listening) }
+    // Driving its function runes' ward, where it has any: that ward's lifecycle is this one's.
+    if (Predicate.isNotUndefined(handle)) internal = { ...kind, name: NAME, share: shareOf(handle) }
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
     // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
     // ward that drags has grips (Q14), its site made for them where no behaviour made one.
@@ -2459,9 +2443,12 @@ const wardOf =
         seen,
       ),
     )
-    // A function rune's ward reads this one's element for its focus (`reads.ts`).
-    finished = ward
-    if (Predicate.isNotUndefined(listening)) drivenBy(listening, ward)
+    // Its function runes' ward reads this one's element for its focus (`reads.ts`), and hands on to it
+    // what only this one has.
+    if (Predicate.isNotUndefined(handle)) {
+      drivenBy(handle, ward)
+      holderFinished(handle, ward)
+    }
     // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
     if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
     // Those of them the binding doesn't set itself are carried on its spread, a server's too, and by

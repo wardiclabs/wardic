@@ -41,7 +41,7 @@ import { isServer } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { type ReorderGroup, reorderGroup, type ReorderGroupConfigValues } from "../reorder.tsx"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
-import { dragOnly, layoutBoxOf } from "./drag.ts"
+import { layoutBoxOf } from "./drag.ts"
 import { type CarriedRune, carriedRune, createRune, type FunctionRuneOf } from "./rune.ts"
 
 /** A list for `createReorder`: its order, and what's told of a new one. */
@@ -162,10 +162,8 @@ const describedByOf = <T>(list: ReorderGroup<T>): { readonly describedBy: Access
  * while the group's keyboard is on. Its handle is its row's box as its node measures it, registered as
  * it's made and let go as it ends.
  */
-// It reads nothing of its ward but `ward.drag` (`dragOnly`), so a row of it and plain runes is handed a
-// stand-in, with no second binding ward of its own (probe: behaviour-runes, the profile).
 const itemOf = <T>(list: ReorderGroup<T>, value: T, unentered: boolean): ReorderItemRune =>
-  dragOnly(createRune((ward) => {
+  createRune((ward) => {
     let shown: HTMLElement | undefined
     const [lifted, setLifted] = createSignal(false)
     const driver = list.controller.item(value, () => Option.fromUndefinedOr(shown), (on) => {
@@ -198,7 +196,7 @@ const itemOf = <T>(list: ReorderGroup<T>, value: T, unentered: boolean): Reorder
         }
       },
     }
-  })) as unknown as ReorderItemRune
+  }) as unknown as ReorderItemRune
 
 /** What an item made as a list with `initial: false` mounts gives its row: no entrance (RW3, LI3). */
 const NO_ENTRANCE = { enter: false } as const

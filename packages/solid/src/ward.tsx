@@ -316,8 +316,11 @@ interface WardState {
   readonly hold: () => void
   /** Its config as it's written, before a Config transition or Animation controls are over it: where more is fixed later ({@link fixLater}). */
   readonly written: WardConfigValues
-  /** Its target, worked out from its config: worked out again when more of that is fixed later ({@link targetAgain}). */
-  readonly target: Parameters<typeof refresh>[0]
+  /**
+   * Its target, worked out from its config: worked out again when more of that is fixed later ({@link targetAgain}).
+   * None for a function rune's ward ({@link holderWard}), which has no config.
+   */
+  readonly target: Parameters<typeof refresh>[0] | undefined
   /** The names it hands its Variant children, where it hands any down: read from its config's `animate` too, and read again with its target. */
   readonly handsDown: Parameters<typeof refresh>[0] | undefined
   /**
@@ -502,7 +505,8 @@ export const fixLater = (ward: object, fixed: Readonly<Record<string, unknown>>)
  */
 export const targetAgain = (ward: object): void => {
   const state = stateOf(ward)
-  void refresh(state.target)
+  const target = state.target
+  if (Predicate.isNotUndefined(target)) void refresh(target)
   // The names it hands its followers come from its `animate` too: a leader a presence takes hands
   // down the name it leaves by.
   const handsDown = state.handsDown
@@ -2447,5 +2451,266 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
 
 /** A server render's `ref`: Solid never calls it there. */
 const noRef = constUndefined
+
+/** No values: what a function rune's ward rests at, having no config ({@link holderWard}). */
+const NO_VALUES: Values.Values = {}
+/** A function rune's ward's config, as it's written and at setup: none. */
+const NO_WRITTEN: WardConfigValues = Object.freeze({})
+/** A function rune's ward's exit: none, never read again, as it has no `exitNow`. */
+const NO_EXIT: { current: Spine.ExitConfig } = Object.freeze({ current: Spine.NO_EXIT_CONFIG })
+
+/** What a function rune's ward hands on to its finished ward, by name, in the words development uses. */
+type HandedOn = "Provider" | "with" | "the ward as a ref or a spread" | "style"
+
+/**
+ * What development says of `member` used in a function rune's body (the ward split's Q7): it's the
+ * finished ward's, and that ward isn't made yet.
+ */
+const usedEarly = (member: HandedOn): string =>
+  `createRune(fn): ${member} was used in the rune's body, before its ward is made. It's the ward's, and the ward ` +
+  "doesn't exist until every rune has run: use it where the ward is rendered, or in an effect or a callback."
+
+// Module state (#460, Q7): what development has said, each member once.
+const SAID_EARLY = new Set<HandedOn>()
+
+/** Says {@link usedEarly} of `member`, once, in development. */
+const sayEarly = (member: HandedOn): void => {
+  if (Predicate.isUndefined(DEV)) return
+  if (SAID_EARLY.has(member)) return
+  SAID_EARLY.add(member)
+  console.warn(usedEarly(member))
+}
+
+/** The finished ward each function rune's ward hands on to, told it by {@link holderFinished}. */
+// Module state (#460, Q7): held weakly by the function rune's ward.
+const FINISHING = new WeakMap<object, (ward: Ward) => void>()
+
+/** Tells `holder`, a function rune's ward ({@link holderWard}), the ward it's part of, now that it's made. */
+export const holderFinished = (holder: object, ward: Ward): void => {
+  UndefinedOr.map(FINISHING.get(holder), (finish) => finish(ward))
+}
+
+/**
+ * A function rune's ward (probe: behaviour-runes, the ward split's Q6–Q8, Q11), made before the ward it's
+ * part of, since every rune runs before that ward is: a lifecycle and what the hooks keep, with no config,
+ * no variant node and no mount. The finished ward adopts its lifecycle through its share, as a ward given
+ * to a component does (#349), and drives its `read` and `atom` while it's on an element: as the second
+ * binding ward this replaces did, at a fraction of its cost. What only the finished ward has, its
+ * `Provider`, its spread and `with`, its `style` and its element, it hands on to that ward once
+ * {@link holderFinished} says which: used in the rune's body, before then, development says so. It takes
+ * no hydration id, on a server or in a browser.
+ */
+export const holderWard = (internal: WardInternals): Ward => {
+  // Where it's made: the variant context and Layout group its finished ward takes through its share.
+  const parent = variantParentOf(internal)
+  const layoutGroup = useLayoutGroupId()
+  if (isServer) return serverHolder(internal, parent, layoutGroup)
+  return clientHolder(internal, parent, layoutGroup)
+}
+
+/** A function rune's ward in a browser ({@link holderWard}). */
+const clientHolder = (internal: WardInternals, parent: VariantTree.WardicVariantContextValue | undefined, layoutGroup: string | undefined): Ward => {
+  const registry = Spine.registryOf(useWardicRuntime())
+  const firstCallOwner = firstCallOwnerHere()
+  let finished: Ward | undefined
+  // The finished ward on its element (#349's driver): what its `read`, `atom` and `next` follow.
+  let driver: Driver | undefined
+  let driven: Atom.Writable<Driver | undefined> | undefined
+  let cleanups: Array<() => void> | undefined
+  const addCleanup = (cleanup: () => void): void => {
+    if (Predicate.isUndefined(cleanups)) cleanups = []
+    cleanups.push(cleanup)
+  }
+  const drivenAtom = (): Atom.Writable<Driver | undefined> => {
+    if (Predicate.isNotUndefined(driven)) return driven
+    const atom = Atom.make<Driver | undefined>(driver)
+    addCleanup(registry().mount(atom))
+    driven = atom
+    return atom
+  }
+  // Its gestures are its finished ward's: a `next` that asks for one starts it on that ward's element.
+  const lifecycle = new Lifecycle(firstCallOwner, () => {
+    UndefinedOr.map(driver, (d) => d.wanted())
+  })
+  onCleanup(() => {
+    lifecycle.dispose()
+    UndefinedOr.map(cleanups, (all) => Arr.forEach(all, runCleanup))
+  })
+  // A key's value: the finished ward's element's, while it drives this one; where nothing rests, else.
+  let reads: Map<string, Accessor<unknown>> | undefined
+  const read = (key: string): Accessor<unknown> => {
+    if (Predicate.isUndefined(reads)) reads = new Map()
+    const known = reads.get(key)
+    if (Predicate.isNotUndefined(known)) return known
+    const following = drivenAtom()
+    const resting = ElementSetup.restingOf(key, NO_VALUES, undefined, identity)
+    const atom = Atom.make((get) => UndefinedOr.match(get(following), { onUndefined: () => resting, onDefined: (d) => get(d.readAtom(key)) }))
+    const accessor = runWithOwner(firstCallOwner, () => followAtom(registry(), atom, addCleanup))
+    reads.set(key, accessor)
+    return accessor
+  }
+  const atomOf = (key: string): Atom.Atom<unknown> => {
+    const following = drivenAtom()
+    return Atom.make((get) => UndefinedOr.match(get(following), { onUndefined: constUndefined, onDefined: (d) => get(d.atom(key)) }))
+  }
+  // Followed by one finished ward at a time (#349's Q5).
+  const drive = (next: Driver, name: string): (() => void) => {
+    if (Predicate.isNotUndefined(driver)) throw new Error(secondElement(name))
+    driver = next
+    UndefinedOr.map(driven, (atom) => registry().set(atom, next))
+    return () => {
+      if (driver !== next) return
+      driver = undefined
+      UndefinedOr.map(driven, (atom) => registry().set(atom, undefined))
+    }
+  }
+  const shared: WardShare = {
+    config: NO_WRITTEN,
+    setup: NO_WRITTEN,
+    internal,
+    fixed: () => internal.fixed,
+    parent,
+    chosen: Predicate.isNotUndefined(internal.parent),
+    carries: false,
+    provided: undefined,
+    layoutGroup,
+    node: undefined,
+    lifecycle,
+    drive,
+  }
+  const self = ((value?: unknown): unknown =>
+    UndefinedOr.match(finished, {
+      onUndefined: (): unknown => {
+        sayEarly("the ward as a ref or a spread")
+        return undefined
+      },
+      onDefined: (to): unknown => to(value as HTMLElement),
+    })) as Ward
+  const state: WardState = {
+    shared: () => shared,
+    Provider: (props) =>
+      UndefinedOr.match(finished, {
+        onUndefined: () => {
+          sayEarly("Provider")
+          return props.children
+        },
+        onDefined: (to) => to.Provider(props),
+      }),
+    read,
+    atom: atomOf,
+    with: (own) =>
+      UndefinedOr.match(finished, {
+        onUndefined: () => {
+          sayEarly("with")
+          return spreadPropsOf({})
+        },
+        onDefined: (to) => to.with(own),
+      }),
+    lifecycle,
+    element: () =>
+      UndefinedOr.match(finished, {
+        onUndefined: constUndefined,
+        onDefined: (to) => UndefinedOr.match(sensedOf(to), { onUndefined: constUndefined, onDefined: (sensed) => sensed.element() }),
+      }),
+    hold: () => {
+      UndefinedOr.map(finished, (to) => stateOf(to).hold())
+    },
+    written: NO_WRITTEN,
+    target: undefined,
+    handsDown: undefined,
+    exitConfig: NO_EXIT,
+    exitNow: undefined,
+    settled: undefined,
+    tapped: undefined,
+    next: undefined,
+    each: undefined,
+    when: undefined,
+    hooks: undefined,
+  }
+  FINISHING.set(self, (ward) => {
+    finished = ward
+  })
+  Object.setPrototypeOf(self, WARD_MEMBERS)
+  Object.defineProperties(self, {
+    [WARD_STATE]: { value: state },
+    ref: { value: self, enumerable: true },
+    style: { get: () => styleOf(finished), enumerable: true },
+  })
+  return self
+}
+
+/** A function rune's ward's `style`: its finished ward's. */
+const styleOf = (finished: Ward | undefined): JSX.CSSProperties =>
+  UndefinedOr.match(finished, {
+    onUndefined: (): JSX.CSSProperties => {
+      sayEarly("style")
+      return {}
+    },
+    onDefined: (to) => to.style as JSX.CSSProperties,
+  })
+
+/** A function rune's ward on a server ({@link holderWard}): a server ward's members, and its share. Nothing hears anything there. */
+const serverHolder = (internal: WardInternals, parent: VariantTree.WardicVariantContextValue | undefined, layoutGroup: string | undefined): Ward => {
+  let finished: Ward | undefined
+  const self = ((): WardProps | undefined =>
+    UndefinedOr.match(finished, {
+      onUndefined: (): WardProps | undefined => {
+        sayEarly("the ward as a ref or a spread")
+        return undefined
+      },
+      onDefined: (to) => to(),
+    })) as Ward
+  const shared: WardShare = {
+    config: NO_WRITTEN,
+    setup: NO_WRITTEN,
+    internal,
+    fixed: () => internal.fixed,
+    parent,
+    chosen: Predicate.isNotUndefined(internal.parent),
+    carries: false,
+    provided: undefined,
+    layoutGroup,
+    node: undefined,
+    lifecycle: undefined,
+    drive: () => constVoid,
+  }
+  FINISHING.set(self, (ward) => {
+    finished = ward
+  })
+  Object.defineProperties(self, {
+    [WARD]: { value: shared },
+    ref: { value: noRef, enumerable: true },
+    style: { get: () => styleOf(finished), enumerable: true },
+    Provider: {
+      value: (props: { readonly children?: JSX.Element }): JSX.Element =>
+        UndefinedOr.match(finished, {
+          onUndefined: () => {
+            sayEarly("Provider")
+            return props.children
+          },
+          onDefined: (to) => to.Provider(props),
+        }),
+    },
+    read: { value: (key: string) => () => ElementSetup.restingOf(key, NO_VALUES, undefined, identity) },
+    atom: { value: (): Atom.Atom<unknown> => NO_OUTPUT },
+    settled: { value: constUndefined },
+    tapped: { value: constUndefined },
+    next: { value: neverLands },
+    each: { value: () => NO_EVENTS },
+    when: { value: serverWhen },
+    with: {
+      configurable: true,
+      value: (own: WardWithProps): WardProps =>
+        UndefinedOr.match(finished, {
+          onUndefined: () => {
+            sayEarly("with")
+            return spreadPropsOf({})
+          },
+          onDefined: (to) => to.with(own),
+        }),
+    },
+  })
+  return self
+}
 
 
