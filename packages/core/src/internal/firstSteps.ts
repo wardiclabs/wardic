@@ -48,6 +48,12 @@ export const intervalOf = (gap: number, before1: number, before2: number, before
     SLOWEST_FRAME_MS,
   )
 
+/** What a frame whose callback ran `lag` ms after its timestamp was told late by, in ms: all of it, past `line`; else 0. */
+export const lateFor = (lag: number, line: number): number => {
+  if (lag > line) return lag
+  return 0
+}
+
 /**
  * What a frame `gap` ms after the one before was held, in ms, on frames `interval` ms apart: what its gap is
  * longer than one interval, once that's more than half of one; else 0.
@@ -73,9 +79,16 @@ export const madeOwing = (madeLate: number): number => {
  */
 export const owingDt = (owed: number, dt: number, lateStep: boolean, held: number, interval: number): number => {
   if (owed > 0) return leavingOut(dt, owed, Clock.NOMINAL_DT)
-  let left = held
-  if (owed < 0 && !lateStep && -owed > left) left = -owed
-  return leavingOut(dt, left, interval)
+  return leavingOut(dt, Math.max(held, toldLateHold(owed, lateStep)), interval)
+}
+
+/**
+ * What a frame told late held of a run's first step, in seconds: what a run made in its Late window owes, at a
+ * later tick; nothing at that frame's own Late step, whose dt doesn't hold it, or for a run that owes `NaN`.
+ */
+const toldLateHold = (owed: number, lateStep: boolean): number => {
+  if (owed < 0 && !lateStep) return -owed
+  return 0
 }
 
 /** What a run that owed `owed` owes after a step in a frame held `held` seconds: that, after its first; else nothing. */

@@ -102,15 +102,15 @@ export const NOMINAL_DT = 1 / 60
 export type LateFrameTiming = "timestamp" | { readonly ranAfter: number }
 
 /**
- * Whether the Frame loop tells a late Refresh frame (#1026): not by default; for an Environment whose
- * frame timestamps are on its Clock's `now()`'s timebase, as the DOM's are, a frame that ran more than
- * `ranAfter` ms after its timestamp. A long task delays a frame, whose timestamp is the time it was due,
- * from before the task, so the next frame's dt holds the task's time. A run made in that task wasn't on
- * the page before its first frame ran, and the loop leaves that time out of its first steps. The Clock's
- * time stays the frames' timestamps, what every other run and reading counts.
+ * Whether the Frame loop tells a Refresh frame a long task held: not by default. For an Environment whose frame
+ * timestamps are on its Clock's `now()`'s timebase, as `@wardic/dom`'s are, a frame that ran more than `ranAfter`
+ * ms after its timestamp, and one whose gap from the frame before is well past the frames' interval. A long task
+ * delays a frame, so a frame's dt holds the task's time. A run made in that task didn't exist before its first
+ * frame ran, and the loop leaves that time out of its first steps. The Clock's time stays the frames' timestamps,
+ * what every other run and reading counts.
  */
-// The DOM provides its own line to its Frame loop (`DomLive`'s `LateFramesDomLive`); `@wardic/object`'s pumped frames,
-// whose times are its host's, keep the default.
+// #1026; the gap since #1050 (ADR-0027 *Amendment (#1050)*). `@wardic/dom` provides its own line to its Frame loop
+// (`DomLive`'s `LateFramesDomLive`); `@wardic/object`'s pumped frames, whose times are its host's, keep the default.
 export const LateFrames: Context.Reference<LateFrameTiming> = /*#__PURE__*/ Context.Reference<LateFrameTiming>("@wardic/core/Clock/LateFrames", {
   defaultValue: () => "timestamp",
 })
