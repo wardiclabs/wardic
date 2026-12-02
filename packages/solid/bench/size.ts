@@ -201,7 +201,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 136.8, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 138.2, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -209,18 +209,22 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 
  * is held to its size as it ships after the grill's trims (Q10 and Q13), with 0.5 KB of room, in place of the 1%
  * gate against its base, which `main`'s would fail. `s2-slim`'s, in {@link BUDGETS}, was raised from 121.0 the
  * same way: 136.3 as it ships. The 1% gate stays for every app that uses neither `w.<tag>` nor the hooks, which
- * Q10's `HOOKS_SOURCES` guards.
+ * Q10's `HOOKS_SOURCES` guards. The scopes round raised each, `s2-slim`'s too, once at its end (2026-12-02, the
+ * owner's word), to its size then with the same room: 1.2 to 1.6 KB over the sizes they were set at. About 1.0
+ * is the config scope's (half on every hooks ward, half `w.<tag>`'s read of its `isValidProp`), 0.1 to 0.2 the
+ * layout group's, 0.2 to 0.3 `<WardicProvider>` as a utility over `createWardicScope`, and the rest the colour
+ * fix's and the page settings'.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 141.1,
-  "s2-layout": 159.6,
-  "s2-hover": 141.6,
-  "s2-drag": 148.3,
-  "s2-dom-animation": 143.3,
-  "s2-dom-max": 177.3,
-  "s2-scroll": 145.1,
-  "s2-reorder": 184.7,
-  "s2-routes": 148.8,
+  "s2-colors": 142.6,
+  "s2-layout": 161.1,
+  "s2-hover": 143.1,
+  "s2-drag": 149.7,
+  "s2-dom-animation": 144.8,
+  "s2-dom-max": 178.8,
+  "s2-scroll": 146.7,
+  "s2-reorder": 185.9,
+  "s2-routes": 150.4,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
