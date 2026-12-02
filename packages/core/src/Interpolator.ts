@@ -60,7 +60,7 @@ export interface Entry<Decoded, Encoded> {
   readonly format: (value: Decoded) => Encoded
   /**
    * Two read endpoints' blend: the closure the frame calls with `t`, or `None`. Pure, and so is the
-   * closure: a blend is kept and shared, so one pair's closure serves every element animating it, and
+   * closure: a blend is kept and shared, so one pair's closure serves every Subject animating it, and
    * state kept between calls would leak from one to the next.
    */
   readonly blend: (from: Decoded, to: Decoded) => Option.Option<(t: number) => Encoded>
@@ -122,7 +122,7 @@ const endAt = (to: ReadonlyArray<number>, index: number, fallback: number): numb
 }
 
 /**
- * Two arrays' blend, element by element, `from`'s length: past `to`'s end an element holds
+ * Two arrays' blend, item by item, `from`'s length: past `to`'s end an item holds
  * `from`'s. On the per-frame path (ADR-0025): a counted loop into a new array each frame, and no
  * closure per frame.
  */
@@ -137,7 +137,7 @@ const blendArrays =
 /** An array of numbers, each any number. */
 const isNumberArray = (value: unknown): value is ReadonlyArray<number> => Arr.isArray(value) && Arr.every(value, Predicate.isNumber)
 
-/** Interpolates fixed-length numeric arrays element-wise (e.g. RGB tuples): it reads an array of numbers as it is. */
+/** Interpolates fixed-length numeric arrays item by item (e.g. RGB tuples): it reads an array of numbers as it is. */
 export const array: Entry<ReadonlyArray<number>, ReadonlyArray<number>> = {
   name: "array",
   parse: Option.liftPredicate(isNumberArray),

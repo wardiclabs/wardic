@@ -45,7 +45,7 @@ export interface Scroll {
 export interface Options {
   /** The scroll container: the Environment's own when left out. */
   readonly container?: unknown
-  /** An element whose progress through the container `progress` reads, on `axis`. */
+  /** A Subject whose progress through the container `progress` reads, on `axis`. */
   readonly target?: unknown
   /**
    * Where on `axis` the target's progress runs, from 0 to 1, in the Environment's own terms, which it

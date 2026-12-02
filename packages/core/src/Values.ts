@@ -22,7 +22,7 @@ export type Values = Record<string, number | string>
 /** A named animation state's values. */
 export type Variant = Record<string, number | string>
 
-/** Named animation states, which the elements of a component tree share by name. */
+/** Named animation states, which the Subjects of a component tree share by name. */
 export type Variants = Record<string, Variant>
 
 /** A bag's keys by kind: its numbers, which a spring moves, and its strings, which are blended by a progress. */
@@ -45,7 +45,7 @@ export const split = (values: Readonly<Values>): Split => ({
 
 /**
  * `self`'s values for the keys `keysFrom` has, leaving out a key `self` lacks or holds `undefined` for:
- * where an animation's keys start, from the element's values for the keys it animates to.
+ * where an animation's keys start, from the Subject's values for the keys it animates to.
  *
  * @example
  * const from = Values.pick(current, target) // current's values for target's keys

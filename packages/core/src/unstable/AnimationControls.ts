@@ -1,22 +1,22 @@
 /**
  * **Animation controls** (#433's PR 3, CONTEXT.md; Motion's `useAnimationControls`), on every binding:
  * one object made outside any component and given as `animate={controls}` to any number of Wardic
- * elements, which follow its calls.
+ * Subjects, which follow its calls.
  *
- * - **`start(definition, transitionOverride)`** sets each element's `animate` entry (a **Controls
+ * - **`start(definition, transitionOverride)`** sets each Subject's `animate` entry (a **Controls
  *   change**), so it Retargets, staggers its Variant children and lands as a change of the prop would.
- *   It resolves once each element and the Variant children it hands its names to have landed.
- *   - The override is the transition of that change: it beats the definition's own on the element and
+ *   It resolves once each Subject and the Variant children it hands its names to have landed.
+ *   - The override is the transition of that change: it beats the definition's own on the Subject and
  *     on each Variant child, and it is their orchestration (stagger, `when`), as Motion's
  *     `transitionOverride` is.
  *   - Their next Retarget, a gesture's, runs on their own transitions again.
- * - **`set(definition)`** is an **Instant change**: the elements and their Variant children
+ * - **`set(definition)`** is an **Instant change**: the Subjects and their Variant children
  *   snap there, as Motion's `setValues` sets them.
- * - **`stop()`** ends each element's running legs where they are.
+ * - **`stop()`** ends each Subject's running legs where they are.
  *
- * A function definition is called once per element, with its `custom`, values and velocities, as
- * Motion's `controls.start((i) => …)`, every element's before any is set: one that throws for an element
- * refuses the call, taking nothing. An element hears the controls from its mount to its unmount.
+ * A function definition is called once per Subject, with its `custom`, values and velocities, as
+ * Motion's `controls.start((i) => …)`, every Subject's before any is set: one that throws for a Subject
+ * refuses the call, taking nothing. A Subject hears the controls from its mount to its unmount.
  *
  * Unstable, for Wardic's own packages: public, with no semver promise.
  *
@@ -40,26 +40,26 @@ declare const queueMicrotask: (callback: () => void) => void
 export type { WardicAnimationControls, WardicControlsDefinition } from "./Config.ts"
 
 /**
- * A **Controls change** (#433): what one `start` or `set` set one element's `animate` entry to, the
- * transition it runs on, and the landings it waits for. The element and each Variant child it reaches
+ * A **Controls change** (#433): what one `start` or `set` set one Subject's `animate` entry to, the
+ * transition it runs on, and the landings it waits for. The Subject and each Variant child it reaches
  * join it at the Retarget it makes them run, and leave at that one's landing (or the next's).
  */
 export interface ControlsChange {
   /** Its place among every change: a trigger key part, so a change is a trigger even to the same name. */
   readonly serial: number
-  /** The element's `animate` entry: a target or a name, a resolver already called. */
+  /** The Subject's `animate` entry: a target or a name, a resolver already called. */
   readonly definition: Config.WardicVariant | Config.WardicVariantLabels
-  /** The transition of the change (start's override, set's instant one), or none: the element's own. */
+  /** The transition of the change (start's override, set's instant one), or none: the Subject's own. */
   readonly override: Config.WardicTransition | undefined
-  /** Elements in it that haven't landed. */
+  /** Subjects in it that haven't landed. */
   pending: number
-  /** Whether every element it reaches has had its chance to join: its binding's flush has run. */
+  /** Whether every Subject it reaches has had its chance to join: its binding's flush has run. */
   armed: boolean
   /** Told once it has landed. */
   readonly landed: () => void
 }
 
-/** What a controlled element does at a change, as its binding wires it: its entry worked out, then set, and the change's landing promised. */
+/** What a controlled Subject does at a change, as its binding wires it: its entry worked out, then set, and the change's landing promised. */
 export interface Controlled {
   /** Its entry for `definition`: a function definition called with its `custom`, values and velocities; anything else as it is. */
   readonly entryOf: (definition: Config.WardicControlsDefinition) => Config.WardicVariant | Config.WardicVariantLabels
@@ -67,7 +67,7 @@ export interface Controlled {
   readonly stop: () => void
 }
 
-/** The elements each controls reach, by the controls. */
+/** The Subjects each controls reach, by the controls. */
 // Module state (#460, Q7): each controls object's subscribers, held weakly by it.
 const subscribers = new WeakMap<Config.WardicAnimationControls, Set<Controlled>>()
 
@@ -75,25 +75,25 @@ const subscribers = new WeakMap<Config.WardicAnimationControls, Set<Controlled>>
 export const INSTANT: Config.WardicTransition = { type: "tween", duration: 0 }
 
 /**
- * Each element's entry for `definition`, worked out before any is set: a function definition that throws
+ * Each Subject's entry for `definition`, worked out before any is set: a function definition that throws
  * for one refuses the call, taking nothing, as an `animate()` call refuses one.
  */
-// #979 (ADR-0074, row 35): `start` and `set` set each element's entry as they called its function, so one
-// that threw for a later element left the earlier ones changed and the rest unreached, as #986's row 20.
+// #979 (ADR-0074, row 35): `start` and `set` set each Subject's entry as they called its function, so one
+// that threw for a later Subject left the earlier ones changed and the rest unreached, as #986's row 20.
 const entriesOf = (reachedNow: ReadonlyArray<Controlled>, definition: Config.WardicControlsDefinition): ReadonlyArray<Config.WardicVariant | Config.WardicVariantLabels> =>
   Arr.map(reachedNow, (controlled) => controlled.entryOf(definition))
 
 /**
- * Makes animation controls, which animate elements from code by their variants or targets: a binding
- * gives them to each element as its `animate`, then `start`, `set` or `stop` them. Needs no owner.
+ * Makes animation controls, which animate Subjects from code by their variants or targets: a binding
+ * gives them to each Subject as its `animate`, then `start`, `set` or `stop` them. Needs no owner.
  * Motion's `useAnimationControls`.
  *
  * @example
  * const controls = createAnimationControls()
- * // A binding gives `controls` to each element as its `animate`.
+ * // A binding gives `controls` to each Subject as its `animate`.
  * await controls.start("visible")
  */
-// #433's PR 3: each `start` or `set` is a Controls change of each element's `animate` entry. Solid's
+// #433's PR 3: each `start` or `set` is a Controls change of each Subject's `animate` entry. Solid's
 // export declares its own doc, with its markup (#1053).
 export const createAnimationControls = (): Config.WardicAnimationControls => {
   const reached = new Set<Controlled>()
@@ -120,7 +120,7 @@ export const createAnimationControls = (): Config.WardicAnimationControls => {
 /** Whether `u` is **Animation controls** (Motion's `isAnimationControls`). */
 export const isAnimationControls = (u: unknown): u is Config.WardicAnimationControls => Predicate.hasProperty(u, Config.CONTROLS)
 
-/** An element's `animate` as **Animation controls**, when it is them: what a binding reads once at its mount (#798); `undefined` for a target or a name. */
+/** A Subject's `animate` as **Animation controls**, when it is them: what a binding reads once at its mount (#798); `undefined` for a target or a name. */
 export const controlsOf = (animate: unknown): Config.WardicAnimationControls | undefined =>
   Bool.match(isAnimationControls(animate), { onTrue: () => animate as Config.WardicAnimationControls, onFalse: constUndefined })
 
@@ -139,10 +139,10 @@ export const subscribe = (controls: Config.WardicAnimationControls, controlled: 
 let serials = 0
 
 /**
- * An element's entry for `definition`: a resolver called with its `custom`, values and velocities (once,
+ * A Subject's entry for `definition`: a resolver called with its `custom`, values and velocities (once,
  * as Motion's), anything else as it is.
  */
-// #433; #979 (row 35): worked out for every element before any is set.
+// #433; #979 (row 35): worked out for every Subject before any is set.
 export const entryOf = (
   definition: Config.WardicControlsDefinition,
   custom: unknown,
@@ -155,9 +155,9 @@ export const entryOf = (
   })
 
 /**
- * A change of one element: its entry, on `override`, and its landing, promised. It lands once every
- * element it reaches has joined, at the end of the binding's flush (`armed`), and left. One that reaches
- * no element lands then.
+ * A change of one Subject: its entry, on `override`, and its landing, promised. It lands once every
+ * Subject it reaches has joined, at the end of the binding's flush (`armed`), and left. One that reaches
+ * no Subject lands then.
  */
 // #433.
 export const changeOf = (
@@ -175,25 +175,25 @@ export const changeOf = (
   return { change, landing }
 }
 
-/** An element joins `change`: it runs a Retarget for it. */
+/** A Subject joins `change`: it runs a Retarget for it. */
 export const join = (change: ControlsChange): void => {
   change.pending++
 }
 
-/** An element in `change` landed, or left it (a later change, its unmount): it lands once none is left and it's armed. */
+/** A Subject in `change` landed, or left it (a later change, its unmount): it lands once none is left and it's armed. */
 export const leave = (change: ControlsChange): void => {
   change.pending--
   if (change.armed && change.pending <= 0) change.landed()
 }
 
-/** `change` armed, its binding's flush having run: it lands now if no element joined, or all have left. */
+/** `change` armed, its binding's flush having run: it lands now if no Subject joined, or all have left. */
 export const arm = (change: ControlsChange): void => {
   change.armed = true
   if (change.pending <= 0) change.landed()
 }
 
 /**
- * An element's config with **Animation controls** for its `animate` (#433), as everything but its
+ * A Subject's config with **Animation controls** for its `animate` (#433), as everything but its
  * controls reads it: `change`'s entry (none before the first), and marked controlled, so it names its
  * own variants whatever the entry is (Motion's `isControllingVariants`).
  */
@@ -204,14 +204,14 @@ export const controlledConfigOf = <C extends Pick<Config.SpineConfig, "animate">
 export const uncontrolledOf = <C extends Pick<Config.SpineConfig, "animate">>(config: C): C =>
   Bool.match(isAnimationControls(config.animate), { onTrue: () => controlledConfigOf(config, undefined), onFalse: () => config })
 
-/** What a controlled element reads at a change: its `custom`, and its values and velocities now (its Snapshot). */
+/** What a controlled Subject reads at a change: its `custom`, and its values and velocities now (its Snapshot). */
 export interface ControlledState {
   readonly custom: () => unknown
   /** Its Snapshot: its values, and its velocities now (#663), a spring leg's being on its Frame. */
   readonly snapshot: ControlledSnapshot
 }
 
-/** What Animation controls read of an element's Snapshot: its values, and its velocities now (#663). */
+/** What Animation controls read of a Subject's Snapshot: its values, and its velocities now (#663). */
 // #672: the controls name what they read, so they import nothing of the spine, whose Snapshot meets it.
 export interface ControlledSnapshot {
   readonly values: Values.Values
@@ -219,9 +219,9 @@ export interface ControlledSnapshot {
 }
 
 /**
- * A mounted element as its controls reach it (#433): a change sets its entry through `setChange`, its
+ * A mounted Subject as its controls reach it (#433): a change sets its entry through `setChange`, its
  * binding's signal, and arms once the binding's flush has run (a microtask after, Solid 2's included),
- * every element it reaches joined by then; `stop` ends its legs.
+ * every Subject it reaches joined by then; `stop` ends its legs.
  */
 export const controlledSubject = (setChange: (change: ControlsChange) => void, state: ControlledState, stop: () => void): Controlled => ({
   entryOf: (definition) => entryOf(definition, state.custom(), state.snapshot.values, state.snapshot.velocitiesNow(state.snapshot)),

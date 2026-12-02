@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 
-// An element constraint's bounds (#273, ADR-0047): Motion's `calcViewportConstraints`, `calcOrigin`
+// A container constraint's bounds (#273, ADR-0047): Motion's `calcViewportConstraints`, `calcOrigin`
 // and `scalePositionWithinConstraints`.
 //
 // - DB1: the bounds that keep a box inside its container, per axis.
@@ -16,7 +16,7 @@ import * as Stream from "effect/Stream"
 
 const box = (left: number, top: number, width: number, height: number): Drag.Edges => ({ left, top, right: left + width, bottom: top + height })
 
-describe("an element constraint's bounds (#273)", () => {
+describe("a container constraint's bounds (#273)", () => {
   it("DB1: the bounds that keep a box inside its container", () => {
     // A 60x60 box at (110, 120) in a 300x200 container at (100, 100).
     expect(Drag.boundsWithin(box(110, 120, 60, 60), box(100, 100, 300, 200))).toEqual({ x: { min: -10, max: 230 }, y: { min: -20, max: 120 } })

@@ -9,8 +9,8 @@
 //   carry the failure and leave its values out: a list leaves without the whole exit.
 // - VT4: orchestration's own transition is none when the resolver throws, and it's told what it resolved.
 // - VT5: a start's failure and the first resolution's same throw are reported once.
-// - VT6: orchestration's failures go through the element's once by name: one orchestration alone sees
-//   is reported once until it resolves; one setup or the element's resolutions saw isn't reported
+// - VT6: orchestration's failures go through the Subject's once by name: one orchestration alone sees
+//   is reported once until it resolves; one setup or the Subject's resolutions saw isn't reported
 //   again; another name's still is.
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Spine from "@wardic/core/unstable/Spine"
@@ -136,7 +136,7 @@ describe("a variant resolver that throws (#979, group F)", () => {
     expect(reports).toEqual([{ message: FAILED, variant: "shown" }])
   })
 
-  it("VT6: orchestration's failures go through the element's once by name", () => {
+  it("VT6: orchestration's failures go through the Subject's once by name", () => {
     let heardNow = heard()
     const reports = { names: () => heardNow.names() }
     const fresh = () => {
@@ -152,10 +152,10 @@ describe("a variant resolver that throws (#979, group F)", () => {
       },
     } as unknown as Config.WardicVariants
     const resolve = (): Spine.Resolution => Spine.resolutionOf({ animate: "shown", variants } as Config.SpineConfig, undefined, {}, NONE, Spine.emptySnapshotOf({}))
-    // The element's own resolution of `open` comes back clean: it resolves with the element's values.
+    // The Subject's own resolution of `open` comes back clean: it resolves with the Subject's values.
     const opened = (): Spine.Resolution =>
       Spine.resolutionOf({ animate: "open", variants: { open: () => ({ x: 1 }) } } as unknown as Config.SpineConfig, undefined, {}, NONE, Spine.emptySnapshotOf({}))
-    // One only orchestration sees: reported once, until orchestration resolves it; the element's own
+    // One only orchestration sees: reported once, until orchestration resolves it; the Subject's own
     // clean resolutions of it don't re-arm it.
     const alone = fresh()
     Spine.orchestrationOf(alone)("open", open())
@@ -166,13 +166,13 @@ describe("a variant resolver that throws (#979, group F)", () => {
     Spine.orchestrationOf(alone)("open", open())
     expect(reports.names(), "again once it resolved").toEqual(["open", "open"])
     // One setup saw (it resolves as orchestration does): not reported again by orchestration after the
-    // element's first clean resolution.
+    // Subject's first clean resolution.
     const setup = fresh()
     Spine.reportStart(setup, { failure: open() } as Spine.Start)
     Spine.keptOf(setup, opened())
     Spine.orchestrationOf(setup)("open", open())
     expect(reports.names(), "setup's, once").toEqual(["open"])
-    // One the element's resolutions and orchestration both see: once. Another name's: reported too.
+    // One the Subject's resolutions and orchestration both see: once. Another name's: reported too.
     const both = fresh()
     broken = true
     Spine.keptOf(both, resolve())

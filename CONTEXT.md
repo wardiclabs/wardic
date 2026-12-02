@@ -49,7 +49,7 @@ Time as a run on the Clock counts it: the sum of the `dt`s of the ticks it has b
 _Avoid_: animation time, clock time.
 
 **Positional key**:
-A key that moves or resizes the element: a transform (`x`, `scale`, `rotate`, …), or a key its Environment names as the element's position or size (the DOM's: `width`, `height`, `top`, `left`, `right`, `bottom`, Motion's `positionalKeys`). Reduced motion Snaps these and no others (ADR-0029).
+A key that moves or resizes the Subject: a transform (`x`, `scale`, `rotate`, …), or a key its Environment names as the Subject's position or size (the DOM's: `width`, `height`, `top`, `left`, `right`, `bottom`, Motion's `positionalKeys`). Reduced motion Snaps these and no others (ADR-0029).
 _Avoid_: layout key (a layout animation is the projection's), geometry.
 
 **Snap**:
@@ -95,7 +95,7 @@ A key a Retarget resolves to the same target as its running **Leg**: the Leg run
 _Avoid_: protected key (Motion's name for it), kept key.
 
 **Superseded**:
-A run a Retarget ended before it settled. It leaves the **Frame loop** at once and ends normally: neither settled, so it counts toward nothing, nor failed, so nothing reports it. An **Imperative animation**'s leg Superseded, its last key taken or carried on by its element's own Retarget, ends that animation without landing (#951).
+A run a Retarget ended before it settled. It leaves the **Frame loop** at once and ends normally: neither settled, so it counts toward nothing, nor failed, so nothing reports it. An **Imperative animation**'s leg Superseded, its last key taken or carried on by its Subject's own Retarget, ends that animation without landing (#951).
 _Avoid_: cancelled, interrupted (mechanisms: a Superseded run's fiber isn't interrupted).
 
 **Snapshot**:
@@ -103,23 +103,23 @@ The last value a binding has cached for each key it drives, a number or a string
 _Avoid_: state, current value.
 
 **Leg**:
-One Primitive run a Retarget starts: the numeric keys' and the string keys' are separate legs, and an element settles with its last. A Leg draws its keys until a later Retarget changes them, and one left with none is Superseded.
+One Primitive run a Retarget starts: the numeric keys' and the string keys' are separate legs, and a Subject settles with its last. A Leg draws its keys until a later Retarget changes them, and one left with none is Superseded.
 _Avoid_: interval (a piece of one `animate` or `keyframes` run), segment (a **Sequence**'s step), track.
 
 **Value transition**:
-One value's own transition, inside an element's, a variant's, a gesture target's or an exit's (#301, Motion's): an entry under the value's name. A key runs on its value transition, else the transition's `default` entry, else the transition's own fields; a layout animation on its `layout` entry the same way. Keys on different value transitions are separate Legs. The orchestration (`staggerChildren`, `when` and the rest) stays the whole transition's. Where an **Environment**'s keys are its Subject's (an object's, a scene's), they name its entries; a key named like one of the transition's own fields (`duration`, `type`) has none, and runs on `default` or the fields (#952).
+One value's own transition, inside a Subject's, a variant's, a gesture target's or an exit's (#301, Motion's): an entry under the value's name. A key runs on its value transition, else the transition's `default` entry, else the transition's own fields; a layout animation on its `layout` entry the same way. Keys on different value transitions are separate Legs. The orchestration (`staggerChildren`, `when` and the rest) stays the whole transition's. Where an **Environment**'s keys are its Subject's (an object's, a scene's), they name its entries; a key named like one of the transition's own fields (`duration`, `type`) has none, and runs on `default` or the fields (#952).
 _Avoid_: per-key transition, override (that's the **Override stack**'s word).
 
 **Config transition**:
-A subtree's default transition (#434, Motion's `MotionConfig` `transition`), given by a `WardicConfig` above its Wardic elements: an element with no transition of its own runs on it, before its **Default transition**, and a **Variant child** on it in place of its parent's, as in Motion. A `WardicConfig` inside another replaces its transition or, with `inherit: true`, lays its own fields over it.
+A subtree's default transition (#434, Motion's `MotionConfig` `transition`), given by a `WardicConfig` above its Wards' Subjects: a Subject with no transition of its own runs on it, before its **Default transition**, and a **Variant child** on it in place of its parent's, as in Motion. A `WardicConfig` inside another replaces its transition or, with `inherit: true`, lays its own fields over it.
 _Avoid_: global transition, provider transition.
 
 **Skipped animation**:
-An animation that lands at its end on its next frame, with no delay, no stagger and no velocity, under a `WardicConfig`'s `skipAnimations` or a transition's (#468, Motion's): every animation an element runs, its exit, its layout animations and a drag's release among them, and a spring following a value. It's told as any landing is. On a server page its **Appear animation** lands at once, so the page is drawn landed from the first paint. Made for end-to-end and visual-regression tests.
+An animation that lands at its end on its next frame, with no delay, no stagger and no velocity, under a `WardicConfig`'s `skipAnimations` or a transition's (#468, Motion's): every animation a Subject runs, its exit, its layout animations and a drag's release among them, and a spring following a value. It's told as any landing is. On a server page its **Appear animation** lands at once, so the page is drawn landed from the first paint. Made for end-to-end and visual-regression tests.
 _Avoid_: instant animation, disabled animation (it still runs, and is still told).
 
 **Path**:
-A curve `x` and `y` travel along together, or a layout animation's centre, from where they start to where they end, given as a transition's `path` (#438, Motion's): `arc()` makes one, bulging off the straight line between them, and any function from the two ends to a point at each progress is one. It can turn the element along the curve, on a turn of its own added onto its `rotate`. Timed by `x`'s transition, from rest.
+A curve `x` and `y` travel along together, or a layout animation's centre, from where they start to where they end, given as a transition's `path` (#438, Motion's): `arc()` makes one, bulging off the straight line between them, and any function from the two ends to a point at each progress is one. It can turn the Subject along the curve, on a turn of its own added onto its `rotate`. Timed by `x`'s transition, from rest.
 _Avoid_: motion path (that's CSS's `offset-path`), arc (one kind of Path).
 
 **Default transition**:
@@ -161,7 +161,7 @@ A value that is wholly a reference to a custom property, `var(--name)`, with or 
 _Avoid_: CSS variable (the custom property itself), token (a complex value's token).
 
 **Key rule**:
-An Environment's rule for how one key's pair blends, picked by the key or by its pair: it gives the key's blend for the whole leg, or declines, and the pair blends by value through the **Interpolators**. Most hold for the whole Environment; one can be bound to an element for a leg, when it needs to read that element (a **Variable value**'s). Core holds none: they are the Environment's, and the DOM's know CSS properties.
+An Environment's rule for how one key's pair blends, picked by the key or by its pair: it gives the key's blend for the whole leg, or declines, and the pair blends by value through the **Interpolators**. Most hold for the whole Environment; one can be bound to a Subject for a leg, when it needs to read that Subject (a **Variable value**'s). Core holds none: they are the Environment's, and the DOM's know CSS properties.
 _Avoid_: key interpolator (an Interpolator is picked by value), property hook.
 
 **Animatable none**:
@@ -185,11 +185,11 @@ An ordered set of partial, optionally-active value-maps that resolve to a single
 _Avoid_: **layer** (collides with Effect/Environment Layer — never reuse it here), variant stack, state stack.
 
 **Gesture layer**:
-A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileInView`) sets while the gesture is on, over the element's base entry and below any gesture that ranks higher. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
+A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileInView`) sets while the gesture is on, over the Subject's base entry and below any gesture that ranks higher. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
 _Avoid_: gesture state, layer (alone).
 
 **Imperative animation**:
-An animation started by a call rather than declared (#433, Motion's `useAnimate`): `animate(subjects, target, options)` from an **Animation scope**, on any **Subject** its Environment names, a Wardic element and a plain one alike (an element on the DOM, an object in a scene), returning its **Playback controls**; on Foldkit an Effect, awaited for its end and interrupted to stop it (ADR-0071 decision 26). It runs on its target's own transition with the call's options laid over it, field by field (#896; Motion's reads the options alone). On a Wardic element it takes the keys it animates from whatever ran them, and they stay where it leaves them until the element's own target for that key changes: a value's latest animation wins, as in Motion. A key it never touched follows the **Override stack** as ever. A call with a key a Subject can't take, or a `delay` that throws, is an error at the call, and takes nothing from any of its Subjects: what ran their keys runs on (#973, #979). Its `onComplete` runs once it has finished, so one that throws is reported and leaves it finished (#977). A function Segment's callback that throws is reported and told the next frame's value all the same, so its sequence lands (#979).
+An animation started by a call rather than declared (#433, Motion's `useAnimate`): `animate(subjects, target, options)` from an **Animation scope**, on any **Subject** its Environment names, a Ward's and a plain one alike (an element on the DOM, an object in a scene), returning its **Playback controls**; on Foldkit an Effect, awaited for its end and interrupted to stop it (ADR-0071 decision 26). It runs on its target's own transition with the call's options laid over it, field by field (#896; Motion's reads the options alone). On a Ward's Subject it takes the keys it animates from whatever ran them, and they stay where it leaves them until the Subject's own target for that key changes: a value's latest animation wins, as in Motion. A key it never touched follows the **Override stack** as ever. A call with a key a Subject can't take, or a `delay` that throws, is an error at the call, and takes nothing from any of its Subjects: what ran their keys runs on (#973, #979). Its `onComplete` runs once it has finished, so one that throws is reported and leaves it finished (#977). A function Segment's callback that throws is reported and told the next frame's value all the same, so its sequence lands (#979).
 _Avoid_: imperative layer (it isn't an entry in the **Override stack**), manual animation.
 
 **Animation scope**:
@@ -205,15 +205,15 @@ An **Imperative animation** of Segments laid out in time (#433, Motion's `animat
 _Avoid_: timeline (the roadmap's `@wardic/timeline` is its own abstraction), chain, choreography.
 
 **Segment**:
-One step of a **Sequence** (Motion's word): an element's or a value's animation with its options and its `at`, a **Batch**'s members each through their own stops, a function animated from 0 to 1, or a **label**.
+One step of a **Sequence** (Motion's word): a Subject's or a value's animation with its options and its `at`, a **Batch**'s members each through their own stops, a function animated from 0 to 1, or a **label**.
 _Avoid_: interval (a piece of one run), keyframe.
 
 **Animation controls**:
-One object, made anywhere, that Wardic elements are given as their `animate` (#433, Motion's `useAnimationControls`): each element given them follows its calls. A start sets each one's `animate` entry, so it animates and orchestrates its **Variant children** as a change of the prop would, and is awaited until they have all landed; a set lands them at once; a stop ends them where they are. An element given them names its own variants, whatever it's been started to.
+One object, made anywhere, that Wards' Subjects are given as their `animate` (#433, Motion's `useAnimationControls`): each Subject given them follows its calls. A start sets each one's `animate` entry, so it animates and orchestrates its **Variant children** as a change of the prop would, and is awaited until they have all landed; a set lands them at once; a stop ends them where they are. A Subject given them names its own variants, whatever it's been started to.
 _Avoid_: animation handle, controller, imperative layer.
 
 **Controls change**:
-What one start or set of **Animation controls** makes of one element: its new `animate` entry and the transition of the change, if one was given. The element and the **Variant children** it reaches run their first animation for it on that transition, which then orchestrates them, and the change lands once they all have; their next animation, a gesture's, runs on their own transitions again.
+What one start or set of **Animation controls** makes of one Subject: its new `animate` entry and the transition of the change, if one was given. The Subject and the **Variant children** it reaches run their first animation for it on that transition, which then orchestrates them, and the change lands once they all have; their next animation, a gesture's, runs on their own transitions again.
 _Avoid_: command, controls update.
 
 **Unit scale**:
@@ -221,11 +221,11 @@ How many of Motion's units a key counts as, so a spring's rest thresholds fit th
 _Avoid_: unit (bare), scale (a transform key), rest scale.
 
 **Variant child**:
-A Wardic element with `variants` that names none of its variant props (`initial`, `animate`, the five `while*` gestures, `exit`), and doesn't set `inherit={false}`. It joins its nearest Wardic ancestor that has variants of its own (`variants`, or a name on any variant prop): it inherits that ancestor's `initial` and `animate` names, resolved against its own `variants` (the `initial` name as its **Starting style**, read once; an inherited `initial={false}` starts it at its `animate`, #134), takes a stagger slot among the ancestor's variant children, and counts for its `when`. Any other Wardic element passes the names through to its children untouched, except one with `inherit={false}`, which passes none from above it (#50, Motion's rule).
+A Ward's Subject with `variants` that names none of its variant props (`initial`, `animate`, the five `while*` gestures, `exit`), and doesn't set `inherit={false}`. It joins its nearest Wardic ancestor that has variants of its own (`variants`, or a name on any variant prop): it inherits that ancestor's `initial` and `animate` names, resolved against its own `variants` (the `initial` name as its **Starting style**, read once; an inherited `initial={false}` starts it at its `animate`, #134), takes a stagger slot among the ancestor's variant children, and counts for its `when`. Any other Ward's Subject passes the names through to its children untouched, except one with `inherit={false}`, which passes none from above it (#50, Motion's rule).
 _Avoid_: registered child, orchestrated child.
 
 **Dynamic variant**:
-A variant given as a function rather than values (Motion's `TargetResolver`): called each time it's resolved, with the element's `custom` (an exit's, its presence's), its values now and their velocities, and returning a target or another variant's name. One that throws is its element's alone (ADR-0074, #979): the element keeps the target it had until a resolution goes through, leaves without that exit (a list's whole exit), and starts without that variant's values. Each is reported (an exit each time it's tried, the rest once until the variant resolves again, its children's orchestration's among them), and every other element goes on.
+A variant given as a function rather than values (Motion's `TargetResolver`): called each time it's resolved, with the Subject's `custom` (an exit's, its presence's), its values now and their velocities, and returning a target or another variant's name. One that throws is its Subject's alone (ADR-0074, #979): the Subject keeps the target it had until a resolution goes through, leaves without that exit (a list's whole exit), and starts without that variant's values. Each is reported (an exit each time it's tried, the rest once until the variant resolves again, its children's orchestration's among them), and every other Subject goes on.
 _Avoid_: resolver variant, function variant, variant function.
 
 ### Interaction
@@ -255,11 +255,11 @@ One emission of the `drag` Sample recognizer — four `{ x, y }` vectors plus a 
 _Avoid_: drag event, pointer sample.
 
 **Drag transition**:
-What every drag release runs on, apart from the element's own transition (Motion's `dragTransition`): a **Fling**, a snap back to the drag's origin, and a **Projection node**'s **Release offset**, Reorder's included. A release never borrows the element's transition.
+What every drag release runs on, apart from the Subject's own transition (Motion's `dragTransition`): a **Fling**, a snap back to the drag's origin, and a **Projection node**'s **Release offset**, Reorder's included. A release never borrows the Subject's transition.
 _Avoid_: release transition, momentum transition.
 
 **Fling** (momentum handoff):
-A drag release continuing under physics — a fresh `inertia` **per axis** seeded from the Drag sample's `end` velocity, so motion continues with no visible kink. It runs on the **Drag transition**, and respects the drag's constraints: where its glide would cross one, or starts past one, it springs back to that edge and rests there. A press on the element (a grab) stops it where it is. The binding composes it from core's `drag` Sample recognizer and `inertia` Primitive; core has no Fling of its own until a binding-less Environment needs one (ADR-0004, *Amendment (#32)*).
+A drag release continuing under physics — a fresh `inertia` **per axis** seeded from the Drag sample's `end` velocity, so motion continues with no visible kink. It runs on the **Drag transition**, and respects the drag's constraints: where its glide would cross one, or starts past one, it springs back to that edge and rests there. A press on the Subject (a grab) stops it where it is. The binding composes it from core's `drag` Sample recognizer and `inertia` Primitive; core has no Fling of its own until a binding-less Environment needs one (ADR-0004, *Amendment (#32)*).
 _Avoid_: inertia (the Primitive it runs), throw, momentum (name the mechanism — Fling).
 
 **Release offset**:
@@ -287,7 +287,7 @@ A target's hold on the page's drag axes, each claimed on its own: the axis of an
 _Avoid_: drag lock (Motion's name), axis lock (a drag kept to one axis), pointer capture.
 
 **Press claim**:
-An element's hold on the pointer down or the key its press starts from, taken when the element doesn't let its taps propagate (#439, Motion's `propagate={{ tap: false }}`): no press of an ancestor starts from it. By default nothing is claimed, and a press inside a pressable element presses both. It touches presses only: a **Drag claim** is its own.
+A Subject's hold on the pointer down or the key its press starts from, taken when the Subject doesn't let its taps propagate (#439, Motion's `propagate={{ tap: false }}`): no press of an ancestor starts from it. By default nothing is claimed, and a press inside a pressable Subject presses both. It touches presses only: a **Drag claim** is its own.
 _Avoid_: stop propagation (the platform's, which stops every listener), tap lock.
 
 **Drag controls**:
@@ -332,15 +332,15 @@ A `Bounds` reading taken via `Probe`, recorded so a later layout change can be a
 _Avoid_: snapshot (reserved), rect, box.
 
 **FLIP** (layout animation):
-Animating an element from a prior Measurement to its current one by inverting the geometric delta and playing it to zero (First, Last, Invert, Play). It plays on the element's transition; with none, on Motion's default, a 0.45 s tween eased `cubic-bezier(0.4, 0, 0.1, 1)`. Core's **Projection** owns the Invert→Play math; the binding reports the layout changes only it knows about (`layoutDependency`: a position-only move is invisible to `Probe.observeResize`, so only the render lifecycle knows the before/after points), and the **Projection system** measures them in a **Measure pass** at the end of the task; matching `layoutId`s is the Projection system's (ADR-0010). Inherently post-mount, so it cannot be SSR'd and the first frame may flash (see ADR-0003). The general, *nested-correct* realization is **Projection** (below) — FLIP is its un-nested special case.
+Animating a Subject from a prior Measurement to its current one by inverting the geometric delta and playing it to zero (First, Last, Invert, Play). It plays on the Subject's transition; with none, on Motion's default, a 0.45 s tween eased `cubic-bezier(0.4, 0, 0.1, 1)`. Core's **Projection** owns the Invert→Play math; the binding reports the layout changes only it knows about (`layoutDependency`: a position-only move is invisible to `Probe.observeResize`, so only the render lifecycle knows the before/after points), and the **Projection system** measures them in a **Measure pass** at the end of the task; matching `layoutId`s is the Projection system's (ADR-0010). Inherently post-mount, so it cannot be SSR'd and the first frame may flash (see ADR-0003). The general, *nested-correct* realization is **Projection** (below) — FLIP is its un-nested special case.
 _Avoid_: layout (too broad), reflow animation.
 
 **Projection** (the box-based layout model):
-Animating an element's *target Box* and **deriving** its transform each frame, tree-aware: a node's box is expressed relative to its parent node's *projected* box, and translations are corrected by the cumulative ancestor scale (**treeScale**) so nested layout animations compose correctly through CSS transform nesting. Box-based (animate the box, derive the transform), **not** invert-delta-based (see ADR). Plain **FLIP** is the un-nested special case (no parent node ⇒ project relative to the viewport). Core owns the pure box geometry (relative box, axis delta, tree-scale, applied around an `origin`/anchor); the **Projection system** (`@wardic/dom`) owns the node tree, the **Measure pass** and the per-frame projection pass; the binding reports the layout changes only it knows about (`layoutDependency`).
+Animating a Subject's *target Box* and **deriving** its transform each frame, tree-aware: a node's box is expressed relative to its parent node's *projected* box, and translations are corrected by the cumulative ancestor scale (**treeScale**) so nested layout animations compose correctly through CSS transform nesting. Box-based (animate the box, derive the transform), **not** invert-delta-based (see ADR). Plain **FLIP** is the un-nested special case (no parent node ⇒ project relative to the viewport). Core owns the pure box geometry (relative box, axis delta, tree-scale, applied around an `origin`/anchor); the **Projection system** (`@wardic/dom`) owns the node tree, the **Measure pass** and the per-frame projection pass; the binding reports the layout changes only it knows about (`layoutDependency`).
 _Avoid_: FLIP (reserve for the un-nested case), transform tree.
 
 **Layout mode** (`layout="position"` and the rest):
-Which parts of an element's layout change its **FLIP** animates. With `true`, it animates both position and size. With `"position"`, its size takes the new value at once and only its top-left corner slides. With `"size"`, its position takes the new value at once and only its size animates. With `"x"` or `"y"`, only that axis animates. With `"preserve-aspect"`, both animate while the width/height ratio stays close, and only position animates when the ratio changes. With `false`, nothing animates: an element only a `layoutScroll` or a **Layout sub-root** makes a node, with no `layout` or `layoutId`, has no layout animation of its own, as Motion's. The mode is read at each layout animation's start. In a **Crossfade**, a **Follower** whose mode animates position only keeps its own size. `Reorder.Item` takes `true` or `"position"`. Motion's `animationType`.
+Which parts of a Subject's layout change its **FLIP** animates. With `true`, it animates both position and size. With `"position"`, its size takes the new value at once and only its top-left corner slides. With `"size"`, its position takes the new value at once and only its size animates. With `"x"` or `"y"`, only that axis animates. With `"preserve-aspect"`, both animate while the width/height ratio stays close, and only position animates when the ratio changes. With `false`, nothing animates: a Subject only a `layoutScroll` or a **Layout sub-root** makes a node, with no `layout` or `layoutId`, has no layout animation of its own, as Motion's. The mode is read at each layout animation's start. In a **Crossfade**, a **Follower** whose mode animates position only keeps its own size. `Reorder.Item` takes `true` or `"position"`. Motion's `animationType`.
 _Avoid_: layout type, animation type.
 
 **Projection system**:
@@ -348,7 +348,7 @@ _Avoid_: layout type, animation type.
 _Avoid_: projection engine, layout engine.
 
 **Projection node**:
-A layout-enabled element's entry in the **projection tree** — a parent link by DOM ancestry, its children, and its retained + target **Box** (`{ x: {min,max}, y: {min,max} }`, the projection-internal geometry that measured `Bounds` convert into). A node with no layout ancestor projects relative to the page, so Projection works with no `<LayoutGroup>`.
+A layout-enabled Subject's entry in the **projection tree** — a parent link by DOM ancestry, its children, and its retained + target **Box** (`{ x: {min,max}, y: {min,max} }`, the projection-internal geometry that measured `Bounds` convert into). A node with no layout ancestor projects relative to the page, so Projection works with no `<LayoutGroup>`.
 _Avoid_: layout member (the prior flat name), FLIP node.
 
 **Measure pass**:
@@ -364,7 +364,7 @@ While a **Projection node** is dragged, it and its subtree are drag-blocked. A *
 _Avoid_: held (the layout lab's held frames, and the binding's **Held frame**, are frames, not nodes), drag lock (that's a **Drag claim**).
 
 **Shared layout**:
-A layout animation between two *distinct* elements that share a `layoutId` — one leaving, one entering — animating the entering element from where the leaver is drawn, realized on the **Projection** tree (a `layoutId` element is a **Projection node** seeded from its twin). Where it's drawn counts everything that moves it on screen: its own layout animation mid-flight, its **Release offset**, a drag, its carriers; at rest that is its Measurement. So a handover that interrupts another goes on from where the twin was seen, as Motion's does. The entering element also starts with the leaver's look as drawn — its corner radius and tilt, and in a **Switch** its opacity — and eases into its own over the handover, so the twins read as one object changing shape. Two modes: a **Switch** (the twins never coexist — the leaver has unmounted; the enterer seeds from where the leaver was last drawn, captured in the **Root frame** at the leaver's removal and held by the **Projection system** until the end of the current task) and a **Crossfade** (the twins coexist). The per-element box geometry stays in core.
+A layout animation between two *distinct* Subjects that share a `layoutId` — one leaving, one entering — animating the entering Subject from where the leaver is drawn, realized on the **Projection** tree (a `layoutId` Subject is a **Projection node** seeded from its twin). Where it's drawn counts everything that moves it on screen: its own layout animation mid-flight, its **Release offset**, a drag, its carriers; at rest that is its Measurement. So a handover that interrupts another goes on from where the twin was seen, as Motion's does. The entering Subject also starts with the leaver's look as drawn — its corner radius and tilt, and in a **Switch** its opacity — and eases into its own over the handover, so the twins read as one object changing shape. Two modes: a **Switch** (the twins never coexist — the leaver has unmounted; the enterer seeds from where the leaver was last drawn, captured in the **Root frame** at the leaver's removal and held by the **Projection system** until the end of the current task) and a **Crossfade** (the twins coexist). The per-Subject box geometry stays in core.
 _Avoid_: magic motion, shared element (reserve as the informal gloss only).
 
 **Layout group**:
@@ -388,7 +388,7 @@ Among the Projection nodes sharing one `layoutId`, the **Lead** is the most-rece
 _Avoid_: active/inactive, primary/secondary.
 
 **Scale correction**:
-A **Projection**'s scale counter-scales an element's *geometry* via the transform, but distorts non-geometric CSS — `border-radius`, `box-shadow`. A **Scale corrector** reads the authored value and emits, each frame, a CSS string that — once the transform scales it — renders as the authored value (a px radius becomes `radius / scale`; a percentage is self-correcting and passes through). The corrected value is computed upstream (in the projection, which has the per-frame scale) and written as an ordinary style key, so the Renderer stays pure. A per-CSS-key registry holds the correctors: Wardic's built-in ones, and those an app gives its runtime (its `WardicProvider`'s, #443), which correct the element's own value for a key each frame, or its computed one.
+A **Projection**'s scale counter-scales a Subject's *geometry* via the transform, but distorts non-geometric CSS — `border-radius`, `box-shadow`. A **Scale corrector** reads the authored value and emits, each frame, a CSS string that — once the transform scales it — renders as the authored value (a px radius becomes `radius / scale`; a percentage is self-correcting and passes through). The corrected value is computed upstream (in the projection, which has the per-frame scale) and written as an ordinary style key, so the Renderer stays pure. A per-CSS-key registry holds the correctors: Wardic's built-in ones, and those an app gives its runtime (its `WardicProvider`'s, #443), which correct the Subject's own value for a key each frame, or its computed one.
 _Avoid_: counter-scale (reserve for the geometric transform), inverse scale.
 
 **Own transform**:
@@ -396,11 +396,11 @@ A **Projection node**'s own `x`, `y`, `translate*`, `z`, scales, `rotate` and sk
 _Avoid_: own value (that's a key's value before Wardic writes it), projection transform.
 
 **Transform template**:
-A function an element gives to build its whole transform itself, from its values and the transform Wardic would draw (Motion's `transformTemplate`). What it returns is the element's transform wherever the element is drawn: at rest, animating, projected by a **FLIP**, held for a **Measure pass**, and on a server. So a static part of it, such as centring, is measured, and stays through a layout animation (#443).
+A function a Subject gives to build its whole transform itself, from its values and the transform Wardic would draw (Motion's `transformTemplate`). What it returns is the Subject's transform wherever the Subject is drawn: at rest, animating, projected by a **FLIP**, held for a **Measure pass**, and on a server. So a static part of it, such as centring, is measured, and stays through a layout animation (#443).
 _Avoid_: transform string, custom transform.
 
 **Layout sub-root** (`layoutRoot`):
-A **Projection node** marked a stable reference frame for its subtree: it never FLIPs its own layout, bounds the search for a relative parent (its descendants find none above it), and is a **persistent relative anchor** (its descendants always project relative to it). Every ancestor's projection still counts in its descendants' boxes, as CSS composes them. With `layout` or a `layoutId` as well, it isolates its subtree from an ancestor's projection, from then on even if they're taken away: under an ancestor's layout animation it self-snaps to its new box from the first frame, while an ancestor's transforms (a drag, a **Release offset**) still carry it. With `layoutRoot` alone it rides an ancestor's layout animation, as any element does, and is only its subtree's frame. Both as Motion's `layoutRoot` (#691).
+A **Projection node** marked a stable reference frame for its subtree: it never FLIPs its own layout, bounds the search for a relative parent (its descendants find none above it), and is a **persistent relative anchor** (its descendants always project relative to it). Every ancestor's projection still counts in its descendants' boxes, as CSS composes them. With `layout` or a `layoutId` as well, it isolates its subtree from an ancestor's projection, from then on even if they're taken away: under an ancestor's layout animation it self-snaps to its new box from the first frame, while an ancestor's transforms (a drag, a **Release offset**) still carry it. With `layoutRoot` alone it rides an ancestor's layout animation, as any Subject does, and is only its subtree's frame. Both as Motion's `layoutRoot` (#691).
 _Avoid_: layout boundary (reserve "sub-root"), projection root.
 
 **Relative anchor** (`layoutAnchor`):
@@ -438,7 +438,7 @@ A complete set of Layer implementations of the core services (Clock, `RefreshFra
 _Avoid_: platform, adapter, driver.
 
 **Shared source**:
-A contract property of *every* source an Environment hands out, a Stream (`Clock.ticks`, `Probe.observeResize`) or an **Input feed** (pointer, keyboard, focus, intersection; #318): it is hot and ref-counted per target, or per subscriber where each brings its own options (an intersection's root and margin). Subscribers share one underlying source (one rAF loop, one listener-set per element, plus one page-wide set while a pointer that went down on it is held, one observer), established on first subscribe and torn down when the last unsubscribes. A consumer attaching `hover` + `press` + `drag` to one element gets one listener-set, not three. Cold re-running per subscriber is an Environment bug, not a consumer concern. Core's `SharedSource` builds one for any Environment, per target or for the whole Environment. (Resolves the `Clock.ticks` sharing question ADR-0001 flagged: yes, shared.)
+A contract property of *every* source an Environment hands out, a Stream (`Clock.ticks`, `Probe.observeResize`) or an **Input feed** (pointer, keyboard, focus, intersection; #318): it is hot and ref-counted per target, or per subscriber where each brings its own options (an intersection's root and margin). Subscribers share one underlying source (one rAF loop, one listener-set per Subject, plus one page-wide set while a pointer that went down on it is held, one observer), established on first subscribe and torn down when the last unsubscribes. A consumer attaching `hover` + `press` + `drag` to one Subject gets one listener-set, not three. Cold re-running per subscriber is an Environment bug, not a consumer concern. Core's `SharedSource` builds one for any Environment, per target or for the whole Environment. (Resolves the `Clock.ticks` sharing question ADR-0001 flagged: yes, shared.)
 The Clock's loop ends at the first Refresh frame after its last subscriber leaves, not at the unsubscribe itself (see **Cold start**).
 _Avoid_: hot stream, multicast (name the property — Shared source).
 
@@ -465,7 +465,7 @@ The pure half of the Renderer — translating engine values into the environment
 _Avoid_: render, format, serialize.
 
 **Identity** (a transform key's):
-The value at which a transform key leaves the element untransformed: 1 for `scale`, `scaleX`, `scaleY` and `scaleZ`, 0 for the rest. For the DOM's own transform key, an element's own depth (`transformPerspective`), 0 is no perspective rather than a depth. An element whose transform keys are all at their identity is projected with no transform (ADR-0023).
+The value at which a transform key leaves the Subject untransformed: 1 for `scale`, `scaleX`, `scaleY` and `scaleZ`, 0 for the rest. For the DOM's own transform key, an element's own depth (`transformPerspective`), 0 is no perspective rather than a depth. A Subject whose transform keys are all at their identity is projected with no transform (ADR-0023).
 _Avoid_: default (Motion's `defaultTransformValue`), zero, rest value.
 
 **Commit**:
@@ -477,11 +477,11 @@ What an Environment does with a frame's values so they're seen: the DOM paints t
 _Avoid_: paint (the DOM's step), render (a binding's or a server's render), show.
 
 **Projector**:
-One target's own **Project**, which a Renderer can carry: the same projection, kept for one target, so that a target moving every frame is given no new patch each frame. The **Flush gate** makes one for each element it registers. A Renderer without one is projected with **Project** (#1030, ADR-0034 *Amendment (#1030)*).
+One target's own **Project**, which a Renderer can carry: the same projection, kept for one target, so that a target moving every frame is given no new patch each frame. The **Flush gate** makes one for each Subject it registers. A Renderer without one is projected with **Project** (#1030, ADR-0034 *Amendment (#1030)*).
 _Avoid_: patch pool, project cache.
 
 **Flush gate**:
-The accumulator every binding writes an element's values into. It merges each element's writes by key and commits them onto each element once per Refresh frame, all in one flush (ADR-0006, ADR-0034): at the end of the **Frame loop**'s tick, in the Refresh frame that computed them, or, for a write made outside a tick (a drag's move, a release), at the next Refresh frame (ADR-0033). A **Measure pass**'s own writes are applied at the end of its task (ADR-0018). An element whose writes fail is reported, and the others still commit (#969). A server render gets one that does nothing (ADR-0021).
+The accumulator every binding writes a Subject's values into. It merges each Subject's writes by key and commits them onto each Subject once per Refresh frame, all in one flush (ADR-0006, ADR-0034): at the end of the **Frame loop**'s tick, in the Refresh frame that computed them, or, for a write made outside a tick (a drag's move, a release), at the next Refresh frame (ADR-0033). A **Measure pass**'s own writes are applied at the end of its task (ADR-0018). A Subject whose writes fail is reported, and the others still commit (#969). A server render gets one that does nothing (ADR-0021).
 _Avoid_: batcher, scheduler (Effect's), coordinator (the **Frame loop**'s old name).
 
 **Imperative path**:
@@ -515,7 +515,7 @@ Server markup a streamed render sends after its shell: a `Suspense` boundary's c
 _Avoid_: resume, takeover, sync.
 
 **Live value**:
-A value the user moves themselves, given in `style`. It's the key's `style` link (**Base value**): the element follows it on every change while no entry of the **Override stack** sets the key, and an entry that lets go returns the key to where the Live value is then.
+A value the user moves themselves, given in `style`. It's the key's `style` link (**Base value**): the Subject follows it on every change while no entry of the **Override stack** sets the key, and an entry that lets go returns the key to where the Live value is then.
 _Avoid_: motion value (Motion's name, for a value the engine writes into), signal, atom (its forms).
 
 **Follow value**:
@@ -527,11 +527,11 @@ A **Live value** derived from a container's scroll by ranges alone, which the DO
 _Avoid_: accelerated value (Motion's), handoff (the **Appear animation**'s), compositor value (a key the browser can't composite still runs on the main thread).
 
 **Base value**:
-The value a key returns to when no entry of the Override stack (`animate`, an inherited variant, the gestures) sets it any more. In order: the key's `initial` value, its value in the element's `style`, then its **Own value** (ADR-0022). With `initial={false}`, a key the element started at from `animate`: its `style` value, then the value it started at (#134, Motion's `baseTarget`). A key with no value yet starts from the same links (`initial` already seeds the Snapshot). A key at rest at its `style` value follows a later `style` change. While any entry of the Override stack sets a key, the element shows Wardic's value whatever its `style` says: `style` is the key's fallback, never an override (#79).
+The value a key returns to when no entry of the Override stack (`animate`, an inherited variant, the gestures) sets it any more. In order: the key's `initial` value, its value in the Subject's `style`, then its **Own value** (ADR-0022). With `initial={false}`, a key the Subject started at from `animate`: its `style` value, then the value it started at (#134, Motion's `baseTarget`). A key with no value yet starts from the same links (`initial` already seeds the Snapshot). A key at rest at its `style` value follows a later `style` change. While any entry of the Override stack sets a key, the Subject shows Wardic's value whatever its `style` says: `style` is the key's fallback, never an override (#79).
 _Avoid_: default (a transform key's Identity, which is one kind of Own value), fallback.
 
 **Own value**:
-An element's value for a key before Wardic writes it. For a transform key it's the key's **Identity**, pure and in core. For any other key, the element's Environment reads it from the element (in the DOM, the computed style or an SVG attribute), once, when the key first needs it, on the client after mount. It's never read on a server (ADR-0021).
+A Subject's value for a key before Wardic writes it. For a transform key it's the key's **Identity**, pure and in core. For any other key, the Subject's Environment reads it from the Subject (in the DOM, the computed style or an SVG attribute), once, when the key first needs it, on the client after mount. It's never read on a server (ADR-0021).
 _Avoid_: computed value (a DOM term), initial value (`initial` is a prop).
 
 ### Binding
@@ -613,7 +613,7 @@ A **Ward** given to a Wardic component's `wardRef` whose config carries no varia
 _Avoid_: empty ward, headless ward, event ward.
 
 **Wardic element**:
-An element with a **Ward** on it.
+A DOM element with a **Ward** on it: a binding's word for the DOM's **Subject** of a Ward. Core says "a Ward's Subject".
 _Avoid_: motion element, animated element.
 
 **Feature**:
@@ -646,7 +646,7 @@ _Avoid_: full element, motion component.
 - A **Fling** composes the `drag` Sample recognizer with an `inertia` Primitive, in the binding.
 - Stacked gesture states resolve through an **Override stack** to the target that feeds the multi-value Primitives (`springValues`/`animateValues`).
 - **FLIP** animates from a prior **Measurement** to the current one; a **Measurement** is geometry and a **Snapshot** is a cached value — never interchanged.
-- A key that leaves the target animates to its **Base value**, whose last link is the element's **Own value**.
+- A key that leaves the target animates to its **Base value**, whose last link is the Subject's **Own value**.
 
 ## Example dialogue
 
@@ -662,4 +662,4 @@ _Avoid_: full element, motion component.
 - **"easing" vs "interpolator"** — distinct: Easing reshapes *time*; an Interpolator blends *values by type*. Not interchangeable.
 - **A colour's midpoint differs by Environment** — Resolved (ADR-0069): the DOM blends colours in sRGB, as CSS and WAAPI do (ADR-0024); a scene blends them in linear light, as three's own `Color.lerp` and animation clips do. Red to blue passes `#800080` on a div and `#bc00bc` on a mesh. Motion's gamma-2 mix (`#b400b4`) is neither.
 - **"color string"** (what the DOM's color Interpolator decodes; core has none) — Resolved: a string is a color iff culori's `parse` accepts it, trimmed. CSS keywords like `"auto"`, `"none"`, `"inherit"` are **not** colors, and neither is a string culori rejects (`"#zzz"`, `"rgb(var(--x))"`) or throws on (`"blur(4px)"`, #154): paired with a color, they make a **Discrete pair**.
-- **Reduced-motion policy ownership** — Resolved (#98, ADR-0029, replacing an earlier resolution that nothing applied): core's `ReducedMotion` holds the DOM-free policy (`Config`, `applies`, `split`, `endOf`, `snap`), and the bindings apply it when each run starts. It's on by default (the provider's `reducedMotion`, `"user"`; a `WardicConfig`'s sets it for the elements below it, #434, as Motion's `MotionConfig`), and reaches the spine's legs, presence's exit and layout animations, never drag's release. Only Positional keys Snap; the rest animate. A transition opts out with `respectReducedMotion: false`.
+- **Reduced-motion policy ownership** — Resolved (#98, ADR-0029, replacing an earlier resolution that nothing applied): core's `ReducedMotion` holds the DOM-free policy (`Config`, `applies`, `split`, `endOf`, `snap`), and the bindings apply it when each run starts. It's on by default (the provider's `reducedMotion`, `"user"`; a `WardicConfig`'s sets it for the Subjects below it, #434, as Motion's `MotionConfig`), and reaches the spine's legs, presence's exit and layout animations, never drag's release. Only Positional keys Snap; the rest animate. A transition opts out with `respectReducedMotion: false`.

@@ -88,7 +88,7 @@ Measured (Node 22 / Bun 1.3, ns a call): `Num.clamp` 30 / 26 against `Math.min`/
 
 ## The hot path: compose once
 
-Code that runs **per key or per element on every Retarget, or per leg**, as well as per frame, is the hot path (#460, Q8 re-grilled; ADR-0025, *Amendment (#460)*). It keeps Effect's utilities, written as definitions:
+Code that runs **per key or per Subject on every Retarget, or per leg**, as well as per frame, is the hot path (#460, Q8 re-grilled; ADR-0025, *Amendment (#460)*). It keeps Effect's utilities, written as definitions:
 
 - **Built once, applied per call.** A predicate, a matcher or a pipeline over values the call doesn't own is built at module scope, data-last and point-free, and applied: `const isShadowKey = isOneOf(SHADOW_KEYS)`, `const describe = UndefinedOr.match({ onUndefined, onDefined })`, `const step = flow(Arr.map(f), Arr.filter(g))`. Never `pipe(x, Arr.map(f), …)` or `isOneOf(KEYS)(key)` at the call.
 - **A step that needs a value only the call has is a statement:** `if` with an early return, `&&`, `||`, `!`, a `let` set in a guard. Not `Bool.and` / `Bool.or` / `Bool.not`, and not a `Bool.match`, `UndefinedOr.match`, `UndefinedOr.map` or `Option.match` with closures over the call's values.

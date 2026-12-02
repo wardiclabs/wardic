@@ -1,8 +1,8 @@
 /**
  * A drag's samples and what shapes them: `Sample`, what `DragRecognizer`'s drags give at each step;
  * `Axis`, the axes one moves on; and the constraints a binding applies to a sample's `offset`, with a
- * rubber band past them (`constrain`, `within`, `withinBounds`), or to keep an element inside a
- * container (`boundsWithin`, `keepPlace` after a resize). A binding moves the element from the
+ * rubber band past them (`constrain`, `within`, `withinBounds`), or to keep a Subject inside a
+ * container (`boundsWithin`, `keepPlace` after a resize). A binding moves the Subject from the
  * shaped samples, and flings it at the end.
  *
  * @example
@@ -129,8 +129,8 @@ const aboveMax = (v: number, range: AxisRange, elastic: number): Option.Option<n
  * Drag.constrain(130, { min: 0, max: 100 }, 0.35) // 110.5
  */
 // Below `min`: `min - (min - v) * elastic`; above `max`: `max + (v - max) * elastic`. Positional: a
-// drag whose constraints bound the element's x/y applies it where the gesture's offset meets where the
-// element started (ADR-0016, *Amendment (#140)*).
+// drag whose constraints bound the Subject's x/y applies it where the gesture's offset meets where the
+// Subject started (ADR-0016, *Amendment (#140)*).
 export const constrain = (v: number, range: AxisRange | undefined, elastic: number): number =>
   Option.fromUndefinedOr(range).pipe(
     Option.flatMap((r) => Option.orElse(belowMin(v, r, elastic), () => aboveMax(v, r, elastic))),
@@ -158,9 +158,9 @@ const rangeWithin = (near: number, far: number, containerNear: number, container
 }
 
 /**
- * The bounds on an element's x and y that keep its box inside `container`, as Motion's drag
- * constraints given an element. On an axis where the box is the bigger they turn around, so it can be
- * dragged to show what overflows and no further. `own` is the element's box with no x or y of its own:
+ * The bounds on a Subject's x and y that keep its box inside `container`, as Motion's drag
+ * constraints given a Subject. On an axis where the box is the bigger they turn around, so it can be
+ * dragged to show what overflows and no further. `own` is the Subject's box with no x or y of its own:
  * its layout box.
  *
  * @example
@@ -180,7 +180,7 @@ const sameRange = (a: AxisRange | undefined, b: AxisRange | undefined): boolean 
     onDefined: (ra) => UndefinedOr.match(b, { onUndefined: () => false, onDefined: (rb) => Bool.and(ra.min === rb.min, ra.max === rb.max) }),
   })
 
-/** Whether two bounds are the same on both axes: a resize that changed neither leaves an element where it is. */
+/** Whether two bounds are the same on both axes: a resize that changed neither leaves a Subject where it is. */
 // #273.
 export const sameBounds = (a: Bounds, b: Bounds): boolean => Bool.and(sameRange(a.x, b.x), sameRange(a.y, b.y))
 
@@ -203,7 +203,7 @@ const keptOn = (value: number, from: AxisRange | undefined, to: AxisRange | unde
   })
 
 /**
- * `position` moved to keep its place, from `from` within `to`: an element's x and y after a resize
+ * `position` moved to keep its place, from `from` within `to`: a Subject's x and y after a resize
  * changes the bounds that keep it inside its container, as Motion's. Only on the axes `axis` moves,
  * and where both bounds have both ends; elsewhere it stays.
  */
@@ -241,7 +241,7 @@ export const within: {
 
 /**
  * A drag's samples with each one's `offset` kept within `bounds`, as `within` keeps one: for a Stream of
- * them. `delta` and `velocity` stay the pointer's: a binding places the element from `offset`, and the
+ * them. `delta` and `velocity` stay the pointer's: a binding places the Subject from `offset`, and the
  * others stay a true record of how the pointer moved.
  *
  * @example

@@ -1,7 +1,7 @@
 /**
  * Shared sources, for the Streams an Environment hands out: each hot and counted, so however many
  * subscribe, one underlying source runs, started by the first subscriber and stopped when the last one
- * leaves. `byTarget` keeps one per target, one observer on each element, and `make` one for the whole
+ * leaves. `byTarget` keeps one per target, one observer on each Subject, and `make` one for the whole
  * Environment. An Environment builds its sources with these, as `@wardic/dom` does, and `counted` shares
  * anything else it opens per target.
  *
@@ -18,7 +18,7 @@
 //
 // One shape under both constructors (#518, ADR-0067 *Amendment (#518)*, decision 3): a target's entry in
 // a `counted` map holds its subscribers' hearings and, while any subscriber holds it, a pump that runs the
-// cold source and hands each element to every hearing, which resumes a waiting subscriber inside the
+// cold source and hands each value to every hearing, which resumes a waiting subscriber inside the
 // call, as the `PubSub` did. The first subscriber opens the entry and starts the pump; the
 // last one's release interrupts it, and the cold source's finalizers run (a listener is removed). The
 // source's end ends every subscriber, and its failure fails them (#618, decision 6). It replaced a
@@ -47,7 +47,7 @@ interface Held<V> {
 /**
  * Values shared by key and counted: the first hold of a key opens its value with `open`, later holds
  * share it, and the last one's release closes it with `close`. A key is held by identity and never
- * hashed, so an element, or a scene's object, is its own key. `open` runs inline, so it mustn't wait.
+ * hashed, so a Subject is its own key. `open` runs inline, so it mustn't wait.
  *
  * @example
  * // One listener set per container, however many readers hold it
@@ -93,7 +93,7 @@ interface Fanned<A> {
 /** A fresh source's entry, with no subscriber, no pump and no end. */
 const fanned = <A>(): Fanned<A> => ({ hearings: new Set(), pump: Option.none(), ended: Option.none() })
 
-/** The pump: `acquire`'s source, each element to every subscriber; its end, kept and handed to each. */
+/** The pump: `acquire`'s source, each Subject to every subscriber; its end, kept and handed to each. */
 const pumpOf = <A>(entry: Fanned<A>, acquire: Effect.Effect<Stream.Stream<A>, never, Scope.Scope>): Effect.Effect<void> =>
   Effect.scoped(
     Effect.flatMap(acquire, (source) => Stream.runForEach(source, (a) => Effect.sync(() => Iter.forEach(entry.hearings, (hearing) => hearing.hear(a))))),

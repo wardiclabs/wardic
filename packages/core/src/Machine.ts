@@ -170,7 +170,7 @@ export const isMachine = (u: unknown): u is Machine<Frame.Frame<unknown>> => Pre
  */
 // Every constructor clamps each step's `dt` here once (#78), in its leaves' steps and in `delay`'s hold,
 // so both drivers clamp and no stepper needs to defend itself; dom's projection pass clamps its own.
-// Inline, not a `clampDt` layer: a layer is one more call per element per frame, which V8 doesn't
+// Inline, not a `clampDt` layer: a layer is one more call per Subject per frame, which V8 doesn't
 // inline (ADR-0028, *Implementation in #94*). Why 500 ms (#23, ADR-0017 *Amendment (#23)*): a stall up
 // to it reaches each consumer whole, so a tween, a spring, decay, inertia or a layout animation lands
 // where wall time puts it, as Motion's time-based animations do; a longer one advances it 500 ms. It
@@ -766,7 +766,7 @@ export type Streamed<F> = F extends Frame.SpringValues ? Frame.MultiPhysics : F
 // with its attributes; per-frame work is unlogged. Every Frame is copied (`owned`) before it's
 // emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11; #895). A
 // Stream, not a Channel: measured 2026-11-02, Stream's own layers were ~5% of a pull of the Clock's
-// ticks, and elements never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
+// ticks, and Subjects never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
 export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stream.Stream<Streamed<F>, never, Clock.Clock> =>
   Stream.unwrap(
     Effect.gen(function* () {
@@ -1546,7 +1546,7 @@ interface KeyLanes {
  *
  * - **A Key rule first** (ADR-0035): the Environment's rule for the key by name, when one takes the
  *   pair, gives the key's whole blend. Core holds none. `@wardic/dom`'s keep a key that hides an
- *   element at its old value until the run's last Frame (ADR-0024, decision 4), grow a value from its
+ *   Subject at its old value until the run's last Frame (ADR-0024, decision 4), grow a value from its
  *   Animatable none (ADR-0015, *Amendment (#61)*), and blend a list item by item.
  * - **Else by value**: the registry's blend. A pair it can't blend is a Discrete pair and switches
  *   at the first Frame past 0 (ADR-0024, decision 3). A pair of numbers the registry blends with
@@ -1673,7 +1673,7 @@ const springProgressOf = (frame: Frame.SpringValues): number => frame.positions[
  * A bag of values tweened from `from` to `to`, each key blended as its Environment blends it: numbers,
  * unit strings, complex values, and its own kinds, such as `@wardic/dom`'s colours. One tween drives every
  * key, so the repeats and `delay` apply to the whole bag. A pair that can't blend switches at the first
- * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides an element.
+ * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides a Subject.
  * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
  * every tick: copy one to keep it.
  *

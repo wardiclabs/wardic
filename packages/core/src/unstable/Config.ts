@@ -1,5 +1,5 @@
 /**
- * The config types a binding's elements and the spine share, each built on {@link ValueKeys}: the keys
+ * The config types a binding's Subjects and the spine share, each built on {@link ValueKeys}: the keys
  * an Environment animates and the values each takes. Empty here, `ValueKeys` is filled by the
  * Environment's binding types (`@wardic/dom/unstable/WardConfig` fills it), so each type keeps its
  * name and its shape whatever fills it.
@@ -52,7 +52,7 @@ export type WardicStagger = (index: number, total: number) => number
 
 /**
  * A path for `x` and `y` to travel along together: from where they start to where they end, the point
- * at each progress, 0 to 1, with a turn (`rotate`, in degrees) for one that turns the element. `arc()`
+ * at each progress, 0 to 1, with a turn (`rotate`, in degrees) for one that turns the Subject. `arc()`
  * makes one; any function of this shape is one, a curve of your own.
  */
 // A Path (#438).
@@ -144,14 +144,14 @@ export interface WardicSkipAnimations {
  * An axis the target leaves out ends where it rests (#574): where a Path in flight was taking it, so
  * one caught mid-air curves back to its line, else where it is.
  * A layout animation reads it where Motion's does, on its layout transition: the `layout` entry when
- * there is one, else the element's transition. On any other value's entry it isn't read.
+ * there is one, else the Subject's transition. On any other value's entry it isn't read.
  */
 export interface WardicTransitionPath {
   readonly path?: WardicPath
 }
 
 /**
- * How an element gets to its target: a spring, a tween, or an inertia, with a value's own transition
+ * How a Subject gets to its target: a spring, a tween, or an inertia, with a value's own transition
  * under its name. With no `type`, a spring field (`stiffness`, `damping`, `mass`, `velocity`,
  * `restDelta`, `restSpeed`, `bounce`, `visualDuration`) makes it a spring, and anything else a tween, so
  * `{ duration: 0.5 }` is a 0.5 s tween. A spring's missing fields are Motion's 100 / 10 / 1, or set by
@@ -167,7 +167,7 @@ export interface WardicTransitionPath {
 export type WardicTransition = WardicTransitionWith<WardicTransitionEntries>
 
 /**
- * A transition with the entries `E` (#301): {@link WardicTransition}'s two arms. A Wardic element's
+ * A transition with the entries `E` (#301): {@link WardicTransition}'s two arms. A Ward's Subject's
  * config checks each transition in it against the entries its keys allow (`WardChecked`).
  */
 export type WardicTransitionWith<E> =
@@ -198,7 +198,7 @@ export type WardicValueKey = Exclude<keyof ValueKeys & string, "transition">
 
 /**
  * A transition's per-value entries: a value's own transition under its name, `default` for every value
- * without one, and `layout` for the element's layout animations. A value runs on its entry, else
+ * without one, and `layout` for the Subject's layout animations. A value runs on its entry, else
  * `default`, else the transition's own fields. Motion's `TransitionWithValueOverrides`.
  */
 // #301; `layout`, ADR-0009 *Amendment (#171)*: a layout animation on `layout`, else `default`, else the
@@ -227,7 +227,7 @@ export type WardicTransitionFor<K extends string> = WardicTransitionWith<WardicV
 
 /**
  * A variant's own transition, or a target's: it runs the animation that variant starts, in place of
- * the element's `transition`, unless `inherit: true` lays it over the element's, its own fields winning.
+ * the Subject's `transition`, unless `inherit: true` lays it over the Subject's, its own fields winning.
  * Motion's.
  */
 // #277, ADR-0048.
@@ -236,7 +236,7 @@ export type WardicVariantTransition = WardicTransition & WardicInherit
 /**
  * A target's **Transition end** (Motion's `transitionEnd`): values set at once, with no
  * animation, once the keys the target animates have landed. Its keys are the target's, so they return to their base when it's no longer active;
- * a target interrupted before it lands never sets them; the target an element renders first sets its
+ * a target interrupted before it lands never sets them; the target a Subject renders first sets its
  * own at once, on a server too.
  */
 export type WardicTransitionEnd = Omit<ValueKeys, "transition">
@@ -255,16 +255,16 @@ export type WardicVariant =
  * Variant names (Motion's `VariantLabels`): one name, or a list of them. A list merges its
  * names' values in order, a later name's winning a key both set. Each key animates on the own
  * transition of the last name that sets it, and each name orchestrates the keys it sets in the
- * element's Variant children. An empty list is no name.
+ * Subject's Variant children. An empty list is no name.
  */
 export type WardicVariantLabels = string | ReadonlyArray<string>
 
 /**
  * A dynamic variant (Motion's `TargetResolver`): called each time the variant is
- * resolved with the element's `custom` (or, for an exit, its `<AnimatePresence custom>`), its values
+ * resolved with the Subject's `custom` (or, for an exit, its `<AnimatePresence custom>`), its values
  * now and their velocities, and returns its target, or another variant's name.
  *
- * One that throws is reported, and only its element is affected: it keeps its last target until the
+ * One that throws is reported, and only its Subject is affected: it keeps its last target until the
  * variant resolves, leaves without that exit, or starts without that variant's values.
  */
 // #979 (group F; ADR-0074, ADR-0007's Amendment): core's one call site catches it, and the failure
@@ -279,29 +279,29 @@ export type WardicVariantResolver = (
 /** Named targets, each a target or a {@link WardicVariantResolver}. */
 export type WardicVariants = Readonly<Record<string, WardicVariant | WardicVariantResolver>>
 
-/** What controls start or set an element to: a target, a variant name or a list of them, or a function of each element's `custom`. Motion's `AnimationDefinition`. */
+/** What controls start or set a Subject to: a target, a variant name or a list of them, or a function of each Subject's `custom`. Motion's `AnimationDefinition`. */
 export type WardicControlsDefinition = WardicVariant | WardicVariantLabels | WardicVariantResolver
 
 /** The mark that tells controls from a target. */
 export const CONTROLS: unique symbol = Symbol("wardic.animationControls")
 
 /**
- * `createAnimationControls()`'s controls: give them as `animate={controls}`, and every element given
+ * `createAnimationControls()`'s controls: give them as `animate={controls}`, and every Subject given
  * them follows `start`, `set` and `stop`. Motion's `LegacyAnimationControls`.
  */
 // #433.
 export interface WardicAnimationControls {
   readonly [CONTROLS]: true
   /**
-   * Animates every element given these controls to `definition`, as a change of its `animate` would,
+   * Animates every Subject given these controls to `definition`, as a change of its `animate` would,
    * its variant children following. `transitionOverride`, when given, is the transition of this change,
-   * over the definition's own, and its stagger. Resolves once each element and its children have landed.
-   * A function definition that throws for one element refuses the call, throwing, with no element changed.
+   * over the definition's own, and its stagger. Resolves once each Subject and its children have landed.
+   * A function definition that throws for one Subject refuses the call, throwing, with no Subject changed.
    */
   readonly start: (definition: WardicControlsDefinition, transitionOverride?: WardicTransition) => Promise<void>
-  /** Sets every element given these controls, and its variant children, at `definition` at once; refused, with none set, as `start` is. */
+  /** Sets every Subject given these controls, and its variant children, at `definition` at once; refused, with none set, as `start` is. */
   readonly set: (definition: WardicControlsDefinition) => void
-  /** Ends every element's running animation where it is. */
+  /** Ends every Subject's running animation where it is. */
   readonly stop: () => void
 }
 
@@ -318,7 +318,7 @@ export type WardicAnimationDefinition = WardicVariantLabels | ValueKeys
 export type WardicTransformPoint = (point: { readonly x: number; readonly y: number }) => { readonly x: number; readonly y: number }
 
 /**
- * What the spine reads of an element's config: its start, its targets, variants and transitions, each
+ * What the spine reads of a Subject's config: its start, its targets, variants and transitions, each
  * gesture's target, its layout, and the callbacks it tells. Every binding's config extends it, with
  * its Environment's own props beside.
  */

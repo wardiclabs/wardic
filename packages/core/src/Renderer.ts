@@ -1,8 +1,8 @@
 /**
- * The Renderer: how an Environment writes animated values to what it draws, an element, a canvas
+ * The Renderer: how an Environment writes animated values to what it draws, a Subject, a canvas
  * context, a native view. It has two halves: `project`, pure, turns a Frame's values into the
  * Environment's own `Patch`, grouping keys as it likes; and `commit` writes a patch onto a target, now.
- * A binding writes its elements through its flush; `applyTo` writes a Frame stream outside one.
+ * A binding writes its Subjects through its flush; `applyTo` writes a Frame stream outside one.
  *
  * @example
  * import * as Renderer from "@wardic/core/Renderer"
@@ -25,11 +25,11 @@ import { traced } from "./internal/tracing.ts"
 export type Patch = Record<string, unknown>
 
 /**
- * An Environment's renderer. Both halves are plain functions, not Effects: they run once per element per
+ * An Environment's renderer. Both halves are plain functions, not Effects: they run once per Subject per
  * frame. `target` is the Environment's own, opaque to core.
  */
 // ADR-0002. `project` is pure, so the Starting style reuses it and no grouping or unit logic is
-// duplicated. The flush gate commits every binding element's patch once per Refresh frame (ADR-0006,
+// duplicated. The flush gate commits every Subject's patch once per Refresh frame (ADR-0006,
 // ADR-0034); an Effect round trip per call would cost a fiber each (ADR-0034,
 // docs/agents/effect-first.md). `@wardic/dom`'s renderer takes an element as its target.
 export class Renderer extends Context.Service<Renderer, {
@@ -42,7 +42,7 @@ export class Renderer extends Context.Service<Renderer, {
 /**
  * Writes each Frame of `stream` onto `target`, projecting its values and committing them, one commit per
  * Frame: for a Frame stream outside a binding, a canvas's, a native view's, a test's. A binding's
- * elements go through its flush instead. `stream` gives Frames of a record of values, as
+ * Subjects go through its flush instead. `stream` gives Frames of a record of values, as
  * `Machine.springValues` and `Machine.animateValues` do.
  *
  * @example

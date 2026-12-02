@@ -13,7 +13,7 @@
  * the filled fields.
  *
  * Each resolver checks once per bag: its result is cached by the bag's identity, so a Wardic
- * element's `transition`, the same object across its Retargets, is checked once. A bag is read
+ * Subject's `transition`, the same object across its Retargets, is checked once. A bag is read
  * once and never again: one changed after its first check keeps the first result (the bags are
  * `readonly` in their types). None of this is on the per-frame path: a resolver runs when an
  * animation is built or started.
@@ -183,25 +183,25 @@ export const union = <const Cs extends ReadonlyArray<Check<any>>>(members: Cs): 
 
 const NOT_ARRAY = expected("array")
 
-/** `element`'s failure for the value at index `i`, under it, or `None`. */
+/** The item check's failure for the value at index `i`, under it, or `None`. */
 const elementFailure = (element: Check<unknown>, value: unknown, i: number): Option.Option<string> => {
   const checked = element(value)
   if (checked === true) return Option.none()
   return Option.some(under(`[${i}]`, checked))
 }
 
-/** The first of `values` that `element` rejects, its failure under its index, or `true`. */
+/** The first of `values` the item check rejects, its failure under its index, or `true`. */
 const elementsOf = (element: Check<unknown>, values: ReadonlyArray<unknown>): true | string =>
   Option.getOrElse(Arr.findFirst(values, (value, i) => elementFailure(element, value, i)), (): true => true)
 
-/** An array, each element passing `element`. */
+/** An array, each item passing the item check. */
 export const array = <A>(element: Check<A>): Check<ReadonlyArray<A>> =>
   make("array", Arr.isArray, (value) => {
     if (!Arr.isArray(value)) return NOT_ARRAY
     return elementsOf(element, value)
   })
 
-/** An array of one element or more, each passing `element`: an empty one is missing its first. */
+/** An array of one item or more, each passing the item check: an empty one is missing its first. */
 export const nonEmptyArray = <A>(element: Check<A>): Check<Arr.NonEmptyReadonlyArray<A>> =>
   make("array", Arr.isArray, (value) => {
     if (!Arr.isArray(value)) return NOT_ARRAY
@@ -209,13 +209,13 @@ export const nonEmptyArray = <A>(element: Check<A>): Check<Arr.NonEmptyReadonlyA
     return elementsOf(element, value)
   })
 
-/** The tuple `elements`' failure at index `i` of `values`: missing, or its element's. */
+/** The tuple's failure at index `i` of `values`: missing, or its item check's. */
 const tupleElementFailure = (values: ReadonlyArray<unknown>) => (element: Check<unknown>, i: number): Option.Option<string> => {
   if (i >= values.length) return Option.some(under(`[${i}]`, MISSING))
   return elementFailure(element, values[i], i)
 }
 
-/** An array of exactly `elements`' length, each passing its own: a missing one, then one past the end, fail. */
+/** An array of exactly the tuple's length, each item passing its own check: a missing one, then one past the end, fail. */
 export const tuple = <const Cs extends ReadonlyArray<Check<any>>>(elements: Cs): Check<{ readonly [K in keyof Cs]: TypeOf<Cs[K]> }> =>
   make("array", Arr.isArray, (value) => {
     if (!Arr.isArray(value)) return NOT_ARRAY
