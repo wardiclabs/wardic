@@ -33,17 +33,8 @@ const fade = createRune({
   transition: { type: "tween", duration: 0.25 },
 })
 
-/**
- * A layout's pages, as motion with no markup: `outlet` is what the router shows, and what this gives
- * is a ward for each page on the page, the one that came and the one it took the place of until that
- * has faded out, popped out of the flow where it was (`pop`). The wards are the layout's, since a
- * navigation ends everything the leaving page made, and each page's root is its ward's Subject
- * (`subject`): the layout moves an element it didn't render, with nothing around it. A server's markup
- * is the page's own, so the page there as the site opens has no entrance (`initial: false`).
- */
-export function createPages(outlet: Accessor<JSX.Element>) {
-  return createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fade, { pop: true })
-}
+// A page that's going steps out of the flow where it was, so the next is in place at once.
+const stepsOut = createRune({ pop: true })
 
 /** The layout: the switch, what the router says while a page is held, and its pages around the outlet. */
 export default function Waiting(props: { readonly children?: JSX.Element }) {
@@ -78,7 +69,12 @@ export default function Waiting(props: { readonly children?: JSX.Element }) {
  */
 function Pages(props: { readonly children?: JSX.Element }) {
   const outlet = children(() => props.children)
-  const pages = createPages(outlet)
+  // A ward for each page on the page: the one that came, and the one it took the place of until that has
+  // faded out. The wards are the layout's, since a navigation ends everything the leaving page made, and
+  // each page's root is its ward's Subject (`subject`): the layout moves an element it didn't render, with
+  // nothing around it. A server's markup is the page's own, so the page there as the site opens has no
+  // entrance (`initial: false`).
+  const pages = createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fade, stepsOut)
   // Each page as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={pages()}>{(page) => <>{page.item}</>}</For>
 }

@@ -11,7 +11,7 @@ import type { Product } from "@wardic/example-storefront-shared/server"
 import type { JSX } from "@solidjs/web"
 import { arc } from "@wardic/solid"
 import { createRune, createWard, createWards, Presence } from "@wardic/solid/hooks"
-import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
+import { action, createEffect, createMemo, createOptimistic, createSignal, For, Match, Show, Switch } from "solid-js"
 import { addToCart } from "~/server/store.ts"
 
 const PIECES = PRODUCTS.slice(0, 6)
@@ -38,14 +38,8 @@ const slide = createRune({
 // The photo's flight bows a little (#438): Motion's default layout tween, along an arc.
 const FLIGHT = { layout: { type: "tween", duration: 0.45, ease: [0.4, 0, 0.1, 1], path: arc({ strength: 0.25 }) } } as const
 
-/**
- * A piece's page, as motion with no markup: `heroes()` is a ward for each piece on it. Another id keeps
- * this route, and so this page: its content leaves and enters by its own wards, the last piece sliding
- * off as the next slides on. Not on the page's first render, where the photo flies (`initial: false`).
- */
-export function createPieceTurn(piece: Accessor<Product | undefined>) {
-  return createWards({ value: piece, key: (shown) => shown.id, initial: false }, slide, { pop: true })
-}
+// The piece leaving steps out of the flow where it was, so the next is in place at once.
+const stepsOut = createRune({ pop: true })
 
 /**
  * The layout: a `<Presence>` around the router's outlet, the one boundary here that's a component. A
@@ -153,7 +147,10 @@ export function CatalogueList() {
 export function CataloguePiece() {
   const params = useParams()
   const piece = createMemo(() => pieceOf(params.id))
-  const heroes = createPieceTurn(piece)
+  // A ward for each piece on the page. Another id keeps this route, and so this page: its content leaves
+  // and enters by its own wards, the last piece sliding off as the next slides on. Not on the page's
+  // first render, where the photo flies (`initial: false`).
+  const heroes = createWards({ value: piece, key: (shown) => shown.id, initial: false }, slide, stepsOut)
   // The page's own ward, on its own root.
   const page = createWard(fade)
   return (
