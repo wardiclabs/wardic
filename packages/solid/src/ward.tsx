@@ -786,6 +786,13 @@ export interface WardInternals {
    * nothing is set.
    */
   readonly variantChild?: boolean | undefined
+  /**
+   * Whether it carries its variants whatever its config sets (probe: behaviour-runes, the follow grill's
+   * Q1): a hook ward's. Its config is all its runes, so its own variant node is always the one a ward
+   * that follows it joins, however it names its states, and it's never a **Listening ward** (#398), whose
+   * element builds a node of its own from its props. Left out, it carries them by its config alone.
+   */
+  readonly carries?: boolean | undefined
 }
 
 
@@ -928,6 +935,9 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
 
 /** Whether a config carries its variants (#398): it sets `variants` or `inherit`. */
 const carriesVariants = (config: WardConfigValues): boolean => Bool.or(Predicate.isNotUndefined(config.variants), Predicate.isNotUndefined(config.inherit))
+
+/** Whether a ward made with `internal` and `config` carries its variants (#398): by its config, or by its maker's word (a hook ward's). */
+const carriesFor = (internal: WardInternals, config: WardConfigValues): boolean => Bool.or(internal.carries === true, carriesVariants(config))
 
 /** A child made with `{ parent }` naming a Listening ward (#398's Q10). */
 const LISTENING_PARENT =
@@ -2141,7 +2151,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       fixed: () => fixedOver(written),
       parent,
       chosen: Predicate.isNotUndefined(internal.parent),
-      carries: carriesVariants(initialConfig),
+      carries: carriesFor(internal, initialConfig),
       provided: node.provided,
       layoutGroup,
       node,
@@ -2409,7 +2419,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     fixed: () => internal.fixed,
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
-    carries: carriesVariants(atSetup),
+    carries: carriesFor(internal, atSetup),
     provided: appear.provided,
     layoutGroup: useLayoutGroupId(),
     node: undefined,

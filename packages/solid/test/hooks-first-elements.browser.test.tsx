@@ -14,6 +14,9 @@
 //   and names `whileHover: "lift"` hands `lift` to the photo that follows it, as a `w.*` child does.
 // - VF2: that card still follows the grid: it enters by the grid's names, resolved against its own
 //   variants, at its place in the grid's stagger.
+// - VF4: a card with no variants of its own hands its `lift` on too (the follow grill's review). It
+//   passed with the hooks' old empty `variants` and passes without it: a pin of that shape, which the
+//   empty set's removal was asked about, not a fix.
 import { Dynamic, dynamic, type JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import { domAnimation } from "@wardic/solid"
@@ -189,6 +192,29 @@ describe("a hook ward on what a component renders, in a browser (probe: hooks-fi
     await until(() => Number(getComputedStyle(card).opacity) > 0.99, 2000, "the card in, by the grid's names")
     await hover(card, () => matrixOf(card).m42 < -7.5)
     await until(() => matrixOf(photo).a > 1.19, 1000, "the photo at the card's lift")
+    card.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 1, pointerType: "mouse", bubbles: true }))
+    await until(() => matrixOf(photo).a < 1.01, 1000, "and back as the hover ends")
+    unmount()
+  })
+
+  it("VF4: a card that follows a grid and names whileHover lift with no variants of its own still hands lift to the photo that follows it", async () => {
+    const Grid = (): JSX.Element => {
+      const grid = createWard({ variants: { hidden: {}, shown: {} }, initial: "hidden", animate: "shown" })
+      // A Variant child by its own word (Q26), naming a gesture and drawing nothing of its own.
+      const card = createWard(BOX, { follow: grid, whileHover: "lift" })
+      const photo = createWard(BOX, { follow: card, variants: { lift: { scale: 1.2 } }, transition: QUICK })
+      return (
+        <div {...grid}>
+          <div class="card" {...card}>
+            <span class="photo" {...photo} />
+          </div>
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => <Grid />)
+    const card = host.querySelector<HTMLElement>(".card")!
+    const photo = host.querySelector<HTMLElement>(".photo")!
+    await hover(card, () => matrixOf(photo).a > 1.19)
     card.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 1, pointerType: "mouse", bubbles: true }))
     await until(() => matrixOf(photo).a < 1.01, 1000, "and back as the hover ends")
     unmount()

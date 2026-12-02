@@ -323,9 +323,6 @@ const fillOf = (front: boolean, playing: boolean, progress: number) => {
 // halves of the play's triangle while it's still. Each has the same four corners in both, so one
 // morphs into the other.
 const ICON = { true: "pause", false: "play" } as const
-// The button names the two, so its icon's shapes can follow it: it says them from a function, which
-// a follower can't see into, and draws nothing of its own in either.
-const says = createRune({ variants: { pause: {}, play: {} } })
 const leftHalf = createRune({ tag: "path", variants: { pause: { d: "M6 5 L9 5 L9 19 L6 19 Z" }, play: { d: "M7 5 L13 8.5 L13 15.5 L7 19 Z" } } })
 const rightHalf = createRune({ tag: "path", variants: { pause: { d: "M15 5 L18 5 L18 19 L15 19 Z" }, play: { d: "M13 8.5 L19 12 L19 12 L13 15.5 Z" } } })
 const morphs = createRune({ transition: { type: "spring", stiffness: 300, damping: 24 } })
@@ -582,7 +579,7 @@ export function createOrbitDial(pieces: ReadonlyArray<Product>) {
     }
   })
   // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
-  const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, says, gives)
+  const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, gives)
   const icon = { left: createWard({ follow: play }, leftHalf, morphs), right: createWard({ follow: play }, rightHalf, morphs) }
   return { orbit, piece, details, stage, wheel, cards, glow, names, count, price, dots, play, icon }
 }

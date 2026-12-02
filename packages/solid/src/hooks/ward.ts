@@ -50,7 +50,7 @@ import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
-import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -721,16 +721,18 @@ const HANDED = new WeakSet<object>()
 
 /**
  * What every ward the hooks make tells them, through its internals: each element it's handed, the
- * presence it's made under, and, in development, that an element's props read its `style`. One object,
- * shared by every hook ward's internals.
+ * presence it's made under, and, in development, that an element's props read its `style`. And what it
+ * tells the base ward: it carries its variants whatever its runes set (the follow grill's Q1), so a ward
+ * that follows it joins it however it names its states. One object, shared by every hook ward's internals.
  */
-export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled"> = {
+export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled" | "carries"> = {
   handed: (element, ward) => {
     WARD_ON.set(element, ward)
     if (DEV) HANDED.add(ward)
   },
   madeUnder: (ward, presence) => void PRESENCE_ON.set(ward, presence),
   styled: (ward) => void STYLE_READ.add(ward),
+  carries: true,
 }
 
 /**
@@ -2252,8 +2254,48 @@ const takingOf = (configs: ReadonlyArray<RuneConfig>, joinedNow: () => Joined): 
   return joinedNow
 }
 
+// Module state (#460, Q7): in development, each ward whose runes name no state as they're written (the
+// follow grill's Q2), held weakly: what a ward that follows one is warned of. A ward is its own request's.
+const NAMING_NOTHING = new WeakSet<object>()
+
+// Module state (#460, Q7): in development, each leader a follower has been warned of already, held weakly:
+// once a leader, however many follow it (Q6). A ward is its own request's.
+const WARNED_OF = new WeakSet<object>()
+
+/** Development's word for a ward that follows one naming no state (Q2): it's made, and follows nothing. */
+const FOLLOWS_NOTHING =
+  "createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or name its states in `animate`."
+
+/** In development, the word for a ward following `leader` where `leader` names no state: once for that leader (Q2, Q6). */
+const warnIfFollowingNothing = (leader: object | undefined): void => {
+  if (Predicate.isUndefined(leader)) return
+  if (!NAMING_NOTHING.has(leader)) return
+  if (WARNED_OF.has(leader)) return
+  WARNED_OF.add(leader)
+  console.warn(FOLLOWS_NOTHING)
+}
+
+/**
+ * `make`, warning in development when a ward follows one that names no state, once for that leader (the
+ * follow grill's Q2 and Q6), on a server too. A leader is judged by its runes as they're written: one that
+ * names its states through a function, a getter or a function rune may name them, and is never warned of.
+ * In a production build, `make` as it is.
+ */
+const warnsFollowingNothing = (make: WardMaker): WardMaker => {
+  if (!DEV) return make
+  return ((...written: ReadonlyArray<Rune>) => {
+    warnIfFollowingNothing(knownBeforeFunctionRunes(written, "follow"))
+    const ward = (make as (...runes: ReadonlyArray<Rune>) => HookWard)(...written)
+    if (namesNothing(written)) NAMING_NOTHING.add(ward)
+    return ward
+  }) as WardMaker
+}
+
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
-const wardOf =
+const wardOf = (begin: () => Begun, open: boolean): WardMaker => warnsFollowingNothing(wardMakerOf(begin, open))
+
+/** {@link wardOf}'s maker, without development's word on a ward following one that names nothing. */
+const wardMakerOf =
   (begin: () => Begun, open: boolean): WardMaker =>
   (...written) => {
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,

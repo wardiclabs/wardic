@@ -31,6 +31,7 @@
  * @module
  */
 import type { JSX } from "@solidjs/web"
+import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
@@ -180,7 +181,18 @@ type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" 
  */
 export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
   readonly variants?: Readonly<Record<string, RuneVariant>> | undefined
-  /** The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself. */
+  /**
+   * The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself.
+   * The ward it follows may name its states in place (`animate: "open"`), through a function
+   * (`animate: () => STATE[String(open())]`, one name or several), or by a function rune's: a hook ward
+   * carries its variants whatever it sets. One that names no state at all has nothing to follow, which
+   * development says once for it.
+   *
+   * @example
+   * const STATE = { true: "open", false: "closed" } as const
+   * const panel = createWard({ initial: "closed", animate: () => STATE[String(open()) as "true" | "false"] })
+   * const chevron = createWard({ follow: panel }, createRune({ variants: { open: { rotate: 180 }, closed: { rotate: 0 } } }))
+   */
   readonly follow?: AnyWard | undefined
   /** Whether it's shown: it enters from `initial` when true; when false it leaves by `exit`, then hides. */
   readonly show?: Accessor<boolean> | undefined
@@ -973,9 +985,8 @@ export interface RuneFacts {
   /** Whether it gives the ward a key: one of the ward config's, and not the hooks' own. */
   readonly givesTheWard: boolean
   /**
-   * Whether it has to be joined, key by key ({@link joined}): it follows, or times its followers; it
-   * names states and has no variants of its own; or its `variants` carry timing, or are an
-   * accessor's or a getter's ({@link variantsNeedJoining}).
+   * Whether it has to be joined, key by key ({@link joined}): it follows, or times its followers; or
+   * its `variants` carry timing, or are an accessor's or a getter's ({@link variantsNeedJoining}).
    */
   readonly joins: boolean
   /** Whether it gives a callback, which the ward calls with what it tells: joined where it's beside another rune. */
@@ -1004,15 +1015,13 @@ const FACTS = new WeakMap<object, RuneFacts>()
 
 /**
  * `rune`'s facts ({@link RuneFacts}), worked out of its keys, each read once. Read untracked: a getter
- * is called for whether it names states, and not followed. With `fixes` for a rune that keeps them.
+ * read here isn't followed. With `fixes` for a rune that keeps them.
  */
 const factsOf = (rune: Loose, kept: boolean): RuneFacts => {
   const keys = Object.keys(rune)
   let fixes: Record<string, unknown> | undefined
   if (kept) fixes = {}
   let seen = 0
-  let names = false
-  let variants = false
   let joins = false
   let callback = false
   let gives = false
@@ -1025,16 +1034,11 @@ const factsOf = (rune: Loose, kept: boolean): RuneFacts => {
     if (OWN_KEYS.has(key)) return
     gives = true
     if (key === "variants") {
-      variants = true
       if (variantsNeedJoining(rune)) joins = true
     }
-    // Its names as they're written: one behind an accessor isn't seen here.
-    if (TARGET_KEYS.has(key) && isLabels(rune[key])) names = true
     if (AS_GIVEN.has(key)) callback = true
     if (Predicate.isNotUndefined(fixes)) fixes[key] = fixOf(rune, key)
   })
-  // It names states and has no variants of its own: a ward given as a parent has to carry them.
-  if (names && !variants) joins = true
   // Whether it's a ward's config alone is asked of a rune kept, as a ward may be made of it alone;
   // of any other it's asked where it is, so it isn't worked out here for every rune of every ward.
   let plain = false
@@ -1192,17 +1196,38 @@ const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, cus
   return Arr.reduce(Arr.ensure(labels), undefined as unknown, (target, name) => mergeObjects(target, variantWith(variants[name], custom)))
 }
 
-/**
- * Whether `config` names a variant with no `variants` of its own: a leader that only names, as Motion
- * allows. A ward given as a parent has to carry its variants (#398), so the hooks give it an empty set.
- * Its names as they're written: one behind an accessor isn't seen here.
- */
-const namesWithoutVariants = (config: Loose): boolean => {
-  if ("variants" in config) return false
-  return Iter.some(TARGET_KEYS, (key) => isLabels(config[key]))
+/** Whether a value written at a target key may name a state: a name, a function, or Animation controls, which can start one. */
+const mayNameBy = (value: unknown): boolean => Bool.or(Bool.or(isLabels(value), Predicate.isFunction(value)), AnimationControls.isAnimationControls(value))
+
+/** Whether `rune`'s `key`, as it's written, may name a state ({@link mayNameBy}), or is a getter's, which isn't called here. */
+const mayNameAt = (rune: Loose, key: string): boolean => {
+  const descriptor = Object.getOwnPropertyDescriptor(rune, key)
+  if (Predicate.isUndefined(descriptor)) return false
+  if (Predicate.isNotUndefined(descriptor.get)) return true
+  return mayNameBy(descriptor.value)
 }
 
-const NO_VARIANTS: Loose = {}
+/** The keys that give a ward names whatever its targets say: its own `variants`, its `inherit`, or a ward it follows, whose it hands on. */
+const NAMES_GIVEN_BY: ReadonlySet<string> = new Set(["variants", "inherit", "follow"])
+
+/**
+ * Whether a ward of `rune` may name a state a follower takes: one that sets a key of
+ * {@link NAMES_GIVEN_BY}, or at any target key may name one ({@link mayNameAt}). A function rune, and any
+ * value that isn't a plain rune, may: neither is read here.
+ */
+const mayName = (rune: Rune): boolean => {
+  if (isFunctionRune(rune)) return true
+  if (!isPlain(rune)) return true
+  if (Iter.some(NAMES_GIVEN_BY, (key) => key in rune)) return true
+  return Iter.some(TARGET_KEYS, (key) => mayNameAt(rune, key))
+}
+
+/**
+ * Whether a ward of `runes` names no state at all, as they're written (the follow grill's Q2): what a ward
+ * that follows it is warned of in development. Nothing is read to say so: a function, a getter or a
+ * function rune may name one, and isn't called.
+ */
+export const namesNothing = (runes: ReadonlyArray<Rune>): boolean => !Arr.some(runes, mayName)
 
 /** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
 const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"]
@@ -1221,7 +1246,6 @@ const namesGesture = (config: Loose): boolean => Arr.some(GESTURE_KEYS, (key) =>
 export const isPlainConfig = (config: RuneConfig): boolean => {
   const loose = config as Loose
   if (Iter.some(OWN_KEYS, (key) => key in loose)) return false
-  if (namesWithoutVariants(loose)) return false
   // A getter's variants are read where the ward reads them; a plain object is checked here.
   const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
   if (Predicate.isUndefined(descriptor)) return true
@@ -1428,8 +1452,8 @@ const combinedAt = (configs: ReadonlyArray<object>, at: number, steps: WeakMap<o
  * (`{ show }`, the row's own runes, and where it popped), a ward of one rune, a ward of several.
  *
  * A rune has to be joined that follows, or times its followers, whose names and timing are
- * resolved as each key is read; that names states and has no variants of its own; whose `variants`
- * carry timing, or are an accessor's or a getter's ({@link variantsNeedJoining}); or that gives a
+ * resolved as each key is read; whose `variants` carry timing, or are an accessor's or a getter's
+ * ({@link variantsNeedJoining}); or that gives a
  * callback beside the source. What's fixed over a config is a function the ward calls for a key's
  * value, and a callback's value is the function itself, which the ward calls with what it tells:
  * fixed that way, `onUpdate` was asked for and never told (HY5). A callback of the source's own is
@@ -1631,13 +1655,9 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
   // A follower that names a gesture of its own keeps the name, and is a Variant child by its own word (Q26).
   const variantChild = following && Arr.some(loose, namesGesture)
 
-  // A leader that names variants and has none carries an empty set, so a follower can join it (#398).
-  const named = !keys.has("variants") && loose.some(namesWithoutVariants)
-  if (named) keys.add("variants")
-  const variants = (): unknown => {
-    if (named) return NO_VARIANTS
-    return variantsWithTiming(across("variants"))
-  }
+  // A leader that names its states and has no `variants` needs none to be followed: every hook ward
+  // carries its variants (`HOOK_TOLD`, the follow grill's Q1).
+  const variants = (): unknown => variantsWithTiming(across("variants"))
   /** A target key's value: a follower's own names resolved against its variants, but a gesture's, which it keeps (Q26). */
   const target = (key: string): unknown => {
     const value = across(key)

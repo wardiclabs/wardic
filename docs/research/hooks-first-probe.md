@@ -2623,6 +2623,62 @@ After the review, HS9 (a Stage's `createRuneWith` at run time, red with the plai
 behaviour's API clash in T19 (red with its API unchecked) closed the last two gaps (7908140a). The whole browser tier
 at 7908140a, on the bench box with nothing else running: 3,268 passed, none failed, the load-sensitive tests among them.
 
+### `follow` and how a leader names its states
+
+Found building the storefront's orbit dial: a leader whose names come from a function
+(`createWard({ initial: false, animate: () => ICON[String(playing())] })`) couldn't be followed. A ward made with
+`{ follow: leader }` threw the main entry's error, on a server and in a browser: "ward(config, { parent }): the parent
+given carries no variants … (#398)". The base ward refuses a parent that doesn't carry its variants, a **Listening ward**,
+whose element builds a variant node of its own from its props, so a child joining the ward would join the wrong node. The
+hooks worked round it for a leader naming its states in place, giving it an empty `variants` (`NO_VARIANTS`), and saw
+names written in place alone. The dial named its two states in an empty-variants rune to get by.
+
+**Settled in a grill, the follow grill (the owner's, Q1 to Q9):**
+
+- **A hook ward carries its variants, whatever its runes set** (Q1). Its config is all its runes, so its own variant node
+  is always the one a follower joins: it's never a Listening ward. The hooks say so through one internal flag every hook
+  ward's internals carry (`carries` in `HOOK_TOLD`), and the base ward reads it where it says whether a ward carries
+  (`carriesFor` in `ward.tsx`, its diff shown to the owner first). The main entry's own `ward(config, { parent })` keeps
+  #398's check as it was. `NO_VARIANTS` and both places that sent a leader naming in place down the joined path to get
+  it went (the review found the second, in `factsOf`), so such a leader is read through, as any plain rune is.
+- **A leader that names nothing** (Q2, Q6): no `variants` or `inherit`, no `follow`, and no name, function, getter or
+  Animation controls at any target key, as its runes are written, nothing called to tell; a function rune may name, and
+  isn't read. A ward that follows one is made, and development says once for that leader, on a server too:
+  "createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or
+  name its states in `animate`." No error. A leader naming its states through a function, a getter or a function rune
+  is never warned of.
+- **The dial** names its states through its function alone (Q4).
+- **Measured** (Q7): the size script alone, every app within −0.1% and +0.0% of the commit before.
+
+**The tests** (Q5), each red first, or by a mutation (the hooks' flag set to `false`) where the code was in: FO1, a
+follower of a leader naming through a function, one name and several, starting at the name it gives and following it;
+FO2, the same on a server, where it threw; FO3, one warning a leader that names nothing, in the hooks' words, in a
+browser and on a server, none for one naming through a function or a getter; FO4, a leader made of a function rune
+(`createRune(fn)`), whose ward is finished over a holder, followed with nothing said; and today's #398 tests, unedited
+(`listening-ward`, `variants`, `given-ward`, the hydrated ones, `server` and `inferred-keys`).
+
+**The review** (two axes) found a function rune's leader warned of: `createRune(fn)` is a frozen plain object, so it read
+as a rune naming nothing. FO4's "nothing said" was added, seen to fail, and passes with a function rune counted as one
+that may name. It asked whether dropping the empty `variants` lost Q26 for a follower naming a gesture with no
+`variants` of its own: VF4 pins that shape (a card with no variants hands its `lift` to its photo), and passes with the
+empty set and without it, so nothing was lost. A follower's photo never took the leader's names through such a card,
+before or after. Open, for the owner: a ward that follows only to leave with its leader (Q12, Q20) is warned of all the
+same when its leader names nothing.
+
+**Left, and recorded** (Q9): the follower's side has the same blind spot. A follower that names a gesture of its own
+keeps the name and is a Variant child by its own word (Q26), but only where the name is written in place: one behind a
+function (`whileHover: () => "lift"`) isn't seen.
+
+**The main entry's words a hook ward can still reach** (Q3), found by reading the base ward, none reproduced, none
+changed:
+
+- A Feature missing under `makeWard({ features })`: dom's `missingMessage` says to add it to a `<WardicProvider>` or a
+  `<LazyWardic>` (`ward.tsx`'s layout, gesture and drag warnings).
+- A ward spread on two elements at once: `secondElement("ward(config)")`, by that name.
+- A ward made inside a spread (`<div {...createWard(…)} />`): `REMADE`, whose way out is written with `ward(config)`.
+- A key still loading as the ward is made: `loadingAtSetup` and `STARTS_AT_PENDING`, as `ward(config)`, the latter
+  with the component's `initial={false}`.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
