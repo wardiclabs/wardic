@@ -584,6 +584,10 @@ _Avoid_: primitive (a **Primitive** is what produces Frames), plugin, feature (a
 Settings for **Wards** that an app holds as a value (`createConfigScope`, on the hooks): their **Config transition**, their reduced motion, whether their animations are a **Skipped animation**, and where a drag's points are. It is a **Rune**, which gives a Ward made beside it those settings as its own, and it carries `within`, which builds a subtree under it, every Ward made there reading it as a `WardicConfig`'s elements read theirs. Scopes layer as Runes join, a later one's settings winning and its transition laid field by field over the one before; one nested in another's `within` without it replaces what it gives. A page's own settings sit under every scope. Not Effect's `Scope`, which in core is a resource's lifetime.
 _Avoid_: context, config provider, scope (alone: Effect's word here).
 
+**Wardic scope**:
+A page of its own inside the page (`createWardicScope`, on the hooks): an **Environment**, the **Features** its elements have, and its settings, as a page's setup takes them, for the **Wards** made in its `within`. Its runtime is made where it's made and ends with that owner. It takes none of the page's settings; a **Config scope** around it still reaches its Wards, under what it sets itself. It carries `within` alone, and is no **Rune**: a Ward is made in a scope, not given one. `<WardicProvider>` is a **Utility** over it. Not Effect's `Scope`.
+_Avoid_: provider (the utility's name, not the thing), context, scope (alone: Effect's word here).
+
 **Utility** (on the hooks):
 A hook built from **Wards** and **Runes** alone, as an app would build it, knowing nothing of an **Environment**'s details: `w.<tag>` over `createWard`, `<Presence>` over its presence scope.
 _Avoid_: helper, primitive, capability (a **Capability rune** is what isn't one).

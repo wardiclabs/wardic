@@ -26,10 +26,11 @@ import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import * as Bool from "effect/Boolean"
 import { constUndefined, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
-import { getOwner } from "solid-js"
+import { DEV, getOwner } from "solid-js"
 import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
 import { setPageConfig } from "../wardic-config.tsx"
-import type { WardicContextValue } from "../runtime.ts"
+import { type WardicContextValue, whenIdle } from "../runtime.ts"
+import { warnWithoutSpans } from "../spans-check.ts"
 
 /**
  * A page's settings: `<WardicProvider>`'s props, without its children and its `features`, which a
@@ -166,7 +167,18 @@ const install = (options: PageOptions): void => {
   }
   let page: WardicContextValue | undefined
   setPageContext(() => {
-    if (Predicate.isUndefined(page)) page = pageContextOf(options)
+    if (Predicate.isUndefined(page)) {
+      page = pageContextOf(options)
+      // A tracer that reads no Wardic span, development's word at the page as at a scope (the gap grill's
+      // Q45), at the browser's idle time once the page's first ward has asked. The page lives as long as
+      // the page: nothing cancels it.
+      if (DEV) warnAtIdle(page)
+    }
     return page
   })
+}
+
+/** Development's word on `value`'s tracer, at the browser's idle time. */
+const warnAtIdle = (value: WardicContextValue): void => {
+  whenIdle(() => warnWithoutSpans(value.runtime))
 }

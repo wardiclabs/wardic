@@ -11,6 +11,7 @@ import { createContext, useContext } from "solid-js"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import type * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
+import { useInWardicScope } from "./wardic-context.ts"
 
 // `null` for none, as the binding's other contexts: Solid 2 throws on a read of a context made with
 // `undefined` and no provider above, and most elements have no `WardicConfig` above them.
@@ -86,10 +87,18 @@ export const useConfigContext = (): WardicConfigValue.WardicConfigValue | undefi
   return given
 }
 
-/** The nearest `WardicConfig`'s settings, else the page's own, or none. Internal. */
+/**
+ * The nearest `WardicConfig`'s settings, else the page's own, or none. Under a Wardic scope with no
+ * config between, none: a scope is a page of its own inside the page, and takes none of the page's
+ * settings (probe: behaviour-runes, the scopes round's Q20). Internal.
+ */
 export const useWardicConfig = (): WardicConfigValue.WardicConfigValue | undefined => {
   const given = useContext(WardicConfigContext)
   if (Predicate.isNotNull(given)) return given
-  return pageConfig()
+  const page = pageConfig()
+  // Asked of the scope around only where the page has settings: most pages give none.
+  if (Predicate.isUndefined(page)) return undefined
+  if (useInWardicScope()) return undefined
+  return page
 }
 

@@ -1,7 +1,8 @@
 /**
- * `WardicProvider` for Solid 2 (`@wardic/solid`, #209): one Effect runtime for a
- * subtree, as the Solid 1 binding's provider (`../../provider.tsx`), over the same runtime and
- * services (`../../runtime.ts`). What Solid 2 changes:
+ * A Wardic scope for Solid 2 (`@wardic/solid`, #209): one Effect runtime for a subtree, as the Solid 1
+ * binding's provider (`../../provider.tsx`), over the same runtime and services (`../../runtime.ts`).
+ * `<WardicProvider>` is a utility over the hooks' `createWardicScope` now (probe: behaviour-runes, the
+ * scopes round's Q45), which makes one with `scopeOf`. What Solid 2 changes:
  *
  * - **No `batch`.** Solid 2 batches every update on a microtask, and a read lags its setter until
  *   then. The flush gate needs a frame's Starting-style switches to have reached the elements
@@ -33,7 +34,8 @@ import type * as Renderer from "@wardic/core/Renderer"
 import type * as FlushGate from "@wardic/dom/FlushGate"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import { type HeadTag, isServer, type JSX, useHead } from "@solidjs/web"
-import { createContext, DEV, flush, getOwner, isHydrating, onCleanup, onSettled, runWithOwner, untrack, useContext } from "solid-js"
+import { DEV, flush, getOwner, isHydrating, onCleanup, onSettled, runWithOwner, untrack, useContext } from "solid-js"
+import { WardicContext } from "./wardic-context.ts"
 import * as Context from "effect/Context"
 import * as Report from "@wardic/dom/Report"
 import * as Feature from "@wardic/dom/unstable/Feature"
@@ -70,13 +72,6 @@ const applyAndFlush = (apply: () => void): void => {
 }
 
 /**
- * The runtime and services a provider carries down its subtree; `null` outside one. Solid 2 takes
- * an `undefined` default for none, and its `useContext` then throws its own error outside a
- * provider: `null` keeps Wardic's, which names the hook.
- */
-const WardicContext = createContext<WardicContextValue | null>(null)
-
-/**
  * The page's own context (probe: hooks-first): what `setupWardic` gives, read where no provider is
  * above. `undefined` until an app calls it, so an app that doesn't keeps today's errors.
  */
@@ -111,7 +106,7 @@ const waitingEnvMessage = (): string => {
  * build folds `isServer` and drops the server render's code, where `Bool.match` kept it (#518: 8.4 KB
  * gzipped in every Solid 2 app). `env` and `appear` are read once, as the provider's docs say.
  */
-const contextOf = (given: Parameters<typeof WardicProvider>[0]): WardicContextValue => {
+const contextOf = (given: ScopeProps): WardicContextValue => {
   if (isServer) return serverContext(given.env, WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion))
   return clientContext(
     given.env,
@@ -125,19 +120,11 @@ const contextOf = (given: Parameters<typeof WardicProvider>[0]): WardicContextVa
 }
 
 /**
- * Puts Wardic in your app: every Wardic element sits under one. Give it the Environment, `DomLive` in
- * a browser, and the Features your elements use.
- *
- * @example
- * <WardicProvider env={DomLive} features={[domAnimation]}>
- *   <App />
- * </WardicProvider>
- * @see https://wardic.dev/reference/solid/provider/wardic-provider
+ * What a Wardic scope is made of (`<WardicProvider>`'s props, without its children; probe: behaviour-runes,
+ * the scopes round's Q45): its Environment, its Features and its settings. Internal: the hooks'
+ * `createWardicScope` takes them, and a page's setup.
  */
-// As the Solid 1 binding's: one runtime made once from `env` (#51: built on first need), disposed on
-// unmount, inert during a server render (ADR-0021). reducedMotion is read as each animation starts
-// (ADR-0029), a WardicConfig's over it (#434); appear (ADR-0044, #585) on the server once.
-export function WardicProvider(props: {
+export interface ScopeProps {
   /**
    * The Environment Wardic runs in: `DomLive` in a browser, from `@wardic/dom`, with Effect's own Layers merged beside it, and
    * `WardicSpans` for Wardic's spans. Read once, and built at once: a Layer that waits as it builds fails it.
@@ -172,8 +159,17 @@ export function WardicProvider(props: {
   readonly features?: Feature.FeaturesProp | undefined
   /** In development, a `wardic.*` element under it throws, so every element ships only its Features. */
   readonly strict?: boolean | undefined
-  readonly children?: JSX.Element
-}): JSX.Element {
+}
+
+/**
+ * A Wardic scope (probe: behaviour-runes, the scopes round's Q45): today's `<WardicProvider>`'s body,
+ * made where it's called, and its `within`, which renders what it builds under it as that provider
+ * rendered its children. Internal: the hooks' `createWardicScope`.
+ */
+// As the Solid 1 binding's provider: one runtime made once from `env` (#51: built on first need),
+// disposed with its owner, inert during a server render (ADR-0021). reducedMotion is read as each
+// animation starts (ADR-0029), a WardicConfig's over it (#434); appear (ADR-0044, #585) on the server once.
+export const scopeOf = (props: ScopeProps): ((build: () => JSX.Element) => JSX.Element) => {
   const value = contextOf(props)
   // Disposing the runtime closes its Scope: the projection system, then the gate (#132). Its
   // disposal rejects first, ending every `animateLayout` still waiting: their flights won't end (#257).
@@ -185,7 +181,7 @@ export function WardicProvider(props: {
   disposed.catch(constUndefined)
   disposals.set(value, disposed)
   onCleanup(() => {
-    abort(new DOMException("The WardicProvider was disposed before its layout animations ended.", "AbortError"))
+    abort(new DOMException("The WardicProvider, or Wardic scope, was disposed before its layout animations ended.", "AbortError"))
     // Its Features end first, then the runtime they stand on (#511).
     void value.features.dispose()
   })
@@ -204,7 +200,8 @@ export function WardicProvider(props: {
       }),
     )
   }
-  return <WardicContext value={value}>{props.children}</WardicContext>
+  // What it builds read in JSX, where it tracks, as the provider's children were.
+  return (build) => <WardicContext value={value}>{build()}</WardicContext>
 }
 
 /**
@@ -341,7 +338,7 @@ const disposals = new WeakMap<WardicContextValue, Promise<never>>()
  * registers its own where it renders, at the shell, and a page with none has no such place, so
  * `setupWardic` registers it itself (`hooks/setup.ts`). Internal.
  */
-export const pageContextOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
+export const pageContextOf = (props: ScopeProps): WardicContextValue => {
   const value = pageValueOf(props)
   disposals.set(value, new Promise<never>(constUndefined))
   sections.set(value, sectionOf(value, Feature.ROOT, props))
@@ -349,7 +346,7 @@ export const pageContextOf = (props: Omit<Parameters<typeof WardicProvider>[0], 
 }
 
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
-const pageValueOf = (props: Omit<Parameters<typeof WardicProvider>[0], "children">): WardicContextValue => {
+const pageValueOf = (props: ScopeProps): WardicContextValue => {
   // eslint-disable-next-line solid/reactivity -- a server renders once: its props read as its context is made
   if (isServer) return serverContext(props.env, WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
   return contextOf(props)

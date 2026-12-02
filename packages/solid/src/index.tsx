@@ -14,9 +14,10 @@ export {
   useWardicFiber,
   useWardicGate,
   useWardicRuntime,
-  WardicProvider,
   LazyWardic,
 } from "./provider.tsx"
+/** `<WardicProvider>`: a utility over the hooks' `createWardicScope` (probe: behaviour-runes, the scopes round's Q45). */
+export { WardicProvider } from "./hooks/wardic-provider.tsx"
 /**
  * **Features** (#511, ADR-0067): what a Slim element (`w.*`, `w.ward()`) has only when it's chosen, on
  * a `WardicProvider` or a `LazyWardic` (`features={[colors]}`), each its own import so an app ships
