@@ -2,14 +2,11 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product, Wishlist } from "@wardic/example-storefront-shared/server"
-import { createGrip, createRune, createReorder, createWard, createWards, type DraggingWard, type RowWard } from "@wardic/solid/hooks"
-import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
+import { createGrip, createRune, createReorder, createWard, createWards } from "@wardic/solid/hooks"
+import { action, createEffect, createMemo, createOptimistic, createSignal, For, Loading, Show, until, untrack } from "solid-js"
 import { visitorName } from "~/lib/store.ts"
 import { moveInSharedWishlist, resetSharedWishlist } from "~/server/store.ts"
 import { sharedWishlistFeed } from "~/server/wishlist.ts"
-
-/** Who moved which piece last. */
-type Move = NonNullable<Wishlist["lastMove"]>
 
 // A row's motion, in runes that each do one thing. The runes a list is given are every row's, joined
 // into one ward: the first says what a row calls its states, and the next two say what "held" is.
@@ -101,36 +98,19 @@ export function createSharedWishlist() {
 }
 
 /**
- * The list's rows, as motion with no markup, for a `wishlist` to reorder.
- *
- * - `list` is the list's group: spread it on the list's element. `rows()` is a ward for each piece, in
- *   the order shown, the list's behaviour for it (`list.item`) and the runes above.
- * - `grip(row)` is a row's grip, made once in each row: the row is dragged by it alone, or moved with
- *   the keys from it, and its look follows its row's.
+ * The list's group, for a `wishlist` to reorder: spread it on the list's element, and give each row
+ * `list.item(piece)`, the group's rune for it.
  *
  * The group tells of each hold and each reorder, and each is the wishlist's to act on: a hold's start
  * puts the piece in my hand; a reorder that changed the order is a move to save, with the piece and the
  * order it left; the hold's end, after it, lets the piece go.
  */
-export function createWishRows(wishlist: ReturnType<typeof createSharedWishlist>) {
+export function createWishReorder(wishlist: ReturnType<typeof createSharedWishlist>) {
   const list = createReorder({ each: wishlist.order, onReorder: wishlist.reorder })
-  // Each piece's row: the list's behaviour for it, and the looks every row shares.
-  const rows = createWards(wishlist.order, (row) => list.item(row.item), states, lift, shadow, springy)
   createEffect(list.when("holdStart"), (start) => wishlist.hold(start.value))
   createEffect(list.when("reorderEnd"), (end) => wishlist.drop(end.value, end.values))
   createEffect(list.when("holdEnd"), () => wishlist.release())
-  // A row's grip picks it up: while it has one, a press on its photo or its name doesn't drag it, and
-  // the grip is where the keys are. Its look follows its row's.
-  const grip = (row: RowWard<string> & DraggingWard) => createWard(createGrip(row), { follow: row }, handle)
-  return { list, rows, grip }
-}
-
-/**
- * The last move's line, as motion with no markup: a ward for the move there now, and one for the move
- * it replaced until that has faded. A move there as the page opens doesn't fade in.
- */
-export function createMoveLines(last: Accessor<Move | undefined>) {
-  return createWards({ value: last, initial: false }, fade)
+  return list
 }
 
 const productOf = (id: string): Product | undefined => PRODUCTS.find((product) => product.id === id)
@@ -150,12 +130,16 @@ export default function SharedWishlist() {
 
   // The list, under the page's `<Loading>`: its order reads the store.
   const List = () => {
-    const rows = createWishRows(wishlist)
+    const list = createWishReorder(wishlist)
+    // Each piece's row, in the order shown: the list's rune for it, and the looks every row shares.
+    const rows = createWards(wishlist.order, (row) => list.item(row.item), states, lift, shadow, springy)
     return (
-      <ul class="wish-list" {...rows.list}>
-        <For each={rows.rows()}>
+      <ul class="wish-list" {...list}>
+        <For each={rows()}>
           {(row) => {
-            const grip = rows.grip(row)
+            // A row's grip picks it up: while it has one, a press on its photo or its name doesn't drag
+            // it, and the grip is where the keys are. Its look follows its row's.
+            const grip = createWard(createGrip(row), { follow: row }, handle)
             return (
               <li class="wish" data-id={row.item} {...row}>
                 <img src={photoOf(row.item).thumb} width="56" height="56" alt="" draggable="false" />
@@ -180,7 +164,9 @@ export default function SharedWishlist() {
 
   // Who moved what last, under the foot's `<Loading>`: it reads the store too.
   const Moved = () => {
-    const lines = createMoveLines(wishlist.lastMove)
+    // A ward for the move there now, and one for the move it replaced until that has faded. A move there
+    // as the page opens doesn't fade in.
+    const lines = createWards({ value: wishlist.lastMove, initial: false }, fade)
     return (
       <For each={lines()}>
         {(line) => (

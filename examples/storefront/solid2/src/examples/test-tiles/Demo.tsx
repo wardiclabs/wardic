@@ -17,10 +17,14 @@ const DEPTHS: ReadonlyArray<{ readonly id: Depth; readonly label: string }> = [
 /** A tile's turn over: a spring that lands with a little give, as a slab set down does. */
 const TURN = { type: "spring", visualDuration: 0.6, bounce: 0.25 } as const
 
-// A tile's motion, in runes that each do one thing.
+/** How far a tile is turned about its own upright, by whether it shows its recipe. */
+const TURNED = { true: { rotateY: 180 }, false: { rotateY: 0 } } as const
 
-/** Turned over about its own upright while `turned()`, on the turn's spring. */
-const turnsOver = (turned: Accessor<boolean>) => createRune({ animate: () => ({ rotateY: turned() ? 180 : 0 }), transition: { rotateY: TURN } })
+/** The wall's depth, by whose depth the tiles turn in, and each tile's own: one or the other is none. */
+const WALL_DEPTH = { wall: DEPTH, tile: "none" } as const
+const OWN_DEPTH = { tile: DEPTH, wall: 0 } as const
+
+// A tile's motion, in runes that each do one thing.
 
 // Pressed, it gives a little, as a slab does under a thumb.
 const give = createRune({ whileTap: { scale: 0.96 } })
@@ -33,17 +37,20 @@ const give = createRune({ whileTap: { scale: 0.96 } })
 const seenAs = (depth: Accessor<number>, glaze: string) => createRune({ style: () => ({ transformPerspective: depth(), "--glaze": glaze }) })
 
 /**
- * A test tile, as state with no markup: `turned()` is whether it shows its recipe, and `tile`, its ward,
- * turns it over on a tap, Enter or Space (#355), presses in under a tap, and turns in `depth()` px of its
- * own. Spread `tile` on the button.
+ * A test tile, as state: `turned()` is whether it shows its recipe, and `turns` the tile's rune, which
+ * turns it over on a tap, Enter or Space (#355): a function rune, since it listens to the ward it's
+ * part of.
  */
-export function createTestTile(tile: TestTile, depth: Accessor<number>) {
+export function createTestTile() {
   const [turned, setTurned] = createSignal(false)
-  const ward = createWard(turnsOver(turned), give, seenAs(depth, colourOf(tile.glaze)))
-  createEffect(ward.when("tap"), () => {
-    setTurned((was) => !was)
+  const turns = createRune((tile) => {
+    createEffect(tile.when("tap"), () => {
+      setTurned((was) => !was)
+    })
+    // Turned over about its own upright while it's turned, on the turn's spring.
+    return { animate: () => TURNED[String(turned()) as "true" | "false"], transition: { rotateY: TURN } }
   })
-  return { turned, tile: ward }
+  return { turned, turns }
 }
 
 /** A wall of glaze test tiles: a tap turns one over to its recipe, in a depth of its own or the wall's. */
@@ -51,20 +58,20 @@ export default function TestTiles() {
   const [depth, setDepth] = createSignal<Depth>("tile")
   // The wall's depth, `perspective`, is its children's: every tile seen from the wall's middle. A bare
   // number is px, as on any length.
-  const wall = createWard({ style: () => ({ perspective: depth() === "wall" ? DEPTH : "none" }) })
+  const wall = createWard({ style: () => ({ perspective: WALL_DEPTH[depth()] }) })
   return (
     <div class="test-tiles">
       <div class="segmented depth-switch" role="group" aria-label="Depth">
         <For each={DEPTHS}>
           {(one) => (
-            <button aria-pressed={depth() === one.id ? "true" : "false"} onClick={() => setDepth(one.id)}>
+            <button aria-pressed={String(depth() === one.id) as "true" | "false"} onClick={() => setDepth(one.id)}>
               {one.label}
             </button>
           )}
         </For>
       </div>
       <ul class="test-tile-wall" {...wall}>
-        <For each={TILES}>{(tile) => <Tile tile={tile} ownDepth={depth() === "tile" ? DEPTH : 0} />}</For>
+        <For each={TILES}>{(tile) => <Tile tile={tile} ownDepth={OWN_DEPTH[depth()]} />}</For>
       </ul>
     </div>
   )
@@ -72,17 +79,24 @@ export default function TestTiles() {
 
 /** A tile, `ownDepth` its own depth in px, or 0 for none: then the wall's is the one it turns in. */
 function Tile(props: { readonly tile: TestTile; readonly ownDepth: number }) {
-  const made = createTestTile(props.tile, () => props.ownDepth)
+  const made = createTestTile()
+  // It turns, presses in under a tap, and turns in its own depth.
+  const tile = createWard(made.turns, give, seenAs(() => props.ownDepth, colourOf(props.tile.glaze)))
   const recipeId = `recipe-${props.tile.glaze.id}`
+  // Turned, its recipe describes it.
+  const describedBy = () => {
+    if (made.turned()) return recipeId
+    return undefined
+  }
   return (
     <li>
       <button
         class="test-tile"
-        {...made.tile}
+        {...tile}
         // Its name stays the glaze's as it turns, as a toggle's should; turned, its recipe describes it.
         aria-label={`${props.tile.glaze.name}, ${props.tile.glaze.finish}`}
-        aria-describedby={made.turned() ? recipeId : undefined}
-        aria-pressed={made.turned() ? "true" : "false"}
+        aria-describedby={describedBy()}
+        aria-pressed={String(made.turned()) as "true" | "false"}
       >
         {/* The face turned away is inert: nothing on it is reached. */}
         <span class="test-tile-face front" inert={made.turned()}>

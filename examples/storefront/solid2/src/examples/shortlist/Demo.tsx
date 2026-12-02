@@ -13,23 +13,24 @@ const lift = createRune({ whileDrag: { scale: 1.03, "box-shadow": "var(--shadow-
 const springy = createRune({ transition: { type: "spring", stiffness: 520, damping: 34 } })
 
 /**
- * A shortlist in the order its visitor wants, as motion and state with no markup. `list` is the
- * list's group, spread on the list's element, and `rows()` is a ward for each piece, in its order, the
- * list's behaviour for it: dragged up and down, or moved with the keys.
+ * A shortlist in the order its visitor wants, as state: `order()` is its pieces in their order, and
+ * `list` the list's group, spread on the list's element, with `list.item(piece)` the group's rune for
+ * each: dragged up and down, or moved with the keys.
  */
 export function createShortlist(pieces: ReadonlyArray<Product>) {
   const [order, setOrder] = createSignal(pieces)
   const list = createReorder({ each: order, onReorder: setOrder })
-  const rows = createWards(order, (row) => list.item(row.item), lift, springy)
-  return { list, rows }
+  return { order, list }
 }
 
 export default function Shortlist() {
   const shortlist = createShortlist(PIECES)
+  // A ward for each piece, in its order: the list's rune for it, and the looks every piece shares.
+  const rows = createWards(shortlist.order, (row) => shortlist.list.item(row.item), lift, springy)
 
   return (
     <ol class="shortlist" {...shortlist.list}>
-      <For each={shortlist.rows()}>
+      <For each={rows()}>
         {(row) => (
           <li class="shortlist-row" data-id={row.item.id} {...row}>
             {/* A row's place among the rows, as it is now. */}

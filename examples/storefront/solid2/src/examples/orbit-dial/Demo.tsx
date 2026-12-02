@@ -3,8 +3,8 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { arc, createAnimationFrame, createSpring, createTransform, createVelocity } from "@wardic/solid"
-import { createPresence, createRune, createRuneWith, createWard, createWards, Presence, type Rune, type RowWard } from "@wardic/solid/hooks"
-import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, Errored, For, Loading, Match, onFlush, Show, Switch } from "solid-js"
+import { createPresence, createRune, createRuneWith, createWard, createWards, Presence } from "@wardic/solid/hooks"
+import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, Errored, For, Loading, Match, onFlush, Show, Switch, untrack } from "solid-js"
 import { arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 import { holdsFocus, inertAsItLeaves, modal } from "~/lib/behaviours.ts"
 import { useReducedMotion } from "~/lib/preferences.tsx"
@@ -264,15 +264,26 @@ const counter = rollsBy(26)
 const ticks = rollsBy(16)
 
 /**
- * Text that rolls over a character at a time, like an odometer, as motion with no markup: a list of
- * one for each of its `places`, keyed by the character there. A place whose character changes rolls
- * the last one out and the next in, by `way`; one whose character stays stays still, so 09 to 10 rolls
- * both, and 01 to 02 only the second.
+ * Text that rolls over a character at a time, like an odometer: a list of wards for each of its
+ * `places`, keyed by the character there. A place whose character changes rolls the last one out and
+ * the next in, by `way`; one whose character stays stays still, so 09 to 10 rolls both, and 01 to 02
+ * only the second.
  */
-export function createOdometer(text: Accessor<string>, places: number, way: Accessor<number>) {
-  const turns = createRune({ custom: way })
-  return Array.from({ length: places }, (_, place) =>
-    createWards({ value: createMemo(() => text()[place] ?? ""), key: (character) => character, initial: false }, rolls, ticks, turns),
+function Odometer(props: { readonly text: string; readonly places: number; readonly way: number }) {
+  // Its places are its own from the start: read once.
+  const count = untrack(() => props.places)
+  // Each place's wards: the character there now, and the one it replaced until that has rolled out.
+  const places = Array.from({ length: count }, (_, place) =>
+    createWards({ value: createMemo(() => props.text[place] ?? ""), key: (character) => character, initial: false }, rolls, ticks, { custom: () => props.way }),
+  )
+  return (
+    <For each={places}>
+      {(place) => (
+        <span class="orbit-digit">
+          <For each={place()}>{(digit) => <span {...digit}>{digit.item}</span>}</For>
+        </span>
+      )}
+    </For>
   )
 }
 
@@ -370,34 +381,23 @@ const risesIn = createRune({
   },
 })
 
+// The details' frame says "closed" and "open"; everything in them follows it in and out.
+const opens = createRune({ initial: "closed", animate: "open" })
+
 /**
- * A piece's details in a dialog over the dial, as motion and state with no markup.
- *
- * - `showing()` is the piece whose details are on the page: the open one, and still it while they
- *   leave (`createPresence`), so they have their piece to draw until they've gone.
- * - `frame` is the details' ward, and its presence's: it says "closed" and "open", and is out of reach
- *   as it leaves. The `backdrop`, the `sheet`, the `text`, the `closer` (the close button) and the
- *   `actions` (adding to the cart) follow it in and out.
- * - `photo(piece, ...runes)` is a piece's photo's ward, made where its card is on the dial and again
- *   in its details. The two share a `layoutId`, so the photo is tossed from the dial into the details
- *   along an arc, and back as they close: a leaving ward hands the twins inside it to their others, and
- *   stays on the page until they've landed.
- * - `dialog()` is the dialog's own ward, made where it's drawn: `modal(close)`, which says it's a
- *   dialog and has Escape close it, and the focus, while it's open.
+ * A piece's photo, where its card is on the dial and again in its details. The two share a `layoutId`,
+ * so the photo is tossed from the dial into the details along an arc, and back as they close: a leaving
+ * ward hands the twins inside it to their others, and stays on the page until they've landed.
+ */
+const twinOf = (piece: Product) => createRune({ layoutId: `orbit-photo-${piece.id}` })
+
+/**
+ * A piece's details in a dialog over the dial, as state: `open()` is the piece whose details are open,
+ * `show(piece)` opens them, and `close()` closes them.
  */
 export function createPieceDetails() {
   const [open, setOpen] = createSignal<Product>()
-  const close = () => setOpen(undefined)
-  const frame = createWard({ initial: "closed", animate: "open" }, inertAsItLeaves)
-  const backdrop = createWard({ follow: frame }, dims)
-  const sheet = createWard({ follow: frame }, unfolds)
-  const text = createWard({ follow: frame }, risesIn)
-  const closer = createWard({ follow: frame }, fades)
-  const actions = createWard({ follow: frame }, fades)
-  const showing = createPresence(frame, open)
-  const photo = (piece: Product, ...runes: ReadonlyArray<Rune>) => createWard({ layoutId: `orbit-photo-${piece.id}` }, tossed, ...runes)
-  const dialog = () => createWard(modal(close), holdsFocus)
-  return { showing, open: setOpen, close, frame, backdrop, sheet, text, closer, actions, photo, dialog }
+  return { open, show: setOpen, close: () => setOpen(undefined) }
 }
 
 // While the rest of the details load, their lines wait in grey, pulsing one after another, a wave down
@@ -418,29 +418,20 @@ const linesRise = createRune({
 const WAITING_LINES = 9
 
 /**
- * The rest of a piece's details, fetched as its dialog opens, as state and motion with no markup. The
- * dial knows a piece's name, price and photo, which its details show at once; the rest is the
- * store's, asked for here.
+ * The rest of a piece's details, fetched as its dialog opens, as state. The dial knows a piece's name,
+ * price and photo, which its details show at once; the rest is the store's, asked for here.
  *
  * - `fetch()` is the piece from the store, an async memo (`product(id)`, the router's query, cached by
  *   key): made and read under `<Loading>`, so the waiting lines show until the store answers. Made
  *   inside the boundary's `<Errored>` too, so "Try again" asks again.
- * - `waiting()` is the waiting lines' wards: made under a `<Presence>`, so as the details replace
- *   them they leave by it, fading out under the details rather than vanishing.
- * - `arrived()` is the details' wards: they rise in line by line.
+ * - `pulses(line)` is a waiting line's rune: a wave of grey down them, still under reduced motion.
  */
 export function createPieceInfo(piece: Product) {
   const reduced = useReducedMotion()
-  const fetch = () => createMemo(() => product(piece.id))
-  const waiting = () => ({
-    root: createWard(fadesOut),
-    line: (index: number) => createWard({ animate: () => PULSE[String(reduced()) as "true" | "false"](index) }),
-  })
-  const arrived = () => {
-    const root = createWard(arrives)
-    return { root, line: () => createWard({ follow: root }, linesRise) }
+  return {
+    fetch: () => createMemo(() => product(piece.id)),
+    pulses: (line: number) => createRune({ animate: () => PULSE[String(reduced()) as "true" | "false"](line) }),
   }
-  return { fetch, waiting, arrived }
 }
 
 /** How a piece's stock reads. */
@@ -464,16 +455,14 @@ const pressesIn = createRune({ whileTap: { scale: 0.96 } })
 const lingers = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.3 } } })
 
 /**
- * "Add to cart" for one piece, as state and motion with no markup: the Saved for later example's fly-in.
- * The piece's photo is tossed up to the cart's icon in the header along the cart's own arc, and shrinks
- * away into it.
+ * "Add to cart" for one piece, as state: the Saved for later example's fly-in. The piece's photo is
+ * tossed up to the cart's icon in the header along the cart's own arc, and shrinks away into it.
  *
- * - `copies()` is a ward for the holder of a hidden copy of the photo, and `twin(copy)` the copy's,
- *   made of `arrivalTwin` as Saved's rows' photos are: the twin of the one that appears in the cart
- *   button as the piece is added, so Wardic flies that one there from it. The details' photo is the
- *   dial's twin already, so the copy is the cart's. An add takes the copy away as its twin comes; a
- *   new one, under a `layoutId` of its own, takes its place as the store answers, so the next add
- *   flies a photo of its own, and none flies back.
+ * - `copy()` is the id of a hidden copy of the photo, made of `arrivalTwin` as Saved's rows' photos
+ *   are: the twin of the one that appears in the cart button as the piece is added, so Wardic flies that
+ *   one there from it. The details' photo is the dial's twin already, so the copy is the cart's. An add
+ *   takes the copy away as its twin comes; a new one, under an id of its own, takes its place as the
+ *   store answers, so the next add flies a photo of its own, and none flies back.
  * - `add()` adds one. `adding()` is true until the store answers, and `ended()` says how it went for
  *   two seconds. Under reduced motion, nothing flies.
  */
@@ -492,12 +481,10 @@ export function createAddToCart(piece: Product) {
     return () => clearTimeout(reset)
   })
   // The copy, while no add is on its way: taken away at once as one starts, with "Adding…".
-  const shownCopy = createMemo(() => {
+  const copy = createMemo(() => {
     if (adding()) return undefined
     return tossId()
   })
-  const copies = createWards({ value: shownCopy, key: (id) => id, initial: false }, lingers)
-  const twin = (copy: RowWard<string>) => createWard(arrivalTwin(() => copy.item))
   const buy = action(function* (id: string) {
     setAdding(true)
     try {
@@ -519,8 +506,7 @@ export function createAddToCart(piece: Product) {
     void buy(id)
     if (!reduced()) onFlush(() => arrive({ id, src: photoOf(piece.id).small }))
   }
-  const press = createWard(pressesIn)
-  return { copies, twin, add, adding, ended, press }
+  return { copy, add, adding, ended }
 }
 
 function messageOf(error: unknown): string {
@@ -528,63 +514,31 @@ function messageOf(error: unknown): string {
   return String(error)
 }
 
+/** The cards sway on the wheel as it turns at `speed`, as if they hung from it: the faster, the further. */
+const swaysBy = (speed: Accessor<number>) => createRune({ style: { rotate: createTransform(speed, [-8, 0, 8], [10, 0, -10]) } })
+
 /**
- * The collection on an orbit dial, as motion and state with no markup: the stage, the wheel and a
- * card for each piece, each card's look runes beside the place the orbit gives it, and its photo,
- * which flies into the piece's details as the card at the front is chosen; the glow; the piece's name
- * and the count rolling over as the dial turns, and its price counting to the next; a dot for each
- * piece, the front one filling up as autoplay counts down; and the play button's icon, morphing
- * between pause and play.
+ * A glint crosses a card as it turns past the front, at its `place`, the light staying where it is as
+ * the card goes by: brighter the faster the dial turns, at `speed`, and gone once it stops.
  */
-export function createOrbitDial(pieces: ReadonlyArray<Product>) {
-  const details = createPieceDetails()
-  const orbit = createOrbit(pieces.length, { choose: (index) => details.open(pieces[index]) })
-  const piece = createMemo(() => pieces[orbit.at()] as Product)
-
-  // The cards sway on the wheel as it turns, as if they hung from it: the faster, the further.
-  const sways = createRune({ style: { rotate: createTransform(orbit.speed, [-8, 0, 8], [10, 0, -10]) } })
-
-  // A glint crosses a card as it turns past the front, the light staying where it is as the card goes
-  // by: brighter the faster the dial turns, and gone once it stops.
-  const glints = (place: Accessor<number>) =>
-    createRune({
-      style: {
-        x: createTransform(place, [-1, 1], ["120%", "-120%"]),
-        opacity: createMemo(() => Math.min(1, Math.abs(orbit.speed()) / 2.5) * Math.max(0, 1 - Math.abs(place()))),
-      },
-    })
-
-  const stage = createWard(orbit)
-  const wheel = createWard(orbit.wheel)
-  const cards = pieces.map((one, index) => ({
-    piece: one,
-    index,
-    spoke: createWard(orbit.spoke(index)),
-    ward: createWard(orbit.card(index), sways, lifts, springy),
-    photo: details.photo(one),
-    glint: createWard(glints(orbit.place(index))),
-  }))
-  const glow = createWard({ animate: () => ({ "background-color": glazeOf(piece()) }), transition: { type: "tween", duration: 0.9, ease: "easeOut" } })
-  const names = createWards({ value: piece, key: (shown) => shown.id, initial: false }, rolls, counter, createRune({ custom: orbit.way }))
-  // The count rolls over digit by digit, the same way; the price counts its way to the next.
-  const count = createOdometer(() => pad(orbit.at() + 1), 2, orbit.way)
-  const price = createCounting(() => piece().price, 100)
-  const dots = pieces.map((one, index) => {
-    const front = createMemo(() => orbit.at() === index)
-    return {
-      piece: one,
-      index,
-      pill: createWard({ animate: () => PILL[String(front()) as "true" | "false"], transition: { type: "spring", stiffness: 500, damping: 36 } }),
-      fill: createWard({ style: { scaleX: createMemo(() => fillOf(front(), orbit.playing(), orbit.progress())) } }),
-    }
+const glintsAt = (place: Accessor<number>, speed: Accessor<number>) =>
+  createRune({
+    style: {
+      x: createTransform(place, [-1, 1], ["120%", "-120%"]),
+      opacity: createMemo(() => Math.min(1, Math.abs(speed()) / 2.5) * Math.max(0, 1 - Math.abs(place()))),
+    },
   })
-  // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
-  const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, gives)
-  const icon = { left: createWard({ follow: play }, leftHalf, morphs), right: createWard({ follow: play }, rightHalf, morphs) }
-  return { orbit, piece, details, stage, wheel, cards, glow, names, count, price, dots, play, icon }
-}
+
+// The glow behind the front card takes on its glaze slowly.
+const slowly = createRune({ transition: { type: "tween", duration: 0.9, ease: "easeOut" } })
+
+// A dot's pill grows and shrinks on a stiff spring.
+const stretches = createRune({ transition: { type: "spring", stiffness: 500, damping: 36 } })
 
 const PIECES = PRODUCTS
+
+/** Each piece with its place on the dial, from 0: a card and a dot each. */
+const CARDS = PIECES.map((piece, index) => ({ piece, index }))
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -594,8 +548,41 @@ const PLAY_LABEL = { true: "Stop turning", false: "Turn on its own" } as const
 // The card at the front opens its details; another turns to the front.
 const CARD_LABEL = { true: "Open", false: "Show" } as const
 
+/**
+ * The collection on an orbit dial: the stage, the wheel and a card for each piece, each card's look
+ * runes beside the place the orbit gives it, and its photo, which flies into the piece's details as the
+ * card at the front is chosen; the glow; the piece's name and the count rolling over as the dial turns,
+ * and its price counting to the next; a dot for each piece, the front one filling up as autoplay counts
+ * down; and the play button's icon, morphing between pause and play.
+ */
 export default function OrbitDial() {
-  const { orbit, piece, details, stage, wheel, cards, glow, names, count, price, dots, play, icon } = createOrbitDial(PIECES)
+  const details = createPieceDetails()
+  const orbit = createOrbit(PIECES.length, { choose: (index) => details.show(PIECES[index]) })
+  const piece = createMemo(() => PIECES[orbit.at()] as Product)
+  // The stage turns the dial, and the wheel the cards ride turns with it. Every card sways as it turns.
+  const stage = createWard(orbit)
+  const wheel = createWard(orbit.wheel)
+  const sways = swaysBy(orbit.speed)
+  const glow = createWard({ animate: () => ({ "background-color": glazeOf(piece()) }) }, slowly)
+  // The name rolls over as the dial turns, from the side it's turning from; the price counts its way to
+  // the next.
+  const names = createWards({ value: piece, key: (shown) => shown.id, initial: false }, rolls, counter, { custom: orbit.way })
+  const price = createCounting(() => piece().price, 100)
+  // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
+  const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, gives)
+  const pauseLeft = createWard({ follow: play }, leftHalf, morphs)
+  const pauseRight = createWard({ follow: play }, rightHalf, morphs)
+  // The details, and their presence's: `showing()` is the piece whose details are on the page, the open
+  // one and still it while they leave, so they have their piece to draw until they've gone. The frame
+  // is out of reach as it leaves; the backdrop, the sheet, the text, the close button and the actions
+  // (adding to the cart) follow it in and out.
+  const frame = createWard(opens, inertAsItLeaves)
+  const showing = createPresence(frame, details.open)
+  const backdrop = createWard({ follow: frame }, dims)
+  const sheet = createWard({ follow: frame }, unfolds)
+  const text = createWard({ follow: frame }, risesIn)
+  const closer = createWard({ follow: frame }, fades)
+  const actions = createWard({ follow: frame }, fades)
 
   return (
     <>
@@ -603,26 +590,35 @@ export default function OrbitDial() {
         <div class="orbit-stage" {...stage} role="region" aria-roledescription="carousel" aria-label="The collection on a dial: drag it, scroll it sideways, or use the arrow keys">
           <div class="orbit-glow" {...glow} />
           <div class="orbit-wheel" {...wheel}>
-            <For each={cards}>
-              {(card) => {
-                const photo = photoOf(card.piece.id)
+            <For each={CARDS}>
+              {(one) => {
+                const photo = photoOf(one.piece.id)
+                // Whether it's the card at the front: its label and `aria-current` say so.
+                const front = createMemo(() => orbit.at() === one.index)
+                // Its spoke and its card take their place on the dial; its card sways, lifts and springs,
+                // its photo is the details' twin, and a glint crosses it as it turns past the front.
+                const spoke = createWard(orbit.spoke(one.index))
+                const card = createWard(orbit.card(one.index), sways, lifts, springy)
+                const twin = createWard(twinOf(one.piece), tossed)
+                const glint = createWard(glintsAt(orbit.place(one.index), orbit.speed))
+                const spokeProps = spoke.with({ style: { "--i": one.index } })
                 return (
-                  <div class="orbit-spoke" {...card.spoke.with({ style: { "--i": card.index } })}>
+                  <div class="orbit-spoke" {...spokeProps}>
                     <button
                       class="orbit-card"
-                      {...card.ward}
+                      {...card}
                       tabindex="-1"
-                      aria-label={`${CARD_LABEL[String(orbit.at() === card.index) as "true" | "false"]} ${card.piece.name}`}
-                      aria-current={String(orbit.at() === card.index) as "true" | "false"}
+                      aria-label={`${CARD_LABEL[String(front()) as "true" | "false"]} ${one.piece.name}`}
+                      aria-current={String(front()) as "true" | "false"}
                     >
-                      <span class="orbit-photo" {...card.photo}>
+                      <span class="orbit-photo" {...twin}>
                         <img src={photo.small} srcset={srcsetOf(photo)} sizes="220px" width={photo.width} height={photo.height} alt="" draggable="false" />
-                        <span class="orbit-glint" {...card.glint} />
+                        <span class="orbit-glint" {...glint} />
                       </span>
                     </button>
                     <span class="orbit-mark" aria-hidden="true" />
                     <span class="orbit-numeral" aria-hidden="true">
-                      {pad(card.index + 1)}
+                      {pad(one.index + 1)}
                     </span>
                   </div>
                 )
@@ -638,14 +634,8 @@ export default function OrbitDial() {
               {pad(orbit.at() + 1)} of {pad(PIECES.length)}
             </span>
             <span aria-hidden="true">
-              <For each={count}>
-                {(place) => (
-                  <span class="orbit-digit">
-                    <For each={place()}>{(digit) => <span {...digit}>{digit.item}</span>}</For>
-                  </span>
-                )}
-              </For>{" "}
-              / {pad(PIECES.length)}
+              {/* The count rolls over digit by digit, the way the name does. */}
+              <Odometer text={pad(orbit.at() + 1)} places={2} way={orbit.way()} /> / {pad(PIECES.length)}
             </span>
           </span>
           <div class="orbit-names">
@@ -667,16 +657,23 @@ export default function OrbitDial() {
             ‹
           </button>
           <ol class="orbit-dots">
-            <For each={dots}>
-              {(dot) => (
-                <li>
-                  <button class="orbit-dot" {...dot.pill} aria-label={`Show ${dot.piece.name}`} aria-pressed={String(orbit.at() === dot.index) as "true" | "false"} onClick={() => orbit.go(dot.index)}>
-                    <span class="orbit-pill">
-                      <span class="orbit-fill" {...dot.fill} />
-                    </span>
-                  </button>
-                </li>
-              )}
+            <For each={CARDS}>
+              {(one) => {
+                const front = createMemo(() => orbit.at() === one.index)
+                // Its pill is long while its card is at the front, and fills as autoplay counts down to
+                // the next.
+                const pill = createWard({ animate: () => PILL[String(front()) as "true" | "false"] }, stretches)
+                const fill = createWard({ style: { scaleX: createMemo(() => fillOf(front(), orbit.playing(), orbit.progress())) } })
+                return (
+                  <li>
+                    <button class="orbit-dot" {...pill} aria-label={`Show ${one.piece.name}`} aria-pressed={String(front()) as "true" | "false"} onClick={() => orbit.go(one.index)}>
+                      <span class="orbit-pill">
+                        <span class="orbit-fill" {...fill} />
+                      </span>
+                    </button>
+                  </li>
+                )
+              }}
             </For>
           </ol>
           <button class="icon-button" aria-label="Turn on a piece" onClick={() => orbit.next()}>
@@ -684,8 +681,8 @@ export default function OrbitDial() {
           </button>
           <button class="icon-button orbit-play" {...play} aria-label={PLAY_LABEL[String(orbit.playing()) as "true" | "false"]} onClick={() => orbit.toggle()}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path {...icon.left} />
-              <path {...icon.right} />
+              <path {...pauseLeft} />
+              <path {...pauseRight} />
             </svg>
           </button>
         </div>
@@ -694,39 +691,46 @@ export default function OrbitDial() {
         </p>
       </div>
       {/* Outside the dial: it's a size container, which would hold a fixed frame inside its own box. */}
-      <Show when={details.showing()} keyed>
+      <Show when={showing()} keyed>
         {(shown) => {
           const photo = photoOf(shown.id)
-          const dialog = details.dialog()
-          const twin = details.photo(shown, alone)
+          // The dialog's own ward: `modal(close)` says it's a dialog and has Escape close it, and it holds
+          // the focus while it's open.
+          const dialog = createWard(modal(details.close), holdsFocus)
+          // The details' photo: the dial's twin, flying alone.
+          const twin = createWard(twinOf(shown), tossed, alone)
           const info = createPieceInfo(shown)
           const cart = createAddToCart(shown)
+          // A holder for the hidden copy of the photo that's the cart's twin, kept a moment as it goes;
+          // "Add to cart" gives under a press.
+          const copies = createWards({ value: cart.copy, key: (id) => id, initial: false }, lingers)
+          const press = createWard(pressesIn)
           return (
             <>
-              <div class="backdrop orbit-backdrop" {...details.backdrop} onClick={() => details.close()} />
+              <div class="backdrop orbit-backdrop" {...backdrop} onClick={() => details.close()} />
               {/* A position: fixed frame: the twins meet where each is drawn, however far the page has scrolled. */}
-              <div class="detail-frame orbit-detail-frame" {...details.frame}>
+              <div class="detail-frame orbit-detail-frame" {...frame}>
                 <article class="orbit-detail" {...dialog} aria-label={shown.name}>
-                  <div class="orbit-detail-sheet" {...details.sheet}>
+                  <div class="orbit-detail-sheet" {...sheet}>
                     <span class="orbit-detail-glow" style={{ "background-color": glazeOf(shown) }} />
                   </div>
                   <div class="orbit-detail-side">
                     <div class="orbit-detail-photo" {...twin}>
                       <img src={photo.small} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 200px, 320px" width={photo.width} height={photo.height} alt={shown.name} />
                       {/* The cart's twin: hidden, the photo that flies to the cart starts here. */}
-                      <For each={cart.copies()}>
+                      <For each={copies()}>
                         {(copy) => {
-                          const twin = cart.twin(copy)
+                          const toss = createWard(arrivalTwin(() => copy.item))
                           return (
                             <span class="orbit-detail-toss-hold" {...copy}>
-                              <img class="orbit-detail-toss" src={photo.small} alt="" {...twin} />
+                              <img class="orbit-detail-toss" src={photo.small} alt="" {...toss} />
                             </span>
                           )
                         }}
                       </For>
                     </div>
-                    <div class="orbit-add-row" {...details.actions}>
-                      <button class="button accent orbit-add" {...cart.press} disabled={cart.adding()} title={cart.ended()?.message} onClick={() => cart.add()}>
+                    <div class="orbit-add-row" {...actions}>
+                      <button class="button accent orbit-add" {...press} disabled={cart.adding()} title={cart.ended()?.message} onClick={() => cart.add()}>
                         <Switch fallback="Add to cart">
                           <Match when={cart.adding()}>Adding…</Match>
                           <Match when={cart.ended()?.added === true}>Added ✓</Match>
@@ -738,7 +742,7 @@ export default function OrbitDial() {
                       </span>
                     </div>
                   </div>
-                  <div class="orbit-detail-text" {...details.text}>
+                  <div class="orbit-detail-text" {...text}>
                     <p class="orbit-detail-kicker">
                       {pad(PIECES.indexOf(shown) + 1)} of {pad(PIECES.length)}
                     </p>
@@ -764,7 +768,7 @@ export default function OrbitDial() {
                       </Errored>
                     </div>
                   </div>
-                  <button class="icon-button close" {...details.closer} onClick={() => details.close()} aria-label="Close">
+                  <button class="icon-button close" {...closer} onClick={() => details.close()} aria-label="Close">
                     ✕
                   </button>
                 </article>
@@ -779,12 +783,15 @@ export default function OrbitDial() {
 
 type PieceInfo = ReturnType<typeof createPieceInfo>
 
-/** The details' waiting lines: a component, so their wards are made under the `<Presence>` they leave by. */
+/**
+ * The details' waiting lines: a component, so their wards are made under the `<Presence>` they leave by:
+ * as the details replace them, they fade out under them rather than vanishing.
+ */
 function DetailsWaiting(props: { readonly info: PieceInfo }) {
-  const waiting = props.info.waiting()
-  const lines = Array.from({ length: WAITING_LINES }, (_, index) => waiting.line(index))
+  const waiting = createWard(fadesOut)
+  const lines = Array.from({ length: WAITING_LINES }, (_, index) => createWard(props.info.pulses(index)))
   return (
-    <div class="orbit-detail-waiting" {...waiting.root}>
+    <div class="orbit-detail-waiting" {...waiting}>
       <p class="orbit-for-readers" role="status">
         Loading its details…
       </p>
@@ -793,16 +800,19 @@ function DetailsWaiting(props: { readonly info: PieceInfo }) {
   )
 }
 
-/** The rest of a piece's details, from the store: read here, under `<Loading>`, so they wait for it. */
+/**
+ * The rest of a piece's details, from the store: read here, under `<Loading>`, so they wait for it. They
+ * rise in line by line.
+ */
 function DetailsArrived(props: { readonly info: PieceInfo }) {
   const piece = props.info.fetch()
-  const arrived = props.info.arrived()
-  const tagline = arrived.line()
-  const description = arrived.line()
-  const list = arrived.line()
-  const stock = arrived.line()
+  const arrived = createWard(arrives)
+  const tagline = createWard({ follow: arrived }, linesRise)
+  const description = createWard({ follow: arrived }, linesRise)
+  const list = createWard({ follow: arrived }, linesRise)
+  const stock = createWard({ follow: arrived }, linesRise)
   return (
-    <div class="orbit-detail-arrived" {...arrived.root}>
+    <div class="orbit-detail-arrived" {...arrived}>
       <p class="orbit-detail-tagline" {...tagline}>
         {piece().tagline}
       </p>

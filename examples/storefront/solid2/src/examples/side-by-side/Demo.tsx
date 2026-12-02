@@ -12,23 +12,24 @@ const lift = createRune({ whileDrag: { scale: 1.04, "box-shadow": "var(--shadow-
 const springy = createRune({ transition: { type: "spring", stiffness: 480, damping: 34 } })
 
 /**
- * Pieces compared side by side, in the order their visitor wants, as motion and state with no markup.
- * `list` is the row's group, and `rows()` is a ward for each piece, the list's behaviour for it.
- * `axis: "x"`: they're dragged along the row, and the keyboard's left and right arrows move them.
+ * Pieces compared side by side, in the order their visitor wants, as state: `order()` is the pieces in
+ * their order, and `list` the row's group, with `list.item(piece)` the group's rune for each. `axis:
+ * "x"`: they're dragged along the row, and the keyboard's left and right arrows move them.
  */
 export function createSideBySide(pieces: ReadonlyArray<Product>) {
   const [order, setOrder] = createSignal(pieces)
   const list = createReorder({ each: order, onReorder: setOrder, axis: "x" })
-  const rows = createWards(order, (row) => list.item(row.item), lift, springy)
-  return { list, rows }
+  return { order, list }
 }
 
 export default function SideBySide() {
   const compared = createSideBySide(PIECES)
+  // A ward for each piece: the list's rune for it, and the looks every piece shares.
+  const rows = createWards(compared.order, (row) => compared.list.item(row.item), lift, springy)
 
   return (
     <ul class="side-by-side" {...compared.list}>
-      <For each={compared.rows()}>
+      <For each={rows()}>
         {(row) => {
           // A row's item follows its key: read where it's followed.
           const photo = createMemo(() => photoOf(row.item.id))
