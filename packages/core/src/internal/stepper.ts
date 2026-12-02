@@ -186,13 +186,14 @@ export interface Pass {
 }
 
 /**
- * Where a run is `t` seconds in, by Motion's `JSAnimation` iteration math (motion-dom 13.3.0): every
+ * Where a run is `t` seconds in, by Motion's `JSAnimation` iteration math: every
  * pass and every gap is a stretch of one time, so a pass starts the moment the one before it ends,
  * wherever that falls in a tick (#226). A gap holds where its pass ended. Every other pass is
  * turned by its `repeatType`, and `flip` (`reverse`) reads every pass's stops from last to first,
  * Motion's mirrored generator (#429). Written into `pass`; whether the run has ended. Per frame
  * (ADR-0025): arithmetic and statement `if`s.
  */
+// `motion-dom` 13.3.0's `JSAnimation`.
 export const passAt = (t: number, run: ResolvedRun, flip: boolean, pass: Pass): boolean => {
   const cycle = run.cycle
   const total = run.total

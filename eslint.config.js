@@ -9,6 +9,8 @@
 //
 // And the Refresh frames (#52, ADR-0031 decision 6): dom and the bindings request frames from the
 // Environment's `RefreshFrameSource`, never from the browser's own functions.
+//
+// And core's doc comments (#1053, ADR-0036 *Amendment (#1053)*): they name no DOM, CSS or browser concept.
 import { defineConfig } from "eslint/config"
 import solidV2Strict from "eslint-plugin-solid/configs/v2-strict"
 import tseslint from "typescript-eslint"
@@ -22,6 +24,48 @@ const PAGE = "docs/agents/effect-first.md"
  */
 const FRAME_FUNCTIONS = ["requestAnimationFrame", "cancelAnimationFrame"]
 const FRAME_MESSAGE = "Request Refresh frames from the Environment's RefreshFrameSource, not the browser (ADR-0031)."
+
+/**
+ * The words core's doc comments don't use (#609, #1053; ADR-0036 *Amendment (#1053)*): the DOM's, CSS's and
+ * the browsers', and "paint", a browser's step, where core says "draw". `DOM` is matched in capitals only, so
+ * `@wardic/dom` passes; the rest in any case.
+ */
+const PLATFORM_DOM = /\bDOM\b/g
+const PLATFORM_WORDS =
+  /\b(browsers?|pages?|document|HTML|selectors?|paint(?:s|ed|ing)?|requestAnimationFrame|rAF|CSS|cubic-bezier|Chromium|Chrome|Firefox|Gecko|Safari|WebKit|motion-dom)\b/gi
+
+/**
+ * A doc comment in core names no platform: one that points at the DOM names `@wardic/dom` and says what it does
+ * in core's words. `//` notes are the maintainer's, and may state a platform's facts.
+ */
+const coreDocWords = {
+  meta: {
+    type: "suggestion",
+    schema: [],
+    messages: {
+      platform:
+        "Core's doc comments name no platform: \"{{word}}\". Name `@wardic/dom` and say what it does in core's words (\"draw\", not \"paint\"); a platform's fact goes in a // note (ADR-0036, Amendment (#1053)).",
+    },
+  },
+  create: (context) => ({
+    Program: () => {
+      const source = context.sourceCode
+      for (const comment of source.getAllComments()) {
+        if (comment.type !== "Block" || !comment.value.startsWith("*")) continue
+        for (const pattern of [PLATFORM_DOM, PLATFORM_WORDS]) {
+          for (const match of comment.value.matchAll(pattern)) {
+            const start = comment.range[0] + 2 + match.index
+            context.report({
+              loc: { start: source.getLocFromIndex(start), end: source.getLocFromIndex(start + match[0].length) },
+              messageId: "platform",
+              data: { word: match[0] },
+            })
+          }
+        }
+      }
+    },
+  }),
+}
 
 /** A `no-restricted-syntax` entry whose message points at the rules page. */
 const restrict = (selector, message) => ({ selector, message: `${message} (${PAGE}).` })
@@ -269,11 +313,12 @@ export default defineConfig([
   {
     files: ["packages/core/src/**/*.ts"],
     languageOptions: { parser: tseslint.parser },
-    plugins: { "@typescript-eslint": tseslint.plugin },
+    plugins: { "@typescript-eslint": tseslint.plugin, wardic: { rules: { "core-doc-words": coreDocWords } } },
     rules: {
       "no-ternary": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
       "no-restricted-syntax": ["error", ...BRANCHES, ...CHECKS, ...LOOPS, ...ALIASES, ...SPANS, ...BOOL_OPERANDS, ...EVENT_NAMES],
+      "wardic/core-doc-words": "error",
     },
   },
   {

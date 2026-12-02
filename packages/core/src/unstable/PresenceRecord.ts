@@ -71,7 +71,7 @@ export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
 export interface PresenceSeed {
   readonly values: Values.Values
   readonly velocities: Readonly<Record<string, number>>
-  /** Where the element it takes over from painted, in the Root frame: a layout node moves from there. */
+  /** Where the element it takes over from was drawn, in the Root frame: a layout node moves from there. */
   readonly box?: Box.Box | undefined
   /** The crossfade factor a twin it takes over from had faded out to: its handover's fade goes on from there. */
   readonly fade?: number | undefined

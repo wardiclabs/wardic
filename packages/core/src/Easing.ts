@@ -161,7 +161,7 @@ export const easeInOutBounce: Easing = (t) => {
 
 /**
  * A cubic Bézier easing through the control points `(x1, y1)` and `(x2, y2)`. An `ease` of
- * `[x1, y1, x2, y2]` is the same. `x1` and `x2` are from 0 to 1, as CSS's `cubic-bezier()` takes them;
+ * `[x1, y1, x2, y2]` is the same. `x1` and `x2` are from 0 to 1, as Motion's `cubicBezier` takes them;
  * `y1` and `y2` may be any finite number, so the curve may overshoot. Anything else throws an
  * `OptionError` naming the point, as an `ease` given in a transition does.
  *

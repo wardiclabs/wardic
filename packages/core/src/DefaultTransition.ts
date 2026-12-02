@@ -98,7 +98,7 @@ const transformFor = (key: string, target: number | string): Transition =>
  */
 // Motion's `getDefaultTransition` (`motion-dom/src/animation/utils/default-transitions.ts` at 16c6122).
 // #882 (ADR-0073, *Amendment (#882)*, Q2): dom's table (ADR-0051, #357), moved here, so a scene's keys run
-// on what the page's do (ADR-0073, decision 22); dom's `DomDefaultTransition` is this.
+// on what `@wardic/dom`'s do (ADR-0073, decision 22); dom's `DomDefaultTransition` is this.
 export const byKey = (key: string, target: number | string): Transition =>
   Bool.match(Option.isSome(BaseValue.transformIdentity(key)), { onTrue: () => transformFor(key, target), onFalse: () => EASE })
 

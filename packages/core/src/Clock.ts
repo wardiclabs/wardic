@@ -22,9 +22,9 @@
 //
 // Cold start (ADR-0017, ADR-0033): the subscription that starts an idle loop gets its first tick at the
 // next Refresh frame, as a warm start does, with `dt = NOMINAL_DT`: `dt` stays nominal until two Refresh
-// frame timestamps exist, then it is the measured interval. The flush gate paints what a tick writes at
-// the end of the Frame loop's tick, in that Refresh frame, so a Cold start's first step paints in the
-// first Refresh frame. (Until #73 the gate painted a frame later, and a Priming tick at the end of the
+// frame timestamps exist, then it is the measured interval. The flush gate commits what a tick writes at
+// the end of the Frame loop's tick, in that Refresh frame, so a Cold start's first step is drawn in the
+// first Refresh frame. (Until #73 the gate's writes were drawn a frame later, and a Priming tick at the end of the
 // subscribing task made up for it.) The loop never goes through the Effect scheduler: it starts
 // synchronously, waits for the end of its task via `Microtask.next` (so a subscription made and dropped
 // in one task requests no Refresh frame), and requests each next Refresh frame inside the current one's
@@ -97,12 +97,12 @@ export const NOMINAL_DT = 1 / 60
 
 /**
  * How an Environment's Refresh frames run late ({@link LateFrames}): by their timestamps alone, or, once a
- * frame's callback ran more than `ranAfter` ms after its timestamp, late, a long task holding it.
+ * frame's callback ran more than `ranAfter` ms after its timestamp, late, a long task delaying it.
  */
 export type LateFrameTiming = "timestamp" | { readonly ranAfter: number }
 
 /**
- * Whether the Frame loop tells a Refresh frame a long task held: not by default. For an Environment whose frame
+ * Whether the Frame loop tells a Refresh frame a long task delayed, a late frame: not by default. For an Environment whose frame
  * timestamps are on its Clock's `now()`'s timebase, as `@wardic/dom`'s are, a frame that ran more than `ranAfter`
  * ms after its timestamp, and one whose gap from the frame before is well past the frames' interval. A long task
  * delays a frame, so a frame's dt holds the task's time. A run made in that task didn't exist before its first
@@ -199,15 +199,16 @@ export const fromRefreshFrames: <Handle>(
      * THE SINGLE UPDATE PATH. dt is NOMINAL_DT with no earlier Refresh frame, else (t - lastTime) / 1000.
      *
      * A Refresh frame whose timestamp REPEATS the previous one is timed by the
-     * elapsed `now()` since the previous frame instead: Firefox runs a second frame
-     * right after an input and passes it the previous frame's timestamp, which would
-     * otherwise advance nothing (#18; ADR-0017, amended by #2). The next frame then
-     * gets the rest of the interval, and a dt never goes below 0. There is no upper
-     * clamp here: that is the consumer boundary's (`MAX_DT`).
+     * elapsed `now()` since the previous frame instead: an Environment may run a second
+     * frame right after an input and pass it the previous frame's timestamp, which would
+     * otherwise advance nothing. The next frame then gets the rest of the interval, and a
+     * dt never goes below 0. There is no upper clamp here: that is the consumer boundary's
+     * (`MAX_DT`).
      *
      * Hands dt to every subscriber. Hot path — intentionally unlogged; one `now()` read per
      * Refresh frame.
      */
+    // Firefox runs that second frame (#18; ADR-0017, amended by #2).
     const tick = (t: number): Effect.Effect<void> =>
       Effect.sync(() => {
         const at = now()

@@ -226,7 +226,7 @@ export const tuple = <const Cs extends ReadonlyArray<Check<any>>>(elements: Cs):
   })
 
 /**
- * A cubic Bézier's four numbers, `[x1, y1, x2, y2]`: its x's from 0 to 1, as CSS's `cubic-bezier()`
+ * A cubic Bézier's four numbers, `[x1, y1, x2, y2]`: its x's from 0 to 1, as Motion's `cubicBezier`
  * takes them, its y's any finite number, so a curve may overshoot.
  */
 // #618 (decision 9): any four finite numbers passed, and an x outside 0-1 threw bezier-easing's own

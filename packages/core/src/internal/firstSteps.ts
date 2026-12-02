@@ -1,23 +1,25 @@
 /**
  * The late-frame rule for a run's first steps, on plain numbers: a run takes none of a long task's time from
- * before it began. A long task holds a frame. Stamped when it was due, the frame is told late (its callback ran
- * past the line after its timestamp), and the next frame's dt holds the task's time: a run made in the task leaves
- * what the frame was held out of its second step, and one made in its Late window and first stepped at a later
- * tick, out of its first. Stamped near when it ran, the frame's own gap from the one before holds the task's time,
- * as the gap after a frame told late does: a frame whose gap is more than one and a half of the frames' interval
- * was held by the rest (`heldFor`), and a run's first step there leaves it out, one interval.
+ * before it began. A long task delays a frame, a **Late frame**. Stamped when it was due, the frame is told late
+ * by its lag (its callback ran past the line after its timestamp), and the next frame's dt holds the task's time:
+ * a run made in the task leaves the frame's lateness out of its second step, and one made in its Late window and
+ * first stepped at a later tick, out of its first. Stamped near when it ran, the frame's own gap from the one
+ * before holds the task's time, as the gap after a frame told late does: a frame whose gap is more than one and a
+ * half of the frames' interval is late by the rest (`lateByGap`), and a run's first step there leaves its
+ * lateness out, one interval.
  *
  * A run keeps one number, what it owes (`owed`): `NaN` until its first step, or less than 0 for one made in the
- * Late window of a frame told late, by what it held (`madeOwing`); then what its first frame was held, which its
- * second step leaves out; then 0. A run that owes 0 steps at the tick's dt.
+ * Late window of a frame told late by its lag, by the frame's lateness (`madeOwing`); then its first frame's
+ * lateness, which its second step leaves out; then 0. A run that owes 0 steps at the tick's dt.
  *
  * @internal
  */
 // #1028 (ADR-0027 *Amendment (#1028)*): #1026's rule, out of the Frame loop's entries, so a Batch's members,
 // on one run, keep it per member. The Frame loop carries a `Reader` of its ticks for them (`internal/carried.ts`).
-// Per frame, for a run or a member that owes: plain math. #1050 (ADR-0027 *Amendment (#1050)*): a frame held by its
-// gap, in place of #1048's line a run waited past, which missed a run made late in the task: WebKit and Gecko stamp
-// a held frame near when it ran, so it's never told late.
+// Per frame, for a run or a member that owes: plain math. #1050 (ADR-0027 *Amendment (#1050)*): a frame told late by
+// its gap, in place of #1048's line a run waited past, which missed a run made late in the task: WebKit and Gecko
+// stamp a late frame near when it ran, so its lag never tells it. #1053: "late", where #1050 said "held", which is
+// Foldkit's **Held frame** (CONTEXT.md).
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Clock from "../Clock.ts"
@@ -29,7 +31,7 @@ const leavingOut = (dt: number, left: number, floor: number): number => Math.min
 /** A 60 Hz frame, in ms: the Frame loop takes one for a gap it hasn't timed. */
 export const NOMINAL_FRAME_MS = Clock.NOMINAL_DT * 1000
 
-/** A 30 Hz frame, in ms: the longest interval `intervalOf` gives, so frames held one after another don't lift it. */
+/** A 30 Hz frame, in ms: the longest interval `intervalOf` gives, so late frames one after another don't lift it. */
 const SLOWEST_FRAME_MS = 1000 / 30
 
 /** The median of `a`, `b` and `c`. */
@@ -37,7 +39,7 @@ const medianOf3 = (a: number, b: number, c: number): number => Math.max(Math.min
 
 /**
  * The frames' interval, in ms, from the last five gaps between their timestamps, `gap` and the four before it,
- * newest first: their median, so neither a held frame's long gap nor a short one after it moves it, and a 30 Hz
+ * newest first: their median, so neither a late frame's long gap nor a short one after it moves it, and a 30 Hz
  * frame at most.
  */
 // The median of five: of the four before, the least and the most can't be it, so it's the median of the two
@@ -48,53 +50,54 @@ export const intervalOf = (gap: number, before1: number, before2: number, before
     SLOWEST_FRAME_MS,
   )
 
-/** What a frame whose callback ran `lag` ms after its timestamp was told late by, in ms: all of it, past `line`; else 0. */
-export const lateFor = (lag: number, line: number): number => {
+/** How late a frame whose callback ran `lag` ms after its timestamp is by its lag, in ms: all of it, past `line`; else 0. */
+export const lateByLag = (lag: number, line: number): number => {
   if (lag > line) return lag
   return 0
 }
 
 /**
- * What a frame `gap` ms after the one before was held, in ms, on frames `interval` ms apart: what its gap is
- * longer than one interval, once that's more than half of one; else 0.
+ * How late a frame `gap` ms after the one before is by its gap, in ms, on frames `interval` ms apart: what its gap
+ * is longer than one interval, once that's more than half of one; else 0.
  */
-export const heldFor = (gap: number, interval: number): number => {
+export const lateByGap = (gap: number, interval: number): number => {
   const longer = gap - interval
   if (longer > interval / 2) return longer
   return 0
 }
 
-/** What a run made now owes: its first step, made in a frame a long task held `madeLate` seconds or not. */
+/** What a run made now owes: its first step, made in a frame `madeLate` seconds late by its lag, or in one on time. */
 export const madeOwing = (madeLate: number): number => {
   if (madeLate > 0) return -madeLate
   return Number.NaN
 }
 
 /**
- * The dt of a step of a run that owes `owed` (not 0), in a frame its gap held `held` seconds, on frames `interval`
- * seconds apart: its second, `dt` less what its first frame was held, told late; its first, `dt` less what its
- * frame was held, or less what a frame told late held, for one made in that frame's Late window and stepped at a
- * later tick, whichever is more, and one interval at least. That frame's own Late step leaves only `held` out:
- * its dt doesn't hold what the frame was told late by.
+ * The dt of a step of a run that owes `owed` (not 0), in a frame `lateByGap` seconds late by its gap, on frames
+ * `interval` seconds apart: its second, `dt` less its first frame's lateness by its lag; its first, `dt` less its
+ * frame's lateness by its gap, or less what it owes of a frame told late by its lag, for one made in that frame's
+ * Late window and stepped at a later tick, whichever is more, and one interval at least. That frame's own Late
+ * step leaves only `lateByGap` out: its dt doesn't hold the frame's lateness by its lag.
  */
-export const owingDt = (owed: number, dt: number, lateStep: boolean, held: number, interval: number): number => {
+export const owingDt = (owed: number, dt: number, lateStep: boolean, lateByGap: number, interval: number): number => {
   if (owed > 0) return leavingOut(dt, owed, Clock.NOMINAL_DT)
-  return leavingOut(dt, Math.max(held, toldLateHold(owed, lateStep)), interval)
+  return leavingOut(dt, Math.max(lateByGap, owedLateByLag(owed, lateStep)), interval)
 }
 
 /**
- * What a frame told late held of a run's first step, in seconds: what a run made in its Late window owes, at a
- * later tick; nothing at that frame's own Late step, whose dt doesn't hold it, or for a run that owes `NaN`.
+ * What a run's first step owes of a frame told late by its lag, in seconds: what a run made in its Late window
+ * owes, at a later tick; nothing at that frame's own Late step, whose dt doesn't hold it, or for a run that owes
+ * `NaN`.
  */
-const toldLateHold = (owed: number, lateStep: boolean): number => {
+const owedLateByLag = (owed: number, lateStep: boolean): number => {
   if (owed < 0 && !lateStep) return -owed
   return 0
 }
 
-/** What a run that owed `owed` owes after a step in a frame held `held` seconds: that, after its first; else nothing. */
-export const owedAfter = (owed: number, held: number): number => {
+/** What a run that owed `owed` owes after a step in a frame `lateByLag` seconds late by its lag: that, after its first; else nothing. */
+export const owedAfter = (owed: number, lateByLag: number): number => {
   if (owed > 0) return 0
-  return held
+  return lateByLag
 }
 
 /**

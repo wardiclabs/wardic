@@ -98,13 +98,13 @@ export interface AnimateEnv {
 
 /**
  * An Environment's Subjects, for `animate`: what its first argument names, and where a plain one
- * starts. The DOM's are elements, selectors looked up in the scope and lists of them; a scene's, its
- * objects.
+ * starts. `@wardic/dom`'s are elements, the strings it looks up in the scope, and lists of them; a scene's,
+ * its objects.
  */
 export interface Subjects<S extends object> {
   /** The Subjects `given` names, inside `scope` (a binding's scope, or `undefined`): none when it names none. */
   readonly resolve: (given: unknown, scope: unknown) => ReadonlyArray<S>
-  /** A plain Subject's Base-value links (ADR-0022): its Own values, and the DOM's Starting style. */
+  /** A plain Subject's Base-value links (ADR-0022): its Own values, and `@wardic/dom`'s Starting style. */
   readonly startLinksOf: (subject: S) => Spine.StartLinks
 }
 
@@ -1141,7 +1141,7 @@ const builtAtRun = (build: () => Spine.ImperativeTrack): Spine.ImperativeTrack =
  * An **Animation scope**'s `animate` (#433), over an Environment's {@link Ports}: `animate(subject,
  * target, options?)`, a Batch's `animate(batch, target, options?)` and `animate(sequence, options?)`,
  * each returning its Playback controls. `scope()` is handed to the Environment's {@link Subjects.resolve}
- * (the DOM's selectors are looked up inside it); each animation is told to `watch` as it starts and
+ * (`@wardic/dom` looks its strings up inside it); each animation is told to `watch` as it starts and
  * ends. Every Subject's legs start in the call, on the loop by the end of its task. An Environment
  * types its own overloads over it.
  *
@@ -1293,7 +1293,7 @@ const subjectsIn = <S extends object>(batches: Batches<S>, subjects: ReadonlyArr
 
 /**
  * A sequence's steps for core (#433): labels as they are; a Segment of Subjects' Subjects (a string
- * the Environment resolves, a DOM selector, looked up once a sequence, inside `scope`), values and each
+ * the Environment resolves, looked up once a sequence, inside `scope`), values and each
  * value's transition; a function Segment's own value, from 0 to 1 unless it gives its stops.
  */
 const stepsOf = <S extends object>(ports: Ports<S>, sequence: ReadonlyArray<unknown>, scope: unknown, defaults: Config.WardicTransition | undefined): ReadonlyArray<Sequence.Step<S | Callback | BatchMember>> => {
