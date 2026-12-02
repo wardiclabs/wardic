@@ -26,7 +26,7 @@ import type { StageSubject, StageSubjectOf, StageWard, StageWardChecked, StageWa
 import { SLIM, type Ward, type WardCallbackKey, type WardChecked, type WardConfig, type WardFor, type WardInternals, type WardOptions, type WardStyle } from "./ward.tsx"
 import { type HeldWard, wardFrom } from "./ward-first.ts"
 import { type ElementsOf, elementsOf } from "./hooks/elements.tsx"
-import { auto, type HookWardOf, hookWardOf } from "./hooks/ward.ts"
+import { fixed, type HookWardOf, hookWardOf } from "./hooks/ward.ts"
 
 /** `w.ward(config, options)`: `ward()`'s ward, on a Slim element. */
 interface SlimWard {
@@ -116,14 +116,16 @@ export const withTags = (base: W, tags: ElementsOf): W =>
   })
 
 /**
- * The hooks' `createWard`, made as theirs is (`hookWardOf(auto)`), at its first call. Not imported from
- * `hooks/make-ward.ts`, whose module sets up a page as it loads (the hooks' nothing to set up): this
- * entry's elements and hooks throw outside a provider, and an app importing it alone keeps that.
+ * The hooks' `createWard`, made as theirs is, at its first call, its Features the provider's (`fixed(SLIM)`)
+ * as today's Slim element's are (the size grill's Q13): none loaded at first use, which the hooks' with
+ * nothing set up do, and whose loader every `w.<tag>` app shipped. Not imported from `hooks/make-ward.ts`,
+ * whose module sets up a page as it loads (the hooks' nothing to set up): this entry's elements and hooks
+ * throw outside a provider, and an app importing it alone keeps that.
  */
 // Module state (#460, Q7): one `createWard` for every `w.<tag>`, made once.
 let pagelessWard: HookWardOf | undefined
 const createWardHere = ((...runes: ReadonlyArray<never>) => {
-  if (Predicate.isUndefined(pagelessWard)) pagelessWard = hookWardOf(auto)
+  if (Predicate.isUndefined(pagelessWard)) pagelessWard = hookWardOf(fixed(SLIM))
   return pagelessWard(...runes)
 }) as unknown as HookWardOf
 
