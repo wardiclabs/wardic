@@ -150,6 +150,18 @@ export type WardStyle = { readonly [K in keyof DomWardConfig.WardicValues]?: Dom
 /** The entry a missing Feature's message tells the app to import it from: this binding's (#566). */
 const ENTRY = "@wardic/solid"
 
+/**
+ * Development's word on a missing Feature (#511), with how a Solid 2 app adds it: dom's default names
+ * `<LazyWardic>`, Solid 1's still, deleted from Solid 2 (probe: behaviour-runes, after the scopes round).
+ */
+const missingMessage = (feature: string, what: string): string =>
+  Feature.missingMessage(
+    feature,
+    what,
+    ENTRY,
+    `which this element's WardicProvider doesn't have. Add it: \`import { ${feature} } from "${ENTRY}"\`, then \`<WardicProvider features={[${feature}]}>\`, or give it to \`makeWard({ features })\`.`,
+  )
+
 /** A ward's config values: the element's motion, and its `style`. */
 export interface WardConfigValues extends Omit<DomWardConfig.WardConfig, SolidOneCallback> {
   /**
@@ -945,7 +957,7 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
     },
     (unread) => {
       if (Predicate.isUndefined(unread)) return
-      registry.warnOnce("colors", Feature.missingMessage("colors", `The colour \`${unread}\``, ENTRY))
+      registry.warnOnce("colors", missingMessage("colors", `The colour \`${unread}\``))
     },
     CLIENT_ONLY,
   )
@@ -1354,7 +1366,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     return UndefinedOr.match(pending, { onUndefined: () => untrack(features.pending), onDefined: identity })
   }
   if (DEV && wantsNode && Predicate.isUndefined(layoutProjection) && Bool.not(untrack(features.pending))) {
-    useFeatureRegistry().warnOnce("layout", Feature.missingMessage("layout", Feature.LAYOUT_PROPS, ENTRY))
+    useFeatureRegistry().warnOnce("layout", missingMessage("layout", Feature.LAYOUT_PROPS))
   }
   const layoutNodes = Bool.match(wantsNode, { onTrue: () => layoutProjection, onFalse: constUndefined })
   const dragTransition = DragTransition.dragTransitionOf(initialConfig.dragElastic, initialConfig.dragTransition)
@@ -1508,7 +1520,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     if (Bool.not(wanted)) return undefined
     const service = GestureFeatures.serviceIn(services, key)
     if (DEV && Predicate.isUndefined(service) && Bool.not(untrack(features.pending))) {
-      featureRegistry.warnOnce(name, Feature.missingMessage(name, GestureFeatures.GESTURE_WORDS[name], ENTRY))
+      featureRegistry.warnOnce(name, missingMessage(name, GestureFeatures.GESTURE_WORDS[name]))
     }
     return service
   }
@@ -1951,7 +1963,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         // Its node reads its config's options (its `layoutId`, an accessor's): untracked, as at its mount, so said.
         UndefinedOr.map(mounted, (m) => untrack(() => layoutArrivedIn(m.arriveLayout, services)))
         if (DEV && Predicate.isUndefined(Keys.projectionIn(services)) && Bool.not(pending)) {
-          featureRegistry.warnOnce("layout", Feature.missingMessage("layout", Feature.LAYOUT_PROPS, ENTRY))
+          featureRegistry.warnOnce("layout", missingMessage("layout", Feature.LAYOUT_PROPS))
         }
       },
       CLIENT_ONLY_DEFERRED,
@@ -1977,7 +1989,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
               startRecognizers(m)
             }),
           onUndefined: () => {
-            if (DEV && Bool.not(pending)) featureRegistry.warnOnce("drag", Feature.missingMessage("drag", GestureFeatures.GESTURE_WORDS.drag, ENTRY))
+            if (DEV && Bool.not(pending)) featureRegistry.warnOnce("drag", missingMessage("drag", GestureFeatures.GESTURE_WORDS.drag))
           },
         })
       },

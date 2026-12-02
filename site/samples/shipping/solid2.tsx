@@ -1,4 +1,5 @@
-import { LazyWardic, w } from "@wardic/solid"
+import { DomLive } from "@wardic/dom"
+import { w, WardicProvider } from "@wardic/solid"
 import { createSignal, Show } from "solid-js"
 
 /** A ball that drags once you ask: the page fetches `drag` on the press, not with itself. */
@@ -9,7 +10,7 @@ export default function Shipping() {
   let arena!: HTMLDivElement
   let pressedAt = 0
 
-  // The section's Features, as a function: it runs as the section renders, so on the press.
+  // The provider's Features, as a function: it runs as the provider renders, so on the press.
   const loadDrag = async () => {
     const { drag } = await import("./drag-feature.ts")
     setArrivedIn(Math.round(performance.now() - pressedAt))
@@ -28,9 +29,9 @@ export default function Shipping() {
       </button>
       <div class="sample-arena" ref={arena}>
         <Show when={wanted()} fallback={<div class="sample-ball" />}>
-          <LazyWardic features={loadDrag}>
+          <WardicProvider env={DomLive} features={loadDrag}>
             <w.div class="sample-ball" drag dragConstraints={() => arena} whileDrag={{ scale: 1.15 }} />
-          </LazyWardic>
+          </WardicProvider>
         </Show>
       </div>
       <p class="sample-note" aria-live="polite">

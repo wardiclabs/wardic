@@ -480,15 +480,35 @@ render(() => <WardicProvider env={DomLive}><List /></WardicProvider>, document.b
 `
 
 /**
- * A multi-route app (#548): a shell with a hover under a provider giving `domAnimation`, and three pages
- * loaded with `import()`: a plain one, one that drags (`LazyWardic features={[drag]}`) and one that
- * lays out (`features={[layout]}`). Measured, the plain page: what a page that never drags or lays out
- * downloads.
+ * The page of a routes app that brings `feature` for its element with `prop`: Solid 1's a
+ * `<LazyWardic features={[feature]}>`; Solid 2's a Wardic scope given it, `<LazyWardic>` deleted there (probe:
+ * behaviour-runes, after the scopes round). Either way the Feature's code is the lazily loaded page's alone.
+ * Measured: a `makeWard` in each page put 0.7 KB gzip of the hooks' instance code in the chunk the plain page
+ * loads (150.6), and a hook ward loading at first use its loader (154.3); a scope's code is the shell's
+ * already, its `<WardicProvider>` a utility over it (149.9, as before).
  */
-const routes = (render: string, entry: string, name: string): App => ({
-  name,
-  binding: Bool.match(render === "@solidjs/web", { onTrue: (): Binding => "solid2", onFalse: (): Binding => "solid1" }),
-  source: `import { lazy, Show } from "solid-js"
+const routePage = (binding: Binding, entry: string, feature: string, name: string, prop: string, text: string): string =>
+  Bool.match(binding === "solid2", {
+    onTrue: () => `import { ${feature}, w } from "${entry}"
+import { createWardicScope } from "${entry}/hooks/index"
+export default function ${name}() { return createWardicScope({ features: [${feature}] }).within(() => <w.div ${prop}>${text}</w.div>) }
+`,
+    onFalse: () => `import { ${feature}, LazyWardic, w } from "${entry}"
+export default function ${name}() { return <LazyWardic features={[${feature}]}><w.div ${prop}>${text}</w.div></LazyWardic> }
+`,
+  })
+
+/**
+ * A multi-route app (#548): a shell with a hover under a provider giving `domAnimation`, and three pages
+ * loaded with `import()`: a plain one, one that drags and one that lays out, each bringing its Feature
+ * ({@link routePage}). Measured, the plain page: what a page that never drags or lays out downloads.
+ */
+const routes = (render: string, entry: string, name: string): App => {
+  const binding = Bool.match(render === "@solidjs/web", { onTrue: (): Binding => "solid2", onFalse: (): Binding => "solid1" })
+  return {
+    name,
+    binding,
+    source: `import { lazy, Show } from "solid-js"
 import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, w, WardicProvider } from "${entry}"
@@ -497,18 +517,15 @@ const Drags = lazy(() => import("./${name}-drags.tsx"))
 const Moves = lazy(() => import("./${name}-moves.tsx"))
 render(() => <WardicProvider env={DomLive} features={[domAnimation]}><w.button whileHover={{ scale: 1.1 }}>menu</w.button><Show when={location.hash === "#drag"} fallback={<Show when={location.hash === "#layout"} fallback={<Plain />}><Moves /></Show>}><Drags /></Show></WardicProvider>, document.body)
 `,
-  pages: [
-    `import { w } from "${entry}"
+    pages: [
+      `import { w } from "${entry}"
 export default function Plain() { return <w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>hi</w.div> }
 `,
-    `import { drag, LazyWardic, w } from "${entry}"
-export default function Drags() { return <LazyWardic features={[drag]}><w.div drag="x">drag me</w.div></LazyWardic> }
-`,
-    `import { layout, LazyWardic, w } from "${entry}"
-export default function Moves() { return <LazyWardic features={[layout]}><w.div layout>moves</w.div></LazyWardic> }
-`,
-  ],
-})
+      routePage(binding, entry, "drag", "Drags", `drag="x"`, "drag me"),
+      routePage(binding, entry, "layout", "Moves", "layout", "moves"),
+    ],
+  }
+}
 
 /**
  * A Foldkit app (#795): an element program with an empty Model, embedded in the body, whose `view` is

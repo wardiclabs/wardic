@@ -1,7 +1,7 @@
 // A Wardic instance at runtime on Solid 2 (#516, ADR-0067 *Amendment (#516)*): `createWardic(features)`'s
 // elements and wards bring its Features wherever they render.
 // - INV1: an instance of `hover`: its `w.div` hovers under a provider given no Features.
-// - INV2: joined with its section's: under a `LazyWardic` giving `press`, an instance of `hover`'s element
+// - INV2: joined with its section's: under a provider giving `press`, an instance of `hover`'s element
 //   taps too, a prop its types don't take, given untyped. It presses until the press took (#785): a down
 //   from a pointer already held ends that hold as a lost release and presses again (ADR-0019, decision 7),
 //   re-running the target to the same value, once a frame.
@@ -18,7 +18,7 @@
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
-import { createWardic, domMax, drag, hover, layout, LazyWardic, press, wardic, WardicProvider } from "@wardic/solid"
+import { createWardic, domMax, drag, hover, layout, press, wardic, WardicProvider } from "@wardic/solid"
 import * as Context from "effect/Context"
 import * as Option from "effect/Option"
 import { createSignal, Errored, flush, Show } from "solid-js"
@@ -112,16 +112,14 @@ describe("A Wardic instance (#516), Solid 2", () => {
     expect(els.map(opacityOf)).toEqual([1, 1, 1])
   })
 
-  it("INV2: joined with its section's: under a LazyWardic giving press, an instance of hover's element taps too", async () => {
+  it("INV2: joined with its section's: under a provider giving press, an instance of hover's element taps too", async () => {
     const { w } = createWardic([hover])
     // A prop its types don't take: the section's Feature works all the same.
     const taps = { whileTap: { opacity: 1 } } as {}
     let el!: HTMLElement
     mount(() => (
-      <WardicProvider env={DomLive}>
-        <LazyWardic features={[press]}>
-          <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} transition={TWEEN} {...taps} />
-        </LazyWardic>
+      <WardicProvider env={DomLive} features={[press]}>
+        <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} transition={TWEEN} {...taps} />
       </WardicProvider>
     ))
     await settle()

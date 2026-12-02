@@ -21,9 +21,12 @@
 // - FLV5, `colors` given at once to the provider: a `w.div` reads `oklch()` as a colour. #515's
 //   sections built such Features only when something read them, which no element did. Last, as colour
 //   spaces are the page's.
+//
+// Each lazy load is the provider's own (`features={load}`): `<LazyWardic>`'s, until it was deleted from Solid 2
+// (probe: behaviour-runes, after the scopes round), which loaded into a section the same way.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, colors, drag, type FeatureLoad, type FeaturesProp, hover, layout, LayoutGroup, LazyWardic, useAnimateLayout, w, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, colors, drag, type FeatureLoad, type FeaturesProp, hover, layout, LayoutGroup, useAnimateLayout, w, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { constVoid } from "effect/Function"
 import { createMemo, createSignal, flush, For, Show } from "solid-js"
@@ -139,14 +142,12 @@ describe("The layout Feature (#511), Solid 2", () => {
     let el!: HTMLElement
     const lines = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
+        <WardicProvider env={DomLive} features={load}>
           <div style={stage(left)}>
-            <LazyWardic features={load}>
-              <w.div style={BOX} layout />
-              <Show when={shown()}>
-                <w.div ref={(n: HTMLElement) => (el = n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />
-              </Show>
-            </LazyWardic>
+            <w.div style={BOX} layout />
+            <Show when={shown()}>
+              <w.div ref={(n: HTMLElement) => (el = n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />
+            </Show>
           </div>
         </WardicProvider>
       ))
@@ -172,11 +173,9 @@ describe("The layout Feature (#511), Solid 2", () => {
     const [left, setLeft] = createSignal(0)
     let el!: HTMLElement
     mount(() => (
-      <WardicProvider env={DomLive}>
+      <WardicProvider env={DomLive} features={load}>
         <div style={stage(left)}>
-          <LazyWardic features={load}>
-            <w.div ref={(n: HTMLElement) => (el = n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />
-          </LazyWardic>
+          <w.div ref={(n: HTMLElement) => (el = n)} style={{ ...BOX, position: "relative" }} layout layoutDependency={left()} />
         </div>
       </WardicProvider>
     ))
@@ -196,10 +195,8 @@ describe("The layout Feature (#511), Solid 2", () => {
       })
     const piece = createMemo(() => "a")
     mount(() => (
-      <WardicProvider env={DomLive}>
-        <LazyWardic features={load}>
-          <SlimDiv data-twin style={BOX} layoutId={`piece-${piece()}`} />
-        </LazyWardic>
+      <WardicProvider env={DomLive} features={load}>
+        <SlimDiv data-twin style={BOX} layoutId={`piece-${piece()}`} />
       </WardicProvider>
     ))
     await settle()
@@ -219,11 +216,9 @@ describe("The layout Feature (#511), Solid 2", () => {
       })
     const before = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
+        <WardicProvider env={DomLive} features={load}>
           <div style={stage(() => 0)}>
-            <LazyWardic features={load}>
-              <For each={[0, 1]}>{() => <SlimDiv style={BOX} layout />}</For>
-            </LazyWardic>
+            <For each={[0, 1]}>{() => <SlimDiv style={BOX} layout />}</For>
           </div>
         </WardicProvider>
       ))
@@ -244,11 +239,9 @@ describe("The layout Feature (#511), Solid 2", () => {
       const pointer = pushedPointer()
       let el!: HTMLElement
       const scene = mount(() => (
-        <WardicProvider env={pointer.env}>
+        <WardicProvider env={pointer.env} features={features}>
           <div style={stage(() => 0)}>
-            <LazyWardic features={features}>
-              <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} layout />
-            </LazyWardic>
+            <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} layout />
           </div>
         </WardicProvider>
       ))

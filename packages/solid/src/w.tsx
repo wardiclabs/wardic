@@ -2,8 +2,8 @@
  * `w` on Solid 2 — the **Slim element**'s forms (#511, ADR-0067 decision 6; Motion's `m`): `w.<tag>`,
  * `w.create(tag | Component)` and `w.ward(config)`, each as its Complete form (`wardic.<tag>`,
  * `wardic.create`, `ward()`) is. A Slim element animates values (`initial`, `animate`, `exit`,
- * variants, transitions, Keyframes), with the **Features** chosen above it: its `WardicProvider`'s and
- * every `LazyWardic`'s between them. This module names no Feature, so an app of Slim elements ships
+ * variants, transitions, Keyframes), with the **Features** chosen above it: its `WardicProvider`'s, or
+ * its page's. This module names no Feature, so an app of Slim elements ships
  * only those it chooses.
  *
  * ```tsx
@@ -95,7 +95,7 @@ type InstanceValues<FN extends string> = OwnPropsFor<FN> & Feature.AbsentGroupsO
 
 /**
  * The Slim element: `w.div`, `w.button` and every other tag, each taking the element's own props and
- * Wardic's motion props. It has the Features its `WardicProvider` and any `LazyWardic` above it give.
+ * Wardic's motion props. It has the Features its `WardicProvider` gives, at once or by a loader.
  * `w.create(Component)` makes your own component one, and `w.ward(config)` a ward for an element of
  * your own. Motion's `m.div`.
  *

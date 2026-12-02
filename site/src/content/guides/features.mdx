@@ -1,6 +1,6 @@
 ---
 title: Shipping less
-description: Features, the code an element has only when a page asks for it; createWardic, which chooses them for a module, and LazyWardic, for a section.
+description: Features, the code an element has only when a page asks for it; createWardic, which chooses them for a module, and a provider's, for a section (on Solid 1, LazyWardic's too).
 ---
 
 # Shipping less
@@ -64,11 +64,11 @@ It starts in the browser the first time one of the instance's elements or wards 
 
 ## For a section
 
-An instance's Features are named where its module is written. A section gives Features in the three cases that can't be: `<WardicProvider features>` to everything under it, and `<LazyWardic features>` to a part of the tree. The binding's own `w`, imported from `@wardic/solid` or `@wardic/solid/v1`, has those of its section, its provider's and every `LazyWardic`'s between them; it takes every prop, and a prop whose Feature isn't there does nothing. An instance's elements have them too, beside their own.
+An instance's Features are named where its module is written. A section gives Features in the three cases that can't be: `<WardicProvider features>` to everything under it, and, on Solid 1, `<LazyWardic features>` to a part of the tree. On Solid 2 a part of the tree gets its own with a `WardicProvider` of its own, a page of its own inside the page, and a hook ward brings each Feature the first time it uses it. The binding's own `w`, imported from `@wardic/solid` or `@wardic/solid/v1`, has those of its section, its provider's and, on Solid 1, every `LazyWardic`'s between them; it takes every prop, and a prop whose Feature isn't there does nothing. An instance's elements have them too, beside their own.
 
-- **A subtree you don't make:** a component library's elements are its own `w.*`, or the binding's; a `LazyWardic` around them gives them what they use.
-- **Features handed over at runtime:** in the [storefront](https://solid2.wardic.dev), moving a piece from Saved for later flies its photo into the cart, with the `layout` of the page it came from. The page hands it over, `arrive(piece, layout)`, and the cart's fly-in is a `LazyWardic` given it: the shell, on every page, never imports `layout` itself.
-- **A load at each render:** a `LazyWardic` whose `features` is a function loads as it renders, every time it renders. Rendered on a press, it loads on that press, as below; an instance's load runs once.
+- **A subtree you don't make:** a component library's elements are its own `w.*`, or the binding's; a `LazyWardic` around them (Solid 1), or a `WardicProvider` of their own (Solid 2), gives them what they use.
+- **Features handed over at runtime:** a page that has a Feature can hand it to a part of the shell that doesn't, as a cart's fly-in given the `layout` of the page a piece came from: on Solid 1, a `LazyWardic` given it, so the shell, on every page, never imports `layout` itself. On Solid 2 the fly-in is a hook ward, which brings `layout` when it's used.
+- **A load at each render:** a section whose `features` is a function loads as it renders, every time it renders. Rendered on a press, it loads on that press, as below; an instance's load runs once.
 
 <Demo sample="shipping" />
 
@@ -84,7 +84,7 @@ On the binding's `w`, the prop does nothing: `whileHover` without `hover` doesn'
 
 ## Every Feature at once
 
-`wardic.*` is the element with every Feature, whatever its section has, and so are `wardic.create` and the ward that isn't `w`'s: `ward()` on Solid 2, `createWard` on Solid 1. It's handy for trying something out, and heavy for a page. `strict` on a `WardicProvider` or a `LazyWardic` makes one throw in development, so none reaches a page by accident.
+`wardic.*` is the element with every Feature, whatever its section has, and so are `wardic.create` and the ward that isn't `w`'s: `ward()` on Solid 2, `createWard` on Solid 1. It's handy for trying something out, and heavy for a page. `strict` on a `WardicProvider`, or on Solid 1 a `LazyWardic`, makes one throw in development, so none reaches a page by accident.
 
 ## What it saves
 

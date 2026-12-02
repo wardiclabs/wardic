@@ -11,10 +11,13 @@
 //   its `next("hoverStart")`, asked before `domAnimation` arrives lazily, is heard once it's here.
 // - FGV6 (#551), `drag` loaded lazily: an element mounted while it's on its way drags once it arrives,
 //   a drag before then doing nothing; a load that brings no `drag` gets development's word then.
+//
+// Each lazy load is the provider's own (`features={load}`): `<LazyWardic>`'s, until it was deleted from Solid 2
+// (probe: behaviour-runes, after the scopes round), which loaded into a section the same way.
 import type { JSX } from "@solidjs/web"
 import * as InputSource from "@wardic/core/InputSource"
 import { DomLive } from "@wardic/dom"
-import { domAnimation, drag, type FeatureLoad, hover, LazyWardic, w, type Ward, WardicProvider } from "@wardic/solid"
+import { domAnimation, drag, type FeatureLoad, hover, w, type Ward, WardicProvider } from "@wardic/solid"
 import * as Context from "effect/Context"
 import * as Option from "effect/Option"
 import { For } from "solid-js"
@@ -118,10 +121,8 @@ describe("The gesture Features (#511), Solid 2", () => {
     let el!: HTMLElement
     const lines = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
-          <LazyWardic features={load}>
-            <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} whileHover={{ opacity: 1 }} transition={TWEEN} />
-          </LazyWardic>
+        <WardicProvider env={DomLive} features={load}>
+          <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} whileHover={{ opacity: 1 }} transition={TWEEN} />
         </WardicProvider>
       ))
       await settle()
@@ -143,10 +144,8 @@ describe("The gesture Features (#511), Solid 2", () => {
     let el!: HTMLElement
     let card!: Ward
     mount(() => (
-      <WardicProvider env={DomLive}>
-        <LazyWardic features={load}>
-          <w.div ref={(n: HTMLElement) => (el = n)} wardRef={(ward: Ward) => (card = ward)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} />
-        </LazyWardic>
+      <WardicProvider env={DomLive} features={load}>
+        <w.div ref={(n: HTMLElement) => (el = n)} wardRef={(ward: Ward) => (card = ward)} style={BOX} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} />
       </WardicProvider>
     ))
     await settle()
@@ -198,10 +197,8 @@ describe("The gesture Features (#511), Solid 2", () => {
     let first!: ReturnType<typeof mount>
     const lines = await logged(async () => {
       first = mount(() => (
-        <WardicProvider env={pointer.env}>
-          <LazyWardic features={load}>
-            <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
-          </LazyWardic>
+        <WardicProvider env={pointer.env} features={load}>
+          <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} drag="x" dragMomentum={false} />
         </WardicProvider>
       ))
       await settle()
@@ -231,10 +228,8 @@ describe("The gesture Features (#511), Solid 2", () => {
       })
     const before = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
-          <LazyWardic features={hoverOnly}>
-            <SlimDiv style={BOX} drag="x" />
-          </LazyWardic>
+        <WardicProvider env={DomLive} features={hoverOnly}>
+          <SlimDiv style={BOX} drag="x" />
         </WardicProvider>
       ))
       await settle()

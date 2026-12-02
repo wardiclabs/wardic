@@ -5,7 +5,7 @@
  *   asks for `hover`, `drag` for `drag`, a layout prop for `layout`, a wide-gamut colour for `colors`,
  *   and so on. A gesture it only listens to (`card.when("pan")`) is asked for as the listener is made.
  * - **Each Feature is a module of its own,** loaded the first time a ward on the page asks for it, and
- *   built as it arrives, as one a `<LazyWardic>` loads is (#511, decision 8): the ward's hover, its
+ *   built as it arrives, as one a provider loads is (#511, decision 8): the ward's hover, its
  *   drag or its layout starts from then on (#551, #582). A page ships the code of what it uses, with
  *   nothing to list.
  * - **A server render has them all, at once.** It loads nothing, and its size is no one's download.

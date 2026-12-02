@@ -1,17 +1,17 @@
 ---
 title: LazyWardic
-description: Gives the w.* elements in its section more Features, at once or loaded each time the section renders. Motion's LazyMotion.
+description: Gives the w.* elements in its section more Features, at once or loaded each time the section renders. Motion's LazyMotion. Solid 1's.
 api: [LazyWardic]
 ---
 
 # LazyWardic
 
-Gives the `w.*` elements in its section more [Features](/reference/solid/provider/features), beside their provider's and their [Wardic instance](/reference/solid/elements/wardic-instance)'s. Motion's `LazyMotion`.
+Gives the `w.*` elements in its section more [Features](/reference/solid/provider/features), beside their provider's and their [Wardic instance](/reference/solid/elements/wardic-instance)'s. Motion's `LazyMotion`. Solid 1's alone.
 
 An app's Features are usually its instances'. A section is for the Features an instance can't name: a third-party component's plain `w.*`, a Feature handed over at runtime, or a load that runs again each time the section renders.
 
 ```tsx
-import { drag, LazyWardic, w } from "@wardic/solid" // or "@wardic/solid/v1"
+import { drag, LazyWardic, w } from "@wardic/solid/v1"
 
 // At once: `drag` ships with this page's code.
 <LazyWardic features={[drag]}>
@@ -32,6 +32,10 @@ import { drag, LazyWardic, w } from "@wardic/solid" // or "@wardic/solid/v1"
 | `strict` | In development, a `wardic.*` element under it throws. Read once. |
 
 A loaded Feature takes effect as it arrives: values animate at once, a gesture or a drag starts when its Feature lands, and a layout element starts laying out then. Nothing tried before is replayed. A server loads nothing, and renders each element at its starting style. See [Shipping less](/guides/features).
+
+## Solid 2
+
+`LazyWardic` isn't on Solid 2. A hook ward brings each Feature the first time it uses it; `makeWard({ features })` gives a module's hooks theirs, at once or by a loader; and a `WardicProvider` given `features={() => import(…)}` loads its own as it renders, a provider of its own for a subtree.
 
 ## Coming from Motion
 

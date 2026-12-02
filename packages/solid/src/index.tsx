@@ -14,13 +14,15 @@ export {
   useWardicFiber,
   useWardicGate,
   useWardicRuntime,
-  LazyWardic,
 } from "./provider.tsx"
+// `<LazyWardic>` was deleted at the owner's word (probe: behaviour-runes, after the scopes round; the gap grill's
+// Q46): a hook ward brings each Feature at its first use, `makeWard({ features })` a module's at once or by a
+// loader, and `<WardicProvider features={load}>` loads a provider's. Solid 1's stays.
 /** `<WardicProvider>`: a utility over the hooks' `createWardicScope` (probe: behaviour-runes, the scopes round's Q45). */
 export { WardicProvider } from "./hooks/wardic-provider.tsx"
 /**
  * **Features** (#511, ADR-0067): what a Slim element (`w.*`, `w.ward()`) has only when it's chosen, on
- * a `WardicProvider` or a `LazyWardic` (`features={[colors]}`), each its own import so an app ships
+ * a `WardicProvider` (`features={[colors]}`) or a `makeWard`, each its own import so an app ships
  * only those it uses; a Complete element (`wardic.*`, `ward()`) has every one. `colors`: every CSS
  * colour space beyond a hex, `rgb()`, `hsl()` and the colour names. `layout`: layout animations, the
  * props `layout`, `layoutId`, `layoutScroll` and `layoutRoot` (`LayoutGroup` and `Reorder` bring it

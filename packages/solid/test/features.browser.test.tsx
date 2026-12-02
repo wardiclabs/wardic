@@ -7,17 +7,19 @@
 //   per provider, naming the import.
 // - FW3, `colors` loaded lazily: no word while it's on its way, and once it arrives the element reads
 //   a wide-gamut colour as a colour, from its next target on.
-// - FW4, a section's Features: its provider's and every `LazyWardic`'s between, none of a sibling's.
 // - FW5, `strict`: a Complete element under it is an error in development; a Slim one and a Reorder
 //   aren't.
 // - FW6, a failed lazy load is reported once, and its section stops waiting.
+//
+// Each lazy load is the provider's own (`features={load}`), and `strict` the provider's: `<LazyWardic>`'s,
+// until it was deleted from Solid 2 (probe: behaviour-runes, after the scopes round). FW4, a section's Features
+// through nested `<LazyWardic>`s, went with it: a provider's section is the only one now.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { colors, type FeatureLoad, LazyWardic, Reorder, w, ward, wardic, WardicProvider } from "@wardic/solid"
+import { colors, type FeatureLoad, Reorder, w, ward, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, Errored, flush, For, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import { useFeatureSection } from "../src/provider.tsx"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -110,10 +112,8 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     const [target, setTarget] = createSignal("oklch(0.5 0.1 200)")
     const lines = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
-          <LazyWardic features={load}>
-            <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
-          </LazyWardic>
+        <WardicProvider env={DomLive} features={load}>
+          <SlimDiv ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
         </WardicProvider>
       ))
       await settle()
@@ -129,30 +129,6 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     expect(painted.filter((v) => v.startsWith("rgb")).length, "frames in sRGB once colors is here").toBeGreaterThan(3)
   })
 
-  it("FW4: a section has its provider's Features and every LazyWardic's between, none of a sibling's", () => {
-    const seen: Record<string, boolean> = {}
-    const Probe = (props: { readonly name: string }): JSX.Element => {
-      const section = useFeatureSection()
-      seen[untrack(() => props.name)] = untrack(() => GestureFeatures.hasService(section.services(), colors.key))
-      return undefined
-    }
-    mount(() => (
-      <WardicProvider env={DomLive}>
-        <Probe name="root" />
-        <LazyWardic features={[colors]}>
-          <Probe name="inside" />
-          <LazyWardic features={[]}>
-            <Probe name="nested" />
-          </LazyWardic>
-        </LazyWardic>
-        <LazyWardic features={[]}>
-          <Probe name="sibling" />
-        </LazyWardic>
-      </WardicProvider>
-    ))
-    expect(seen).toEqual({ root: false, inside: true, nested: true, sibling: false })
-  })
-
   it("FW5: strict makes a Complete element below it an error in development; a Slim one and a Reorder render", () => {
     const Ward = (): JSX.Element => {
       ward({ animate: { opacity: 1 } })
@@ -160,12 +136,8 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     }
     for (const complete of [() => <wardic.div />, () => <Ward />]) {
       const { host } = mount(() => (
-        <WardicProvider env={DomLive}>
-          <Errored fallback={(error) => <p data-error>{String(error())}</p>}>
-            <LazyWardic features={[]} strict>
-              {complete()}
-            </LazyWardic>
-          </Errored>
+        <WardicProvider env={DomLive} strict>
+          <Errored fallback={(error) => <p data-error>{String(error())}</p>}>{complete()}</Errored>
         </WardicProvider>
       ))
       flush()
@@ -194,10 +166,8 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     const failing: FeatureLoad = () => Promise.reject(new Error("no such chunk"))
     const lines = await logged(async () => {
       mount(() => (
-        <WardicProvider env={DomLive}>
-          <LazyWardic features={failing}>
-            <Probe />
-          </LazyWardic>
+        <WardicProvider env={DomLive} features={failing}>
+          <Probe />
         </WardicProvider>
       ))
       expect(untrack(() => pending!())).toBe(true)

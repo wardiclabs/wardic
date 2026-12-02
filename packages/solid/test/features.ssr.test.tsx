@@ -4,12 +4,13 @@
 // the process's, so the cases run in order. A Complete element's registration is
 // `features-complete.ssr.test.tsx`'s, a file of its own.
 // - FV1, a Slim element with no `colors`: its `oklch()` entrance is read as a complex value, its
-//   numbers blended as written into its Appear rule. A lazy `LazyWardic` loads nothing on a server.
+//   numbers blended as written into its Appear rule. A provider's lazy load loads nothing on a server
+//   (`<LazyWardic>`'s, until it was deleted from Solid 2: probe, behaviour-runes, after the scopes round).
 // - FV2, a provider's `colors`, given at once, registers its spaces as the render starts: the rule
 //   blends in sRGB.
 import { DomLive } from "@wardic/dom"
 import * as Color from "@wardic/dom/Color"
-import { colors, type FeaturesProp, LazyWardic, w, WardicProvider } from "@wardic/solid"
+import { colors, type FeaturesProp, w, WardicProvider } from "@wardic/solid"
 import { type JSX, renderToString } from "@solidjs/web"
 import { describe, expect, it } from "vitest"
 
@@ -42,7 +43,7 @@ describe("Features on a server render (#511), Solid 2", () => {
     const slim = headCss(page(() => <SlimDiv {...ENTRANCE} />))
     expect(slim).toContain("oklch(0.6")
     expect(slim).not.toContain("rgb(")
-    const lazy = headCss(page(() => <LazyWardic features={() => Promise.resolve([colors])}><SlimDiv {...ENTRANCE} /></LazyWardic>))
+    const lazy = headCss(page(() => <SlimDiv {...ENTRANCE} />, () => Promise.resolve([colors])))
     expect(lazy).toBe(slim)
     expect(Color.spacesRegistered()).toBe(false)
   })

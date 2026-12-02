@@ -24,7 +24,7 @@
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { constFalse, constUndefined, identity } from "effect/Function"
+import { constFalse, constUndefined } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -39,7 +39,7 @@ import { WardicContext } from "./wardic-context.ts"
 import * as Context from "effect/Context"
 import * as Report from "@wardic/dom/Report"
 import * as Feature from "@wardic/dom/unstable/Feature"
-import { FeatureSectionContext, sectionUnder, useLazySection } from "./feature-section.ts"
+import { sectionUnder } from "./feature-section.ts"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import {
   animateLayoutOf,
@@ -212,14 +212,11 @@ export const scopeOf = (props: ScopeProps): ((build: () => JSX.Element) => JSX.E
 const sections = new WeakMap<WardicContextValue, Feature.FeatureSection>()
 
 /**
- * The section an element is in (#511): the nearest `LazyWardic`'s, else its provider's own; outside a
- * provider, none. Internal.
+ * The section an element is in (#511): its provider's own, or its page's; outside both, none. Internal.
+ * `<LazyWardic>`'s sections between went with it (probe: behaviour-runes, deleted after the scopes round).
  */
 export function useFeatureSection(): Feature.FeatureSection {
-  return UndefinedOr.match(useLazySection(), {
-    onDefined: identity,
-    onUndefined: () => UndefinedOr.match(contextValue(), { onUndefined: () => Feature.ROOT, onDefined: (value) => UndefinedOr.getOrThrow(sections.get(value)) }),
-  })
+  return UndefinedOr.match(contextValue(), { onUndefined: () => Feature.ROOT, onDefined: (value) => UndefinedOr.getOrThrow(sections.get(value)) })
 }
 
 /**
@@ -234,30 +231,6 @@ const sectionOf = (
   sectionUnder(parent, value.features, untrack(() => props.features), untrack(() => props.strict) === true, (cause) => {
     value.runtime.runFork(Report.failure("wardic.features: a lazy load of Features failed", cause))
   })
-
-/**
- * Gives the `w.*` elements in its section more Features, beside their provider's: at once
- * (`features={[drag]}`), or loaded with a function, which runs as the section renders, so a page loads
- * a Feature only when it needs it. Motion's `LazyMotion`.
- *
- * @example
- * <LazyWardic features={() => import("./drag-feature").then((m) => m.drag)}>
- *   <w.div drag />
- * </LazyWardic>
- * @see https://wardic.dev/reference/solid/provider/lazy-wardic
- */
-// #511, ADR-0067, as the Solid 1 binding's: given at once, built at first need; loaded lazily, each
-// Feature takes effect as it arrives (#551, #582). A failed load is reported once; a server loads nothing.
-export function LazyWardic(props: {
-  /** Its Features: one, a list, or a function that loads them. Read once. */
-  readonly features: Feature.FeaturesProp
-  /** In development, a `wardic.*` element under it throws. Read once. */
-  readonly strict?: boolean | undefined
-  readonly children?: JSX.Element
-}): JSX.Element {
-  const section = fromContext(contextValue(), "LazyWardic", (value) => sectionOf(value, useFeatureSection(), props))
-  return <FeatureSectionContext value={section}>{props.children}</FeatureSectionContext>
-}
 
 /**
  * The Features an element has (#511): its section's, and those it brings, a Complete element's every

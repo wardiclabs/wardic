@@ -6,7 +6,7 @@
  */
 // Q62 A: the gestures' code is about 7.4 KB gzipped, nearly all the DOM's input, which a Wardic element's
 // gesture Features share. Loaded with `import()` at the page's first Batch `listen`, each watch starts as it
-// arrives, as a `LazyWardic` Feature takes effect as it arrives: nothing before it is replayed. Once it
+// arrives, as a Feature a provider loads takes effect as it arrives: nothing before it is replayed. Once it
 // has, every Batch sets its gestures up as it's made.
 import * as Report from "@wardic/dom/Report"
 import * as Cause from "effect/Cause"

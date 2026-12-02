@@ -15,7 +15,7 @@ import { w } from "@wardic/solid/v1" // Solid 1
 <w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} whileHover={{ scale: 1.05 }} />
 ```
 
-It animates values with nothing else: `initial`, `animate`, `exit`, variants and transitions. Gestures, drag, layout and the wider colour spaces are [Features](/guides/features). An app usually takes its `w` from a [Wardic instance](/reference/solid/elements/wardic-instance), `createWardic(features)`, whose elements bring those Features and take their props alone. The binding's own `w`, imported from `@wardic/solid` or `@wardic/solid/v1`, has those its `WardicProvider` and any `LazyWardic` above it give, and a prop whose Feature isn't there does nothing, with a warning in development. A `strict` section allows either, where it throws for [`wardic`](/reference/solid/elements/wardic).
+It animates values with nothing else: `initial`, `animate`, `exit`, variants and transitions. Gestures, drag, layout and the wider colour spaces are [Features](/guides/features). An app usually takes its `w` from a [Wardic instance](/reference/solid/elements/wardic-instance), `createWardic(features)`, whose elements bring those Features and take their props alone. The binding's own `w`, imported from `@wardic/solid` or `@wardic/solid/v1`, has those its `WardicProvider` and, on Solid 1, any `LazyWardic` above it give, and a prop whose Feature isn't there does nothing, with a warning in development. A `strict` section allows either, where it throws for [`wardic`](/reference/solid/elements/wardic).
 
 ## Its forms
 
