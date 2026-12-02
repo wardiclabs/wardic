@@ -1,15 +1,15 @@
 ---
 title: PresenceContext
-description: The nearest AnimatePresence's registrar, for building your own presence-aware component.
+description: The nearest AnimatePresence's registrar, for building your own presence-aware component. Solid 1's.
 api: [PresenceContext, usePresenceContext, PresenceContextValue, PresenceRecord]
 ---
 
 # PresenceContext
 
-The nearest [`AnimatePresence`](/reference/solid/presence/animate-presence)'s registrar, which every Wardic element and ward under it registers its exit with. For building a presence-aware component of your own; an app needs `usePresence` or `useIsPresent` instead.
+The nearest [`AnimatePresence`](/reference/solid/presence/animate-presence)'s registrar, which every Wardic element and ward under it registers its exit with. For building a presence-aware component of your own; an app needs `usePresence` or `useIsPresent` instead. Solid 1's: on Solid 2, a presence-aware component is built from wards, which hear their own leave.
 
 ```tsx
-import { usePresenceContext } from "@wardic/solid" // or "@wardic/solid/v1"
+import { usePresenceContext } from "@wardic/solid/v1"
 
 const presence = usePresenceContext() // undefined outside one
 ```

@@ -1878,7 +1878,7 @@ const takenNow = (kept: Kept): boolean => Predicate.isNotUndefined(kept.take) &&
 
 /**
  * A ward made under a presence (`<Presence>`, `<AnimatePresence>`) with no leave of its own hears its
- * child's leave from that presence, by a watch of its own, as `usePresence` does (the code review of the
+ * child's leave from that presence, by a watch of its own, as the deleted `usePresence` did (the code review of the
  * gap grill's work). Its owner has ended by then, with the child's: what still runs, an event handler, a
  * timer, the code after an `await`, reads it leaving, `exiting()` and not `shown()`, and its `next`,
  * `each` and `when` of its exits hear them on waiters its owner's end doesn't end. Its `hold()` holds the

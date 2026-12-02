@@ -54,12 +54,10 @@ Here a play button's icon swaps for a pause one. The leaving `<svg>` is popped, 
 
 ## Your own exit
 
-`usePresence` takes over a child's exit from the code: it stays on the page until you say it can go.
+A child's exit can be taken over from the code: it stays on the page until you say it can go.
 
-- **On Solid 2,** `const presence = usePresence()`, given as `ref={presence}`; then `await presence.next("leave")`, and `presence.safeToRemove()`.
-- **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves.
-
-`useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
+- **On Solid 2,** a ward does it, one with no motion if it needs none: under a presence it hears its own leave, `ward.exiting()` is `true` from it, and `const release = ward.hold()` keeps it on the page until `release()`.
+- **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
 ## In the storefront
 

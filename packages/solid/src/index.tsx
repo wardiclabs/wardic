@@ -189,10 +189,12 @@ export { isValidWardicPropV2 as isValidWardicProp } from "./motion-props.ts"
  * `<AnimatePresence>` (ADR-0007): each child's exit before it's removed, from its ward's `exit`;
  * `initial={false}` starts the child present at its first render at its `animate` (#134).
  */
-export { AnimatePresence, type AnimatePresenceProps, PresenceContext, usePresenceContext } from "./presence.tsx"
-export { type IsPresent, type PresenceExit, type PresenceLeaveEvents, useIsPresent, usePresence, usePresenceData } from "./presence-hooks.tsx"
+export { AnimatePresence, type AnimatePresenceProps } from "./presence.tsx"
 export { createPresence, type Presence, type PresenceEvent, type PresenceEvents } from "./presence-handle.ts"
-export type { PresenceContextValue, PresenceMode, PresenceRecord } from "@wardic/dom/unstable/PresenceController"
+export type { PresenceMode, PresenceRecord } from "@wardic/dom/unstable/PresenceController"
+// `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext` and `usePresenceContext` were deleted at the owner's
+// word (probe: behaviour-runes, after the scopes round; the gap grill's Q52): what cares about leaving has a ward, one with
+// no motion if it needs none, and reads its `exiting()` and takes its `hold()`. Solid 1's stay.
 
 /**
  * Layout (ADR-0009, ADR-0010): a ward's `layout`, `layoutId`, `layoutScroll`, `layoutRoot` and

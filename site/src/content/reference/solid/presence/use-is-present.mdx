@@ -1,23 +1,14 @@
 ---
 title: useIsPresent
-description: Whether a child of AnimatePresence is still present, false from its leave on, while its exit plays.
-api: [useIsPresent, IsPresent]
+description: Whether a child of AnimatePresence is still present, false from its leave on, while its exit plays. Solid 1's; on Solid 2, a ward's exiting().
+api: [useIsPresent]
 ---
 
 # useIsPresent
 
-Whether a child of an [`AnimatePresence`](/reference/solid/presence/animate-presence) is still present: `false` from its leave on, while its exit plays. Its own effects and bindings have ended by then, so a binding such as `disabled={!present()}` never sees `false`: it's for what still runs on the element, an event handler or a timer. To act as the child leaves, use [`usePresence`](/reference/solid/presence/use-presence)'s `next("leave")`. Motion's `useIsPresent`.
+Whether a child of an [`AnimatePresence`](/reference/solid/presence/animate-presence) is still present: `false` from its leave on, while its exit plays. Its own effects and bindings have ended by then, so a binding such as `disabled={!present()}` never sees `false`: it's for what still runs on the element, an event handler or a timer. To act as the child leaves, use [`usePresence`](/reference/solid/presence/use-presence). Motion's `useIsPresent`. Solid 1's alone.
 
-On Solid 2, it's given to `ref`, and called to read:
-
-```tsx
-import { useIsPresent } from "@wardic/solid"
-
-const present = useIsPresent()
-<button ref={present} onClick={() => present() && save()}>Save</button>
-```
-
-On Solid 1, it takes the child's element, or an accessor of it:
+It takes the child's element, or an accessor of it:
 
 ```tsx
 import { useIsPresent } from "@wardic/solid/v1"
@@ -29,6 +20,6 @@ const present = useIsPresent(() => el)
 
 Outside a presence, always `true`.
 
-## Types
+## Solid 2
 
-- **`IsPresent`:** (Solid 2) what it returns: called with an element, it attaches to it; with nothing, it reads.
+A ward under a presence reads its own leave: `!ward.exiting()` is what this was.

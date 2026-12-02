@@ -1,30 +1,12 @@
 ---
 title: usePresence
-description: Holds a leaving child of AnimatePresence on the page until you say it can go, for an exit of your own.
-api: [usePresence, PresenceExit, PresenceLeaveEvents]
+description: Holds a leaving child of AnimatePresence on the page until you say it can go, for an exit of your own. Solid 1's; on Solid 2, a ward's hold().
+api: [usePresence]
 ---
 
 # usePresence
 
-Holds a child of an [`AnimatePresence`](/reference/solid/presence/animate-presence) on the page as it leaves, until you let it go: for an exit of your own, such as a Web Animation or a timer. Motion's `usePresence`.
-
-By the time the child leaves, its own effects have ended, so what runs then is plain work on the element that's still on the page, ending with `safeToRemove()`.
-
-## Solid 2
-
-```tsx
-import { usePresence } from "@wardic/solid"
-
-const exit = usePresence()
-void exit.next("leave").then(() => setTimeout(exit.safeToRemove, 300))
-<div ref={exit} />
-```
-
-`usePresence()` returns your own exit, to give to `ref` on an element in the child. `exit.next("leave")` resolves as the child leaves, with the presence's `custom`, and `exit.each("leave")` gives every one. `exit.isPresent()` is `false` from the leave on, and `exit.safeToRemove()` lets it go.
-
-Outside a presence, the child is always present, and nothing is called.
-
-## Solid 1
+Holds a child of an [`AnimatePresence`](/reference/solid/presence/animate-presence) on the page as it leaves, until you let it go: for an exit of your own, such as a Web Animation or a timer. Motion's `usePresence`. Solid 1's alone.
 
 ```tsx
 import { usePresence } from "@wardic/solid/v1"
@@ -38,7 +20,8 @@ const isPresent = usePresence(() => el, (safeToRemove, custom) => {
 
 `usePresence(target, onLeave)`: `target` is the child's element, or an accessor of it. `onLeave(safeToRemove, custom)` is called as the child leaves, with the presence's `custom`. It returns whether the child is present, `false` from its leave on.
 
-## Types
+By the time the child leaves, its own effects have ended, so what runs then is plain work on the element that's still on the page, ending with `safeToRemove()`. Outside a presence, the child is always present, and nothing is called.
 
-- **`PresenceExit`:** (Solid 2) your own exit, above.
-- **`PresenceLeaveEvents`:** (Solid 2) what `next` waits for: `leave`, with the presence's `custom`.
+## Solid 2
+
+What cares about leaving has a ward, one with no motion if it needs none. A ward under a presence hears its own leave: `ward.exiting()` is `true` from it, and `ward.hold()` keeps it on the page until the release it hands back is called.

@@ -36,7 +36,7 @@ Motion's Features load for the whole page. Wardic's are a Wardic instance's, cho
 | Motion | Wardic |
 | --- | --- |
 | `<AnimatePresence>`: `mode`, `custom`, `propagate`, `initial`, `onExitComplete`, `anchorX`, `anchorY`, `presenceAffectsLayout` | The same; on Solid 2, `onExitComplete` is `presence.next("exitComplete")`, from [`createPresence`](/reference/solid/presence/create-presence). Around many children, each DOM node is one: a `<For>`'s items, a `<Show>`'s child. A `key` on the element lets one that comes back mid-exit start where its leaver is. |
-| `usePresence`, `useIsPresent`, `usePresenceData` | The same names. On Solid 2, `const p = usePresence()`, `<div ref={p}>`, then `await p.next("leave")` and `p.safeToRemove()`. |
+| `usePresence`, `useIsPresent`, `usePresenceData` | The same names on Solid 1. On Solid 2, a ward under a presence: `ward.exiting()` for `useIsPresent`, `ward.hold()` for `safeToRemove`, and a function variant's `custom` for the presence's data. |
 | `<LayoutGroup id inherit>` | The same. |
 | `<Reorder.Group>`, `<Reorder.Item>` | The same, with a keyboard reorder built in. `onReorderEnd` is told once a reorder ends with a changed order, the moment to save it. |
 | `<MotionConfig>`: `transition`, `reducedMotion`, `skipAnimations`, `transformPagePoint`, `isValidProp` | `<WardicConfig>`, with the same props. |
