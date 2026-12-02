@@ -84,17 +84,17 @@ const entriesOf = (elements: ReadonlyArray<Controlled>, definition: Config.Wardi
   Arr.map(elements, (element) => element.entryOf(definition))
 
 /**
- * Makes animation controls, which animate elements from code by their variants or targets: give them
- * to each element as `animate={controls}`, on a `w.*` element, in a ward's config or on a
- * `Reorder.Item`, then `start`, `set` or `stop` them. Needs no owner. Motion's `useAnimationControls`.
+ * Makes animation controls, which animate elements from code by their variants or targets: a binding
+ * gives them to each element as its `animate`, then `start`, `set` or `stop` them. Needs no owner.
+ * Motion's `useAnimationControls`.
  *
  * @example
  * const controls = createAnimationControls()
- * <w.ul initial="hidden" animate={controls} variants={list}>…</w.ul>
+ * // A binding gives `controls` to each element as its `animate`.
  * await controls.start("visible")
- * @see https://wardic.dev/reference/solid/animation/create-animation-controls
  */
-// #433's PR 3: each `start` or `set` is a Controls change of each element's `animate` entry.
+// #433's PR 3: each `start` or `set` is a Controls change of each element's `animate` entry. Solid's
+// export declares its own doc, with its markup (#1053).
 export const createAnimationControls = (): Config.WardicAnimationControls => {
   const reached = new Set<Controlled>()
   const controls: Config.WardicAnimationControls = {

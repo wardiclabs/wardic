@@ -270,7 +270,8 @@ export type {
   WardicSequenceOptions,
   WardicSequenceTime,
 } from "@wardic/dom/unstable/Imperative"
-export { createAnimationControls, type WardicAnimationControls, type WardicControlsDefinition } from "@wardic/core/unstable/AnimationControls"
+export { createAnimationControls } from "./create-animation-controls.ts"
+export type { WardicAnimationControls, WardicControlsDefinition } from "@wardic/core/unstable/AnimationControls"
 
 
 /**
