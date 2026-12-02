@@ -881,7 +881,7 @@ export function runSpine(opts: RunSpineOptions): void {
 
       // The spine (core's `unstable/Spine`): on each target change, end the running legs and reseed a fresh
       // primitive from the Snapshot (velocity-preserving), into the gate.
-      const spineOptions: Spine.SpineOptions = {
+      const spineOptions: Spine.SubjectSpineOptions = {
         runtime,
         gate,
         id,
@@ -929,7 +929,7 @@ export function runSpine(opts: RunSpineOptions): void {
             UndefinedOr.match(held.track, { onUndefined: () => Predicate.isNotUndefined(layoutNodeOf(nodeAtMount, nodeLater)), onDefined: () => held.projected }),
         })
       }
-      const spine = Spine.make(spineOptions)
+      const spine = Spine.makeSubjectSpine(spineOptions)
       onCleanup(spine.dispose)
       // Its Imperative animations (#433) go through its spine while it's mounted.
       onCleanup(Imperative.registerAnimatable(element, spine))

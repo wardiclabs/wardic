@@ -59,7 +59,7 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 
 /** What an Imperative animation animates a Wardic element through: what its spine hands over (`host`). */
-type Animatable = Pick<Spine.Spine, "host">
+type Animatable = Pick<Spine.SubjectSpine, "host">
 
 /** Each mounted Wardic element's spine (Motion's `visualElementStore`), by its Subject. */
 // Module state (#460, Q7): each Wardic element's animatable, held weakly by its Subject.
@@ -209,7 +209,7 @@ export interface Ports<S extends object> {
 
 /** A plain Subject's spine (#433's Q4), its values, and how many of its animations run, which keep it in the gate. */
 interface Plain {
-  readonly spine: Spine.Spine
+  readonly spine: Spine.SubjectSpine
   readonly snapshot: Spine.Snapshot
   readonly id: string
   running: number
@@ -238,7 +238,7 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
   if (Predicate.isNotUndefined(known)) return known
   const id = `wardic-animate-${plainIds++}`
   const snapshot: Spine.Snapshot = Spine.emptySnapshotOf({})
-  const spine = Spine.make({
+  const spine = Spine.makeSubjectSpine({
     runtime: env.runtime,
     gate: env.gate,
     id,

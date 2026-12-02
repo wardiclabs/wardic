@@ -1,7 +1,7 @@
 /**
  * The motion spine's Retarget (ADR-0005), on every binding: what an element does from its mount on
  * when its target changes. A binding mounts the element, resolves its Override stack reactively
- * ({@link resolutionOf}), and calls {@link Spine.retarget} on each change, read where its
+ * ({@link resolutionOf}), and calls {@link SubjectSpine.retarget} on each change, read where its
  * reactivity doesn't track; everything a Retarget does is here:
  *
  *   end the running legs -> carry the keys no entry sets back to their Base values (ADR-0022) ->
@@ -92,13 +92,13 @@ export const presenceTreeOf = (c: Config.SpineConfig): PresenceRecord.PresenceTr
  * An element's ref that tells its presence it was made (#286, ADR-0048): its `key`, read once, and
  * whether it's a twin. With no presence, `set` itself: nothing is made per element.
  */
-export const madeWith = <E extends Subject.Subject>(presence: PresenceRecord.PresenceContextValue<E> | undefined, set: (el: E) => void, c: Config.SpineConfig): ((el: E) => void) => {
+export const madeWith = <E extends Subject.Subject>(presence: PresenceRecord.PresenceContextValue<E> | undefined, set: (subject: E) => void, c: Config.SpineConfig): ((subject: E) => void) => {
   if (Predicate.isUndefined(presence)) return set
   const key = c.key
   const twin = Predicate.isNotUndefined(c.layoutId)
-  return (el) => {
-    PresenceRecord.presenceMade(presence, el, key, twin)
-    set(el)
+  return (subject) => {
+    PresenceRecord.presenceMade(presence, subject, key, twin)
+    set(subject)
   }
 }
 
@@ -142,7 +142,7 @@ export const exitTargetOf = (config: ExitConfig, presenceCustom: unknown, state:
   return { values: target.values, transition: VariantTarget.transitionOfTarget(target.transition, config.transition), name, keyframes: target.keyframes, failure: target.failure }
 }
 
-/** A list's exit groups (#297): each name, with the keys it's the last to set, on its own transition else `element`. */
+/** A list's exit groups (#297): each name, with the keys it's the last to set, on its own transition else `wardTransition`. */
 const exitGroupsOf = (targets: ReadonlyArray<VariantTarget.NamedTarget>, wardTransition: Config.WardicTransition | undefined): ReadonlyArray<PresenceRecord.ExitGroup> =>
   Arr.map(targets, (target, i) => ({
     name: target.name as string,
@@ -2013,7 +2013,7 @@ export const provideMemberHolds = (given: MemberHolds): void => {
 // Module state (#460, Q7): held weakly by the element, so it goes with it.
 const DRAG_HOOKS = new WeakMap<Subject.Subject, (on: boolean) => void>()
 
-/** `element`'s drag hook told `on`, when its spine has one: its binding's drag start and end, and a drag's claim. */
+/** `subject`'s drag hook told `on`, when its spine has one: its binding's drag start and end, and a drag's claim. */
 export const tellDrag = (subject: Subject.Subject, on: boolean): void => {
   UndefinedOr.map(DRAG_HOOKS.get(subject), (tell) => tell(on))
 }
@@ -2050,8 +2050,8 @@ export interface SpineDrag {
   readonly takeRelease: (retargeted: { readonly x: boolean; readonly y: boolean }) => boolean
 }
 
-/** What {@link make} reads. */
-export interface SpineOptions {
+/** What {@link makeSubjectSpine} reads. */
+export interface SubjectSpineOptions {
   /** The provider runtime the legs fork on. */
   readonly runtime: WardicServices.Runner<WardicServices.WardicServices>
   /** The provider-owned flush gate (ADR-0006). */
@@ -2248,7 +2248,7 @@ export interface SpineHost {
 }
 
 /** A mounted element's spine. */
-export interface Spine {
+export interface SubjectSpine {
   /** A Retarget toward `resolution`: called by the binding on each change of its target, untracked. */
   readonly retarget: (resolution: Resolution) => void
   /** Follow the element's Live values in `style` (#130), from its first routed key on. */
@@ -2287,13 +2287,13 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
  * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its
  * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
  * its Retarget's token: a Retarget ends the token before it starts its own legs, and {@link
- * Spine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
+ * SubjectSpine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
  * run leaves the loop at once, and its fiber ends Superseded, inline (ADR-0027, decision 5,
  * *Amendment (#200)*). A leg the token didn't reach is interrupted (`endLeg`). The runtime's own
  * fiber Scope interrupts what's left when the provider ends.
  */
-export const make = (options: SpineOptions): Spine => {
-  const { animation, byName, canStart, config, defaultTransition, diagnostics, subject, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, tag, variableValues } = options
+export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => {
+  const { animation, byName, canStart, config, defaultTransition, diagnostics, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, subject, tag, variableValues } = options
   // The Environment's unit scale (ADR-0069 decision 8, #883): read from the runtime the spine already holds,
   // so no binding passes it; 1, Motion's own, unless the Environment's Layers give another.
   const unitScale = unitScaleOf(runtime)

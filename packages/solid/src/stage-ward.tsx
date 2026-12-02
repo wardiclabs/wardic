@@ -177,7 +177,7 @@ const NO_GESTURES: Gestures = { subject: undefined, hovered: false, pressed: fal
 /** The Subject it's on: its spine, its gate registration, and which of its recognizers run. */
 interface Mounted {
   readonly subject: object
-  readonly spine: Spine.Spine
+  readonly spine: Spine.SubjectSpine
   /** Its spine's record of what it drew: a Scene object's own each Subject, as the last exits beside the next. */
   readonly snapshot: Spine.Snapshot
   hover: boolean
@@ -579,7 +579,7 @@ const wardOn = (
       // Its `initial`, written before its first frame is drawn (ADR-0070 decision 5).
       if (Bool.not(Rec.isEmptyRecord(begun.initialValues))) gate.write(mountId, begun.initialValues)
       let exiting: (() => void) | undefined
-      const spine = Spine.make({
+      const spine = Spine.makeSubjectSpine({
         runtime,
         gate,
         id: mountId,

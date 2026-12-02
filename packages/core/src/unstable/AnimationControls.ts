@@ -80,8 +80,8 @@ export const INSTANT: Config.WardicTransition = { type: "tween", duration: 0 }
  */
 // #979 (ADR-0074, row 35): `start` and `set` set each element's entry as they called its function, so one
 // that threw for a later element left the earlier ones changed and the rest unreached, as #986's row 20.
-const entriesOf = (subjects: ReadonlyArray<Controlled>, definition: Config.WardicControlsDefinition): ReadonlyArray<Config.WardicVariant | Config.WardicVariantLabels> =>
-  Arr.map(subjects, (subject) => subject.entryOf(definition))
+const entriesOf = (reachedNow: ReadonlyArray<Controlled>, definition: Config.WardicControlsDefinition): ReadonlyArray<Config.WardicVariant | Config.WardicVariantLabels> =>
+  Arr.map(reachedNow, (controlled) => controlled.entryOf(definition))
 
 /**
  * Makes animation controls, which animate elements from code by their variants or targets: a binding
@@ -100,18 +100,18 @@ export const createAnimationControls = (): Config.WardicAnimationControls => {
   const controls: Config.WardicAnimationControls = {
     [Config.CONTROLS]: true,
     start: (definition, transitionOverride) => {
-      const subjects = Arr.fromIterable(reached)
-      const entries = entriesOf(subjects, definition)
-      return Promise.all(Arr.zipWith(subjects, entries, (subject, entry) => subject.change(entry, transitionOverride))).then(() => undefined)
+      const reachedNow = Arr.fromIterable(reached)
+      const entries = entriesOf(reachedNow, definition)
+      return Promise.all(Arr.zipWith(reachedNow, entries, (controlled, entry) => controlled.change(entry, transitionOverride))).then(() => undefined)
     },
     set: (definition) => {
-      const subjects = Arr.fromIterable(reached)
-      const entries = entriesOf(subjects, definition)
-      Arr.forEach(Arr.zip(subjects, entries), ([subject, entry]) => {
-        void subject.change(entry, INSTANT)
+      const reachedNow = Arr.fromIterable(reached)
+      const entries = entriesOf(reachedNow, definition)
+      Arr.forEach(Arr.zip(reachedNow, entries), ([controlled, entry]) => {
+        void controlled.change(entry, INSTANT)
       })
     },
-    stop: () => reached.forEach((subject) => subject.stop()),
+    stop: () => reached.forEach((controlled) => controlled.stop()),
   }
   subscribers.set(controls, reached)
   return controls
@@ -124,13 +124,13 @@ export const isAnimationControls = (u: unknown): u is Config.WardicAnimationCont
 export const controlsOf = (animate: unknown): Config.WardicAnimationControls | undefined =>
   Bool.match(isAnimationControls(animate), { onTrue: () => animate as Config.WardicAnimationControls, onFalse: constUndefined })
 
-/** Reach `element` from `controls`, until the returned function: its mount to its unmount. */
-export const subscribe = (controls: Config.WardicAnimationControls, subject: Controlled): (() => void) => {
+/** Reach `controlled` from `controls`, until the returned function: its mount to its unmount. */
+export const subscribe = (controls: Config.WardicAnimationControls, controlled: Controlled): (() => void) => {
   const reached = subscribers.get(controls)
   if (Predicate.isUndefined(reached)) return () => undefined
-  reached.add(subject)
+  reached.add(controlled)
   return () => {
-    reached.delete(subject)
+    reached.delete(controlled)
   }
 }
 

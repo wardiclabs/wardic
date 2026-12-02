@@ -293,7 +293,7 @@ const OBJECT_PER_FRAME = ["packages/object/src/PumpedFrames.ts", "packages/objec
 const THREE_PER_FRAME = ["packages/three/src/ThreeRenderer.ts", "packages/three/src/internal/lookup.ts", "packages/three/src/ThreeInstances.ts", "packages/three/src/ThreeInput.ts"]
 
 /**
- * The mount-path files whose per-element mount code keeps a loop (#540, ADR-0025, *Amendment (#540)*):
+ * The mount-path files whose per-Subject mount code keeps a loop (#540, ADR-0025, *Amendment (#540)*):
  * a site a profile showed with a measurable helper cost, marked `// Per Subject at mount (#540)`. The
  * Starting style's filter, its layering and its held keys, and the Solid 1 config build. The rest of
  * each file follows the full rules by review.

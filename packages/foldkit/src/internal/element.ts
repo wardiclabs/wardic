@@ -443,7 +443,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
       // axis, its track and whether it drives a layout node, which the spine reads where it uses them.
       // The axis is seeded from the config at mount too, as Solid's: the spine registers its drag hook (a
       // Batch member's hold, #665) at make from it, so a `Drag` a later render adds registers none.
-      const spineOptions: Spine.SpineOptions & SpineDragOptions = {
+      const spineOptions: Spine.SubjectSpineOptions & SpineDragOptions = {
         runtime: provider.runtime,
         gate: provider.gate,
         id,
@@ -478,7 +478,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
         animation: Spine.animationCallbacks(provider.runtime, id),
         diagnostics: devDiagnostics(),
       }
-      const spine = Spine.make(spineOptions)
+      const spine = Spine.makeSubjectSpine(spineOptions)
       disposeSpine = spine.dispose
       UndefinedOr.map(taken, (seed) => spine.seed(seed))
       // The `StartsDrag` element (Q8): its downs start its controls' drags, from the first delivery that gives them.

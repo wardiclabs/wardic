@@ -1231,7 +1231,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // to run a watch in its watch Scope (#318, #379): its gesture watches and its drag track.
   interface Mounted {
     readonly element: HTMLElement
-    readonly spine: Spine.Spine
+    readonly spine: Spine.SubjectSpine
     /** Its layout node: made at mount, or as `layout` arrives (#582), which writes it here. */
     layout: ProjectionSystem.NodeHandle | undefined
     /** Makes its layout node on a `layout` that arrived after it mounted (#582); absent unless one was on its way. */
@@ -1557,7 +1557,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       })
     }
     let dragTrack = UndefinedOr.map(dragGesture, driveDrag)
-    const spineOptions: Spine.SpineOptions = {
+    const spineOptions: Spine.SubjectSpineOptions = {
       runtime,
       gate,
       id,
@@ -1606,7 +1606,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         if (Predicate.isUndefined(dragTrack)) dragTrack = driveDrag(gesture)
       }
     }
-    const spine = Spine.make(spineOptions)
+    const spine = Spine.makeSubjectSpine(spineOptions)
     // A child back under its key starts where its leaver is drawn (#286), before its first Retarget.
     if (Predicate.isNotUndefined(taken)) spine.seed(taken)
     // Live values in `style` (#130, ADR-0043): followed from the first routed key on.
