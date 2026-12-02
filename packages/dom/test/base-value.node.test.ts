@@ -9,6 +9,12 @@ import { describe, expect, it } from "vitest"
 import * as Option from "effect/Option"
 import * as TransformKeys from "../src/internal/transform-keys.ts"
 
+/** The DOM's own transform keys: the six core named until #1002, and its own depth (#887). */
+const DOM_OWN_KEYS = ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY", "transformPerspective"]
+
+/** Every transform key the DOM draws: Motion's (motion-dom's `transformPropOrder`) but `skew`, and `pathRotation` (#438). */
+const DOM_KEYS = ["transformPerspective", "x", "y", "z", "translateX", "translateY", "translateZ", "scale", "scaleX", "scaleY", "scaleZ", "rotate", "rotateX", "rotateY", "rotateZ", "skewX", "skewY", "pathRotation"]
+
 describe("base values: the DOM's pure helpers (ADR-0022)", () => {
   it("D1: styleValueOf reads an object style by its key, then by the key dash-cased", () => {
     expect(OwnValues.styleValueOf({ opacity: 0.5 }, "opacity")).toEqual(Option.some(0.5))
@@ -78,8 +84,11 @@ describe("base values: the DOM's pure helpers (ADR-0022)", () => {
     expect(OwnValues.styleValueOf({ x: 4 }, "x")).toEqual(Option.some(4))
   })
 
-  it("D8: every key core gives an identity, and the DOM's own (#887), is a transform key to the DOM's project", () => {
-    expect(Object.keys(TransformKeys.TRANSFORM_IDENTITY).sort()).toEqual([...Object.keys(BaseValue.TRANSFORM_IDENTITY), "transformPerspective"].sort())
+  it("D8: every key core gives an identity, and the DOM's own (#887, #1002), is a transform key to the DOM's project", () => {
+    expect(Object.keys(TransformKeys.TRANSFORM_IDENTITY).sort()).toEqual([...DOM_KEYS].sort())
+    for (const key of Object.keys(BaseValue.TRANSFORM_IDENTITY)) expect(TransformKeys.TRANSFORM_IDENTITY[key], key).toBe(BaseValue.TRANSFORM_IDENTITY[key])
+    // The keys only the DOM draws, core's until #1002, each at 0: no turn, translation or skew.
+    for (const key of DOM_OWN_KEYS) expect(TransformKeys.TRANSFORM_IDENTITY[key], key).toBe(0)
     for (const key of Object.keys(TransformKeys.TRANSFORM_IDENTITY)) {
       const patch = DomRenderer.project({ [key]: 2 })
       expect(patch[key], key).toBeUndefined()

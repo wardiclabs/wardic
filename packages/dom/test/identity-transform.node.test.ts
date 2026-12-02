@@ -6,7 +6,6 @@
 // stacking context and the containing block of its fixed descendants (CSS Transforms 1, §3).
 //
 // Expected strings are literal: the point is the markup `project` writes.
-import * as BaseValue from "@wardic/core/BaseValue"
 import * as Projection from "@wardic/core/Projection"
 import * as DomRenderer from "@wardic/dom/DomRenderer"
 import * as Svg from "@wardic/dom/Svg"
@@ -30,8 +29,8 @@ describe("identity transforms: the normal path (ADR-0023)", () => {
     }
   })
 
-  it("IT2: all fifteen at their identity project none, and the other keys still project", () => {
-    expect(DomRenderer.project({ ...BaseValue.TRANSFORM_IDENTITY, opacity: 0.5 })).toEqual({ transform: "none", opacity: 0.5 })
+  it("IT2: all of the DOM's transform keys at their identity project none, and the other keys still project", () => {
+    expect(DomRenderer.project({ ...TransformKeys.TRANSFORM_IDENTITY, opacity: 0.5 })).toEqual({ transform: "none", opacity: 0.5 })
   })
 
   it("IT3: a key at its identity is left out beside one that isn't", () => {

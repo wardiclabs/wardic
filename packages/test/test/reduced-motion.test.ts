@@ -98,12 +98,13 @@ describe("the policy", () => {
     expect(ReducedMotion.applies("never", false)).toBe(false)
   })
 
-  it("isTransform: Wardic's transform keys, positional in every Environment (ADR-0036)", () => {
-    for (const key of ["x", "y", "z", "translateX", "translateY", "translateZ", "scale", "scaleX", "scaleY"]) {
+  it("isTransform: Wardic's transform keys, positional in every Environment (ADR-0036); none only the DOM draws (#1002)", () => {
+    for (const key of ["x", "y", "z", "scale", "scaleX", "scaleY", "scaleZ", "rotateX", "rotateY", "rotateZ"]) {
       expect(ReducedMotion.isTransform(key), key).toBe(true)
     }
-    for (const key of ["rotate", "rotateX", "rotateY", "rotateZ", "skewX", "skewY"]) {
-      expect(ReducedMotion.isTransform(key), key).toBe(true)
+    // An Environment that draws them adds them (the DOM's PositionalKeysDomLive, WardicObject's).
+    for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]) {
+      expect(ReducedMotion.isTransform(key), key).toBe(false)
     }
     // The box's position and size are an Environment's to name (the DOM's: @wardic/dom's PositionalKeysDomLive).
     for (const key of ["width", "height", "top", "left", "right", "bottom", "opacity", "background-color", "constructor", "toString"]) {

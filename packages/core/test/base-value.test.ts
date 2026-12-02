@@ -11,8 +11,10 @@ import * as Option from "effect/Option"
 import { expect, it } from "@effect/vitest"
 
 const SCALE_KEYS = ["scale", "scaleX", "scaleY", "scaleZ"]
-// `pathRotation`: a Path's turn (#438), added onto `rotate` where the transform is built.
-const ZERO_KEYS = ["x", "y", "z", "translateX", "translateY", "translateZ", "rotate", "pathRotation", "rotateX", "rotateY", "rotateZ", "skewX", "skewY"]
+// `pathRotation`: a Path's turn (#438), which core's path legs write.
+const ZERO_KEYS = ["x", "y", "z", "pathRotation", "rotateX", "rotateY", "rotateZ"]
+// The keys only the DOM draws (#1002): `@wardic/dom`'s table and `@wardic/object`'s keys add them.
+const DOM_ONLY_KEYS = ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]
 
 /** A lookup that fails the test if the chain calls it. */
 const never = (name: string) => (key: string): Option.Option<never> => {
@@ -28,11 +30,12 @@ const empty = (over: Partial<BaseValue.BaseSources> = {}): BaseValue.BaseSources
   ...over,
 })
 
-it("B1: TRANSFORM_IDENTITY holds exactly the transform keys, 1 for a scale and 0 otherwise, frozen", () => {
+it("B1: TRANSFORM_IDENTITY holds exactly the transform keys every Environment draws, 1 for a scale and 0 otherwise, frozen; none only the DOM draws", () => {
   expect(Object.keys(BaseValue.TRANSFORM_IDENTITY).sort()).toEqual([...SCALE_KEYS, ...ZERO_KEYS].sort())
   for (const key of SCALE_KEYS) expect(BaseValue.TRANSFORM_IDENTITY[key]).toBe(1)
   for (const key of ZERO_KEYS) expect(BaseValue.TRANSFORM_IDENTITY[key]).toBe(0)
   expect(Object.isFrozen(BaseValue.TRANSFORM_IDENTITY)).toBe(true)
+  for (const key of DOM_ONLY_KEYS) expect(BaseValue.transformIdentity(key), key).toEqual(Option.none())
 })
 
 it("B2: transformIdentity gives a transform key's identity", () => {

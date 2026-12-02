@@ -72,3 +72,14 @@ it.effect("DD6 (#887): the DOM's own depth, transformPerspective, runs on a tran
     expect(defaults.transitionFor("transformPerspective", 600)).toBe(DomDefaultTransition.transitionFor("rotateY", 15))
   }).pipe(Effect.provide(DomDefaultTransition.layer)),
 )
+
+it.effect("DD7 (#1002): the keys only the DOM draws run on a transform's spring, their twin's in core, through the layer too", () =>
+  Effect.gen(function* () {
+    const defaults = yield* DefaultTransition.DefaultTransition
+    for (const [key, twin] of [["translateX", "x"], ["translateY", "y"], ["translateZ", "z"], ["rotate", "rotateZ"], ["skewX", "rotateZ"], ["skewY", "rotateZ"]] as const) {
+      expect(DomDefaultTransition.transitionFor(key, 40), key).toEqual({ type: "spring", stiffness: 500, damping: 25, restSpeed: 10 })
+      expect(DomDefaultTransition.transitionFor(key, 0), `${key} toward 0`).toBe(DomDefaultTransition.transitionFor(twin, 0))
+      expect(defaults.transitionFor(key, 40), `${key} through the layer`).toBe(DomDefaultTransition.transitionFor(twin, 40))
+    }
+  }).pipe(Effect.provide(DomDefaultTransition.layer)),
+)
