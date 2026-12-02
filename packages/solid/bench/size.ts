@@ -193,6 +193,10 @@ const GATE = 1.01
  * long task held is told by its gap, the median of the last five (ADR-0027, *Amendment (#1050)*), core's 0.2–0.4 KB of
  * it minified in the apps with no Batch; in those with one, `madeAt`'s removal from a Batch's members makes up for it.
  * The other three hold, and every app is within the 1% gate, at −0.1% to +0.1%.
+ * #1046 raised `f-slim`'s, to 201.9, by what it measured, 201.80: a velocity reads a change over the time it took
+ * through a late frame (ADR-0027, *Amendment (#1046)*), core's 0.2 KB of it minified in the apps that reach
+ * `velocity` (`s1-scroll`, `s2-scroll` and `f-slim`). The other four hold, and every app is within the 1% gate, at
+ * +0.0% to +0.1%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -213,7 +217,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.7, "s2-slim": 121.3, "f-slim": 201.8, "t2-stage": 248.4, "t2-features": 256.4 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.7, "s2-slim": 121.3, "f-slim": 201.9, "t2-stage": 248.4, "t2-features": 256.4 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

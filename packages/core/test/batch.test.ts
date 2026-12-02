@@ -108,6 +108,7 @@ import * as References from "effect/References"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { describe, expect, expectTypeOf, it } from "vitest"
+import { lateLoop } from "./late-loop.ts"
 
 const F = 1 / 60
 
@@ -116,22 +117,6 @@ const pushable = Effect.fnUntraced(function* () {
   const pubsub = yield* PubSub.unbounded<number>()
   const clock = Layer.succeed(Clock.Clock, { ticks: Stream.fromPubSub(pubsub), tick: () => Effect.void, now: () => 0, frameAt: () => Number.NaN })
   return { loop: FrameLoop.layer.pipe(Layer.provideMerge(clock)), advance: () => PubSub.publish(pubsub, F) }
-})
-
-/** `pushable`, each frame stamped and run when the test says, its loop telling a frame run 40 ms late (#1026). */
-const lateLoop = Effect.fnUntraced(function* () {
-  const pubsub = yield* PubSub.unbounded<number>()
-  const at = { stamp: Number.NaN, ran: 0 }
-  const clock = Layer.succeed(Clock.Clock, { ticks: Stream.fromPubSub(pubsub), tick: () => Effect.void, now: () => at.ran, frameAt: () => at.stamp })
-  const loop = FrameLoop.layer.pipe(Layer.provide(Layer.succeed(Clock.LateFrames, { ranAfter: 40 })), Layer.provideMerge(clock))
-  /** A frame stamped `stamp` (ms), its callback run at `ran`, `dt` seconds since the one before. */
-  const advance = (dt: number, stamp: number, ran: number) =>
-    Effect.suspend(() => {
-      at.stamp = stamp
-      at.ran = ran
-      return PubSub.publish(pubsub, dt)
-    })
-  return { loop, advance, at }
 })
 
 /**
