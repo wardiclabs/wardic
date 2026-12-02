@@ -16,6 +16,10 @@
 //   a plain 30 ms task held the frame from under one frame to just past two, by where in a frame it began,
 //   and hitched in 4 runs of 14. Their second step is held to 0.1, a frame's 0.056 and not two; the rest of
 //   the fade to HL1's 0.15, which a frame dropped on a loaded host stays under.
+// - HL4 (#1050): a row mounted after a frame a 100 ms task held, before the next, while another fades in.
+//   Chromium stamps the frame after a held one at the last vsync the held one ran past, so its dt holds the
+//   task's time, and the row took it as its first step, 0 → 0.28. Its gap is more than one and a half of the
+//   frames' interval, so the frame was held, and a first step there is one interval: no step over 0.1.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import { createBatch, wardic, WardicProvider } from "@wardic/solid"
@@ -94,6 +98,32 @@ describe("an animation started in a long task begins at its first painted frame 
     const steps = stepsOf(seen)
     const first = seen.findIndex((value) => value > 0)
     expect(steps[first], `their second step, a frame's: ${printed(seen)}`).toBeLessThan(0.1)
+    expect(Math.max(...steps), `no jump between frames: ${printed(seen)}`).toBeLessThan(0.15)
+    expect(seen.at(-1), "in").toBeGreaterThan(0.99)
+    unmount()
+  })
+
+  it("HL4: a row mounted between a frame a long task held and the next, while another fades in, takes a frame's step first, not the task's (#1050)", async () => {
+    const { host, setItems, unmount } = await rows()
+    // Row 4 fades in: the loop runs.
+    setItems([1, 2, 3, 4])
+    flush()
+    await raf()
+    await afterPaint()
+    // A task that holds the next frame 100 ms; row 5 mounts in a task after it, from its frame's callback.
+    busy(100)
+    await raf()
+    await new Promise<void>((resolve) =>
+      setTimeout(() => {
+        setItems([1, 2, 3, 4, 5])
+        flush()
+        resolve()
+      }, 0),
+    )
+    const seen = await opacities(host.querySelector("[data-row='5']")!, 450)
+    const steps = stepsOf(seen)
+    const first = seen.findIndex((value) => value > 0)
+    expect(steps[first - 1], `its first step, a frame's: ${printed(seen)}`).toBeLessThan(0.1)
     expect(Math.max(...steps), `no jump between frames: ${printed(seen)}`).toBeLessThan(0.15)
     expect(seen.at(-1), "in").toBeGreaterThan(0.99)
     unmount()

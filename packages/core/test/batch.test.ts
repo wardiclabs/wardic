@@ -1206,7 +1206,7 @@ describe("a Batch (#665)", () => {
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
       yield* advance(F, 1000, 1100)
       yield* advance(0.1 + F, 1116.67, 1116.67)
-      // Waited 90 ms for its first frame: a 60 Hz frame, then the 100 ms that frame was held left out.
+      // Its first frame, told late, the run's first: a frame's dt, then the 100 ms that frame was held left out.
       expect(Batch.get(batch, fresh, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
       expect(Batch.get(batch, partway, "x")).toBeCloseTo(byHand(transition, [F, 0.1 + F], () => 0.5), 9)
       expect(Batch.get(batch, overNothing, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
@@ -1228,7 +1228,8 @@ describe("a Batch (#665)", () => {
       // The frame a long task held, due at 1016.67, run at 1076.67: set off after its tick, in its Late window.
       yield* advance(F, 1016.67, 1076.67)
       Batch.retarget(batch, [joining], () => 100)
-      // Its first step at the next tick, whose dt holds the 60 ms: left out.
+      // Its first step at the next tick, whose dt holds the 60 ms: left out, one interval (#1050), a 60 Hz frame
+      // here, where the loop has timed one gap.
       yield* advance(0.06 + F, 1093.33, 1093.33)
       yield* advance(F, 1110, 1110)
       expect(Batch.get(batch, joining, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
