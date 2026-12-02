@@ -183,18 +183,18 @@ export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
   readonly variants?: Readonly<Record<string, RuneVariant>> | undefined
   /**
    * The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself.
-   * The ward it follows may name its states in place (`animate: "open"`), through a function
-   * (`animate: () => STATE[String(open())]`, one name or several), or by a function rune's: a hook ward
-   * carries its variants whatever it sets. Following one that names no state at all, a ward with variants
-   * of its own can never be given one, which development says once for that leader; a ward with none
-   * may follow it only to leave with it.
+   * The ward it follows may name its states in place (`animate: "open"`), through a function (a signal
+   * of the names, `animate: state`, or `() => …`, one name or several), or by a function rune's: a hook
+   * ward carries its variants whatever it sets. Following one that names no state at all, a ward with
+   * variants of its own can never be given one, which development says once for that leader; a ward with
+   * none may follow it only to leave with it.
    *
    * @example
-   * const STATE = { true: "open", false: "closed" } as const
    * const turns = createRune({ variants: { open: { rotate: 180 }, closed: { rotate: 0 } } })
    *
-   * // In the component:
-   * const panel = createWard({ initial: "closed", animate: () => STATE[String(open()) as "true" | "false"] })
+   * // In the component: `setState("open")` opens the panel, and turns the chevron with it.
+   * const [state, setState] = createSignal<"open" | "closed">("closed")
+   * const panel = createWard({ initial: "closed", animate: state })
    * const chevron = createWard({ follow: panel }, turns)
    */
   readonly follow?: AnyWard | undefined
