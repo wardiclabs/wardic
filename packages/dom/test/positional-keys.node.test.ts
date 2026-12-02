@@ -25,3 +25,13 @@ it.effect("PK2: PositionalKeysDomLive provides it as the Environment's ReducedMo
 it("PK3 (#887): the DOM's own depth, transformPerspective, is positional: a depth that moves reads as motion, and Motion snaps it", () => {
   expect(DomPositionalKeys.isPositional("transformPerspective")).toBe(true)
 })
+
+it.effect("PK4 (#1002): the keys only the DOM draws are positional, through the layer too: a turn, translation or skew that moves reads as motion", () =>
+  Effect.gen(function* () {
+    const keys = yield* ReducedMotion.PositionalKeys
+    for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]) {
+      expect(DomPositionalKeys.isPositional(key), key).toBe(true)
+      expect(keys.isPositional(key), `${key} through the layer`).toBe(true)
+    }
+  }).pipe(Effect.provide(DomPositionalKeys.layer)),
+)

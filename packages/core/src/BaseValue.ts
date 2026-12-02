@@ -19,32 +19,29 @@ import type * as Values from "./Values.ts"
 
 /**
  * Each transform key's identity: the value that leaves a Subject untransformed, 1 for a scale and 0 for
- * a translation, rotation or skew. A transform key's Own value is its identity, as Motion's is. These are
- * the keys every Environment builds one `transform` from; an Environment may add keys of its own.
+ * a translation or rotation. A transform key's Own value is its identity, as Motion's is. These are core's:
+ * the translations, scales and turns about each axis, which every Environment draws, and a Path's turn
+ * (`pathRotation`), which core's path legs write. An Environment adds keys of its own.
  */
 // Motion's `defaultTransformValue` (motion-dom parse-transform.ts:62-64 at 16c61222c4166bbef5ff6ab0051192faa79fa8c8),
 // and what Motion uses at runtime, since every motion element's read takes its projected branch
-// (HTMLVisualElement.ts:51). `@wardic/dom`'s table extends this one with the DOM's own key (#887).
+// (HTMLVisualElement.ts:51), over the keys of Motion's list a scene draws too. #1002 (ADR-0073, *Amendment
+// (#1002)*): the six only the DOM draws, `translateX`/`Y`/`Z`, `rotate` and `skewX`/`Y`, moved to
+// `@wardic/dom`'s table, which also adds its own depth (#887); `@wardic/object` adds them to its keys.
 export const TRANSFORM_IDENTITY: Readonly<Record<string, number>> = Object.freeze({
   x: 0,
   y: 0,
   z: 0,
-  translateX: 0,
-  translateY: 0,
-  translateZ: 0,
   scale: 1,
   scaleX: 1,
   scaleY: 1,
   // A scene's third axis (ADR-0069 decision 4, #883); the DOM draws it with #887.
   scaleZ: 1,
-  rotate: 0,
-  // A path's turn (#438, Motion's `pathRotation`): added onto `rotate` where the transform is built.
+  // A path's turn (#438, Motion's `pathRotation`): core's path legs write it; the DOM adds it onto `rotate`.
   pathRotation: 0,
   rotateX: 0,
   rotateY: 0,
   rotateZ: 0,
-  skewX: 0,
-  skewY: 0,
 })
 
 /** A transform key's identity (see {@link TRANSFORM_IDENTITY}), or `None` for any other key, prototype names included. */

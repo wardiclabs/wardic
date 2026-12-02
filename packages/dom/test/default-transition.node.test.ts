@@ -5,6 +5,7 @@ import * as Machine from "@wardic/core/Machine"
 import * as DomDefaultTransition from "@wardic/dom/DomDefaultTransition"
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as TransformKeys from "../src/internal/transform-keys.ts"
 
 it("DD1: a transform's is a 500 / 25 spring; a scale's 550, critically damped toward 0, else 30; the rest a 0.3 s ease", () => {
   for (const key of ["x", "y", "z", "translateX", "rotate", "rotateY", "skewX"]) {
@@ -70,5 +71,18 @@ it.effect("DD6 (#887): the DOM's own depth, transformPerspective, runs on a tran
     expect(DomDefaultTransition.transitionFor("transformPerspective", 0), "toward 0 too").toBe(DomDefaultTransition.transitionFor("rotateY", 0))
     const defaults = yield* DefaultTransition.DefaultTransition
     expect(defaults.transitionFor("transformPerspective", 600)).toBe(DomDefaultTransition.transitionFor("rotateY", 15))
+  }).pipe(Effect.provide(DomDefaultTransition.layer)),
+)
+
+it.effect("DD7 (#1002): the keys only the DOM draws run on a transform's spring, their twin's in core, through the layer too; every key of its table on a spring", () =>
+  Effect.gen(function* () {
+    const defaults = yield* DefaultTransition.DefaultTransition
+    for (const [key, twin] of [["translateX", "x"], ["translateY", "y"], ["translateZ", "z"], ["rotate", "rotateZ"], ["skewX", "rotateZ"], ["skewY", "rotateZ"]] as const) {
+      expect(DomDefaultTransition.transitionFor(key, 40), key).toEqual({ type: "spring", stiffness: 500, damping: 25, restSpeed: 10 })
+      expect(DomDefaultTransition.transitionFor(key, 0), `${key} toward 0`).toBe(DomDefaultTransition.transitionFor(twin, 0))
+      expect(defaults.transitionFor(key, 40), `${key} through the layer`).toBe(DomDefaultTransition.transitionFor(twin, 40))
+    }
+    // Every key of the DOM's table runs on a spring: one added to the table with no twin would ease.
+    for (const key of Object.keys(TransformKeys.TRANSFORM_IDENTITY)) expect(DomDefaultTransition.transitionFor(key, 1).type, key).toBe("spring")
   }).pipe(Effect.provide(DomDefaultTransition.layer)),
 )

@@ -88,7 +88,7 @@ const transformFor = (key: string, target: number | string): Transition =>
 
 /**
  * The transition `key` runs on toward `target` by its name, as Motion picks it: a transform but a scale
- * (`x`, `rotate`, `rotateY`…) on a spring of 500 / 25, at rest under 10 a second; a scale on a spring of
+ * (`x`, `rotateY`, `rotateZ`…) on a spring of 500 / 25, at rest under 10 a second; a scale on a spring of
  * 550, critically damped toward 0, else damped 30; any other key on a 0.3 s tween, eased by the cubic
  * Bézier (0.25, 0.1, 0.35, 1). The same object for the same answer.
  *
@@ -98,13 +98,15 @@ const transformFor = (key: string, target: number | string): Transition =>
  */
 // Motion's `getDefaultTransition` (`motion-dom/src/animation/utils/default-transitions.ts` at 16c6122).
 // #882 (ADR-0073, *Amendment (#882)*, Q2): dom's table (ADR-0051, #357), moved here, so a scene's keys run
-// on what `@wardic/dom`'s do (ADR-0073, decision 22); dom's `DomDefaultTransition` is this.
+// on what `@wardic/dom`'s do (ADR-0073, decision 22). dom's `DomDefaultTransition` and `@wardic/object`'s run
+// their own transform keys as a twin's here (#887, #1002, ADR-0073 *Amendment (#1002)* Q3).
 export const byKey = (key: string, target: number | string): Transition =>
   Bool.match(Option.isSome(BaseValue.transformIdentity(key)), { onTrue: () => transformFor(key, target), onFalse: () => EASE })
 
 /**
  * The Default transition by key: {@link byKey} for each key, and {@link KEYFRAMES_TWEEN} through more
- * than two stops. `@wardic/dom`'s, and `@wardic/object`'s.
+ * than two stops. An Environment's whose transform keys are core's; one with keys of its own gives them
+ * a transition too, as `@wardic/dom` and `@wardic/object` do.
  *
  * @example
  * program.pipe(Effect.provide(DefaultTransition.layerByKey))

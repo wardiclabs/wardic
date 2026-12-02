@@ -239,6 +239,8 @@ const dragMovesOf: (axis: boolean | "x" | "y") => ReadonlyArray<string> = Match.
 const isSameKind = (value: number | string, like: number | string): boolean => Predicate.isNumber(value) === Predicate.isNumber(like)
 
 /** The keys a drag direct-sets (ADR-0004). */
+// `translateX` and `translateY` are the DOM's own keys since #1002 (ADR-0073, *Amendment (#1002)*, Q6): they
+// stay here, plumbing, as the DOM's aliases of `x` and `y` that a drag holds back too.
 const TRANSLATE_KEYS: ReadonlySet<string> = new Set(["x", "y", "translateX", "translateY"])
 const TRANSLATE_KEY_LIST: ReadonlyArray<string> = Arr.fromIterable(TRANSLATE_KEYS)
 
@@ -696,7 +698,7 @@ const stopsCheckOf = (variables: VariableValues.Shape): ((stops: ReadonlyArray<n
   return check
 }
 
-/** A Path's turn (#438, ADR-0065): the reserved key its Environment's renderer adds onto `rotate`. */
+/** A Path's turn (#438, ADR-0065): the reserved key its Environment's renderer adds onto the Subject's turn. */
 const PATH_ROTATION = "pathRotation"
 
 /** The turn back at 0, written once no leg draws it (#460). */

@@ -49,8 +49,8 @@ export const isTransform = (key: string): boolean => Option.isSome(BaseValue.tra
 
 /**
  * An Environment's Positional keys: the keys that move or resize its Subjects, which reduced motion lands
- * at once. Core names only the transforms (`transformsOnly`); an Environment adds its own, as `@wardic/dom`
- * adds the keys that size and place a Subject's box.
+ * at once. Core names only its transforms (`transformsOnly`); an Environment adds its own, as `@wardic/dom`
+ * adds its own transform keys and the keys that size and place a Subject's box.
  */
 // CONTEXT.md; ADR-0029, ADR-0036; `@wardic/dom`'s `PositionalKeysDomLive`. A binding reads it
 // once, as it reads the Probe, and passes it to `split`.

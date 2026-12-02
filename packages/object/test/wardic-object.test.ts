@@ -1110,4 +1110,30 @@ describe("WardicObject: animate on plain objects, on pumped frames", () => {
     expect(order).toEqual(["onComplete", "finished", "ended:true"])
     wardic.dispose()
   })
+
+  it("WO39: a turn, translation or skew with no transition runs on a transform's spring, as x does, where an object's own key eases (#1002)", async () => {
+    const wardic = WardicObject.make()
+    const sprite = { x: 0, translateX: 0, translateY: 0, translateZ: 0, rotate: 0, skewX: 0, skewY: 0, uProgress: 0 }
+    wardic.animate(sprite, { x: 100, translateX: 100, translateY: 100, translateZ: 100, rotate: 100, skewX: 100, skewY: 100, uProgress: 100 })
+    await tick()
+    const drawn = pump(wardic, 30, () => ({ ...sprite }))
+    // x's spring overshoots its target; the ease doesn't, and lands at 0.3 s.
+    expect(Math.max(...drawn.map((d) => d.x)), "x's spring overshoots").toBeGreaterThan(100)
+    expect(drawn[17]!.uProgress, "the ease has landed").toBe(100)
+    for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"] as const) {
+      expect(drawn.map((d) => d[key]), key).toEqual(drawn.map((d) => d.x))
+    }
+    wardic.dispose()
+  })
+
+  it("WO40: reduced motion snaps a turn, translation or skew as it does x, and animates an object's own key (#1002)", async () => {
+    const wardic = WardicObject.make({ reducedMotion: "always" })
+    const sprite = { translateX: 0, translateY: 0, translateZ: 0, rotate: 0, skewX: 0, skewY: 0, opacity: 1 }
+    wardic.animate(sprite, { translateX: 10, translateY: 10, translateZ: 10, rotate: 10, skewX: 10, skewY: 10, opacity: 0 }, { type: "tween", duration: 0.2, ease: "linear" })
+    await tick()
+    pump(wardic, 1, () => undefined)
+    for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"] as const) expect(sprite[key], key).toBe(10)
+    expect(sprite.opacity).toBeGreaterThan(0.5)
+    wardic.dispose()
+  })
 })

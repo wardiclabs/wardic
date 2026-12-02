@@ -399,4 +399,35 @@ describe("WardicThree: a material other meshes share, in dev", () => {
     expect(warn).not.toHaveBeenCalled()
     wardic.dispose()
   })
+
+  it("WT21: a number named as the DOM's transform keys is a scene's own key: with no transition it eases, as uProgress does, and reduced motion animates it (#1002)", async () => {
+    const wardic = WardicThree.make()
+    const uniforms = { translateX: { value: 0 }, translateY: { value: 0 }, translateZ: { value: 0 }, rotate: { value: 0 }, skewX: { value: 0 }, skewY: { value: 0 }, uProgress: { value: 0 } }
+    wardic.animate(uniforms, { translateX: 100, translateY: 100, translateZ: 100, rotate: 100, skewX: 100, skewY: 100, uProgress: 100 })
+    await tick()
+    const clock = { time: 0 }
+    const drawn: Array<Record<string, number>> = []
+    for (let i = 0; i < 20; i++) {
+      pump(wardic, 1, clock)
+      drawn.push(Object.fromEntries(Object.entries(uniforms).map(([key, uniform]) => [key, uniform.value])))
+    }
+    // The ease of 0.3 s lands at its 18th frame and never overshoots, where a transform's spring would.
+    expect(drawn[17]!.uProgress).toBe(100)
+    expect(Math.max(...drawn.map((d) => d.uProgress!))).toBe(100)
+    for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]) {
+      expect(drawn.map((d) => d[key]), key).toEqual(drawn.map((d) => d.uProgress))
+    }
+    wardic.dispose()
+
+    const reduced = WardicThree.make({ reducedMotion: "always" })
+    const still = { rotate: { value: 0 }, skewX: { value: 0 }, translateX: { value: 0 } }
+    reduced.animate(still, { rotate: 10, skewX: 10, translateX: 10 }, { type: "tween", duration: 0.2, ease: "linear" })
+    await tick()
+    pump(reduced, 1)
+    for (const [key, uniform] of Object.entries(still)) {
+      expect(uniform.value, `${key} animates`).toBeGreaterThan(0)
+      expect(uniform.value, `${key} isn't snapped`).toBeLessThan(10)
+    }
+    reduced.dispose()
+  })
 })
