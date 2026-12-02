@@ -30,7 +30,6 @@
 import type * as DefaultTransition from "../DefaultTransition.ts"
 import type * as Frame from "../Frame.ts"
 import * as InterpolatorRegistry from "../InterpolatorRegistry.ts"
-import { getOrInsertComputed } from "../internal/memo.ts"
 import * as Machine from "../Machine.ts"
 import * as Playback from "../Playback.ts"
 import * as ReducedMotion from "../ReducedMotion.ts"
@@ -53,8 +52,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
-import { constTrue, constVoid, identity, memoize } from "effect/Function"
-import * as MutableRef from "effect/MutableRef"
+import { constTrue, constVoid, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
@@ -220,7 +218,7 @@ interface Plain {
 
 /** Each gate's plain Subjects: a provider's own, kept while the Subject is. */
 // Module state (#460, Q7): each gate's plain Subjects, held weakly by the gate.
-const plainsOf = /*#__PURE__*/ memoize((_gate: FlushGate.Shape): WeakMap<object, Plain> => new WeakMap())
+const plainByGate = new WeakMap<FlushGate.Shape, WeakMap<object, Plain>>()
 
 /** The plain Subjects' gate ids, counted. */
 // Module state (#460, Q7): an id counter, unique across every gate.
@@ -231,7 +229,11 @@ const NO_CONFIG = {}
 
 /** `subject`'s plain spine under `env`'s gate, made at its first animation. */
 const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subject: S): Plain => {
-  const bySubject = plainsOf(env.gate)
+  let bySubject = plainByGate.get(env.gate)
+  if (Predicate.isUndefined(bySubject)) {
+    bySubject = new WeakMap()
+    plainByGate.set(env.gate, bySubject)
+  }
   const known = bySubject.get(subject)
   if (Predicate.isNotUndefined(known)) return known
   const id = `wardic-animate-${plainIds++}`
@@ -837,32 +839,29 @@ interface RunPromise<A> {
 
 /** A promise of each run's outcome, nothing made until it's read (#955: `finished` and `ended`). */
 const runPromiseOf = <A>(): RunPromise<A> => {
-  const promise = MutableRef.make(Option.none<Promise<A>>())
-  const settle = MutableRef.make(Option.none<(value: A) => void>())
-  const outcome = MutableRef.make(Option.none<A>())
+  let promise: Promise<A> | undefined
+  let settle: ((value: A) => void) | undefined
+  let outcome: Option.Option<A> = Option.none()
   return {
     get: () => {
-      const known = MutableRef.get(promise)
-      if (Option.isSome(known)) return known.value
-      const made = Option.match(MutableRef.get(outcome), {
+      if (Predicate.isNotUndefined(promise)) return promise
+      promise = Option.match(outcome, {
         onSome: (value) => Promise.resolve(value),
         onNone: () =>
           new Promise<A>((settleWith) => {
-            MutableRef.set(settle, Option.some(settleWith))
+            settle = settleWith
           }),
       })
-      MutableRef.set(promise, Option.some(made))
-      return made
+      return promise
     },
     resolve: (value) => {
-      MutableRef.set(outcome, Option.some(value))
-      const settleWith = MutableRef.get(settle)
-      if (Option.isSome(settleWith)) settleWith.value(value)
+      outcome = Option.some(value)
+      if (Predicate.isNotUndefined(settle)) settle(value)
     },
     renew: () => {
-      MutableRef.set(promise, Option.none())
-      MutableRef.set(settle, Option.none())
-      MutableRef.set(outcome, Option.none())
+      promise = undefined
+      settle = undefined
+      outcome = Option.none()
     },
   }
 }
@@ -895,14 +894,10 @@ const controlsOf = (
   const finished = runPromiseOf<void>()
   // Each run's end, however it ended (#955): a run is what `watch` hears, from its start to its end.
   const ended = runPromiseOf<WardicAnimationEnd>()
-  // Its length, read at its first seek or end, once every track is built.
-  const duration = MutableRef.make(Option.none<number>())
+  let duration: number | undefined
   const durationNow = (): number => {
-    const known = MutableRef.get(duration)
-    if (Option.isSome(known)) return known.value
-    const longest = Arr.reduce(tracks, 0, (most, track) => Math.max(most, track.duration()))
-    MutableRef.set(duration, Option.some(longest))
-    return longest
+    if (Predicate.isUndefined(duration)) duration = Arr.reduce(tracks, 0, (longest, track) => Math.max(longest, track.duration()))
+    return duration
   }
   const runAll = (): void => {
     landed = 0
@@ -1303,10 +1298,14 @@ const subjectsIn = <S extends object>(batches: Batches<S>, subjects: ReadonlyArr
  */
 const stepsOf = <S extends object>(ports: Ports<S>, sequence: ReadonlyArray<unknown>, scope: unknown, defaults: Config.WardicTransition | undefined): ReadonlyArray<Sequence.Step<S | Callback | BatchMember>> => {
   const named = new Map<string, ReadonlyArray<S>>()
-  const resolved = (subject: unknown): ReadonlyArray<S> => ports.subjects.resolve(subject, scope)
   const subjectsOf = (subject: unknown): ReadonlyArray<S> => {
-    if (Bool.not(Predicate.isString(subject))) return resolved(subject)
-    return getOrInsertComputed(named, subject as string, resolved)
+    if (Bool.not(Predicate.isString(subject))) return ports.subjects.resolve(subject, scope)
+    const name = subject as string
+    const known = named.get(name)
+    if (Predicate.isNotUndefined(known)) return known
+    const found = ports.subjects.resolve(name, scope)
+    named.set(name, found)
+    return found
   }
   return Arr.map(sequence, (segment): Sequence.Step<S | Callback | BatchMember> => {
     if (Predicate.isString(segment)) return segment
@@ -1365,15 +1364,15 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     onTrue: () => Effect.succeed(ReducedMotion.snap<Values.Values>({ [VALUE]: UndefinedOr.getOrThrow(stops[0]) }, { [VALUE]: ReducedMotion.endOf(UndefinedOr.getOrThrow(stops[0]), UndefinedOr.getOrThrow(stops[stops.length - 1]), options) })),
     onFalse: () => Machine.keyframesValues({ [VALUE]: stops }, options),
   })
-  const fiber = MutableRef.make(Option.none<Fiber.Fiber<unknown>>())
+  let fiber: Fiber.Fiber<unknown> | undefined
   // Its callback threw, reported, and hasn't returned since (#979, row 18).
   let failing = false
   const end = (): void => {
-    const running = MutableRef.get(fiber)
-    if (Option.isNone(running)) return
-    MutableRef.set(fiber, Option.none())
+    if (Predicate.isUndefined(fiber)) return
+    const running = fiber
+    fiber = undefined
     // Nothing waits on its end: interrupted here, not by a fiber forked for it (#618, L2).
-    if (Predicate.isUndefined(running.value.pollUnsafe())) running.value.interruptUnsafe()
+    if (Predicate.isUndefined(running.pollUnsafe())) running.interruptUnsafe()
   }
   const landed = (exit: Exit.Exit<unknown>): Effect.Effect<void> =>
     Exit.match(exit, {
@@ -1384,7 +1383,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     end()
     // A run of its own: a throw in it is reported, whatever the last run's last call did.
     failing = false
-    const forked = env.runtime.runFork(
+    fiber = env.runtime.runFork(
       machine.pipe(
         Effect.map(Playback.drive(head)),
         Effect.flatMap(Machine.run((frame) => {
@@ -1404,7 +1403,6 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
         Effect.onExit(landed),
       ),
     )
-    MutableRef.set(fiber, Option.some(forked))
   }
   return {
     run,

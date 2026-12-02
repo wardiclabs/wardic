@@ -43,7 +43,7 @@ import * as Effect from "effect/Effect"
 import * as Equivalence from "effect/Equivalence"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constFalse, constUndefined, constVoid, identity, memoize } from "effect/Function"
+import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
@@ -1572,18 +1572,14 @@ const changeIn = (own: AnimationControls.ControlsChange | undefined, parent: Var
   return inherited()
 }
 
-/** How many of a resolution's layers its variant gives: one for each name in a list, else one. */
-const baseLayersOf = (variant: Resolution["variant"]): number => {
-  if (Arr.isArray(variant)) return variant.length
-  return 1
-}
-
 /**
  * `resolution` run on its Controls change's override (#433, Motion's `transitionOverride`): its base
  * entries' own transitions beaten by it, its gestures' kept. The first Retarget for the change only.
  */
 const overriddenOf = (resolution: Resolution, override: Config.WardicTransition): Resolution => {
-  const base = baseLayersOf(resolution.variant)
+  const variant = resolution.variant
+  let base = 1
+  if (Arr.isArray(variant)) base = variant.length
   return {
     ...resolution,
     transition: override as Config.WardicVariantTransition,
@@ -2274,11 +2270,18 @@ export interface ElementSpine {
   readonly stop: () => void
 }
 
-/** `runtime`'s Environment's `UnitScale`, read at its first ask: a mount reads a WeakMap, not a run of its own. */
-// Module state (#460, Q7): each runtime's, held weakly by the runtime, so it goes with it.
-export const unitScaleOf: (runtime: WardicServices.Runner<WardicServices.WardicServices>) => UnitScale.Rule = /*#__PURE__*/ memoize(
-  (runtime: WardicServices.Runner<WardicServices.WardicServices>): UnitScale.Rule => runtime.runSync(UnitScale.UnitScale),
-)
+/** Each runtime's unit scale, read once: a mount reads a WeakMap, not a run of its own. */
+// Module state (#460, Q7): held weakly by the runtime, so it goes with it.
+const UNIT_SCALES = new WeakMap<object, UnitScale.Rule>()
+
+/** `runtime`'s Environment's `UnitScale`, read at its first ask. */
+export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): UnitScale.Rule => {
+  const known = UNIT_SCALES.get(runtime)
+  if (Predicate.isNotUndefined(known)) return known
+  const read = runtime.runSync(UnitScale.UnitScale)
+  UNIT_SCALES.set(runtime, read)
+  return read
+}
 
 /**
  * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its

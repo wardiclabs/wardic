@@ -39,7 +39,6 @@ import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DefaultTransition from "./DefaultTransition.ts"
 import * as Easing from "./Easing.ts"
-import { getOrInsertComputed } from "./internal/memo.ts"
 import * as Machine from "./Machine.ts"
 import { OptionError } from "./internal/options.ts"
 import * as Scalar from "./Scalar.ts"
@@ -364,44 +363,6 @@ const keyAnimationOf = (list: ReadonlyArray<Placed>, total: number, options: Opt
   return [toEnd.stops, { type: "tween", duration: total, ease: toEnd.eases, times: toEnd.times, ...given }]
 }
 
-/** Where a sequence's steps have got to: the last Segment's start, the next one's, and where the last pass ends. */
-interface Cursor {
-  readonly previous: number
-  readonly current: number
-  readonly total: number
-}
-
-/** A sequence's start: nothing placed. */
-const SEQUENCE_START: Cursor = { previous: 0, current: 0, total: 0 }
-
-/** How far a Segment's passes reach: the longest one's delay and duration, and where the last one ends. */
-interface SegmentReach {
-  readonly longest: number
-  readonly end: number
-}
-
-/** A Segment with nothing placed. */
-const NO_REACH: SegmentReach = { longest: 0, end: 0 }
-
-/** A subject's keys, none placed yet. */
-const noKeys = (): Map<string, ReadonlyArray<Placed>> => new Map()
-
-/** Places each pass of `segment`, starting at `current`, on its subject's keys in `bySubject`. */
-const placeSegment = <S>(bySubject: Map<S, Map<string, ReadonlyArray<Placed>>>, segment: Segment<S>, current: number): SegmentReach => {
-  const count = segment.subjects.length
-  return Arr.reduce(segment.subjects, NO_REACH, (reach, subject, index) => {
-    const byKey = getOrInsertComputed(bySubject, subject, noKeys)
-    return Arr.reduce(Rec.toEntries(segment.target), reach, (soFar, [key, given]): SegmentReach => {
-      const transition = UndefinedOr.match(segment.transitions[key], { onUndefined: () => TWEEN, onDefined: identity })
-      const pass = passOf(given, transition, index, count)
-      const start = current + pass.delay
-      const end = start + pass.duration
-      byKey.set(key, placed(UndefinedOr.match(byKey.get(key), { onUndefined: () => [], onDefined: identity }), pass, start, end))
-      return { longest: Math.max(soFar.longest, pass.delay + pass.duration), end: Math.max(soFar.end, end) }
-    })
-  })
-}
-
 /**
  * Compiles a sequence: each subject's animation, in the order the subjects first appear, each of its
  * keys through its stops on one tween over the whole sequence, with `options` laid over each. Run each
@@ -415,18 +376,40 @@ const placeSegment = <S>(bySubject: Map<S, Map<string, ReadonlyArray<Placed>>>, 
 export const compile = <S>(steps: ReadonlyArray<Step<S>>, options: Options = NO_OPTIONS): ReadonlyMap<S, Animation> => {
   const labels = new Map<string, number>()
   const bySubject = new Map<S, Map<string, ReadonlyArray<Placed>>>()
-  const { total } = Arr.reduce(steps, SEQUENCE_START, (at, step): Cursor => {
+  let previous = 0
+  let current = 0
+  let total = 0
+  Arr.forEach(steps, (step) => {
     if (Predicate.isString(step)) {
-      labels.set(step, at.current)
-      return at
+      labels.set(step, current)
+      return
     }
     if (isLabel(step)) {
-      labels.set(step.name, timeOf(at.current, step.at, at.previous, labels))
-      return at
+      labels.set(step.name, timeOf(current, step.at, previous, labels))
+      return
     }
-    const current = UndefinedOr.match(step.at, { onUndefined: () => at.current, onDefined: (given) => timeOf(at.current, given, at.previous, labels) })
-    const reach = placeSegment(bySubject, step, current)
-    return { previous: current, current: current + reach.longest, total: Math.max(at.total, reach.end) }
+    current = UndefinedOr.match(step.at, { onUndefined: () => current, onDefined: (at) => timeOf(current, at, previous, labels) })
+    let longest = 0
+    const count = step.subjects.length
+    Arr.forEach(step.subjects, (subject, index) => {
+      let keys = bySubject.get(subject)
+      if (Predicate.isUndefined(keys)) {
+        keys = new Map()
+        bySubject.set(subject, keys)
+      }
+      const byKey = keys
+      Arr.forEach(Rec.toEntries(step.target), ([key, given]) => {
+        const transition = UndefinedOr.match(step.transitions[key], { onUndefined: () => TWEEN, onDefined: identity })
+        const pass = passOf(given, transition, index, count)
+        const start = current + pass.delay
+        const end = start + pass.duration
+        byKey.set(key, placed(UndefinedOr.match(byKey.get(key), { onUndefined: () => [], onDefined: identity }), pass, start, end))
+        longest = Math.max(longest, pass.delay + pass.duration)
+        total = Math.max(total, end)
+      })
+    })
+    previous = current
+    current += longest
   })
   return new Map(Arr.map(Arr.fromIterable(bySubject), ([subject, keys]): readonly [S, Animation] => {
     const animations = Arr.map(Arr.fromIterable(keys), ([key, list]) => [key, keyAnimationOf(list, total, options)] as const)

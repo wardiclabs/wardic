@@ -149,12 +149,12 @@ Wardic's spans are the app's to give (ADR-0067, *Amendment (#746)*): each opens 
 | a loop over Effects | `Effect.forEach`, `Effect.all` |
 | `switch`, or `if … else` on a union | `Match.type<T>().pipe(Match.discriminator("type")("down", …), Match.exhaustive)`, `Match.value(x).pipe(…)` |
 | `let x: T \| undefined` in a callback | `MutableRef.make(Option.none<T>())` |
-| `let x = a; if (c) x = b`, picking a value | one expression: `Math.min` / `Math.max`, a named helper with early returns, or `Boolean.match`. On the hot path and the mount path's sites, a `let` set in a guard stays (below) |
-| a module's cache, a `WeakMap` keyed by an object, read, made when missing and set | `Function.memoize(f)`, built once at module scope |
-| a map a call builds, its entry read, made when missing and set | in core, `getOrInsertComputed(map, key, make)` (`internal/memo.ts`), its `make` declared once |
+| `let x = a; if (c) x = b`, picking a value | one expression: `Math.min` / `Math.max`, a named helper with early returns, or `Boolean.match`. On the hot path and the mount path's sites, a `let` set in a guard stays (below), and in core, where the expression adds bytes (after the table) |
 | `Effect.fn(name)(…)`, a function that only returns `Effect.gen(…)` | `Effect.fnUntraced(function* (…) { … })`, and with a span, `Effect.fnUntraced(body, (self) => traced(self, name, options))` in core, `Effect.fnUntraced(body, Spans.withSpan(name, options))` elsewhere: the span its pipeable (#460, Q6; #746). `Effect.gen` builds its generator closure on every call; `fnUntraced` once. A gen passed as a value (`Stream.unwrap`, `runSync`, `Layer.effect`) stays one |
 | `effect.pipe(Effect.withSpan(name))` | `effect.pipe(Spans.withSpan(name, options))`, or core's `traced(effect, name, options)`, `tracedScoped` and `tracedStream`: the app's to give, with no call-site stack (#746). Effect's own `withSpan` opens under any tracer and brings `Tracer` into every app; only `internal/tracing.ts`, behind `Spans.layer`, calls it, with `captureStackTrace: false`. `Effect.fn` always captures a stack (ADR-0040, decision 2; lint's `SPANS`) |
 
+
+**In core, a rewrite that adds bytes stays out** (#1053). A pass over core's off-path code measured each of these as minified code an app ships, 0.1–0.3 KB in some app, with no time saved: a `MutableRef` of an `Option` for a `let` a callback writes, `Arr.reduce` over a cursor for a loop's running totals, a `Result`-returning `filterMap` for a list or record built in a loop, `Equivalence.Struct` for a field-by-field check, and `Function.memoize` for a module's `WeakMap` cache. Core keeps the statements there; the size budgets (`packages/solid/bench/size.ts`) hold every app to its bytes.
 ## Import aliases
 
 `import * as X from "effect/X"` hides the global `X`, its type included, for the whole file. The six modules that collide take a fixed alias, and every other module keeps its own name (`Option`, `Predicate`, `Match`, `Order`, `Equivalence`, `Struct`, `Tuple`, `UndefinedOr`, `MutableRef`, `Combiner`, …).

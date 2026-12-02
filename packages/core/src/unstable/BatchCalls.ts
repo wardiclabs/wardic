@@ -14,7 +14,6 @@
 // environment-agnostic part moved here, so `@wardic/object`'s Batch runs the DOM's calls; #665's rules
 // (ADR-0069, *Amendment (#665)*; ADR-0070, *Amendment (#665)*).
 import type * as Batch from "../Batch.ts"
-import { getOrInsertComputed } from "../internal/memo.ts"
 import type * as Machine from "../Machine.ts"
 import type * as Playback from "../Playback.ts"
 import * as ReducedMotion from "../ReducedMotion.ts"
@@ -24,11 +23,9 @@ import type * as Imperative from "./Imperative.ts"
 import * as RetargetLegs from "./RetargetLegs.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constVoid, memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import * as Result from "effect/Result"
 import * as UndefinedOr from "effect/UndefinedOr"
 
 /** How an Environment reports a Batch call's error: it throws, naming what it got. */
@@ -95,17 +92,20 @@ const snapAfter = (delay: number): Batch.Transition => {
   return made
 }
 
-/** A transition's copies, each held by a delay, by the delay. */
-// Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
-const delaysOf = /*#__PURE__*/ memoize((_transition: Batch.Transition): Map<number, Batch.Transition> => new Map())
-
 /**
  * A Default transition held by a key's own `delay`, as a Wardic element's is when its transition gives
  * only a delay (ADR-0051): one object for each transition and delay, so the members on it share it.
  */
+// Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
+const DELAYED = new WeakMap<object, Map<number, Batch.Transition>>()
+
 export const delayedBy = (transition: Batch.Transition, delay: number): Batch.Transition => {
   if (delay === 0) return transition
-  const byDelay = delaysOf(transition)
+  let byDelay = DELAYED.get(transition)
+  if (Predicate.isUndefined(byDelay)) {
+    byDelay = new Map()
+    DELAYED.set(transition, byDelay)
+  }
   const known = byDelay.get(delay)
   if (Predicate.isNotUndefined(known)) return known
   const made = { ...transition, delay } as Batch.Transition
@@ -337,14 +337,18 @@ export const segmentValues = (
   target: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, Sequence.Value>> => {
   const { keys, fail } = planning
-  return Rec.filterMap(target, (value, key): Result.Result<Sequence.Value, void> => {
-    if (Predicate.isUndefined(value)) return Result.failVoid
+  const values: Record<string, Sequence.Value> = {}
+  Arr.forEach(Rec.keys(target), (key) => {
+    const value = target[key]
+    if (Predicate.isUndefined(value)) return
     if (!hasKey(key)) return fail(`a sequence's Segment of a Batch gives "${key}", which isn't one of its keys (${keys.join(", ")})`)
     if (Predicate.isFunction(value)) {
-      return Result.succeed((index: number) => segmentValueOf(key, value(members.indexOf(moving[index] as number), members.count()), members.nameOf(moving[index] as number), fail))
+      values[key] = (index: number) => segmentValueOf(key, value(members.indexOf(moving[index] as number), members.count()), members.nameOf(moving[index] as number), fail)
+      return
     }
-    return Result.succeed(segmentValueOf(key, value, undefined, fail))
+    values[key] = segmentValueOf(key, value, undefined, fail)
   })
+  return values
 }
 
 /** A sequence's call of a Batch's members: its scope's settings. */
@@ -383,15 +387,6 @@ export const isMember: Predicate.Refinement<unknown, Imperative.BatchMember> = /
   /*#__PURE__*/ Predicate.hasProperty("member"),
 ) as Predicate.Refinement<unknown, Imperative.BatchMember>
 
-/** A Batch's members in a sequence, and their animations, as `sequencePartsOf` groups them. */
-interface SequenceGroup {
-  readonly members: Array<number>
-  readonly animations: Array<Sequence.Animation>
-}
-
-/** A Batch's group, none yet. */
-const noGroup = (): SequenceGroup => ({ members: [], animations: [] })
-
 /**
  * A compiled sequence's parts (Q40): each Batch's members as one part, in the order they first appear,
  * with their animations; every other subject as it is. `restOf` gives what of a member's animation its
@@ -401,21 +396,24 @@ export const sequencePartsOf = <X, S>(
   compiled: ReadonlyArray<readonly [X | Imperative.BatchMember, Sequence.Animation]>,
   restOf?: (member: Imperative.BatchMember, animation: Sequence.Animation) => readonly [S, Sequence.Animation] | undefined,
 ): { readonly batches: ReadonlyArray<Imperative.SequencePart>; readonly others: ReadonlyArray<readonly [X | S, Sequence.Animation]> } => {
-  // Grouped by binding, in the order they first appear: a Map keeps it.
-  const byBinding = new Map<Imperative.BatchCalls, SequenceGroup>()
+  const byBinding = new Map<Imperative.BatchCalls, { readonly members: Array<number>; readonly animations: Array<Sequence.Animation> }>()
+  const others: Array<readonly [X | S, Sequence.Animation]> = []
   Arr.forEach(compiled, ([subject, animation]) => {
-    if (!isMember(subject)) return
-    const group = getOrInsertComputed(byBinding, subject.binding, noGroup)
-    group.members.push(subject.member)
-    group.animations.push(animation)
+    if (!isMember(subject)) {
+      others.push([subject as X, animation])
+      return
+    }
+    let part = byBinding.get(subject.binding)
+    if (Predicate.isUndefined(part)) {
+      part = { members: [], animations: [] }
+      byBinding.set(subject.binding, part)
+    }
+    part.members.push(subject.member)
+    part.animations.push(animation)
+    if (Predicate.isUndefined(restOf)) return
+    const rest = restOf(subject, animation)
+    if (Predicate.isNotUndefined(rest)) others.push(rest)
   })
-  // Every other subject as it is, and what of each member's animation its Subject takes itself, in order.
-  const others = Arr.filterMap(compiled, ([subject, animation]): Result.Result<readonly [X | S, Sequence.Animation], void> => {
-    if (!isMember(subject)) return Result.succeed([subject as X, animation])
-    if (Predicate.isUndefined(restOf)) return Result.failVoid
-    return Result.fromNullishOr(restOf(subject, animation), constVoid)
-  })
-  return { batches: Arr.map(Arr.fromIterable(byBinding), ([binding, group]): Imperative.SequencePart => ({ binding, ...group })), others }
+  return { batches: Arr.map(Arr.fromIterable(byBinding), ([binding, part]): Imperative.SequencePart => ({ binding, ...part })), others }
 }
-
 
