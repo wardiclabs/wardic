@@ -566,6 +566,13 @@ render(() => <App />, document.body)
 // this file's renderer and gate, and its own-value read) rode along through `layer`'s default until #972.
 const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
 
+/**
+ * The hooks' own sources, which an app that uses neither the hooks nor the main entry's `w.<tag>` (their
+ * utility) never calls (probe: behaviour-runes, the size grill's Q10): unmarked, `w.tsx`'s `w` kept them in
+ * an app that imported that module for `createWardic`'s `wOf` alone.
+ */
+const HOOKS_SOURCES: ReadonlyArray<string> = ["packages/solid/src/hooks/ward.ts", "packages/solid/src/hooks/rune.ts"]
+
 const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
@@ -583,8 +590,8 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-reorder-batch", binding: "solid1", source: reorderBatch("solid-js/web", "@wardic/solid/v1") },
   routes("solid-js/web", "@wardic/solid/v1", "s1-routes"),
   { name: "s2-plain", binding: "solid2", source: plain("@solidjs/web") },
-  { name: "s2-complete", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", false) },
-  { name: "s2-presence", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", true) },
+  { name: "s2-complete", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", false), notBundled: HOOKS_SOURCES },
+  { name: "s2-presence", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", true), notBundled: HOOKS_SOURCES },
   { name: "s2-slim", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", []) },
   { name: "s2-colors", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["colors"]) },
   { name: "s2-layout", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["layout"]) },
@@ -592,9 +599,9 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "s2-drag", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["drag"]) },
   { name: "s2-dom-animation", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   { name: "s2-dom-max", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domMax"]) },
-  { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
+  { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]), notBundled: HOOKS_SOURCES },
   // The hooks-first probe's apps: today's kept ward as their baseline, then each piece of the hooks.
-  { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
+  { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]), notBundled: HOOKS_SOURCES },
   { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
   { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes") },
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
@@ -606,9 +613,9 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made") },
   { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
-  { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid") },
+  { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid"), notBundled: HOOKS_SOURCES },
   { name: "s2-reorder", binding: "solid2", source: reorderList("@solidjs/web", "@wardic/solid") },
-  { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid") },
+  { name: "s2-reorder-batch", binding: "solid2", source: reorderBatch("@solidjs/web", "@wardic/solid"), notBundled: HOOKS_SOURCES },
   routes("@solidjs/web", "@wardic/solid", "s2-routes"),
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },
   { name: "f-slim", binding: "foldkit", source: foldkitSlim() },

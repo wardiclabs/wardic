@@ -128,5 +128,7 @@ const createWardHere = ((...runes: ReadonlyArray<never>) => {
 }) as unknown as HookWardOf
 
 // Every form of the Slim element, as `wardic`'s and `ward()` are of the Complete one (ADR-0067); its
-// `w.<tag>` the hooks' utility (Q27), each element's ward made as the hooks' `createWard` makes one.
-export const w: W = withTags(wOf(SLIM), elementsOf(createWardHere))
+// `w.<tag>` the hooks' utility (Q27), each element's ward made as the hooks' `createWard` makes one. Each
+// call marked pure (the size grill's Q10): unmarked, a bundler kept them in an app that imports this
+// module for `wOf` alone (`createWardic`'s) and never uses `w`, and with them every hook.
+export const w: W = /*#__PURE__*/ withTags(/*#__PURE__*/ wOf(SLIM), /*#__PURE__*/ elementsOf(createWardHere))
