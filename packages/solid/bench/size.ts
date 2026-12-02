@@ -201,7 +201,10 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 138.2, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
+// The probe's branch (behaviour-runes, 2026-12-02, the owner's word): `s1-slim`, `f-slim`, `t2-stage` and `t2-features`
+// raised to their sizes then with the same room, 0.2 to 0.3 KB over the budgets above them: what the branch's changes to
+// dom and core, which every binding ships, cost them, measured against the merge base before the scopes round.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.0, "s2-slim": 138.2, "f-slim": 202.3, "t2-stage": 248.2, "t2-features": 256.2 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
