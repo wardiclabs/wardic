@@ -756,7 +756,8 @@ const numberMachine = (name: string, settles: boolean, start: () => (dt: number)
 // tick whose Late step doesn't come (back-to-back frames, or past the Late rounds) takes its first step at
 // the next tick, and would otherwise count two frames' change over one `dt`. Its Late step, at the loop's
 // tick count it started at, reads from the source before the change that started it, since the tick's hook
-// has read past that change by then (#991, ADR-0043 *Amendment (#991)*).
+// has read past that change by then (#991, ADR-0043 *Amendment (#991)*). On the frame timeline (#1046): a
+// change is over the frame it happened in, a late one's whole dt, not one interval of it.
 export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<number>, never, FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
   function* (source: Atom.Atom<number>) {
     const registry = yield* AtomRegistry.AtomRegistry
@@ -836,7 +837,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
         }
         if (frame.done) running = false
         return undefined
-      }, { supersede: token }),
+      }, { supersede: token, onFrameTimeline: true }),
     )
     const follow = (): void => {
       if (running) return
@@ -865,7 +866,9 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
  * @example
  * const rotate = yield* LiveValue.transform(yield* LiveValue.time(), [0, 4000], [0, 360], { clamp: false })
  */
-// A run on the Frame loop that never settles, adding each tick's `dt` as the Clock gives it, unclamped.
+// A run on the Frame loop that never settles, adding each tick's `dt` as the Clock gives it, unclamped. On
+// the frame timeline (#1046, ADR-0027 *Amendment (#1046)*): it reports the frames' time, so a late first frame's
+// counts whole, where an animation made in a long task leaves it out.
 export const time: () => Effect.Effect<Atom.Atom<number>, never, FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
   function* () {
     const registry = yield* AtomRegistry.AtomRegistry
@@ -894,7 +897,7 @@ export const time: () => Effect.Effect<Atom.Atom<number>, never, FrameLoop.Frame
             failing = true
           }
           return undefined
-        }, { supersede: token }),
+        }, { supersede: token, onFrameTimeline: true }),
       ),
     )
     yield* Effect.addFinalizer(() =>
@@ -923,7 +926,8 @@ const FRAME_DELTA = { minimum: 1, maximum: 40 } as const
  * yield* LiveValue.eachFrame((time) => draw(context, time))
  */
 // #443. A run's first frame after the Clock wakes is the Clock's nominal frame, 16.7 ms, as Motion's is.
-// A throw is a run's defect (ADR-0027, decision 7).
+// A throw is a run's defect (ADR-0027, decision 7). On the frame timeline (#1046): its time and delta are the
+// frames' own, as Motion's `timestamp - initialTimestamp` is, a late frame's included.
 export const eachFrame: (callback: (time: number, delta: number) => void) => Effect.Effect<void, never, FrameLoop.FrameLoop | Scope.Scope> = Effect.fnUntraced(
   function* (callback: (time: number, delta: number) => void) {
     const run = yield* FiberHandle.makeRuntime<FrameLoop.FrameLoop, never, unknown>()
@@ -940,7 +944,7 @@ export const eachFrame: (callback: (time: number, delta: number) => void) => Eff
         return { value: ms, done: false }
       }
     })
-    run(frames.pipe(Machine.run(constUndefined, { supersede: token })))
+    run(frames.pipe(Machine.run(constUndefined, { supersede: token, onFrameTimeline: true })))
     yield* Effect.addFinalizer(() => Effect.sync(() => Supersede.end(token)))
   })
 
