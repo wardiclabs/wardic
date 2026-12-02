@@ -96,19 +96,11 @@ export function createSlideshow(pieces: ReadonlyArray<Product>) {
   )
 }
 
-/**
- * A gallery of `pieces`, one photo at a time, as motion and state with no markup: `photos()` is a ward
- * for each photo on the stage, the one showing and the one it took the place of until that has slid
- * off, and `slideshow` steps them. The first photo is there as the page opens; only a change slides.
- */
-export function createGallery(pieces: ReadonlyArray<Product>) {
-  const slideshow = createSlideshow(pieces)
-  const photos = createWards({ value: slideshow.piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, held, grabbed, slideshow)
-  return { photos, slideshow }
-}
-
 export default function Gallery() {
-  const { photos, slideshow } = createGallery(PIECES)
+  const slideshow = createSlideshow(PIECES)
+  // A ward for each photo on the stage, the one showing and the one it took the place of until that has
+  // slid off. The first photo is there as the page opens; only a change slides.
+  const photos = createWards({ value: slideshow.piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, held, grabbed, slideshow)
 
   return (
     <div class="gallery">

@@ -2,8 +2,8 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
-import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, onFlush, Show } from "solid-js"
+import { createRune, createWard, createWards } from "@wardic/solid/hooks"
+import { action, createMemo, createOptimisticStore, createSignal, For, onFlush, Show } from "solid-js"
 import { arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 import { addToCart } from "~/server/store.ts"
@@ -97,40 +97,28 @@ export function createSaved() {
   }
 }
 
-/**
- * The list's rows, as motion with no markup.
- *
- * - `rows()` is a ward for each piece, made of the runes above. One that leaves stays in it until it
- *   has faded, stepped out of the list, so the rows below close the gap while it goes. The rows the
- *   page opens with have no entrance.
- * - `photo(row)` is a row's photo, the twin of the one in the cart button: moved to the cart, the one
- *   there flies from it; sent back, it flies home from there.
- * - `words(row)` is what follows a row in: its words, then its buttons.
- * - `press()` is a button that gives under a press.
- */
-export function createSavedRows(pieces: Accessor<ReadonlyArray<Product>>) {
-  const rows = createWards({ each: pieces, key: (piece) => piece.id, initial: false }, named, whole, oneByOne, settles, closesUp, stepsOut, fades)
-  const photo = (row: RowWard<Product>) => createWard(arrivalTwin(() => row.item.id), homing)
-  const words = (row: RowWard<Product>) => createWard({ follow: row }, comesIn)
-  const press = () => createWard(gives, snappy)
-  return { rows, photo, words, press }
-}
-
 export default function SavedForLater() {
   const saved = createSaved()
-  const list = createSavedRows(saved.pieces)
+  // A ward for each piece, made of the runes above. One that leaves stays in the list until it has faded,
+  // stepped out of it, so the rows below close the gap while it goes. The rows the page opens with have
+  // no entrance.
+  const rows = createWards({ each: saved.pieces, key: (piece) => piece.id, initial: false }, named, whole, oneByOne, settles, closesUp, stepsOut, fades)
 
   return (
     <div class="saved">
       <ul class="saved-list">
-        <For each={list.rows()}>
+        <For each={rows()}>
           {(row) => {
             // The row's piece is the store's, so its photo is read where it's followed (#460).
             const photo = createMemo(() => photoOf(row.item.id))
-            const twin = list.photo(row)
-            const text = list.words(row)
-            const actions = list.words(row)
-            const press = list.press()
+            // Its photo is the twin of the one in the cart button: moved to the cart, the one there flies
+            // from it; sent back, it flies home from there.
+            const twin = createWard(arrivalTwin(() => row.item.id), homing)
+            // What follows the row in: its words, then its buttons.
+            const text = createWard({ follow: row }, comesIn)
+            const actions = createWard({ follow: row }, comesIn)
+            // "Move to cart" gives under a press.
+            const press = createWard(gives, snappy)
             return (
               <li class="saved-row" {...row}>
                 <div class="photo" {...twin}>

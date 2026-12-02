@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web"
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, children, createMemo, createSignal, For, Show } from "solid-js"
+import { children, createMemo, createSignal, For, Show } from "solid-js"
 
 const pieceOf = (id: string) => {
   const piece = PRODUCTS.find((product) => product.id === id)
@@ -26,52 +26,43 @@ const fade = createRune({
 // shrinks while it fades (`pop`). Moved with the card, never stretched by it (`layout: "position"`).
 const folds = createRune({ pop: true, layout: "position" })
 
-/**
- * Whether one element is on the page, as motion with no markup. `subject` is an element someone else
- * rendered, and `open` says whether it's there: this gives a ward for it while it is, and until it has
- * faded once it isn't. Closed, it's taken off the page, not hidden on it, so each opening is a new
- * ward on it with no place it was before: a layout element kept hidden on the page is measured as an
- * empty box at the page's corner, and travels in from there when it's shown. The one there as the page
- * opens has no entrance.
- */
-export function createFold(subject: Accessor<JSX.Element>, open: Accessor<boolean>) {
-  // What's on the page: the element while it's open, and nothing once it's closed.
-  const there = createMemo(() => open() && subject())
-  return createWards({ value: there, initial: false }, (row) => ({ subject: row.item }), fade, folds)
-}
+// The card is a layout element, so it grows and shrinks around the note, its corners and shadow kept as
+// it scales; its lines and its button move with it and keep their shape.
+const resizes = createRune({ layout: true })
+const travels = createRune({ layout: "position" })
 
-/** Folds away the one element it's handed, and brings it back. It renders that element, and none of its own. */
+/**
+ * Folds away the one element it's handed, and brings it back. It renders that element, and none of its
+ * own: a ward for it while it's open, and until it has faded once it isn't. Closed, it's taken off the
+ * page, not hidden on it, so each opening is a new ward on it with no place it was before: a layout
+ * element kept hidden on the page is measured as an empty box at the page's corner, and travels in from
+ * there when it's shown. The one there as the page opens has no entrance.
+ */
 function Fold(props: { readonly open: boolean; readonly children?: JSX.Element }) {
   // Resolved once: reading it is what makes the element.
   const child = children(() => props.children)
-  const open = createMemo(() => props.open)
-  const rows = createFold(child, open)
+  // What's on the page: the element while it's open, and nothing once it's closed.
+  const there = createMemo(() => props.open && child())
+  const rows = createWards({ value: there, initial: false }, (row) => ({ subject: row.item }), fade, folds)
   // The element as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={rows()}>{(row) => <>{row.item}</>}</For>
 }
 
-/**
- * An order's card, as motion and state with no markup: whether its note is `open()`, and the wards of
- * the card's own elements. The card is a layout element, so it grows and shrinks around the note, its
- * corners and shadow kept as it scales; its `lines` and its `button` move with it and keep their shape.
- */
+/** An order's card, as state: whether its note is `open()`, and `toggle()` to fold it away or bring it back. */
 export function createOrderCard() {
   const [open, setOpen] = createSignal(true)
-  return {
-    open,
-    toggle: () => setOpen(!open()),
-    card: createWard({ layout: true }),
-    lines: createWard({ layout: "position" }),
-    button: createWard({ layout: "position" }),
-  }
+  return { open, toggle: () => setOpen(!open()) }
 }
 
 export default function GiftNote() {
   const order = createOrderCard()
+  const card = createWard(resizes)
+  const lines = createWard(travels)
+  const button = createWard(travels)
 
   return (
-    <div class="order-card" {...order.card}>
-      <div class="order-lines" {...order.lines}>
+    <div class="order-card" {...card}>
+      <div class="order-lines" {...lines}>
         <div class="order-line">
           <span class="name">{PIECE.name}</span>
           <span class="price">{formatPrice(PIECE.price)}</span>
@@ -87,7 +78,7 @@ export default function GiftNote() {
           Happy housewarming. May it never hold anything but flowers.
         </blockquote>
       </Fold>
-      <button class="button quiet" {...order.button} aria-expanded={String(order.open()) as "true" | "false"} aria-controls="gift-note" onClick={order.toggle}>
+      <button class="button quiet" {...button} aria-expanded={String(order.open()) as "true" | "false"} aria-controls="gift-note" onClick={order.toggle}>
         <Show when={order.open()} fallback="Show the gift note">
           Hide the gift note
         </Show>

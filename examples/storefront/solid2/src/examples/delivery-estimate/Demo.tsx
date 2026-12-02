@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, children, createMemo, createSignal, For, Show } from "solid-js"
+import { children, createMemo, createSignal, For, Show } from "solid-js"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
 const METHODS = [
@@ -32,38 +32,34 @@ const soft = createRune({
   },
 })
 
-// The mark behind the chosen method glides to the next on a spring of its own.
+// The mark behind the chosen method glides to the next on a spring of its own. One `layoutId` for every
+// method's mark, which carries it from the method left to the one chosen. `layoutCrossfade: false`: the
+// mark keeps its own opacity as it takes over. Left to crossfade, it faded in from nothing while it
+// travelled, the last one being off the page already, and the methods flashed bare between two choices.
 const GLIDE = { layout: { type: "spring", stiffness: 420, damping: 34 } } as const
+const marks = createRune({ layoutId: "delivery-method", layoutCrossfade: false, transition: GLIDE })
 
 /**
- * A slot's contents, as motion with no markup. `current` is the one element someone else puts there,
- * and swaps for another: this gives a ward for the element showing, and one for the element it took
- * the place of until that has gone, out of the flow so the new one is in place at once (`pop`). Each
- * ward goes on its own element (`subject`), and both read `way`, the side the change went to. The one
- * there as the page opens has no entrance.
+ * A slot for one element at a time: swapped for another, the old one leaves as the new one comes, `way`'s
+ * way. Its rows are a ward for the element showing, and one for the element it took the place of until
+ * that has gone, out of the flow so the new one is in place at once (`pop`), each on its own element
+ * (`subject`), both reading `way`. The one there as the page opens has no entrance.
  */
-export function createSwap(current: Accessor<JSX.Element>, way: Accessor<number>) {
-  return createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), slide, soft, { custom: way, pop: true })
-}
-
-/** A slot for one element at a time: swapped for another, the old one leaves as the new one comes, `way`'s way. */
 function Swap(props: { readonly way: number; readonly children?: JSX.Element }) {
   // Resolved once: reading it is what makes the element.
   const current = children(() => props.children)
   const way = createMemo(() => props.way)
-  const rows = createSwap(current, way)
+  const rows = createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), slide, soft, { custom: way, pop: true })
   // Each element as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={rows()}>{(row) => <>{row.item}</>}</For>
 }
 
 /**
- * A delivery method chosen, as motion and state with no markup.
+ * A delivery method chosen, as state.
  *
  * - `chosen()` is the method, and `choose(method)` picks another.
  * - `way()` is which way the choice moved along the methods, +1 or -1: the estimate slides that way.
  *   None under reduced motion, where the estimates cross-fade in place.
- * - `mark()` is the mark behind a method, made once in each: one `layoutId` for them all, which carries
- *   it from the method left to the one chosen.
  */
 export function createDelivery() {
   const [chosen, setChosen] = createSignal<Method>(METHODS[0])
@@ -75,11 +71,7 @@ export function createDelivery() {
     setDirection(Math.sign(METHODS.indexOf(method) - METHODS.indexOf(chosen())))
     setChosen(method)
   }
-  // `layoutCrossfade: false`: the mark keeps its own opacity as it takes over. Left to crossfade, it
-  // faded in from nothing while it travelled, the last one being off the page already, and the
-  // methods flashed bare between two choices.
-  const mark = () => createWard({ layoutId: "delivery-method", layoutCrossfade: false, transition: GLIDE })
-  return { chosen, choose, way, mark }
+  return { chosen, choose, way }
 }
 
 export default function DeliveryEstimate() {
@@ -91,7 +83,7 @@ export default function DeliveryEstimate() {
         <For each={METHODS}>
           {(method) => {
             // One mark, behind whichever method is chosen.
-            const mark = delivery.mark()
+            const mark = createWard(marks)
             return (
               <button aria-pressed={String(delivery.chosen() === method) as "true" | "false"} onClick={() => delivery.choose(method)}>
                 <Show when={delivery.chosen() === method}>

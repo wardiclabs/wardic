@@ -26,13 +26,14 @@ const SHELF = PRODUCTS.filter((product) => ["moon-vase", "celadon-bowl", "poppy-
 const STAYS_MS = 4000
 const AT_MOST = 3
 
+// A toast is a layout element, and one that goes is popped out of the stack, so the others slide into its
+// place while it fades. The stack sits in its corner, so a leaving one is pinned by its bottom right: if
+// the stack resizes as it goes, it stays in the corner.
+const stacks = createRune({ layout: true, pop: "bottom-right" })
+
 /**
- * A stack of toasts' motion and state, with no markup: `show(kind, text)` adds one, which stays `stays`
- * ms unless `dismiss(id)` takes it first, and at most `atMost` show at once. `rows()` is what to
- * render: a ward for each toast, a leaving one kept until it has gone. Each is a layout element, and
- * one that goes is popped out of the stack (`pop`), so the others slide into its place while it fades.
- * The stack sits in its corner, so a leaving one is pinned by its bottom right: if the stack resizes
- * as it goes, it stays in the corner.
+ * A stack of toasts, as state: `toasts()` is what's on it, `show(kind, text)` adds one, which stays
+ * `stays` ms unless `dismiss(id)` takes it first, and at most `atMost` show at once.
  */
 export function createToasts(options: { readonly stays?: number; readonly atMost?: number } = {}) {
   const stays = options.stays ?? STAYS_MS
@@ -52,8 +53,7 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
     }, stays)
     timers.add(timer)
   }
-  const rows = createWards(toasts, toastMotion, { layout: true, pop: "bottom-right" })
-  return { rows, show, dismiss }
+  return { toasts, show, dismiss }
 }
 
 // An "Add to cart" button rises a little under the pointer and gives under a press.
@@ -62,6 +62,8 @@ const nudge = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 export default function Toasts() {
   const toasts = createToasts()
   const show = toasts.show
+  // A ward for each toast, a leaving one kept until it has gone.
+  const rows = createWards(toasts.toasts, toastMotion, stacks)
 
   const buy = action(function* (product: Product) {
     try {
@@ -97,7 +99,7 @@ export default function Toasts() {
         </For>
       </ul>
       <ol class="toasts" aria-live="polite" aria-label="Notifications">
-        <For each={toasts.rows()}>
+        <For each={rows()}>
           {(row) => (
             <li class="toast" data-kind={row.item.kind} {...row}>
               <span>{row.item.text}</span>

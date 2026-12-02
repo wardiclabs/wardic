@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createPresence, createWard, createWards, type HookWard } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard, createWards } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { closesOnEscape, dialog } from "~/lib/behaviours.ts"
 
@@ -38,45 +38,40 @@ const slideIn = createRune({
 // A shelf's "Quick view" lifts under the pointer and gives as it's pressed.
 const nudge = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 
+// The view names its two states; everything in it follows those names.
+const opens = createRune({ initial: "closed", animate: "open" })
+
+// A suggestion keeps its place by layout: a dismissed one's gap closes up.
+const settles = createRune({ layout: true })
+
 /**
- * A piece's suggestions, as motion and state with no markup: `rows()` is a ward for each one still
- * there, a dismissed one kept until it has slid off, the rest closing the gap. Each follows `view`,
- * so they leave with it, each by its own exit, and it waits for them.
+ * A piece's suggestions, as state: `left()` is those still there, and `dismiss(other)`, "Not for me",
+ * takes one out.
  */
-export function createPairings(piece: Product, view: HookWard) {
+export function createPairings(piece: Product) {
   const all = pairingsOf(piece)
-  // "Not for me" takes a suggestion out of the list.
   const [dismissed, setDismissed] = createSignal<ReadonlyArray<string>>([])
   const left = createMemo(() => all.filter((other) => !dismissed().includes(other.id)))
-  const rows = createWards({ each: left, key: (other) => other.id }, { follow: view, layout: true }, slideIn)
   const dismiss = (other: Product) => setDismissed((gone) => [...gone, other.id])
-  return { rows, dismiss }
+  return { left, dismiss }
 }
 
-/**
- * A shelf whose pieces open in a quick view, as motion and state with no markup.
- *
- * - `showing()` is the piece whose view is on the page: the open one, and still it while its view
- *   leaves (`createPresence`), so the view has its piece to draw until it has gone.
- * - `view` is the view's ward, and its presence's: it names its states, and Escape closes it while
- *   it's on the page. Its `backdrop` and its `panel` follow it in and out, and the panel is the
- *   dialog: its ward's `dialog` rune says so on its element.
- * - `pairings(piece)` is that piece's suggestions, made where its view is: they follow `view` too.
- */
+/** A shelf's quick view, as state: `open()` is the piece shown, `show(piece)` opens one, `close()` closes it. */
 export function createQuickView() {
   const [open, setOpen] = createSignal<Product>()
-  const close = () => setOpen(undefined)
-  const view = createWard({ initial: "closed", animate: "open" }, closesOnEscape(close))
-  const backdrop = createWard({ follow: view }, dim)
-  const panel = createWard({ follow: view }, rise, dialog)
-  const showing = createPresence(view, open)
-  const pairings = (piece: Product) => createPairings(piece, view)
-
-  return { showing, open: setOpen, close, view, backdrop, panel, pairings }
+  return { open, show: setOpen, close: () => setOpen(undefined) }
 }
 
 export default function QuickView() {
   const quick = createQuickView()
+  // The view, and its presence's: `showing()` is the piece whose view is on the page, the open one and
+  // still it while its view leaves, so the view has its piece to draw until it has gone. Escape closes it
+  // while it's on the page. Its backdrop and its panel follow it in and out, and the panel is the dialog:
+  // its `dialog` rune says so on its element.
+  const view = createWard(opens, closesOnEscape(quick.close))
+  const showing = createPresence(view, quick.open)
+  const backdrop = createWard({ follow: view }, dim)
+  const panel = createWard({ follow: view }, rise, dialog)
 
   return (
     <>
@@ -94,7 +89,7 @@ export default function QuickView() {
                   <span class="name">{product.name}</span>
                   <span class="price">{formatPrice(product.price)}</span>
                 </div>
-                <button class="button quiet" {...button} onClick={() => quick.open(product)}>
+                <button class="button quiet" {...button} onClick={() => quick.show(product)}>
                   Quick view
                 </button>
               </li>
@@ -102,15 +97,18 @@ export default function QuickView() {
           }}
         </For>
       </ul>
-      <Show when={quick.showing()} keyed>
+      <Show when={showing()} keyed>
         {(piece) => {
           const photo = photoOf(piece.id)
-          const pairings = quick.pairings(piece)
+          const pairings = createPairings(piece)
+          // A ward for each suggestion still there, a dismissed one kept until it has slid off. Each follows
+          // the view, so they leave with it, each by its own exit, and it waits for them.
+          const rows = createWards({ each: pairings.left, key: (other) => other.id }, { follow: view }, settles, slideIn)
           return (
             <>
-              <div class="backdrop" {...quick.backdrop} onClick={quick.close} />
-              <div class="detail-frame" {...quick.view}>
-                <article class="quick-view" aria-label={piece.name} {...quick.panel}>
+              <div class="backdrop" {...backdrop} onClick={quick.close} />
+              <div class="detail-frame" {...view}>
+                <article class="quick-view" aria-label={piece.name} {...panel}>
                   <div class="photo">
                     <img src={photo.small} srcset={srcsetOf(photo)} sizes="200px" width={photo.width} height={photo.height} alt={piece.name} />
                   </div>
@@ -120,7 +118,7 @@ export default function QuickView() {
                     <p class="muted">{piece.description}</p>
                     <h3>Pairs well with</h3>
                     <ul class="pairings">
-                      <For each={pairings.rows()}>
+                      <For each={rows()}>
                         {(row) => (
                           <li class="pairing" {...row}>
                             <img src={photoOf(row.item.id).thumb} width="40" height="40" alt="" />
