@@ -39,6 +39,7 @@ import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DefaultTransition from "./DefaultTransition.ts"
 import * as Easing from "./Easing.ts"
+import { getOrInsert } from "./internal/memo.ts"
 import * as Machine from "./Machine.ts"
 import { OptionError } from "./internal/options.ts"
 import * as Scalar from "./Scalar.ts"
@@ -372,44 +373,60 @@ const keyAnimationOf = (list: ReadonlyArray<Placed>, total: number, options: Opt
  * const animations = Sequence.compile(steps, { repeat: 1, repeatType: "reverse" })
  * for (const [subject, animation] of animations) play(subject, animation)
  */
+/** Where a sequence's steps have got to: the last Segment's start, the next one's, and where the last pass ends. */
+interface Cursor {
+  readonly previous: number
+  readonly current: number
+  readonly total: number
+}
+
+/** A sequence's start: nothing placed. */
+const SEQUENCE_START: Cursor = { previous: 0, current: 0, total: 0 }
+
+/** A Segment's passes, placed: the longest one's delay and duration, and where the last one ends. */
+interface Span {
+  readonly longest: number
+  readonly end: number
+}
+
+/** A Segment with nothing placed. */
+const NO_SPAN: Span = { longest: 0, end: 0 }
+
+/** A subject's keys, none placed yet. */
+const noKeys = (): Map<string, ReadonlyArray<Placed>> => new Map()
+
+/** Places each pass of `segment`, starting at `current`, on its subject's keys in `bySubject`. */
+const placeSegment = <S>(bySubject: Map<S, Map<string, ReadonlyArray<Placed>>>, segment: Segment<S>, current: number): Span => {
+  const count = segment.subjects.length
+  return Arr.reduce(segment.subjects, NO_SPAN, (span, subject, index) => {
+    const byKey = getOrInsert(bySubject, subject, noKeys)
+    return Arr.reduce(Rec.toEntries(segment.target), span, (placedSoFar, [key, given]): Span => {
+      const transition = UndefinedOr.match(segment.transitions[key], { onUndefined: () => TWEEN, onDefined: identity })
+      const pass = passOf(given, transition, index, count)
+      const start = current + pass.delay
+      const end = start + pass.duration
+      byKey.set(key, placed(UndefinedOr.match(byKey.get(key), { onUndefined: () => [], onDefined: identity }), pass, start, end))
+      return { longest: Math.max(placedSoFar.longest, pass.delay + pass.duration), end: Math.max(placedSoFar.end, end) }
+    })
+  })
+}
+
 // #433, Motion's `createAnimationsFromSequence`.
 export const compile = <S>(steps: ReadonlyArray<Step<S>>, options: Options = NO_OPTIONS): ReadonlyMap<S, Animation> => {
   const labels = new Map<string, number>()
   const bySubject = new Map<S, Map<string, ReadonlyArray<Placed>>>()
-  let previous = 0
-  let current = 0
-  let total = 0
-  Arr.forEach(steps, (step) => {
+  const { total } = Arr.reduce(steps, SEQUENCE_START, (at, step): Cursor => {
     if (Predicate.isString(step)) {
-      labels.set(step, current)
-      return
+      labels.set(step, at.current)
+      return at
     }
     if (isLabel(step)) {
-      labels.set(step.name, timeOf(current, step.at, previous, labels))
-      return
+      labels.set(step.name, timeOf(at.current, step.at, at.previous, labels))
+      return at
     }
-    current = UndefinedOr.match(step.at, { onUndefined: () => current, onDefined: (at) => timeOf(current, at, previous, labels) })
-    let longest = 0
-    const count = step.subjects.length
-    Arr.forEach(step.subjects, (subject, index) => {
-      let keys = bySubject.get(subject)
-      if (Predicate.isUndefined(keys)) {
-        keys = new Map()
-        bySubject.set(subject, keys)
-      }
-      const byKey = keys
-      Arr.forEach(Rec.toEntries(step.target), ([key, given]) => {
-        const transition = UndefinedOr.match(step.transitions[key], { onUndefined: () => TWEEN, onDefined: identity })
-        const pass = passOf(given, transition, index, count)
-        const start = current + pass.delay
-        const end = start + pass.duration
-        byKey.set(key, placed(UndefinedOr.match(byKey.get(key), { onUndefined: () => [], onDefined: identity }), pass, start, end))
-        longest = Math.max(longest, pass.delay + pass.duration)
-        total = Math.max(total, end)
-      })
-    })
-    previous = current
-    current += longest
+    const current = UndefinedOr.match(step.at, { onUndefined: () => at.current, onDefined: (given) => timeOf(at.current, given, at.previous, labels) })
+    const span = placeSegment(bySubject, step, current)
+    return { previous: current, current: current + span.longest, total: Math.max(at.total, span.end) }
   })
   return new Map(Arr.map(Arr.fromIterable(bySubject), ([subject, keys]): readonly [S, Animation] => {
     const animations = Arr.map(Arr.fromIterable(keys), ([key, list]) => [key, keyAnimationOf(list, total, options)] as const)

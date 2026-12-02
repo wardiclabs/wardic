@@ -32,6 +32,7 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Equivalence from "effect/Equivalence"
 import { constTrue, constUndefined, identity } from "effect/Function"
 import type * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -417,9 +418,18 @@ export const controlsChangeOf = (
   return change
 }
 
+/** Whether a config gives variants. */
+const givesVariants = (config: VariantConfig): boolean => Predicate.isNotUndefined(config.variants)
+
+/** Whether a config takes its parent's variant context: it doesn't set `inherit` to `false`. */
+const inherits = (config: VariantConfig): boolean => config.inherit !== false
+
 /** Whether an element is a **Variant child** (CONTEXT.md). */
-export const isVariantChild = (config: VariantConfig): boolean =>
-  Predicate.isNotUndefined(config.variants) && !namesOwnVariants(config) && config.inherit !== false
+export const isVariantChild: Predicate.Predicate<VariantConfig> = /*#__PURE__*/ Predicate.every([
+  givesVariants,
+  /*#__PURE__*/ Predicate.not(namesOwnVariants),
+  inherits,
+])
 
 /** The context an element inherits names and its default transition from: its parent's, for a Variant child. */
 export const inheritedContext = (
@@ -671,8 +681,12 @@ export const staggerWith = ({ staggerChildren = 0, delayChildren = 0, from = "fi
  * a transition with the same stagger (#460: a Variant child with no `press` variant, its parent
  * pressed, made a new, equal config at each press and release, `UNSTABLE_MEMO_OUTPUT`).
  */
-export const sameStagger = (a: WardicStaggerConfig, b: WardicStaggerConfig): boolean =>
-  a.amount === b.amount && a.delayChildren === b.delayChildren && a.from === b.from && a.direction === b.direction
+export const sameStagger: Equivalence.Equivalence<WardicStaggerConfig> = /*#__PURE__*/ Equivalence.Struct({
+  amount: /*#__PURE__*/ Equivalence.strictEqual<number>(),
+  delayChildren: /*#__PURE__*/ Equivalence.strictEqual<WardicStaggerConfig["delayChildren"]>(),
+  from: /*#__PURE__*/ Equivalence.strictEqual<WardicStaggerConfig["from"]>(),
+  direction: /*#__PURE__*/ Equivalence.strictEqual<WardicStaggerConfig["direction"]>(),
+})
 
 /** What an element provides when it has no variants of its own: its parent's context, unless `inherit={false}`. */
 export const passedThrough = (

@@ -30,6 +30,7 @@
 import type * as DefaultTransition from "../DefaultTransition.ts"
 import type * as Frame from "../Frame.ts"
 import * as InterpolatorRegistry from "../InterpolatorRegistry.ts"
+import { getOrInsert, lazy, lazyOf } from "../internal/memo.ts"
 import * as Machine from "../Machine.ts"
 import * as Playback from "../Playback.ts"
 import * as ReducedMotion from "../ReducedMotion.ts"
@@ -52,7 +53,8 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
-import { constTrue, constVoid, identity } from "effect/Function"
+import { constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
@@ -220,6 +222,9 @@ interface Plain {
 // Module state (#460, Q7): each gate's plain Subjects, held weakly by the gate.
 const plainByGate = new WeakMap<FlushGate.Shape, WeakMap<object, Plain>>()
 
+/** A gate's plain spines, none yet. */
+const noPlains = (): WeakMap<object, Plain> => new WeakMap()
+
 /** The plain Subjects' gate ids, counted. */
 // Module state (#460, Q7): an id counter, unique across every gate.
 let plainIds = 0
@@ -229,11 +234,7 @@ const NO_CONFIG = {}
 
 /** `subject`'s plain spine under `env`'s gate, made at its first animation. */
 const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subject: S): Plain => {
-  let bySubject = plainByGate.get(env.gate)
-  if (Predicate.isUndefined(bySubject)) {
-    bySubject = new WeakMap()
-    plainByGate.set(env.gate, bySubject)
-  }
+  const bySubject = getOrInsert(plainByGate, env.gate, noPlains)
   const known = bySubject.get(subject)
   if (Predicate.isNotUndefined(known)) return known
   const id = `wardic-animate-${plainIds++}`
@@ -351,6 +352,10 @@ const endFree = (owner: Spine.Running | undefined): boolean => {
  */
 // #746 (ADR-0067, *Amendment (#746)*, decision 10): here, not in the spine, so an app that never animates
 // imperatively ships none of it; the spine hands over what it takes (`SpineHost`).
+/** Where a target's keys start, from `from`: through its Keyframes' first stops, and those stops, when it gives any. */
+const beganFrom = (from: Values.Values, to: Values.Values, keyframes: VariantTarget.Target["keyframes"]): RetargetLegs.KeyframesStart =>
+  UndefinedOr.match(keyframes, { onUndefined: () => ({ from, stops: undefined }), onDefined: (given) => RetargetLegs.keyframesFrom(from, to, given) })
+
 const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, given: Config.WardicTransition | undefined, head: Playback.Playhead, hooks: Spine.ImperativeHooks): Spine.ImperativeTrack => {
   const { snapshot, owners, keepTheRest, element, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, elementRules, measuredPairs, variableValues } = host
   /** A leg of an Imperative animation, forked as a Retarget's are; it lands on its track. */
@@ -366,32 +371,23 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   const ends = target.transitionEnd
   const before = lastTargetsOf(host)
   const started: Record<string, string> = {}
-  let measuring: Array<string> | undefined
   // Each key taken from whatever runs it, noted with its target now, and started where it's drawn.
   // Its velocity read now (#464), as its legs are built.
   const takenNow = host.taking()
   // Where a Path's axis this target leaves out rests (#574), before its keys are taken below.
   const rests = Spine.restsOf(owners, to)
-  Arr.forEach(Rec.keys(to), (key) => {
-    const like = UndefinedOr.getOrThrow(to[key])
-    takeKey(host, takenNow, key, before[key], like, started)
-    if (measuredPairs.needs(key, UndefinedOr.getOrThrow(snapshot.values[key]), like)) {
-      if (Predicate.isUndefined(measuring)) measuring = []
-      measuring.push(key)
-    }
-  })
+  const keys = Rec.keys(to)
+  Arr.forEach(keys, (key) => takeKey(host, takenNow, key, before[key], UndefinedOr.getOrThrow(to[key]), started))
+  // The keys whose pair is measured, each read where its key was taken.
+  const measuring = Arr.filter(keys, (key) => measuredPairs.needs(key, UndefinedOr.getOrThrow(snapshot.values[key]), UndefinedOr.getOrThrow(to[key])))
   keepTheRest()
-  let from: Values.Values = Rec.map(to, (_, key) => UndefinedOr.getOrThrow(snapshot.values[key]))
-  let stops: RetargetLegs.StopsByKey | undefined
-  if (Predicate.isNotUndefined(target.keyframes)) {
-    const begun = RetargetLegs.keyframesFrom(from, to, target.keyframes)
-    from = begun.from
-    stops = begun.stops
-  }
+  const { from, stops } = beganFrom(Rec.map(to, (_, key) => UndefinedOr.getOrThrow(snapshot.values[key])), to, target.keyframes)
   const reduce = host.reducedMotion()
   const skipped = host.skipAnimations()
-  let measured: RetargetLegs.MeasuredPairs | undefined
-  if (Bool.and(Bool.not(Bool.or(reduce, skipped)), Predicate.isNotUndefined(measuring))) measured = Spine.measuredOf(measuredPairs, element, UndefinedOr.getOrThrow(measuring), from, to, snapshot.values, stops, runtime, id)
+  const measured = Bool.match(Bool.and(Bool.not(Bool.or(reduce, skipped)), Arr.isReadonlyArrayNonEmpty(measuring)), {
+    onTrue: () => Spine.measuredOf(measuredPairs, element, measuring, from, to, snapshot.values, stops, runtime, id),
+    onFalse: constUndefined,
+  })
   // Built once: a seek or a replay runs the same legs, from the same start, with the same velocities.
   const built = RetargetLegs.legsOf(from, to, given, reduce, skipped, positionalKeys, defaultTransition, readVelocity, undefined, stops, measured, snapshot.values, rests, unitScale)
   const variables = Spine.holdsVariable(variableValues, from, to, stops)
@@ -839,29 +835,32 @@ interface RunPromise<A> {
 
 /** A promise of each run's outcome, nothing made until it's read (#955: `finished` and `ended`). */
 const runPromiseOf = <A>(): RunPromise<A> => {
-  let promise: Promise<A> | undefined
-  let settle: ((value: A) => void) | undefined
-  let outcome: Option.Option<A> = Option.none()
+  const promise = MutableRef.make(Option.none<Promise<A>>())
+  const settle = MutableRef.make(Option.none<(value: A) => void>())
+  const outcome = MutableRef.make(Option.none<A>())
   return {
     get: () => {
-      if (Predicate.isNotUndefined(promise)) return promise
-      promise = Option.match(outcome, {
+      const known = MutableRef.get(promise)
+      if (Option.isSome(known)) return known.value
+      const made = Option.match(MutableRef.get(outcome), {
         onSome: (value) => Promise.resolve(value),
         onNone: () =>
           new Promise<A>((settleWith) => {
-            settle = settleWith
+            MutableRef.set(settle, Option.some(settleWith))
           }),
       })
-      return promise
+      MutableRef.set(promise, Option.some(made))
+      return made
     },
     resolve: (value) => {
-      outcome = Option.some(value)
-      if (Predicate.isNotUndefined(settle)) settle(value)
+      MutableRef.set(outcome, Option.some(value))
+      const settleWith = MutableRef.get(settle)
+      if (Option.isSome(settleWith)) settleWith.value(value)
     },
     renew: () => {
-      promise = undefined
-      settle = undefined
-      outcome = Option.none()
+      MutableRef.set(promise, Option.none())
+      MutableRef.set(settle, Option.none())
+      MutableRef.set(outcome, Option.none())
     },
   }
 }
@@ -894,11 +893,7 @@ const controlsOf = (
   const finished = runPromiseOf<void>()
   // Each run's end, however it ended (#955): a run is what `watch` hears, from its start to its end.
   const ended = runPromiseOf<WardicAnimationEnd>()
-  let duration: number | undefined
-  const durationNow = (): number => {
-    if (Predicate.isUndefined(duration)) duration = Arr.reduce(tracks, 0, (longest, track) => Math.max(longest, track.duration()))
-    return duration
-  }
+  const durationNow = lazy(() => Arr.reduce(tracks, 0, (longest, track) => Math.max(longest, track.duration())))
   const runAll = (): void => {
     landed = 0
     anyTaken = false
@@ -1124,16 +1119,12 @@ const started = (
  * runs, it has taken nothing.
  */
 const builtAtRun = (build: () => Spine.ImperativeTrack): Spine.ImperativeTrack => {
-  let built: Spine.ImperativeTrack | undefined
-  const track = (): Spine.ImperativeTrack => {
-    if (Predicate.isUndefined(built)) built = build()
-    return built
-  }
+  const track = lazyOf(build)
   return {
-    run: () => track().run(),
-    stop: () => UndefinedOr.map(built, (made) => made.stop()),
-    cancel: () => UndefinedOr.map(built, (made) => made.cancel()),
-    duration: () => track().duration(),
+    run: () => track.get().run(),
+    stop: () => Option.map(track.made(), (made) => made.stop()),
+    cancel: () => Option.map(track.made(), (made) => made.cancel()),
+    duration: () => track.get().duration(),
   }
 }
 
@@ -1364,15 +1355,15 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     onTrue: () => Effect.succeed(ReducedMotion.snap<Values.Values>({ [VALUE]: UndefinedOr.getOrThrow(stops[0]) }, { [VALUE]: ReducedMotion.endOf(UndefinedOr.getOrThrow(stops[0]), UndefinedOr.getOrThrow(stops[stops.length - 1]), options) })),
     onFalse: () => Machine.keyframesValues({ [VALUE]: stops }, options),
   })
-  let fiber: Fiber.Fiber<unknown> | undefined
+  const fiber = MutableRef.make(Option.none<Fiber.Fiber<unknown>>())
   // Its callback threw, reported, and hasn't returned since (#979, row 18).
   let failing = false
   const end = (): void => {
-    if (Predicate.isUndefined(fiber)) return
-    const running = fiber
-    fiber = undefined
+    const running = MutableRef.get(fiber)
+    if (Option.isNone(running)) return
+    MutableRef.set(fiber, Option.none())
     // Nothing waits on its end: interrupted here, not by a fiber forked for it (#618, L2).
-    if (Predicate.isUndefined(running.pollUnsafe())) running.interruptUnsafe()
+    if (Predicate.isUndefined(running.value.pollUnsafe())) running.value.interruptUnsafe()
   }
   const landed = (exit: Exit.Exit<unknown>): Effect.Effect<void> =>
     Exit.match(exit, {
@@ -1383,7 +1374,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
     end()
     // A run of its own: a throw in it is reported, whatever the last run's last call did.
     failing = false
-    fiber = env.runtime.runFork(
+    const forked = env.runtime.runFork(
       machine.pipe(
         Effect.map(Playback.drive(head)),
         Effect.flatMap(Machine.run((frame) => {
@@ -1403,6 +1394,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
         Effect.onExit(landed),
       ),
     )
+    MutableRef.set(fiber, Option.some(forked))
   }
   return {
     run,

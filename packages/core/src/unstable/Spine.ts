@@ -28,6 +28,7 @@ import type * as ReducedMotion from "../ReducedMotion.ts"
 import * as Supersede from "../Supersede.ts"
 import * as UnitScale from "../UnitScale.ts"
 import * as Values from "../Values.ts"
+import { lazy } from "../internal/memo.ts"
 import * as Report from "./Report.ts"
 import type * as MeasuredPairs from "./MeasuredPairs.ts"
 import type * as OwnValues from "./OwnValues.ts"
@@ -1572,14 +1573,18 @@ const changeIn = (own: AnimationControls.ControlsChange | undefined, parent: Var
   return inherited()
 }
 
+/** How many of a resolution's layers its variant gives: one for each name in a list, else one. */
+const baseLayersOf = (variant: Resolution["variant"]): number => {
+  if (Arr.isArray(variant)) return variant.length
+  return 1
+}
+
 /**
  * `resolution` run on its Controls change's override (#433, Motion's `transitionOverride`): its base
  * entries' own transitions beaten by it, its gestures' kept. The first Retarget for the change only.
  */
 const overriddenOf = (resolution: Resolution, override: Config.WardicTransition): Resolution => {
-  const variant = resolution.variant
-  let base = 1
-  if (Arr.isArray(variant)) base = variant.length
+  const base = baseLayersOf(resolution.variant)
   return {
     ...resolution,
     transition: override as Config.WardicVariantTransition,
@@ -3479,13 +3484,8 @@ const liveTargetOf = (ownValues: OwnValues.Shape, routes: LiveRoutes, key: strin
 const isValue = (value: unknown): value is number | string => Bool.or(Predicate.isNumber(value), Predicate.isString(value))
 
 /** A provider runtime's `AtomRegistry`, read on first need: an element with no Atom never reads it. */
-export const registryOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): (() => AtomRegistry.AtomRegistry) => {
-  let registry: AtomRegistry.AtomRegistry | undefined
-  return () => {
-    if (Predicate.isUndefined(registry)) registry = runtime.runSync(AtomRegistry.AtomRegistry)
-    return registry
-  }
-}
+export const registryOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): (() => AtomRegistry.AtomRegistry) =>
+  lazy(() => runtime.runSync(AtomRegistry.AtomRegistry))
 
 /** Whether a config makes its element a layout node: `layout` (or a mode), or a `layoutId`. */
 export const isLayoutNode = (c: Config.SpineConfig): boolean =>

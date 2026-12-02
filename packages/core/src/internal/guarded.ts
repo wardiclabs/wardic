@@ -14,7 +14,8 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { constVoid } from "effect/Function"
-import * as Predicate from "effect/Predicate"
+import * as MutableRef from "effect/MutableRef"
+import * as Option from "effect/Option"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type { InputFeed, OnDefect, Switch } from "../InputFeed.ts"
 import * as Report from "../unstable/Report.ts"
@@ -54,16 +55,16 @@ export const guarded = <A>(handle: (event: A) => void, onDefect: OnDefect | unde
 /** `InputFeed.switched`, its handler guarded with `context` for a throw with no `onDefect`. */
 export const switchedOn = <A>(feed: InputFeed<A>, handle: (event: A) => void, onDefect: OnDefect | undefined, context: Context.Context<never> | undefined): Switch => {
   const on = guarded(handle, onDefect, context)
-  let stop: (() => void) | undefined
+  const stop = MutableRef.make(Option.none<() => void>())
   return {
     open: () => {
-      if (Predicate.isUndefined(stop)) stop = feed(on, constVoid)
+      if (Option.isNone(MutableRef.get(stop))) MutableRef.set(stop, Option.some(feed(on, constVoid)))
     },
     close: () => {
-      if (Predicate.isUndefined(stop)) return
-      const running = stop
-      stop = undefined
-      running()
+      const running = MutableRef.get(stop)
+      if (Option.isNone(running)) return
+      MutableRef.set(stop, Option.none())
+      running.value()
     },
   }
 }

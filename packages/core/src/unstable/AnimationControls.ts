@@ -164,6 +164,8 @@ export const changeOf = (
   entry: Config.WardicVariant | Config.WardicVariantLabels,
   override: Config.WardicTransition | undefined,
 ): { readonly change: ControlsChange; readonly landing: Promise<void> } => {
+  // The landing's resolver, set as the promise is made: `Promise.withResolvers` is ES2024, and core builds
+  // against ES2022 (#1053, Q18).
   let resolve!: () => void
   const landing = new Promise<void>((done) => {
     resolve = done
