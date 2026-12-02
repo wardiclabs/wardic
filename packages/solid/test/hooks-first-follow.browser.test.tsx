@@ -75,7 +75,8 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
   it("FO3: a leader that names nothing is followed with one warning for it, and a leader naming through a function or a getter, or one followed only to leave with it, with none", () => {
     const warn = vi.spyOn(console, "warn")
     try {
-      const [open] = createSignal(false)
+      // What the function and the getter below read: their leaders are closed throughout.
+      const open = (): boolean => false
       const Parts = (): JSX.Element => {
         // Animating to an object, with no `variants`: nothing to follow.
         const glow = createWard({ animate: { opacity: 1 } })
