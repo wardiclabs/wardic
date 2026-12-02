@@ -12,26 +12,23 @@ const fadeIn = createRune({
   transition: { type: "tween", duration: 0.2 },
 })
 
+// The mark inside a tab: one `layoutId` for every tab's, which carries it from tab to tab.
+const underlines = createRune({ layoutId: "details-underline" })
+
 // The piece's details, in its catalog's order: its size, its material, its care.
 const TABS = ["Size", "Material", "Care"]
 
 /**
- * A piece's details in tabs, as motion and state with no markup.
+ * A piece's details in tabs, as state: `tab()` is the tab chosen, and `setTab` is the tabs' own to call.
  *
- * - `tab()` is the tab chosen, and `setTab` is the tabs' own to call.
- * - `panel()` is a panel's ward, made once for each. Kobalte renders a panel only while its tab is
- *   chosen, and each time it does, the panel's element enters afresh, from its `initial`.
- * - `underline()` is the mark inside a tab, made once in each: one `layoutId` for them all, which
- *   carries it from tab to tab.
- *
- * A panel is the library's to render. Its ward is spread on it, as on an element: a ward is a `ref`
- * and a `style`, and the library hands both on to the element its part renders.
+ * Kobalte renders a panel only while its tab is chosen, and each time it does, the panel's element
+ * enters afresh, from its `initial`. A panel is the library's to render: its ward is spread on it, as on
+ * an element, since a ward is a `ref` and a `style`, and the library hands both on to the element its
+ * part renders.
  */
 export function createDetailsTabs() {
   const [tab, setTab] = createSignal("Size")
-  const panel = () => createWard(fadeIn)
-  const underline = () => createWard({ layoutId: "details-underline" })
-  return { tab, setTab, panel, underline }
+  return { tab, setTab }
 }
 
 export default function DetailsTabs() {
@@ -53,7 +50,7 @@ export default function DetailsTabs() {
               <For each={TABS}>
                 {(name) => {
                   // One underline, inside whichever trigger is selected.
-                  const underline = details.underline()
+                  const underline = createWard(underlines)
                   return (
                     <Tabs.Trigger class="tab" value={name}>
                       {name}
@@ -67,7 +64,7 @@ export default function DetailsTabs() {
             </Tabs.List>
             <For each={TABS}>
               {(name, index) => {
-                const panel = details.panel()
+                const panel = createWard(fadeIn)
                 return (
                   <Tabs.Content class="tab-panel" value={name} {...panel}>
                     {piece().details[index()]}

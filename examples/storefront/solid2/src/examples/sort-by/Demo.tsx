@@ -16,6 +16,9 @@ const grow = createRune({
   style: { "transform-origin": "var(--kb-select-content-transform-origin)" },
 })
 
+// A card is a layout element: a re-sort slides it to its new place.
+const slides = createRune({ layout: true })
+
 const ORDERS = ["Featured", "Price, low to high", "Price, high to low", "Name"]
 
 /** `pieces` in `order`: they come featured first. */
@@ -27,15 +30,12 @@ function sortedBy(pieces: ReadonlyArray<Product>, order: string): ReadonlyArray<
 }
 
 /**
- * A shop's order and the select that picks it, as motion and state with no markup.
+ * A shop's order and the select that picks it, as state.
  *
  * - `order()` is the order, and `sortBy(next)` changes it. A re-sort moves the pieces without resizing
  *   any, and nothing else tells them they've moved: it's declared (`useAnimateLayout`), so each slides
  *   from where it is to its new place.
  * - `open()` is whether the select is open, and `setOpen` is the select's own to call.
- * - `showing()` is whether its list is on the page: while it's open, and until it has shrunk away
- *   (`createPresence`). `list` is the list's ward, and its presence's.
- * - `card()` is a card's ward, made once in each: a layout element, which a re-sort slides.
  *
  * The list is the library's to render. Its ward is spread on it, as on an element: a ward is a `ref`
  * and a `style`, and the library hands both on to the element its part renders.
@@ -47,16 +47,17 @@ export function createSort() {
   const sortBy = (next: string | null) => {
     if (next !== null) animateLayout(() => setOrder(next))
   }
-  const list = createWard(grow)
-  const showing = createPresence(list, open)
-  const card = () => createWard({ layout: true })
-  return { order, sortBy, open, setOpen, showing, list, card }
+  return { order, sortBy, open, setOpen }
 }
 
 export default function SortBy() {
   const pieces = createMemo(() => products())
   const sort = createSort()
   const sorted = createMemo(() => sortedBy(pieces(), sort.order()))
+  // The select's list, and its presence's: `showing()` is whether it's on the page, while it's open and
+  // until it has shrunk away.
+  const list = createWard(grow)
+  const showing = createPresence(list, sort.open)
 
   return (
     <div>
@@ -85,8 +86,8 @@ export default function SortBy() {
             <Select.Icon>⌄</Select.Icon>
           </Select.Trigger>
           <Select.Portal>
-            <Show when={sort.showing()}>
-              <Select.Content class="select-list" {...sort.list}>
+            <Show when={showing()}>
+              <Select.Content class="select-list" {...list}>
                 <Select.Listbox />
               </Select.Content>
             </Show>
@@ -98,7 +99,7 @@ export default function SortBy() {
           <For each={sorted()}>
             {(piece) => {
               // Made once for each card, here where the card is.
-              const card = sort.card()
+              const card = createWard(slides)
               return <Card piece={piece} card={card} />
             }}
           </For>
