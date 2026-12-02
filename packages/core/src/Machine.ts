@@ -825,8 +825,8 @@ export const run: {
  * that reports the frames' time rather than animating from a start (`LiveValue.time`, `eachFrame` and
  * `velocity`).
  */
-// #200; #1026: a run on wall time (a video's `currentTime`, `performance.now()`) leaves `onFrameTimeline`
-// out, and is right that way.
+// #200; #1026: a run on a clock of its own (a video's `currentTime`, its own `performance.now()` reads) leaves
+// `onFrameTimeline` out, and is right that way: the Frame loop's dt isn't its time.
 export interface RunOptions {
   readonly supersede?: Supersede.Supersede | undefined
   readonly onFrameTimeline?: boolean | undefined

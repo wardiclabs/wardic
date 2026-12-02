@@ -33,6 +33,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
+import * as Clock from "./Clock.ts"
 import * as FrameLoop from "./FrameLoop.ts"
 import * as Easing from "./Easing.ts"
 import * as InterpolatorRegistry from "./InterpolatorRegistry.ts"
@@ -756,9 +757,10 @@ const numberMachine = (name: string, settles: boolean, start: () => (dt: number)
 // tick whose Late step doesn't come (back-to-back frames, or past the Late rounds) takes its first step at
 // the next tick, and would otherwise count two frames' change over one `dt`. Its Late step, at the loop's
 // tick count it started at, reads from the source before the change that started it, since the tick's hook
-// has read past that change by then (#991, ADR-0043 *Amendment (#991)*). On the frame timeline (#1046): a
-// change is over the frame it happened in, a late one's whole dt, not one interval of it.
-export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<number>, never, FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
+// has read past that change by then (#991, ADR-0043 *Amendment (#991)*). A change is over the time it took
+// (#1046): the tick's dt, on the frame timeline, unless the time since the read at the run's own last step,
+// a tick before, differs from it by more than half, a late frame's stamps misstating it either way (below).
+export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<number>, never, Clock.Clock | FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
   function* (source: Atom.Atom<number>) {
     const registry = yield* AtomRegistry.AtomRegistry
     // Mounted for the Scope, not kept alive: a kept-alive Atom's node never leaves the registry.
@@ -781,9 +783,19 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
     let startedAt = 0
     let firstDue = false
     const loop = yield* FrameLoop.FrameLoop
+    // When `previous` was read, on the Clock's `now()`, and at which tick; and the tick of the run's last
+    // step, `-1` before its first. A step right after the run's own last one divides its change by the time
+    // since that tick's read, which a late frame's stamps misstate (#1046): a running run keeps the loop
+    // ticking every frame, where the loop idles between runs and its tick count skips the frames it missed.
+    const clock = yield* Clock.Clock
+    let previousAt = 0
+    let previousTick = -1
+    let stepTick = -1
     yield* loop.afterTick(() => {
       try {
         previous = registry.get(source)
+        previousAt = clock.now()
+        previousTick = loop.tickCount()
         if (sourceFailing) sourceFailing = false
       } catch (defect) {
         if (!sourceFailing) Report.failureOn(context, SOURCE_FAILED, Cause.die(defect))
@@ -795,6 +807,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
     const unhear = onJump(registry, source, (value) => {
       previous = value
       seed = value
+      stepTick = -1
     })
     // One token for its lifetime, and one run program, started afresh on the change after a rest:
     // a change while a run goes costs a check, nothing built.
@@ -809,7 +822,18 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
       return previous
     }
     const program = numberMachine("wardic.velocity", true, () => (dt) => {
-      const step = Math.min(dt, Machine.MAX_DT)
+      // Over the tick's dt, unless, right after the run's own last step, the time since that tick's read
+      // differs from it by more than half: a late frame, whose stamps misstate it (#1046). An on-time frame's
+      // reads differ from its dt by their jitter, which the stamps don't have. A run's first step, its Late
+      // step among them, has no read of its own a tick before.
+      const tick = loop.tickCount()
+      let seconds = dt
+      if (stepTick === tick - 1 && previousTick === stepTick) {
+        const since = (clock.now() - previousAt) / 1000
+        if (Math.abs(since - dt) > dt / 2) seconds = since
+      }
+      stepTick = tick
+      const step = Math.min(seconds, Machine.MAX_DT)
       // A tick in no time (never from the Clock) reads as still.
       if (step === 0) return { value: 0, done: true }
       // A check on every later step: the first's alone reads the tick count (#991).
@@ -845,6 +869,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
       seed = previous
       startedAt = loop.tickCount()
       firstDue = true
+      stepTick = -1
       run(program, { onlyIfMissing: true })
     }
     const unsubscribe = registry.subscribe(source, follow)

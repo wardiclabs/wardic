@@ -540,7 +540,7 @@ describe("LiveValue.scroll: Motion's four values from the Environment's ScrollSo
 describe("LiveValue.scrollDerivationOf: how a value derives from a scroll, for a Timeline value (#240)", () => {
   /** Runs `body` with a pushable Probe's scroll, the harness's Clock, Frame loop and registry, and the InterpolatorRegistry. */
   const withScroll = <A>(
-    body: Effect.Effect<A, never, Scope.Scope | AtomRegistry.AtomRegistry | InterpolatorRegistry.InterpolatorRegistry | ScrollSource.ScrollSource | FrameLoop.FrameLoop>,
+    body: Effect.Effect<A, never, Scope.Scope | AtomRegistry.AtomRegistry | Clock.Clock | InterpolatorRegistry.InterpolatorRegistry | ScrollSource.ScrollSource | FrameLoop.FrameLoop>,
   ) =>
     Effect.gen(function* () {
       const h = yield* harness()

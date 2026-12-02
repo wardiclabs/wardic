@@ -1,18 +1,17 @@
-// The Live values that report the frames' time, not an animation from a start, keep the frame timeline
-// through a frame a long task delayed (#1046, ADR-0027 *Amendment (#1046)*): a Time value counts every
-// frame's time, `eachFrame` its time and delta, `velocity` a change over the frame it happened in.
+// The Live values that report the frames' time keep it through a frame a long task delayed (#1046, ADR-0027
+// *Amendment (#1046)*): `time` counts every frame's time and `eachFrame` gets the frames' time and delta, on
+// the frame timeline; `velocity` reads a change over the time it took, the wall time between its reads.
 //
-// - LVL1: a Time value made in a long task, its first frame told late by its lag (Chromium's): it counts
-//   what the ticks' timestamps advanced, the task's time in the frame after included.
-// - LVL2: a Time value made at a long task's end while the loop runs, its frame late by its gap
-//   (WebKit's, stamped when it ran): it counts the whole gap.
-// - LVL3: `eachFrame` made in a long task, its frame told late by its lag: its time and delta at the frame
-//   after are that frame's own.
+// - LVL1: `time` made in a long task, its first frame told late by its lag (Chromium's, stamped when it
+//   was due): it counts what the ticks' timestamps advanced, the task's time in the frame after included.
+// - LVL2: `time` made at a long task's end while the loop runs, its frame late by its gap (WebKit's,
+//   stamped when it ran): it counts the whole gap.
+// - LVL3: `eachFrame` made in a long task, its frame told late by its lag: its time at the frame after is
+//   that frame's own, and its delta that frame's, held to 40 ms.
 // - LVL4: `eachFrame` made at a long task's end, its frame late by its gap: its first delta is the gap's.
-// - LVL5: a velocity whose source changes in a long task, its frame told late by its lag: the change at
-//   the frame after is over that frame's dt.
-// - LVL6: a velocity whose source changes at a long task's end, its frame late by its gap: the change is
-//   over the gap.
+// - LVL5: a velocity whose source changes after a frame told late by its lag ran: over the 16.67 ms the
+//   change took, though the frame after's stamp is 116.67 ms after the late one's.
+// - LVL6: a velocity whose source changes at a long task's end, its frame late by its gap: over the gap.
 import * as LiveValue from "@wardic/core/LiveValue"
 import { it as effect } from "@effect/vitest"
 import * as Context from "effect/Context"
@@ -47,7 +46,7 @@ const runningAt60 = (advance: (dt: number, stamp: number, ran: number) => Effect
   })
 
 describe("the Live values that report the frames' time keep it through a late frame (#1046)", () => {
-  effect.effect("LVL1: a Time value made in a long task counts the frame after's whole dt, its first frame told late by its lag", () =>
+  effect.effect("LVL1: time made in a long task counts the frame after's whole dt, its first frame told late by its lag", () =>
     Effect.gen(function* () {
       const { advance, at, context } = yield* lateLiveLoop()
       // Made in a long task, at 1010 ms.
@@ -60,10 +59,10 @@ describe("the Live values that report the frames' time keep it through a late fr
       expect(registry.get(time), "the ticks' dt, the task's time among them").toBeCloseTo((F + 0.11667) * 1000, 3)
     }).pipe(Effect.scoped))
 
-  effect.effect("LVL2: a Time value made at a long task's end counts the whole gap of a frame late by it", () =>
+  effect.effect("LVL2: time made at a long task's end counts the whole gap of a frame late by it", () =>
     Effect.gen(function* () {
       const { advance, at, context } = yield* lateLiveLoop()
-      // The loop running: a Time value from the start, ticking at 60 Hz.
+      // The loop running: a `time` from the start, ticking at 60 Hz.
       yield* Effect.provide(LiveValue.time(), context)
       const last = yield* runningAt60(advance, 1000, 6)
       // A 50 ms task; made at its end. Its frame stamped when it ran, 50.67 ms after the last.
@@ -75,7 +74,7 @@ describe("the Live values that report the frames' time keep it through a late fr
       expect(registry.get(time), "the gap and the frame after").toBeCloseTo((0.05067 + F) * 1000, 3)
     }).pipe(Effect.scoped))
 
-  effect.effect("LVL3: eachFrame made in a long task: at the frame after, its time and delta are that frame's own", () =>
+  effect.effect("LVL3: eachFrame made in a long task: at the frame after, its time is that frame's own, its delta held to 40 ms", () =>
     Effect.gen(function* () {
       const { advance, at, context } = yield* lateLiveLoop()
       const calls: Array<readonly [number, number]> = []
@@ -102,21 +101,20 @@ describe("the Live values that report the frames' time keep it through a late fr
       expect(calls[0]![1], "the gap's").toBeCloseTo(30.67, 2)
     }).pipe(Effect.scoped))
 
-  effect.effect("LVL5: a velocity whose source changes in a long task reads the change at the frame after over that frame's dt", () =>
+  effect.effect("LVL5: a velocity whose source changes after a frame told late by its lag ran reads the change over the time it took", () =>
     Effect.gen(function* () {
       const { advance, at, context } = yield* lateLiveLoop()
       const source = Atom.make(0)
       const registry = Context.get(context, AtomRegistry.AtomRegistry)
       const speed = yield* Effect.provide(LiveValue.velocity(source), context)
-      const unmount = registry.mount(speed)
-      // Moving in a long task, at 1010 ms: 10 by the frame the task delayed, 20 more by the one after.
+      // Moving in a long task, at 1010 ms: 10 by the frame the task delayed, due at 1000 and run at 1100.
       at.ran = 1010
       registry.set(source, 10)
       yield* advance(F, 1000, 1100)
+      // 20 more by the frame after, run 16.67 ms later, its stamp 116.67 ms after the late frame's.
       registry.set(source, 30)
       yield* advance(0.11667, 1116.67, 1116.67)
-      expect(registry.get(speed), "20 over the frame after's dt").toBeCloseTo(20 / 0.11667, 1)
-      unmount()
+      expect(registry.get(speed), "20 over the 16.67 ms it took").toBeCloseTo(20 / 0.01667, 0)
     }).pipe(Effect.scoped))
 
   effect.effect("LVL6: a velocity whose source changes at a long task's end reads the change over the whole gap of a frame late by it", () =>
@@ -126,12 +124,10 @@ describe("the Live values that report the frames' time keep it through a late fr
       const source = Atom.make(0)
       const registry = Context.get(context, AtomRegistry.AtomRegistry)
       const speed = yield* Effect.provide(LiveValue.velocity(source), context)
-      const unmount = registry.mount(speed)
       const last = yield* runningAt60(advance, 1000, 6)
       at.ran = last + 50
       registry.set(source, 25)
       yield* advance(0.05067, last + 50.67, last + 50.67)
       expect(registry.get(speed), "25 over the gap").toBeCloseTo(25 / 0.05067, 1)
-      unmount()
     }).pipe(Effect.scoped))
 })
