@@ -1,6 +1,6 @@
 import { createAnimationFrame, createReducedMotionConfig, createScroll, createSpring, createTransform, createVelocity } from "@wardic/solid"
 import { createSignal, For, onSettled } from "solid-js"
-import { createWard } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 
 const NEWS = ["Free delivery on orders over $60", "The Lagoon glaze is back, in small batches", "Every piece wrapped by hand", "The studio is open on Saturdays", "Free returns within 30 days"]
 
@@ -8,10 +8,10 @@ const NEWS = ["Free delivery on orders over $60", "The Lagoon glaze is back, in 
 const PACE = 50
 
 /**
- * A leaning ticker's motion and state, with no markup: a bar that leans into the page's scroll, and a
- * track that runs at `pace` pixels a second, faster with the scroll and backwards as it scrolls up.
- * The track holds its content twice, and wraps at one copy's width: give the first copy to `measure`.
- * Spread `bar` and `track` on their elements.
+ * A leaning ticker, as state: a bar that leans into the page's scroll, and a track that runs at `pace`
+ * pixels a second, faster with the scroll and backwards as it scrolls up. `leans` is the bar's rune and
+ * `runs` the track's. The track holds its content twice, and wraps at one copy's width: give the first
+ * copy to `measure`.
  */
 export function createLeaningBar(options: { readonly pace?: number } = {}) {
   const pace = options.pace ?? PACE
@@ -23,6 +23,11 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
   const skewX = createTransform(velocity, [-2000, 0, 2000], [12, 0, -12])
   const boost = createTransform(velocity, [-2000, 0, 2000], [-4, 0, 4])
   const reduced = createReducedMotionConfig()
+  // Under reduced motion the bar stands straight.
+  const lean = () => {
+    if (reduced()) return 0
+    return skewX
+  }
 
   // The track holds the news twice, so it runs on without a seam: its x wraps at one copy's width.
   const [x, setX] = createSignal(0)
@@ -34,9 +39,6 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
     observer.observe(measured)
     return () => observer.disconnect()
   })
-  // The bar leans by the scroll's speed; the track runs by its own count of the frames.
-  const bar = createWard({ style: () => ({ skewX: reduced() ? 0 : skewX }) })
-  const track = createWard({ style: { x } })
   let direction = -1
   createAnimationFrame((_, delta) => {
     if (reduced()) return
@@ -48,8 +50,10 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
     setX(((next % width) - width) % width)
   })
   return {
-    bar,
-    track,
+    /** The bar leans by the scroll's speed. */
+    leans: createRune({ style: () => ({ skewX: lean() }) }),
+    /** The track runs by its own count of the frames. */
+    runs: createRune({ style: { x } }),
     /** The first copy of the track's content: the width the track wraps at. */
     measure: (el: HTMLElement) => {
       copy = el
@@ -57,27 +61,27 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
   }
 }
 
+/** The news, once: the track holds it twice. */
+function News() {
+  return <For each={NEWS}>{(item) => <span class="leaning-item">{item}</span>}</For>
+}
+
 /** The studio's news running across the page: scroll, and it leans with you and runs faster, backwards as you scroll up. */
 export default function LeaningBar() {
   const ticker = createLeaningBar()
+  const bar = createWard(ticker.leans)
+  const track = createWard(ticker.runs)
 
   return (
     <div class="leaning">
-      <div class="leaning-bar" {...ticker.bar}>
-        <div class="leaning-track" {...ticker.track}>
-          <For each={[0, 1]}>
-            {(n) => (
-              <div
-                class="leaning-copy"
-                ref={(el: HTMLDivElement) => {
-                  if (n === 0) ticker.measure(el)
-                }}
-                aria-hidden={n === 1 ? "true" : undefined}
-              >
-                <For each={NEWS}>{(item) => <span class="leaning-item">{item}</span>}</For>
-              </div>
-            )}
-          </For>
+      <div class="leaning-bar" {...bar}>
+        <div class="leaning-track" {...track}>
+          <div class="leaning-copy" ref={ticker.measure}>
+            <News />
+          </div>
+          <div class="leaning-copy" aria-hidden="true">
+            <News />
+          </div>
         </div>
       </div>
       <p class="muted leaning-hint">Scroll the page, slowly or in a flick, either way.</p>

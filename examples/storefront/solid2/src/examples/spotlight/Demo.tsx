@@ -13,10 +13,12 @@ const SHELF = PRODUCTS.filter((product) => ["poppy-plate", "blossom-jar", "slip-
 const DEPTH = 900
 
 // Under the pointer the card's light comes on: a custom property the stylesheet's glow reads.
-const lighting = {
-  rest: { "--light": 0 },
-  lit: { "--light": 1 },
-} as const
+const lightsUp = createRune({
+  variants: { rest: { "--light": 0 }, lit: { "--light": 1 } },
+  initial: "rest",
+  animate: "rest",
+  whileHover: "lit",
+})
 
 /**
  * A rune for any ward: its element turns toward the pointer over it, up to `degrees` at its edge, and
@@ -71,16 +73,9 @@ const towardThePointer = (degrees: number) =>
     }
   })
 
-/**
- * A spotlight card's motion, with no markup: under the pointer its light comes on, sits where the
- * pointer is, and the card turns toward it, up to `tilt` degrees at its edge. Two runes: the light
- * coming on, and {@link towardThePointer}. Spread `card` on the element; the stylesheet reads
- * `--light`, `--light-x` and `--light-y`.
- */
-export function createSpotlight(options: { readonly tilt?: number } = {}) {
-  const card = createWard({ variants: lighting, initial: "rest", animate: "rest", whileHover: "lit" }, towardThePointer(options.tilt ?? 8))
-  return { card }
-}
+// A card turns toward the pointer up to 8 degrees at its edge. A function rune runs for each ward it's
+// part of, so every card has its own pointer, springs and tilt.
+const tilts = towardThePointer(8)
 
 export default function Spotlight() {
   return (
@@ -91,12 +86,13 @@ export default function Spotlight() {
 }
 
 function SpotCard(props: { readonly product: Product }) {
-  // One spotlight a card: each has its own pointer, light and tilt.
-  const spotlight = createSpotlight()
+  // Under the pointer its light comes on, sits where the pointer is, and the card turns toward it; the
+  // stylesheet reads `--light`, `--light-x` and `--light-y`.
+  const card = createWard(lightsUp, tilts)
   const photo = photoOf(props.product.id)
   return (
     <li>
-      <article class="spot-card" {...spotlight.card}>
+      <article class="spot-card" {...card}>
         <div class="photo">
           <img src={photo.small} srcset={srcsetOf(photo)} sizes="(max-width: 640px) 100vw, 240px" width={photo.width} height={photo.height} alt={props.product.name} />
         </div>

@@ -21,11 +21,10 @@ const fadeUp = createRune({
 })
 
 /**
- * A run of announcements' motion and state, with no markup: one message at a time, each staying `hold`
- * ms of being seen, then the next. Spread `message` on the message, and render it for `showing()`, the
- * one on the page (`createPresence`, so one leaves before the next enters); `bar` is its time as a bar. Give `hovered` to
- * the element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause
- * button's, and `step()` the next button's.
+ * A run of announcements, as state: one message at a time, `current()`, each staying `hold` ms of being
+ * seen, then the next; `progress()` is how far it is through its time, 0 to 1. Give `hovered` to the
+ * element a resting pointer should pause, as its `ref`; `held()` and `toggle()` are the pause button's,
+ * and `step()` the next button's.
  */
 export function createAnnouncements(messages: ReadonlyArray<string>, options: { readonly hold?: number } = {}) {
   const hold = options.hold ?? HOLD
@@ -55,27 +54,29 @@ export function createAnnouncements(messages: ReadonlyArray<string>, options: { 
     else setProgress(shown / hold)
   })
 
-  const message = createWard(fadeUp)
-  const showing = createPresence(message, current)
-  const bar = createWard({ style: { scaleX: progress } })
-  return { message, showing, bar, hovered, held, toggle: () => setHeld(!held()), step }
+  return { current, progress, hovered, held, toggle: () => setHeld(!held()), step }
 }
 
 export default function Announcements() {
   const news = createAnnouncements(MESSAGES)
+  // The message, and its presence's: `showing()` is the one on the page, so one leaves before the next
+  // enters. The bar is its time, as a live value.
+  const message = createWard(fadeUp)
+  const showing = createPresence(message, news.current)
+  const bar = createWard({ style: { scaleX: news.progress } })
 
   return (
     <div class="announcements" ref={news.hovered}>
       <div class="announcement">
-        <Show when={news.showing()} keyed>
+        <Show when={showing()} keyed>
           {(text) => (
-            <p class="announcement-message" {...news.message}>
+            <p class="announcement-message" {...message}>
               {text}
             </p>
           )}
         </Show>
       </div>
-      <div class="announcement-bar" {...news.bar} />
+      <div class="announcement-bar" {...bar} />
       <div class="announcement-controls">
         <button type="button" class="button quiet" aria-pressed={String(news.held()) as "true" | "false"} onClick={news.toggle}>
           {news.held() ? "Play" : "Pause"}
