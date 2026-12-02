@@ -68,15 +68,16 @@ export default function Browse() {
 /** A card: its row's ward, and the wards of what it holds, made here where it's rendered. */
 function Item(props: { readonly row: RowWard<Product> }) {
   const row = props.row
-  const photoWard = createWard(resizes)
+  const photo = createWard(resizes)
   const name = createWard(travels)
   const price = createWard(travels)
   const tagline = createWard(travels)
-  const photo = () => photoOf(row.item.id)
+  // The row's piece is the store's, so its image is read where it's followed, once for its four reads.
+  const image = createMemo(() => photoOf(row.item.id))
   return (
     <li class="shop-item" {...row}>
-      <div class="photo" {...photoWard}>
-        <img src={photo().small} srcset={srcsetOf(photo())} sizes="(max-width: 640px) 50vw, 240px" width={photo().width} height={photo().height} alt={row.item.name} />
+      <div class="photo" {...photo}>
+        <img src={image().small} srcset={srcsetOf(image())} sizes="(max-width: 640px) 50vw, 240px" width={image().width} height={image().height} alt={row.item.name} />
       </div>
       <span class="name" {...name}>
         {row.item.name}

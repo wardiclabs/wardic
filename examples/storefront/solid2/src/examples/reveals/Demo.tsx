@@ -27,14 +27,14 @@ const risesIn = createRune({
 export default function Reveals() {
   let panel!: HTMLDivElement
   // Every chapter is shown by the story's own scroll.
-  const chapter = showsIn(() => panel)
+  const showsInStory = showsIn(() => panel)
   return (
     <div class="story" ref={panel} tabindex="0" aria-label="The studio's story">
       <For each={STUDIO_CHAPTERS}>
         {(story) => {
           const photo = photoOf(story.photo)
           // Each chapter's ward, and what follows it: its photo, then its title, then its words.
-          const section = createWard(chapter)
+          const section = createWard(showsInStory)
           const picture = createWard({ follow: section }, risesIn)
           const title = createWard({ follow: section }, risesIn)
           const text = createWard({ follow: section }, risesIn)

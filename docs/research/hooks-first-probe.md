@@ -1758,7 +1758,7 @@ The storefront typechecks with each constant typed as a part and not as its lite
 - **`createReorder` may be made in a hook,** since its list is a rune with an API. The rows are the component's.
 - **TSDoc and these findings say so.** Nothing enforces it: no lint, no development warning.
 
-**The sweep** (2026-12-01), one commit for each area. Of the storefront's 59 hooks, 26 went and one came (`createWishReorder`), which leaves 34, none of which makes a ward. A throwaway scan finds every `create*` function whose body makes one, and finds 32 such calls in four of the files as they were before.
+**The sweep** (2026-12-01), one commit for each area. Of the storefront's 59 hooks, 26 went and one came (`createWishReorder`), which leaves 34, none of which makes a ward. A throwaway scan (`.tmp/sweep/hooks-making-wards.ts`) finds every `create*` function whose body makes one. Over the whole app it finds none now. Run as a check over four of the files as they were before (the orbit dial, the magnifier, rearrange and studio-year), it finds all 32 of their ward-making calls.
 
 - **Gone, with no state of their own:** `createProductGrid`, `createMeter`, browse's `createShelf`, `createCartLists`, `createFaqItem`, `createOrderRow`, `createTabs`, `createSwap`, `createFold`, `createGallery`, `createSavedRows`, `createSpotlight`, `createReveal`, `createBanner`, `createRoomPiece`, `createLift`, `createNoticeRows`, `createMoveLines`, `createPages`, `createPieceTurn`, `createOrbitDial`, `createCartArrivals`, `createCrossover`, and the shell's `createIconButton`.
 - **Replaced:**
@@ -1773,7 +1773,7 @@ The hooks that stayed, and what each returns now:
 | `createLeaningBar({ pace })` | `leaning-bar` | `leans`, `runs`, `measure(el)` |
 | `createReadingProgress({ container, minutes })` | `reading-progress` | `grows`, `minutesLeft()`, `progress` |
 | `createParallax({ container, target })` | `parallax` | `drifts(travel)`, `progress` |
-| `createCompare()` | `before-after` | `width()`, `frameRef`, `knobRef`, `slides`, `keysFor(x)`, `release()` |
+| `createCompare()` | `before-after` | `width()`, `frameRef`, `knobRef`, `onKeyDown`, and `slides`, a function rune: it steps the keys from where its handle is drawn, and a drag takes over from them |
 | `createAnnouncements(messages)` | `announcements` | `current()`, `progress()`, `hovered`, `held()`, `toggle()`, `step()` |
 | `createAddedNotice(ms)` | `add-to-cart` | `added()`, `show()`, `clear()` |
 | `createDrawer()`, `createProductDetail()`, `createQuickView()`, `createPieceDetails()` | `cart-drawer`, `product-detail`, `quick-view`, `orbit-dial` | `open()`, `show(…)`, `close()` |
@@ -1801,7 +1801,7 @@ The hooks that stayed, and what each returns now:
 
 What the sweep showed:
 
-- **Four hooks read their own ward,** and each now returns a function rune: `createMagnifier`, `createNotice`, `createTestTile` and `createRearrange`. A function rune runs once for each ward it's part of, so one made at module level serves every card: the spotlight's `tilts`, `towardThePointer(8)`, is made once for three cards, and each card still has its own springs.
+- **Five hooks read their own ward,** and each now returns a function rune: `createMagnifier`, `createNotice`, `createTestTile`, `createRearrange` and `createCompare`. The last was found by the sweep's review: its first conversion had the component reset the hook's aim on a drag's start, the hook's own business wired from outside it. A function rune runs once for each ward it's part of, so one made at module level serves every card: the spotlight's `tilts`, `towardThePointer(8)`, is made once for three cards, and each card still has its own springs.
 - **One reading is the page's business:** `studio-year`'s Batch hovers. A Batch has no function rune, so the component wires `points.when("hoverStart")` to the hook's `point(glaze)`.
 - **A component is where a page's ward maker goes too:** `rearrange` calls `wardic.with(room.loadDrag)` in its component, since its wards are the component's.
 - **Followers written out read better than the factories they replace:** `createWard({ follow: banner }, risesIn)` in place of `line()`. One example added runes to a line, `line(nudges)`; that is now `createWard({ follow: banner }, risesIn, nudges)`, and nothing is special about it.
@@ -1809,7 +1809,8 @@ What the sweep showed:
   - Derived values read in several places are memos: the dial's and the dots' `front`, `studio-year`'s `named`, and reading-progress's whole minutes, so its words change only as a minute passes.
   - A rune's runes are read once with `untrack`, as in `Lift` and `Odometer`.
   - `.with(…)` is called in the body and not in the spread.
-  - Every ternary in a touched file went, replaced by a lookup record, `<Show>`, `String(…)` for an `aria-*`, or an `if`.
+  - Every ternary in a touched file went, replaced by a lookup record, `<Show>`, `String(…)` for an `aria-*`, or an `if`. Two were missed at first and found by the review, in announcements and stock. The one left is the draft example's own line in its test, kept for a reader who knows no Effect.
+  - A rune is made once even when it's made in a component: before-after's two labels share one `showsWhile(held)`, and the odometer's places one `turns`.
 - **The checks, for each area:** the storefront's typecheck; the production smoke, 97 of 99, the two scenes that fail on the baseline too; the attribute audit, 0 stray attributes on 48 routes; and the smoke's screenshots compared with two baselines taken first.
   - Two runs were spoiled by a busy host (FL Studio and Voicemeeter running on Windows). One failed wishlist, lifted-tiles and kintsugi as well; each passed alone and in the next full run. The other stopped at fire-the-kiln, waiting 30 s for its button, which is there alone. The final run, on everything, is 97 of 99.
   - Each page shows its own `Demo.tsx`, so the screenshots are compared above the code panel. Within that, only the baselines' own noise differs: the leaning bar's ticker, the glaze library, the order history and the wishlist.

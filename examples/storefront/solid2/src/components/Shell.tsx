@@ -13,7 +13,7 @@ import { setSettings } from "~/server/store.ts"
 
 // A header icon button grows under the pointer and gives under a press, by name, so a glyph inside it
 // can follow both. The settings, the theme and the cart buttons each have one.
-const iconButton = createRune({ variants: ICON, initial: "rest", animate: "rest", whileHover: "hover", whileTap: "press" })
+const growsAndGives = createRune({ variants: ICON, initial: "rest", animate: "rest", whileHover: "hover", whileTap: "press" })
 
 // The settings' cog turns as its button is hovered.
 const cogTurns = createRune({ variants: COG })
@@ -27,7 +27,7 @@ const THEME_ICON: Record<Theme, string> = { system: "◐", light: "☀", dark: "
 /** The store's switches: the delay on each request, and "fail the next one". */
 function StoreSettings() {
   const [open, setOpen] = createSignal(false)
-  const button = createWard(iconButton)
+  const button = createWard(growsAndGives)
   // The cog follows its button.
   const cog = createWard({ follow: button }, cogTurns)
   return (
@@ -84,7 +84,7 @@ function SettingsForm() {
 function CartButton() {
   const current = createMemo(() => cart())
   const count = () => current().lines.reduce((sum, line) => sum + line.quantity, 0)
-  const button = createWard(iconButton)
+  const button = createWard(growsAndGives)
   return (
     <a class="icon-button cart-button" href="/layout/cart-drawer" {...button} title="Cart" aria-label="Cart">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -112,7 +112,7 @@ export function Shell(props: { readonly children: JSX.Element }) {
   const preferences = usePreferences()
   // Each theme switch turns its icon half a turn on (#365).
   const [switches, setSwitches] = createSignal(0)
-  const theme = createWard(iconButton)
+  const theme = createWard(growsAndGives)
   const glyph = createWard({ animate: () => turnOf(switches()) })
   return (
     <ArrivalsProvider>

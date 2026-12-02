@@ -79,7 +79,9 @@ export default function Announcements() {
       <div class="announcement-bar" {...bar} />
       <div class="announcement-controls">
         <button type="button" class="button quiet" aria-pressed={String(news.held()) as "true" | "false"} onClick={news.toggle}>
-          {news.held() ? "Play" : "Pause"}
+          <Show when={news.held()} fallback="Pause">
+            Play
+          </Show>
         </button>
         <button type="button" class="button quiet" onClick={news.step}>
           Next

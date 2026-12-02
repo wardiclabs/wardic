@@ -38,7 +38,9 @@ export default function Stock() {
       </div>
       <Loading fallback={<Skeleton />}>
         <p class="stock-status muted" aria-live="polite">
-          {isPending(() => levels()) ? "Checking the store…" : "The store's count"}
+          <Show when={isPending(() => levels())} fallback="The store's count">
+            Checking the store…
+          </Show>
         </p>
         <ul class="stock-list">
           <For each={PIECES}>{(piece) => <StockRow piece={piece} left={() => levels()[piece.id] ?? 0} />}</For>

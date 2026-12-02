@@ -16,10 +16,10 @@ const showsWhile = (held: Accessor<boolean>) => createRune({ animate: () => SHOW
 /**
  * A before-and-after slider, as state: the frame it slides across and the handle the keyboard moves
  * (`frameRef`, `knobRef`, given to their elements), the frame's `width()`, and `slides`, the handle's
- * rune: it drags across the frame and stays where it's let go. `keysFor(x)` is the handle's key handler,
- * given where the handle is drawn: it moves the handle a tenth of the photo, Home and End to either side,
- * each press stepping on from where the last one was sending it, until it gets there. `release()` lets a
- * drag take over from the keys.
+ * rune: it drags across the frame and stays where it's let go. A function rune, since it reads where
+ * its handle is drawn and hears its drag. `onKeyDown` is the handle's key handler: it moves the handle a
+ * tenth of the photo from where it's drawn, Home and End to either side, each press stepping on from
+ * where the last one was sending it, until it gets there; a drag takes over from the keys.
  */
 export function createCompare() {
   let frame!: HTMLDivElement
@@ -32,9 +32,19 @@ export function createCompare() {
   })
   const [, animate] = createAnimate()
   let aimed: number | undefined
-  const keysFor = (x: Accessor<number>) => (event: KeyboardEvent) => {
+  // Where the handle is drawn, from its ward once it's made.
+  let drawnAt: Accessor<number> = () => 0
+  const slides = createRune((handle) => {
+    drawnAt = handle.read("x")
+    // A drag takes over from the keys.
+    createEffect(createDrag(handle), (sample) => {
+      if (sample?.phase === "start") aimed = undefined
+    })
+    return { drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } }
+  })
+  const onKeyDown = (event: KeyboardEvent) => {
     const room = width() / 2 - knob.offsetWidth / 2
-    const from = aimed ?? x()
+    const from = aimed ?? drawnAt()
     const steps: Record<string, number> = { ArrowRight: from + width() / 10, ArrowLeft: from - width() / 10, Home: -room, End: room }
     const to = steps[event.key]
     if (to === undefined) return
@@ -49,9 +59,8 @@ export function createCompare() {
     width,
     frameRef: (el: Element) => void (frame = el as HTMLDivElement),
     knobRef: (el: Element) => void (knob = el as HTMLDivElement),
-    slides: createRune({ drag: "x", dragConstraints: () => frame, dragElastic: 0, dragMomentum: false, whileDrag: { scale: 1.1 } }),
-    keysFor,
-    release: () => void (aimed = undefined),
+    slides,
+    onKeyDown,
   }
 }
 
@@ -63,23 +72,22 @@ export default function BeforeAfter() {
   // Where Wardic draws the handle, as it moves: the photo splits there, through a custom property.
   const x = handle.read("x")
   const frame = createWard({ style: { "--split": createTransform(x, (offset: number) => `calc(50% + ${offset}px)`) } })
-  // The handle's own drag, as state: the labels show while it's held, and a drag takes over from the keys.
+  // The handle's own drag, as state: the labels show while it's held, both by one rune.
   const drag = createDrag(handle)
   const held = createMemo(() => {
     const sample = drag()
     return sample !== null && sample.phase !== "end"
   })
-  createEffect(drag, (sample) => {
-    if (sample?.phase === "start") slider.release()
-  })
-  const before = createWard(showsWhile(held))
-  const after = createWard(showsWhile(held))
+  const showsHeld = showsWhile(held)
+  const before = createWard(showsHeld)
+  const after = createWard(showsHeld)
   // The handle's place as the slider role says it, 0 to 100.
   const percent = createMemo(() => Math.round(50 + (x() / slider.width()) * 100))
   // Each element's props: its ward, and the element the hook measures or the keyboard moves.
   const frameProps = frame.with({ ref: slider.frameRef })
   const handleProps = handle.with({ ref: slider.knobRef })
-  const onKeyDown = slider.keysFor(x)
+  // The piece's photo, read by both images.
+  const photo = createMemo(() => photoOf(piece().id))
 
   return (
     <div class="compare-demo">
@@ -93,8 +101,8 @@ export default function BeforeAfter() {
         </For>
       </div>
       <div class="compare" {...frameProps}>
-        <img class="compare-after" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt={`${piece().name}, glazed`} />
-        <img class="compare-before" src={photoOf(piece().id).large} srcset={srcsetOf(photoOf(piece().id))} sizes="(max-width: 640px) 100vw, 520px" alt="" />
+        <img class="compare-after" src={photo().large} srcset={srcsetOf(photo())} sizes="(max-width: 640px) 100vw, 520px" alt={`${piece().name}, glazed`} />
+        <img class="compare-before" src={photo().large} srcset={srcsetOf(photo())} sizes="(max-width: 640px) 100vw, 520px" alt="" />
         <span class="compare-label before" {...before}>
           Before the glaze
         </span>
@@ -111,7 +119,7 @@ export default function BeforeAfter() {
           aria-valuemax={100}
           aria-valuenow={percent()}
           aria-valuetext={`${percent()}% before the glaze`}
-          onKeyDown={onKeyDown}
+          onKeyDown={slider.onKeyDown}
         >
           <span class="compare-knob" aria-hidden="true">
             ◂ ▸

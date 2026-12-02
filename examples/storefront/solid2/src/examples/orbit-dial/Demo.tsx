@@ -272,9 +272,11 @@ const ticks = rollsBy(16)
 function Odometer(props: { readonly text: string; readonly places: number; readonly way: number }) {
   // Its places are its own from the start: read once.
   const count = untrack(() => props.places)
+  // Every place rolls the way the dial turned: one rune, for every place's wards.
+  const turns = createRune({ custom: () => props.way })
   // Each place's wards: the character there now, and the one it replaced until that has rolled out.
   const places = Array.from({ length: count }, (_, place) =>
-    createWards({ value: createMemo(() => props.text[place] ?? ""), key: (character) => character, initial: false }, rolls, ticks, { custom: () => props.way }),
+    createWards({ value: createMemo(() => props.text[place] ?? ""), key: (character) => character, initial: false }, rolls, ticks, turns),
   )
   return (
     <For each={places}>
@@ -538,7 +540,7 @@ const stretches = createRune({ transition: { type: "spring", stiffness: 500, dam
 const PIECES = PRODUCTS
 
 /** Each piece with its place on the dial, from 0: a card and a dot each. */
-const CARDS = PIECES.map((piece, index) => ({ piece, index }))
+const PLACES = PIECES.map((piece, index) => ({ piece, index }))
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -570,8 +572,8 @@ export default function OrbitDial() {
   const price = createCounting(() => piece().price, 100)
   // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
   const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, gives)
-  const pauseLeft = createWard({ follow: play }, leftHalf, morphs)
-  const pauseRight = createWard({ follow: play }, rightHalf, morphs)
+  const iconLeft = createWard({ follow: play }, leftHalf, morphs)
+  const iconRight = createWard({ follow: play }, rightHalf, morphs)
   // The details, and their presence's: `showing()` is the piece whose details are on the page, the open
   // one and still it while they leave, so they have their piece to draw until they've gone. The frame
   // is out of reach as it leaves; the backdrop, the sheet, the text, the close button and the actions
@@ -590,7 +592,7 @@ export default function OrbitDial() {
         <div class="orbit-stage" {...stage} role="region" aria-roledescription="carousel" aria-label="The collection on a dial: drag it, scroll it sideways, or use the arrow keys">
           <div class="orbit-glow" {...glow} />
           <div class="orbit-wheel" {...wheel}>
-            <For each={CARDS}>
+            <For each={PLACES}>
               {(one) => {
                 const photo = photoOf(one.piece.id)
                 // Whether it's the card at the front: its label and `aria-current` say so.
@@ -657,7 +659,7 @@ export default function OrbitDial() {
             ‹
           </button>
           <ol class="orbit-dots">
-            <For each={CARDS}>
+            <For each={PLACES}>
               {(one) => {
                 const front = createMemo(() => orbit.at() === one.index)
                 // Its pill is long while its card is at the front, and fills as autoplay counts down to
@@ -681,8 +683,8 @@ export default function OrbitDial() {
           </button>
           <button class="icon-button orbit-play" {...play} aria-label={PLAY_LABEL[String(orbit.playing()) as "true" | "false"]} onClick={() => orbit.toggle()}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path {...pauseLeft} />
-              <path {...pauseRight} />
+              <path {...iconLeft} />
+              <path {...iconRight} />
             </svg>
           </button>
         </div>
