@@ -4,9 +4,10 @@
 //
 // - FO1: a leader whose `animate` is a function of names is followed: the follower starts at the name it
 //   gives and follows it as it changes; and a function giving several names hands the follower each.
-// - FO3: a follower of a leader that names nothing (no `variants`, no name and no function at any target
-//   key) is made, and development warns once for that leader in the hooks' words, however many follow
-//   it; one following a leader that names its states through a function or a getter warns nothing.
+// - FO3: a follower with variants of its own, of a leader that names nothing (no `variants`, no name and no
+//   function at any target key), is made, and development warns once for that leader in the hooks' words,
+//   however many follow it; one following a leader that names its states through a function or a getter
+//   warns nothing, and neither does one with no variants, which follows only to leave with it (Q12).
 // - FO4: a leader made of a function rune (`createRune(fn)`), whose ward is finished over a holder, is
 //   followed as a plain one is, with nothing said: its follower takes the names its function gives.
 //   Written after the fix, and seen to fail with the hooks' word on carrying taken out; its "nothing
@@ -71,7 +72,7 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
     unmount()
   })
 
-  it("FO3: a leader that names nothing is followed with one warning for it, and a leader naming through a function or a getter with none", () => {
+  it("FO3: a leader that names nothing is followed with one warning for it, and a leader naming through a function or a getter, or one followed only to leave with it, with none", () => {
     const warn = vi.spyOn(console, "warn")
     try {
       const [open] = createSignal(false)
@@ -89,6 +90,9 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
           },
         })
         const handle = createWard({ follow: drawer }, createRune({ variants: { open: { opacity: 1 }, closed: { opacity: 0.2 } } }))
+        // Following a leader that names nothing only to leave with it (Q12, Q20): no variants of its own.
+        const toast = createWard({ animate: { opacity: 1 }, exit: { opacity: 0 } })
+        const shadow = createWard({ follow: toast }, createRune({ exit: { opacity: 0 } }))
         return (
           <section>
             <div data-part="glow" {...glow} />
@@ -98,6 +102,8 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
             <div data-part="chevron" {...chevron} />
             <div data-part="drawer" {...drawer} />
             <div data-part="handle" {...handle} />
+            <div data-part="toast" {...toast} />
+            <div data-part="shadow" {...shadow} />
           </section>
         )
       }

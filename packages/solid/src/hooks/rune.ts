@@ -185,8 +185,9 @@ export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
    * The ward this one follows: it takes that ward's variant names for every prop it doesn't set itself.
    * The ward it follows may name its states in place (`animate: "open"`), through a function
    * (`animate: () => STATE[String(open())]`, one name or several), or by a function rune's: a hook ward
-   * carries its variants whatever it sets. One that names no state at all has nothing to follow, which
-   * development says once for it.
+   * carries its variants whatever it sets. Following one that names no state at all, a ward with variants
+   * of its own can never be given one, which development says once for that leader; a ward with none
+   * may follow it only to leave with it.
    *
    * @example
    * const STATE = { true: "open", false: "closed" } as const
@@ -1228,6 +1229,20 @@ const mayName = (rune: Rune): boolean => {
  * function rune may name one, and isn't called.
  */
 export const namesNothing = (runes: ReadonlyArray<Rune>): boolean => !Arr.some(runes, mayName)
+
+/** Whether `rune` sets `variants` of its own, as it's written: a function rune's aren't read here. */
+const setsVariants = (rune: Rune): boolean => {
+  if (isFunctionRune(rune)) return false
+  if (!isPlain(rune)) return false
+  return "variants" in rune
+}
+
+/**
+ * Whether a ward of `runes` has `variants` of its own, as they're written (the follow grill's Q12): one a
+ * follower is warned for, where the ward it follows names no state, since none of its variants can ever be
+ * chosen. One with none follows only to leave with its leader (Q12, Q20), and isn't.
+ */
+export const hasOwnVariants = (runes: ReadonlyArray<Rune>): boolean => Arr.some(runes, setsVariants)
 
 /** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
 const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"]

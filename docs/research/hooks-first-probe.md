@@ -2643,17 +2643,19 @@ names written in place alone. The dial named its two states in an empty-variants
   it went (the review found the second, in `factsOf`), so such a leader is read through, as any plain rune is.
 - **A leader that names nothing** (Q2, Q6): no `variants` or `inherit`, no `follow`, and no name, function, getter or
   Animation controls at any target key, as its runes are written, nothing called to tell; a function rune may name, and
-  isn't read. A ward that follows one is made, and development says once for that leader, on a server too:
-  "createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or
-  name its states in `animate`." No error. A leader naming its states through a function, a getter or a function rune
-  is never warned of.
+  isn't read. A ward that follows one is made. Where it has `variants` of its own, none of which can ever be chosen,
+  development says once for that leader, on a server too: "createWard({ follow }): the ward it follows names no states,
+  so there's nothing to follow; give it `variants`, or name its states in `animate`." No error. A leader naming its
+  states through a function, a getter or a function rune is never warned of; nor is a follower with no variants, which
+  may follow only to leave with its leader (the follow grill's Q12, after the review, from the presence's Q12 and Q20).
 - **The dial** names its states through its function alone (Q4).
 - **Measured** (Q7): the size script alone, every app within −0.1% and +0.0% of the commit before.
 
 **The tests** (Q5), each red first, or by a mutation (the hooks' flag set to `false`) where the code was in: FO1, a
 follower of a leader naming through a function, one name and several, starting at the name it gives and following it;
 FO2, the same on a server, where it threw; FO3, one warning a leader that names nothing, in the hooks' words, in a
-browser and on a server, none for one naming through a function or a getter; FO4, a leader made of a function rune
+browser and on a server, none for one naming through a function or a getter, nor for a follower with no variants of
+its own following a leader that names nothing (seen to fail before Q12's narrowing); FO4, a leader made of a function rune
 (`createRune(fn)`), whose ward is finished over a holder, followed with nothing said; and today's #398 tests, unedited
 (`listening-ward`, `variants`, `given-ward`, the hydrated ones, `server` and `inferred-keys`).
 
@@ -2662,8 +2664,8 @@ as a rune naming nothing. FO4's "nothing said" was added, seen to fail, and pass
 that may name. It asked whether dropping the empty `variants` lost Q26 for a follower naming a gesture with no
 `variants` of its own: VF4 pins that shape (a card with no variants hands its `lift` to its photo), and passes with the
 empty set and without it, so nothing was lost. A follower's photo never took the leader's names through such a card,
-before or after. Open, for the owner: a ward that follows only to leave with its leader (Q12, Q20) is warned of all the
-same when its leader names nothing.
+before or after. And it found a ward that follows only to leave with its leader warned of all the same when its leader
+names nothing: the owner narrowed the warning to a follower with variants of its own (Q12).
 
 **Left, and recorded** (Q9): the follower's side has the same blind spot. A follower that names a gesture of its own
 keeps the name and is a Variant child by its own word (Q26), but only where the name is written in place: one behind a

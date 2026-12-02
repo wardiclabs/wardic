@@ -50,7 +50,7 @@ import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
-import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -2276,15 +2276,17 @@ const warnIfFollowingNothing = (leader: object | undefined): void => {
 }
 
 /**
- * `make`, warning in development when a ward follows one that names no state, once for that leader (the
- * follow grill's Q2 and Q6), on a server too. A leader is judged by its runes as they're written: one that
- * names its states through a function, a getter or a function rune may name them, and is never warned of.
- * In a production build, `make` as it is.
+ * `make`, warning in development when a ward with variants of its own follows one that names no state,
+ * once for that leader (the follow grill's Q2, Q6 and Q12), on a server too. A leader is judged by its runes
+ * as they're written: one that names its states through a function, a getter or a function rune may name
+ * them, and is never warned of; a follower with no variants follows only to leave with it, and isn't. In a
+ * production build, `make` as it is.
  */
 const warnsFollowingNothing = (make: WardMaker): WardMaker => {
   if (!DEV) return make
   return ((...written: ReadonlyArray<Rune>) => {
-    warnIfFollowingNothing(knownBeforeFunctionRunes(written, "follow"))
+    // A follower with variants of its own, none of which can be chosen (Q12): one with none follows only to leave with it.
+    if (hasOwnVariants(written)) warnIfFollowingNothing(knownBeforeFunctionRunes(written, "follow"))
     const ward = (make as (...runes: ReadonlyArray<Rune>) => HookWard)(...written)
     if (namesNothing(written)) NAMING_NOTHING.add(ward)
     return ward
