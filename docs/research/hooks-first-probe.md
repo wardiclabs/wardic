@@ -2681,6 +2681,35 @@ changed:
 - A key still loading as the ward is made: `loadingAtSetup` and `STARTS_AT_PENDING`, as `ward(config)`, the latter
   with the component's `initial={false}`.
 
+### Today's apps on the branch: the 19 KB
+
+Measured on 2026-12-01: an app still on today's API shipped 19.0 KB gzip more on the branch than on `main` (`s2-instance-ward`,
+129.0 → 147.8), and twelve of today's Solid 2 apps passed the size gate's 1%. Found by a reading of each app's bundle,
+source file by source file, and settled in a grill (the size grill, the owner's, Q10 to Q15):
+
+- **An accident** (Q10). `w.tsx`'s `export const w = withTags(wOf(SLIM), elementsOf(createWardHere))` wasn't marked pure, so
+  a bundler kept the call in an app that imported the module for `createWardic`'s `wOf` alone and never used `w`, and with
+  it `hookWardOf(auto)` and every hook. Marked `/*#__PURE__*/`: `s2-instance` and `s2-instance-ward` back to 129.7 and
+  129.8, +0.6% over `main`'s. The size script guards it: `HOOKS_SOURCES` is `notBundled` for the six apps that use neither
+  the hooks nor `w.<tag>`, and fails, naming 15 KB of `hooks/ward.ts` and 6 KB of `rune.ts`, with the marks taken out.
+- **By design** (Q11). `w.<tag>` is the hooks' utility (the gap grill's Q27), so every app on it ships the hooks' ward:
+  `s2-slim` +19.1%, the others +10 to +18%. Kept, and the hooks' ward made smaller where both kinds of app pay it.
+- **`w.<tag>`'s Features the provider's again** (Q13): its ward is made over `fixed(SLIM)`, as today's Slim element's
+  are, where `auto` loaded each Feature at first use and every `w.<tag>` app shipped its loader. `s2-slim` −5.5% (144.3 →
+  136.3), its siblings −1.0 to −5.4%; today's tests pass on it (the Solid 2 browser project, hydration and server).
+- **The trims on every hooks ward** (Q14, as measured): the press recognition in a first chunk is the base ward's on `main`
+  too (`ward.tsx` → dom's `Press.ts` → core's `Recognizer`), not the loader's, so there was nothing to move. The drag code
+  only the hooks add, `hooks/drag.ts` and `InputFeed` (5.5 KB minified, some 1.8 gzip), is imported because a dragging
+  ward's grip site and a function rune's `ward.drag` are made as the ward is: **recorded for the real build**, beside a trim
+  round on the hooks' core (`hooks/ward.ts` and `rune.ts`, some 21 KB minified), which is most of what a hooks app adds.
+- **The bar** (Q15): each `w.<tag>` app held to its size as it ships, with 0.5 KB of room (`W_TAG_BUDGETS`, and
+  `s2-slim`'s budget raised from 121.0 to 136.8), in place of the 1% gate against its base; the 1% gate stays for the
+  rest. Against `origin/main` after: every app within its gate or its budget, every guard 0 B; the four budgets that fail
+  (`s1-slim`, `f-slim`, `t2-stage`, `t2-features`) fail on `main` too.
+
+Where it stands: `s2-slim` 136.3 against `main`'s 121.2 (+12.5%); the hooks' fade with nothing set up (`h2-ward`) 138.9,
+20.8 KB minified over today's kept ward on the branch, most of it the hooks' core.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).

@@ -23,7 +23,8 @@
  * - **Reported:** each app's minified, gzip (level 9) and brotli bytes, head against base, and the
  *   head's minified bytes split by package through its source map.
  * - **Gate:** an app fails when its gzip grows more than 1% over the base's, and the Slim element's
- *   base apps when they pass their budgets (`BUDGETS`). An app that names source files it must not ship
+ *   base apps when they pass their budgets (`BUDGETS`). The apps on the main entry's `w.<tag>`, the hooks'
+ *   utility, are held by budgets of their own alone (`W_TAG_BUDGETS`, probe: behaviour-runes). An app that names source files it must not ship
  *   (`notBundled`, #972) fails when the head's holds a byte of one. Sizes are deterministic, so no reps and no
  *   quiet host: it runs in seconds. Exits 1 when an app fails.
  *
@@ -200,7 +201,33 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 121.0, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.3, "s2-slim": 136.8, "f-slim": 201.5, "t2-stage": 247.5, "t2-features": 255.5 }
+
+/**
+ * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
+ * utility (the gap grill's Q27), so each ships the hooks' ward, by design, and grew 10 to 19% over `main`'s. Each
+ * is held to its size as it ships after the grill's trims (Q10 and Q13), with 0.5 KB of room, in place of the 1%
+ * gate against its base, which `main`'s would fail. `s2-slim`'s, in {@link BUDGETS}, was raised from 121.0 the
+ * same way: 136.3 as it ships. The 1% gate stays for every app that uses neither `w.<tag>` nor the hooks, which
+ * Q10's `HOOKS_SOURCES` guards.
+ */
+const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
+  "s2-colors": 141.1,
+  "s2-layout": 159.6,
+  "s2-hover": 141.6,
+  "s2-drag": 148.3,
+  "s2-dom-animation": 143.3,
+  "s2-dom-max": 177.3,
+  "s2-scroll": 145.1,
+  "s2-reorder": 184.7,
+  "s2-routes": 148.8,
+}
+
+/** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
+const EVERY_BUDGET: Readonly<Record<string, number>> = { ...BUDGETS, ...W_TAG_BUDGETS }
+
+/** The apps held by their budget alone, not by the 1% gate against their base (the size grill's Q15). */
+const BUDGET_GATED: ReadonlySet<string> = new Set(["s2-slim", ...Object.keys(W_TAG_BUDGETS)])
 
 const OUT = join(REPO, ".tmp/size-gate")
 
@@ -870,10 +897,14 @@ for (const app of APPS) {
     console.log(`${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`new → ${kb(h.gz)}`, 15)}${pad("", 9)}${pad(`new → ${kb(h.br)}`, 15)}   new`)
     continue
   }
-  const fails = h.gz > b.gz * GATE
+  const over = h.gz > b.gz * GATE
+  // An app held by its budget alone (Q15) is gated below, by that.
+  const byBudget = BUDGET_GATED.has(app.name)
+  const fails = Bool.and(over, !byBudget)
   if (fails) failed = true
+  const verdict = Bool.match(Bool.and(over, byBudget), { onTrue: () => "its budget", onFalse: () => verdictOf(fails) })
   console.log(
-    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${verdictOf(fails)}`,
+    `${app.name.padEnd(14)}${pad(kb(h.min), 9)}${pad(`${kb(b.gz)} → ${kb(h.gz)}`, 15)}${pad(change(h.gz, b.gz), 9)}${pad(`${kb(b.br)} → ${kb(h.br)}`, 15)}   ${verdict}`,
   )
 }
 
@@ -886,7 +917,7 @@ if (onDemand.length > 0) {
 }
 
 console.log("\nbudgets: gzip KB, the head at most")
-for (const [name, budget] of Object.entries(BUDGETS)) {
+for (const [name, budget] of Object.entries(EVERY_BUDGET)) {
   const h = headSizes.get(name)
   if (h === undefined) continue
   const over = h.gz > budget * 1024
