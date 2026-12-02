@@ -2,7 +2,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { CartLine, Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, action, createMemo, createOptimisticStore, createSignal, For, Loading, refresh, Show } from "solid-js"
+import { action, createMemo, createOptimisticStore, createSignal, For, Loading, refresh, Show } from "solid-js"
 import { inertAsItLeaves, modal } from "~/lib/behaviours.ts"
 import { cart, products } from "~/lib/store.ts"
 import { addToCart, setCartQuantity } from "~/server/store.ts"
@@ -14,46 +14,32 @@ const slide = createRune({ initial: { x: 460 }, animate: { x: 0 }, exit: { x: 46
 const slideIn = createRune({ initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } })
 const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
+// A line is a layout element, popped out of the flow as it goes, so what's below slides into its place.
+const stepsAside = createRune({ layout: true, pop: true })
+// The suggestions' block, and each suggestion, only travel as lines come and go; one that goes pops out too.
+const travels = createRune({ layout: "position" })
+const travelsAside = createRune({ layout: "position", pop: true })
+
 /** A cart line as the drawer's draft writes it: its quantity changed in place. */
 type DraftLine = { -readonly [K in keyof CartLine]: CartLine[K] }
 
 /** The most of one piece a line holds. */
 const MAX_QUANTITY = 99
 
-/**
- * A drawer's motion and state, with no markup: `show()` and `close()` open and shut it, and Escape
- * shuts it too. Its backdrop fades and the drawer slides, each shown while it's open; `mounted()` stays
- * true until both have left, for the `<Show>` that takes them off the page. Spread `backdrop` and
- * `drawer` on their elements: the drawer's says it's a dialog too, by its ward's `modal` rune, and is
- * out of reach as it slides away, by `inertAsItLeaves`.
- */
+/** A drawer, as state: `open()` is whether it's open, and `show()` and `close()` open and shut it. */
 export function createDrawer() {
   const [open, setOpen] = createSignal(false)
-  const close = () => setOpen(false)
-  const backdrop = createWard({ show: open }, fade)
-  const drawer = createWard({ show: open }, slide, modal(close), inertAsItLeaves)
-  return { open, show: () => setOpen(true), close, mounted: () => backdrop.mounted() || drawer.mounted(), backdrop, drawer }
-}
-
-/**
- * A cart's lists, as motion with no markup, made as its drawer opens: the lines and suggestions there
- * then don't animate in, and what comes later does. `lines()` and `offers()` are a ward for each line
- * and each suggestion, one that goes kept until it has gone and popped out of the flow at once
- * (`pop`), so what's below slides into its place. `empty` shows while there are no lines,
- * and `section` is the suggestions' block, which only travels as lines come and go.
- */
-export function createCartLists(options: { readonly lines: ReadonlyArray<DraftLine>; readonly suggestions: Accessor<ReadonlyArray<string>> }) {
-  return {
-    // Each line is a layout element.
-    lines: createWards({ each: () => options.lines, key: (one) => one.productId, initial: false }, slideIn, { layout: true, pop: true }),
-    empty: createWard({ show: () => options.lines.length === 0, enter: false }, fade),
-    section: createWard({ layout: "position" }),
-    offers: createWards({ each: options.suggestions, initial: false }, fade, { layout: "position", pop: true }),
-  }
+  return { open, show: () => setOpen(true), close: () => setOpen(false) }
 }
 
 export default function CartDrawer() {
   const cartDrawer = createDrawer()
+  // The backdrop fades and the drawer slides, each shown while it's open. The drawer says it's a dialog
+  // too, by its `modal` rune, which has Escape shut it, and is out of reach as it slides away.
+  const backdrop = createWard({ show: cartDrawer.open }, fade)
+  const drawer = createWard({ show: cartDrawer.open }, slide, modal(cartDrawer.close), inertAsItLeaves)
+  // On the page until the backdrop and the drawer have both left.
+  const mounted = () => backdrop.mounted() || drawer.mounted()
   const [problem, setProblem] = createSignal<string>()
   const all = createMemo(() => products())
 
@@ -108,13 +94,17 @@ export default function CartDrawer() {
   // What's suggested: a memo, since a list's wards are made from it, and they should be handed the same list until it changes.
   const suggestions = createMemo(() => SUGGESTED.filter((id) => !lines.some((one) => one.productId === id)))
 
-  // What's on the page while the drawer is: made as it opens, so its lists start from what's there then.
+  // What's on the page while the drawer is: made as it opens, so its lists start from what's there then,
+  // and what comes later animates in. A line or a suggestion that goes is kept until it has gone.
   const Open = () => {
-    const lists = createCartLists({ lines, suggestions })
+    const lineRows = createWards({ each: () => lines, key: (one) => one.productId, initial: false }, slideIn, stepsAside)
+    const empty = createWard({ show: () => lines.length === 0, enter: false }, fade)
+    const section = createWard(travels)
+    const offers = createWards({ each: suggestions, initial: false }, fade, travelsAside)
     return (
       <>
-          <div class="backdrop" {...cartDrawer.backdrop} onClick={cartDrawer.close} />
-          <aside class="drawer" aria-label="Your cart" {...cartDrawer.drawer}>
+          <div class="backdrop" {...backdrop} onClick={cartDrawer.close} />
+          <aside class="drawer" aria-label="Your cart" {...drawer}>
             <header class="drawer-head">
               <h2>Your cart</h2>
               <button class="icon-button" aria-label="Close" onClick={cartDrawer.close}>
@@ -131,7 +121,7 @@ export default function CartDrawer() {
                   )}
                 </Show>
                 <ul class="cart-lines">
-                    <For each={lists.lines()}>
+                    <For each={lineRows()}>
                       {(row) => {
                         // The row's line, read where it's used: the callback's own top doesn't track.
                         const one = () => row.item
@@ -165,16 +155,16 @@ export default function CartDrawer() {
                       }}
                     </For>
                 </ul>
-                <p class="cart-empty" {...lists.empty}>
+                <p class="cart-empty" {...empty}>
                   Your cart is empty.
                 </p>
                 {/* The suggestions sit under the lines and slide down as lines arrive: layout="position",
                     as their block only travels. One added to the cart leaves, and the rest close up. */}
                 <Show when={suggestions().length > 0}>
-                  <section class="suggestions" {...lists.section}>
+                  <section class="suggestions" {...section}>
                     <h3>You might also like</h3>
                     <ul>
-                        <For each={lists.offers()}>
+                        <For each={offers()}>
                           {(offer) => {
                             const id = () => offer.item
                             return (
@@ -220,7 +210,7 @@ export default function CartDrawer() {
         </button>
       </Loading>
       {/* On the page until the backdrop and the drawer have both left. */}
-      <Show when={cartDrawer.mounted()}>
+      <Show when={mounted()}>
         <Open />
       </Show>
     </div>

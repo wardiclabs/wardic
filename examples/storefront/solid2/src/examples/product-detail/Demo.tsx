@@ -1,13 +1,14 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createPresence, createWard, type HookWard, type Rune } from "@wardic/solid/hooks"
+import { createRune, createPresence, createWard, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { modal } from "~/lib/behaviours.ts"
 import { products } from "~/lib/store.ts"
 
-// The view's backdrop and its text come and go with the view: each follows the view's frame, which
-// says "closed" and "open", and these are what the two do under those names.
+// The view's frame says "closed" and "open"; its backdrop and its text follow it, and these are what the
+// two do under those names.
+const opens = createRune({ initial: "closed", animate: "open" })
 const fade = createRune({ variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
 // The text fades in once the card has grown into the view, and out at once when it closes.
 const riseIn = createRune({
@@ -18,40 +19,38 @@ const riseIn = createRune({
   },
 })
 
+// Text only travels: `layout: "position"` moves it to its new place without stretching it.
+const travels = createRune({ layout: "position" })
+
 /**
- * A grid whose cards open into a detail view, as motion and state with no markup.
- *
- * - `showing()` is the piece whose view is on the page: the open one, and still it while its view
- *   leaves (`createPresence`), so the view has its piece to draw until it has gone.
- * - `frame` is the view's ward, and its presence's: its `backdrop` and its `text` follow it in and out.
- * - `twins(piece)` is a piece's four wards, made once where its card is and once where its view is. Each
- *   pair shares a `layoutId`, so a card grows into its view, its photo, name and price carried across,
- *   and as the view starts to leave they fly back: a leaving ward hands the twins inside it to their
- *   others, and stays on the page until they've landed.
- * - `twins(piece, ...card)` gives its card's ward more runes: the view's card is the dialog, so it's
- *   made with `modal(close)`, which says so on its element and has Escape close it while it's there.
+ * A piece's twins, one rune for each of its card's parts, used where its card is and again where its view
+ * is. Each pair shares a `layoutId`, so a card grows into its view, its photo, name and price carried
+ * across, and as the view starts to leave they fly back: a leaving ward hands the twins inside it to their
+ * others, and stays on the page until they've landed.
  */
+const twinsOf = (piece: Product) => ({
+  card: createRune({ layoutId: `card-${piece.id}` }),
+  photo: createRune({ layoutId: `photo-${piece.id}` }),
+  name: createRune({ layoutId: `name-${piece.id}` }),
+  price: createRune({ layoutId: `price-${piece.id}` }),
+})
+
+/** Which piece's view is open, as state: `open()` reads it, `show(piece)` opens one, `close()` closes it. */
 export function createProductDetail() {
   const [open, setOpen] = createSignal<Product>()
-  const close = () => setOpen(undefined)
-  const frame = createWard({ initial: "closed", animate: "open" })
-  const backdrop = createWard({ follow: frame }, fade)
-  const text = createWard({ follow: frame }, riseIn)
-  const showing = createPresence(frame, open)
-  const twins = (piece: Product, ...card: ReadonlyArray<Rune>) => ({
-    card: createWard({ layoutId: `card-${piece.id}` }, ...card),
-    photo: createWard({ layoutId: `photo-${piece.id}` }),
-    // Text only travels: `layout: "position"` moves it to its new place without stretching it.
-    name: createWard({ layoutId: `name-${piece.id}`, layout: "position" }),
-    price: createWard({ layoutId: `price-${piece.id}`, layout: "position" }),
-  })
-
-  return { showing, open: setOpen, close, frame, backdrop, text, twins }
+  return { open, show: setOpen, close: () => setOpen(undefined) }
 }
 
 export default function ProductDetail() {
   const all = createMemo(() => products())
   const detail = createProductDetail()
+  // The view's frame, and its presence's: `showing()` is the piece whose view is on the page, the open
+  // one and still it while its view leaves, so the view has its piece to draw until it has gone. Its
+  // backdrop and its text follow it in and out.
+  const frame = createWard(opens)
+  const showing = createPresence(frame, detail.open)
+  const backdrop = createWard({ follow: frame }, fade)
+  const text = createWard({ follow: frame }, riseIn)
 
   return (
     <Loading fallback={<p class="muted">Loading the shop…</p>}>
@@ -59,16 +58,20 @@ export default function ProductDetail() {
         <For each={all()}>
           {(product) => {
             // Each part of the card has a twin in the detail view: the same layoutId.
-            const twin = detail.twins(product)
+            const twin = twinsOf(product)
+            const card = createWard(twin.card)
+            const photo = createWard(twin.photo)
+            const name = createWard(twin.name, travels)
+            const price = createWard(twin.price, travels)
             return (
               <li>
-                <button class="product-card" {...twin.card} onClick={() => detail.open(product)} aria-label={`Open ${product.name}`}>
-                  <Photo product={product} twin={twin.photo} />
+                <button class="product-card" {...card} onClick={() => detail.show(product)} aria-label={`Open ${product.name}`}>
+                  <Photo product={product} twin={photo} />
                   <div class="line">
-                    <span class="name" {...twin.name}>
+                    <span class="name" {...name}>
                       {product.name}
                     </span>
-                    <span class="price" {...twin.price}>
+                    <span class="price" {...price}>
                       {formatPrice(product.price)}
                     </span>
                   </div>
@@ -78,24 +81,29 @@ export default function ProductDetail() {
           }}
         </For>
       </ul>
-      <Show when={detail.showing()} keyed>
+      <Show when={showing()} keyed>
         {(product) => {
-          const twin = detail.twins(product, modal(detail.close))
+          const twin = twinsOf(product)
+          // The view's card is the dialog: `modal(close)` says so on its element, and has Escape close it.
+          const card = createWard(twin.card, modal(detail.close))
+          const photo = createWard(twin.photo)
+          const name = createWard(twin.name, travels)
+          const price = createWard(twin.price, travels)
           return (
             <>
-              <div class="backdrop" {...detail.backdrop} onClick={detail.close} />
+              <div class="backdrop" {...backdrop} onClick={detail.close} />
               {/* A position: fixed frame: the twins meet where each is drawn, however far the page has scrolled. */}
-              <div class="detail-frame" {...detail.frame}>
-                <article class="detail" {...twin.card} aria-label={product.name}>
-                  <Photo product={product} twin={twin.photo} />
+              <div class="detail-frame" {...frame}>
+                <article class="detail" {...card} aria-label={product.name}>
+                  <Photo product={product} twin={photo} />
                   <div class="detail-body">
-                    <h2 class="name" {...twin.name}>
+                    <h2 class="name" {...name}>
                       {product.name}
                     </h2>
-                    <p class="price" {...twin.price}>
+                    <p class="price" {...price}>
                       {formatPrice(product.price)}
                     </p>
-                    <div class="detail-text" {...detail.text}>
+                    <div class="detail-text" {...text}>
                       <p>{product.description}</p>
                       <ul class="details">
                         <For each={product.details}>{(line) => <li>{line}</li>}</For>

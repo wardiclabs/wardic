@@ -2,7 +2,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
-import { type Accessor, createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
 import { product } from "~/lib/store.ts"
 
 const TABS = ["Description", "Details", "Delivery"] as const
@@ -16,26 +16,20 @@ const fadeUp = createRune({
   transition: { type: "tween", duration: 0.18 },
 })
 
-/**
- * A set of tabs' motion, with no markup, for whichever tab `selected` gives. Spread `panel` on the
- * panel, and render it for `shown()`, the tab on the page, one at a time (`createPresence`): the last panel
- * leaves before the next enters, and the one there as the page opens doesn't fade in. `indicator()` is
- * the mark under a tab, made once in each tab: one `layoutId` for them all, which carries it from tab
- * to tab.
- */
-export function createTabs<T>(selected: Accessor<T>, options: { readonly indicator?: string } = {}) {
-  // The panel there as the page opens doesn't fade in (`enter: false`); each one after it does.
-  const panel = createWard(fadeUp, { enter: false })
-  const shown = createPresence(panel, selected)
-  const indicator = () => createWard({ layoutId: options.indicator ?? "tab-indicator" })
-  return { panel, shown, indicator }
-}
+// The panel there as the page opens doesn't fade in (`enter: false`); each one after it does.
+const entersLater = createRune({ enter: false })
+
+// The mark under a tab: one `layoutId` for every tab's, which carries it from tab to tab.
+const indicates = createRune({ layoutId: "tab-indicator" })
 
 export default function ProductTabs() {
   const piece = createMemo(() => product("lagoon-vase"))
   const [tab, setTab] = createSignal<Tab>("Description")
   const photo = photoOf("lagoon-vase")
-  const tabs = createTabs(tab)
+  // The panel, and its presence's: `shown()` is the tab on the page, one at a time, so the last panel
+  // leaves before the next enters.
+  const panel = createWard(fadeUp, entersLater)
+  const shown = createPresence(panel, tab)
   return (
     <Loading fallback={<p class="muted">Loading the piece…</p>}>
       <article class="product-page">
@@ -49,7 +43,7 @@ export default function ProductTabs() {
             <For each={TABS}>
               {(name) => {
                 // One indicator, under whichever tab is selected.
-                const indicator = tabs.indicator()
+                const indicator = createWard(indicates)
                 return (
                   <button class="tab" role="tab" aria-selected={String(tab() === name) as "true" | "false"} aria-controls="piece-panel" onClick={() => setTab(name)}>
                     {name}
@@ -62,10 +56,10 @@ export default function ProductTabs() {
             </For>
           </div>
           <div class="tab-panel" id="piece-panel" role="tabpanel" aria-label={tab()}>
-            <Show when={tabs.shown()} keyed>
-              {(shown) => (
-                <div {...tabs.panel}>
-                  <PanelFor tab={shown} piece={piece()} />
+            <Show when={shown()} keyed>
+              {(showing) => (
+                <div {...panel}>
+                  <PanelFor tab={showing} piece={piece()} />
                 </div>
               )}
             </Show>

@@ -1,6 +1,6 @@
 import { createInstantTransition } from "@wardic/solid"
 import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
-import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, Show } from "solid-js"
 
 const QUESTIONS = [
   {
@@ -31,35 +31,20 @@ const fade = createRune({
 // The chevron turns over as its answer opens, on a short tween: a rotate's default is a lively
 // spring that swings past and back, which a chevron shouldn't (ADR-0051). With no `type`, a
 // `duration` makes a tween, eased out.
-const turnOver = { shut: { rotate: 0 }, open: { rotate: 180 } } as const
+const turnsOver = createRune({ variants: { shut: { rotate: 0 }, open: { rotate: 180 } }, initial: false, transition: { duration: 0.2 } })
 
-/**
- * One question's motion, with no markup, for whether it's `open`. Spread `item` on the card,
- * `question` on its button, `chevron` on its mark and `answer` on its answer, rendered while
- * `answering()` says there is one, in a `<Show>`.
- *
- * - The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept
- *   as they are while it scales, and the cards below slide down to make room.
- * - The answer is there while it's open (`createPresence`): each opening is a new element, which its
- *   ward fades in where it is. A closing one leaves the flow at once (`pop`), so its card shrinks while
- *   it fades, and then it's taken off the page.
- * - `enter: false`: an answer open as the page loads doesn't fade in, and its chevron is turned already
- *   (`initial: false`). One opened later does.
- */
-export function createFaqItem(open: Accessor<boolean>) {
-  const state = () => {
-    if (open()) return "open"
-    return "shut"
-  }
-  const body = createWard(fade, { pop: true, layout: "position", enter: false })
-  return {
-    item: createWard({ layout: true }),
-    question: createWard({ layout: "position" }),
-    chevron: createWard({ variants: turnOver, initial: false, animate: state, transition: { duration: 0.2 } }),
-    answer: body,
-    answering: createPresence(body, open),
-  }
-}
+/** A question's state by whether it's open. */
+const STATE = { true: "open", false: "shut" } as const
+
+// The card grows as its answer opens: `layout` animates its size, its rounded corners and shadow kept as
+// they are while it scales, and the cards below slide down to make room. Its question only travels.
+const resizes = createRune({ layout: true })
+const travels = createRune({ layout: "position" })
+
+// A closing answer leaves the flow at once (`pop`), so its card shrinks while it fades, and then it's
+// taken off the page. An answer open as the page loads doesn't fade in (`enter: false`); one opened
+// later does.
+const stepsOut = createRune({ pop: true, layout: "position", enter: false })
 
 export default function DeliveryFaq() {
   // Each answer opens on its own; the first is open as the page loads.
@@ -92,17 +77,23 @@ export default function DeliveryFaq() {
           {(item, index) => {
             // Whether this one is open: a memo, so a question hears its own answer open and close, not every other's.
             const opened = createMemo(() => isOpen(index()))
-            const faq = createFaqItem(opened)
+            const card = createWard(resizes)
+            const question = createWard(travels)
+            // Its chevron is turned already for an answer open as the page loads (`initial: false`).
+            const chevron = createWard(turnsOver, { animate: () => STATE[String(opened()) as "true" | "false"] })
+            // The answer is there while it's open: each opening is a new element, which its ward fades in.
+            const answer = createWard(fade, stepsOut)
+            const answering = createPresence(answer, opened)
             return (
-              <li class="faq-item" {...faq.item}>
-                <button class="faq-question" {...faq.question} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(index())}>
+              <li class="faq-item" {...card}>
+                <button class="faq-question" {...question} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(index())}>
                   <span>{item.question}</span>
-                  <span class="chevron" {...faq.chevron} aria-hidden="true">
+                  <span class="chevron" {...chevron} aria-hidden="true">
                     ⌄
                   </span>
                 </button>
-                <Show when={faq.answering()}>
-                  <div class="faq-answer" {...faq.answer}>
+                <Show when={answering()}>
+                  <div class="faq-answer" {...answer}>
                     <p>{item.answer}</p>
                   </div>
                 </Show>

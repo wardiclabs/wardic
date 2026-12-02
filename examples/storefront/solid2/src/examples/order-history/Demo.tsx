@@ -2,7 +2,7 @@ import { formatDay, formatPrice } from "@wardic/example-storefront-shared/format
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createPresence, createWard, useAnimateLayout } from "@wardic/solid/hooks"
-import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js"
+import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { orders, products } from "~/lib/store.ts"
 
 // An order's pieces fade in once its row has started to open, and out quickly as it closes.
@@ -12,23 +12,14 @@ const reveal = createRune({
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
 })
 
-/**
- * One order's motion, with no markup, for whether it's `open`. Spread `row` on the order, `summary` on
- * its button and `lines` on its pieces, rendered while `showing()` says so, in a `<Show>`. The row is a
- * layout element: it grows as its pieces show, and moves when the list is sorted again. Its pieces are
- * there while it's open (`createPresence`): each opening is a new element, which their ward fades in
- * where it is. Closing, they leave the flow at once (`pop`), so the row shrinks while they fade, and
- * then they're taken off the page. An order open as the page loads doesn't fade in (`enter: false`).
- */
-export function createOrderRow(open: Accessor<boolean>) {
-  const pieces = createWard(reveal, { pop: true, layout: "position", enter: false })
-  return {
-    row: createWard({ layout: true }),
-    summary: createWard({ layout: "position" }),
-    lines: pieces,
-    showing: createPresence(pieces, open),
-  }
-}
+// An order's row is a layout element: it grows as its pieces show, and moves when the list is sorted
+// again. Its summary only travels.
+const resizes = createRune({ layout: true })
+const travels = createRune({ layout: "position" })
+
+// Closing, an order's pieces leave the flow at once (`pop`), so the row shrinks while they fade, and then
+// they're taken off the page. An order open as the page loads doesn't fade in (`enter: false`).
+const stepsOut = createRune({ pop: true, layout: "position", enter: false })
 
 const SORTS = { newest: "Newest first", oldest: "Oldest first", total: "Highest total" } as const
 type Sort = keyof typeof SORTS
@@ -82,10 +73,14 @@ export default function OrderHistory() {
             {(order) => {
               // Whether this order is the open one: a memo, so a row hears its own turn, not every other row's.
               const opened = createMemo(() => open() === order.id)
-              const motion = createOrderRow(opened)
+              const row = createWard(resizes)
+              const summary = createWard(travels)
+              // Its pieces are there while it's open: each opening is a new element, which their ward fades in.
+              const lines = createWard(reveal, stepsOut)
+              const showing = createPresence(lines, opened)
               return (
-              <li class="order" {...motion.row}>
-                <button class="order-summary" {...motion.summary} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(order.id)}>
+              <li class="order" {...row}>
+                <button class="order-summary" {...summary} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(order.id)}>
                   <span class="order-id">{order.id}</span>
                   <span class="order-day">{formatDay(order.placedOn)}</span>
                   <span class="status" data-status={order.status}>
@@ -93,8 +88,8 @@ export default function OrderHistory() {
                   </span>
                   <span class="order-total">{formatPrice(order.total)}</span>
                 </button>
-                <Show when={motion.showing()}>
-                  <ul class="order-lines" {...motion.lines}>
+                <Show when={showing()}>
+                  <ul class="order-lines" {...lines}>
                     <For each={order.lines}>{(line) => <OrderLine line={line} product={productOf(line.productId)} />}</For>
                   </ul>
                 </Show>

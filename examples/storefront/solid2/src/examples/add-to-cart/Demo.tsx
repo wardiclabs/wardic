@@ -12,11 +12,14 @@ const slideIn = createRune({
   exit: { opacity: 0, x: -12, transition: { type: "tween", duration: 0.12 } },
 })
 
+// The button's width follows its label: `layout` animates the change, and the label, `layout:
+// "position"`, travels with it instead of stretching.
+const resizes = createRune({ layout: true })
+const travels = createRune({ layout: "position" })
+
 /**
- * An "added" notice's motion and state, with no markup: `show()` says a piece went in, and `added()`
- * stays true for `ms` from then. The button's width follows its label as the label changes, and the
- * way to the cart slides out while the notice shows, then back in before it hides. Spread `button`,
- * `label` and `link` on their elements.
+ * An "added" notice, as state: `show()` says a piece went in, and `added()` stays true for `ms` from
+ * then; `clear()` ends it early.
  */
 export function createAddedNotice(ms = 3000) {
   // The last add that went through: a new one each time, so each shows for its own time.
@@ -28,13 +31,7 @@ export function createAddedNotice(ms = 3000) {
     const reset = setTimeout(() => setShown(undefined), ms)
     return () => clearTimeout(reset)
   })
-  // The button's width follows its label: `layout` animates the change, and the label,
-  // `layout: "position"`, travels with it instead of stretching.
-  const button = createWard({ layout: true })
-  const label = createWard({ layout: "position" })
-  // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
-  const link = createWard({ show: added }, slideIn)
-  return { added, show: () => setShown({}), clear: () => setShown(undefined), button, label, link }
+  return { added, show: () => setShown({}), clear: () => setShown(undefined) }
 }
 
 export default function AddToCart() {
@@ -43,6 +40,10 @@ export default function AddToCart() {
   const [quantity, setQuantity] = createSignal(1)
   // "Added ✓", and the way to the cart beside it, for three seconds after each add that goes through.
   const notice = createAddedNotice()
+  const button = createWard(resizes)
+  const label = createWard(travels)
+  // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
+  const link = createWard({ show: notice.added }, slideIn)
   const [failure, setFailure] = createSignal<string>()
   // "Adding…" is an optimistic value: set inside the action, it shows at once, and goes back by
   // itself when the action settles, whether the store answered or refused.
@@ -80,15 +81,15 @@ export default function AddToCart() {
                 +
               </button>
             </div>
-            <button class="button accent buy" {...notice.button} disabled={adding()} onClick={() => buy(piece().id, quantity())}>
-              <span {...notice.label}>
+            <button class="button accent buy" {...button} disabled={adding()} onClick={() => buy(piece().id, quantity())}>
+              <span {...label}>
                 <Switch fallback="Add to cart">
                   <Match when={adding()}>Adding…</Match>
                   <Match when={notice.added()}>Added ✓</Match>
                 </Switch>
               </span>
             </button>
-            <a class="view-cart" href="/layout/cart-drawer" {...notice.link}>
+            <a class="view-cart" href="/layout/cart-drawer" {...link}>
               View cart →
             </a>
           </div>

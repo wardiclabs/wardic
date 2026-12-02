@@ -1,8 +1,8 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
-import { createRune, createWard, createWards } from "@wardic/solid/hooks"
-import { type Accessor, createMemo, createSignal, For, Loading } from "solid-js"
+import { createRune, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
+import { createMemo, createSignal, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
 const FILTERS = ["All", ...CATEGORIES] as const
@@ -16,32 +16,23 @@ const growIn = createRune({
   exit: { opacity: 0, scale: 0.9 },
 })
 
-/**
- * A shop's shelf of products, as motion with no markup: `rows()` is a ward for each product shown, one
- * a filter takes out kept until it has gone. Each is a layout element, popped out of the flow as it
- * leaves (`pop`), so the ones after it slide into its space. The products already there
- * when the page opens don't grow in (`initial: false`). `inside()` is the wards of what a card holds,
- * made once in each card: its photo resizes with the view, and its words only travel.
- */
-export function createShelf(shown: Accessor<ReadonlyArray<Product>>) {
-  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, growIn, { layout: true, pop: true })
-  const inside = () => ({
-    // The photo changes size between the views: plain layout, its corners kept round as it scales.
-    photo: createWard({ layout: true }),
-    // Text only travels: `layout: "position"` moves it to its new place without stretching it.
-    name: createWard({ layout: "position" }),
-    price: createWard({ layout: "position" }),
-    tagline: createWard({ layout: "position" }),
-  })
-  return { rows, inside }
-}
+// A row is a layout element, popped out of the flow as it leaves, so the ones after it slide into its space.
+const stepsAside = createRune({ layout: true, pop: true })
+
+// The photo changes size between the views: plain layout, its corners kept round as it scales.
+const resizes = createRune({ layout: true })
+
+// Text only travels: `layout: "position"` moves it to its new place without stretching it.
+const travels = createRune({ layout: "position" })
 
 export default function Browse() {
   const all = createMemo(() => products())
   const [filter, setFilter] = createSignal<Filter>("All")
   const [view, setView] = createSignal<View>("grid")
   const shown = createMemo(() => all().filter((product) => filter() === "All" || product.category === filter()))
-  const shelf = createShelf(shown)
+  // A ward for each product shown, one a filter takes out kept until it has gone. The products already
+  // there when the page opens don't grow in (`initial: false`).
+  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, growIn, stepsAside)
 
   return (
     <div class="shop">
@@ -67,31 +58,33 @@ export default function Browse() {
       </div>
       <Loading fallback={<p class="muted">Loading the shop…</p>}>
         <ul class="shop-items" data-view={view()}>
-          <For each={shelf.rows()}>{(row) => <Item row={row} shelf={shelf} />}</For>
+          <For each={rows()}>{(row) => <Item row={row} />}</For>
         </ul>
       </Loading>
     </div>
   )
 }
 
-type Shelf = ReturnType<typeof createShelf>
-
-function Item(props: { readonly row: ReturnType<Shelf["rows"]>[number]; readonly shelf: Shelf }) {
+/** A card: its row's ward, and the wards of what it holds, made here where it's rendered. */
+function Item(props: { readonly row: RowWard<Product> }) {
   const row = props.row
-  const inside = props.shelf.inside()
+  const photoWard = createWard(resizes)
+  const name = createWard(travels)
+  const price = createWard(travels)
+  const tagline = createWard(travels)
   const photo = () => photoOf(row.item.id)
   return (
     <li class="shop-item" {...row}>
-      <div class="photo" {...inside.photo}>
+      <div class="photo" {...photoWard}>
         <img src={photo().small} srcset={srcsetOf(photo())} sizes="(max-width: 640px) 50vw, 240px" width={photo().width} height={photo().height} alt={row.item.name} />
       </div>
-      <span class="name" {...inside.name}>
+      <span class="name" {...name}>
         {row.item.name}
       </span>
-      <span class="price" {...inside.price}>
+      <span class="price" {...price}>
         {formatPrice(row.item.price)}
       </span>
-      <span class="tagline" {...inside.tagline}>
+      <span class="tagline" {...tagline}>
         {row.item.tagline}
       </span>
     </li>
