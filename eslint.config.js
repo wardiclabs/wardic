@@ -294,7 +294,7 @@ const THREE_PER_FRAME = ["packages/three/src/ThreeRenderer.ts", "packages/three/
 
 /**
  * The mount-path files whose per-element mount code keeps a loop (#540, ADR-0025, *Amendment (#540)*):
- * a site a profile showed with a measurable helper cost, marked `// Per element at mount (#540)`. The
+ * a site a profile showed with a measurable helper cost, marked `// Per Subject at mount (#540)`. The
  * Starting style's filter, its layering and its held keys, and the Solid 1 config build. The rest of
  * each file follows the full rules by review.
  */

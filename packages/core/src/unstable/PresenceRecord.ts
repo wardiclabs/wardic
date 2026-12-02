@@ -27,7 +27,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
  */
 export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
   /** The child's root Subject (the same `el` the spine wires). */
-  readonly element: E
+  readonly subject: E
   /** The latest emitted value-map, updated by the spine each frame. */
   readonly snapshot: { current: Values.Values }
   /**
@@ -172,7 +172,7 @@ export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceCont
  */
 export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
   /** Its element, once it has one: the child that holds it is the one it belongs to. */
-  readonly element: () => E | undefined
+  readonly subject: () => E | undefined
   /** Whether it holds its child as it leaves, until `release` is called (`usePresence`). */
   readonly holds: boolean
   /**

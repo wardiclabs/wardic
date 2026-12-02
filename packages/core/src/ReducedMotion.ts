@@ -38,7 +38,7 @@ export type Config = "user" | "always" | "never"
  * reads it as each element's animation starts.
  */
 export const applies = (config: Config, prefersReducedMotion: boolean): boolean => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (config === "always") return true
   if (config === "never") return false
   return prefersReducedMotion

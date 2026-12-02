@@ -881,11 +881,11 @@ export function runSpine(opts: RunSpineOptions): void {
 
       // The spine (core's `unstable/Spine`): on each target change, end the running legs and reseed a fresh
       // primitive from the Snapshot (velocity-preserving), into the gate.
-      const spineOptions: Spine.ElementSpineOptions = {
+      const spineOptions: Spine.SpineOptions = {
         runtime,
         gate,
         id,
-        element,
+        subject: element,
         tag,
         config: configNow,
         parent,
@@ -929,12 +929,12 @@ export function runSpine(opts: RunSpineOptions): void {
             UndefinedOr.match(held.track, { onUndefined: () => Predicate.isNotUndefined(layoutNodeOf(nodeAtMount, nodeLater)), onDefined: () => held.projected }),
         })
       }
-      const spine = Spine.makeElementSpine(spineOptions)
+      const spine = Spine.make(spineOptions)
       onCleanup(spine.dispose)
       // Its Imperative animations (#433) go through its spine while it's mounted.
       onCleanup(Imperative.registerAnimatable(element, spine))
       // Its Animation controls (#433) reach it while it's mounted.
-      UndefinedOr.map(controls, (c) => onCleanup(AnimationControls.subscribe(c.controls, AnimationControls.controlledElement(c.set, { custom: () => untrack(cfg).custom, snapshot }, spine.stop))))
+      UndefinedOr.map(controls, (c) => onCleanup(AnimationControls.subscribe(c.controls, AnimationControls.controlledSubject(c.set, { custom: () => untrack(cfg).custom, snapshot }, spine.stop))))
       // A child back under its key starts where its leaver is drawn (#286), before its first Retarget.
       if (Predicate.isNotUndefined(taken)) spine.seed(taken)
 

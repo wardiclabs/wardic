@@ -1606,7 +1606,7 @@ const resolvedPlan = (registry: Registry, a: number | string, b: number | string
 // #1031 (ADR-0030, *Amendment (#1031)*): Chromium's `Object.assign` boxed each number at each of the Blend
 // sink's three copies a frame (the Snapshot, `keepFrame`'s record, the gate's `write`), 12 B a key each. V8
 // decides a field's form from its first value: `null` keeps it one that holds anything.
-// Per element at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
+// Per Subject at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
 // key read by a function made once, so a start makes its record and nothing else: an `Arr.map` of the keys and an
 // `Arr.reduce` cost each start 300 B, and bench:solid's bytes per element per round +2% (#1031).
 const seededRecordOf = <A>(items: ReadonlyArray<A>, keyOf: (item: A) => string): Record<string, number | string> => {

@@ -308,7 +308,7 @@ export const readsSizes = (geometry: BatchReorderGeometry): boolean => Predicate
  * sizes, read from the page (#714).
  */
 export const itemsInFlow = (geometry: BatchReorderGeometry, arrived: boolean): boolean => {
-  // Per element at mount, by the hot path's rules: statements.
+  // Per Subject at mount, by the hot path's rules: statements.
   if (inGridFlow(geometry)) return true
   return readsSizes(geometry) && !arrived
 }
@@ -679,7 +679,7 @@ export const itemBaseOf = (geometry: BatchReorderGeometry, inFlow: boolean): Rea
  * page; or none.
  */
 const sizedBy = (geometry: BatchReorderGeometry, drag: Readonly<Record<string, string>>, groupWidth: string): Readonly<Record<string, string>> => {
-  // Per element at mount, by the hot path's rules: statements.
+  // Per Subject at mount, by the hot path's rules: statements.
   const itemSize = geometry.itemSize
   if (Predicate.isUndefined(itemSize)) {
     if (geometry.axis !== "y") return drag
@@ -701,7 +701,7 @@ const sizeStyle = (width: number | undefined, height: number, groupWidth: string
 
 /** Item `i`'s own size as style, its items each their own size (#714): `width` and `height`, or none. */
 export const sizeStyleOf = (places: BatchReorderPlaces, i: number): Readonly<Record<string, string>> => {
-  // Per element at mount, by the hot path's rules: statements.
+  // Per Subject at mount, by the hot path's rules: statements.
   const each = places.each
   if (Predicate.isUndefined(each) || places.sizesRead) return NO_STYLE
   const width = each.widths[i]
