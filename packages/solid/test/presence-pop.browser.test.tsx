@@ -1,16 +1,19 @@
-// `<AnimatePresence mode="popLayout">` on Solid 2 (#277, ADR-0048), as the Solid 1 binding's PL tests
-// pin it, and the projection told when a leaver is removed. Real frames, under the diagnostics gate.
+// `<Presence pop>` on Solid 2 (#277, ADR-0048), `<AnimatePresence mode="popLayout">` until its export was
+// deleted (probe: behaviour-runes, after the scopes round), as the Solid 1 binding's PL tests pin it, and the
+// projection told when a leaver is removed. Real frames, under the diagnostics gate.
 //
 // - PP1: a leaver is popped out of the flow where it was, and a `layout` sibling slides into its space.
 // - PP2: `sync` (the gap fix): once the leaver is removed, a `layout` sibling slides into the gap.
 // - PP3 (#407): a `layout="position"` leaver popped out of a shrinking positioned `layout` card, as the
 //   storefront's questions, is drawn where it was, at its own size, every frame of its exit.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type PresenceMode, wardic, WardicProvider } from "@wardic/solid"
+import { type PresenceMode, wardic, WardicProvider } from "@wardic/solid"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { modeProps } from "./presence-modes.ts"
 
 // The exit (the transition, #277) outlasts the siblings' layout slide (its `layout` key): the leaver
 // still exits as they land.
@@ -26,7 +29,7 @@ const mountList = (start: ReadonlyArray<string>, mode: PresenceMode) => {
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <ul style={{ margin: "0", padding: "0", "list-style": "none" }}>
-        <AnimatePresence mode={mode}>
+        <Presence {...modeProps(mode)}>
           <For each={items()}>
             {(item) => (
               <wardic.li data-item={item} layout exit={{ opacity: 0 }} transition={EXIT} style={{ display: "block", height: "40px" }}>
@@ -34,7 +37,7 @@ const mountList = (start: ReadonlyArray<string>, mode: PresenceMode) => {
               </wardic.li>
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </ul>
     </WardicProvider>
   ))
@@ -59,7 +62,7 @@ const slides = async (el: HTMLElement, from: number, to: number, done: () => boo
   return sawMid
 }
 
-describe('AnimatePresence mode="popLayout" on Solid 2 (#277)', () => {
+describe("<Presence pop> on Solid 2 (#277)", () => {
   it("PP1: popped where it was, and a layout sibling slides into its space", async () => {
     const list = mountList(["a", "b", "c"], "popLayout")
     await frames(5)
@@ -96,13 +99,13 @@ describe('AnimatePresence mode="popLayout" on Solid 2 (#277)', () => {
       <WardicProvider env={DomLive}>
         <wardic.div data-card layout transition={{ type: "tween", duration: 0.5 }} style={{ position: "relative", width: "200px" }}>
           <div style={{ height: "40px" }}>question</div>
-          <AnimatePresence mode="popLayout" initial={false}>
+          <Presence pop enter={false}>
             <Show when={open()}>
               <wardic.div data-answer layout="position" exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.4 }} style={{ width: "120px", height: "60px" }}>
                 answer
               </wardic.div>
             </Show>
-          </AnimatePresence>
+          </Presence>
         </wardic.div>
       </WardicProvider>
     ))

@@ -2,7 +2,7 @@
  * The page's context (probe: hooks-first): Wardic for a page with no `<WardicProvider>`. With nothing
  * set up it is the DOM's Environment, `DomLive`, and every setting at its default; `makeWard` gives
  * its own, with what the provider took: its `env`, and `strict`, `reducedMotion`, `appear`, `nonce` or
- * `scaleCorrectors`. Every hook, `w.*` element and `<AnimatePresence>` with no provider above it then
+ * `scaleCorrectors`. Every hook, `w.*` element and presence with no provider above it then
  * runs on the page's one runtime, built the first time one of them asks and kept for the page's life.
  * A provider above still wins, so a test or a second Environment keeps its own.
  *

@@ -2898,7 +2898,31 @@ scope's `within`, a Wardic scope's own, the page's), each for a reason of its ow
 a scope's `isValidProp()` member, there so `w.<tag>` reads it through public names (HU1).
 
 **For the owner, each on its own** (Q22): deleting `<LazyWardic>`, `<AnimatePresence>`, `createWardic` and `wardic.*`, and
-the three presence hooks; whether the utilities stay; and the four budgets above. Nothing was deleted.
+the three presence hooks; whether the utilities stay; and the four budgets above.
+
+**The owner's answers** (2026-12-02, each put with what it breaks), built a commit each:
+
+- **The four budgets** raised to their sizes with the same room (`30709cdf`).
+- **The presence hooks and context** (`a92c0bf3`): `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext`
+  and `usePresenceContext` out of Solid 2's exports. A ward under a presence hears its own leave (`exiting()`, `hold()`):
+  PV1 and PV2 were PW1 and PW2 already; PV3 and PV4 pinned what a ward has no form of, and went.
+- **`<LazyWardic>`** (`980c0195`): out, its section context with it. Its tests load into the provider's own section
+  (`features={load}`), the same loading; FW4, sections nested through it, went. Development's word on a missing
+  Feature gives Solid 2's own how, through the parameter dom has (no dom change); dom's strict message still names it.
+  `s2-routes`' lazy pages became a Wardic scope given the Feature: a `makeWard` in each put 0.7 KB of the hooks' instance
+  code in the chunk the plain page loads, a hook ward at first use 4.4 KB of its loader.
+- **`createWardic`** (`50bcef4e`): out; `makeWard({ features, elements })` gives the same instance beside its hooks, and
+  `wardic.*` is marked deprecated, its removal a round of its own. With it went Solid 2's last Slim element with no hooks
+  code: `s2-instance` 130.1 → 146.9 KB gzip, and `s2-instance-ward` is no longer the hooks' baseline with no hooks. Three
+  of the site's demos, and the docs' snippets like them, drove a `w.ward()` through `w.<tag>`'s `wardRef`, which the
+  utility doesn't (Q27): they're wards made by `createWard` now, checked in a browser.
+- **`<AnimatePresence>`** (this commit): out of the exports, internal now, `<Presence>` and the presence scope built on
+  it. Its 44 Solid 2 test files on `<Presence>` (`enter={false}`, `wait`, `pop`, a corner for the anchors,
+  `affectsLayout`); the bench's rows baseline imports the internal component; the layout lab, solid2-start and the site
+  on `<Presence>`. `s2-presence` 170.2 → 172.0.
+- **The three utilities stay**, to be revisited in the `wardic.*` round.
+
+Nothing else was deleted.
 
 ## Running it
 

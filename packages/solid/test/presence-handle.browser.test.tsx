@@ -1,4 +1,4 @@
-// A presence handle on Solid 2 (#257, ADR-0046): `createPresence()`, given to `<AnimatePresence ref>`,
+// A presence handle on Solid 2 (#257, ADR-0046): `createPresence()`, given to `<Presence ref>`,
 // in real frames.
 //
 // - PX1: `exiting()` is `true` from the exit's start to the node's removal; `next("exitStart")`, then
@@ -19,10 +19,11 @@
 //   second holds none, and goes first): `exiting()` stays on until the last has gone, and the
 //   completion comes with it.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createPresence, type Presence, wardic, WardicProvider } from "@wardic/solid"
+import { createPresence, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence, type PresenceRef } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -35,20 +36,20 @@ const flushed = <A,>(set: (value: A) => unknown) => (value: A): void => {
 }
 
 /** A presence around one conditional Wardic child, with `ref` as `give` makes it. */
-const mountPresence = (give: (ui: (ref: (presence: Presence) => void) => JSX.Element) => JSX.Element) => {
+const mountPresence = (give: (ui: (ref: (presence: PresenceRef) => void) => JSX.Element) => JSX.Element) => {
   const [visible, setVisible] = createSignal(true)
   const [presenceOn, setPresenceOn] = createSignal(true)
   const mounted = mount(() => (
     <WardicProvider env={DomLive}>
       {give((ref) => (
         <Show when={presenceOn()}>
-          <AnimatePresence ref={ref}>
+          <Presence ref={ref}>
             <Show when={visible()}>
               <wardic.div data-child initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={EXIT}>
                 x
               </wardic.div>
             </Show>
-          </AnimatePresence>
+          </Presence>
         </Show>
       ))}
     </WardicProvider>
@@ -59,7 +60,7 @@ const mountPresence = (give: (ui: (ref: (presence: Presence) => void) => JSX.Ele
 
 /** A presence whose `ref` is a `createPresence()` handle made by its parent. */
 const withHandle = () => {
-  let presence!: Presence
+  let presence!: PresenceRef
   const scene = mountPresence((ui) => {
     presence = createPresence()
     return ui(presence)
@@ -100,7 +101,7 @@ describe("a presence handle on Solid 2 (#257)", () => {
   })
 
   it("PX3: ref as a plain callback is handed the presence's own handle", async () => {
-    let handed: Presence | undefined
+    let handed: PresenceRef | undefined
     const scene = mountPresence((ui) => ui((p) => (handed = p)))
     expect(handed).toBeDefined()
     await until(() => Number(scene.child()?.style.opacity) >= 0.99, 2000)
@@ -114,17 +115,17 @@ describe("a presence handle on Solid 2 (#257)", () => {
   it("PX4: each(\"exitComplete\") each close's, until the handle's owner goes; a waiting next rejects then", async () => {
     const [ownerOn, setOwnerOn] = createSignal(true)
     const [visible, setVisible] = createSignal(true)
-    let presence!: Presence
+    let presence!: PresenceRef
     const Owner = (): JSX.Element => {
       presence = createPresence()
       return (
-        <AnimatePresence ref={presence}>
+        <Presence ref={presence}>
           <Show when={visible()}>
             <wardic.div data-child exit={{ opacity: 0 }} transition={EXIT}>
               x
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       )
     }
     mount(() => (
@@ -171,17 +172,17 @@ describe("a presence handle on Solid 2 (#257)", () => {
 
   it("PX6: a plain child leaves at once: its exit starts and completes together", async () => {
     const [visible, setVisible] = createSignal(true)
-    let presence!: Presence
+    let presence!: PresenceRef
     mount(() => (
       <WardicProvider env={DomLive}>
         {(() => {
           presence = createPresence()
           return (
-            <AnimatePresence ref={presence}>
+            <Presence ref={presence}>
               <Show when={visible()}>
                 <p>plain</p>
               </Show>
-            </AnimatePresence>
+            </Presence>
           )
         })()}
       </WardicProvider>
@@ -198,7 +199,7 @@ describe("a presence handle on Solid 2 (#257)", () => {
   it("PX7: a crossfading leaver: the presence torn down mid-crossfade still turns exiting() off", async () => {
     const [open, setOpen] = createSignal(false)
     const [presenceOn, setPresenceOn] = createSignal(true)
-    let presence!: Presence
+    let presence!: PresenceRef
     const SPRING = { type: "spring", stiffness: 60, damping: 20 } as const
     mount(() => (
       <WardicProvider env={DomLive}>
@@ -208,11 +209,11 @@ describe("a presence handle on Solid 2 (#257)", () => {
             <div style={{ position: "relative", height: "320px" }}>
               <wardic.div layoutId="card" transition={SPRING} style={{ position: "absolute", left: "20px", top: "200px", width: "60px", height: "40px", background: "teal" }} />
               <Show when={presenceOn()}>
-                <AnimatePresence ref={presence}>
+                <Presence ref={presence}>
                   <Show when={open()}>
                     <wardic.div layoutId="card" transition={SPRING} style={{ position: "absolute", left: "300px", top: "40px", width: "200px", height: "150px", background: "orange" }} />
                   </Show>
-                </AnimatePresence>
+                </Presence>
               </Show>
             </div>
           )
@@ -232,7 +233,7 @@ describe("a presence handle on Solid 2 (#257)", () => {
   it("PX8: two leavers at once: exiting() stays on until the last has gone", async () => {
     const [open, setOpen] = createSignal(false)
     const [twin, setTwin] = createSignal(true)
-    let presence!: Presence
+    let presence!: PresenceRef
     const SLOW = { type: "spring", stiffness: 40, damping: 20 } as const
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
@@ -241,7 +242,7 @@ describe("a presence handle on Solid 2 (#257)", () => {
           return (
             <div style={{ position: "relative", height: "520px" }}>
               <wardic.div layoutId="t" transition={SLOW} style={{ position: "absolute", left: "20px", top: "300px", width: "60px", height: "40px" }} />
-              <AnimatePresence ref={presence}>
+              <Presence ref={presence}>
                 <Show when={open()}>
                   <wardic.div data-wrap exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.08 }} style={{ position: "absolute", left: "300px", top: "100px", width: "300px", height: "240px" }}>
                     <Show when={twin()}>
@@ -249,7 +250,7 @@ describe("a presence handle on Solid 2 (#257)", () => {
                     </Show>
                   </wardic.div>
                 </Show>
-              </AnimatePresence>
+              </Presence>
             </div>
           )
         })()}
@@ -288,12 +289,12 @@ describe("a presence handle on Solid 2 (#257)", () => {
 describe("a presence handle over many children (#277)", () => {
   it("PX9: two items leaving one after the other: exiting() on until the last is gone, one completion", async () => {
     const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
-    let presence!: Presence
+    let presence!: PresenceRef
     const List = (): JSX.Element => {
       presence = createPresence()
       return (
         <ul>
-          <AnimatePresence ref={presence}>
+          <Presence ref={presence}>
             <For each={items()}>
               {(item) => (
                 <wardic.li data-item={item} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={EXIT}>
@@ -301,7 +302,7 @@ describe("a presence handle over many children (#277)", () => {
                 </wardic.li>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </ul>
       )
     }

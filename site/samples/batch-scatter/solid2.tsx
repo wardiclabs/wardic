@@ -1,4 +1,5 @@
-import { AnimatePresence, createBatch, stagger } from "@wardic/solid"
+import { createBatch, stagger } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 type Series = "Teal" | "Blue" | "Purple"
@@ -44,11 +45,11 @@ export default function Scatter() {
       </div>
       <svg class="sample-plot" viewBox="0 0 320 180" role="img" aria-label={`A scatter plot of ${shown().length} points`}>
         {/* A leaving point's circle stays until its exit lands. */}
-        <AnimatePresence>
+        <Presence>
           <For each={shown()}>
             {(point) => <circle class="sample-scatter-point" data-series={point.series} cx={point.x} cy={point.y} r="4" {...points.member(point.id)} />}
           </For>
-        </AnimatePresence>
+        </Presence>
       </svg>
       <p class="sample-note">
         {shown().length} of {POINTS.length}

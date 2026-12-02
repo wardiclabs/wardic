@@ -98,7 +98,7 @@ export interface PresenceSource<T> {
 
 /**
  * What a list or a presence on the page says of the layout around it: a Stage has no layout to move.
- * `<AnimatePresence>`'s `presenceAffectsLayout`.
+ * `<Presence>`'s `affectsLayout`.
  */
 export interface AffectsLayout {
   /**

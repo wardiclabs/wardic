@@ -5,11 +5,12 @@
 //   Motion's 500 / 25 spring, which overshoots.
 // - DTB2: an exit with no transition fades on the 0.3 s ease: the element goes about 0.3 s after.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
@@ -58,11 +59,11 @@ describe("the Default transition on Solid 2's page (#357)", () => {
     const [shown, setShown] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.div data-leaving style={BOX} exit={{ opacity: 0 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await settle()

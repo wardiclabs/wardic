@@ -7,12 +7,13 @@
 //   On `main` its target memo threw (`a.dragging` of `undefined`), and the row stayed at `initial`.
 //   Nothing is logged, in any of them: the setup's gate.
 // - OA2: the store refuses the write: the overlay is dropped, and the row, a `layout` element under
-//   `<AnimatePresence mode="popLayout">`, exits and goes.
+//   `<Presence pop>`, exits and goes.
 // - OA3: the store keeps it: the row the refresh returns is the same element, at its target.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider } from "@wardic/solid"
+import { wardic, WardicProvider } from "@wardic/solid"
 import { action, createOptimisticStore, For, Loading, refresh, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -45,9 +46,9 @@ const mountRows = (keep: boolean, presence: boolean) => {
       <Loading>
         <ul style={{ position: "relative" }}>
           <Show when={presence} fallback={<For each={rows}>{row}</For>}>
-            <AnimatePresence mode="popLayout">
+            <Presence pop>
               <For each={rows}>{row}</For>
-            </AnimatePresence>
+            </Presence>
           </Show>
         </ul>
       </Loading>

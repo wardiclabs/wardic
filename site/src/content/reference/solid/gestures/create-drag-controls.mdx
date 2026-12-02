@@ -37,7 +37,7 @@ const controls = createDragControls()
 | `snapToCursor` | Moves the element so its centre is under the pointer as the drag begins. Default `false`. |
 | `distanceThreshold` | How far the pointer moves, in pixels, before the drag starts. Default 3. |
 
-Of two elements given the same controls on one axis, only the first drags, unless the other has `dragPropagation`. An element leaving an `<AnimatePresence>` doesn't start.
+Of two elements given the same controls on one axis, only the first drags, unless the other has `dragPropagation`. An element leaving a `<Presence>` (on Solid 1, an `<AnimatePresence>`) doesn't start.
 
 ## Coming from Motion
 

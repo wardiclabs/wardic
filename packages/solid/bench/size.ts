@@ -269,14 +269,21 @@ render(() => <div style={{ opacity: 1 }}>hi</div>, document.body)
 const complete = (render: string, entry: string, presence: boolean): string => {
   let element = `<wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>hi</wardic.div>`
   let imports = "WardicProvider, wardic"
+  let hooks = ""
   if (presence) {
-    element = `<AnimatePresence><Show when={shown()}><wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>hi</wardic.div></Show></AnimatePresence>`
-    imports = "AnimatePresence, WardicProvider, wardic"
+    // Solid 2's presence is the hooks' `<Presence>`, `<AnimatePresence>`'s export deleted there (probe:
+    // behaviour-runes, after the scopes round); Solid 1's is its `<AnimatePresence>` still.
+    const solid2 = render === "@solidjs/web"
+    const tag = Bool.match(solid2, { onTrue: () => "Presence", onFalse: () => "AnimatePresence" })
+    element = `<${tag}><Show when={shown()}><wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>hi</wardic.div></Show></${tag}>`
+    imports = Bool.match(solid2, { onTrue: () => "WardicProvider, wardic", onFalse: () => "AnimatePresence, WardicProvider, wardic" })
+    hooks = Bool.match(solid2, { onTrue: () => `import { Presence } from "${entry}/hooks/index"\n`, onFalse: () => "" })
   }
   return `import { createSignal, Show } from "solid-js"
 import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
 import { ${imports} } from "${entry}"
+${hooks}
 const [shown] = createSignal(true)
 render(() => <WardicProvider env={DomLive}>{shown() && ${element}}</WardicProvider>, document.body)
 void Show
@@ -653,7 +660,8 @@ const EVERY_APP: ReadonlyArray<App> = [
   routes("solid-js/web", "@wardic/solid/v1", "s1-routes"),
   { name: "s2-plain", binding: "solid2", source: plain("@solidjs/web") },
   { name: "s2-complete", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", false), notBundled: HOOKS_SOURCES },
-  { name: "s2-presence", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", true), notBundled: HOOKS_SOURCES },
+  // `<Presence>` since `<AnimatePresence>`'s export was deleted from Solid 2: the hooks' code is its too.
+  { name: "s2-presence", binding: "solid2", source: complete("@solidjs/web", "@wardic/solid", true) },
   { name: "s2-slim", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", []) },
   { name: "s2-colors", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["colors"]) },
   { name: "s2-layout", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["layout"]) },

@@ -187,7 +187,7 @@ export interface BatchReorderOptions<V> {
   /** Where an item goes while the pointer is over it, and while it's pressed (#712's PR 3), read as each starts. */
   readonly whileHover: () => BatchReorderGesture<V> | undefined
   readonly whileTap: () => BatchReorderGesture<V> | undefined
-  /** Where an item leaving under `<AnimatePresence>` goes (Q38), read as it's made. */
+  /** Where an item leaving under a `<Presence>` goes (Q38), read as it's made. */
   readonly exit: () => BatchReorderExit<V> | undefined
   /** Given each new order, as an item crosses another: the app sets `values` from it, and the binding places it at once. */
   readonly onReorder: (values: Array<V>) => void

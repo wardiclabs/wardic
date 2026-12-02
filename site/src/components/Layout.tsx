@@ -2,13 +2,14 @@
  * The site's frame (#558): the header, the sidebar of sections and pages, the page, and the footer.
  * The sidebar's marker sits under the page you're on, a `layoutId` that slides to the next one you
  * open. On a narrow screen the sidebar is hidden, and the menu button opens the drawer: the same
- * pages, which slide in and out under `AnimatePresence`. The drawer is Kobalte's dialog (focus moved in
+ * pages, which slide in and out under `<Presence>`. The drawer is Kobalte's dialog (focus moved in
  * and kept there, Escape and a tap outside close it, the page doesn't scroll behind it, and focus goes
  * back to the menu button), drawn by Wardic, as the search is.
  */
 import { Dialog } from "@kobalte/core/dialog"
 import { useLocation } from "@solidjs/router"
-import { AnimatePresence, type WardicVariants } from "@wardic/solid"
+import type { WardicVariants } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { w } from "~/lib/wardic-layout.ts"
 import type { JSX } from "@solidjs/web"
 import { createSignal, For, onFlush, Show } from "solid-js"
@@ -132,7 +133,7 @@ export function Layout(props: { readonly children?: JSX.Element }) {
           out moves its marker only inside it. Its scroll needs nothing (the Layout guide).
         */}
         <Dialog.Portal>
-          <AnimatePresence>
+          <Presence>
             <Show when={open()}>
               <DrawerPanel class="sidebar drawer" layoutRoot initial={DRAWER_OFF} animate={DRAWER_IN} exit={DRAWER_OUT}>
                 <Dialog.Title class="visually-hidden">Pages</Dialog.Title>
@@ -147,7 +148,7 @@ export function Layout(props: { readonly children?: JSX.Element }) {
                 <Dialog.CloseButton class="visually-hidden">Close the pages</Dialog.CloseButton>
               </DrawerPanel>
             </Show>
-          </AnimatePresence>
+          </Presence>
         </Dialog.Portal>
       </Dialog>
       <div class="site-body">

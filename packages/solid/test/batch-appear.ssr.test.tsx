@@ -12,7 +12,7 @@
 //   positional keys at their targets from its first stop; neither under the media query. Skipped (#468):
 //   a rule of 0 s at the targets, and no stagger.
 // - BS4: keyed, each item's own, from the list read once; a key the list doesn't have, none; under
-//   `<AnimatePresence initial={false}>`, nothing plays and the head holds no rule.
+//   `<Presence enter={false}>`, nothing plays and the head holds no rule.
 // - BS5: members whose transitions differ (a scale toward 0 runs a Default transition of its own) are two
 //   groups: two rules, two slots, each member its group's.
 // - BS6 (#245's chunks): a Batch in a stream's late `<Loading>` chunk plays when a Wardic element in that
@@ -25,10 +25,11 @@
 //   it waits as the second mover.
 import { DomLive } from "@wardic/dom"
 import * as Appear from "@wardic/dom/Appear"
-import { AnimatePresence, createBatch, Reorder, stagger, wardic, WardicConfig, WardicProvider } from "@wardic/solid"
+import { createBatch, Reorder, stagger, wardic, WardicConfig, WardicProvider } from "@wardic/solid"
 import { type JSX, renderToStream, renderToString } from "@solidjs/web"
 import { createMemo, For, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { said } from "./appear-markup.ts"
 import { tagsOf } from "./ssr.ts"
 
@@ -185,7 +186,7 @@ describe("a Batch's members' Appear animations on a server (#706)", () => {
     expect(s0.css).not.toContain("prefers-reduced-motion")
   })
 
-  it("BS4: keyed, each item's own from the list; an unknown key none; under AnimatePresence initial={false}, nothing", () => {
+  it("BS4: keyed, each item's own from the list; an unknown key none; under Presence enter={false}, nothing", () => {
     const items = [{ id: "a" }, { id: "b" }, { id: "c" }]
     const list = (quiet: boolean) => () => {
       const rows = createBatch({ appear: true, each: () => items, key: "id", initial: { opacity: 0, y: 20 }, animate: (_, i) => ({ y: i * 40, opacity: 1 }) })
@@ -197,7 +198,7 @@ describe("a Batch's members' Appear animations on a server (#706)", () => {
       )
       return (
         <Show when={quiet} fallback={ui()}>
-          <AnimatePresence initial={false}>{ui()}</AnimatePresence>
+          <Presence enter={false}>{ui()}</Presence>
         </Show>
       )
     }

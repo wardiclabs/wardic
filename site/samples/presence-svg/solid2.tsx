@@ -1,11 +1,11 @@
-import { AnimatePresence } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { w } from "~/lib/wardic.ts"
 import { createSignal, For } from "solid-js"
 
 /** Where point `id` sits on the 320 × 160 plot, spread evenly from its number, and which of four colours it takes. */
 const pointAt = (id: number) => ({ cx: 20 + ((0.5 + id * 0.7549) % 1) * 280, cy: 20 + ((0.5 + id * 0.5698) % 1) * 120, tone: id % 4 })
 
-/** Points on a plot that grow in and shrink out: an `<AnimatePresence>` inside an `<svg>`, its children SVG circles. */
+/** Points on a plot that grow in and shrink out: a `<Presence>` inside an `<svg>`, its children SVG circles. */
 export default function Plot() {
   const [points, setPoints] = createSignal([1, 2, 3, 4, 5, 6, 7, 8])
   let next = 9
@@ -25,7 +25,7 @@ export default function Plot() {
         <line x1="0" y1="53" x2="320" y2="53" />
         <line x1="0" y1="107" x2="320" y2="107" />
         {/* Each circle stays until its exit has shrunk it away. */}
-        <AnimatePresence>
+        <Presence>
           <For each={points()}>
             {(point) => (
               <w.circle
@@ -42,7 +42,7 @@ export default function Plot() {
               />
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </svg>
       <p class="sample-note">Click a point to remove it.</p>
     </div>

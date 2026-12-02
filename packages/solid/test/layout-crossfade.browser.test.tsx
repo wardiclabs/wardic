@@ -3,12 +3,13 @@
 //
 // - LCV1: beside a live twin, the new Lead flies from its twin's box at full opacity, the twin hidden
 //   from the first frame.
-// - LCV2: `ward({ layoutCrossfade: false })` on the thumbnail, under `<AnimatePresence>`: the modal
+// - LCV2: `ward({ layoutCrossfade: false })` on the thumbnail, under `<Presence>`: the modal
 //   crossfades in as it opens; closing onto the thumbnail, no crossfade.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { ward, wardic, WardicProvider } from "@wardic/solid"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -73,11 +74,11 @@ describe("layoutCrossfade on Solid 2 (#442)", () => {
             const thumb = ward({ layoutId: "lcv2", layoutCrossfade: false, transition: FLY })
             return <div data-thumb class="ind a" {...thumb} />
           })()}
-          <AnimatePresence>
+          <Presence>
             <Show when={open()}>
               <wardic.div data-modal class="ind b" layoutId="lcv2" exit={{ opacity: 0 }} transition={FLY} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </div>
       </WardicProvider>
     ))

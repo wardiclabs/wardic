@@ -1,4 +1,5 @@
-import { AnimatePresence, createBatch, stagger } from "@wardic/solid"
+import { createBatch, stagger } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For } from "solid-js"
 
 type Kind = "Fruit" | "Veg" | "Herbs"
@@ -43,7 +44,7 @@ export default function Pantry() {
       </div>
       <div class="sample-pantry">
         {/* A leaving item's element stays until its exit lands. */}
-        <AnimatePresence>
+        <Presence>
           <For each={shown()}>
             {(item) => (
               <div class="sample-produce" data-kind={item.kind} {...items.member(item.name)}>
@@ -51,7 +52,7 @@ export default function Pantry() {
               </div>
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </div>
       <p class="sample-note">
         {shown().length} of {PRODUCE.length}

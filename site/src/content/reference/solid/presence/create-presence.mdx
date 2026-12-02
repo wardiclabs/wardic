@@ -1,19 +1,20 @@
 ---
 title: createPresence
-description: On Solid 2, a handle that hears an AnimatePresence's exits, given to its ref.
+description: On Solid 2, a handle that hears a Presence's exits, given to its ref.
 api: [createPresence, Presence, PresenceEvent, PresenceEvents]
 ---
 
 # createPresence
 
-On Solid 2, a handle that hears an [`AnimatePresence`](/reference/solid/presence/animate-presence)'s exits, given to its `ref`: where Solid 1 has Motion's `onExitComplete`.
+On Solid 2, a handle that hears a [`<Presence>`](/reference/solid/presence/animate-presence#solid-2)'s exits, given to its `ref`: where Solid 1's `AnimatePresence` has Motion's `onExitComplete`.
 
 ```tsx
-import { AnimatePresence, createPresence } from "@wardic/solid"
+import { createPresence } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 
 const presence = createPresence()
 
-<AnimatePresence ref={presence}>…</AnimatePresence>
+<Presence ref={presence}>…</Presence>
 <button disabled={presence.exiting()} onClick={async () => {
   setOpen(false)
   await presence.next("exitComplete")

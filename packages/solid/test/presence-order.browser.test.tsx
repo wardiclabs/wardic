@@ -1,4 +1,4 @@
-// Where `<AnimatePresence>` puts a leaving child back, and its input, on Solid 2 (#486, #675): Solid
+// Where `<Presence>` puts a leaving child back, and its input, on Solid 2 (#486, #675): Solid
 // 1's PO1, PO3, PO6 and PO7, with `wardic.*`.
 //
 // - POV1: a page swap under `popLayout`: the leaving page before the new one, taking no input, and a
@@ -11,10 +11,11 @@
 //   #675 the reverse left them `[e, c, a, b, d]`, where Motion draws `[e, c, a, d, b]`.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider } from "@wardic/solid"
+import { wardic, WardicProvider } from "@wardic/solid"
 import * as Arr from "effect/Array"
 import { createSignal, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -38,9 +39,9 @@ const mountList = (first: ReadonlyArray<string>) => {
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <ul style={{ ...FRAME, "list-style": "none" }}>
-        <AnimatePresence>
+        <Presence>
           <For each={items()}>{(k) => <wardic.li data-k={k} {...LEAVE} style={{ height: "20px" }} />}</For>
-        </AnimatePresence>
+        </Presence>
       </ul>
     </WardicProvider>
   ))
@@ -53,11 +54,11 @@ describe("where a leaver goes back, and its input, on Solid 2 (#486)", () => {
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <div style={FRAME}>
-          <AnimatePresence mode="popLayout">
+          <Presence pop>
             <Show when={page() === "old"} fallback={<wardic.main data-k="new" {...LEAVE} style={{ ...PAGE, background: "teal" }} />}>
               <wardic.main data-k="old" {...LEAVE} style={{ ...PAGE, background: "orange" }} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </div>
       </WardicProvider>
     ))

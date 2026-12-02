@@ -20,11 +20,12 @@
 // - LW12: the types: a key set twice, or a node key beside a ward that carries its variants, is a type
 //   error; anything else goes, and a callback's ward is still typed.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
+import { type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createSignal, Errored, flush, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { resetScene } from "./reorder-scene.tsx"
@@ -225,11 +226,11 @@ describe("a ward that only listens (#398)", () => {
     const { host } = mountUi(() => {
       const card = ward({ variants, initial: "rest", animate: "rest" })
       return (
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.div data-at="card" wardRef={card} exit={{ opacity: 0, transition: { type: "tween", duration: 0.2 } }} style={{ ...BOX, "background-color": "rgb(0, 128, 0)" }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       )
     })
     await frames(4)

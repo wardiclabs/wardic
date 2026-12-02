@@ -1,14 +1,15 @@
-// `key` on a Wardic element under `<AnimatePresence>` on Solid 2 (#286, ADR-0048), as the Solid 1
+// `key` on a Wardic element under `<Presence>` on Solid 2 (#286, ADR-0048), as the Solid 1
 // binding's PK tests pin it. Real frames, under the diagnostics gate.
 //
 // - KV1: back mid-exit: one node at once, from where the leaver was drawn, then at its animate.
-// - KV2: `mode="wait"` doesn't hold a child back under its key.
+// - KV2: `wait` doesn't hold a child back under its key.
 // - KV3: the presence's handle: `exiting()` off at the take-over, and no `exitComplete`.
 // - KV4 (#286's PR 2): a `layout` item back elsewhere in the list glides from where the leaver painted.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createPresence, wardic, WardicProvider } from "@wardic/solid"
+import { createPresence, wardic, WardicProvider } from "@wardic/solid"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, paintedFrames, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -30,13 +31,13 @@ const midExit = async (el: HTMLElement): Promise<void> => {
   expect(opacityOf(el), "mid-exit").toBeLessThan(0.7)
 }
 
-describe("AnimatePresence key on Solid 2 (#286)", () => {
+describe("Presence key on Solid 2 (#286)", () => {
   it("KV1: back mid-exit: one node at once, from where the leaver was drawn, then at its animate", async () => {
     const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <ul>
-          <AnimatePresence>
+          <Presence>
             <For each={items()}>
               {(id) => (
                 <wardic.li key={id} data-item={id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={EXIT}>
@@ -44,7 +45,7 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
                 </wardic.li>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </ul>
       </WardicProvider>
     ))
@@ -67,12 +68,12 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
     expect(opacityOf(back)).toBeGreaterThanOrEqual(0.99)
   })
 
-  it("KV2: mode=wait doesn't hold a child back under its key", async () => {
+  it("KV2: wait doesn't hold a child back under its key", async () => {
     const [tab, setTab] = createSignal("home")
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <section>
-          <AnimatePresence mode="wait">
+          <Presence wait>
             <Show when={tab()} keyed>
               {(t) => (
                 <wardic.p key={t} data-tab={t} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={EXIT}>
@@ -80,7 +81,7 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
                 </wardic.p>
               )}
             </Show>
-          </AnimatePresence>
+          </Presence>
         </section>
       </WardicProvider>
     ))
@@ -114,13 +115,13 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
         () => {},
       )
       return (
-        <AnimatePresence ref={presence}>
+        <Presence ref={presence}>
           <Show when={shown()}>
             <wardic.div key="only" data-child initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={EXIT}>
               x
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       )
     }
     const { host } = mount(() => (
@@ -150,7 +151,7 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <ul style={{ margin: "0", padding: "0", "list-style": "none" }}>
-          <AnimatePresence>
+          <Presence>
             <For each={items()}>
               {(id) => (
                 <wardic.li
@@ -167,7 +168,7 @@ describe("AnimatePresence key on Solid 2 (#286)", () => {
                 </wardic.li>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </ul>
       </WardicProvider>
     ))

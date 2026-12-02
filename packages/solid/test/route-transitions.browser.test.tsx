@@ -23,12 +23,14 @@
 import type { JSX } from "@solidjs/web"
 import { createRouter, memoryHistory, useNavigate, useParams } from "@solidjs/router"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createMemo, Loading, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { paintedReads, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { modeProps } from "./presence-modes.ts"
 
 afterEach(() => window.scrollTo(0, 0))
 
@@ -46,7 +48,7 @@ const mountRoutes = (routes: ReadonlyArray<{ readonly path: string; readonly com
   const Outlet = (props: { readonly children?: JSX.Element }) => {
     const go = useNavigate()
     navigate = (to) => go(to)
-    const presence = () => <AnimatePresence mode={mode}>{props.children}</AnimatePresence>
+    const presence = () => <Presence {...modeProps(mode)}>{props.children}</Presence>
     // `loading` is fixed for the mount: one tree or the other, chosen once.
     return Bool.match(loading, { onTrue: () => <Loading>{presence()}</Loading>, onFalse: presence })
   }
@@ -148,7 +150,7 @@ describe("page transitions with Solid Router on Solid 2 (#479)", () => {
       const params = useParams()
       return (
         <wardic.main data-page="item" initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={PAGE}>
-          <AnimatePresence mode="popLayout">
+          <Presence pop>
             <Show keyed when={params.id}>
               {(id) => (
                 <wardic.section data-item={id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SLOW}>
@@ -156,7 +158,7 @@ describe("page transitions with Solid Router on Solid 2 (#479)", () => {
                 </wardic.section>
               )}
             </Show>
-          </AnimatePresence>
+          </Presence>
         </wardic.main>
       )
     }

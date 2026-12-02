@@ -7,7 +7,7 @@
  * and while one is on its way the last hits stay, marked busy.
  */
 import { Dialog } from "@kobalte/core/dialog"
-import { AnimatePresence } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { w } from "~/lib/wardic.ts"
 import { createMemo, createSignal, For, isPending, Loading, onFlush, onSettled, Show } from "solid-js"
 
@@ -88,7 +88,7 @@ export function Search() {
         <kbd>⌘K</kbd>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <Shade class="search-shade" {...shade} />
             <Panel class="search-panel" {...rise}>
@@ -123,7 +123,7 @@ export function Search() {
               </Loading>
             </Panel>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </Dialog.Portal>
     </Dialog>
   )

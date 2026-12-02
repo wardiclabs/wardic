@@ -1,6 +1,7 @@
 // SVG presence children on Solid 2 (#702, ADR-0048 *Amendment (#702)*), as the Solid 1 binding's PS
 // tests pin them, with an `<svg>` root popped under `popLayout` (#744, ADR-0048 *Amendment (#744)*).
-// Real frames, under the diagnostics gate.
+// Real frames, under the diagnostics gate. Under `<Presence>`, `<AnimatePresence>` until its export was
+// deleted (probe: behaviour-runes, after the scopes round): `mode` and the anchors are its `wait` and `pop`.
 //
 // - PSV1: a `wardic.circle` under a presence inside an `<svg>` runs its exit; it stays until it ends.
 // - PSV2: its exit runs on an attribute key (`r`).
@@ -19,14 +20,16 @@
 //   container's right.
 // - PSV11: in a scaled container, with a transform of its own (its `x`), popped in place.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type PresenceMode, wardic, WardicProvider } from "@wardic/solid"
+import { type PresenceMode, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { modeProps, popCorner } from "./presence-modes.ts"
 
 const frames = async (n: number): Promise<void> => {
   for (let i = 0; i < n; i++) await raf()
@@ -64,9 +67,9 @@ const bothPartway = (el: Element): number => Number(Bool.and(between(rOf(el) / 2
 const mountOne = (child: () => JSX.Element, options: { readonly mode?: PresenceMode; readonly html?: boolean; readonly after?: () => JSX.Element } = {}) => {
   const [open, setOpen] = createSignal(true)
   const presence = () => (
-    <AnimatePresence mode={options.mode}>
+    <Presence {...modeProps(options.mode)}>
       <Show when={open()}>{child()}</Show>
-    </AnimatePresence>
+    </Presence>
   )
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
@@ -162,11 +165,11 @@ const mountSwap = (options: SwapOptions = {}) => {
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <div data-k="box" style={options.box}>
-        <AnimatePresence mode="popLayout" anchorX={options.anchorX} anchorY={options.anchorY}>
+        <Presence {...popCorner(options.anchorX, options.anchorY)}>
           <Show when={first()} fallback={swapIcon("b")}>
             {swapIcon("a")}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </div>
     </WardicProvider>
   ))
@@ -206,11 +209,11 @@ describe("SVG presence children on Solid 2 (#702)", () => {
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <svg width="200" height="100">
-          <AnimatePresence mode="wait">
+          <Presence wait>
             <Show when={dot()} keyed>
               {(k) => <wardic.circle data-k={k} cx={50} cy={50} r={20} exit={{ opacity: 0, r: 0 }} transition={TWEEN} />}
             </Show>
-          </AnimatePresence>
+          </Presence>
         </svg>
       </WardicProvider>
     ))

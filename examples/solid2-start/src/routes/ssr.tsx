@@ -9,7 +9,6 @@
 // element marked `data-ssr-k` against SSR_EXPECTED (src/ssr-expected.ts).
 import { DomLive } from "@wardic/dom"
 import {
-  AnimatePresence,
   createReducedMotion,
   LayoutGroup,
   Reorder,
@@ -18,6 +17,7 @@ import {
   WardicProvider,
   type WardicTransition,
 } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import type { JSX } from "@solidjs/web"
 import { createSignal, For, onSettled, Show } from "solid-js"
 
@@ -147,16 +147,16 @@ export default function SsrCheck(): JSX.Element {
 
         <p>
           <button type="button" onClick={() => setShown((s) => !s)}>
-            toggle the AnimatePresence child
+            toggle the Presence child
           </button>
         </p>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.div data-ssr-k="presence" style={cardStyle} initial={{ opacity: 0.25, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={EASE}>
-              an AnimatePresence child
+              a Presence child
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
 
         <p>
           <button type="button" onClick={() => setWide((w) => !w)}>
@@ -179,7 +179,7 @@ export default function SsrCheck(): JSX.Element {
         <h2>initial={"{false}"} (#134)</h2>
         <p>
           These three start at their animate, half faded and to the right, in the server's paint, and never move. Toggled
-          out and back in, the AnimatePresence child is a later entry: it fades in.
+          out and back in, the Presence child is a later entry: it fades in.
         </p>
 
         <wardic.div data-ssr-k="held" style={cardStyle} initial={false} animate={HALF} transition={EASE}>
@@ -194,16 +194,16 @@ export default function SsrCheck(): JSX.Element {
 
         <p>
           <button type="button" onClick={() => setHeldShown((s) => !s)}>
-            {"toggle the AnimatePresence initial={false} child"}
+            {"toggle the Presence enter={false} child"}
           </button>
         </p>
-        <AnimatePresence initial={false}>
+        <Presence enter={false}>
           <Show when={heldShown()}>
             <wardic.div data-ssr-k="held-presence" style={cardStyle} initial={FADED} animate={HALF} exit={{ opacity: 0, x: -40 }} transition={EASE}>
-              {"an AnimatePresence initial={false} child"}
+              {"a Presence enter={false} child"}
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
 
         <ReducedMotion />
       </main>

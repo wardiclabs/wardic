@@ -6,10 +6,11 @@
 //   through the app's logger, and an accordion's pairs asked in the same batch are measured.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
+import { type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { envWith, errorsNamed, type Logged } from "./report-env.ts"
 import { mount } from "./mount.tsx"
@@ -83,11 +84,11 @@ describe("Measured pairs on Solid 2 (#430)", () => {
     const { host } = mount(() => (
       <WardicProvider env={envWith({ logs, reports: [] })}>
         <Card />
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-leaver initial={{ x: 0 }} animate={{ x: 0 }} exit={{ x: "100%" }} transformTemplate={template} transition={{ type: "tween", duration: 0.3 }} style={{ width: "100px", height: "20px" }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     for (let i = 0; i < 4; i++) await raf()

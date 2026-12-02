@@ -1,4 +1,4 @@
-// `<AnimatePresence propagate>` on Solid 2 (#277's PR 5c, ADR-0048), as the Solid 1 binding's PG tests
+// `<Presence propagate>` on Solid 2 (#277's PR 5c, ADR-0048), as the Solid 1 binding's PG tests
 // pin it. Real frames, under the diagnostics gate.
 //
 // - GV1: the inner child's exit runs, and the outer child stays until it ends.
@@ -8,9 +8,10 @@
 // - GV4 (#979 row 43): a list exit, each of its names staggered by a function that throws: reported once
 //   for the leave, not once a name.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { envWith, errorsNamed, type Logged } from "./report-env.ts"
@@ -21,20 +22,20 @@ const frames = async (n: number): Promise<void> => {
 
 const opacityOf = (el: HTMLElement): number => Number(getComputedStyle(el).opacity)
 
-describe("AnimatePresence propagate on Solid 2 (#277)", () => {
+describe("Presence propagate on Solid 2 (#277)", () => {
   it("GV1: the inner child's exit runs, and the outer child stays until it ends", async () => {
     const [open, setOpen] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <wardic.section data-k="outer" exit={{ opacity: 0.5 }} transition={{ type: "tween", duration: 0.1 }}>
-              <AnimatePresence propagate>
+              <Presence propagate>
                 <wardic.div data-k="inner" exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.5 }} />
-              </AnimatePresence>
+              </Presence>
             </wardic.section>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)
@@ -58,17 +59,17 @@ describe("AnimatePresence propagate on Solid 2 (#277)", () => {
     const [shown, setShown] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <wardic.section data-k="outer">
             <Show when={inner()}>
-              <AnimatePresence propagate>
+              <Presence propagate>
                 <Show when={shown()}>
                   <wardic.div data-k="inner" exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.5 }} />
                 </Show>
-              </AnimatePresence>
+              </Presence>
             </Show>
           </wardic.section>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)
@@ -94,13 +95,13 @@ describe("AnimatePresence propagate on Solid 2 (#277)", () => {
     const leaving: WardicVariants = { shown: { x: 0 }, hidden: { x: 100, transition: { type: "tween", duration: 0.2, ease: "linear" } } }
     const { host } = mount(() => (
       <WardicProvider env={envWith({ logs, reports })}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.ul data-k="list" initial={false} animate="shown" exit="hidden" variants={{ shown: {}, hidden: { transition: { delayChildren } } }} style={{ "list-style": "none" }}>
               <For each={[0, 1, 2]}>{() => <wardic.li variants={leaving} style={{ display: "block", width: "20px", height: "20px", "margin-left": "120px" }} />}</For>
             </wardic.ul>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const failed = (): number => errorsNamed(logs, "wardic.stagger: a delayChildren function failed").length
@@ -133,7 +134,7 @@ describe("AnimatePresence propagate on Solid 2 (#277)", () => {
     const leaving: WardicVariants = { shown: { x: 0, opacity: 1 }, hidden: { x: 100, transition: TWEEN }, faded: { opacity: 0.5, transition: TWEEN } }
     const { host } = mount(() => (
       <WardicProvider env={envWith({ logs, reports })}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.ul
               data-k="list"
@@ -146,7 +147,7 @@ describe("AnimatePresence propagate on Solid 2 (#277)", () => {
               <For each={[0, 1, 2]}>{() => <wardic.li variants={leaving} style={{ display: "block", width: "20px", height: "20px", "margin-left": "120px" }} />}</For>
             </wardic.ul>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)

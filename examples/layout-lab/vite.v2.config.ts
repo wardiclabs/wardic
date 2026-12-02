@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { defaultClientConditions, defineConfig } from "vite"
 import { solid2 } from "../../packages/solid/vite.solid2.ts"
 import { saveLogPlugin } from "./vite.save-log.ts"
@@ -20,6 +21,9 @@ export default defineConfig({
   resolve: {
     conditions: ["solid2", ...defaultClientConditions],
     dedupe: ["effect"],
+    // The hooks (probe: behaviour-runes), as the storefront reaches them: `<Presence>` since `<AnimatePresence>`'s
+    // export was deleted from Solid 2.
+    alias: { "@wardic/solid/hooks": fileURLToPath(new URL("../../packages/solid/src/hooks/index.ts", import.meta.url)) },
   },
   optimizeDeps: { exclude: ["solid-js", "@solidjs/web", "@solidjs/signals"] },
   build: { outDir: "dist-v2" },

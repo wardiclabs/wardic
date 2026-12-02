@@ -14,7 +14,7 @@
  * - **fade, no initial**: `animate: { opacity: 0.5 }` and no `initial`; Remount mounts it
  *   again. It fades down from its own 1, never up from 0.
  * - **exit**: a stylesheet's `opacity: 0.5` and `exit: { opacity: 0 }` under
- *   `<AnimatePresence>`; the button removes it (or brings it back). It fades out from 0.5.
+ *   `<Presence>`; the button removes it (or brings it back). It fades out from 0.5.
  *
  * And three cells for `initial={false}` (#134), each starting at its `animate` with no mount
  * animation; Remount no-mount mounts the three again:
@@ -23,7 +23,8 @@
  *   and never moves (the fade cell beside it fades from its own 1).
  * - **no mount: variant child**: a parent with `initial={false} animate="half"` and a Variant
  *   child whose `half` is `opacity: 0.5`. The child takes `false` from it and starts at 0.5.
- * - **no mount: presence**: `<AnimatePresence initial={false}>` around a child with
+ * - **no mount: presence**: `<Presence enter={false}>` (`<AnimatePresence initial={false}>` until its export
+ *   was deleted from Solid 2) around a child with
  *   `initial={{ opacity: 0 }} animate={{ opacity: 0.5 }}`. Remounted, it starts at 0.5; Leave
  *   then Enter brings it back as a later entry, which fades in from 0 (Motion's rule).
  *
@@ -84,7 +85,8 @@
  *
  * @module
  */
-import { AnimatePresence, ward, wardic, type WardicValues } from "@wardic/solid"
+import { ward, wardic, type WardicValues } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import type { JSX } from "@solidjs/web"
 import { createSignal, createStore, For, onCleanup, Show } from "solid-js"
 import type { BoardRunKind } from "../lab/base-values-board.ts"
@@ -604,11 +606,11 @@ const View: ScenarioDef["View"] = (props) => {
             <span style={LABEL}>fade, no initial</span>
           </div>
           <div style={CELL}>
-            <AnimatePresence>
+            <Presence>
               <Show when={shown()}>
                 <wardic.div data-cell="exit" class="bv-half" ref={(el: HTMLElement) => (exitEl = el)} style={BOX} exit={{ opacity: 0 }} />
               </Show>
-            </AnimatePresence>
+            </Presence>
             <span style={LABEL}>exit</span>
           </div>
           <For each={[noMountKey()]}>
@@ -636,7 +638,7 @@ const View: ScenarioDef["View"] = (props) => {
                   <span style={LABEL}>no mount: variant child</span>
                 </div>
                 <div style={CELL}>
-                  <AnimatePresence initial={false}>
+                  <Presence enter={false}>
                     <Show when={presenceShown()}>
                       <wardic.div
                         data-cell="no-mount-presence"
@@ -651,7 +653,7 @@ const View: ScenarioDef["View"] = (props) => {
                         exit={{ opacity: 0 }}
                       />
                     </Show>
-                  </AnimatePresence>
+                  </Presence>
                   <span style={LABEL}>no mount: presence</span>
                 </div>
               </>
@@ -795,7 +797,7 @@ export const s15: ScenarioDef = {
     "A key with no value starts from its style value, else its Own value (1 for a scale, the computed style " +
     "otherwise, read once at first need), and returns to its initial value, style value or Own value (ADR-0022). " +
     "Motion 13.5.0 does the same in Chromium and Firefox (docs/research/base-values.md). With initial={false} an element, " +
-    "a Variant child and an AnimatePresence initial={false}'s first child start at their animate and don't move; a later " +
+    "a Variant child and a Presence enter={false}'s first child start at their animate and don't move; a later " +
     "entry animates in (#134, Motion's). A custom property keeps its name and is a style property on SVG too, so " +
     "var(--brandLevel) follows it from the element's own 1 (#151, Motion's). A shadow, filter or fill grows from " +
     "its Animatable none and rests at none on the way back, and a stylesheet shadow blends both ways (#61). A var() is text, so " +

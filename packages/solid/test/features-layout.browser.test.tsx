@@ -14,7 +14,7 @@
 // - FLV8 (#582), a lazy load that lands without `layout`: development says so then, once.
 // - FLV9 (#582), `drag` and `layout` from one lazy load: an element mounted while they're on their way
 //   drags as one that had both at mount, through its layout node.
-// - FLV4, what brings no Feature works without `layout`, and builds none: an `AnimatePresence`'s Slim
+// - FLV4, what brings no Feature works without `layout`, and builds none: a `<Presence>`'s Slim
 //   child exits, and `useAnimateLayout` runs its change and settles. `LayoutGroup` brings it.
 // - FLV6 (#535), a provider builds its own Features at the browser's idle time once it has settled, with
 //   no element under it: none at its mount, `layout` once idle.
@@ -26,11 +26,12 @@
 // (probe: behaviour-runes, after the scopes round), which loaded into a section the same way.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, colors, drag, type FeatureLoad, type FeaturesProp, hover, layout, LayoutGroup, useAnimateLayout, w, WardicProvider } from "@wardic/solid"
+import { colors, drag, type FeatureLoad, type FeaturesProp, hover, layout, LayoutGroup, useAnimateLayout, w, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { constVoid } from "effect/Function"
 import { createMemo, createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { useBuiltProjection } from "../src/provider.tsx"
 import { leftOf, raf, until } from "./browser-helpers.ts"
 import { seenDiagnostics } from "./diagnostics.ts"
@@ -271,7 +272,7 @@ describe("The layout Feature (#511), Solid 2", () => {
     expect(Math.round(late.after), "and lands as the one that had both at mount").toBe(Math.round(atMount.after))
   })
 
-  it("FLV4: an AnimatePresence's Slim child exits and useAnimateLayout settles without `layout`, building none; LayoutGroup brings it", async () => {
+  it("FLV4: a Presence's Slim child exits and useAnimateLayout settles without `layout`, building none; LayoutGroup brings it", async () => {
     const [shown, setShown] = createSignal(true)
     let built!: () => unknown
     let animateLayout!: ReturnType<typeof useAnimateLayout>
@@ -283,11 +284,11 @@ describe("The layout Feature (#511), Solid 2", () => {
     const first = mount(() => (
       <WardicProvider env={DomLive}>
         <Probe />
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <w.div data-leaver style={{ width: "40px", height: "40px" }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await settle()

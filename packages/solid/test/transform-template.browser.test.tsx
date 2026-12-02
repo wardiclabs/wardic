@@ -8,9 +8,10 @@
 // - TTV6: a presence exit is drawn through the template.
 // - TTV7: with nothing to animate, it keeps its Starting style: the template doesn't commit alone.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, type WardicTransformTemplate, WardicProvider } from "@wardic/solid"
+import { ward, wardic, type WardicTransformTemplate, WardicProvider } from "@wardic/solid"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { leftOf, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -118,11 +119,11 @@ describe("transformTemplate on Solid 2 (#443)", () => {
     const [on, setOn] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={on()}>
             <wardic.div data-t exit={{ x: 60 }} transition={FLY} transformTemplate={rotated} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const el = host.querySelector<HTMLElement>("[data-t]")!

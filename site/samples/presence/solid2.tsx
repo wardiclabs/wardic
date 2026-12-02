@@ -1,5 +1,5 @@
-import { AnimatePresence, domAnimation, layout } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+import { domAnimation, layout } from "@wardic/solid"
+import { elements, makeWard, Presence } from "@wardic/solid/hooks"
 import { createSignal, For } from "solid-js"
 
 // This page lays out: its own Wardic instance brings `layout`, so pages that don't never load it.
@@ -17,8 +17,8 @@ export default function Chips() {
         Add
       </button>
       <ul class="sample-chips">
-        {/* popLayout takes a leaving chip out of the row at once, so the rest move up as it goes. */}
-        <AnimatePresence mode="popLayout">
+        {/* pop takes a leaving chip out of the row at once, so the rest move up as it goes. */}
+        <Presence pop>
           <For each={chips()}>
             {(chip) => (
               <w.li class="sample-chip" layout initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}>
@@ -28,7 +28,7 @@ export default function Chips() {
               </w.li>
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </ul>
     </div>
   )

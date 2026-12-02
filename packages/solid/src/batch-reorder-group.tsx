@@ -87,7 +87,7 @@ export type ReorderBatchGroupProps<V, Tag extends ReorderElementTag = "ul"> = Re
    */
   readonly whileTap?: BatchReorderGesture<V> | undefined
   /**
-   * Where an item leaving under `<AnimatePresence>` goes, at its last place, its element kept until it lands:
+   * Where an item leaving under a `<Presence>` goes, at its last place, its element kept until it lands:
    * values with an optional `transition`, or a function of its item, its last index and the presence's `custom`.
    */
   readonly exit?: BatchReorderExit<V> | undefined

@@ -376,7 +376,7 @@ The **Shared layout** mode where both twins are mounted at once (one app-rendere
 _Avoid_: fade transition (opacity-only, no shared box), dissolve.
 
 **Page transition**:
-A route change animated by an `<AnimatePresence>` around the router's outlet (#479): the leaving page's root, a Wardic element, runs its `exit` popped out of the flow (`mode="popLayout"`), the new page's runs its entrance in its place, and an element on both pages flies between them by its `layoutId`. A route change gives the new page new nodes, so it needs no `key`; a change of a route's params alone keeps its nodes, and its page keys its content to animate it.
+A route change animated by a presence around the router's outlet (#479; `<Presence pop>` on Solid 2, `<AnimatePresence>` on Solid 1): the leaving page's root, a Wardic element, runs its `exit` popped out of the flow (`popLayout`), the new page's runs its entrance in its place, and an element on both pages flies between them by its `layoutId`. A route change gives the new page new nodes, so it needs no `key`; a change of a route's params alone keeps its nodes, and its page keys its content to animate it.
 _Avoid_: route animation, view transition (the browser's own, a **View Transition**: the Page transition is Wardic's, with no snapshot).
 
 **View Transition**:
@@ -541,11 +541,11 @@ A **Subject** a scene holds for its owner: it joins its parent when it enters, a
 _Avoid_: entity, presence child (the DOM's), node.
 
 **Presence**:
-The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid it's `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29). Its `mode="wait"` release that throws (a held child's start) is reported, and the presence goes on (#983).
+The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid 2 it's the hooks' `<Presence>` (its mode `wait` or `pop`) or a presence scope, `<AnimatePresence>`'s export deleted there; on Solid 1, `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29). Its `mode="wait"` release that throws (a held child's start) is reported, and the presence goes on (#983).
 _Avoid_: exit group, transition group (solid-transition-group's), presence component (it's the concept; the component is one binding's).
 
 **Presence child**:
-An element among an `<AnimatePresence>`'s children, whatever made it (a `<Show>`'s branch, a `<For>`'s item, a Batch member's element) and whatever its kind: HTML, SVG or MathML (#702). Text is never one. One that drops out of the children is a *leaver*: with an exit to play, its own or one inside it, it stays on the page until they have landed.
+An element among a presence's children (a `<Presence>`'s, or on Solid 1 an `<AnimatePresence>`'s), whatever made it (a `<Show>`'s branch, a `<For>`'s item, a Batch member's element) and whatever its kind: HTML, SVG or MathML (#702). Text is never one. One that drops out of the children is a *leaver*: with an exit to play, its own or one inside it, it stays on the page until they have landed.
 _Avoid_: presence item, exiting node.
 
 **Host loop**:

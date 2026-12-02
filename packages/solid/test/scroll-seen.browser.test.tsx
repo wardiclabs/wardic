@@ -6,10 +6,11 @@
 //   the scroll, then gone.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -43,7 +44,7 @@ const mountSwap = (presence: boolean) => {
   )
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
-      <div style={{ position: "relative" }}>{Bool.match(presence, { onTrue: () => <AnimatePresence mode="popLayout">{swap()}</AnimatePresence>, onFalse: swap })}</div>
+      <div style={{ position: "relative" }}>{Bool.match(presence, { onTrue: () => <Presence pop>{swap()}</Presence>, onFalse: swap })}</div>
     </WardicProvider>
   ))
   return { to: setPage, q: (k: string) => host.querySelector<HTMLElement>(`[data-k="${k}"]`), list: () => host.querySelector<HTMLElement>("[data-page=list]") }

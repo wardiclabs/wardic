@@ -12,7 +12,6 @@
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import {
-  AnimatePresence,
   createAnimate,
   createSpring,
   ward,
@@ -24,6 +23,7 @@ import {
 } from "@wardic/solid"
 import { createSignal, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { CLEAR, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -68,11 +68,11 @@ describe("WardicConfig's skipAnimations on Solid 2 (#468)", () => {
     mount(() => (
       <WardicProvider env={DomLive}>
         <WardicConfig skipAnimations>
-          <AnimatePresence>
+          <Presence>
             <Show when={shown()}>
               <wardic.div id="skv-leaving" initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: SLOW }} style={BOX} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </WardicConfig>
       </WardicProvider>
     ))
@@ -121,11 +121,11 @@ describe("WardicConfig's skipAnimations on Solid 2 (#468)", () => {
     mount(() => (
       <WardicProvider env={DomLive}>
         <WardicConfig skipAnimations={skip()}>
-          <AnimatePresence>
+          <Presence>
             <Show when={shown()}>
               <wardic.div id="skv-leaving" initial={{ x: 0 }} animate={{ x: x() }} exit={{ opacity: 0, transition: SLOW }} transition={SLOW} style={BOX} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </WardicConfig>
       </WardicProvider>
     ))

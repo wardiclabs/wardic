@@ -1,4 +1,4 @@
-// `<AnimatePresence mode="wait">` on Solid 2 (#277, ADR-0048), as the Solid 1 binding's WT tests pin
+// `<Presence wait>` on Solid 2 (#277, ADR-0048), as the Solid 1 binding's WT tests pin
 // it: while a child exits, one entering is held off the page, its wards not started, and goes on once
 // the last leaver is gone. Real frames, under the diagnostics gate.
 //
@@ -11,10 +11,11 @@
 // - PW5: a leaver with no exit goes at once, and the held child goes on the page by the next frame,
 //   with no diagnostic: its release isn't written inside the effect that presents them (#987).
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createPresence, type Presence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { createPresence, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence, type PresenceRef } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -26,15 +27,15 @@ const frames = async (n: number): Promise<void> => {
   for (let i = 0; i < n; i++) await raf()
 }
 
-/** A `mode="wait"` presence around a keyed `<Show>` of Wardic tabs, with its handle: each tab's `exit` is `given`'s, a fade by default, none in `{}`. */
+/** A `wait` presence around a keyed `<Show>` of Wardic tabs, with its handle: each tab's `exit` is `given`'s, a fade by default, none in `{}`. */
 const mountTabs = (start: string, given: { readonly exit?: { readonly opacity: number } } = { exit: { opacity: 0 } }) => {
   const [tab, setTab] = createSignal<string | undefined>(start)
-  let presence!: Presence
+  let presence!: PresenceRef
   const Tabs = (): JSX.Element => {
     presence = createPresence()
     return (
       <section>
-        <AnimatePresence mode="wait" ref={presence}>
+        <Presence wait ref={presence}>
           <Show when={tab()} keyed>
             {(t) => (
               <wardic.p data-tab={t} initial={{ opacity: 0 }} animate={{ opacity: 1 }} {...given} transition={EXIT}>
@@ -42,7 +43,7 @@ const mountTabs = (start: string, given: { readonly exit?: { readonly opacity: n
               </wardic.p>
             )}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </section>
     )
   }
@@ -60,7 +61,7 @@ const mountTabs = (start: string, given: { readonly exit?: { readonly opacity: n
   return { set, node, shownTabs, unmount, presence: () => presence }
 }
 
-describe('AnimatePresence mode="wait" on Solid 2 (#277)', () => {
+describe("<Presence wait> on Solid 2 (#277)", () => {
   it("PW1: the new child is off the page while the old one exits, then animates in", async () => {
     const tabs = mountTabs("a")
     await until(() => opacityOf(tabs.node("a")) >= 0.99, 2000)
@@ -105,11 +106,11 @@ describe('AnimatePresence mode="wait" on Solid 2 (#277)', () => {
     }
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence mode="wait">
+        <Presence wait>
           <Show when={tab()} keyed>
             {(t) => <Panel tab={t} />}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const inner = (t: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-inner="${t}"]`)

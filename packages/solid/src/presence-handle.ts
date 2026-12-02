@@ -1,11 +1,14 @@
 /**
- * A presence handle on Solid 2 (#257, ADR-0046): an `<AnimatePresence>`'s exits, heard where Solid 1
- * has Motion's `onExitComplete`. A ward can't hand them over: it's disposed the moment its exit
- * starts. The presence outlives its child, so the handle is the presence's.
+ * A presence handle on Solid 2 (#257, ADR-0046): a presence's exits, heard where Solid 1 has Motion's
+ * `onExitComplete`. A ward can't hand them over: it's disposed the moment its exit starts. The presence
+ * outlives its child, so the handle is the presence's. `<Presence ref>` takes one (the hooks';
+ * `<AnimatePresence>`'s, until its export was deleted: probe, behaviour-runes, after the scopes round).
  *
  * ```tsx
+ * import { Presence } from "@wardic/solid/hooks"
+ *
  * const presence = createPresence()
- * <AnimatePresence ref={presence}>…</AnimatePresence>
+ * <Presence ref={presence}>…</Presence>
  * <button disabled={presence.exiting()} onClick={async () => {
  *   setOpen(false)
  *   await presence.next("exitComplete")
@@ -47,9 +50,9 @@ export interface PresenceEvents {
 /** A presence handle's event names. */
 export type PresenceEvent = keyof PresenceEvents
 
-/** An `<AnimatePresence>`'s exits, heard: see the module. */
+/** A presence's exits, heard: see the module. */
 export interface Presence {
-  /** Given to `<AnimatePresence ref>`: called with that presence's own handle, whose exits it hears from then on. */
+  /** Given to `<Presence ref>`: called with that presence's own handle, whose exits it hears from then on. */
   (source: Presence): void
   /** Whether a child is exiting: `true` from an exit's start until no exiting child is left. */
   readonly exiting: Accessor<boolean>
@@ -128,13 +131,15 @@ export const makePresenceHandle = (): { readonly handle: Presence; readonly even
 }
 
 /**
- * Hears an `<AnimatePresence>`'s exits, given to its `ref`: `exiting()` is whether a child is
- * leaving, and `next("exitComplete")` resolves once every leaving child has gone. Solid 2's form of
- * Motion's `onExitComplete`.
+ * Hears a `<Presence>`'s exits, given to its `ref`: `exiting()` is whether a child is leaving, and
+ * `next("exitComplete")` resolves once every leaving child has gone. Solid 2's form of Motion's
+ * `onExitComplete`.
  *
  * @example
+ * import { Presence } from "@wardic/solid/hooks"
+ *
  * const presence = createPresence()
- * <AnimatePresence ref={presence}>…</AnimatePresence>
+ * <Presence ref={presence}>…</Presence>
  * await presence.next("exitComplete")
  * @see https://wardic.dev/reference/solid/presence/create-presence
  */

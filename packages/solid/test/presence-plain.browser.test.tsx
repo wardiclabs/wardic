@@ -1,13 +1,14 @@
-// A plain (non-Wardic) `<AnimatePresence>` child on Solid 2 (#392, ADR-0048 Amendment (#392)), as
+// A plain (non-Wardic) `<Presence>` child on Solid 2 (#392, ADR-0048 Amendment (#392)), as
 // the Solid 1 binding's PN tests pin it. Real frames, under the diagnostics gate.
 //
 // - PN10: a Wardic element inside it runs its exit; the child stays until it ends.
 // - PN11: a `layoutId` twin inside it hands back (a crossfade with its other twin); the child stays for it.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider } from "@wardic/solid"
+import { wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -23,9 +24,9 @@ const mountOne = (child: () => JSX.Element, outside: () => JSX.Element = () => n
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       {outside()}
-      <AnimatePresence>
+      <Presence>
         <Show when={open()}>{child()}</Show>
-      </AnimatePresence>
+      </Presence>
     </WardicProvider>
   ))
   return {

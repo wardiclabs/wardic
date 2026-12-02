@@ -11,10 +11,11 @@
 import { DomLive } from "@wardic/dom"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type { JSX } from "@solidjs/web"
-import { AnimatePresence, ward, wardic, WardicConfig, WardicProvider, type WardicTransition } from "@wardic/solid"
+import { ward, wardic, WardicConfig, WardicProvider, type WardicTransition } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { leftOf, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -90,14 +91,14 @@ describe("WardicConfig's reducedMotion on Solid 2 (#434)", () => {
     mount(() => (
       <WardicProvider env={DomLive} reducedMotion="never">
         <div style={{ position: "relative", width: "600px", height: "120px" }}>
-          <AnimatePresence>
+          <Presence>
             <Show when={shown()}>
               <WardicConfig reducedMotion="always">
                 <wardic.div id="inside" style={boxAt(0)} initial={{ x: 0 }} animate={{ x: 0 }} exit={{ x: 200, transition: TWEEN }} />
               </WardicConfig>
               <wardic.div id="outside" style={boxAt(60)} initial={{ x: 0 }} animate={{ x: 0 }} exit={{ x: 200, transition: TWEEN }} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </div>
       </WardicProvider>
     ))
@@ -119,11 +120,11 @@ describe("WardicConfig's reducedMotion on Solid 2 (#434)", () => {
       <WardicProvider env={DomLive} reducedMotion="never">
         <div style={{ position: "relative", width: "600px", height: "120px" }}>
           <WardicConfig reducedMotion={setting()}>
-            <AnimatePresence>
+            <Presence>
               <Show when={shown()}>
                 <wardic.div id="element" initial={{ x: 0 }} animate={{ x: x() }} exit={{ x: 0, transition: TWEEN }} transition={TWEEN} style={boxAt(0)} />
               </Show>
-            </AnimatePresence>
+            </Presence>
           </WardicConfig>
         </div>
       </WardicProvider>

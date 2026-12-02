@@ -1,4 +1,4 @@
-import { AnimatePresence } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { w } from "~/lib/wardic.ts"
 import { createSignal, Show } from "solid-js"
 
@@ -17,7 +17,7 @@ export default function PlayButton() {
     <div class="sample-stack">
       <button class="sample-button sample-icon-button" aria-label={playing() ? "Pause" : "Play"} onClick={() => setPlaying((on) => !on)}>
         {/* The leaving icon is popped: it turns out over the new one, not beside it, and the button keeps its size. */}
-        <AnimatePresence mode="popLayout" initial={false}>
+        <Presence pop enter={false}>
           <Show
             when={playing()}
             fallback={
@@ -31,7 +31,7 @@ export default function PlayButton() {
               <rect x="14" y="5" width="4" height="14" rx="1" />
             </w.svg>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </button>
       <p class="sample-note">{playing() ? "Playing" : "Paused"}</p>
     </div>

@@ -7,7 +7,7 @@
 // - LY3: `<LayoutGroup layoutDependency>` re-measures every node: a sibling pushed by a growing one FLIPs.
 // - LY4: `layoutId`, swapped through `<Show>`: the entering twin FLIPs from the leaving one's box.
 // - LY5: `layoutId` beside a live twin: a crossfade, the new twin leading, the old following.
-// - LY6: a lone `layoutId` leaving under `<AnimatePresence>` runs its exit.
+// - LY6: a lone `layoutId` leaving under `<Presence>` runs its exit.
 // - LY7: a Layout mode: `"position"` paints the new width at once and slides; `"size"` grows in place.
 // - LY8 (#257): a layout animation's `next("layoutStart")`, then `next("layoutComplete")`, through `wardRef`.
 // - LY9: the `layout` transition key gives layout its own transition.
@@ -42,7 +42,6 @@
 // - LY26 (#1024): after that, a real layout change of the element animates from where it was revealed.
 import { DomLive } from "@wardic/dom"
 import {
-  AnimatePresence,
   layout,
   LayoutGroup,
   useAnimateLayout,
@@ -57,6 +56,7 @@ import {
 import * as Bool from "effect/Boolean"
 import { createMemo, createSignal, flush, For, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, wait } from "./reorder-scene.tsx"
@@ -229,16 +229,16 @@ describe("layoutId on Solid 2: shared elements", () => {
     expect(Math.abs(leftOf(a) - leftOf(b)), "following its Lead").toBeLessThan(3)
   })
 
-  it("LY6: a lone layoutId leaving under AnimatePresence runs its exit", async () => {
+  it("LY6: a lone layoutId leaving under Presence runs its exit", async () => {
     const [show, setShow] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <style>{CSS}</style>
-        <AnimatePresence>
+        <Presence>
           <Show when={show()}>
             <wardic.div data-lone class="ind a" layoutId="lone" animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const el = host.querySelector<HTMLElement>("[data-lone]")!

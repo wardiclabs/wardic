@@ -9,10 +9,11 @@
 // - WCV4: an exit runs on the config's.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
-import { AnimatePresence, ward, wardic, WardicConfig, WardicProvider, type WardicTransition, type WardicVariants } from "@wardic/solid"
+import { ward, wardic, WardicConfig, WardicProvider, type WardicTransition, type WardicVariants } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -109,11 +110,11 @@ describe("WardicConfig's transition on Solid 2 (#434)", () => {
     mount(() => (
       <WardicProvider env={DomLive}>
         <WardicConfig transition={SLOW}>
-          <AnimatePresence>
+          <Presence>
             <Show when={shown()}>
               <wardic.div id="exit" initial={{ x: 0 }} animate={{ x: 0 }} exit={{ x: 100 }} style={BOX} />
             </Show>
-          </AnimatePresence>
+          </Presence>
         </WardicConfig>
       </WardicProvider>
     ))

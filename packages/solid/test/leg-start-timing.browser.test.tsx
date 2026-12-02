@@ -6,16 +6,17 @@
 // *Amendment (#673)*), so the frame paints them moving. A chain whose own microtask is queued after the
 // loop's (an `await` that then sets state) is past the window, and paints its origin first. Real frames.
 //
-// - LV1: `mode="wait"`: the entering child is drawn moving in its first frame on the page.
+// - LV1: `<Presence wait>`: the entering child is drawn moving in its first frame on the page.
 // - LV2: a leg an effect on another ward's `settled()` starts moves in the frame that ward lands in.
 // - LV3: a leg started after `await next("settled")` is past the window: it paints its origin first.
 // - LV4: a layout change an effect on `settled()` makes moves in the frame the ward lands in.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createPresence, type Presence, type Ward, wardic, WardicProvider } from "@wardic/solid"
+import { createPresence, type Ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createEffect, createRoot, createSignal, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence, type PresenceRef } from "../src/hooks/index.ts"
 import { afterPaint, expectMovedFirst, frameNow, leftOf, paintedReads, raf, readOf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -73,20 +74,20 @@ const mountChain = (options: { readonly layout?: boolean } = {}) => {
 }
 
 describe("a start Solid 2 makes in the Late window moves in that frame (#680)", () => {
-  it('LV1: under mode="wait", the entering child is drawn moving in its first frame on the page', async () => {
+  it("LV1: under <Presence wait>, the entering child is drawn moving in its first frame on the page", async () => {
     const [tab, setTab] = createSignal("a")
-    let presence!: Presence
+    let presence!: PresenceRef
     let host!: HTMLDivElement
     let exitedAt: number | undefined
     const Tabs = (): JSX.Element => {
       presence = createPresence()
       return (
         <div ref={host}>
-          <AnimatePresence mode="wait" ref={presence}>
+          <Presence wait ref={presence}>
             <Show when={tab()} keyed>
               {(t) => <wardic.div data-tab={t} class="lv-box" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SHORT} />}
             </Show>
-          </AnimatePresence>
+          </Presence>
         </div>
       )
     }

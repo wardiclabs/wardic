@@ -23,7 +23,7 @@
 // - BP1 (#712's PR 3): `whileHover` and `whileTap` by the pointer; Space lifts while the keyboard reorder is
 //   on and presses while it's off, from the next key once it's switched (Q32).
 // - BP2: a drag takes over a press; a function `whileTap`'s keys join the group's (Q34).
-// - BE1: a leaver under `<AnimatePresence>` plays its exit at its last place, inert; the others close up at
+// - BE1: a leaver under `<Presence>` plays its exit at its last place, inert; the others close up at
 //   once, and the group shrinks at once (Q38).
 // - BR1 (Q35): right-to-left places, drags and keys are an rtl `Reorder.Group`'s; a page's `dir` does it with
 //   no prop, at once.

@@ -15,12 +15,13 @@
 //   one recognizer, hears the start and each move a frame apart, each with the element it drives, and
 //   nothing after the leave.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createPresence, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
+import { createPresence, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createEffect, createMemo, createRoot, createSignal, flush, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { userEvent } from "vitest/browser"
+import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
 import { envWith, type Logged } from "./report-env.ts"
 import { mount } from "./mount.tsx"
@@ -159,11 +160,11 @@ describe("when(name) (#355)", () => {
             completes++
           })
           return (
-            <AnimatePresence ref={presence}>
+            <Presence ref={presence}>
               <Show when={shown()}>
                 <wardic.div exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.05 }} style={BOX} />
               </Show>
-            </AnimatePresence>
+            </Presence>
           )
         })()}
       </WardicProvider>

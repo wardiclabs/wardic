@@ -3,7 +3,8 @@
  * item six times, its kind kept) in a scroller, with the page's frame rate. The bigger pantry is the demo's
  * alone: the code tabs show the sample.
  */
-import { AnimatePresence, createBatch, stagger } from "@wardic/solid"
+import { createBatch, stagger } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import { framesPerSecond } from "../frames.ts"
 import Pantry, { FILTERS, PRODUCE } from "./solid2.tsx"
@@ -52,7 +53,7 @@ function ManyPantry() {
       </div>
       <div class="sample-pantry-scroll">
         <div class="sample-pantry" style={{ height: `${HEIGHT}px` }}>
-          <AnimatePresence>
+          <Presence>
             <For each={shown()}>
               {(item) => (
                 <div class="sample-produce" data-kind={item.kind} {...items.member(item.id)}>
@@ -60,7 +61,7 @@ function ManyPantry() {
                 </div>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </div>
       </div>
       <p class="sample-note">

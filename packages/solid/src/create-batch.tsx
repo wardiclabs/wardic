@@ -120,7 +120,7 @@ export interface WardicKeyedBatch<K> extends BatchLandings {
 }
 
 /**
- * The `<AnimatePresence>` a member's handle is made under: none outside an owner (a handle made in a
+ * The presence (a `<Presence>`'s) a member's handle is made under: none outside an owner (a handle made in a
  * handler, or after an `await`), where Solid 2's context read throws.
  */
 const presenceHere = (): PresenceController.PresenceContextValue | undefined => {

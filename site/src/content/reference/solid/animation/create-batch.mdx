@@ -26,7 +26,7 @@ Call it in a component under a `WardicProvider`: the component's cleanup stops i
 On a server a Batch animates nothing, and each spread member's element renders with its start, so a hydrated page doesn't jump:
 
 - **With `initial`,** its values, as the DOM draws them (`transform: translateY(20px); opacity: 0`), over the element's own `style`. Hydrated, the member animates from there to its targets.
-- **With `initial: false`,** or, keyed, under an `<AnimatePresence initial={false}>`'s first render, its targets. A server-rendered grid that should arrive in place takes `initial: false`.
+- **With `initial: false`,** or, keyed, under a `<Presence enter={false}>`'s first render (on Solid 1, an `<AnimatePresence initial={false}>`'s), its targets. A server-rendered grid that should arrive in place takes `initial: false`.
 - **With neither,** nothing: it starts at each key's identity and animates to its targets once hydrated, as a Wardic element with no `initial` does.
 
 Give the element's own `style` to its handle, `grid.at(i, { style })`: on a server the handle writes the start into `style`, and a `style` beside the spread would take its place, or be replaced by it. A keyed Batch reads its list once on the server; a handle for a key the list doesn't have renders no start. A handle given to `ref` alone, not spread, renders nothing of the Batch's. An SVG member's translate is right from the server; a rotate or scale turns about the SVG's origin until hydration, which turns it about its own centre.
@@ -79,14 +79,17 @@ const list = createBatch({
 ```
 
 - **`animate(item, i)`** and **`initial(item, i)`** take the item and its index in the list now. A change of the list, or of its order, turns every member once: reordered, each one heads for its new place at the speed it has.
-- **A new item's member** enters as its element arrives, from `initial`, and moves with the others that arrive in the same task. An item that leaves the list takes its member with it at once, unless it's under an `<AnimatePresence>`.
-- **Under `<AnimatePresence>`,** a leaving member plays its `exit`, its element kept until it lands, each one as its own does. `exit` is values with an optional `transition`, or `(item, i, custom) => values`, `custom` the presence's. Its `delay: stagger()` counts the members leaving together. An item back while it exits takes over where it was, at its speed, its old element gone at once. `initial={false}` on the presence starts its first render's members at their targets.
+- **A new item's member** enters as its element arrives, from `initial`, and moves with the others that arrive in the same task. An item that leaves the list takes its member with it at once, unless it's under a `<Presence>` (on Solid 1, an `<AnimatePresence>`).
+- **Under `<Presence>`,** a leaving member plays its `exit`, its element kept until it lands, each one as its own does. `exit` is values with an optional `transition`, or `(item, i, custom) => values`, `custom` the presence's. Its `delay: stagger()` counts the members leaving together. An item back while it exits takes over where it was, at its speed, its old element gone at once. `enter={false}` on the presence (on Solid 1, `initial={false}`) starts its first render's members at their targets.
 
-```tsx
+```tsx solid2
+// Solid 1: <AnimatePresence>, its own entry's.
+import { Presence } from "@wardic/solid/hooks"
+
 const list = createBatch({ each: () => todos(), key: "id", initial: { opacity: 0 }, animate: (_, i) => ({ y: i * 48, opacity: 1 }), exit: { opacity: 0, x: -24, transition: { duration: 0.2, delay: stagger(0.03) } } })
-<AnimatePresence>
+<Presence>
   <For each={todos()}>{(todo) => <li {...list.member(todo.id)}>{todo.title}</li>}</For>
-</AnimatePresence>
+</Presence>
 ```
 - **`list.member(key)`** is its handle, given `{ ref, style }` as `at(i)`'s is. A handle for a key the list doesn't have yet is fine: its element enters once the list has it. An element whose key the list still doesn't have at the end of its task is reported, naming the key, and enters if the list gets it later.
 - **Its keys** are its first members' targets' and starts', and its `exit`'s, so a list that starts empty makes its Batch when its first items come. Give `keys: ["x", "y", "opacity"]` to fix them up front, for a list whose later items use a key its first ones don't.

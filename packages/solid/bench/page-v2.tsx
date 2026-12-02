@@ -17,7 +17,10 @@
  *   which asks for its press, so it's read against `ward`.
  */
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type AnimateLayout, colors, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
+import { type AnimateLayout, colors, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
+// Today's presence, the `--hooks` rows pair's baseline: internal since its export was deleted (probe: behaviour-runes,
+// after the scopes round), reached by its file, as the bench reaches every module of a side's sources.
+import { AnimatePresence } from "@wardic/solid/presence"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
 import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"

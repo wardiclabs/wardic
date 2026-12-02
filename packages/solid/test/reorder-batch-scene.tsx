@@ -4,12 +4,13 @@
 // the page, so one drag path drives both. Not a test file itself.
 import type * as CoreReorder from "@wardic/core/Reorder"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, Reorder, type ReorderBatchGroup, type WardicBatchExit, type WardicBatchGesture, type WardicBatchTransition, type WardicBatchValues, type WardicEnv, WardicProvider } from "@wardic/solid"
+import { Reorder, type ReorderBatchGroup, type WardicBatchExit, type WardicBatchGesture, type WardicBatchTransition, type WardicBatchValues, type WardicEnv, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createSignal, flush, For } from "solid-js"
+import { Presence } from "../src/hooks/index.ts"
 import { mount } from "./mount.tsx"
 import { type Layout, resetScene, settle, VALUES } from "./reorder-scene.tsx"
 
@@ -26,7 +27,7 @@ export interface BatchSceneOptions {
   readonly keyboard?: Accessor<boolean>
   readonly whileHover?: WardicBatchGesture | ((item: string, i: number) => WardicBatchValues)
   readonly whileTap?: WardicBatchGesture | ((item: string, i: number) => WardicBatchValues)
-  /** Each item's exit, its `<For>` under an `<AnimatePresence>`. */
+  /** Each item's exit, its `<For>` under a `<Presence>`. */
   readonly exit?: WardicBatchExit
   /** The group's `direction` prop. */
   readonly direction?: "ltr" | "rtl"
@@ -151,7 +152,7 @@ export const mountBatchReorder = async (o: BatchSceneOptions = {}): Promise<Batc
     >
       {Bool.match(Predicate.isUndefined(o.exit), {
         onTrue: () => items(),
-        onFalse: () => <AnimatePresence>{items()}</AnimatePresence>,
+        onFalse: () => <Presence>{items()}</Presence>,
       })}
     </Reorder.BatchGroup>
   )

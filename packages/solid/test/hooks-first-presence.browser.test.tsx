@@ -24,10 +24,10 @@
 //   later is made at its own place, and doesn't fly in from where the other was.
 // - HP13: a row given its value as its Subject (`subject`) moves an element nothing spread it on: the
 //   one there at first has no entrance, and the next is at its Starting style the first time it's seen.
-// - HP14: the two APIs side by side: wards made by hooks, under a component presence. A page's root
+// - HP14: wards made by hooks, under a `<Presence>` round what its author doesn't take away. A page's root
 //   and a ward inside it both run their exits after the page's owner has ended, with nothing built for it.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
+import { createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
@@ -900,7 +900,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
-  it("HP14: hooks' wards under a component presence leave by their own exits, the root's and one inside it", async () => {
+  it("HP14: hooks' wards under a <Presence> leave by their own exits, the root's and one inside it", async () => {
     const [open, setOpen] = createSignal(true)
     // A page as a router would make it: its own component, its wards its own, nothing handed to it.
     const Page = (): JSX.Element => {
@@ -916,11 +916,11 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     }
     const { host, unmount } = mount(() => (
       <section>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <Page />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </section>
     ))
     const page = host.querySelector<HTMLElement>("[data-page]")!
@@ -2282,11 +2282,11 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     }
     const { host, unmount } = mount(() => (
       <section>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <Page />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </section>
     ))
     const page = host.querySelector<HTMLElement>("[data-page]")!
@@ -2475,7 +2475,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
           <wardic.div class="hp-home" data-card layoutId="piece">
             <wardic.div class="hp-photo" layoutId="photo" />
           </wardic.div>
-          <AnimatePresence>
+          <Presence>
             <Show when={open()}>
               <div data-view>
                 <wardic.div class="hp-big" data-big layoutId="piece">
@@ -2483,7 +2483,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
                 </wardic.div>
               </div>
             </Show>
-          </AnimatePresence>
+          </Presence>
         </section>
       </WardicProvider>
     ))

@@ -7,15 +7,16 @@
 //   `layoutId` and `animate`: it mounts and animates to the item's target, and goes when the item
 //   does. On `main` the setup read `it()` as `undefined`, so `it().id` threw, and the error halted
 //   Solid's reactive system (`REACTIVITY_HALTED`).
-// - IF2: the same under `<AnimatePresence>`: it enters, then exits on its retained node, and goes.
+// - IF2: the same under `<Presence>`: it enters, then exits on its retained node, and goes.
 // - IF3: a `ward()` made in the `<Show>` child, its config's getters reading the accessor.
 // - IF4: a `<For>` item added in the same flush as a value its `initial` and `animate` read: it
 //   starts at the new value, with nothing to animate. On `main` it started at the old one, and
 //   animated across.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { ward, wardic, WardicProvider } from "@wardic/solid"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -53,17 +54,17 @@ describe("a ward's setup reads its config's in-flight values (#335)", () => {
     expect(host.querySelector("[data-detail]"), "gone with the item").toBeNull()
   })
 
-  it("IF2: under <AnimatePresence>, it enters, then exits on its retained node, and goes", async () => {
+  it("IF2: under <Presence>, it enters, then exits on its retained node, and goes", async () => {
     const [item, setItem] = createSignal<Item>()
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={item()}>
             {(it) => (
               <wardic.div data-detail layoutId={`detail-${it().id}`} initial={{ opacity: 0 }} animate={{ opacity: it().opacity }} exit={{ opacity: 0 }} transition={TWEEN} style={BOX} />
             )}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await raf()

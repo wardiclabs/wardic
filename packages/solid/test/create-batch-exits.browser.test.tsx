@@ -1,4 +1,5 @@
-// A keyed Batch's exits under `<AnimatePresence>` on Solid 2 (#665, PR 3b, Q46–Q48): Solid 1's
+// A keyed Batch's exits under `<Presence>` (`<AnimatePresence>`, until its export was deleted from Solid 2:
+// probe, behaviour-runes, after the scopes round) on Solid 2 (#665, PR 3b, Q46–Q48): Solid 1's
 // (`../create-batch-exits.browser.test.tsx`), each member held to a `w.div` with the same exit under its
 // own presence, frame for frame, and the presence handle heard.
 //
@@ -19,11 +20,13 @@ import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
-import { AnimatePresence, createBatch, createPresence, type Presence, type PresenceMode, stagger, w, WardicProvider } from "@wardic/solid"
+import { createBatch, createPresence, type Presence as PresenceHandle, type PresenceMode, stagger, w, WardicProvider } from "@wardic/solid"
 import { createSignal, For, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { modeProps } from "./presence-modes.ts"
 import { envWith, errorsNamed, type Logged } from "./report-env.ts"
 
 const BOX: JSX.CSSProperties = { width: "40px", height: "40px", background: "teal" }
@@ -36,7 +39,7 @@ const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
 const isOnPage = (el: Element | undefined): boolean => Predicate.isNotUndefined(el) && el.isConnected
 
 /**
- * A keyed Batch of `start`'s items under one `<AnimatePresence>`, its handle `presence`, and a `w.div` for
+ * A keyed Batch of `start`'s items under one `<Presence>`, its handle `presence`, and a `w.div` for
  * each under another, each entering from `opacity: 0` to `x: i * 40, opacity: 1`, leaving to
  * `opacity: 0` on a 0.2 s tween, a member staggered by its rank among the leavers, a ward by `rankOf(id)`.
  */
@@ -50,7 +53,7 @@ const mountBoth = (start: ReadonlyArray<string>, rankOf: (id: string) => number,
   const [items, setItems] = createSignal<ReadonlyArray<string>>(start)
   const members = new Map<string, HTMLDivElement>()
   const wards = new Map<string, HTMLDivElement>()
-  let presence!: Presence
+  let presence!: PresenceHandle
   const Scene = (): JSX.Element => {
     presence = createPresence()
     const list = createBatch({
@@ -61,12 +64,14 @@ const mountBoth = (start: ReadonlyArray<string>, rankOf: (id: string) => number,
       exit: { opacity: 0, transition: { type: "tween", duration: 0.2, delay: stagger(0.1) } },
       transition: TWEEN,
     })
+    // Its mode and `initial`, as `<Presence>`'s `wait`, `pop` and `enter`.
+    const shown = { ...modeProps(mounting.mode), ...Bool.match(mounting.initial === false, { onTrue: () => ({ enter: false as const }), onFalse: () => ({}) }) }
     return (
       <>
-        <AnimatePresence ref={presence} {...mounting}>
+        <Presence ref={presence} {...shown}>
           <For each={items()}>{(id) => <div style={BOX} {...list.member(id, { ref: (el) => members.set(id, el as HTMLDivElement) })} />}</For>
-        </AnimatePresence>
-        <AnimatePresence {...mounting}>
+        </Presence>
+        <Presence {...shown}>
           <For each={items()}>
             {(id, i) => (
               <w.div
@@ -80,7 +85,7 @@ const mountBoth = (start: ReadonlyArray<string>, rankOf: (id: string) => number,
               />
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </>
     )
   }
@@ -116,7 +121,7 @@ const expectSame = (frames: ReadonlyArray<Reads>): void =>
       expect(member[1], `frame ${f}, item ${n}: opacity`).toBeCloseTo(ward[1], 6)
     }))
 
-describe("a keyed Batch's exits under AnimatePresence on Solid 2 (#665)", () => {
+describe("a keyed Batch's exits under <Presence> on Solid 2 (#665)", () => {
   it("CVE1: two leave: each exits as its w.div does and goes as its exit lands; the presence handle hears them", async () => {
     const both = mountBoth(["a", "b", "c", "d"], (id) => Number(id === "c"))
     await readsOver(30, ["a", "b", "c", "d"], both)
@@ -189,9 +194,9 @@ describe("a keyed Batch's exits under AnimatePresence on Solid 2 (#665)", () => 
         transition: { type: "tween", duration: 0.1 },
       })
       return (
-        <AnimatePresence custom={-50}>
+        <Presence custom={-50}>
           <For each={items()}>{(id) => <div style={BOX} {...list.member(id, { ref: (el) => members.set(id, el as HTMLDivElement) })} />}</For>
-        </AnimatePresence>
+        </Presence>
       )
     }
     mount(() => (
@@ -221,11 +226,11 @@ describe("a keyed Batch's exits under AnimatePresence on Solid 2 (#665)", () => 
         })
         return (
           <svg width="200" height="50">
-            <AnimatePresence mode={mode}>
+            <Presence {...modeProps(mode)}>
               <For each={items()}>
                 {(id, i) => <rect width="40" height="40" x={i() * 50} {...list.member<SVGRectElement>(id, { ref: (el) => rects.set(id, el) })} />}
               </For>
-            </AnimatePresence>
+            </Presence>
           </svg>
         )
       }
@@ -292,9 +297,9 @@ describe("a keyed Batch's exits under AnimatePresence on Solid 2 (#665)", () => 
         transition: { type: "tween", duration: 0.1 },
       })
       return (
-        <AnimatePresence>
+        <Presence>
           <For each={items()}>{(id) => <div style={BOX} {...list.member(id, { ref: (el) => members.set(id, el as HTMLDivElement) })} />}</For>
-        </AnimatePresence>
+        </Presence>
       )
     }
     mount(() => (

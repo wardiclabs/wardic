@@ -1,11 +1,11 @@
-// `<AnimatePresence>` on Solid 2 (#209, ADR-0007), as the Solid 1 binding's presence tests pin it, in
+// `<Presence>` on Solid 2 (#209, ADR-0007), as the Solid 1 binding's presence tests pin it, in
 // real frames: the leaving child's node is retained and its exit driven before it's removed.
 //
 // - P1–P3: the Solid 1 binding's (a)–(c): an exit on the retained node, no exit removes at once, a
 //   re-entry mounts a fresh node at `initial`.
 // - P4: a kept ward's spread under presence exits too, its `exit` from its config.
 // - P5: an `exit` changed while the child is alive is the one it runs (the record kept current).
-// - P6: `<AnimatePresence initial={false}>` holds the child present at its first render; one that
+// - P6: `<Presence enter={false}>` holds the child present at its first render; one that
 //   enters later animates in (#134, the Solid 1 binding's IF9).
 // - P7: a leaving child hands back the twin inside it: the twin crossfades back onto its other twin,
 //   and the child stays until the handover ends (#181, the Solid 1 binding's PH1).
@@ -17,10 +17,11 @@
 // - P11 (#979): two children leaving, the first's exit variant a resolver that throws: it leaves without
 //   its exit, reported, the other's exit runs, and the presence goes on (before, Solid 2's reactivity halted).
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { ward, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { breakableVariants, envWith, errorsNamed, type Logged } from "./report-env.ts"
 import { mount } from "./mount.tsx"
@@ -34,18 +35,18 @@ const flushed = <A,>(set: (value: A) => unknown) => (value: A): void => {
   flush()
 }
 
-describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () => {
+describe("Presence on Solid 2: a single child, a parent-driven exit", () => {
   it("P1: animates the child in, then drives its exit on the retained node before removing it", async () => {
     const [visible, setVisible] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               x
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     expect(opacityOf(tracked(host))).toBe(0)
@@ -67,13 +68,13 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
     const [visible, setVisible] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               x
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const leaving = tracked(host)!
@@ -87,13 +88,13 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
     const [visible, setVisible] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               x
             </wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const first = tracked(host)!
@@ -118,11 +119,11 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
     }
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <Card />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const leaving = tracked(host)!
@@ -142,11 +143,11 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
     const [far, setFar] = createSignal(false)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-presence animate={{ x: 0 }} exit={{ x: Bool.match(far(), { onTrue: () => 200, onFalse: () => 20 }) }} transition={{ type: "tween", duration: 0.3 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const leaving = tracked(host)!
@@ -162,15 +163,15 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
     expect(furthest, "it ran the exit set after mount").toBeGreaterThan(150)
   })
 
-  it("P6: initial={false} holds the child present at its first render; one that enters later animates in", async () => {
+  it("P6: enter={false} holds the child present at its first render; one that enters later animates in", async () => {
     const [visible, setVisible] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence initial={false}>
+        <Presence enter={false}>
           <Show when={visible()}>
             <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     expect(opacityOf(tracked(host)), "the first render's child starts at its animate").toBe(1)
@@ -184,16 +185,16 @@ describe("AnimatePresence on Solid 2: a single child, a parent-driven exit", () 
   })
 })
 
-describe("AnimatePresence on Solid 2: a re-entry", () => {
+describe("Presence on Solid 2: a re-entry", () => {
   it("P9: a child re-entering while the last one's exit runs: the old node finishes its exit beside the new one (#277)", async () => {
     const [visible, setVisible] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     const first = tracked(host)!
@@ -211,13 +212,13 @@ describe("AnimatePresence on Solid 2: a re-entry", () => {
   })
 })
 
-describe("AnimatePresence on Solid 2: many children (#277)", () => {
+describe("Presence on Solid 2: many children (#277)", () => {
   it("P10: a For's items each exit in their place, overlapping, then go in order", async () => {
     const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b", "c"])
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         <ul>
-          <AnimatePresence>
+          <Presence>
             <For each={items()}>
               {(item) => (
                 <wardic.li data-item={item} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.15 }}>
@@ -225,7 +226,7 @@ describe("AnimatePresence on Solid 2: many children (#277)", () => {
                 </wardic.li>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </ul>
       </WardicProvider>
     ))
@@ -261,13 +262,13 @@ const twins = () => {
       <div style={{ position: "relative", height: "520px" }}>
         <wardic.div data-thumb layoutId="t" transition={SPRING} style={{ position: "absolute", left: "20px", top: "300px", width: "60px", height: "40px", background: "teal" }} />
         <Show when={present()}>
-          <AnimatePresence>
+          <Presence>
             <Show when={open()}>
               <wardic.div data-wrap transition={SPRING} style={{ position: "absolute", left: "300px", top: "100px", width: "300px", height: "240px", background: "#eee" }}>
                 <wardic.div data-big layoutId="t" transition={SPRING} style={{ position: "absolute", left: "50px", top: "40px", width: "200px", height: "150px", background: "orange" }} />
               </wardic.div>
             </Show>
-          </AnimatePresence>
+          </Presence>
         </Show>
       </div>
     </WardicProvider>
@@ -276,7 +277,7 @@ const twins = () => {
   return { open: flushed(setOpen), present: flushed(setPresent), q, thumb: q("[data-thumb]")! }
 }
 
-describe("AnimatePresence on Solid 2: twins handed back (#181)", () => {
+describe("Presence on Solid 2: twins handed back (#181)", () => {
   it("P7: the leaving wrapper's twin crossfades back onto the thumbnail, and the wrapper stays until it has", async () => {
     const m = twins()
     await raf()
@@ -319,7 +320,7 @@ describe("AnimatePresence on Solid 2: twins handed back (#181)", () => {
     const [next, setNext] = createSignal(false)
     const { host } = mount(() => (
       <WardicProvider env={envWith({ logs, reports })}>
-        <AnimatePresence>
+        <Presence>
           <Show when={visible()}>
             <wardic.div data-k="a" variants={breakable.variants} exit="gone" />
             <wardic.div data-k="b" exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.3 }} />
@@ -327,7 +328,7 @@ describe("AnimatePresence on Solid 2: twins handed back (#181)", () => {
           <Show when={next()}>
             <wardic.div data-k="c" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: "tween", duration: 0.1 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await raf()

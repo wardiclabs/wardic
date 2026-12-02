@@ -9,10 +9,11 @@
 // - DW6: `staggerChildren` in a parent variant's own transition staggers its Variant children.
 import * as Easing from "@wardic/core/Easing"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
+import { ward, wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -66,7 +67,7 @@ describe("dynamic variants on Solid 2 (#277)", () => {
     const [direction, setDirection] = createSignal(1)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence initial={false} custom={direction()}>
+        <Presence enter={false} custom={direction()}>
           <Show when={page()} keyed>
             {(p) => (
               <wardic.div
@@ -80,7 +81,7 @@ describe("dynamic variants on Solid 2 (#277)", () => {
               />
             )}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)
@@ -96,11 +97,11 @@ describe("dynamic variants on Solid 2 (#277)", () => {
     const [open, setOpen] = createSignal(true)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <wardic.div data-k="a" initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.6, ease: Easing.linear }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)
@@ -119,11 +120,11 @@ describe("dynamic variants on Solid 2 (#277)", () => {
     const [direction, setDirection] = createSignal(1)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={open()}>
             <wardic.div data-k="a" custom={direction()} variants={slides} initial={false} animate="center" exit="exit" transition={{ type: "tween", duration: 0.6 }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
       </WardicProvider>
     ))
     await frames(3)

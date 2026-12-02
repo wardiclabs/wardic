@@ -65,7 +65,7 @@ describe("each helper's hydration ids", () => {
     ["KH5", "fromAtom with a server value, streamToSignal", "KAtom"],
     ["KH6", "useWardicFiber", "KFiber"],
     ["KH7", "LayoutGroup, useAnimateLayout", "KLayout"],
-    ["KH8", "AnimatePresence", "KPresence"],
+    ["KH8", "<Presence>", "KPresence"],
     ["KH9", "Reorder.Group and Reorder.Item", "KReorder"],
     ["KH10", "reorderGroup and reorderItem", "KReorderFactories"],
     ["KH11", "a kept ward: spread, ref, read, Provider", "KWard"],

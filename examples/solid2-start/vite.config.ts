@@ -1,5 +1,6 @@
 import solid from "@solidjs/vite-plugin"
 import { fileRoutes } from "filesystem-routing/vite"
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
 import { wardicSource } from "../../scripts/wardic-source.ts"
 
@@ -21,6 +22,9 @@ export default defineConfig({
     // @wardic/solid's source sits in packages/solid, where `solid-js` is Solid 1 (its own binding's
     // peer): resolve Solid from this app, so its Solid 2 binding runs on Solid 2.
     dedupe: ["solid-js", "@solidjs/web", "@solidjs/signals", "effect"],
+    // The hooks (probe: behaviour-runes), as the storefront reaches them: `<Presence>` since `<AnimatePresence>`'s
+    // export was deleted from Solid 2.
+    alias: { "@wardic/solid/hooks": fileURLToPath(new URL("../../packages/solid/src/hooks/index.ts", import.meta.url)) },
   },
   // The @wardic packages ship TypeScript source (their `exports` point at ./src): bundle them for the
   // server too, so Vite compiles them, and their `solid-js` resolves as above.

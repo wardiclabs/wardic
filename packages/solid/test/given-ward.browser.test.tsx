@@ -18,20 +18,21 @@
 // - GW6: made with no `parent`, under another variant parent than its element's that it would
 //   inherit from, it's an error; `inherit: false` stands alone; a chosen `parent` wins wherever the
 //   element renders.
-// - GW7: under an `<AnimatePresence>` the ward was made outside, its element registers with the
+// - GW7: under a `<Presence>` the ward was made outside, its element registers with the
 //   component's presence: it exits, the ward lives on, and the next element enters fresh; the ward's
 //   `each("settled")` hears both.
-// - GW8: a presence's `initial={false}` starts the element at `animate`.
+// - GW8: a presence's `enter={false}` starts the element at `animate`.
 // - GW9: a ward on a second element still on the page is an error, given or spread; one after another
 //   is fine.
 // - GW10: `wardic.create(Component)` drives the forwarded element, with the drag defaults on it.
 // - GW11: a `next` for a gesture, asked of the given ward, starts its recognizer on the element.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, fromAtom, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
+import { fromAtom, type Ward, ward, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createSignal, Errored, flush, For, Show } from "solid-js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { centreOf, mouse, resetScene, wait } from "./reorder-scene.tsx"
@@ -262,7 +263,7 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
     expect(unhandled).toEqual([])
   })
 
-  it("GW7: under an AnimatePresence the ward was made outside, its element exits, and the next enters fresh", async () => {
+  it("GW7: under a <Presence> the ward was made outside, its element exits, and the next enters fresh", async () => {
     const [open, setOpen] = createSignal(true)
     const landings: Array<unknown> = []
     let card!: Ward
@@ -274,11 +275,11 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
             for await (const landing of card.each("settled")) landings.push(landing.target)
           })()
           return (
-            <AnimatePresence>
+            <Presence>
               <Show when={open()}>
                 <wardic.div data-at="toast" wardRef={card} style={BOX} />
               </Show>
-            </AnimatePresence>
+            </Presence>
           )
         })()}
       </WardicProvider>
@@ -309,15 +310,15 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
     expect(landings, "each element's landing, heard by the ward").toEqual([{ opacity: 1 }, { opacity: 1 }])
   })
 
-  it("GW8: a presence's initial={false} starts the element at animate", async () => {
+  it("GW8: a presence's enter={false} starts the element at animate", async () => {
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
         {(() => {
           const card = ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: TWEEN })
           return (
-            <AnimatePresence initial={false}>
+            <Presence enter={false}>
               <wardic.div data-at="box" wardRef={card} style={BOX} />
-            </AnimatePresence>
+            </Presence>
           )
         })()}
       </WardicProvider>

@@ -2,9 +2,10 @@
 // rendered on the server by the `serverRender` command and hydrated from this same module, as
 // `hydrate-fixtures.tsx`'s are.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, createBatch, WardicProvider } from "@wardic/solid"
+import { createBatch, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { For } from "solid-js"
+import { Presence } from "../src/hooks/index.ts"
 
 const TWEEN = { type: "tween", duration: 0.3 } as const
 const BOX: JSX.CSSProperties = { width: "20px", height: "20px", background: "teal" }
@@ -26,9 +27,9 @@ const Keyed = (): JSX.Element => {
   return (
     <>
       <For each={items}>{(id) => <div data-k={`l-${id}`} {...list.member(id, { style: BOX })} />}</For>
-      <AnimatePresence initial={false}>
+      <Presence enter={false}>
         <For each={items}>{(id) => <div data-k={`q-${id}`} {...quiet.member(id, { style: BOX })} />}</For>
-      </AnimatePresence>
+      </Presence>
     </>
   )
 }
@@ -47,7 +48,7 @@ export const B2 = (): JSX.Element => (
   </WardicProvider>
 )
 
-/** A keyed list entering from `initial(item, i)`, and one under `<AnimatePresence initial={false}>`. */
+/** A keyed list entering from `initial(item, i)`, and one under `<Presence enter={false}>`. */
 export const B3 = (): JSX.Element => (
   <WardicProvider env={DomLive}>
     <Keyed />

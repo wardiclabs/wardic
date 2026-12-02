@@ -22,14 +22,14 @@
  *   twins' conversions follow that scale each frame, so ⏸ flies from ▶ into it with ▶ drawn on it,
  *   and the toggle back starts from where ⏸ is drawn.
  * - **nested**: a card holding an avatar, and a modal holding its twin avatar, under
- *   `<AnimatePresence>`; Toggle nested opens and closes the modal. The card and modal crossfade;
+ *   `<Presence>`; Toggle nested opens and closes the modal. The card and modal crossfade;
  *   the avatars only move, with no fade of their own (Motion's `path.some(hasOpacityCrossfade)`),
  *   so the containers' fade decides which shows. Two runs a toggle: `nested: card` and `nested: avatar`.
  *   Each container also holds a plain `layout` badge, which keeps its own shape on every frame,
  *   the Follower's included (#169: a Follower's layout nodes stay corrected for its lock), judged
  *   on the `nested: card` runs' aspect line. The cell's stage is grey, so a bar outside its
  *   container shows: Motion leaves a Follower's bar where it sits on the page, Wardic's rides it.
- * - **exit**: a thumbnail, and a modal above it under `<AnimatePresence>`; Toggle exit opens it,
+ * - **exit**: a thumbnail, and a modal above it under `<Presence>`; Toggle exit opens it,
  *   then closes it back onto the thumbnail, a leaving Follower that fades out over it. Also
  *   watched: the point at the thumbnail's centre never hits the leaving modal (#165). Toggle
  *   wrapper puts the modal in an overlay card that isn't a twin (#181): the card scales in from 0.8
@@ -46,7 +46,8 @@
  *
  * @module
  */
-import { AnimatePresence, wardic } from "@wardic/solid"
+import { wardic } from "@wardic/solid"
+import { Presence } from "@wardic/solid/hooks"
 import type { JSX } from "@solidjs/web"
 import { createSignal, onCleanup, Show } from "solid-js"
 import type { ScenarioContext, ScenarioDef } from "../scenarios/types.ts"
@@ -441,19 +442,19 @@ const View: ScenarioDef["View"] = (props) => {
               <wardic.div data-twin="card-avatar" ref={keep("cardAvatar")} layoutId="lab-s16-avatar" style={avatar(6, 6, 20)} />
               <wardic.div data-twin="card-badge" ref={keep("cardBadge")} layout style={badge(CARD_BADGE.left, CARD_BADGE.top, CARD_BADGE.width, CARD_BADGE.height)} />
             </wardic.div>
-            <AnimatePresence>
+            <Presence>
               <Show when={nested()}>
                 <wardic.div data-twin="modal" ref={keep("modal")} layoutId="lab-s16-card" style={box(100, 12, 100, 112, ALT, 2)} exit={{ opacity: 0 }}>
                   <wardic.div data-twin="modal-avatar" ref={keep("modalAvatar")} layoutId="lab-s16-avatar" style={avatar(10, 10, 34)} />
                   <wardic.div data-twin="modal-badge" ref={keep("modalBadge")} layout style={badge(MODAL_BADGE.left, MODAL_BADGE.top, MODAL_BADGE.width, MODAL_BADGE.height)} />
                 </wardic.div>
               </Show>
-            </AnimatePresence>
+            </Presence>
             <span style={LABEL}>nested</span>
           </div>
           <div style={CELL} data-cell="exit">
             <wardic.div ref={keep("thumb")} layoutId="lab-s16-exit" style={box(16, 44, 48, 36, ACCENT, 1)} />
-            <AnimatePresence>
+            <Presence>
               <Show when={exit()}>
                 <Show when={wrapped()} fallback={<wardic.div ref={keep("exitModal")} layoutId="lab-s16-exit" style={box(96, 16, 100, 96, ALT, 2)} exit={{ opacity: 0 }} />}>
                   <wardic.div data-wrapper initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} style={WRAPPER}>
@@ -461,7 +462,7 @@ const View: ScenarioDef["View"] = (props) => {
                   </wardic.div>
                 </Show>
               </Show>
-            </AnimatePresence>
+            </Presence>
             <span style={LABEL}>exit</span>
           </div>
         </div>

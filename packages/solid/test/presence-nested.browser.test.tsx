@@ -1,13 +1,14 @@
-// Exits inside a leaving `<AnimatePresence>` child on Solid 2 (#290, #277's PR 5a, ADR-0048), as the
+// Exits inside a leaving `<Presence>` child on Solid 2 (#290, #277's PR 5a, ADR-0048), as the
 // Solid 1 binding's NE tests pin them. Real frames, under the diagnostics gate.
 //
 // - NV1: an element inside the child runs its own exit, and the child goes after.
 // - NV2: Variant children exit on the parent's exit name, staggered by its exit variant's transition.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicVariants } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -23,9 +24,9 @@ const mountOne = (child: () => JSX.Element) => {
   const [open, setOpen] = createSignal(true)
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
-      <AnimatePresence>
+      <Presence>
         <Show when={open()}>{child()}</Show>
-      </AnimatePresence>
+      </Presence>
     </WardicProvider>
   ))
   return {

@@ -9,7 +9,7 @@
 //   diagnostic (the file's after-each check, `diagnostics-setup.ts`, fails any test that logs one), and
 //   its exits heard there.
 // - HW5: a Batch's members as a `<Presence>`'s own children run their exits before they go (the gap
-//   grill's Q19), as under `<AnimatePresence>`. Members inside a child that leaves don't: a Batch
+//   grill's Q19), as under the `<AnimatePresence>` it wraps. Members inside a child that leaves don't: a Batch
 //   registers each member with the presence by its key, for its own leave, and that's left to the
 //   `createBatch` rework the owner wants to discuss.
 // - PW1: a page's ward under `<Presence>` hears its own leave once its page has ended (the code review

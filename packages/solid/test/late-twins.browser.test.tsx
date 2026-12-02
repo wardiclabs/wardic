@@ -12,10 +12,11 @@
 //   on with its own exit, and stays until that and the handover end.
 // - LT4: a twin mounted after its partner has gone (its exit over, the child removed) enters in place.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, ward, wardic, WardicProvider } from "@wardic/solid"
+import { ward, wardic, WardicProvider } from "@wardic/solid"
 import * as Option from "effect/Option"
 import { action, createMemo, createSignal, flush, For, Loading, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -59,11 +60,11 @@ describe("a layoutId twin after its partner started leaving (#402)", () => {
     const [arrived, setArrived] = createSignal(false)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.div data-at="leaver" layoutId="card" exit={EXIT} style={{ ...BOX, left: "0px", top: "200px" }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
         <Show when={arrived()}>
           <wardic.div data-at="arrival" layoutId="card" transition={FLIGHT} style={{ ...BOX, left: "400px", top: "0px" }} />
         </Show>
@@ -113,13 +114,13 @@ describe("a layoutId twin after its partner started leaving (#402)", () => {
             <Loading>
               <span>{count()}</span>
             </Loading>
-            <AnimatePresence>
+            <Presence>
               <For each={arrivals()}>{(id) => <Arrival id={id} />}</For>
-            </AnimatePresence>
+            </Presence>
           </wardic.a>
         </header>
         <ul style={{ position: "relative", "margin-top": "200px" }}>
-          <AnimatePresence mode="popLayout">
+          <Presence pop>
             <For each={rows()}>
               {(id) => (
                 <wardic.li layout exit={{ opacity: 0, transition: { type: "tween", duration: 0.22 } }} style={{ display: "flex", height: "50px" }}>
@@ -127,7 +128,7 @@ describe("a layoutId twin after its partner started leaving (#402)", () => {
                 </wardic.li>
               )}
             </For>
-          </AnimatePresence>
+          </Presence>
         </ul>
       </WardicProvider>
     ))
@@ -158,13 +159,13 @@ describe("a layoutId twin after its partner started leaving (#402)", () => {
     const [arrived, setArrived] = createSignal(false)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.section data-at="row" exit={{ opacity: 0, transition: { type: "tween", duration: 0.3 } }} style={{ position: "absolute", left: "0px", top: "200px" }}>
               <wardic.div data-at="leaver" layoutId="card" style={{ width: "40px", height: "40px" }} />
             </wardic.section>
           </Show>
-        </AnimatePresence>
+        </Presence>
         <Show when={arrived()}>
           <wardic.div data-at="arrival" layoutId="card" transition={{ layout: { type: "tween", duration: 0.6 } }} style={{ ...BOX, left: "400px", top: "0px" }} />
         </Show>
@@ -190,11 +191,11 @@ describe("a layoutId twin after its partner started leaving (#402)", () => {
     const [arrived, setArrived] = createSignal(false)
     const { host } = mount(() => (
       <WardicProvider env={DomLive}>
-        <AnimatePresence>
+        <Presence>
           <Show when={shown()}>
             <wardic.div data-at="leaver" layoutId="card" exit={{ opacity: 0, transition: { type: "tween", duration: 0.1 } }} style={{ ...BOX, left: "0px", top: "200px" }} />
           </Show>
-        </AnimatePresence>
+        </Presence>
         <Show when={arrived()}>
           <wardic.div data-at="arrival" layoutId="card" transition={FLIGHT} style={{ ...BOX, left: "400px", top: "0px" }} />
         </Show>

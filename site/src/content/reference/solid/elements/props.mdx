@@ -16,12 +16,12 @@ A gesture's, drag's or layout's prop needs its [Feature](/guides/features), whic
 | --- | --- |
 | `initial` | Where the element starts: values, a `variants` name, or `false` to start at `animate`, so nothing animates as it mounts. On a server-rendered page, the element arrives in the HTML at `initial`. |
 | `animate` | Where it animates to: values or a `variants` name. Change it, and it animates from wherever it is. Or animation controls from `createAnimationControls()`. |
-| `exit` | Where it animates as it leaves an `<AnimatePresence>`, which keeps it on the page until it has played. |
+| `exit` | Where it animates as it leaves a `<Presence>` (on Solid 1, an `<AnimatePresence>`), which keeps it on the page until it has played. |
 | `transition` | How it moves: a spring, a tween, keyframes' `times` or `inertia`, with `delay`, `repeat` and, for variants, `staggerChildren` and `when`. A value's own entry, or `layout`'s, applies to it alone. See [Transitions](/guides/transitions). |
 | `variants` | Named targets the other props can name instead of giving values. Children with `variants` follow their parent's names. See [Variants](/guides/variants). |
 | `custom` | The value passed to this element's function variants. |
 | `inherit` | `false` keeps an element with `variants` out of its parent's names and stagger. |
-| `key` | Which child of an `<AnimatePresence>` this is: one that comes back while one with its key is still leaving takes over from it. |
+| `key` | Which child of a `<Presence>` (on Solid 1, an `<AnimatePresence>`) this is: one that comes back while one with its key is still leaving takes over from it. |
 | `appear` | `false`: on a server-rendered page, its entrance waits for the JavaScript instead of playing from the first paint. |
 | `transformTemplate` | Builds the element's whole `transform` from its values and the one Wardic would draw. |
 

@@ -188,10 +188,11 @@ export { isWardicComponent, unwrapWardicComponent, type WardicCreateOptions } fr
 export { isValidWardicPropV2 as isValidWardicProp } from "./motion-props.ts"
 
 /**
- * `<AnimatePresence>` (ADR-0007): each child's exit before it's removed, from its ward's `exit`;
- * `initial={false}` starts the child present at its first render at its `animate` (#134).
+ * A presence (ADR-0007): each child's exit before it's removed, from its ward's `exit`. `<AnimatePresence>`
+ * was deleted from the exports at the owner's word (probe: behaviour-runes, after the scopes round): the
+ * hooks' `<Presence>` and `createPresenceScope` are built on it, and take its place. Solid 1's stays. A
+ * presence handle, `createPresence()`, is what a `<Presence ref>` is given.
  */
-export { AnimatePresence, type AnimatePresenceProps } from "./presence.tsx"
 export { createPresence, type Presence, type PresenceEvent, type PresenceEvents } from "./presence-handle.ts"
 export type { PresenceMode, PresenceRecord } from "@wardic/dom/unstable/PresenceController"
 // `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext` and `usePresenceContext` were deleted at the owner's

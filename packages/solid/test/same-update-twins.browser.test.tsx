@@ -1,4 +1,4 @@
-// A `layoutId` swap in one update under `<AnimatePresence>` on Solid 2 (#482): Solid 1's SU1–SU3, with
+// A `layoutId` swap in one update under `<Presence>` on Solid 2 (#482): Solid 1's SU1–SU3, with
 // `wardic.*`. Solid 2 may register the new twin before or after its presence takes the leave; either
 // way the leaver rides the new twin's flight.
 //
@@ -8,11 +8,12 @@
 // - SUV3: the twins inside leaving pages: the card rides the hero's flight, and its page goes after.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicTransition } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import * as Option from "effect/Option"
 import { createSignal, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -59,11 +60,11 @@ const mountSwap = (nested: boolean, exit: boolean) => {
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <div style={{ position: "relative", "margin-left": "120px", "margin-top": "120px" }}>
-        <AnimatePresence mode="popLayout">
+        <Presence pop>
           <Show when={page() === "a"} fallback={Bool.match(nested, { onTrue: () => pageOf("b", "40px", big), onFalse: big })}>
             {Bool.match(nested, { onTrue: () => pageOf("a", "10px", small), onFalse: small })}
           </Show>
-        </AnimatePresence>
+        </Presence>
       </div>
     </WardicProvider>
   ))
@@ -88,7 +89,7 @@ const swap = async (m: ReturnType<typeof mountSwap>, n = 50) => {
   )
 }
 
-describe("a layoutId swap in one update, under AnimatePresence, on Solid 2 (#482)", () => {
+describe("a layoutId swap in one update, under Presence, on Solid 2 (#482)", () => {
   it("SUV1: the twins as the presence's children, no exit: the leaver rides the flight, fading out, then goes", async () => {
     const seen = await swap(mountSwap(false, false))
     const riding = seen.filter((s) => s.present && s.follower > 0.01)

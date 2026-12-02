@@ -11,11 +11,12 @@
 // - TV7: a stagger's delay holds each entry: the second child's fast entry waits its slot.
 // - TV8: `default` drives layout with no `layout` entry.
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider, type WardicTransition, type WardicVariants } from "@wardic/solid"
+import { wardic, WardicProvider, type WardicTransition, type WardicVariants } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createSignal, flush, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -113,11 +114,11 @@ describe("per-value transitions on Solid 2 (#301)", () => {
   it("TV6: an exit's own transition", async () => {
     const [shown, setShown] = createSignal(true)
     const q = mountIn(() => (
-      <AnimatePresence>
+      <Presence>
         <Show when={shown()}>
           <wardic.div data-k="el" initial={false} animate={{ x: 0, opacity: 1 }} exit={{ x: 100, opacity: 0, transition: { ...SLOW, opacity: FAST } }} style={BOX} />
         </Show>
-      </AnimatePresence>
+      </Presence>
     ))
     await frames(3)
     const leaving = q("el")

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { playwright } from "@vitest/browser-playwright"
 import { defaultClientConditions } from "vite"
 import { defineConfig } from "vitest/config"
@@ -14,6 +15,8 @@ export default defineConfig({
   resolve: {
     conditions: ["solid2", ...defaultClientConditions],
     dedupe: ["effect"],
+    // The hooks, as `vite.v2.config.ts` reaches them: `<Presence>` since `<AnimatePresence>`'s export was deleted.
+    alias: { "@wardic/solid/hooks": fileURLToPath(new URL("../../packages/solid/src/hooks/index.ts", import.meta.url)) },
   },
   optimizeDeps: { exclude: ["solid-js", "@solidjs/web", "@solidjs/signals"] },
   test: {

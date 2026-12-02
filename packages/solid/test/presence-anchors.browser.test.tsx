@@ -1,5 +1,6 @@
-// `<AnimatePresence>`'s `anchorX`, `anchorY` and `presenceAffectsLayout` on Solid 2 (#442), as Solid 1's
-// PA tests pin them. Real frames.
+// A popped child's anchors and a presence's effect on layout on Solid 2 (#442), as Solid 1's PA tests pin
+// them: `<Presence>`'s `pop` corner and `affectsLayout`, `<AnimatePresence>`'s `anchorX`, `anchorY` and
+// `presenceAffectsLayout` until its export was deleted (probe: behaviour-runes, after the scopes round). Real frames.
 //
 // - PAV1: the container shrinking and narrowing as the leaver pops out: pinned by the bottom right, it
 //   keeps its distances from the container's bottom and right.
@@ -7,12 +8,14 @@
 // - PAV3: `presenceAffectsLayout={false}`: a sibling pushed by a child entering jumps.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, wardic, WardicProvider } from "@wardic/solid"
+import { wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
 import { createSignal, flush, For } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { modeProps, popCorner } from "./presence-modes.ts"
 
 const EXIT = { type: "tween", duration: 0.8, layout: { type: "tween", duration: 0.3 } } as const
 
@@ -38,7 +41,10 @@ const mountList = (start: ReadonlyArray<string>, options: ListOptions = {}) => {
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <ul data-list style={{ margin: "0", padding: "0", "list-style": "none", ...options.listStyle }}>
-        <AnimatePresence mode={options.mode} anchorX={options.anchorX} anchorY={options.anchorY} presenceAffectsLayout={options.presenceAffectsLayout}>
+        <Presence
+          {...Bool.match(options.mode === "popLayout", { onTrue: () => popCorner(options.anchorX, options.anchorY), onFalse: () => modeProps(options.mode) })}
+          affectsLayout={options.presenceAffectsLayout}
+        >
           <For each={items()}>
             {(item) => (
               <wardic.li data-item={item} {...layoutOf(item)} exit={{ opacity: 0 }} transition={EXIT} style={{ display: "block", height: "40px", ...options.itemStyle?.(item) }}>
@@ -46,7 +52,7 @@ const mountList = (start: ReadonlyArray<string>, options: ListOptions = {}) => {
               </wardic.li>
             )}
           </For>
-        </AnimatePresence>
+        </Presence>
       </ul>
     </WardicProvider>
   ))
@@ -77,7 +83,7 @@ const slides = async (el: HTMLElement, from: number, to: number, done: () => boo
   return sawMid
 }
 
-describe("AnimatePresence's anchorX, anchorY and presenceAffectsLayout on Solid 2 (#442)", () => {
+describe("<Presence>'s pop corner and affectsLayout on Solid 2 (#442)", () => {
   it("PAV1: the container shrinking and narrowing as it pops: pinned by the bottom right, it keeps those distances", async () => {
     const list = mountList(["a", "b", "c"], {
       mode: "popLayout",

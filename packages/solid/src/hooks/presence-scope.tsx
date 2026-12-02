@@ -19,7 +19,8 @@
  *
  * The value is a presence handle, so it can be a `<Presence>`'s own, or another's `ref`. It's
  * today's presence controller as a hook: `within` is `<AnimatePresence>` round what it builds, its
- * exits told to the scope. When `<AnimatePresence>` goes, its body comes here.
+ * exits told to the scope. `<AnimatePresence>` is internal now, its export deleted (after the scopes
+ * round); its body may come here.
  *
  * @module
  */

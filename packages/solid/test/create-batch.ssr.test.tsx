@@ -4,13 +4,14 @@
 // - CBVS1: by index, a member's start over its own `style`, less the properties the Batch draws, the DOM
 //   writer's own strings; `initial` as a function of the index; `initial: false`, its targets; none, nothing.
 // - CBVS2: keyed, by its item and index; a key the list doesn't have renders none; under
-//   `<AnimatePresence initial={false}>`, the targets.
+//   `<Presence enter={false}>`, the targets.
 // - CBVS3: the client's errors, with its messages: a string `style`, a start or a target that isn't a
 //   number, a start outside a keyed Batch's `keys`, two items with one key, a key the writer doesn't draw.
 import * as DomBatch from "@wardic/dom/DomBatch"
-import { AnimatePresence, createBatch } from "@wardic/solid"
+import { createBatch } from "@wardic/solid"
 import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { serve, tagsOf } from "./ssr.ts"
 
 /** The style the DOM writer draws `values` with, written into a stand-in element: what the server must write. */
@@ -46,7 +47,7 @@ describe("createBatch's server render on Solid 2 (#665)", () => {
     expect(tagOf(html, "none")?.style).toEqual({})
   })
 
-  it("CBVS2: keyed, by its item and index; an unlisted key renders none; initial={false} on a presence, the targets", () => {
+  it("CBVS2: keyed, by its item and index; an unlisted key renders none; enter={false} on a presence, the targets", () => {
     const items = [{ id: "a", n: 1 }, { id: "b", n: 2 }]
     const html = serve(() => {
       const list = createBatch({ each: () => items, key: "id", initial: (item) => ({ scale: item.n }), animate: () => ({ scale: 1 }) })
@@ -55,9 +56,9 @@ describe("createBatch's server render on Solid 2 (#665)", () => {
         <>
           <For each={items}>{(item) => <div data-k={`l-${item.id}`} {...list.member(item.id)} />}</For>
           <div data-k="l-z" {...list.member("z")} />
-          <AnimatePresence initial={false}>
+          <Presence enter={false}>
             <For each={items}>{(item) => <div data-k={`q-${item.id}`} {...quiet.member(item.id)} />}</For>
-          </AnimatePresence>
+          </Presence>
         </>
       )
     })

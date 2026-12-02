@@ -5,8 +5,8 @@
 // - HB1: by index, entering from `initial`: every frame before hydration shows the server's start; once
 //   hydrated, its members move frame for frame as a client render's do, from that start to their targets.
 // - HB2: `initial: false`: every frame, before hydration and after it, shows the targets: nothing moves.
-// - HB3: keyed, by item and index, frame for frame with a client render; under `<AnimatePresence
-//   initial={false}>`, at the targets throughout.
+// - HB3: keyed, by item and index, frame for frame with a client render; under `<Presence
+//   enter={false}>`, at the targets throughout.
 import { render } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { describe, expect, it } from "vitest"
@@ -78,7 +78,7 @@ describe("createBatch from a server render to hydration on Solid 2 (#665)", () =
     after.forEach(([hydrated]) => hydrated.forEach((member, n) => member.forEach((value, j) => expect(value).toBeCloseTo(targets[n][j], 6))))
   })
 
-  it("HB3: keyed, by item and index, frame for frame with a client render; initial={false} on a presence, the targets", async () => {
+  it("HB3: keyed, by item and index, frame for frame with a client render; enter={false} on a presence, the targets", async () => {
     const { before, after, errors, threw } = await run("B3", B3, ["l-a", "l-b", "q-a", "q-b"], 30)
     expect([threw, errors]).toEqual(["", []])
     before.forEach((frame) => expect(frame).toEqual([[-20, 0, 1, 0, 20], [-40, 0, 1, 0, 20], [0, 0, 1, 1, 20], [30, 0, 1, 1, 20]]))

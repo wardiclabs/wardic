@@ -5,7 +5,6 @@
 import * as Easing from "@wardic/core/Easing"
 import { DomLive } from "@wardic/dom"
 import {
-  AnimatePresence,
   arc,
   createDrag,
   createPresence,
@@ -39,6 +38,7 @@ import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { Atom } from "effect/reactivity"
 import { type Component, createEffect, createMemo, createSignal, For, Loading, Reveal, Show } from "solid-js"
+import { Presence } from "../src/hooks/index.ts"
 
 /** The Environment the fixtures hydrate under: DomLive, or AH11's with a logger (the server's is DomLive). */
 let env: WardicEnv = DomLive
@@ -289,22 +289,22 @@ export const KLayout = (): JSX.Element =>
     )
   })
 
-/** `<AnimatePresence>` around a shown child, and with `initial={false}`. */
+/** `<Presence>` around a shown child, and with `enter={false}`. */
 export const KPresence = (): JSX.Element =>
   keyed(() => (
     <>
-      <AnimatePresence>
+      <Presence>
         <Show when={true}>
           <wardic.div exit={{ opacity: 0 }}>in</wardic.div>
         </Show>
-      </AnimatePresence>
-      <AnimatePresence initial={false}>
+      </Presence>
+      <Presence enter={false}>
         <Show when={true}>
           <wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             held
           </wardic.div>
         </Show>
-      </AnimatePresence>
+      </Presence>
     </>
   ))
 
@@ -372,11 +372,11 @@ export const KWhen = (): JSX.Element =>
       <>
         <div {...card}>card</div>
         <ul {...list} />
-        <AnimatePresence ref={presence}>
+        <Presence ref={presence}>
           <Show when={true}>
             <wardic.p exit={{ opacity: 0 }}>in</wardic.p>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </>
     )
   })
@@ -399,11 +399,11 @@ export const KGiven = (): JSX.Element =>
           <wardic.li wardRef={row}>row</wardic.li>
         </wardic.ul>
         <WardicWrapped wardRef={wrapped} />
-        <AnimatePresence>
+        <Presence>
           <Show when={true}>
             <wardic.div wardRef={toast}>toast</wardic.div>
           </Show>
-        </AnimatePresence>
+        </Presence>
       </>
     )
   })

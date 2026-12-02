@@ -1,11 +1,11 @@
 ---
 title: Exit animations
-description: Keeping an element on the page while it animates out, with AnimatePresence.
+description: Keeping an element on the page while it animates out, with Presence, or Solid 1's AnimatePresence.
 ---
 
 # Exit animations
 
-An element that Solid removes is gone at once. Inside `<AnimatePresence>`, one with an `exit` stays on the page until that animation has played, then goes.
+An element that Solid removes is gone at once. Inside a `<Presence>`, from `@wardic/solid/hooks` (on Solid 1, `<AnimatePresence>`), one with an `exit` stays on the page until that animation has played, then goes.
 
 <Demo sample="presence" />
 
@@ -15,19 +15,22 @@ An element that Solid removes is gone at once. Inside `<AnimatePresence>`, one w
 
 Each element directly inside is a child of its own: a `<Show>`'s element, or each of a `<For>`'s, an SVG one as much as an HTML one. For one element that swaps for another, a `<Show keyed>` makes each value a new child, so the last one leaves as the next one enters:
 
-```tsx
-<AnimatePresence mode="wait">
+```tsx solid2
+// Solid 1: <AnimatePresence mode="wait">, its own entry's.
+import { Presence } from "@wardic/solid/hooks"
+
+<Presence wait>
   <Show when={tab()} keyed>
     {(name) => <w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{name}</w.div>}
   </Show>
-</AnimatePresence>
+</Presence>
 ```
 
 A `key` on the element, as in Motion, lets one that comes back while it's still leaving pick up from where its leaver is, rather than enter again.
 
 ## Inside an `<svg>`
 
-An `<AnimatePresence>` can sit inside an `<svg>`, with SVG elements for children: each point here grows in on its radius, and shrinks out before it goes.
+A `<Presence>` can sit inside an `<svg>`, with SVG elements for children: each point here grows in on its radius, and shrinks out before it goes.
 
 <Demo sample="presence-svg" />
 
@@ -35,9 +38,11 @@ An `<AnimatePresence>` can sit inside an `<svg>`, with SVG elements for children
 
 ## Modes
 
-- **`"sync"`** (the default): the leaving and the entering children animate at once.
-- **`"wait"`**: the entering child waits until the leaving one has gone.
-- **`"popLayout"`**: a leaving child is taken out of the layout as it starts to leave, so the others move into its place as it goes, with `layout` on them. `anchorX` and `anchorY` say which edge it keeps while it's popped. An icon's `<svg>` is popped too, where Motion pops only an HTML element; the SVG elements inside an `<svg>` leave where they are.
+How a child enters while another leaves, by `<Presence>`'s props (on Solid 1, `<AnimatePresence>`'s `mode`, in brackets):
+
+- **Neither**, the default (`"sync"`): the leaving and the entering children animate at once.
+- **`wait`** (`"wait"`): the entering child waits until the leaving one has gone.
+- **`pop`** (`"popLayout"`): a leaving child is taken out of the layout as it starts to leave, so the others move into its place as it goes, with `layout` on them. It keeps its top left corner while it's popped, or the one it's given, `pop="bottom-right"` (on Solid 1, `anchorX` and `anchorY` say which edges). An icon's `<svg>` is popped too, where Motion pops only an HTML element; the SVG elements inside an `<svg>` leave where they are.
 
 Here a play button's icon swaps for a pause one. The leaving `<svg>` is popped, so it turns out over the new icon rather than beside it, and the button keeps its size. Motion's tab wraps each icon in an `m.span` to pop it.
 
@@ -47,9 +52,9 @@ Here a play button's icon swaps for a pause one. The leaving `<svg>` is popped, 
 
 ## Its other props
 
-- `initial={false}` skips the children's entrance at the first render.
+- `enter={false}` (on Solid 1, `initial={false}`) skips the children's entrance at the first render.
 - `custom` is handed to each leaving child's `exit` variants, for an exit that depends on something only known as it leaves, such as the direction a slider went.
-- Once every leaving child has gone: **on Solid 2,** `presence.next("exitComplete")` resolves, from a [`createPresence()`](/reference/solid/presence/create-presence) given as `<AnimatePresence ref={presence}>`; **on Solid 1,** `onExitComplete` is called.
+- Once every leaving child has gone: **on Solid 2,** `presence.next("exitComplete")` resolves, from a [`createPresence()`](/reference/solid/presence/create-presence) given as `<Presence ref={presence}>`; **on Solid 1,** `onExitComplete` is called.
 - `propagate` plays the exits of nested presences when their parent leaves.
 
 ## Your own exit

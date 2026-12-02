@@ -12,7 +12,7 @@
 // - SV7: a ward's `read(key)` gives where the key rests; its `atom(key)` holds nothing.
 // - SV8: `wardic.create(Component)` hands the component its Starting style through `style`.
 // - SV9: a layout node's Starting style is drawn through its projection at rest: its own `x` left out (#245).
-// - SV10: `<AnimatePresence initial={false}>` renders its child at its `animate`; without it, at `initial`.
+// - SV10: `<Presence enter={false}>` renders its child at its `animate`; without it, at `initial`.
 // - SV11: a drag element's defaults (#36) render on the server: through a kept ward and `wardic.div`.
 // - SV12: a sensor on the server reads its initial value, and given to `ref` does nothing.
 // - SV13: the Live-value helpers on a server: their source's value now, mapped, or 0s; a `style`
@@ -22,7 +22,7 @@
 // - SV15: `wardRef` on a server hands over the component's ward, and renders no attribute (#257).
 // - SV16: a ward's `each(name)` on a server ends at once: nothing happens there (#257).
 // - SV17: a presence handle on a server (#257): `createPresence()` reads not exiting, its `each` ends
-//   at once, and `<AnimatePresence ref>` hands a callback the server's handle.
+//   at once, and `<Presence ref>` hands a callback the server's handle.
 // - SV18 (#264): `ward.with({ style })` renders its style over the config's in the Starting style:
 //   Motion's swipe card, its opacity derived from its own `read("x")`; and `read(key)` rests there.
 // - SV19 (#257 item 7): `createSpring` reads its source, with or without `skipInitialAnimation`; its
@@ -31,7 +31,7 @@
 //   `jump` does nothing.
 // - SV20 (#349): a ward given to a component's `wardRef` renders its Starting style on the element,
 //   the component's `style` over it; on `wardic.circle` its attribute keys render as attributes (the
-//   component's tag); under `<AnimatePresence initial={false}>` it starts at `animate` (the
+//   component's tag); under `<Presence enter={false}>` it starts at `animate` (the
 //   component's presence); a `parent` given, it starts from the parent's `initial` name, even
 //   rendered outside the parent's element.
 // - SV21 (#349, #398): a key set both in a given ward and on its element throws on a server too.
@@ -44,7 +44,6 @@
 import * as Renderer from "@wardic/core/Renderer"
 import * as DomRenderer from "@wardic/dom/DomRenderer"
 import {
-  AnimatePresence,
   createDrag,
   createPresence,
   createFocus,
@@ -66,6 +65,7 @@ import * as Effect from "effect/Effect"
 import type { JSX } from "@solidjs/web"
 import { createEffect } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { serve, type Tag, tagsOf } from "./ssr.ts"
 
 /** The DOM's projection, from the Renderer DomLive provides. */
@@ -214,9 +214,9 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
     serve(() => {
       made = createPresence()
       return (
-        <AnimatePresence ref={(p) => (handed = p)}>
+        <Presence ref={(p) => (handed = p)}>
           <div />
-        </AnimatePresence>
+        </Presence>
       )
     })
     expect(made!.exiting()).toBe(false)
@@ -247,17 +247,17 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
     expect(layout?.style.opacity).toBe("0.5")
   })
 
-  it("SV10: AnimatePresence initial={false} renders its child at its animate; without it, at initial", () => {
+  it("SV10: <Presence enter={false}> renders its child at its animate; without it, at initial", () => {
     const held = serve(() => (
-      <AnimatePresence initial={false}>
+      <Presence enter={false}>
         <wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
-      </AnimatePresence>
+      </Presence>
     ))
     expect(named(held, "div")[0]?.style.opacity).toBe("1")
     const entering = serve(() => (
-      <AnimatePresence>
+      <Presence>
         <wardic.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
-      </AnimatePresence>
+      </Presence>
     ))
     expect(named(entering, "div")[0]?.style.opacity).toBe("0")
   })
@@ -395,9 +395,9 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
     const Toast = () => {
       const card = ward({ initial: { opacity: 0 }, animate: { opacity: 1 } })
       return (
-        <AnimatePresence initial={false}>
+        <Presence enter={false}>
           <wardic.div wardRef={card} />
-        </AnimatePresence>
+        </Presence>
       )
     }
     expectStartingStyle(named(serve(() => <Toast />), "div")[0], { opacity: 1 })
