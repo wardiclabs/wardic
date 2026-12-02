@@ -4,6 +4,7 @@ import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { createRune, createWard, type Rune } from "@wardic/solid/hooks"
 import { children, createSignal, Show, untrack } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 const pieceOf = (id: string) => {
   const piece = PRODUCTS.find((product) => product.id === id)
@@ -57,7 +58,7 @@ export default function LiftedTiles() {
       </Lift>
       {/* What's pressed gives as well. */}
       <Lift runes={[give]}>
-        <button class="tile" aria-pressed={String(wrapped()) as "true" | "false"} onClick={() => setWrapped(!wrapped())}>
+        <button class="tile" aria-pressed={wordOf(wrapped())} onClick={() => setWrapped(!wrapped())}>
           <strong>Gift wrap</strong>
           <span class="muted">
             <Show when={wrapped()} fallback="Add it to the order">

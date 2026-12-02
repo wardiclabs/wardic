@@ -3,6 +3,7 @@ import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Order, Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createPresence, createWard, useAnimateLayout } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { orders, products } from "~/lib/store.ts"
 
 // An order's pieces fade in once its row has started to open, and out quickly as it closes.
@@ -68,7 +69,7 @@ export default function OrderHistory() {
       <Loading fallback={<p class="muted">Loading your orders…</p>}>
         {/* A scrolling panel: Wardic measures each row where it's drawn, however far the panel has
             scrolled, so opening one lower down moves the rows below it, and nothing else. */}
-        <ul class="orders" aria-busy={String(sorting()) as "true" | "false"}>
+        <ul class="orders" aria-busy={wordOf(sorting())}>
           <For each={sortedBy(history(), sort())}>
             {(order) => {
               // Whether this order is the open one: a memo, so a row hears its own turn, not every other row's.
@@ -80,7 +81,7 @@ export default function OrderHistory() {
               const showing = createPresence(lines, opened)
               return (
               <li class="order" {...row}>
-                <button class="order-summary" {...summary} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(order.id)}>
+                <button class="order-summary" {...summary} aria-expanded={wordOf(opened())} onClick={() => toggle(order.id)}>
                   <span class="order-id">{order.id}</span>
                   <span class="order-day">{formatDay(order.placedOn)}</span>
                   <span class="status" data-status={order.status}>

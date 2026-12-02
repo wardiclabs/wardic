@@ -1,6 +1,7 @@
 import { colourOf } from "@wardic/example-storefront-shared/glazes"
 import { createRune, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createEffect, createSignal, For } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { type TestTile, TILES } from "./tiles.ts"
 
 /** How far the eye is from what turns, in px: each tile's own depth, or the wall's. */
@@ -48,7 +49,7 @@ export function createTestTile() {
       setTurned((was) => !was)
     })
     // Turned over about its own upright while it's turned, on the turn's spring.
-    return { animate: () => TURNED[String(turned()) as "true" | "false"], transition: { rotateY: TURN } }
+    return { animate: () => TURNED[wordOf(turned())], transition: { rotateY: TURN } }
   })
   return { turned, turns }
 }
@@ -64,7 +65,7 @@ export default function TestTiles() {
       <div class="segmented depth-switch" role="group" aria-label="Depth">
         <For each={DEPTHS}>
           {(one) => (
-            <button aria-pressed={String(depth() === one.id) as "true" | "false"} onClick={() => setDepth(one.id)}>
+            <button aria-pressed={wordOf(depth() === one.id)} onClick={() => setDepth(one.id)}>
               {one.label}
             </button>
           )}
@@ -96,7 +97,7 @@ function Tile(props: { readonly tile: TestTile; readonly ownDepth: number }) {
         // Its name stays the glaze's as it turns, as a toggle's should; turned, its recipe describes it.
         aria-label={`${props.tile.glaze.name}, ${props.tile.glaze.finish}`}
         aria-describedby={describedBy()}
-        aria-pressed={String(made.turned()) as "true" | "false"}
+        aria-pressed={wordOf(made.turned())}
       >
         {/* The face turned away is inert: nothing on it is reached. */}
         <span class="test-tile-face front" inert={made.turned()}>

@@ -7,6 +7,7 @@ import { createPresence, createRune, createRuneWith, createWard, createWards, Pr
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, Errored, For, Loading, Match, onFlush, Show, Switch, untrack } from "solid-js"
 import { arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
 import { holdsFocus, inertAsItLeaves, modal } from "~/lib/behaviours.ts"
+import { wordOf } from "~/lib/words.ts"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
@@ -432,7 +433,7 @@ export function createPieceInfo(piece: Product) {
   const reduced = useReducedMotion()
   return {
     fetch: () => createMemo(() => product(piece.id)),
-    pulses: (line: number) => createRune({ animate: () => PULSE[String(reduced()) as "true" | "false"](line) }),
+    pulses: (line: number) => createRune({ animate: () => PULSE[wordOf(reduced())](line) }),
   }
 }
 
@@ -571,7 +572,7 @@ export default function OrbitDial() {
   const names = createWards({ value: piece, key: (shown) => shown.id, initial: false }, rolls, counter, { custom: orbit.way })
   const price = createCounting(() => piece().price, 100)
   // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
-  const play = createWard({ initial: false, animate: () => ICON[String(orbit.playing()) as "true" | "false"] }, gives)
+  const play = createWard({ initial: false, animate: () => ICON[wordOf(orbit.playing())] }, gives)
   const iconLeft = createWard({ follow: play }, leftHalf, morphs)
   const iconRight = createWard({ follow: play }, rightHalf, morphs)
   // The details, and their presence's: `showing()` is the piece whose details are on the page, the open
@@ -610,8 +611,8 @@ export default function OrbitDial() {
                       class="orbit-card"
                       {...card}
                       tabindex="-1"
-                      aria-label={`${CARD_LABEL[String(front()) as "true" | "false"]} ${one.piece.name}`}
-                      aria-current={String(front()) as "true" | "false"}
+                      aria-label={`${CARD_LABEL[wordOf(front())]} ${one.piece.name}`}
+                      aria-current={wordOf(front())}
                     >
                       <span class="orbit-photo" {...twin}>
                         <img src={photo.small} srcset={srcsetOf(photo)} sizes="220px" width={photo.width} height={photo.height} alt="" draggable="false" />
@@ -629,7 +630,7 @@ export default function OrbitDial() {
           </div>
           <span class="orbit-notch" aria-hidden="true" />
         </div>
-        <div class="orbit-readout" aria-live={LIVE[String(orbit.playing()) as "true" | "false"]}>
+        <div class="orbit-readout" aria-live={LIVE[wordOf(orbit.playing())]}>
           {/* What rolls and counts is drawn for the eye; what's read out is the number as it is. */}
           <span class="orbit-count">
             <span class="orbit-for-readers">
@@ -664,11 +665,11 @@ export default function OrbitDial() {
                 const front = createMemo(() => orbit.at() === one.index)
                 // Its pill is long while its card is at the front, and fills as autoplay counts down to
                 // the next.
-                const pill = createWard({ animate: () => PILL[String(front()) as "true" | "false"] }, stretches)
+                const pill = createWard({ animate: () => PILL[wordOf(front())] }, stretches)
                 const fill = createWard({ style: { scaleX: createMemo(() => fillOf(front(), orbit.playing(), orbit.progress())) } })
                 return (
                   <li>
-                    <button class="orbit-dot" {...pill} aria-label={`Show ${one.piece.name}`} aria-pressed={String(front()) as "true" | "false"} onClick={() => orbit.go(one.index)}>
+                    <button class="orbit-dot" {...pill} aria-label={`Show ${one.piece.name}`} aria-pressed={wordOf(front())} onClick={() => orbit.go(one.index)}>
                       <span class="orbit-pill">
                         <span class="orbit-fill" {...fill} />
                       </span>
@@ -681,7 +682,7 @@ export default function OrbitDial() {
           <button class="icon-button" aria-label="Turn on a piece" onClick={() => orbit.next()}>
             ›
           </button>
-          <button class="icon-button orbit-play" {...play} aria-label={PLAY_LABEL[String(orbit.playing()) as "true" | "false"]} onClick={() => orbit.toggle()}>
+          <button class="icon-button orbit-play" {...play} aria-label={PLAY_LABEL[wordOf(orbit.playing())]} onClick={() => orbit.toggle()}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <path {...iconLeft} />
               <path {...iconRight} />

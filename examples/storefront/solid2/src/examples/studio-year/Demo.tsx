@@ -3,6 +3,7 @@ import { type GlazeYear, highest, type MeasureId, MEASURES, YEAR } from "@wardic
 import { createBatch, stagger } from "@wardic/solid"
 import { Presence } from "@wardic/solid/hooks"
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 /** The plot's edges in the chart's own units: room on the left for the axis's numbers, below for its words. */
 const PLOT = { left: 52, right: 620, top: 16, bottom: 312 }
@@ -78,7 +79,7 @@ export default function StudioYear() {
         <div class="segmented chart-measures" role="group" aria-label="Measure">
           <For each={MEASURES}>
             {(one) => (
-              <button aria-pressed={String(year.measure() === one.id) as "true" | "false"} onClick={() => year.show(one.id)}>
+              <button aria-pressed={wordOf(year.measure() === one.id)} onClick={() => year.show(one.id)}>
                 {one.name}
               </button>
             )}
@@ -87,7 +88,7 @@ export default function StudioYear() {
         <div class="chips" role="group" aria-label="Family">
           <For each={[{ id: "all", name: "All" } as const, ...FAMILIES]}>
             {(one) => (
-              <button class="chip" aria-pressed={String(year.family() === one.id) as "true" | "false"} onClick={() => year.pick(one.id)}>
+              <button class="chip" aria-pressed={wordOf(year.family() === one.id)} onClick={() => year.pick(one.id)}>
                 {one.name}
               </button>
             )}

@@ -3,6 +3,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading, Match, Show, Switch } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { product } from "~/lib/store.ts"
 
 const TABS = ["Description", "Details", "Delivery"] as const
@@ -45,7 +46,7 @@ export default function ProductTabs() {
                 // One indicator, under whichever tab is selected.
                 const indicator = createWard(indicates)
                 return (
-                  <button class="tab" role="tab" aria-selected={String(tab() === name) as "true" | "false"} aria-controls="piece-panel" onClick={() => setTab(name)}>
+                  <button class="tab" role="tab" aria-selected={wordOf(tab() === name)} aria-controls="piece-panel" onClick={() => setTab(name)}>
                     {name}
                     <Show when={tab() === name}>
                       <span class="tab-indicator" {...indicator} />

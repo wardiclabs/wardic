@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { children, createMemo, createSignal, For, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
 const METHODS = [
@@ -85,7 +86,7 @@ export default function DeliveryEstimate() {
             // One mark, behind whichever method is chosen.
             const mark = createWard(marks)
             return (
-              <button aria-pressed={String(delivery.chosen() === method) as "true" | "false"} onClick={() => delivery.choose(method)}>
+              <button aria-pressed={wordOf(delivery.chosen() === method)} onClick={() => delivery.choose(method)}>
                 <Show when={delivery.chosen() === method}>
                   <span class="segmented-mark" {...mark} />
                 </Show>

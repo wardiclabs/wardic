@@ -6,6 +6,7 @@ import { COG, ICON, turnOf } from "@wardic/example-storefront-shared/micro"
 import { CartFlight } from "~/components/CartFlight.tsx"
 import { createRune, createWard } from "@wardic/solid/hooks"
 import { action, createMemo, createSignal, Loading, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { ArrivalsProvider } from "~/lib/arrivals.tsx"
 import { type Theme, usePreferences } from "~/lib/preferences.tsx"
 import { cart, settings } from "~/lib/store.ts"
@@ -32,7 +33,7 @@ function StoreSettings() {
   const cog = createWard({ follow: button }, cogTurns)
   return (
     <div class="settings">
-      <button class="icon-button" {...button} aria-expanded={String(open()) as "true" | "false"} aria-label="Store settings" title="Store settings" onClick={() => setOpen(!open())}>
+      <button class="icon-button" {...button} aria-expanded={wordOf(open())} aria-label="Store settings" title="Store settings" onClick={() => setOpen(!open())}>
         <span class="glyph" {...cog}>
           ⚙
         </span>

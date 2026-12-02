@@ -3,6 +3,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { CATEGORIES, type Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard, createWards, type RowWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Loading } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { products } from "~/lib/store.ts"
 
 const FILTERS = ["All", ...CATEGORIES] as const
@@ -40,7 +41,7 @@ export default function Browse() {
         <div class="chips" role="group" aria-label="Category">
           <For each={FILTERS}>
             {(name) => (
-              <button class="chip" aria-pressed={String(filter() === name) as "true" | "false"} onClick={() => setFilter(name)}>
+              <button class="chip" aria-pressed={wordOf(filter() === name)} onClick={() => setFilter(name)}>
                 {name}
               </button>
             )}
@@ -48,10 +49,10 @@ export default function Browse() {
         </div>
         {/* Switching the view changes every card's size: each one sees it, and animates from where it was. */}
         <div class="segmented" role="group" aria-label="View">
-          <button aria-pressed={String(view() === "grid") as "true" | "false"} onClick={() => setView("grid")}>
+          <button aria-pressed={wordOf(view() === "grid")} onClick={() => setView("grid")}>
             Grid
           </button>
-          <button aria-pressed={String(view() === "list") as "true" | "false"} onClick={() => setView("list")}>
+          <button aria-pressed={wordOf(view() === "list")} onClick={() => setView("list")}>
             List
           </button>
         </div>

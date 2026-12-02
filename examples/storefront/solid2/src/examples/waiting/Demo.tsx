@@ -12,6 +12,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { type Accessor, children, createContext, createMemo, createSignal, For, Loading, Show, useContext } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { getProduct } from "~/server/store.ts"
 
 const PIECES = PRODUCTS.slice(0, 6)
@@ -45,10 +46,10 @@ export default function Waiting(props: { readonly children?: JSX.Element }) {
     <WaitContext value={wait}>
       <div class="waiting-bar">
         <div class="segmented" role="group" aria-label="While the details load">
-          <button aria-pressed={String(wait() === "skeleton") as "true" | "false"} onClick={() => setWait("skeleton")}>
+          <button aria-pressed={wordOf(wait() === "skeleton")} onClick={() => setWait("skeleton")}>
             Show a skeleton
           </button>
-          <button aria-pressed={String(wait() === "hold") as "true" | "false"} onClick={() => setWait("hold")}>
+          <button aria-pressed={wordOf(wait() === "hold")} onClick={() => setWait("hold")}>
             Keep the catalogue
           </button>
         </div>

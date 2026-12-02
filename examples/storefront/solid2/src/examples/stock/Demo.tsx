@@ -3,6 +3,7 @@ import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard } from "@wardic/solid/hooks"
 import { type Accessor, createMemo, createSignal, For, isPending, Loading, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { stock } from "~/lib/store.ts"
 
 /** When the stock is counted: now, or after the next delivery. */
@@ -28,10 +29,10 @@ export default function Stock() {
     <div class="stock">
       <div class="stock-head">
         <div class="segmented" role="group" aria-label="When">
-          <button aria-pressed={String(when() === "now") as "true" | "false"} onClick={() => setWhen("now")}>
+          <button aria-pressed={wordOf(when() === "now")} onClick={() => setWhen("now")}>
             Now
           </button>
-          <button aria-pressed={String(when() === "delivery") as "true" | "false"} onClick={() => setWhen("delivery")}>
+          <button aria-pressed={wordOf(when() === "delivery")} onClick={() => setWhen("delivery")}>
             After the delivery
           </button>
         </div>

@@ -1,6 +1,7 @@
 import { createInstantTransition } from "@wardic/solid"
 import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 const QUESTIONS = [
   {
@@ -80,13 +81,13 @@ export default function DeliveryFaq() {
             const card = createWard(resizes)
             const question = createWard(travels)
             // Its chevron is turned already for an answer open as the page loads (`initial: false`).
-            const chevron = createWard(turnsOver, { animate: () => STATE[String(opened()) as "true" | "false"] })
+            const chevron = createWard(turnsOver, { animate: () => STATE[wordOf(opened())] })
             // The answer is there while it's open: each opening is a new element, which its ward fades in.
             const answer = createWard(fade, stepsOut)
             const answering = createPresence(answer, opened)
             return (
               <li class="faq-item" {...card}>
-                <button class="faq-question" {...question} aria-expanded={String(opened()) as "true" | "false"} onClick={() => toggle(index())}>
+                <button class="faq-question" {...question} aria-expanded={wordOf(opened())} onClick={() => toggle(index())}>
                   <span>{item.question}</span>
                   <span class="chevron" {...chevron} aria-hidden="true">
                     ⌄

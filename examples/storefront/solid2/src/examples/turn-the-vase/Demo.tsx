@@ -2,6 +2,7 @@ import { FAMILIES, familyName, GLAZES, type Glaze } from "@wardic/example-storef
 import { createReducedMotion } from "@wardic/solid"
 import { createDrag, createFrameEffect, createStage, ward, WardicStage } from "@wardic/three/solid"
 import { type Accessor, createSignal, For, untrack } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import * as THREE from "three"
 import { contactShadow, FINISH, hexOf, lightStudio, moonVase } from "~/lib/pottery.ts"
 import { onFirstDraw, SceneView } from "~/lib/scene-view.tsx"
@@ -115,7 +116,7 @@ export default function TurnTheVase() {
       <div class="chips" role="group" aria-label="Glaze">
         <For each={CHOICES}>
           {(choice) => (
-            <button type="button" class="chip" aria-pressed={String(glaze().id === choice.id) as "true" | "false"} onClick={() => setGlaze(choice)}>
+            <button type="button" class="chip" aria-pressed={wordOf(glaze().id === choice.id)} onClick={() => setGlaze(choice)}>
               <span class="swatch" style={{ background: hexOf(choice) }} />
               {choice.name}
             </button>

@@ -3,6 +3,7 @@ import { colourOf } from "@wardic/example-storefront-shared/glazes"
 import { createBatch, stagger } from "@wardic/solid"
 import { Presence } from "@wardic/solid/hooks"
 import { createMemo, createSignal, For, isPending, onSettled, Show, untrack } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 /** A result card's size and the gap after it. */
 const CARD = { width: 172, height: 56, gap: 8 }
@@ -85,7 +86,7 @@ export default function ArchiveSearch() {
       <div class="search-suggestions" role="group" aria-label="Try">
         <For each={SUGGESTIONS}>
           {(suggestion) => (
-            <button class="chip" aria-pressed={String(archive.query() === suggestion) as "true" | "false"} onClick={() => archive.search(suggestion)}>
+            <button class="chip" aria-pressed={wordOf(archive.query() === suggestion)} onClick={() => archive.search(suggestion)}>
               {suggestion}
             </button>
           )}
@@ -117,7 +118,7 @@ export default function ArchiveSearch() {
       </div>
       <p class="archive-status muted" aria-live="polite">
         {archive.shown().length} of {ARCHIVE.length}
-        <Show when={archive.query() !== ""}> for “{archive.query()}”</Show> · {STATUS[String(moving()) as "true" | "false"]}
+        <Show when={archive.query() !== ""}> for “{archive.query()}”</Show> · {STATUS[wordOf(moving())]}
       </p>
     </div>
   )

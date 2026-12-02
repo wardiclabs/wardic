@@ -4,6 +4,7 @@ import { stagger } from "@wardic/solid"
 import { createRune, createWard } from "@wardic/solid/hooks"
 import { createBatch, createStage, stageBatches, ward, WardicStage } from "@wardic/three/solid"
 import { type Accessor, createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import * as THREE from "three"
 import { isFlat, pieceOf } from "~/lib/pieces.ts"
 import { lightStudio } from "~/lib/pottery.ts"
@@ -179,7 +180,7 @@ export default function TheShelf() {
       <div class="chips" role="group" aria-label="Category">
         <For each={CATEGORIES}>
           {(one) => (
-            <button type="button" class="chip" aria-pressed={String(category() === one) as "true" | "false"} onClick={() => pick(one)}>
+            <button type="button" class="chip" aria-pressed={wordOf(category() === one)} onClick={() => pick(one)}>
               {one}
             </button>
           )}

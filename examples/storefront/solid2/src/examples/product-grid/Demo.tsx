@@ -3,6 +3,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createWard, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, For, Loading } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { products } from "~/lib/store.ts"
 
 // The grid names a state for its cards, and they follow it in, one after another.
@@ -31,7 +32,7 @@ function Card(props: { readonly product: Product; readonly grid: HookWard }) {
   // The card follows the grid in and lifts under the pointer; its photo eases in with the card's own
   // hover, read as state from the card's ward.
   const card = createWard({ follow: props.grid }, risesIn, lifts)
-  const photo = createWard({ animate: () => ZOOM[String(card.hovering()) as "true" | "false"] })
+  const photo = createWard({ animate: () => ZOOM[wordOf(card.hovering())] })
   return (
     <li class="product-card" {...card}>
       <div class="photo">

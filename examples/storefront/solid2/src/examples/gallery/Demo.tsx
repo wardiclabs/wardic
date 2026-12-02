@@ -3,6 +3,7 @@ import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
 import { createRune, createRuneWith, createWards } from "@wardic/solid/hooks"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 
 // A photo's motion, in runes that each do one thing. The first names what a photo is as it comes,
@@ -152,7 +153,7 @@ export default function Gallery() {
             const photo = photoOf(piece.id)
             return (
               <li>
-                <button class="thumb" aria-label={`Show ${piece.name}`} aria-pressed={String(index() === slideshow.at()) as "true" | "false"} onClick={() => slideshow.go(index())}>
+                <button class="thumb" aria-label={`Show ${piece.name}`} aria-pressed={wordOf(index() === slideshow.at())} onClick={() => slideshow.go(index())}>
                   <img src={photo.small} width={photo.width} height={photo.height} alt="" />
                 </button>
               </li>

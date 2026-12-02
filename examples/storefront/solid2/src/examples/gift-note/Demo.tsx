@@ -3,6 +3,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { createRune, createWard, createWards } from "@wardic/solid/hooks"
 import { children, createMemo, createSignal, For, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 const pieceOf = (id: string) => {
   const piece = PRODUCTS.find((product) => product.id === id)
@@ -78,7 +79,7 @@ export default function GiftNote() {
           Happy housewarming. May it never hold anything but flowers.
         </blockquote>
       </Fold>
-      <button class="button quiet" {...button} aria-expanded={String(order.open()) as "true" | "false"} aria-controls="gift-note" onClick={order.toggle}>
+      <button class="button quiet" {...button} aria-expanded={wordOf(order.open())} aria-controls="gift-note" onClick={order.toggle}>
         <Show when={order.open()} fallback="Show the gift note">
           Hide the gift note
         </Show>

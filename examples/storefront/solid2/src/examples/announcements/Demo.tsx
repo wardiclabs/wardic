@@ -1,6 +1,7 @@
 import { createAnimationFrame, createCycle, createHover, createPageInView } from "@wardic/solid"
 import { createRune, createPresence, createWard } from "@wardic/solid/hooks"
 import { createSignal, Show } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 
 const MESSAGES = [
   "Free delivery on orders over £60",
@@ -78,7 +79,7 @@ export default function Announcements() {
       </div>
       <div class="announcement-bar" {...bar} />
       <div class="announcement-controls">
-        <button type="button" class="button quiet" aria-pressed={String(news.held()) as "true" | "false"} onClick={news.toggle}>
+        <button type="button" class="button quiet" aria-pressed={wordOf(news.held())} onClick={news.toggle}>
           <Show when={news.held()} fallback="Pause">
             Play
           </Show>

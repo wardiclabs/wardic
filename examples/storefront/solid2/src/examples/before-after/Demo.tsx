@@ -2,6 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import { createAnimate, createDrag, createTransform } from "@wardic/solid"
 import { type Accessor, createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
+import { wordOf } from "~/lib/words.ts"
 import { createRune, createWard } from "@wardic/solid/hooks"
 
 /** The pieces to compare, before and after their glaze. */
@@ -11,7 +12,7 @@ const PIECES = ["celadon-bowl", "moon-vase", "painted-jug"].map((id) => PRODUCTS
 const SHOWN = { true: { opacity: 1, y: 0 }, false: { opacity: 0, y: -6 } } as const
 
 /** A label that shows while the handle is held. */
-const showsWhile = (held: Accessor<boolean>) => createRune({ animate: () => SHOWN[String(held()) as "true" | "false"] })
+const showsWhile = (held: Accessor<boolean>) => createRune({ animate: () => SHOWN[wordOf(held())] })
 
 /**
  * A before-and-after slider, as state: the frame it slides across and the handle the keyboard moves
@@ -94,7 +95,7 @@ export default function BeforeAfter() {
       <div class="chips" role="group" aria-label="Piece">
         <For each={PIECES}>
           {(one) => (
-            <button class="chip" aria-pressed={String(piece() === one) as "true" | "false"} onClick={() => setPiece(one)}>
+            <button class="chip" aria-pressed={wordOf(piece() === one)} onClick={() => setPiece(one)}>
               {one.name}
             </button>
           )}
