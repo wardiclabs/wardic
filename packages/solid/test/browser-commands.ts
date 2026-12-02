@@ -38,6 +38,8 @@ declare module "vitest/browser" {
     collectGarbage: () => Promise<void>
     /** Real Playwright mouse input at a client point in the test iframe. */
     realMouse: (type: "move" | "down" | "up", x: number, y: number, options?: RealMouseOptions) => Promise<void>
+    /** Real Playwright mouse moves through `points`, `gap` ms apart, and the held button released at the last, in one command (#1059). */
+    realFlick: (points: ReadonlyArray<{ readonly x: number; readonly y: number }>, gap: number) => Promise<void>
     /**
      * Real touch input through Chromium's DevTools protocol (Chromium only). `points` are
      * the fingers down after the event; `touchEnd` lifts every finger.

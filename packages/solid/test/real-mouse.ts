@@ -40,6 +40,15 @@ export const glide = async (from: Pt, to: Pt, steps: number, ms = 20): Promise<v
 
 export const add = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy })
 
+/**
+ * Move through `points`, `gap` ms apart, and let go at the last, in one command (#1059): the release
+ * follows the last move with no round trip between, so it keeps the move's velocity on a loaded runner.
+ */
+export const flick = async (points: ReadonlyArray<Pt>, gap: number): Promise<void> => {
+  await commands.realFlick(points, gap)
+  held = false
+}
+
 /** `el`'s centre in the viewport. */
 export const centreOf = (el: Element): Pt => {
   const b = el.getBoundingClientRect()

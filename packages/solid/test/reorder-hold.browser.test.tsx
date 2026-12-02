@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import "./browser-commands.ts"
 import { raf } from "./browser-helpers.ts"
-import { add, centreOf, glide, mountReorder, mouse, type Pt, resetScene, sampleFrames, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
+import { add, centreOf, flick, glide, mountReorder, mouse, type Pt, resetScene, sampleFrames, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
@@ -50,6 +50,13 @@ const nextDownId = (): Promise<number> =>
 /** The page taking the pointer away at `at`, as it does a touch it scrolls by: a `pointercancel`, not a release. */
 const cancelPointer = (on: Element, pointerId: number, at: Pt): void => {
   on.dispatchEvent(new PointerEvent("pointercancel", { pointerId, pointerType: "mouse", isPrimary: true, clientX: at.x, clientY: at.y, bubbles: true }))
+}
+
+/** How far (px) `el` paints past `from`, down, from the next frame until it settles. */
+const carryPast = async (el: Element, from: number): Promise<number> => {
+  const tops = sampleFrames(() => el.getBoundingClientRect().top)
+  await wait(600)
+  return Math.max(...tops.stop().map((frame) => frame.v)) - from
 }
 
 /** How far (px) `el` paints past where it was at the first frame from now, down, until it settles. */
@@ -245,13 +252,16 @@ describe("a Reorder group's holds on Solid 2 (#348)", () => {
     const to = reached.indexOf("a")
     expect([...s.order()], "the order it reached").toEqual(reached)
     expect([...log]).toEqual(["start a 0", `reorder a 0→${to}`, `end a 0→${to} drop`])
-    // The same drag let go on the move: a release, thrown on.
+    // The same drag let go on the move: a release, thrown on. Its moves and its release are one command
+    // (#1059): a separate up followed the last move by a round trip, which a loaded runner stretched past
+    // the release's 100 ms of velocity, and it let go with none. Measured past where the release lets it
+    // go, the grab's top and the 70 px it follows the pointer: one let go there at rest goes no further.
     await mouse.up(add(g, 0, 130))
     const h = centreOf(s.item("a"))
+    const releasedAt = s.item("a").getBoundingClientRect().top + 70
     await mouse.down(h)
-    await glide(h, add(h, 0, 70), 5, 0)
-    const flung = throwDown(s.item("a"))
-    await mouse.up(add(h, 0, 70))
+    const flung = carryPast(s.item("a"), releasedAt)
+    await flick([14, 28, 42, 56, 70].map((dy) => add(h, 0, dy)), 0)
     expect(await flung, "a release on the move throws it on").toBeGreaterThan(5)
   })
 })

@@ -4,7 +4,7 @@
 import * as Bool from "effect/Boolean"
 import type { CDPSession } from "playwright"
 import type { BrowserCommand } from "vitest/node"
-import { collectGarbage, iframeOffset, realMouse } from "../../scripts/browser-commands.ts"
+import { collectGarbage, iframeOffset, realFlick, realMouse } from "../../scripts/browser-commands.ts"
 
 /** Emulate `prefers-reduced-motion: reduce` (or clear it) on the test page and its frames (ADR-0029's tests). */
 const emulateReducedMotion: BrowserCommand<[reduce: boolean]> = async (ctx, reduce) => {
@@ -110,4 +110,4 @@ export const PREBUNDLED: ReadonlyArray<string> = [
 ]
 
 /** The real-input commands, and the garbage collection, for both bindings' browser projects (#209, #566). */
-export const BROWSER_COMMANDS = { collectGarbage, emulateReducedMotion, realKey, realMouse, realTouch, report }
+export const BROWSER_COMMANDS = { collectGarbage, emulateReducedMotion, realFlick, realKey, realMouse, realTouch, report }
