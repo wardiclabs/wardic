@@ -1048,10 +1048,6 @@ const controlsOf = (given: WardConfigValues, animate: WardConfigValues["animate"
   return { controls, view, change, set: (made) => setChange(() => made) }
 }
 
-/**
- * `view` with its **Config transition** as its own when it gives none (#434, Motion's
- * `{ ...config, ...props }`), read per read as its keys are; `view` itself with no `WardicConfig` above.
- */
 /** A ward's config settings: its own over its nearest `WardicConfig`'s, where it has any (`wardicConfig`), else that config's. */
 const configOf = (internal: WardInternals): WardicConfigValue.WardicConfigValue | undefined => {
   const own = internal.wardicConfig
@@ -1059,6 +1055,10 @@ const configOf = (internal: WardInternals): WardicConfigValue.WardicConfigValue 
   return useWardicConfig()
 }
 
+/**
+ * `view` with its **Config transition** as its own when it gives none (#434, Motion's
+ * `{ ...config, ...props }`), read per read as its keys are; `view` itself with no `WardicConfig` above.
+ */
 export const configuredView = (view: WardConfigValues, config: WardicConfigValue.WardicConfigValue | undefined): WardConfigValues => {
   if (Predicate.isUndefined(config)) return view
   return Object.create(view, {

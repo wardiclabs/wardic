@@ -240,7 +240,8 @@ const tabs = createLayoutGroup("tabs")
 export const scopedInAScene = scene.createWard(crate, calm)
 // @ts-expect-error and a layout group.
 export const groupedInAScene = scene.createWard(crate, fades, tabs)
-export const scopedOnThePage: HookWard = createWard(calm, tabs, fades)// @ts-expect-error nor with its Subject given as a rune's.
+export const scopedOnThePage: HookWard = createWard(calm, tabs, fades)
+// @ts-expect-error nor with its Subject given as a rune's.
 export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
 // @ts-expect-error and a scene's own `createRune` says so where the rune is written.
 export const popsAsASceneRune = scene.createRune({ pop: true, exit: { opacity: 0 } })

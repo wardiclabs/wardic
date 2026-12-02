@@ -175,7 +175,13 @@ const shownOf = (rest: Record<string, unknown>): Record<string, unknown> => {
   if (Predicate.isUndefined(scope)) return rest
   const valid = untrack(scope.isValidProp)
   if (Predicate.isUndefined(valid)) return rest
-  const refused = untrack(() => Arr.filter(Object.keys(rest), (key) => Bool.and(Bool.not(key.startsWith("on")), Bool.not(valid(key)))))
+  // Never asked of a prop starting with `on`: checked first, in an `if`, as `Bool.and` would read both.
+  const refused = untrack(() =>
+    Arr.filter(Object.keys(rest), (key) => {
+      if (key.startsWith("on")) return false
+      return Bool.not(valid(key))
+    }),
+  )
   if (Arr.isReadonlyArrayEmpty(refused)) return rest
   return omit(rest, ...refused)
 }

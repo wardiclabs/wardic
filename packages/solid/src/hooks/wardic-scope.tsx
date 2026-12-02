@@ -6,8 +6,10 @@
  * `strict`, `transition`, `skipAnimations` and `transformPagePoint`.
  *
  * ```tsx
- * const scope = createWardicScope({ env: testEnv, features: [domAnimation] })
- * return scope.within(() => <Widget />)
+ * function Embedded() {
+ *   const scope = createWardicScope({ env: testEnv, features: [domAnimation] })
+ *   return scope.within(() => <Widget />)
+ * }
  * ```
  *
  * Its runtime is made where it's called, and ends with that owner: a layout animation still waiting

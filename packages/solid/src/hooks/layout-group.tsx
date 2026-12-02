@@ -9,9 +9,17 @@
  *   one under today's `<LayoutGroup>` is.
  *
  * ```tsx
- * const tabs = createLayoutGroup("tabs")
- * const underline = createWard(tabs, { layoutId: "underline" })  // tabs-underline
- * return tabs.within(() => <Tabs />)                             // and every ward made in there
+ * function TabBar() {
+ *   const tabs = createLayoutGroup("tabs")
+ *   // This ward's `layoutId` is `tabs-underline`; and every ward made in `within` is in the group.
+ *   const underline = createWard(tabs, { layoutId: "underline" })
+ *   return (
+ *     <nav>
+ *       {tabs.within(() => <Tabs />)}
+ *       <span {...underline} />
+ *     </nav>
+ *   )
+ * }
  * ```
  *
  * The value is the only way into a group: no key names one. Its id is joined to the group around where

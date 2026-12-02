@@ -589,7 +589,7 @@ A page of its own inside the page (`createWardicScope`, on the hooks): an **Envi
 _Avoid_: provider (the utility's name, not the thing), context, scope (alone: Effect's word here).
 
 **Utility** (on the hooks):
-A hook built from **Wards** and **Runes** alone, as an app would build it, knowing nothing of an **Environment**'s details: `w.<tag>` over `createWard`, `<Presence>` over its presence scope.
+A hook built from the hooks' own public parts alone (**Wards**, **Runes** and the scopes), as an app would build it, knowing nothing of an **Environment**'s details: `w.<tag>` over `createWard`, `<Presence>` over its presence scope, `<WardicConfig>`, `<LayoutGroup>` and `<WardicProvider>` over a **Config scope**, a **Layout group** and a **Wardic scope**.
 _Avoid_: helper, primitive, capability (a **Capability rune** is what isn't one).
 
 **Spine**:

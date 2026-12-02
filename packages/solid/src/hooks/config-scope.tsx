@@ -10,15 +10,26 @@
  *
  * ```tsx
  * const calm = createConfigScope({ transition: { type: "tween", duration: 0.6 } })
- * const card = createWard(calm, lift)        // this ward, as a rune
- * return calm.within(() => <Cards />)       // and every ward made in there
+ *
+ * function Shelf() {
+ *   // This ward, as a rune; and every ward made in `within`.
+ *   const title = createWard(calm, lift)
+ *   return (
+ *     <section>
+ *       <h2 {...title}>New in</h2>
+ *       {calm.within(() => <Cards />)}
+ *     </section>
+ *   )
+ * }
  * ```
  *
  * Its parts are other scopes or settings, joined left to right as runes join: a later part's setting wins,
  * and `transition` lays its fields over an earlier one's, so `createConfigScope(outer, { transition })`
  * keeps what `outer` gives and lays its own over it. A scope inside another's `within` that isn't given
  * it as a part replaces each setting it gives, `transition` whole, and lets the rest fall through to the
- * scope around, then the page's. A ward's own key beats them all. `useConfigScope()` is the config
+ * scope around, then the page's. A ward's own key beats every scope it's inside. Given to a ward as a
+ * rune, a scope joins as any rune does: a rune's key after it wins, and it wins over one before it, so
+ * write the scope first (`createWard(calm, { transition: fast })`). `useConfigScope()` is the config
  * around the caller, as a scope, to lay over.
  *
  * A setting is a value or an accessor, read where it's used: as each animation starts, at each drag
