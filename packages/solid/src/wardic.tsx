@@ -36,6 +36,9 @@ export type Wardic = { readonly create: Create } & {
  *
  * @example <wardic.div drag whileHover={{ scale: 1.05 }} />
  * @see https://wardic.dev/reference/solid/elements/wardic
+ * @deprecated The hooks take its place: a ward made by `createWard`, which brings each Feature at its
+ * first use, spread on an element, or `w.<tag>`, their utility. It goes in a round of its own, with the
+ * tests that are made of it (probe: behaviour-runes, the owner's word after the scopes round).
  */
 // `wardic.<tag>` is cached, so `wardic.div === wardic.div` (ADR-0067: the Complete element).
 export const wardic: Wardic = formOf<Wardic>(create, {})

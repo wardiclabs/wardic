@@ -1,5 +1,6 @@
-// A Wardic instance at runtime on Solid 2 (#516, ADR-0067 *Amendment (#516)*): `createWardic(features)`'s
-// elements and wards bring its Features wherever they render.
+// A Wardic instance at runtime on Solid 2 (#516, ADR-0067 *Amendment (#516)*): `makeWard({ features, elements })`'s
+// elements and wards bring its Features wherever they render. `createWardic(features)`'s, until it was deleted from
+// Solid 2 (probe: behaviour-runes, after the scopes round): the same instance, with the hooks beside it.
 // - INV1: an instance of `hover`: its `w.div` hovers under a provider given no Features.
 // - INV2: joined with its section's: under a provider giving `press`, an instance of `hover`'s element
 //   taps too, a prop its types don't take, given untyped. It presses until the press took (#785): a down
@@ -11,14 +12,15 @@
 //   under two providers; nothing is said while it's on its way, and its Feature takes effect as it
 //   arrives, in each provider: a drag before then does nothing, one after drags. An element gone before
 //   it arrives, or a provider, changes nothing: the next element drags, and nothing loads again.
-// - INV5: a failed load is reported once in a provider, for two elements, naming `createWardic`; the next
+// - INV5: a failed load is reported once in a provider, for two elements, naming `makeWard`; the next
 //   provider to ask loads again.
 // - INV6: its layout hooks bring `layout` and count as a use: given at once, the hook alone builds it in its
 //   provider; as a load, the hook starts it.
 import type { JSX } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
 import * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
-import { createWardic, domMax, drag, hover, layout, press, wardic, WardicProvider } from "@wardic/solid"
+import { domMax, drag, hover, layout, press, wardic, WardicProvider } from "@wardic/solid"
+import { elements, makeWard } from "../src/hooks/index.ts"
 import * as Context from "effect/Context"
 import * as Option from "effect/Option"
 import { createSignal, Errored, flush, Show } from "solid-js"
@@ -74,7 +76,7 @@ const hoverUntil = (el: HTMLElement, done: () => boolean, ms: number): Promise<v
 
 describe("A Wardic instance (#516), Solid 2", () => {
   it("INV1: an instance of hover: its w.div hovers under a provider given no Features", async () => {
-    const { w } = createWardic([hover])
+    const { w } = makeWard({ features: [hover], elements })
     let el!: HTMLElement
     mount(() => (
       <WardicProvider env={DomLive}>
@@ -88,7 +90,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV3: every form brings them: w.create(tag), w.create(Component) and w.ward()", async () => {
-    const { w } = createWardic([hover])
+    const { w } = makeWard({ features: [hover], elements })
     const HOVERS = { initial: { opacity: 0.2 }, animate: { opacity: 0.2 }, whileHover: { opacity: 1 }, transition: TWEEN } as const
     const Span = w.create("span")
     const Section = w.create((props: { readonly ref?: JSX.Ref<HTMLElement> }) => <section {...props} />)
@@ -113,7 +115,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV2: joined with its section's: under a provider giving press, an instance of hover's element taps too", async () => {
-    const { w } = createWardic([hover])
+    const { w } = makeWard({ features: [hover], elements })
     // A prop its types don't take: the section's Feature works all the same.
     const taps = { whileTap: { opacity: 1 } } as {}
     let el!: HTMLElement
@@ -129,7 +131,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV7: strict allows an instance's elements, an instance of domMax's too; a wardic.* still throws", async () => {
-    const { w } = createWardic(domMax)
+    const { w } = makeWard({ features: domMax, elements })
     let el!: HTMLElement
     mount(() => (
       <WardicProvider env={DomLive} strict>
@@ -160,7 +162,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
         arrive = () => resolve(drag)
       })
     }
-    const { w } = createWardic([load])
+    const { w } = makeWard({ features: [load], elements })
     expect(calls, "nothing loads as the instance is made").toBe(0)
     let el!: HTMLElement
     let second!: HTMLElement
@@ -209,7 +211,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
         arrive = () => resolve(drag)
       })
     }
-    const { w } = createWardic([load])
+    const { w } = makeWard({ features: [load], elements })
     const [shown, setShown] = createSignal(true)
     let goneRegistry!: Feature.FeatureRegistry
     const Probe = (): JSX.Element => {
@@ -255,12 +257,15 @@ describe("A Wardic instance (#516), Solid 2", () => {
 
   it("INV5: a failed load is reported once in a provider, for two elements", async () => {
     let calls = 0
-    const { w } = createWardic([
-      (): Promise<typeof drag> => {
-        calls += 1
-        return Promise.reject(new Error("no such chunk"))
-      },
-    ])
+    const { w } = makeWard({
+      features: [
+        (): Promise<typeof drag> => {
+          calls += 1
+          return Promise.reject(new Error("no such chunk"))
+        },
+      ],
+      elements,
+    })
     const lines = await logged(async () => {
       mount(() => (
         <WardicProvider env={DomLive}>
@@ -271,7 +276,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
       await settle()
       await wait(50)
     })
-    expect(lines.filter((l) => l.includes("wardic.createWardic: a lazy load of Features failed")), "once, for two elements").toHaveLength(1)
+    expect(lines.filter((l) => l.includes("wardic.makeWard: a lazy load of Features failed")), "once, for two elements").toHaveLength(1)
     expect(lines.some((l) => l.includes("no such chunk")), "its cause").toBe(true)
     await logged(async () => {
       mount(() => (
@@ -286,7 +291,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV6: its layout hooks bring layout and count as a use", async () => {
-    const given = createWardic([layout])
+    const given = makeWard({ features: [layout], elements })
     let registry!: Feature.FeatureRegistry
     const Hooked = (): JSX.Element => {
       given.useAnimateLayout()
@@ -302,12 +307,15 @@ describe("A Wardic instance (#516), Solid 2", () => {
     expect(Option.isSome(Context.getOption(built, ProjectionSystem.ProjectionSystem)), "layout built by the hook alone").toBe(true)
 
     let calls = 0
-    const later = createWardic([
-      (): Promise<typeof layout> => {
-        calls += 1
-        return new Promise(() => {})
-      },
-    ])
+    const later = makeWard({
+      features: [
+        (): Promise<typeof layout> => {
+          calls += 1
+          return new Promise(() => {})
+        },
+      ],
+      elements,
+    })
     const Resets = (): JSX.Element => {
       later.createResetProjection()
       return undefined

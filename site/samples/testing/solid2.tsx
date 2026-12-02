@@ -1,24 +1,25 @@
 // @vitest-environment jsdom
 import { type JSX, render } from "@solidjs/web"
 import { DomLive } from "@wardic/dom"
-import { WardicConfig, WardicProvider } from "@wardic/solid"
+import { type Ward, WardicConfig, WardicProvider } from "@wardic/solid"
 import { w } from "~/lib/wardic.ts"
 import { createEffect } from "solid-js"
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest"
 
 /** What's under test: a notice that fades in, and a button that grows under the pointer and undoes when it's tapped. */
 function Notice(props: { readonly onUndo?: () => void }) {
-  // The button's ward hears its taps; its motion props stay on the element.
-  const undo = w.ward()
-  createEffect(undo.when("tap"), () => {
-    props.onUndo?.()
-  })
+  // The button's ward, handed over as it's made, hears its taps; its motion props stay on the element.
+  const listen = (undo: Ward) => {
+    createEffect(undo.when("tap"), () => {
+      props.onUndo?.()
+    })
+  }
   return (
     <>
       <w.p role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: "linear" }}>
         Saved
       </w.p>
-      <w.button wardRef={undo} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+      <w.button wardRef={listen} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
         Undo
       </w.button>
     </>

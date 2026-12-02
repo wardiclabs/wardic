@@ -26,15 +26,17 @@ On Solid 2, a Wardic element takes `wardRef`:
 - **A ward made elsewhere,** to read the element's values and hear its events from outside it. `w.ward()`, with no config, is a listening ward: the motion props stay on the element, and the ward hears it. A ward made with a config drives the element too, and the props beside it set what its config leaves out: a key set by both is an error.
 - **A callback,** `wardRef={(card) => …}`, which gets the ward the element made for itself.
 
+The binding's `w.<tag>` and a `makeWard`'s are the hooks' utility now, and take the callback alone: a ward of their own is made by the hooks' `createWard`.
+
 ```tsx
-import { w } from "@wardic/solid"
+import { w, wardic } from "@wardic/solid"
 
 const card = w.ward()
 createEffect(card.when("tap"), () => {
   setOpen(true)
 })
 
-<w.div wardRef={card} animate={{ opacity: 1 }} whileHover={{ scale: 1.05 }} />
+<wardic.div wardRef={card} animate={{ opacity: 1 }} whileHover={{ scale: 1.05 }} />
 ```
 
 ## Coming from Motion

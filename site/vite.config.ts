@@ -50,7 +50,12 @@ export default defineConfig({
     fileRoutes({ types: true }),
   ],
   resolve: {
-    alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "~": fileURLToPath(new URL("./src", import.meta.url)),
+      // The hooks (probe: behaviour-runes), as the Solid 2 storefront reaches them: no export of the package's yet.
+      // `makeWard` gives the site's Wardic instances since `createWardic` was deleted from Solid 2.
+      "@wardic/solid/hooks": fileURLToPath(new URL("../packages/solid/src/hooks/index.ts", import.meta.url)),
+    },
     // As the Solid 2 storefront: Solid from this app, for @wardic/solid's source among the importers.
     dedupe: ["solid-js", "@solidjs/web", "@solidjs/router", "effect", "three"],
   },

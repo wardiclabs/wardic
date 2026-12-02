@@ -18,12 +18,12 @@
 // - ITV8: an instance's ward's `next`, `each` and `when` take `settled` and its Features' events; another
 //   Feature's event is an error (Q19): `w.ward()`'s, and the one its element hands to `wardRef`. It's a
 //   `Ward<C, F>`, `F` its Features, and still a `Ward`. A plain ward's take every event, as they did.
-// - ITV9: `createWardic`'s instance is typed from its list literal: a preset, a nested list, one
-//   Feature, and a load, its Features from what it resolves to.
+// - ITV9: `makeWard`'s instance is typed from its list literal: a preset, a nested list, one
+//   Feature, and a load, its Features from what it resolves to. `createWardic`'s, until it was deleted
+//   from Solid 2 (probe: behaviour-runes, after the scopes round).
 import type { JSX } from "@solidjs/web"
 import {
   createInstantLayoutTransition,
-  createWardic,
   createResetProjection,
   domAnimation,
   domMax,
@@ -46,6 +46,7 @@ import {
   type WardicMotionProps,
 } from "@wardic/solid"
 import { describe, expectTypeOf, it } from "vitest"
+import { elements, makeWard } from "../src/hooks/index.ts"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import type * as DomFeature from "@wardic/dom/unstable/Feature"
 import type { DrivenKey, InferredMotion, TargetKey } from "../src/ward-keys.ts"
@@ -408,33 +409,33 @@ describe("a Wardic instance's types on Solid 2 (#516)", () => {
     })
   })
 
-  it("ITV9: createWardic's instance is typed from its list literal, loads included", () => {
+  it("ITV9: makeWard's instance is typed from its list literal, loads included", () => {
     typed(() => {
-      const { w: page } = createWardic([domAnimation, layout])
+      const { w: page } = makeWard({ features: [domAnimation, layout], elements })
       return <page.li layout whileHover={{ scale: 1.1 }} />
     })
     typed(() => {
-      const { w: page } = createWardic([domAnimation, layout])
+      const { w: page } = makeWard({ features: [domAnimation, layout], elements })
       // @ts-expect-error neither domAnimation nor layout has drag
       return <page.li drag />
     })
     typed(() => {
-      const { w: hovers } = createWardic(hover)
+      const { w: hovers } = makeWard({ features: hover, elements })
       // @ts-expect-error hover alone has no press
       return <hovers.div whileTap={{ scale: 0.9 }} />
     })
     typed(() => {
-      const { w: later } = createWardic([domAnimation, () => Promise.resolve(drag)])
+      const { w: later } = makeWard({ features: [domAnimation, () => Promise.resolve(drag)], elements })
       return <later.div drag="x" whileHover={{ scale: 1.1 }} />
     })
     typed(() => {
-      const { w: all } = createWardic(() => Promise.resolve(domMax))
+      const { w: all } = makeWard({ features: () => Promise.resolve(domMax), elements })
       return <all.div drag layout />
     })
-    typed(() => createWardic([layout]).useAnimateLayout)
+    typed(() => makeWard({ features: [layout], elements }).useAnimateLayout)
     typed(() =>
       // @ts-expect-error domAnimation has no layout, so no layout hooks
-      createWardic(domAnimation).useAnimateLayout,
+      makeWard({ features: domAnimation, elements }).useAnimateLayout,
     )
   })
 })

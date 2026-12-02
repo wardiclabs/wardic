@@ -9,10 +9,11 @@ api: [createDragControls, WardicDragControls, WardicDragControlsOptions]
 Makes drag controls, which start an element's drag from somewhere else, such as a handle or a track. Give them to each element they drive as `dragControls`, then call `start` from a pointer's `pointerdown`.
 
 ```tsx
-import { createDragControls, createWardic, domAnimation, drag } from "@wardic/solid" // or "@wardic/solid/v1"
+import { createDragControls, domAnimation, drag } from "@wardic/solid" // or "@wardic/solid/v1", with its `createWardic`
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance has `drag` beside `domAnimation`.
-const { w } = createWardic([domAnimation, drag])
+const { w } = makeWard({ features: [domAnimation, drag], elements })
 
 const controls = createDragControls()
 <div class="handle" onPointerDown={(event) => controls.start(event)} style={{ "touch-action": "none" }} />

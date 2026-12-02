@@ -1,8 +1,9 @@
-import { createWardic, domAnimation, layout } from "@wardic/solid"
+import { domAnimation, layout } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 import { createSignal, For, Show } from "solid-js"
 
 // This page lays out: its own Wardic instance brings `layout`, so pages that don't never load it.
-const { w } = createWardic([domAnimation, layout])
+const { w } = makeWard({ features: [domAnimation, layout], elements })
 
 const TABS = ["Bowls", "Plates", "Cups"]
 

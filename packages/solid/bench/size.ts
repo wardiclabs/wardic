@@ -297,32 +297,42 @@ render(() => <WardicProvider env={DomLive} features={[${features.join(", ")}]}><
 }
 
 /**
- * A Wardic instance's app (#516): a `w.div` from `createWardic(features)`, under a `WardicProvider`
+ * How an app makes a Wardic instance of `features` on its binding: Solid 1's `createWardic`; Solid 2's
+ * `makeWard({ features, elements })`, `createWardic` deleted there (probe: behaviour-runes, after the scopes
+ * round), so its apps ship the hooks' code with it: the main entry's `w.<tag>` is their utility, and no Slim
+ * element on Solid 2 comes without it.
+ */
+const instanceOf = (render: string, entry: string, features: ReadonlyArray<string>): string =>
+  Bool.match(render === "@solidjs/web", {
+    onTrue: () => `import { ${["WardicProvider", ...features].join(", ")} } from "${entry}"
+import { elements, makeWard } from "${entry}/hooks/index"
+const { w } = makeWard({ features: [${features.join(", ")}], elements })
+`,
+    onFalse: () => `import { ${["createWardic", "WardicProvider", ...features].join(", ")} } from "${entry}"
+const { w } = createWardic([${features.join(", ")}])
+`,
+  })
+
+/**
+ * A Wardic instance's app (#516): a `w.div` from an instance ({@link instanceOf}), under a `WardicProvider`
  * given none: what an app pays for its Features chosen on an instance, beside the same Features on its
  * provider (`slim`).
  */
-const instance = (render: string, entry: string, features: ReadonlyArray<string>): string => {
-  const imports = ["createWardic", "WardicProvider", ...features].join(", ")
-  return `import { render } from "${render}"
+const instance = (render: string, entry: string, features: ReadonlyArray<string>): string => `import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
-import { ${imports} } from "${entry}"
-const { w } = createWardic([${features.join(", ")}])
-render(() => <WardicProvider env={DomLive}><w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>hi</w.div></WardicProvider>, document.body)
+${instanceOf(render, entry, features)}render(() => <WardicProvider env={DomLive}><w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>hi</w.div></WardicProvider>, document.body)
 `
-}
 
 /**
  * A kept ward's app (probe: hooks-first): today's spread ward, `w.ward(config)` from a Wardic instance,
- * under a `WardicProvider` given no Features. The baseline the hooks' apps are read against: the same
- * fade, with a provider and no hooks.
+ * under a `WardicProvider` given no Features: the same fade as the hooks' apps, with a provider. It was their
+ * baseline with no hooks; since `createWardic` was deleted from Solid 2 its instance is `makeWard`'s, and it
+ * ships the hooks' code too.
  */
 const instanceWard = (render: string, entry: string, features: ReadonlyArray<string>): string => {
-  const imports = ["createWardic", "WardicProvider", ...features].join(", ")
   return `import { render } from "${render}"
 import { DomLive } from "@wardic/dom"
-import { ${imports} } from "${entry}"
-const { w } = createWardic([${features.join(", ")}])
-const Card = () => {
+${instanceOf(render, entry, features)}const Card = () => {
   const card = w.ward({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } })
   return <div {...card}>hi</div>
 }
@@ -620,7 +630,8 @@ const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/Objec
 /**
  * The hooks' own sources, which an app that uses neither the hooks nor the main entry's `w.<tag>` (their
  * utility) never calls (probe: behaviour-runes, the size grill's Q10): unmarked, `w.tsx`'s `w` kept them in
- * an app that imported that module for `createWardic`'s `wOf` alone.
+ * an app that imported that module for `createWardic`'s `wOf` alone. The Complete element's and the Batches'
+ * apps alone since `createWardic` was deleted from Solid 2: an instance is `makeWard`'s, of the hooks.
  */
 const HOOKS_SOURCES: ReadonlyArray<string> = ["packages/solid/src/hooks/ward.ts", "packages/solid/src/hooks/rune.ts"]
 
@@ -650,9 +661,10 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "s2-drag", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["drag"]) },
   { name: "s2-dom-animation", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   { name: "s2-dom-max", binding: "solid2", source: slim("@solidjs/web", "@wardic/solid", ["domMax"]) },
-  { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]), notBundled: HOOKS_SOURCES },
-  // The hooks-first probe's apps: today's kept ward as their baseline, then each piece of the hooks.
-  { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]), notBundled: HOOKS_SOURCES },
+  // A `makeWard`'s instance since `createWardic` was deleted from Solid 2: the hooks' code is its too.
+  { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
+  // The hooks-first probe's apps: today's kept ward, on a `makeWard`'s instance now, then each piece of the hooks.
+  { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
   { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes") },
   { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },

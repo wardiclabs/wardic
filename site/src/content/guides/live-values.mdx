@@ -39,18 +39,20 @@ const background = createTransform(x, [-150, 150], ["#bf616a", "#a3be8c"])
 
 A value you give is never written to: it's what the element follows. What Wardic draws, mid-animation, comes from the element's ward, as an accessor of the value it's drawn at, to drive another value from a drag, say:
 
-- **On Solid 2,** `card.read("x")`, from `const card = w.ward({ drag: "x" })` given as `wardRef={card}`.
+- **On Solid 2,** `card.read("x")`, from `const card = createWard({ drag: "x" })` spread onto the element.
 - **On Solid 1,** `card.value("x")`, from `const card = w.createWard({ drag: "x" })` spread onto the element.
 
 ```tsx
-import { createTransform, createWardic, domAnimation, drag } from "@wardic/solid"
+import { createTransform, domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance has `drag` beside `domAnimation`.
-const { w } = createWardic([domAnimation, drag])
+const { createWard, w } = makeWard({ features: [domAnimation, drag], elements })
 
-const card = w.ward({ drag: "x" })
+const card = createWard({ drag: "x" })
 const opacity = createTransform(card.read("x"), [-150, 0, 150], [0, 1, 0])
-<w.div wardRef={card} style={{ opacity }} />
+<div {...card} />
+<w.p style={{ opacity }}>Swipe to dismiss</w.p>
 ```
 
 ## In Wardic's frame

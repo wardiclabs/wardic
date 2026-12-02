@@ -178,9 +178,9 @@ export {
  * `w.ward()`, each as its Complete form but with only the Features chosen above it.
  */
 export { type W, w } from "./w.tsx"
-// #516: what `createWardic(features)` returns, its `w` and its ward typed to its Features.
+// #516: a Wardic instance, its `w` and its ward typed to its Features: what `makeWard({ features, elements })`
+// gives. `createWardic` was deleted at the owner's word (probe: behaviour-runes, after the scopes round); Solid 1's stays.
 export type { WardConfigOf, WardicInstance } from "./wardic-instance.ts"
-export { createWardic } from "./create-wardic.tsx"
 export type { WardicMotionPropsV2 as WardicMotionProps } from "./motion-props.ts"
 // #443 (Motion's): `wardic.create`'s options; whether a component is a Wardic element's and what it
 // wraps; whether a prop is a motion prop, Solid 2's own list.

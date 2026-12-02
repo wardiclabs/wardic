@@ -1,7 +1,8 @@
-import { createWardic, domAnimation, drag } from "@wardic/solid"
+import { domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance brings `drag`, so pages that don't never load it.
-const { w } = createWardic([domAnimation, drag])
+const { w } = makeWard({ features: [domAnimation, drag], elements })
 
 /** A ball held inside its arena, and one that drags across and springs back. */
 export default function Drag() {

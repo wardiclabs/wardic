@@ -263,12 +263,12 @@ const broughtBeside = (section: Feature.FeatureSection, brings: ReadonlyArray<Fe
  * given built on first need, each load started the first time it's asked for, on the client. Internal.
  */
 export function useInstanceFeatures(instance: Feature.InstanceFeatures): Feature.Own {
-  return fromContext(contextValue(), "createWardic", (value) =>
+  return fromContext(contextValue(), "makeWard", (value) =>
     instance.own(value.features, {
       reactivity: reactivityIn(getOwner()),
       server: isServer,
       report: (cause) => {
-        value.runtime.runFork(Report.failure("wardic.createWardic: a lazy load of Features failed", cause))
+        value.runtime.runFork(Report.failure("wardic.makeWard: a lazy load of Features failed", cause))
       },
     }),
   )

@@ -1,8 +1,9 @@
-import { AnimatePresence, createWardic, domAnimation, layout } from "@wardic/solid"
+import { AnimatePresence, domAnimation, layout } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 import { createSignal, For } from "solid-js"
 
 // This page lays out: its own Wardic instance brings `layout`, so pages that don't never load it.
-const { w } = createWardic([domAnimation, layout])
+const { w } = makeWard({ features: [domAnimation, layout], elements })
 
 /** Chips that pop in and out: each plays its `exit` before it goes, and the rest close the gap. */
 export default function Chips() {

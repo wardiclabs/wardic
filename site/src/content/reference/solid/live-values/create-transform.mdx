@@ -42,14 +42,16 @@ For several sources, a plain accessor does: `style={{ x: () => x() + offset() }}
 The source is a live value: a signal, a memo, another live value, or an `effect/reactivity` Atom. A ward's value, `card.read("x")` on Solid 2 or `card.value("x")` on Solid 1, is one too, for a value that follows what Wardic draws:
 
 ```tsx
-import { createTransform, createWardic, domAnimation, drag } from "@wardic/solid"
+import { createTransform, domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance has `drag` beside `domAnimation`.
-const { w } = createWardic([domAnimation, drag])
+const { createWard, w } = makeWard({ features: [domAnimation, drag], elements })
 
-const card = w.ward({ drag: "x" })
+const card = createWard({ drag: "x" })
 const opacity = createTransform(card.read("x"), [-150, 0, 150], [0, 1, 0])
-<w.div wardRef={card} style={{ opacity }} />
+<div {...card} />
+<w.p style={{ opacity }}>Swipe to dismiss</w.p>
 ```
 
 Make it where you'd make a signal, in a component's body: it lives as long as its owner. On a server it's the mapping of its source's value then.

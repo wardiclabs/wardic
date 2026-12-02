@@ -13,8 +13,9 @@ export default defineConfig({
   resolve: {
     conditions: ["browser", "development"],
     dedupe: ["effect"],
-    // The sample's Wardic instance (#516), as an app's `~/lib/wardic.ts` is.
-    alias: { [INSTANCE_IMPORT]: instanceModule.solid2 },
+    // The sample's Wardic instance (#516), as an app's `~/lib/wardic.ts` is; `makeWard`'s since `createWardic` was
+    // deleted from Solid 2 (probe: behaviour-runes), so the hooks by their alias too, as the site reaches them.
+    alias: { [INSTANCE_IMPORT]: instanceModule.solid2, "@wardic/solid/hooks": join(import.meta.dirname, "src/hooks/index.ts") },
   },
   test: {
     name: "docs-jsdom",

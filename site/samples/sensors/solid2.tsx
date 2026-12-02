@@ -1,8 +1,9 @@
-import { createDrag, createHover, createWardic, domAnimation, drag } from "@wardic/solid"
+import { createDrag, createHover, domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 import { Show } from "solid-js"
 
 // This page drags: its own Wardic instance brings `drag`, so pages that don't never load it.
-const { w } = createWardic([domAnimation, drag])
+const { w } = makeWard({ features: [domAnimation, drag], elements })
 
 /** A card's hover and drag, read as state: the sensors hear the card's own gestures, through its ward. */
 export default function Sensors() {

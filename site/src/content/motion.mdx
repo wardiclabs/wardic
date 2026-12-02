@@ -19,9 +19,9 @@ The same card, in all three:
 
 | Motion | Wardic |
 | --- | --- |
-| `motion.div` | `w.div`, from a Wardic instance, `createWardic(features)`, with the Features it was given. `wardic.div` has every Feature. |
-| `m.div` under `<LazyMotion features={domAnimation}>` | `w.div` from `createWardic(domAnimation)`, typed to those Features; or the binding's `w.div` under a `<WardicProvider features={[domAnimation]}>`, or on Solid 1 a `<LazyWardic>` |
-| `<LazyMotion features={() => import(…)}>` | A load in a Wardic instance's list, `createWardic([domAnimation, () => import("./features.ts").then((m) => m.drag)])`, or a provider's `features={…}` for a section (on Solid 1, a `<LazyWardic>`'s too): its elements animate at once, and each Feature takes effect as it arrives. |
+| `motion.div` | `w.div`, from a Wardic instance, `makeWard({ features, elements })` (on Solid 1, `createWardic(features)`), with the Features it was given. `wardic.div` has every Feature. |
+| `m.div` under `<LazyMotion features={domAnimation}>` | `w.div` from `makeWard({ features: domAnimation, elements })`, typed to those Features; or the binding's `w.div` under a `<WardicProvider features={[domAnimation]}>`, or on Solid 1 a `<LazyWardic>` |
+| `<LazyMotion features={() => import(…)}>` | A load in a Wardic instance's list, `makeWard({ features: [domAnimation, () => import("./features.ts").then((m) => m.drag)], elements })`, or a provider's `features={…}` for a section (on Solid 1, a `<LazyWardic>`'s too): its elements animate at once, and each Feature takes effect as it arrives. |
 | `<LazyMotion strict>` | `strict` on `WardicProvider`, or on Solid 1 `LazyWardic`: a `wardic.*` element below it throws in development. |
 | `domAnimation`, `domMax` | The same: `domAnimation` is hover, press, focus and in-view, `domMax` every Feature. |
 | (none) | A Feature per gesture, `hover`, `press`, `focus`, `inView`, `pan` and `drag`, and `layout` and `colors` (every CSS colour space beyond hex, `rgb()`, `hsl()` and the colour names). |

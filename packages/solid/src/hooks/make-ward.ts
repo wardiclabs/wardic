@@ -17,8 +17,8 @@
  * ship that loading, Features given or not (probe: hooks-first, 4.1 KB gzip).
  *
  * `make*` is called once, in a module, as `Wardic.make` is; `create*` in a component, where Solid's own
- * primitives are. Beside the binding's own `createWardic`, which it leaves as it is: an app that
- * doesn't import this one carries none of it.
+ * primitives are. It took the place of the binding's own `createWardic`, deleted from Solid 2 (probe:
+ * behaviour-runes, after the scopes round).
  *
  * @module
  */

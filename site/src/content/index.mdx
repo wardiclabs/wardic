@@ -19,10 +19,11 @@ On a server-rendered page, mount animations play before the JavaScript has loade
 
 ```tsx
 import { DomLive } from "@wardic/dom"
-import { createWardic, domAnimation, WardicProvider } from "@wardic/solid"
+import { domAnimation, WardicProvider } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // An app's Wardic instance, in a module of its own (src/lib/wardic.ts): hover, press, focus and in-view.
-const { w } = createWardic(domAnimation)
+const { w } = makeWard({ features: domAnimation, elements })
 
 export function App() {
   return (

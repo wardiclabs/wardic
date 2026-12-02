@@ -9,12 +9,13 @@ api: [WardEvents, WardEvent, WardSettled, WardGestures, WardElement, WardPoint, 
 On Solid 2, a ward tells what happens to its element as events, where Solid 1 takes Motion's callback props (`onTap`, `onDragEnd`…). Hear them from any ward: one you made, or one a Wardic element hands to its `wardRef` callback.
 
 ```tsx
-import { createWardic, domAnimation, drag } from "@wardic/solid"
+import { domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance has `drag` beside `domAnimation`.
-const { w } = createWardic([domAnimation, drag])
+const { createWard } = makeWard({ features: [domAnimation, drag], elements })
 
-const card = w.ward()
+const card = createWard({ drag: true, whileTap: { scale: 0.95 } })
 
 // Once:
 await card.next("tap")
@@ -25,7 +26,7 @@ createEffect(card.when("tap"), (info) => {
 // Every time:
 for await (const info of card.each("drag")) console.log(info.offset)
 
-<w.div wardRef={card} drag whileTap={{ scale: 0.95 }} />
+<div {...card} />
 ```
 
 | Member | |

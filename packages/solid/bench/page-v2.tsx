@@ -17,7 +17,7 @@
  *   which asks for its press, so it's read against `ward`.
  */
 import { DomLive } from "@wardic/dom"
-import { AnimatePresence, type AnimateLayout, colors, createWardic, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, type AnimateLayout, colors, domAnimation, Reorder, useAnimateLayout, useWardicRuntime, ward, wardic, WardicProvider } from "@wardic/solid"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
 import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"
@@ -305,15 +305,18 @@ const Layout = () => (
 )
 // `--hooks` (probe: hooks-first): the hooks' wards against today's, on one Wardic instance's Features.
 // `makeWard` is the page's, for the pages with no provider; a provider above still wins on the rest.
-const today = createWardic([domAnimation, colors])
 const hooks = makeWard({ env: DomLive, features: [domAnimation, colors], elements })
+// Today's kept ward and Slim element on the same instance: its `w.ward` and `w.create`, today's forms (its
+// `w.<tag>` is the hooks' utility). `createWardic`'s instance, until it was deleted from Solid 2 (probe:
+// behaviour-runes, after the scopes round), was the same `wOf` over the same Features.
+const today = { ward: hooks.w.ward, Div: hooks.w.create("div") }
 const boxConfig = () => ({
   initial: { opacity: 0, "background-color": "rgb(0, 0, 0)" },
   animate: () => ({ opacity: target().o, "background-color": target().c }),
 })
 /** `?kind=instance-ward`: today's kept ward, a Wardic instance's, under a provider: the hooks' baseline. */
 const InstanceWardBox = () => {
-  const card = today.w.ward(boxConfig())
+  const card = today.ward(boxConfig())
   return <div class="b" {...card()} />
 }
 const InstanceWards = () => (
@@ -327,7 +330,7 @@ const InstanceWards = () => (
 const TodayElements = () => (
   <WardicProvider env={DomLive}>
     <Show when={shown()}>
-      <For each={items}>{() => <today.w.div class="b" initial={{ opacity: 0, "background-color": "rgb(0, 0, 0)" }} animate={{ opacity: target().o, "background-color": target().c }} />}</For>
+      <For each={items}>{() => <today.Div class="b" initial={{ opacity: 0, "background-color": "rgb(0, 0, 0)" }} animate={{ opacity: target().o, "background-color": target().c }} />}</For>
     </Show>
   </WardicProvider>
 )
@@ -403,7 +406,7 @@ const fiveKeys = () => ({ ...boxConfig(), ...HOVERS, ...PRESSES, ...FOCUSES })
 const tenKeys = () => ({ ...fiveKeys(), ...KEYED, ...LEAVES, ...VIEWS, ...STYLED, ...NAMED })
 /** `?kind=instance-ward-5`: today's kept ward, five keys in its one config. */
 const InstanceWard5Box = () => {
-  const card = today.w.ward(fiveKeys())
+  const card = today.ward(fiveKeys())
   return <div class="b" {...card()} />
 }
 const InstanceWards5 = () => (
@@ -415,7 +418,7 @@ const InstanceWards5 = () => (
 )
 /** `?kind=instance-ward-10`: the same, of ten keys. */
 const InstanceWard10Box = () => {
-  const card = today.w.ward(tenKeys())
+  const card = today.ward(tenKeys())
   return <div class="b" {...card()} />
 }
 const InstanceWards10 = () => (
@@ -529,7 +532,7 @@ const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity
 const Presence = () => (
   <WardicProvider env={DomLive}>
     <AnimatePresence>
-      <For each={rows()}>{() => <today.w.div class="b" {...FADE} />}</For>
+      <For each={rows()}>{() => <today.Div class="b" {...FADE} />}</For>
     </AnimatePresence>
   </WardicProvider>
 )

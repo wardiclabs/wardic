@@ -126,9 +126,12 @@ const SOLID1 = join(REPO, "packages/solid/node_modules/solid-js-1")
 /** The options an example compiles with: its binding's JSX and its Solid, as the samples' tsconfigs give them. */
 const optionsOf = (binding: Binding): ts.CompilerOptions => {
   // An example's `~/lib/wardic.ts` is the reader's Wardic instance (#516), as the samples' is.
+  // And the hooks by their alias, as the site and the storefront reach them: the instance is `makeWard`'s since
+  // `createWardic` was deleted from Solid 2 (probe: behaviour-runes, after the scopes round).
   const solid2Paths: ts.MapLike<Array<string>> = {
     "solid-js": [join(SITE, "node_modules/solid-js/types/index.d.ts")],
     [INSTANCE_IMPORT]: [instanceModule.solid2],
+    "@wardic/solid/hooks": [HOOKS_ENTRY],
   }
   const solid1Paths: ts.MapLike<Array<string>> = {
     "solid-js": [join(SOLID1, "types/index.d.ts")],

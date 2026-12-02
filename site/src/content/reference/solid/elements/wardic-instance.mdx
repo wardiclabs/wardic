@@ -1,6 +1,6 @@
 ---
 title: Wardic instances
-description: createWardic, a w whose elements bring a list of Features and take only their props; WardicInstance, and WardConfigOf for a component that hands them on.
+description: A w whose elements bring a list of Features and take only their props, from makeWard on Solid 2 and createWardic on Solid 1; WardicInstance, and WardConfigOf for a component that hands them on.
 api: [createWardic, WardicInstance, WardConfigOf]
 ---
 
@@ -10,32 +10,36 @@ A Wardic instance is a `w` made for a fixed list of [Features](/guides/features)
 
 ```tsx
 // src/lib/wardic.ts
-export const { w } = createWardic([domAnimation, layout])
+import { domAnimation, layout } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
+
+export const { w } = makeWard({ features: [domAnimation, layout], elements })
 
 <w.li layout whileHover={{ scale: 1.05 }} />
 ```
 
 With that instance, `<w.li drag />` fails to compile: `Type 'boolean' is not assignable to type 'NeedsFeature<"drag">'`.
 
-## createWardic
+## Making one
 
-`createWardic(features)` makes one. Call it once, in a module of its own, and import its `w` where you'd import the binding's.
+On Solid 2, `makeWard({ features, elements })` makes one, beside the hooks that bring the same Features. On Solid 1, `createWardic(features)` does. Call it once, in a module of its own, and import its `w` where you'd import the binding's.
 
 | It takes | What happens |
 | --- | --- |
 | A Feature, a preset or a list of them, nested | Each is given at once: built in a provider the first time one of the instance's elements needs it. |
 | A load, `() => import("./drag-feature").then((m) => m.drag)` | It starts on the client the first time one of the instance's elements or wards is made, or one of its hooks is called, once whichever provider asks; if it fails, the next provider to ask loads it again. Its Features take effect as they arrive; nothing before is replayed. A server render loads nothing. |
 
-The instance's elements also have the Features their `WardicProvider` and, on Solid 1, any `LazyWardic` above them give, and render under a `strict` one. The module that calls `createWardic` ships the Features it's given at once to every page that imports it, so a page that drags can have an instance of its own.
+The instance's elements also have the Features their `WardicProvider` and, on Solid 1, any `LazyWardic` above them give, and render under a `strict` one. The module that makes an instance ships the Features it's given at once to every page that imports it, so a page that drags can have an instance of its own.
 
 ```tsx
 // src/lib/wardic-room.ts: hover at once, drag when the room first renders
-export const { w } = createWardic([domAnimation, () => import("./drag-feature").then((m) => m.drag)])
+export const { w } = makeWard({ features: [domAnimation, () => import("./drag-feature").then((m) => m.drag)], elements })
+// Solid 1: createWardic([domAnimation, () => import("./drag-feature").then((m) => m.drag)])
 ```
 
 ## WardicInstance
 
-`WardicInstance<F>` is what `createWardic(features)` returns for Features `F`. A preset counts as its Features, a nested list as its own, and a load (`() => import(…)`) as what it resolves to.
+`WardicInstance<F>` is an instance of Features `F`: what Solid 1's `createWardic(features)` returns, and on Solid 2 what `makeWard` returns beside its hooks. A preset counts as its Features, a nested list as its own, and a load (`() => import(…)`) as what it resolves to.
 
 | Member | What it is |
 | --- | --- |

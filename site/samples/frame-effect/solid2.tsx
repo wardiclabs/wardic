@@ -1,16 +1,27 @@
-import { createFrameEffect, createWardic, domAnimation, drag } from "@wardic/solid"
+import { createFrameEffect, domAnimation, drag } from "@wardic/solid"
+import { elements, makeWard } from "@wardic/solid/hooks"
 
 // This page drags: its own Wardic instance brings `drag`, so pages that don't never load it.
-const { w } = createWardic([domAnimation, drag])
+const { createWard } = makeWard({ features: [domAnimation, drag], elements })
 
 /** Two balls to drag, joined by a line a canvas draws in Wardic's frame, from where each ball is drawn. */
 export default function FrameEffect() {
   let arena!: HTMLDivElement
   let canvas!: HTMLCanvasElement
-  let left!: HTMLDivElement
-  let right!: HTMLDivElement
-  const a = w.ward({ drag: true, dragConstraints: () => arena, dragElastic: 0.2 })
-  const b = w.ward({ drag: true, dragConstraints: () => arena, dragElastic: 0.2 })
+  let left!: HTMLElement
+  let right!: HTMLElement
+  // Each ball dragged inside the arena; its rune's `ref` hands over its element, for the line's ends.
+  const dragged = { drag: true, dragConstraints: () => arena, dragElastic: 0.2, whileDrag: { scale: 1.15 } } as const
+  const a = createWard(dragged, {
+    ref: (ball) => {
+      left = ball
+    },
+  })
+  const b = createWard(dragged, {
+    ref: (ball) => {
+      right = ball
+    },
+  })
   const [ax, ay, bx, by] = [a.read("x"), a.read("y"), b.read("x"), b.read("y")]
   // After Wardic has moved the balls for the frame, before it's painted: the line is never a frame behind.
   createFrameEffect(
@@ -31,8 +42,8 @@ export default function FrameEffect() {
   return (
     <div class="sample-arena" ref={arena}>
       <canvas class="sample-canvas" ref={canvas} />
-      <w.div class="sample-ball" wardRef={a} ref={left} whileDrag={{ scale: 1.15 }} />
-      <w.div class="sample-ball sample-ball-alt" wardRef={b} ref={right} whileDrag={{ scale: 1.15 }} />
+      <div class="sample-ball" {...a} />
+      <div class="sample-ball sample-ball-alt" {...b} />
     </div>
   )
 }

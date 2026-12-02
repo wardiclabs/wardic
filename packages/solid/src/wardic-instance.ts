@@ -1,6 +1,8 @@
 /**
- * A **Wardic instance**'s types on Solid 2 (#516, ADR-0067 *Amendment (#516)*): what
- * `createWardic(features)` returns, its `w` and its wards typed to those Features.
+ * A **Wardic instance**'s types on Solid 2 (#516, ADR-0067 *Amendment (#516)*): its `w` and its wards
+ * typed to its Features, what `makeWard({ features, elements })` returns beside its hooks.
+ * `createWardic(features)`, which returned it alone, was deleted from Solid 2 (probe: behaviour-runes,
+ * after the scopes round); Solid 1's stays.
  *
  * @module
  */
@@ -11,7 +13,7 @@ import type { createInstantLayoutTransition, createResetProjection, useAnimateLa
 import type { W } from "./w.tsx"
 
 /**
- * What `createWardic(features)` returns for Features `F`: a `w` whose elements bring them wherever they
+ * A Wardic instance of Features `F`, as `makeWard` gives one: a `w` whose elements bring them wherever they
  * render, and take their props alone; a ward from its `w.ward()`, or one its element hands to
  * `wardRef`, hears `settled` and their events alone. A prop or an event of a Feature `F` lacks is
  * typed `NeedsFeature<"name">`, so giving it is a type error that names the Feature. With `layout`,
@@ -19,7 +21,7 @@ import type { W } from "./w.tsx"
  * `whileHover`; `<w.li drag />` would be an error naming `drag`.
  *
  * @example
- * export const { w } = createWardic([domAnimation, layout])
+ * export const { w } = makeWard({ features: [domAnimation, layout], elements })
  *
  * <w.li layout whileHover={{ scale: 1.05 }} />
  * @see https://wardic.dev/reference/solid/elements/wardic-instance
