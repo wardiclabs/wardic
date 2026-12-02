@@ -333,6 +333,9 @@ export const OBJECTS: Environment = {
   positionalKeys: TransformKeys.positionalKeys,
   batchWriter: ObjectBatch.writer,
   batchRead: ObjectBatch.read,
+  // Motion's names beside core's transforms run on a transform's spring (#1002): over core's Default transition,
+  // which an Environment of objects that draws none of them, three's, keeps.
+  layers: TransformKeys.defaultTransition,
 }
 
 /**
@@ -354,7 +357,7 @@ const layerWith = (environment: Environment, frames: PumpedFrames.PumpedFrames, 
         probeLayer(reducedMotionQuery()),
         InterpolatorRegistry.layer,
         environment.positionalKeys,
-        TransformKeys.defaultTransition,
+        DefaultTransition.layerByKey,
         Announcer.layerSilent,
         UndefinedOr.match(environment.layers, { onUndefined: () => Layer.empty, onDefined: (given) => given }),
       ),

@@ -8,8 +8,9 @@
  */
 // #1002 (ADR-0073, *Amendment (#1002)*, Q4): core's table lost the six only the DOM draws, but an object's
 // keys are Motion's names (`animate(sprite, { rotate: 90 })`), so it adds them, as three adds `fov` and
-// `zoom`. An Environment built on `WardicObject`'s takes this Default transition unless its own `layers` give
-// another: three's gives core's, since a scene draws none of the six (Q9, the review).
+// `zoom`. Plain objects' Environment, `OBJECTS`, gives this Default transition through its `layers`, over
+// core's, which an Environment built on `WardicObject`'s takes otherwise: three's, since a scene draws none of
+// the six (Q9, the review), and which leaves this module out of its bundle.
 import * as DefaultTransition from "@wardic/core/DefaultTransition"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as Layer from "effect/Layer"
