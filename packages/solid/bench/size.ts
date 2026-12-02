@@ -197,6 +197,11 @@ const GATE = 1.01
  * through a late frame (ADR-0027, *Amendment (#1046)*), core's 0.2 KB of it minified in the apps that reach
  * `velocity` (`s1-scroll`, `s2-scroll` and `f-slim`). The other four hold, and every app is within the 1% gate, at
  * +0.0% to +0.1%.
+ * #1002 raised `s2-slim`'s, to 121.4, by what it measured, 121.32 (59 B gzip over `main`'s 121.26): the six transform
+ * keys only the DOM draws moved from core's table to dom's (ADR-0073, *Amendment (#1002)*), 0.1 KB of core's
+ * minified code out and 0.2 KB of dom's in, its table's six and the twins they run as, in every app with a Wardic
+ * element. One twin for all of them saved 6 B and kept the same budget over. The other four hold, `s1-slim` by 4 B,
+ * and every app is within the 1% gate, at +0.0% to +0.1%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -217,7 +222,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.7, "s2-slim": 121.3, "f-slim": 201.9, "t2-stage": 248.4, "t2-features": 256.4 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 98.7, "s2-slim": 121.4, "f-slim": 201.9, "t2-stage": 248.4, "t2-features": 256.4 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
