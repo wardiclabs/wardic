@@ -34,7 +34,7 @@ import { elementsOf } from "./elements.tsx"
 import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
-import { type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
+import { type PageConfigSettings, type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
 import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
 import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
 
@@ -49,8 +49,11 @@ export type Elements = (kind: WardInternals, createWard: HookWardOf) => W
  */
 export const elements: Elements = (kind, createWard) => withTags(wOf(kind), elementsOf(createWard))
 
-/** A page's settings as `makeWard` takes them: a provider's, its `env` the DOM's unless given. */
-export type MakeWardSettings = Omit<PageOptions, "env"> & { readonly env?: PageOptions["env"] | undefined }
+/**
+ * A page's settings as `makeWard` takes them: a provider's, its `env` the DOM's unless given, and its
+ * wards' `transition`, `skipAnimations` and `transformPagePoint`, a `WardicConfig`'s for the page.
+ */
+export type MakeWardSettings = Omit<PageOptions, "env"> & { readonly env?: PageOptions["env"] | undefined } & PageConfigSettings
 
 /** What `makeWard` takes: a page's settings, the Features its wards bring, and `elements` for a `w`. */
 export type MakeWardOptions<F> = MakeWardSettings & {
@@ -149,7 +152,7 @@ const broughtLayout =
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F> & { readonly elements: Elements }): MadeWard<F, true>
 export function makeWard<const F extends Feature.InstanceFeaturesProp>(options: MakeWardOptions<F>): MadeWard<F>
 export function makeWard(options: MakeWardOptions<Feature.InstanceFeaturesProp>): unknown {
-  setupPage(pageOf(options))
+  setupPage(pageOf(options), options)
   return madeOf(options.features, options.elements)
 }
 
@@ -162,7 +165,7 @@ export function makeWard(options: MakeWardOptions<Feature.InstanceFeaturesProp>)
  *     // src/lib/wardic.ts
  *     setupWard({ strict: true, reducedMotion: "user" })
  */
-export const setupWard = (settings: MakeWardSettings): void => setupPage(pageOf(settings))
+export const setupWard = (settings: MakeWardSettings): void => setupPage(pageOf(settings), settings)
 
 // As this module loads: a page that only imports the hooks below has its context, the DOM's
 // Environment. A `setupWard` or a `makeWard` called after it gives the page's own.

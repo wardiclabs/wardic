@@ -20,11 +20,15 @@
  * @module
  */
 import { getHydrationWriter, type HeadTag, isServer, useHead } from "@solidjs/web"
+import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import { DomLive } from "@wardic/dom"
-import { constVoid } from "effect/Function"
+import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
+import * as Bool from "effect/Boolean"
+import { constUndefined, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import { getOwner } from "solid-js"
 import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
+import { setPageConfig } from "../wardic-config.tsx"
 import type { WardicContextValue } from "../runtime.ts"
 
 /**
@@ -70,9 +74,61 @@ const renderOf = (options: PageOptions): Render => {
 // Module state (#460, Q7): whether the page has a context to fall back to, a `makeWard`'s or the default.
 let set = false
 
+/**
+ * A page's settings for its wards (probe: behaviour-runes, the scopes round's Q41), read where a
+ * `WardicConfig`'s are: the outermost config, under every one an app nests. `transition` and
+ * `skipAnimations` are a value or an accessor, read at each animation's start. `transformPagePoint` is
+ * the function itself, called at each drag or pan start, so it follows whatever it reads: an accessor
+ * of one would be a function too, and couldn't be told from it.
+ */
+export interface PageConfigSettings {
+  /** The **Config transition** of every ward on the page that gives none of its own. */
+  readonly transition?: WardConfig.WardicVariantTransition | (() => WardConfig.WardicVariantTransition | undefined) | undefined
+  /** Every animation on the page lands at its end on the next frame: for end-to-end and visual tests. */
+  readonly skipAnimations?: boolean | (() => boolean | undefined) | undefined
+  /** Where the points a drag or a pan on the page uses are: handed each in the viewport's coordinates. */
+  readonly transformPagePoint?: WardConfig.WardicTransformPoint | undefined
+}
+
+const NO_CONFIG: PageConfigSettings = {}
+
+/** A setting given as a value or an accessor, as it is now. */
+const settingOf = <A>(given: A | (() => A | undefined) | undefined): A | undefined => {
+  if (Predicate.isFunction(given)) return (given as () => A | undefined)()
+  return given as A | undefined
+}
+
+/**
+ * The page's config out of its settings, each read at its use: none when none is given, so a page that
+ * sets none reads as it did. Its transition is worked out again only when what's given changes, so
+ * the wards on the page share one, as a `WardicConfig`'s memo has them do.
+ */
+const pageConfigOf = (settings: PageConfigSettings): WardicConfigValue.WardicConfigValue | undefined => {
+  const given = Bool.or(Predicate.isNotUndefined(settings.transition), Bool.or(Predicate.isNotUndefined(settings.skipAnimations), Predicate.isNotUndefined(settings.transformPagePoint)))
+  if (Bool.not(given)) return undefined
+  let from: WardConfig.WardicVariantTransition | undefined
+  let made: ReturnType<typeof WardicConfigValue.configTransitionOf>
+  return {
+    transition: () => {
+      const now = settingOf(settings.transition)
+      if (now !== from) {
+        from = now
+        made = WardicConfigValue.configTransitionOf(now, undefined)
+      }
+      return made
+    },
+    reducedMotion: constUndefined,
+    skipAnimations: () => settingOf(settings.skipAnimations),
+    isValidProp: constUndefined,
+    transformPagePoint: () => settings.transformPagePoint,
+  }
+}
+
 /** Sets Wardic up for the page: its Environment and settings, with no provider to render. */
-export const setupPage = (options: PageOptions): void => {
+export const setupPage = (options: PageOptions, config: PageConfigSettings = NO_CONFIG): void => {
   set = true
+  const value = pageConfigOf(config)
+  setPageConfig(() => value)
   install(options)
 }
 

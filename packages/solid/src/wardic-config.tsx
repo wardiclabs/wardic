@@ -5,7 +5,8 @@
  * @module
  */
 import type { JSX } from "@solidjs/web"
-import * as Option from "effect/Option"
+import { constUndefined } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import { createContext, createMemo, useContext } from "solid-js"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
@@ -79,6 +80,22 @@ export function WardicConfig(props: WardicConfigProps): JSX.Element {
   return <WardicConfigContext value={{ transition, reducedMotion: () => WardicConfigValue.configReducedMotionOf(props.reducedMotion, parent), skipAnimations: () => WardicConfigValue.configSkipAnimationsOf(props.skipAnimations, parent), isValidProp: () => WardicConfigValue.configIsValidPropOf(props.isValidProp, parent), transformPagePoint: () => WardicConfigValue.configTransformPagePointOf(props.transformPagePoint, parent) }}>{props.children}</WardicConfigContext>
 }
 
-/** The nearest `WardicConfig`'s settings, or none. Internal. */
-export const useWardicConfig = (): WardicConfigValue.WardicConfigValue | undefined => Option.getOrUndefined(Option.fromNullishOr(useContext(WardicConfigContext)))
+// Module state (#460, Q7): the page's own settings for its wards (probe: behaviour-runes, the scopes
+// round's Q41), what `setupWard` and `makeWard` give: `undefined` until a page gives one.
+let pageConfig: () => WardicConfigValue.WardicConfigValue | undefined = constUndefined
+
+/**
+ * Sets the page's settings for its wards, read where no `WardicConfig` is above (probe: behaviour-runes,
+ * `hooks/setup.ts`): the outermost config, under every one an app nests. Internal.
+ */
+export const setPageConfig = (read: () => WardicConfigValue.WardicConfigValue | undefined): void => {
+  pageConfig = read
+}
+
+/** The nearest `WardicConfig`'s settings, else the page's own, or none. Internal. */
+export const useWardicConfig = (): WardicConfigValue.WardicConfigValue | undefined => {
+  const given = useContext(WardicConfigContext)
+  if (Predicate.isNotNull(given)) return given
+  return pageConfig()
+}
 
