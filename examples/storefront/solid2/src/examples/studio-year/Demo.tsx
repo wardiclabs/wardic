@@ -20,15 +20,12 @@ const AWAY = { duration: 0.2, delay: stagger(0.002) } as const
 const POINTED = { scale: 2, transition: { duration: 0.15 } } as const
 
 /**
- * The studio's year, a glaze a point, as motion and state with no markup: one Batch of SVG circles, so
- * a measure or a family is one change for all of them.
+ * The studio's year, a glaze a point, as state.
  *
  * - `measure()` and `family()` are what the chart shows, and `show(measure)` and `pick(family)` change them.
- * - `shown()` is the glazes of the family picked, and `top()` the measure's highest, the axis's end.
- * - `points` is the Batch: `points.member(id)` is a glaze's handle, spread on its circle. Keyed by
- *   glaze: a new measure moves every point up or down in one change, from where it is; a family picked
- *   shrinks the rest away, and brings them back from the axis.
- * - `pointed()` is the glaze under the pointer: the Batch tells of each hover, and this hears it.
+ * - `shown()` is the glazes of the family picked, `top()` the measure's highest, the axis's end, and
+ *   `yOf(glaze)` how high a glaze's point is drawn for the measure.
+ * - `pointed()` is the glaze under the pointer, and `point(glaze)` says which it is, or none.
  */
 export function createStudioYear() {
   const [measure, setMeasure] = createSignal<MeasureId>("sold")
@@ -36,22 +33,6 @@ export function createStudioYear() {
   const [pointed, setPointed] = createSignal<GlazeYear>()
   const shown = createMemo(() => YEAR.filter((one) => family() === "all" || one.glaze.family === family()))
   const top = createMemo(() => highest(measure()))
-  const yOf = (one: GlazeYear) => PLOT.bottom - (one[measure()] / top()) * (PLOT.bottom - PLOT.top)
-  const points = createBatch({
-    each: shown,
-    key: (one) => one.glaze.id,
-    initial: (one) => ({ x: xOf(one.glaze), y: PLOT.bottom, ...GONE }),
-    animate: (one) => ({ x: xOf(one.glaze), y: yOf(one), scale: 1, opacity: 1 }),
-    transition: WAVE,
-    exit: { ...GONE, transition: AWAY },
-    whileHover: POINTED,
-  })
-  createEffect(points.when("hoverStart"), ({ item }) => {
-    setPointed(item as GlazeYear)
-  })
-  createEffect(points.when("hoverEnd"), () => {
-    setPointed(undefined)
-  })
   return {
     measure,
     family,
@@ -59,14 +40,36 @@ export function createStudioYear() {
     pick: (next: FamilyId | "all") => void setFamily(next),
     shown,
     top,
-    points,
+    yOf: (one: GlazeYear) => PLOT.bottom - (one[measure()] / top()) * (PLOT.bottom - PLOT.top),
     pointed,
+    point: (one: GlazeYear | undefined) => void setPointed(one),
   }
 }
 
 export default function StudioYear() {
   const year = createStudioYear()
-  const named = () => MEASURES.find((one) => one.id === year.measure())!
+  // One Batch of SVG circles, so a measure or a family is one change for all of them: `points.member(id)`
+  // is a glaze's handle, spread on its circle. Keyed by glaze: a new measure moves every point up or
+  // down in one change, from where it is; a family picked shrinks the rest away, and brings them back
+  // from the axis.
+  const points = createBatch({
+    each: year.shown,
+    key: (one) => one.glaze.id,
+    initial: (one) => ({ x: xOf(one.glaze), y: PLOT.bottom, ...GONE }),
+    animate: (one) => ({ x: xOf(one.glaze), y: year.yOf(one), scale: 1, opacity: 1 }),
+    transition: WAVE,
+    exit: { ...GONE, transition: AWAY },
+    whileHover: POINTED,
+  })
+  // The Batch tells of each hover: the glaze under the pointer is the caption's.
+  createEffect(points.when("hoverStart"), ({ item }) => {
+    year.point(item as GlazeYear)
+  })
+  createEffect(points.when("hoverEnd"), () => {
+    year.point(undefined)
+  })
+  // The measure shown, its name and unit: read by the axis, the caption and the table.
+  const named = createMemo(() => MEASURES.find((one) => one.id === year.measure())!)
   const said = (one: GlazeYear) => `${named().unit}${one[year.measure()]}`
 
   return (
@@ -75,7 +78,7 @@ export default function StudioYear() {
         <div class="segmented chart-measures" role="group" aria-label="Measure">
           <For each={MEASURES}>
             {(one) => (
-              <button aria-pressed={year.measure() === one.id ? "true" : "false"} onClick={() => year.show(one.id)}>
+              <button aria-pressed={String(year.measure() === one.id) as "true" | "false"} onClick={() => year.show(one.id)}>
                 {one.name}
               </button>
             )}
@@ -84,7 +87,7 @@ export default function StudioYear() {
         <div class="chips" role="group" aria-label="Family">
           <For each={[{ id: "all", name: "All" } as const, ...FAMILIES]}>
             {(one) => (
-              <button class="chip" aria-pressed={year.family() === one.id ? "true" : "false"} onClick={() => year.pick(one.id)}>
+              <button class="chip" aria-pressed={String(year.family() === one.id) as "true" | "false"} onClick={() => year.pick(one.id)}>
                 {one.name}
               </button>
             )}
@@ -111,7 +114,7 @@ export default function StudioYear() {
         {/* The one boundary here. A Batch plays its members' exits itself, and what keeps a leaving
             point's circle on the page until its exit lands is above it. */}
         <Presence>
-          <For each={year.shown()}>{(one) => <circle class="chart-point" r="4" fill={colourOf(one.glaze)} {...year.points.member(one.glaze.id)} />}</For>
+          <For each={year.shown()}>{(one) => <circle class="chart-point" r="4" fill={colourOf(one.glaze)} {...points.member(one.glaze.id)} />}</For>
         </Presence>
       </svg>
       <figcaption class="chart-caption">

@@ -2,7 +2,7 @@ import { ARCHIVE, search } from "@wardic/example-storefront-shared/archive"
 import { colourOf } from "@wardic/example-storefront-shared/glazes"
 import { createBatch, stagger } from "@wardic/solid"
 import { Presence } from "@wardic/solid/hooks"
-import { createMemo, createSignal, For, isPending, onSettled, untrack } from "solid-js"
+import { createMemo, createSignal, For, isPending, onSettled, Show, untrack } from "solid-js"
 
 /** A result card's size and the gap after it. */
 const CARD = { width: 172, height: 56, gap: 8 }
@@ -20,17 +20,15 @@ const WAVE = { type: "spring", visualDuration: 0.4, bounce: 0.15, delay: stagger
 // And leave quicker than they came, in a wave of their own.
 const AWAY = { duration: 0.18, delay: stagger(0.0008) } as const
 
+/** What the status line says of the pieces, by whether any is on its way. */
+const STATUS = { true: "Moving…", false: "Ready" } as const
+
 /**
- * The studio's archive and a search of it, as motion and state with no markup: 600 pieces in one
- * Batch, so each search is one change, and the pieces that leave go together.
+ * The studio's archive and a search of it, as state.
  *
  * - `query()` is what's searched for, `search(text)` sets it, and `shown()` is what it finds.
- * - `pieces` is the Batch: `pieces.member(id)` is a piece's handle, spread on its card. Keyed by
- *   piece: one that stays moves to its new place, at the speed it has; one that comes back before its
- *   exit lands turns round where it is.
- * - `height()` is the results' height, for as many columns as they have room for, and `fit(element)`
- *   takes the element whose width says how many that is.
- * - `moving()` is whether any piece is on its way.
+ * - `columns()` is how many columns the results have room for, and `height()` their height in as
+ *   many; `fit(element)` takes the element whose width says how many that is.
  */
 export function createArchiveSearch() {
   const [query, setQuery] = createSignal("")
@@ -45,30 +43,34 @@ export function createArchiveSearch() {
     observer.observe(el)
     return () => observer.disconnect()
   })
-  const pieces = createBatch({
-    each: shown,
-    key: "id",
-    initial: (_, i) => ({ ...placeAt(i, untrack(columns)), ...SMALL }),
-    animate: (_, i) => ({ ...placeAt(i, columns()), scale: 1, opacity: 1 }),
-    transition: WAVE,
-    exit: { ...SMALL, transition: AWAY },
-  })
   const height = createMemo(() => Math.ceil(shown().length / columns()) * (CARD.height + CARD.gap))
   return {
     query,
     search: (text: string) => void setQuery(text),
     shown,
-    pieces,
+    columns,
     height,
     fit: (element: HTMLElement) => {
       scroller = element
     },
-    moving: () => isPending(() => pieces.settled()),
   }
 }
 
 export default function ArchiveSearch() {
   const archive = createArchiveSearch()
+  // 600 pieces in one Batch, so each search is one change, and the pieces that leave go together:
+  // `pieces.member(id)` is a piece's handle, spread on its card. Keyed by piece: one that stays moves to
+  // its new place, at the speed it has; one that comes back before its exit lands turns round where it is.
+  const pieces = createBatch({
+    each: archive.shown,
+    key: "id",
+    initial: (_, i) => ({ ...placeAt(i, untrack(archive.columns)), ...SMALL }),
+    animate: (_, i) => ({ ...placeAt(i, archive.columns()), scale: 1, opacity: 1 }),
+    transition: WAVE,
+    exit: { ...SMALL, transition: AWAY },
+  })
+  // Whether any piece is on its way: read once, in the status line.
+  const moving = () => isPending(() => pieces.settled())
 
   return (
     <div class="archive">
@@ -83,7 +85,7 @@ export default function ArchiveSearch() {
       <div class="search-suggestions" role="group" aria-label="Try">
         <For each={SUGGESTIONS}>
           {(suggestion) => (
-            <button class="chip" aria-pressed={archive.query() === suggestion ? "true" : "false"} onClick={() => archive.search(suggestion)}>
+            <button class="chip" aria-pressed={String(archive.query() === suggestion) as "true" | "false"} onClick={() => archive.search(suggestion)}>
               {suggestion}
             </button>
           )}
@@ -99,7 +101,7 @@ export default function ArchiveSearch() {
           <Presence>
             <For each={archive.shown()}>
               {(piece) => (
-                <div class="archive-card" role="listitem" {...archive.pieces.member(piece.id)}>
+                <div class="archive-card" role="listitem" {...pieces.member(piece.id)}>
                   <span class="archive-chip" style={{ background: colourOf(piece.glaze) }} />
                   <span class="archive-words">
                     <strong>{piece.name}</strong>
@@ -115,7 +117,7 @@ export default function ArchiveSearch() {
       </div>
       <p class="archive-status muted" aria-live="polite">
         {archive.shown().length} of {ARCHIVE.length}
-        {archive.query() === "" ? "" : ` for “${archive.query()}”`} · {archive.moving() ? "Moving…" : "Ready"}
+        <Show when={archive.query() !== ""}> for “{archive.query()}”</Show> · {STATUS[String(moving()) as "true" | "false"]}
       </p>
     </div>
   )
