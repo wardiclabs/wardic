@@ -59,20 +59,20 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 
 /** What an Imperative animation animates a Wardic element through: what its spine hands over (`host`). */
-type Animatable = Pick<Spine.ElementSpine, "host">
+type Animatable = Pick<Spine.SubjectSpine, "host">
 
 /** Each mounted Wardic element's spine (Motion's `visualElementStore`), by its Subject. */
 // Module state (#460, Q7): each Wardic element's animatable, held weakly by its Subject.
-const wardicElements = new WeakMap<object, Animatable>()
+const wardedSubjects = new WeakMap<object, Animatable>()
 
 /**
  * Register a mounted Wardic element's spine for the Imperative animations of its Subject (#433): until
  * the returned function, which its unmount calls.
  */
 export const registerAnimatable = (subject: object, spine: Animatable): (() => void) => {
-  wardicElements.set(subject, spine)
+  wardedSubjects.set(subject, spine)
   return () => {
-    if (wardicElements.get(subject) === spine) wardicElements.delete(subject)
+    if (wardedSubjects.get(subject) === spine) wardedSubjects.delete(subject)
   }
 }
 
@@ -209,7 +209,7 @@ export interface Ports<S extends object> {
 
 /** A plain Subject's spine (#433's Q4), its values, and how many of its animations run, which keep it in the gate. */
 interface Plain {
-  readonly spine: Spine.ElementSpine
+  readonly spine: Spine.SubjectSpine
   readonly snapshot: Spine.Snapshot
   readonly id: string
   running: number
@@ -238,11 +238,11 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
   if (Predicate.isNotUndefined(known)) return known
   const id = `wardic-animate-${plainIds++}`
   const snapshot: Spine.Snapshot = Spine.emptySnapshotOf({})
-  const spine = Spine.makeElementSpine({
+  const spine = Spine.makeSubjectSpine({
     runtime: env.runtime,
     gate: env.gate,
     id,
-    element: subject,
+    subject,
     tag: undefined,
     config: () => NO_CONFIG,
     parent: undefined,
@@ -352,7 +352,7 @@ const endFree = (owner: Spine.Running | undefined): boolean => {
 // #746 (ADR-0067, *Amendment (#746)*, decision 10): here, not in the spine, so an app that never animates
 // imperatively ships none of it; the spine hands over what it takes (`SpineHost`).
 const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, given: Config.WardicTransition | undefined, head: Playback.Playhead, hooks: Spine.ImperativeHooks): Spine.ImperativeTrack => {
-  const { snapshot, owners, keepTheRest, element, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, elementRules, measuredPairs, variableValues } = host
+  const { snapshot, owners, keepTheRest, subject, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, subjectRules, measuredPairs, variableValues } = host
   /** A leg of an Imperative animation, forked as a Retarget's are; it lands on its track. */
   // Data-first: a pipe's curried forms are two closures more for every leg (#618, H1).
   const runImperative = (running: Spine.Running, program: Effect.Effect<unknown, never, WardicServices.WardicServices>): void => {
@@ -391,7 +391,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   const reduce = host.reducedMotion()
   const skipped = host.skipAnimations()
   let measured: RetargetLegs.MeasuredPairs | undefined
-  if (Bool.and(Bool.not(Bool.or(reduce, skipped)), Predicate.isNotUndefined(measuring))) measured = Spine.measuredOf(measuredPairs, element, UndefinedOr.getOrThrow(measuring), from, to, snapshot.values, stops, runtime, id)
+  if (Bool.and(Bool.not(Bool.or(reduce, skipped)), Predicate.isNotUndefined(measuring))) measured = Spine.measuredOf(measuredPairs, subject, UndefinedOr.getOrThrow(measuring), from, to, snapshot.values, stops, runtime, id)
   // Built once: a seek or a replay runs the same legs, from the same start, with the same velocities.
   const built = RetargetLegs.legsOf(from, to, given, reduce, skipped, positionalKeys, defaultTransition, readVelocity, undefined, stops, measured, snapshot.values, rests, unitScale)
   const variables = Spine.holdsVariable(variableValues, from, to, stops)
@@ -568,7 +568,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   const duration = (): number =>
     Arr.reduce(built, 0, (longest, leg) => Math.max(longest, Machine.durationOf(machineOf(leg))))
   const machineOf = (leg: RetargetLegs.Leg): Machine.Machine<Frame.Frame<unknown>> => {
-    if (leg._tag === "Blend") return runtime.runSync(Effect.suspend(leg.machine).pipe(InterpolatorRegistry.withKeyRules(elementRules)))
+    if (leg._tag === "Blend") return runtime.runSync(Effect.suspend(leg.machine).pipe(InterpolatorRegistry.withKeyRules(subjectRules)))
     return leg.machine() as Machine.Machine<Frame.Frame<unknown>>
   }
   const stop = (): void => {
@@ -614,7 +614,7 @@ const readiedOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, sub
   // A function given as the target (past the types) that throws is an error at the call, as a key it
   // can't take is: the call takes nothing (#979; ADR-0074 keeps a refusal at the call a throw).
   if (Option.isSome(target.failure)) throw target.failure.value.defect
-  const own = wardicElements.get(subject)
+  const own = wardedSubjects.get(subject)
   if (Predicate.isNotUndefined(own)) return readOwnValues({ subject, target, host: own.host(), plain: undefined })
   const plain = plainOf(env, subjects, subject)
   return readOwnValues({ subject, target, host: plain.spine.host(), plain })

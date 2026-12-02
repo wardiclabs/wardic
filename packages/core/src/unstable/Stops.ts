@@ -87,7 +87,7 @@ const keepAnimatable = (value: unknown, key: string): boolean => {
 
 /** A values map's numbers and strings, its Keyframes set aside (#452, {@link keepAnimatable}): {@link toValues}' one pass. */
 const filtered = (v: object | undefined): Values.Values => {
-  // Per element at mount (#540): statements and a loop.
+  // Per Subject at mount (#540): statements and a loop.
   setAside = undefined
   const out: Record<string, number | string> = {}
   if (Predicate.isUndefined(v)) return out
@@ -215,7 +215,7 @@ const entryOf: (entry: Entry) => Values.Values = Match.type<Entry>().pipe(
  */
 // #134, Motion's `initial={false}`; **Keyframes** (#429, Motion's `use-visual-state.ts`).
 export const resolveInitial = (config: InitialConfig): Values.Values => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (config.initial === false) return entryOf({ entry: config.animate, variants: config.variants, at: "last" })
   return entryOf({ entry: config.initial as object | string | ReadonlyArray<string> | undefined, variants: config.variants, at: "first" })
 }

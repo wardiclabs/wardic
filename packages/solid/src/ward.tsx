@@ -1231,7 +1231,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // to run a watch in its watch Scope (#318, #379): its gesture watches and its drag track.
   interface Mounted {
     readonly element: HTMLElement
-    readonly spine: Spine.ElementSpine
+    readonly spine: Spine.SubjectSpine
     /** Its layout node: made at mount, or as `layout` arrives (#582), which writes it here. */
     layout: ProjectionSystem.NodeHandle | undefined
     /** Makes its layout node on a `layout` that arrived after it mounted (#582); absent unless one was on its way. */
@@ -1557,11 +1557,11 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       })
     }
     let dragTrack = UndefinedOr.map(dragGesture, driveDrag)
-    const spineOptions: Spine.ElementSpineOptions = {
+    const spineOptions: Spine.SubjectSpineOptions = {
       runtime,
       gate,
       id,
-      element: el,
+      subject: el,
       tag: internal.tag,
       config: configNow,
       parent: node.inherited,
@@ -1606,7 +1606,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         if (Predicate.isUndefined(dragTrack)) dragTrack = driveDrag(gesture)
       }
     }
-    const spine = Spine.makeElementSpine(spineOptions)
+    const spine = Spine.makeSubjectSpine(spineOptions)
     // A child back under its key starts where its leaver is drawn (#286), before its first Retarget.
     if (Predicate.isNotUndefined(taken)) spine.seed(taken)
     // Live values in `style` (#130, ADR-0043): followed from the first routed key on.
@@ -1615,7 +1615,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     const unregisterAnimatable = Imperative.registerAnimatable(el, spine)
     const unsubscribe = UndefinedOr.match(controls, {
       onUndefined: () => constVoid,
-      onDefined: (c) => AnimationControls.subscribe(c.controls, AnimationControls.controlledElement(c.set, { custom: () => untrack(() => view.custom), snapshot }, spine.stop)),
+      onDefined: (c) => AnimationControls.subscribe(c.controls, AnimationControls.controlledSubject(c.set, { custom: () => untrack(() => view.custom), snapshot }, spine.stop)),
     })
     const m: Mounted = {
       element: el,

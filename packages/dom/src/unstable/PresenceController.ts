@@ -885,9 +885,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
 
   const ctx: PresenceContextValue = {
     register: (rec) => {
-      registry.set(rec.element, rec)
+      registry.set(rec.subject, rec)
       return () => {
-        registry.delete(rec.element)
+        registry.delete(rec.subject)
       }
     },
     blocksInitial: () => options.initial() === false && firstRender,
@@ -1077,9 +1077,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
    */
   const driveExit = (el: Element, rec: PresenceRecord | undefined, custom: unknown): void => {
     const parts = partsOf(el)
-    exitParts.set(el, Arr.map(parts, (part) => part.element))
+    exitParts.set(el, Arr.map(parts, (part) => part.subject))
     const own = UndefinedOr.match(rec, { onUndefined: () => NO_OWN, onDefined: Arr.of })
-    const byElement = new Map<Element, PresenceRecord>(Arr.map([...own, ...parts], (r) => [r.element, r] as const))
+    const byElement = new Map<Element, PresenceRecord>(Arr.map([...own, ...parts], (r) => [r.subject, r] as const))
     // The nearest element inside the child its Variant children join: one that provides a context.
     const providerOf = (node: Element | null): PresenceRecord | undefined => {
       if (node === null) return undefined
@@ -1091,7 +1091,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     const joinsTo = new Map<PresenceRecord, PresenceRecord>()
     Arr.forEach(parts, (part) => {
       if (Bool.not(treeOf(part).joins)) return
-      UndefinedOr.map(providerOf(part.element.parentElement), (provider) => joinsTo.set(part, provider))
+      UndefinedOr.map(providerOf(part.subject.parentElement), (provider) => joinsTo.set(part, provider))
     })
     const joinersOf = (provider: PresenceRecord): ReadonlyArray<PresenceRecord> => Arr.filter(parts, (part) => joinsTo.get(part) === provider)
     const nodeOf = (node: PresenceRecord, inherited: WardConfig.WardicVariantLabels | undefined): ExitNode => {
@@ -1220,7 +1220,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   const preparedOf = (rec: PresenceRecord, exit: CorePresenceRecord.PresenceExit): PreparedExit => {
     const known = prepared.get(exit)
     if (Predicate.isNotUndefined(known)) return known
-    const el = rec.element
+    const el = rec.subject
     const to = exit.values
     // Seeded from the element's last snapshot, so its exit departs continuously. A key it never
     // animated starts from its Base value's start links (ADR-0022), else at its target.
@@ -1482,7 +1482,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   const watchesIn = (el: Element): ReadonlyArray<PresenceWatch> => {
     if (Predicate.isUndefined(watchesWithin)) {
       const index = new Map<Element, Array<PresenceWatch>>()
-      Iter.forEach(watches, (watch) => UndefinedOr.map(watch.element(), (at) => indexUp(index, at, watch)))
+      Iter.forEach(watches, (watch) => UndefinedOr.map(watch.subject(), (at) => indexUp(index, at, watch)))
       watchesWithin = index
     }
     return Arr.filter(UndefinedOr.match(watchesWithin.get(el), { onUndefined: (): ReadonlyArray<PresenceWatch> => [], onDefined: identity }), (watch) => watches.has(watch))
@@ -1521,7 +1521,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
 
   /** A hook whose element left the page some other way, dropped (#277's PR 5b): not one a held child holds. */
   const dropDetachedWatch = (watch: PresenceWatch): void => {
-    UndefinedOr.map(watch.element(), (at) => {
+    UndefinedOr.map(watch.subject(), (at) => {
       if (Bool.or(at.isConnected, isHeld(at))) return
       watches.delete(watch)
       watch.gone()
@@ -1538,7 +1538,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
    * else its last values, at the velocities its own animation left them.
    */
   const drawnOf = (rec: PresenceRecord): Drawn =>
-    UndefinedOr.match(draws.get(rec.element), {
+    UndefinedOr.match(draws.get(rec.subject), {
       onUndefined: (): Drawn => ({
         values: valuesDrawn(rec.snapshot.current),
         velocities: UndefinedOr.match(rec.velocities, { onUndefined: () => NO_VELOCITIES, onDefined: (of) => ({ ...of() }) }),
@@ -1580,7 +1580,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   /** Where a leaver and the Wardic elements inside it paint now, in the Root frame: each one on the page. */
   const boxesOf = (leaver: Element): ReadonlyMap<Element, Box.Box> => {
     const boxes = new Map<Element, Box.Box>()
-    Arr.forEach([leaver, ...Arr.map(partsOf(leaver), (part) => part.element)], (el) =>
+    Arr.forEach([leaver, ...Arr.map(partsOf(leaver), (part) => part.subject)], (el) =>
       Option.map(projection.rootBoxOf(el), (box) => boxes.set(el, box)))
     return boxes
   }
@@ -1612,8 +1612,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     // Each as drawn, and where it painted: a layout node moves from there (#286's PR 2).
     const boxes = UndefinedOr.match(leaverBoxes.get(leaver), { onUndefined: (): ReadonlyMap<Element, Box.Box> => NO_BOXES, onDefined: identity })
     leaverBoxes.delete(leaver)
-    const seedOf = (rec: PresenceRecord): Drawn => ({ ...drawnOf(rec), box: boxes.get(rec.element) })
-    const paired = sameShape(Arr.map(before, (part) => part.element), after)
+    const seedOf = (rec: PresenceRecord): Drawn => ({ ...drawnOf(rec), box: boxes.get(rec.subject) })
+    const paired = sameShape(Arr.map(before, (part) => part.subject), after)
     if (paired) Arr.forEach(Arr.zip(before, after), ([part, into]) => seeds.set(into, seedOf(part)))
     debug("leave: taken over", { parts: before.length, paired })
     // A twin crossfading out (Q8: D): its leaving Follower goes at once, uncompleted, and the new
@@ -1632,7 +1632,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     // Leaving in this change: it goes as Solid took it, its records and hooks with it.
     takenOver.add(leaver)
     pops.delete(leaver)
-    Arr.forEach([from, ...before], (rec) => registry.delete(rec.element))
+    Arr.forEach([from, ...before], (rec) => registry.delete(rec.subject))
     Arr.forEach(watchesIn(leaver), (watch) => {
       watches.delete(watch)
       watch.gone()
@@ -1780,7 +1780,7 @@ export const propagateTo = (parent: PresenceContextValue | undefined, propagate:
   let disposed = false
   let leaving = false
   ;(watch as (watch: PresenceWatch) => void)({
-    element: presence.anchor,
+    subject: presence.anchor,
     holds: true,
     leave: (_custom, release) => {
       leaving = true

@@ -26,8 +26,8 @@ import * as UndefinedOr from "effect/UndefinedOr"
  * the child's owner so the parent-driven exit reads them after the child leaves.
  */
 export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
-  /** The child's root Subject (the same `el` the spine wires). */
-  readonly element: E
+  /** The child's root Subject (the same `subject` the spine wires). */
+  readonly subject: E
   /** The latest emitted value-map, updated by the spine each frame. */
   readonly snapshot: { current: Values.Values }
   /**
@@ -131,7 +131,7 @@ export interface PresenceContextValue<E extends Subject.Subject = Subject.Subjec
    * when it isn't, and it starts now. Else `start` is called once the child is shown, and the
    * call returned cancels that (the element gone first). Optional: left out, never.
    */
-  readonly hold?: (el: E, start: () => void) => (() => void) | undefined
+  readonly hold?: (subject: E, start: () => void) => (() => void) | undefined
   /**
    * A presence hook's registration: `usePresence`'s and `useIsPresent`'s.
    * Optional: left out, nothing is watched.
@@ -145,24 +145,24 @@ export interface PresenceContextValue<E extends Subject.Subject = Subject.Subjec
    * back under its key), and before any of its child's wards mount (so the elements inside pair).
    * Optional: left out, no child is keyed.
    */
-  readonly made?: (el: E, key: string | number | undefined, twin: boolean) => void
+  readonly made?: (subject: E, key: string | number | undefined, twin: boolean) => void
   /**
    * Where an element mounting now starts, when its child takes over from a leaver: asked once,
    * before its first Retarget. `undefined`: as it would. Optional: left out, never.
    */
-  readonly takeOverOf?: (el: E) => PresenceSeed | undefined
+  readonly takeOverOf?: (subject: E) => PresenceSeed | undefined
 }
 
 /** Tell `presence` a Wardic element was made ({@link PresenceContextValue.made}): nothing without one. */
-export const presenceMade = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E, key: string | number | undefined, twin: boolean): void => {
+export const presenceMade = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E, key: string | number | undefined, twin: boolean): void => {
   if (Predicate.isUndefined(presence)) return
-  UndefinedOr.map(presence.made, (tell) => tell(el, key, twin))
+  UndefinedOr.map(presence.made, (tell) => tell(subject, key, twin))
 }
 
-/** Where `el` starts as it mounts, taking over from a leaver ({@link PresenceContextValue.takeOverOf}): `undefined` as it would. */
-export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E): PresenceSeed | undefined => {
+/** Where `subject` starts as it mounts, taking over from a leaver ({@link PresenceContextValue.takeOverOf}): `undefined` as it would. */
+export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E): PresenceSeed | undefined => {
   if (Predicate.isUndefined(presence)) return undefined
-  return UndefinedOr.map(presence.takeOverOf, (of) => of(el))
+  return UndefinedOr.map(presence.takeOverOf, (of) => of(subject))
 }
 
 /**
@@ -172,7 +172,7 @@ export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceCont
  */
 export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
   /** Its element, once it has one: the child that holds it is the one it belongs to. */
-  readonly element: () => E | undefined
+  readonly subject: () => E | undefined
   /** Whether it holds its child as it leaves, until `release` is called (`usePresence`). */
   readonly holds: boolean
   /**
@@ -202,5 +202,5 @@ export const presenceBlocksInitial = <E extends Subject.Subject>(presence: Prese
  * Whether `el` waits for its child to be shown ({@link PresenceContextValue.hold}): the call
  * that cancels `start`, or `undefined` when it starts now.
  */
-export const presenceHold = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E, start: () => void): (() => void) | undefined =>
-  UndefinedOr.map(presence, (p) => UndefinedOr.map(p.hold, (hold) => hold(el, start)))
+export const presenceHold = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E, start: () => void): (() => void) | undefined =>
+  UndefinedOr.map(presence, (p) => UndefinedOr.map(p.hold, (hold) => hold(subject, start)))

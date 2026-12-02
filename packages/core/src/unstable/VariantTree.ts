@@ -426,7 +426,7 @@ export const inheritedContext = (
   config: VariantConfig,
   parent: WardicVariantContextValue | undefined,
 ): WardicVariantContextValue | undefined => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (isVariantChild(config)) return parent
   return undefined
 }
@@ -531,7 +531,7 @@ export const startingValuesFrom = (
   const atAnimate = startsAtAnimate(config, inherited, presenceBlocks)
   const animate = animateOf(config, inherited, untrack)
   const initial = initialOf(config, inherited)
-  // Per element at mount (#540): statements. Starting at `animate` resolves as `initial={false}`,
+  // Per Subject at mount (#540): statements. Starting at `animate` resolves as `initial={false}`,
   // and its first target is `animate`.
   let from = initial
   let first = initial

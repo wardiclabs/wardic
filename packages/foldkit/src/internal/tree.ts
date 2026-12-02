@@ -30,7 +30,7 @@ const values = new WeakMap<Element, WardicConfigValue.WardicConfigValue>()
 // Module state (#460, Q7): the elements whose Mount has run, held weakly: what a later render's `w.Presence` is told by.
 const mounted = new WeakSet<Element>()
 
-/** The nearest ancestor of `element` that `has` what's looked for, or none at the top. Per element at mount, up the tree. */
+/** The nearest ancestor of `element` that `has` what's looked for, or none at the top. Per Subject at mount, up the tree. */
 export const nearestAncestor = (element: Element, has: (ancestor: Element) => boolean): Element | undefined => {
   const ancestor = element.parentElement
   if (Predicate.isNull(ancestor)) return undefined

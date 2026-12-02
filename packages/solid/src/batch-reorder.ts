@@ -804,7 +804,7 @@ export const bindBatchReorder = <V>(env: BatchMembers.BatchEnv, options: BatchRe
   }
   /** `el`, `value`'s element, observed: its size delivered now, and at each change. */
   const observe = (el: Element, value: V): void => {
-    // Per element at mount, by the hot path's rules: statements.
+    // Per Subject at mount, by the hot path's rules: statements.
     observedValue.set(el, value)
     if (Predicate.isUndefined(sizes)) sizes = new ResizeObserver(onSizes)
     sizes.observe(el)
@@ -828,7 +828,7 @@ export const bindBatchReorder = <V>(env: BatchMembers.BatchEnv, options: BatchRe
    * function, written on its element, now when the places have its index, else at the change that lists it.
    */
   const refOf = (member: number, value: V): ((el: Element) => void) => {
-    // Per element at mount, by the hot path's rules: statements.
+    // Per Subject at mount, by the hot path's rules: statements.
     const memberRef = batch.refOf(member)
     if (resolved.sizesRead) {
       return (el) => {
@@ -1006,7 +1006,7 @@ export const serverBatchReorder = <V>(options: ServerBatchReorderOptions<V>, unt
    * as the client writes it on its element: the size places it.
    */
   const placedOf = (own: Style.Input, value: V): Style.Style => {
-    // Per element at mount, by the hot path's rules: statements.
+    // Per Subject at mount, by the hot path's rules: statements.
     const placed = Style.over(own, base)
     if (Predicate.isUndefined(places.each)) return placed
     return Style.over(sizeStyleOf(places, indexOf(value)), placed)

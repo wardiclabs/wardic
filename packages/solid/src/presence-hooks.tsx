@@ -64,7 +64,7 @@ const watchOf = (
   UndefinedOr.map(usePresenceContext(), (presence) =>
     UndefinedOr.map(presence.watch, (watch) =>
       watch({
-        element: () => element,
+        subject: () => element,
         holds,
         leave: (custom, release) => {
           setPresent(false)

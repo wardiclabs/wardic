@@ -1,7 +1,7 @@
 /**
  * The motion spine's Retarget (ADR-0005), on every binding: what an element does from its mount on
  * when its target changes. A binding mounts the element, resolves its Override stack reactively
- * ({@link resolutionOf}), and calls {@link ElementSpine.retarget} on each change, read where its
+ * ({@link resolutionOf}), and calls {@link SubjectSpine.retarget} on each change, read where its
  * reactivity doesn't track; everything a Retarget does is here:
  *
  *   end the running legs -> carry the keys no entry sets back to their Base values (ADR-0022) ->
@@ -92,13 +92,13 @@ export const presenceTreeOf = (c: Config.SpineConfig): PresenceRecord.PresenceTr
  * An element's ref that tells its presence it was made (#286, ADR-0048): its `key`, read once, and
  * whether it's a twin. With no presence, `set` itself: nothing is made per element.
  */
-export const madeWith = <E extends Subject.Subject>(presence: PresenceRecord.PresenceContextValue<E> | undefined, set: (el: E) => void, c: Config.SpineConfig): ((el: E) => void) => {
+export const madeWith = <E extends Subject.Subject>(presence: PresenceRecord.PresenceContextValue<E> | undefined, set: (subject: E) => void, c: Config.SpineConfig): ((subject: E) => void) => {
   if (Predicate.isUndefined(presence)) return set
   const key = c.key
   const twin = Predicate.isNotUndefined(c.layoutId)
-  return (el) => {
-    PresenceRecord.presenceMade(presence, el, key, twin)
-    set(el)
+  return (subject) => {
+    PresenceRecord.presenceMade(presence, subject, key, twin)
+    set(subject)
   }
 }
 
@@ -142,12 +142,12 @@ export const exitTargetOf = (config: ExitConfig, presenceCustom: unknown, state:
   return { values: target.values, transition: VariantTarget.transitionOfTarget(target.transition, config.transition), name, keyframes: target.keyframes, failure: target.failure }
 }
 
-/** A list's exit groups (#297): each name, with the keys it's the last to set, on its own transition else `element`. */
-const exitGroupsOf = (targets: ReadonlyArray<VariantTarget.NamedTarget>, element: Config.WardicTransition | undefined): ReadonlyArray<PresenceRecord.ExitGroup> =>
+/** A list's exit groups (#297): each name, with the keys it's the last to set, on its own transition else `wardTransition`. */
+const exitGroupsOf = (targets: ReadonlyArray<VariantTarget.NamedTarget>, wardTransition: Config.WardicTransition | undefined): ReadonlyArray<PresenceRecord.ExitGroup> =>
   Arr.map(targets, (target, i) => ({
     name: target.name as string,
     values: Rec.filter(target.values, (_, key) => Bool.not(Arr.some(Arr.drop(targets, i + 1), (later) => Object.hasOwn(later.values, key)))),
-    transition: VariantTarget.transitionOfTarget(target.transition, element),
+    transition: VariantTarget.transitionOfTarget(target.transition, wardTransition),
   }))
 
 /** A config given as a value or as an accessor, as an accessor. A config is always an object, so a function is the accessor. */
@@ -200,10 +200,10 @@ const keyTransitionOf = (
   groups: ReadonlyArray<ReadonlySet<string>> | undefined,
   key: string,
   transition: Config.WardicTransition | undefined,
-  element: Config.WardicTransition | undefined,
+  wardTransition: Config.WardicTransition | undefined,
 ): Config.WardicTransition | undefined => {
   if (Predicate.isUndefined(groups)) return transition
-  return groupTransitionOf(resolution, groups, Option.getOrElse(Arr.findFirstIndex(groups, (group) => group.has(key)), () => -1), transition, element, undefined, identity)
+  return groupTransitionOf(resolution, groups, Option.getOrElse(Arr.findFirstIndex(groups, (group) => group.has(key)), () => -1), transition, wardTransition, undefined, identity)
 }
 
 /** A key's velocity in the Snapshot, 0 with none (#448). Per key, per Retarget: a guard. */
@@ -448,7 +448,7 @@ const groupTransitionOf = (
   groups: ReadonlyArray<ReadonlySet<string>> | undefined,
   i: number,
   transition: Config.WardicTransition | undefined,
-  element: Config.WardicTransition | undefined,
+  wardTransition: Config.WardicTransition | undefined,
   extraDelay: ((name: string | undefined) => number) | undefined,
   reuse: (transition: Config.WardicTransition) => Config.WardicTransition,
 ): Config.WardicTransition | undefined => {
@@ -456,8 +456,8 @@ const groupTransitionOf = (
   if (Bool.and(i === 0, Bool.not(Arr.isArray(resolution.variant)))) return transition
   const layer = resolution.layers[i]
   // A list's returns: the element's, at its whole orchestration's delay.
-  if (Predicate.isUndefined(layer)) return staggeredOf(element, extraOf(extraDelay, undefined), reuse)
-  return staggeredOf(VariantTarget.transitionOfTarget(layer.transition, element), extraOf(extraDelay, layer), reuse)
+  if (Predicate.isUndefined(layer)) return staggeredOf(wardTransition, extraOf(extraDelay, undefined), reuse)
+  return staggeredOf(VariantTarget.transitionOfTarget(layer.transition, wardTransition), extraOf(extraDelay, layer), reuse)
 }
 
 /** No names. */
@@ -877,7 +877,7 @@ const splitLegsOf = (
   resolution: Resolution,
   listed: boolean,
   transition: Config.WardicTransition | undefined,
-  element: Config.WardicTransition | undefined,
+  wardTransition: Config.WardicTransition | undefined,
   extraDelay: ((name: string | undefined) => number) | undefined,
   reuse: (transition: Config.WardicTransition) => Config.WardicTransition,
   reduce: boolean,
@@ -902,7 +902,7 @@ const splitLegsOf = (
     if (Rec.isEmptyRecord(picked)) return
     let followed: RetargetLegs.Follows | undefined
     if (i === returnsAt) followed = follow
-    const groupLegs = RetargetLegs.legsOf(from, picked, groupTransitionOf(resolution, groups, i, transition, element, extraDelay, reuse), reduce, skipped, positionalKeys, defaultTransition, velocities, followed, stops, measured, current, rests, unitScale)
+    const groupLegs = RetargetLegs.legsOf(from, picked, groupTransitionOf(resolution, groups, i, transition, wardTransition, extraDelay, reuse), reduce, skipped, positionalKeys, defaultTransition, velocities, followed, stops, measured, current, rests, unitScale)
     Arr.forEach(groupLegs, (built) => {
       legs.push(built)
       tags.push(i)
@@ -1216,7 +1216,7 @@ const measuringOf = (found: ReadonlyArray<string> | undefined, keyframes: Keyfra
  * stops (`many`, #460). `undefined` with none. When the batch can't take them, they switch, as pairs
  * it couldn't read do, reported on `runtime` with the element's `id`.
  */
-export const measuredOf = (measured: MeasuredPairs.Shape, element: Subject.Subject, keys: ReadonlyArray<string>, from: Values.Values, to: Values.Values, values: Values.Values, many: RetargetLegs.StopsByKey | undefined, runtime: Pick<WardicServices.Runner<never>, "runFork">, id: string): RetargetLegs.MeasuredPairs | undefined => {
+export const measuredOf = (measured: MeasuredPairs.Shape, subject: Subject.Subject, keys: ReadonlyArray<string>, from: Values.Values, to: Values.Values, values: Values.Values, many: RetargetLegs.StopsByKey | undefined, runtime: Pick<WardicServices.Runner<never>, "runFork">, id: string): RetargetLegs.MeasuredPairs | undefined => {
   const pairs: Record<string, { readonly from: number | string; readonly to: number | string }> = {}
   Arr.forEach(keys, (key) => {
     if (RetargetLegs.hasManyStops(many, key)) return
@@ -1227,7 +1227,7 @@ export const measuredOf = (measured: MeasuredPairs.Shape, element: Subject.Subje
   })
   if (Rec.isEmptyRecord(pairs)) return undefined
   // Its report made only for pairs asked, not once an element (#979, row 8): nearly every Retarget asks none.
-  return measured.measure(element, pairs, values, pairsFailedOn("wardic.spine: a Retarget's Measured pairs failed", runtime, { id }))
+  return measured.measure(subject, pairs, values, pairsFailedOn("wardic.spine: a Retarget's Measured pairs failed", runtime, { id }))
 }
 
 /** How Measured pairs the batch couldn't take are reported under `message`, on `runtime`, each time (#979, row 8). */
@@ -1924,7 +1924,7 @@ export interface StartLinks {
  * from its Base value's start links (ADR-0022), read from the Subject kept at the exit.
  */
 export const presenceRecordOf = <E extends Subject.Subject>(
-  element: E,
+  subject: E,
   start: Start,
   exitOf: (custom: unknown, inherited: Config.WardicVariantLabels | undefined) => ExitTarget,
   links: StartLinks,
@@ -1933,7 +1933,7 @@ export const presenceRecordOf = <E extends Subject.Subject>(
   reducedMotion: () => boolean,
   skipAnimations: () => boolean,
 ): PresenceRecord.PresenceRecord<E> => ({
-  element,
+  subject,
   snapshot: { current: { ...start.initialValues } },
   exitOf,
   tree,
@@ -1962,7 +1962,7 @@ export const tellStarted = (live: LiveRoutes | undefined, legs: ReadonlyArray<Re
 
 // A Batch member's hold's slot (#665, #746; #672's Q14: the spine's, so it reads no Batch code).
 /** What a Batch member's hold reads of what its element's spine hands over (#746). */
-export type HoldHost = Pick<SpineHost, "element" | "gate" | "id" | "snapshot" | "owners" | "giveUp" | "keepTheRest" | "driven" | "returning">
+export type HoldHost = Pick<SpineHost, "subject" | "gate" | "id" | "snapshot" | "owners" | "giveUp" | "keepTheRest" | "driven" | "returning">
 
 /**
  * A Batch member's element's hold on the groups it takes from its Batch: its transform, or its opacity,
@@ -1986,7 +1986,7 @@ export interface MemberHold {
 
 /** How a spine finds its element a Batch member's, and makes its hold. */
 export interface MemberHolds {
-  readonly isMember: (element: Subject.Subject) => boolean
+  readonly isMember: (subject: Subject.Subject) => boolean
   readonly make: (host: HoldHost) => MemberHold
 }
 
@@ -2013,9 +2013,9 @@ export const provideMemberHolds = (given: MemberHolds): void => {
 // Module state (#460, Q7): held weakly by the element, so it goes with it.
 const DRAG_HOOKS = new WeakMap<Subject.Subject, (on: boolean) => void>()
 
-/** `element`'s drag hook told `on`, when its spine has one: its binding's drag start and end, and a drag's claim. */
-export const tellDrag = (element: Subject.Subject, on: boolean): void => {
-  UndefinedOr.map(DRAG_HOOKS.get(element), (tell) => tell(on))
+/** `subject`'s drag hook told `on`, when its spine has one: its binding's drag start and end, and a drag's claim. */
+export const tellDrag = (subject: Subject.Subject, on: boolean): void => {
+  UndefinedOr.map(DRAG_HOOKS.get(subject), (tell) => tell(on))
 }
 
 /**
@@ -2050,8 +2050,8 @@ export interface SpineDrag {
   readonly takeRelease: (retargeted: { readonly x: boolean; readonly y: boolean }) => boolean
 }
 
-/** What {@link makeElementSpine} reads. */
-export interface ElementSpineOptions {
+/** What {@link makeSubjectSpine} reads. */
+export interface SubjectSpineOptions {
   /** The provider runtime the legs fork on. */
   readonly runtime: WardicServices.Runner<WardicServices.WardicServices>
   /** The provider-owned flush gate (ADR-0006). */
@@ -2059,7 +2059,7 @@ export interface ElementSpineOptions {
   /** The element's gate id. */
   readonly id: string
   /** The mounted element. */
-  readonly element: Subject.Subject
+  readonly subject: Subject.Subject
   /** Its tag, for a Handoff's check (its Environment routes some keys by it): `undefined` when it isn't known. */
   readonly tag: string | undefined
   /** Its config now, read where the binding doesn't track. */
@@ -2212,7 +2212,7 @@ export interface SpineHost {
   readonly reducedMotion: () => boolean
   /** Whether its animations are skipped now (#468). */
   readonly skipAnimations: () => boolean
-  readonly element: Subject.Subject
+  readonly subject: Subject.Subject
   readonly positionalKeys: ReducedMotion.PositionalKeys["Service"]
   readonly defaultTransition: DefaultTransition.DefaultTransition["Service"]
   /** The Environment's unit scale, its legs' rest thresholds' for `x`, `y` and `z` (ADR-0069 decision 8). */
@@ -2240,7 +2240,7 @@ export interface SpineHost {
   readonly recordFrame: (value: Values.Values) => void
   readonly runtime: WardicServices.Runner<WardicServices.WardicServices>
   /** Its Variable values' Key rule (#55): a blend's are built with it. */
-  readonly elementRules: ReadonlyArray<InterpolatorRegistry.KeyRule>
+  readonly subjectRules: ReadonlyArray<InterpolatorRegistry.KeyRule>
   /** The Environment's Measured pairs (#430, #672). */
   readonly measuredPairs: MeasuredPairs.Shape
   /** The Environment's Variable values (#55, #672). */
@@ -2248,7 +2248,7 @@ export interface SpineHost {
 }
 
 /** A mounted element's spine. */
-export interface ElementSpine {
+export interface SubjectSpine {
   /** A Retarget toward `resolution`: called by the binding on each change of its target, untracked. */
   readonly retarget: (resolution: Resolution) => void
   /** Follow the element's Live values in `style` (#130), from its first routed key on. */
@@ -2287,13 +2287,13 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
  * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its
  * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
  * its Retarget's token: a Retarget ends the token before it starts its own legs, and {@link
- * ElementSpine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
+ * SubjectSpine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
  * run leaves the loop at once, and its fiber ends Superseded, inline (ADR-0027, decision 5,
  * *Amendment (#200)*). A leg the token didn't reach is interrupted (`endLeg`). The runtime's own
  * fiber Scope interrupts what's left when the provider ends.
  */
-export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => {
-  const { animation, byName, canStart, config, defaultTransition, diagnostics, element, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, tag, variableValues } = options
+export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => {
+  const { animation, byName, canStart, config, defaultTransition, diagnostics, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, subject, tag, variableValues } = options
   // The Environment's unit scale (ADR-0069 decision 8, #883): read from the runtime the spine already holds,
   // so no binding passes it; 1, Motion's own, unless the Environment's Layers give another.
   const unitScale = unitScaleOf(runtime)
@@ -2304,7 +2304,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
   let quiet = start.quiet
   // Its Variable values (#55, ADR-0035 *Amendment (#55)*): the Key rule bound to this element,
   // added to each leg it starts, so a `var()` end blends what it resolves to here.
-  const elementRules = [variableValues.values(element)]
+  const subjectRules = [variableValues.values(subject)]
   const recordFrame = recordFrameOf(presence)
   // Whether its animations are skipped (#468): never, with nothing given.
   const skipAnimations = UndefinedOr.match(options.skipAnimations, { onUndefined: () => constFalse, onDefined: identity })
@@ -2327,7 +2327,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     featuresSeen = services
     const timelines = Context.getOrUndefined(services as Context.Context<Timelines.Timelines>, Timelines.Timelines)
     if (Predicate.isUndefined(timelines)) return undefined
-    timelineKeys = timelines.keysOf({ runtime, gate, id, element, live: routes })
+    timelineKeys = timelines.keysOf({ runtime, gate, id, subject, live: routes })
     return timelineKeys
   }
 
@@ -2635,7 +2635,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     }
     // Per leg (#460): a statement, Effect's calls data-first.
     let built = Effect.suspend(leg.machine)
-    if (variables) built = InterpolatorRegistry.withKeyRules(built, elementRules)
+    if (variables) built = InterpolatorRegistry.withKeyRules(built, subjectRules)
     return Effect.flatMap(built, (machine) => Machine.run(machine, sink, running))
   }
 
@@ -2749,7 +2749,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
         keepTheRest,
         reducedMotion: options.reducedMotion,
         skipAnimations,
-        element,
+        subject,
         positionalKeys,
         defaultTransition,
         unitScale,
@@ -2765,7 +2765,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
         id,
         recordFrame,
         runtime,
-        elementRules,
+        subjectRules,
         measuredPairs,
         variableValues,
       }
@@ -2783,13 +2783,13 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     // An app with no Batch has no way to make one, nor any member.
     const holds = memberHoldsNow()
     if (Predicate.isUndefined(holds)) return undefined
-    if (!holds.isMember(element)) return undefined
+    if (!holds.isMember(subject)) return undefined
     memberHold = holds.make(host())
     return memberHold
   }
   // A draggable element's drag tells it as it holds `x`/`y` and hands them back: a member's hold hears.
   if (Predicate.isNotUndefined(options.dragAxis)) {
-    DRAG_HOOKS.set(element, (on) => {
+    DRAG_HOOKS.set(subject, (on) => {
       const member = holdNow()
       if (Predicate.isNotUndefined(member)) member.drag(on)
     })
@@ -2945,9 +2945,9 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
 
     // The Retarget's transitions, read before its keys: a key already there asks its own for a
     // velocity (#448).
-    const elementTransition = VariantTree.ownOrInherited(c.transition, parent)
+    const wardTransition = VariantTree.ownOrInherited(c.transition, parent)
     // The base target's own transition (#277): the keys its entry drives animate on it.
-    const baseTransition = VariantTarget.transitionOfTarget(resolution.transition, elementTransition)
+    const baseTransition = VariantTarget.transitionOfTarget(resolution.transition, wardTransition)
     // Fold the per-child stagger delay (ADR-0007) into the effective
     // transition.delay = base.delay + computedDelay. extraDelay() is read
     // at Retarget time so a re-snapshot before this start is reflected. Each name's keys take that
@@ -3035,7 +3035,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       // Its transition asked last, for a key already there alone: per key, per Retarget. A quiet
       // mount's never asks (#475): Motion animates nothing at a first render that starts at its
       // `animate`, whatever velocity its transition gives (`animation-state.ts`, `shouldAnimate`).
-      if (still && Predicate.isUndefined(stops) && (quiet || !RetargetLegs.givesVelocity(keyTransitionOf(resolution, groups, key, transition, elementTransition), key))) {
+      if (still && Predicate.isUndefined(stops) && (quiet || !RetargetLegs.givesVelocity(keyTransitionOf(resolution, groups, key, transition, wardTransition), key))) {
         if (Predicate.isUndefined(stays)) stays = new Set()
         stays.add(key)
         if (Predicate.isUndefined(there)) there = {}
@@ -3145,7 +3145,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
     // animation is skipped (#468): the keys found above, and those Keyframes of two stops start from their first.
     let measured: RetargetLegs.MeasuredPairs | undefined
     if (!reduce && !skipped && (Predicate.isNotUndefined(measuring) || Predicate.isNotUndefined(keyframesNow))) {
-      measured = measuredOf(measuredPairs, element, measuringOf(measuring, keyframesNow), from, fresh, snapshot.values, manyStops, runtime, id)
+      measured = measuredOf(measuredPairs, subject, measuringOf(measuring, keyframesNow), from, fresh, snapshot.values, manyStops, runtime, id)
     }
     let told: ToldNames | undefined
     if (!silent) told = namesToldOf(animation, resolution, lastResolution)
@@ -3159,7 +3159,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
       retargetLegs = RetargetLegs.legsOf(from, fresh, transition, reduce, skipped, positionalKeys, defaultTransition, readVelocity, follow, manyStops, measured, snapshot.values, rests, unitScale)
     }
     if (Predicate.isNotUndefined(groups)) {
-      const split = splitLegsOf(fresh, from, groups, resolution, listed, transition, elementTransition, extraDelay, options.reuse, reduce, skipped, positionalKeys, defaultTransition, readVelocity, follow, manyStops, measured, snapshot.values, rests, unitScale)
+      const split = splitLegsOf(fresh, from, groups, resolution, listed, transition, wardTransition, extraDelay, options.reuse, reduce, skipped, positionalKeys, defaultTransition, readVelocity, follow, manyStops, measured, snapshot.values, rests, unitScale)
       retargetLegs = split.legs
       legGroups = split.tags
     }
@@ -3440,7 +3440,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
  * one at mount; `sink` as it is otherwise. `config` reads it untracked.
  */
 export const withOnUpdate = (sink: FlushGate.Sink, atMount: Config.SpineConfig["onUpdate"], config: () => Config.SpineConfig): FlushGate.Sink => {
-  // Per element at mount: most have none, and pay a check.
+  // Per Subject at mount: most have none, and pay a check.
   if (Predicate.isUndefined(atMount)) return sink
   return {
     ...sink,

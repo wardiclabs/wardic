@@ -31,7 +31,7 @@ export interface TimelineKeysOptions {
   readonly runtime: WardicServices.Runner<WardicServices.WardicServices>
   readonly gate: FlushGate.Shape
   readonly id: string
-  readonly element: Subject.Subject
+  readonly subject: Subject.Subject
   /** Its routed `style` keys: each key's Atom, which describes its derivation. */
   readonly live: LiveAtoms
 }

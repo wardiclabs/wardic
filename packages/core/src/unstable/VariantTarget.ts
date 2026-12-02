@@ -256,11 +256,11 @@ const transitionEndOf = (given: unknown): Values.Values | undefined => {
  * is, the same object each call, so a memo of it holds (#460: a copy per call made Solid 2's variant
  * node re-run its orchestration's readers at every gesture, `UNSTABLE_MEMO_OUTPUT`).
  */
-export const transitionOfTarget = (own: Config.WardicVariantTransition | undefined, element: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
-  if (Predicate.isUndefined(own)) return element
+export const transitionOfTarget = (own: Config.WardicVariantTransition | undefined, wardTransition: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
+  if (Predicate.isUndefined(own)) return wardTransition
   if (!("inherit" in own)) return own as Config.WardicTransition
   const { inherit, ...rest } = own
-  if (inherit === true) return { ...element, ...rest } as Config.WardicTransition
+  if (inherit === true) return { ...wardTransition, ...rest } as Config.WardicTransition
   return rest as Config.WardicTransition
 }
 
