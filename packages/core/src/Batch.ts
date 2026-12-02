@@ -232,8 +232,8 @@ interface State<S> {
   readonly free: Array<number>
   /**
    * What each member owes of a long task's time (`FirstSteps`): its first step (`NaN`, or less than 0 for one
-   * set off in a held frame's Late window), then what its first frame was held, which its second leaves out,
-   * then 0. 0 for a member that started partway (`startAt`), which keeps the frame timeline's time, and where
+   * set off in the Late window of a frame told late by its lag), then its first frame's lateness, which its second
+   * leaves out, then 0. 0 for a member that started partway (`startAt`), which keeps the frame timeline's time, and where
    * the Frame loop tells no late frame.
    */
   owed: Float64Array
@@ -1059,7 +1059,7 @@ export const step = <S>(self: Batch<S>, dt: number): boolean => {
 
 /**
  * Writes every member where it is now, with no step, then flushes the writer: a change that started its
- * members from their targets (`retarget`'s `from`), drawn now, before the page paints, where the run would
+ * members from their targets (`retarget`'s `from`), committed now, before the frame is drawn, where the run would
  * draw it at its next tick.
  */
 // #712: a Batch Reorder group's first read of its element places its items at once. Once a change, over

@@ -47,12 +47,12 @@ interface Held<V> {
 /**
  * Values shared by key and counted: the first hold of a key opens its value with `open`, later holds
  * share it, and the last one's release closes it with `close`. A key is held by identity and never
- * hashed, so a DOM node is its own key. `open` runs inline, so it mustn't wait.
+ * hashed, so an element, or a scene's object, is its own key. `open` runs inline, so it mustn't wait.
  *
  * @example
  * // One listener set per container, however many readers hold it
  * const containers = SharedSource.counted(
- *   (container: Element) => ({ remove: listenTo(container) }),
+ *   (container: object) => ({ remove: listenTo(container) }),
  *   (listening) => Effect.sync(listening.remove),
  * )
  * const listening = yield* containers(list) // held until the current Scope closes

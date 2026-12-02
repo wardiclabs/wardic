@@ -25,19 +25,19 @@
  * Three locked design decisions (this session's grills):
  *   - FLUSHED at the end of the Frame loop's tick (ADR-0033): the gate registers a hook on
  *     the Environment's loop (`afterTick`), so everything a tick writes is applied at the end
- *     of that tick, inside the Clock's callback, and paints in that Refresh frame. A write
+ *     of that tick, inside the Clock's callback, and drawn in that Refresh frame. A write
  *     made outside a tick (a drag's move, a `release` from a task, an effect a sink's hook ran,
  *     a Tier 2 `Stream` on `Clock.ticks` subscribed after the loop) still requests a
  *     Refresh frame, only if one is not already pending, and the hook withdraws that request
  *     when it flushes first. `flush` does NOT auto-reschedule, so an idle accumulator
  *     requests no frames — the next `write` does. The frames come from the Environment's
  *     `RefreshFrameSource` (ADR-0031): `@wardic/dom`'s is its runtime's frame callback. No binding
- *     asks its runtime for frames itself. A Tier 2 `Stream` that writes here paints in
+ *     asks its runtime for frames itself. A Tier 2 `Stream` that writes here is drawn in
  *     the loop's frame or the next one, by its subscription order (ADR-0033): run it on the
- *     loop (`Machine.run`) to paint with it.
+ *     loop (`Machine.run`) to be drawn with it.
  *   - ONE flush per frame: all dirty elements flush together. The one exception
  *     is `flushPass` (ADR-0018): a projection Measure pass's own writes are applied
- *     at the end of its task, so a new layout never paints without its projection.
+ *     at the end of its task, so a new layout is never drawn without its projection.
  *   - ONE sink shape (ADR-0034): a sink is the element its patch is committed onto. The gate
  *     also removes a key its last patch had and this one doesn't (a dragged element's raise
  *     once it's dropped, ADR-0016 *Amendment (Reorder)*), restoring the element's own
@@ -90,7 +90,7 @@ export interface FlushSink {
    * pass's `flushPass`), inside the binding's `batch` with every other element's switch that
    * flush: a binding drops its Starting style from its `style` here,
    * so its framework removes those keys and the commit writes the first frame in the same
-   * Refresh frame, with no paint in between.
+   * Refresh frame, with nothing drawn in between.
    */
   readonly beforeFirstCommit?: (() => void) | undefined
   /**
@@ -238,7 +238,7 @@ export interface FlushGate {
    * `pass()` runs are recorded; each recorded entry is `project`ed and committed once, and
    * marked clean. Everything else stays dirty for its flush. A write made by an effect a sink's
    * hook runs (a Solid effect) takes the ordinary path. The Projection system calls it at the
-   * end of a task, so a new layout never paints without its projection.
+   * end of a task, so a new layout is never drawn without its projection.
    */
   readonly flushPass: (pass: () => void) => void
   /**

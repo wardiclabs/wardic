@@ -37,7 +37,7 @@ export interface MountAnimation {
   readonly stops?: RetargetLegs.StopsByKey | undefined
   /**
    * Whether it's a **Skipped animation** (#468): every key lands on its first frame, so its Appear
-   * animation takes 0 s, holding its end from first paint. Part of its key; left out when it isn't.
+   * animation takes 0 s, holding its end from the first frame drawn. Part of its key; left out when it isn't.
    */
   readonly skipped?: boolean | undefined
   /** Its **Transform template** (#443): its stops drawn through it, as the client draws them. Left out with none. */

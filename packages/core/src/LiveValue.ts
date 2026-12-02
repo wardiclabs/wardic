@@ -326,7 +326,8 @@ export const jump: {
   }),
 )
 
-/** Motion's spring, for the physics a follow's spring leaves out (`motion-dom`'s `springDefaults`). */
+/** Motion's spring, for the physics a follow's spring leaves out (Motion's `springDefaults`). */
+// `motion-dom`'s `springDefaults`.
 const MOTION_PHYSICS = { stiffness: 100, damping: 10, mass: 1 } as const
 
 /** Motion's follower's rest thresholds, for those a spring or an inertia leaves out (`follow()`'s). */
@@ -630,8 +631,8 @@ export interface ScrollTransform {
  * How a Live value derives from a container's scroll, in no Environment's terms: the scroll it
  * reads, as `scroll` was given it; whether it reads how far the container is scrolled (`current`) or
  * its progress; on which axis; and each `transform` it went through since, in order. An Environment
- * that can run a scroll-linked value with the scroll itself, as the DOM's native scroll timelines do (a
- * **Timeline value**), reads it to decide whether it can, and how.
+ * that can run a scroll-linked value with the scroll itself, as `@wardic/dom` can (a **Timeline value**),
+ * reads it to decide whether it can, and how.
  */
 export interface ScrollDerivation {
   /** The scroll's options, as `scroll` was given them. */
@@ -723,8 +724,8 @@ export const derivesAs: {
  * How `atom` derives from a container's scroll, now: one of `scroll`'s values, an Atom
  * `derivesAs` one, or a `transform` over either, a `transform` over that, and so on; `None` for any
  * other, a `spring` or a `velocity` of one among them. Read again while nothing it derives from
- * changed, it's the same object. An Environment reads it to run the value on a native scroll timeline
- * where it can (a **Timeline value**).
+ * changed, it's the same object. An Environment reads it to run the value with the scroll itself where it
+ * can, as `@wardic/dom` can (a **Timeline value**).
  *
  * @example
  * const { scrollYProgress } = yield* LiveValue.scroll({ container })

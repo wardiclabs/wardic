@@ -152,3 +152,22 @@ Behaviour is unchanged. The browser tests and the layout lab's drives read the s
 3. **`IntersectionOptions.margin` is `unknown`,** as `ScrollOptions.offset` is (#234). Core passes it on, and the Environment reads it in its own syntax: `@wardic/dom` takes the web's `rootMargin` string, as it takes `root` as an element. The bindings' `createInView` and `viewport.margin` keep Motion's string. Rejected: keeping `string`.
 
 Breaking for binding and Environment authors, who read `Probe` directly, during the 1.0.0 release candidates. Behaviour is unchanged.
+
+
+## Amendment (#1053, 2026-12-02): core's docs in core's words, "draw" for "paint", and a lint guard for them
+
+#609 (#558's docs pass) took the DOM's, CSS's and the browsers' terms out of core's docs, by review alone. #1052's review found more: the Frame loop's `window*` names, which read as the DOM's global, and about 35 doc comments naming the DOM, a browser, CSS's `cubic-bezier()` or the page, and saying "paint" for what core's frames do. A browser paints; a scene renders; a terminal Environment would do neither.
+
+**Decided** (Q1–Q13, all as recommended):
+1. **Core says "draw"** (Q1): "the frame draws it", "before the frame is drawn". It was already core's word for what an Environment does with a Subject's values ("a Subject: any object its Environment draws"). The glossary has **Draw**. Rejected: "render", which is a binding's or a server's render (and the glossary's **Project** avoids it), and "shown", which reads as visibility.
+2. **The rule, as #609 left it, written down** (Q2, Q5):
+   - A doc comment in core, exported or internal, names no DOM, CSS or browser concept. One that points at the DOM Environment names the package, `@wardic/dom`, and says what it does in core's words ("`@wardic/dom`'s are elements, the strings it looks up in the scope, and lists of them").
+   - A `//` note is the maintainer's, and keeps a platform's facts ("a browser throws Illegal invocation", Firefox's repeated timestamp, a measurement in Chromium), but says core's own ideas in core's words: "the flush gate commits what a tick writes", not "paints".
+   - Element, px, viewport, a layout node and a binding's `style` are core's own words, and stay.
+3. **JavaScript engines aren't platforms** (Q3): V8, JavaScriptCore and TurboFan run core in Node and Bun too, and internal docs may name them where they explain a form.
+4. **Motion's source in `//` notes** (Q4): a doc comment keeps Motion's name (`findSpring`, `springDefaults`); `motion-dom`'s paths, commits and versions go in a `//` note beside it.
+5. **A Late frame, not a held frame** (Q7, Q11, Q12): #1050 called a frame a long task delayed "held", which is Foldkit's **Held frame** (ADR-0071, decision 32). It's a **Late frame**, the glossary's word and `Clock.LateFrames`', told by its lag or by its gap: `FirstSteps.lateByLag` and `lateByGap` (were `lateFor` and `heldFor`), the Frame loop's `tickLateByLag` and `tickLateByGap` (were `tickLate` and `tickHeld`).
+6. **The guard** (Q8): `eslint.config.js`' `wardic/core-doc-words` reads core's `/**` comments, not its `//` notes, and rejects, as they're written, the platforms' names: `DOM` and the names it starts (`DOMRect`), HTML, CSS, `requestAnimationFrame`, `cancelAnimationFrame`, rAF, Chromium, Chrome, Blink, Firefox, Gecko, Safari and WebKit (so `@wardic/dom` and a blink animation pass); and, in any case, the words browser, page, document, selector, paint (and its forms), `cubic-bezier` and `motion-dom`. A commit's hash, which it can't tell from a word, goes in a `//` note by review. It has no exceptions: `index.ts`' "page is at" a docs link reads "reference is at". Main failed it at 39 places.
+7. **This amendment** (Q13), which the guard's message names. ADRs aren't rewritten: they say what was decided, in that day's words.
+
+Behaviour is unchanged; the renames are internal.

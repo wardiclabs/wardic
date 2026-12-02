@@ -7,7 +7,7 @@
 //
 // - PL1: a node moved in a long task while another moves: its second step leaves the task's time out, a
 //   frame's step as on time; the moving one steps the task's time.
-// - PL2: a node moved in the Late window of a frame a long task held, which an after-tick pass steps in
+// - PL2: a node moved in the Late window of a frame a long task delayed, which an after-tick pass steps in
 //   that frame: its first step is the frame's dt, and its second leaves the task's time out. Its frames are
 //   a 30 Hz display's, so a step that left it out of the first would show (1/60 s, not 1/30).
 // - PL3: PL2's node, the coordinator stepping again at dt 0 after a Late round (a run started in the
@@ -97,7 +97,7 @@ const once: Machine.Machine<Frame.Frame<number>> = Machine.make({
 })
 
 /**
- * The held frame's run for PL2 and PL3, on 30 Hz frames: `a` moving, then `b` moved inside the held frame's
+ * The late frame's run for PL2 and PL3, on 30 Hz frames: `a` moving, then `b` moved inside the late frame's
  * tick, and with `lateRun`, a run started there too. `b`'s x translate after its first step and its second,
  * `a`'s step between them, and whether `b`'s pass ran in the Late window.
  */
@@ -111,7 +111,7 @@ const movedInHeldFrame = async (lateRun: boolean) => {
     await endOfTask()
   }
   const inWindow = passesInWindow(e)
-  // b moves inside the held frame's tick, so its pass runs after the tick, in the frame's Late window.
+  // b moves inside the late frame's tick, so its pass runs after the tick, in the frame's Late window.
   onNextTick(e, () => {
     b.style.left = "200px"
     nodeB.notify()
@@ -138,7 +138,7 @@ describe("a layout animation started while others run (#1028)", () => {
       fireFrame()
       await endOfTask()
     }
-    // The long task: b moves, and the frame it holds runs HELD ms late.
+    // The long task: b moves, and the frame it delays runs HELD ms late.
     b.style.left = "200px"
     nodeB.notify()
     await endOfTask()
@@ -156,7 +156,7 @@ describe("a layout animation started while others run (#1028)", () => {
     e.dispose()
   })
 
-  it("PL2: a node moved in a held frame's Late window steps that frame's dt, then leaves the task's time out", async () => {
+  it("PL2: a node moved in a late frame's Late window steps that frame's dt, then leaves the task's time out", async () => {
     const run = await movedInHeldFrame(false)
     expect(run.inWindow, "b's pass ran in the Late window").toEqual([true])
     expect(run.first, "b's first step, after the tick: the frame's dt").toBeCloseTo(at(F30), 6)
@@ -186,7 +186,7 @@ describe("a layout animation started while others run (#1028)", () => {
       fireFrame()
       await endOfTask()
     }
-    // The long task: the release, and the frame it holds runs HELD ms late.
+    // The long task: the release, and the frame it delays runs HELD ms late.
     node.dragEnd()
     await endOfTask()
     fireLateFrame(HELD)

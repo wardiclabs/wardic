@@ -3403,7 +3403,7 @@ export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => 
 
   // A child back under its key (#286): its values and velocities from where the leaver is drawn, a
   // projected element's own translate among them (#363). Drawn at the end of the task, so nothing
-  // paints the element at its `initial` first: not in the mount effect it's called in, where the
+  // draws the element at its `initial` first: not in the mount effect it's called in, where the
   // first commit's Starting-style switch would flush Solid 2 inside an effect.
   const seed = (from: PresenceRecord.PresenceSeed): void => {
     const values = from.values

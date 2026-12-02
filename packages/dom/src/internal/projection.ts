@@ -477,7 +477,7 @@ interface Flight {
   readonly curve: FlightCurve | undefined
   /**
    * What it owes of a long task's time (#1028, core's `unstable/FirstSteps`): its first step, until it's taken,
-   * then what of that frame a long task held, which its second step leaves out, then 0. 0 from the start where
+   * then that frame's lateness, which its second step leaves out, then 0. 0 from the start where
    * the Frame loop carries no reader of its ticks.
    */
   owed: number

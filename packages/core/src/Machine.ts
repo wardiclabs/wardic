@@ -1389,7 +1389,7 @@ const resolveAnimate: (options: AnimateOptions) => ResolvedAnimate = cachedResol
  */
 // #77, #91. One leaf over one frame time, as Motion's `JSAnimation` is (#226): each step adds its `dt`
 // (clamped at `MAX_DT`) and reads the run's pass, the time into it and its direction off the total, so a
-// tick across a turn paints that tick's value, not the turn. Then `delay(options.delay)`, and its own
+// tick across a turn draws that tick's value, not the turn. Then `delay(options.delay)`, and its own
 // span, `wardic.animate`.
 export const animate = (from: number, to: number, options: AnimateOptions = NO_OPTIONS): Machine<Frame.Frame<number>> => {
   const resolved = resolveAnimate(options)
@@ -1625,8 +1625,9 @@ const trackKey = (track: Track): string => track.key
 /**
  * `progress`'s run with every key blended at the progress `at` reads off its Frame. On the per-frame path
  * (ADR-0025): a loop over the keys and their lanes, laid out with the leg, not `Rec.map`, which spreads the
- * record and then reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
+ * record and then reassigns every key.
  */
+// #63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC.
 // In place (#895, ADR-0030 *Amendment (#895)*): its record and its Frame are its run's, made at `start()` and
 // rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
 const blendedBy = <F extends Frame.Frame<unknown>>(

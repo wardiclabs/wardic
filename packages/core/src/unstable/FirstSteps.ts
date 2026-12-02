@@ -1,7 +1,7 @@
 /**
  * The late-frame rule's reader of the Frame loop's ticks, for a run that keeps the rule for each thing it
  * moves, each begun at its own time: a long task delays a frame, whose dt then holds the task's time, and a
- * thing begun in that task, or in the held frame after its tick, takes none of it. The loop carries its
+ * thing begun in that task, or in the late frame after its tick, takes none of it. The loop carries its
  * `Reader`: what one made now owes, and the dt of each of its steps while it owes one. A loop that carries
  * none (a test's own) is read with `owingNothing`, under which nothing owes.
  *

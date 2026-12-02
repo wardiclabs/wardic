@@ -73,7 +73,7 @@
 //   on: each other member is told, each change lands; a member a change doesn't move is told at its play.
 //   `flush`, a step's or a draw's, and `onFrame` are reported once until they return.
 // - B35 (#1026): a run that starts with a member taken over partway, its start on the frame timeline (a
-//   Handoff's), keeps the ticks' dt where the loop tells a frame a long task held: made in that task, its
+//   Handoff's), keeps the ticks' dt where the loop tells a frame a long task delayed: made in that task, its
 //   member is where a Batch stepped by hand at those dts is, the task's time in its second step.
 // - B36 (#1028): a member set off from rest while the run goes on, in a long task, takes none of the task's
 //   time: its first frame ran late, past the line since it was made, so its first step is a 60 Hz frame,
@@ -84,8 +84,8 @@
 // - B38 (#1028): a run that starts in a long task: each member it starts with takes none of the task's time,
 //   one that starts partway keeping the ticks' dt; one whose `startAt` reads `NaN`, taking nothing over, as the
 //   first.
-// - B39 (#1028): a member set off in the Late window of a frame a long task held, first stepped at the next
-//   tick, leaves what that frame was held out of its first step.
+// - B39 (#1028): a member set off in the Late window of a frame a long task delayed, first stepped at the next
+//   tick, leaves that frame's lateness out of its first step.
 // - B40 (#1028): a member entering the slot of one that left while it moved, in a long task while the run
 //   goes on, takes none of the task's time either: the slot is still in its moving list.
 // - B41 (#1028): a change a Playhead drives (`animate`), played in a long task while the run goes on, takes
@@ -1097,7 +1097,7 @@ describe("a Batch (#665)", () => {
     }),
   )
 
-  effect.effect("B35: a run with a member taken over partway keeps the ticks' dt through a frame a long task held (#1026)", () =>
+  effect.effect("B35: a run with a member taken over partway keeps the ticks' dt through a frame a long task delayed (#1026)", () =>
     Effect.gen(function* () {
       const { loop, advance, at } = yield* lateLoop()
       const context = yield* Layer.build(loop)
@@ -1110,7 +1110,7 @@ describe("a Batch (#665)", () => {
       at.ran = 1010
       Batch.retarget(batch, [slot], () => 100, { startAt: () => 0.5 })
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
-      // The frame the task held: due at 1000, run at 1100. The next, at 1116.67, its dt the task's time.
+      // The frame the task delayed: due at 1000, run at 1100. The next, at 1116.67, its dt the task's time.
       yield* advance(F, 1000, 1100)
       yield* advance(0.11667, 1116.67, 1116.67)
       Batch.retarget(byHand, [handSlot], () => 100, { startAt: () => 0.5 })
@@ -1142,7 +1142,7 @@ describe("a Batch (#665)", () => {
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
       yield* advance(F, 1000, 1000)
       // Set off in a long task, at 1010 ms, while the run goes on, and the member moving turned. The frame the
-      // task held: due at 1016.67, run at 1105. The next, at 1116.67, its dt the task's time.
+      // task delayed: due at 1016.67, run at 1105. The next, at 1116.67, its dt the task's time.
       at.ran = 1010
       Batch.retarget(batch, [joining], () => 100)
       Batch.retarget(batch, [moving], () => 200)
@@ -1180,7 +1180,7 @@ describe("a Batch (#665)", () => {
       yield* advance(F, 1016.67, 1017)
       yield* advance(F, 1033.33, 1034)
       expect(Batch.get(batch, onTime, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
-      // In a long task, taken over half a second in: the frame the task held, then one whose dt holds it.
+      // In a long task, taken over half a second in: the frame the task delayed, then one whose dt holds it.
       at.ran = 1040
       Batch.retarget(batch, [partway], () => 100, { startAt: () => 0.5 })
       yield* advance(F, 1050, 1140)
@@ -1198,7 +1198,7 @@ describe("a Batch (#665)", () => {
       const fresh = Batch.enter(batch, "fresh", { x: 0 })
       const partway = Batch.enter(batch, "partway", { x: 0 })
       const overNothing = Batch.enter(batch, "over nothing", { x: 0 })
-      // Set off, and the run started, in a long task at 1010 ms: the frame it held, due at 1000, run at 1100.
+      // Set off, and the run started, in a long task at 1010 ms: the frame it delayed, due at 1000, run at 1100.
       at.ran = 1010
       Batch.retarget(batch, [fresh], () => 100)
       Batch.retarget(batch, [partway], () => 100, { startAt: () => 0.5 })
@@ -1206,14 +1206,14 @@ describe("a Batch (#665)", () => {
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
       yield* advance(F, 1000, 1100)
       yield* advance(0.1 + F, 1116.67, 1116.67)
-      // Its first frame, told late, the run's first: a frame's dt, then the 100 ms that frame was held left out.
+      // Its first frame, told late, the run's first: a frame's dt, then the 100 ms that frame was late left out.
       expect(Batch.get(batch, fresh, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
       expect(Batch.get(batch, partway, "x")).toBeCloseTo(byHand(transition, [F, 0.1 + F], () => 0.5), 9)
       expect(Batch.get(batch, overNothing, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
       yield* Fiber.interrupt(run)
     }).pipe(Effect.scoped))
 
-  effect.effect("B39: a member set off in the Late window of a frame a long task held leaves that out of its first step (#1028)", () =>
+  effect.effect("B39: a member set off in the Late window of a frame a long task delayed leaves that out of its first step (#1028)", () =>
     Effect.gen(function* () {
       const { loop, advance, at } = yield* lateLoop()
       const context = yield* Layer.build(loop)
@@ -1257,7 +1257,7 @@ describe("a Batch (#665)", () => {
       Batch.retarget(batch, [moving], () => 100)
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
       yield* advance(F, 1000, 1000)
-      // Played in a long task at 1010 ms; the frame it held, due at 1016.67, run at 1105.
+      // Played in a long task at 1010 ms; the frame it delayed, due at 1016.67, run at 1105.
       at.ran = 1010
       Batch.play(Batch.animate(batch, [driven], () => 100, { transition, head: Playback.make() }))
       yield* advance(F, 1016.67, 1105)
@@ -1273,7 +1273,7 @@ describe("a Batch (#665)", () => {
       const transition = { type: "tween", duration: 1, ease: "linear" } as const
       const batch = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
       const driven = Batch.enter(batch, "driven", { x: 0 })
-      // Played, and the run started, in a long task at 1010 ms: the frame it held, due at 1000, run at 1100.
+      // Played, and the run started, in a long task at 1010 ms: the frame it delayed, due at 1000, run at 1100.
       at.ran = 1010
       Batch.play(Batch.animate(batch, [driven], () => 100, { transition, head: Playback.make() }))
       const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })

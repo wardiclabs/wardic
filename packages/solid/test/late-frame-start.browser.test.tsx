@@ -1,7 +1,7 @@
 // An animation started in a long task begins at its first painted frame (#1026). A long task delays the
 // frame after it, whose timestamp is the time it was due, from before the task ran on, so the next frame's
 // dt holds the task's time. The DOM's Frame loop tells a frame whose callback ran more than 25 ms after its
-// timestamp (40 before #1028), and a run made in the task leaves what that frame was held out of its second
+// timestamp (40 before #1028), and a run made in the task leaves that frame's lateness out of its second
 // step. Real frames.
 //
 // - HL1: a list's rows entering in a task that then runs on for 60 ms, as a filter's mount of nine cards
@@ -10,16 +10,16 @@
 // - HL2 (#1028): a Batch's members, the same: a filter's cards entering in a task that runs on for 60 ms while
 //   the cards before them still fade in, those moving to their new places. A Batch is one run, so before #1028
 //   members joining it while it ran took the task's time on their second frame, 0 → 0.06 → 0.28.
-// - HL3 (#1028): HL1's rows, in a task that holds the frame due during it 36 ms. Past two 60 Hz frames, the
+// - HL3 (#1028): HL1's rows, in a task that delays the frame due during it 36 ms. Past two 60 Hz frames, the
 //   frame after it is stamped a frame late, so its dt holds a frame of the task's time; short of the old 40 ms
 //   line, the rows took it at their second frame, 0.06 → 0.17. The hold is timed from the frames' timestamps:
-//   a plain 30 ms task held the frame from under one frame to just past two, by where in a frame it began,
+//   a plain 30 ms task delayed the frame from under one frame to just past two, by where in a frame it began,
 //   and hitched in 4 runs of 14. Their second step is held to 0.1, a frame's 0.056 and not two; the rest of
 //   the fade to HL1's 0.15, which a frame dropped on a loaded host stays under.
-// - HL4 (#1050): a row mounted after a frame a 100 ms task held, before the next, while another fades in.
-//   Chromium stamps the frame after a held one at the last vsync the held one ran past, so its dt holds the
+// - HL4 (#1050): a row mounted after a frame a 100 ms task delayed, before the next, while another fades in.
+//   Chromium stamps the frame after a late one at the last vsync the late one ran past, so its dt holds the
 //   task's time, and the row took it as its first step, 0 → 0.28. Its gap is more than one and a half of the
-//   frames' interval, so the frame was held, and a first step there is one interval: no step over 0.1.
+//   frames' interval, so the frame is late, and a first step there is one interval: no step over 0.1.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import { createBatch, wardic, WardicProvider } from "@wardic/solid"
@@ -103,7 +103,7 @@ describe("an animation started in a long task begins at its first painted frame 
     unmount()
   })
 
-  it("HL4: a row mounted between a frame a long task held and the next, while another fades in, takes a frame's step first, not the task's (#1050)", async () => {
+  it("HL4: a row mounted between a frame a long task delayed and the next, while another fades in, takes a frame's step first, not the task's (#1050)", async () => {
     const { host, setItems, unmount } = await rows()
     // Row 4 fades in: the loop runs.
     setItems([1, 2, 3, 4])

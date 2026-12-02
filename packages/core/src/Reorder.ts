@@ -43,7 +43,7 @@ import { dual } from "./internal/dual.ts"
 // Motion's Reorder/types.ts @ 16c6122. Tier 2 (ADR-0008): Effect-free, for binding and Environment authors.
 export type Axis = "x" | "y" | "xy"
 
-/** An item as `check` sees it: its value and its layout box, its place in the list, not where it paints while it's dragged. */
+/** An item as `check` sees it: its value and its layout box, its place in the list, not where it's drawn while it's dragged. */
 // Motion's `ItemData` (Reorder/types.ts @ 16c6122). Tier 2 (ADR-0008).
 export interface ItemData<V> {
   /** The item's value in the list. */
@@ -212,7 +212,8 @@ interface Line<V> {
   readonly max: number
 }
 
-/** Motion's `"xy"` branch (check-reorder.ts:17-51 at 16c6122). */
+/** Motion's `"xy"` branch. */
+// `check-reorder.ts:17-51` at 16c6122.
 const checkReorderXY = <V>(
   order: ReadonlyArray<ItemData<V>>,
   index: number,

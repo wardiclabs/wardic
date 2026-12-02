@@ -50,7 +50,7 @@ export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshF
 /**
  * The DOM's late frames, for its Frame loop (`Clock.LateFrames`): `requestAnimationFrame`'s timestamps are on
  * `performance.now()`'s timebase, the Clock's `now()`, so a frame whose callback ran more than 25 ms after its
- * timestamp was held by a long task.
+ * timestamp was delayed by a long task.
  */
 // #1026; 25 ms since #1028 (Q11), 40 before, Motion's line for "main thread work" (`MAX_START_DELAY`,
 // motion-dom 14.6 `resolve-start-time.mjs`). ADR-0027 *Amendment (#1028)* has the sources (Chromium's
@@ -70,7 +70,7 @@ export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshF
 //   are shorter, so there a 25–33 ms hold hitches too, and 25 catches it.
 // - What 25 costs: nothing at 60 Hz or faster, since the rule leaves a step of a 60 Hz frame or less alone.
 //   Slower, a misread trims one step of a new run to 1/60 s: no jump, it lands half a frame later. Telling a
-//   frame late is the line's one use: since #1050 a frame a long task held is told by its gap too (core's
-//   `FirstSteps.heldFor`), which WebKit and Gecko need, stamping a held frame near when it ran, so that it never
-//   reads late. Before, the line also trimmed a run that waited past it for its first frame (#1048).
+//   frame late is the line's one use: since #1050 a frame a long task delayed is told by its gap too (core's
+//   `FirstSteps.lateByGap`), which WebKit and Gecko need, stamping a late frame near when it ran, so that it
+//   never reads late. Before, the line also trimmed a run that waited past it for its first frame (#1048).
 export const LateFramesDomLive = Layer.succeed(Clock.LateFrames, { ranAfter: 25 })

@@ -1392,19 +1392,19 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     await endOfTask()
   }
 
-  // A frame a long task held: due at 1032.67 ms, its callback ran at 1100, 67.33 ms after its timestamp,
+  // A frame a long task delayed: due at 1032.67 ms, its callback ran at 1100, 67.33 ms after its timestamp,
   // past this test's 40 ms line (`Clock.LateFrames`; the DOM's before #1028). The Clock keeps the timestamps,
   // so the frame after it, at 1116.67, has a dt of 0.084, the task's time in it.
   const LATE = { ranAfter: 40 } as const
 
-  // FL1: what was running catches up at the frame after, as before. A run made in the task, or in the held
-  // frame's tick, wasn't on the page before that frame ran: its second step leaves the 67.33 ms out, so it
+  // FL1: what was running catches up at the frame after, as before. A run made in the task, or in the late
+  // frame's tick, wasn't running before that frame ran: its second step leaves the 67.33 ms out, so it
   // begins at its first painted frame and doesn't jump on its second.
-  it("FL1: a run made in a long task, or in the frame it held, leaves what that frame was held out of its second step, where what was running takes the whole dt", async () => {
+  it("FL1: a run made in a long task, or in the frame it delayed, leaves that frame's lateness out of its second step, where what was running takes the whole dt", async () => {
     const h = await makeHarness({ lateFrames: LATE })
     let inTick: CountingRun | undefined
     const running = h.start(counting(Infinity), (f) => {
-      // In the held tick: a run made in it takes its Late step there.
+      // In the late frame's tick: a run made in it takes its Late step there.
       if (f.value.length === 3 && Predicate.isUndefined(inTick)) inTick = h.start(counting(Infinity))
     })
     await endOfTask()
@@ -1412,7 +1412,7 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     await frame(h, 1000)
     h.frames.setNow(1016)
     await frame(h, 1016)
-    // Made in the task, before the held frame: its first step is there.
+    // Made in the task, before the late frame: its first step is there.
     const before = h.start(counting(Infinity))
     await endOfTask()
     h.frames.setNow(1100)
@@ -1420,15 +1420,15 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     h.frames.setNow(1116.67)
     await frame(h, 1116.67)
     expect(dtsOf(running.received), "what was running: every dt").toEqual([Clock.NOMINAL_DT, 0.016, 0.01667, 0.084].map((dt) => expect.closeTo(dt, 6)))
-    expect(dtsOf(before.received), "made in the task: a frame, then the hold left out").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
-    expect(dtsOf(inTick!.received), "made in the held frame: its Late step, then the hold left out").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
+    expect(dtsOf(before.received), "made in the task: a frame, then the lateness left out").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
+    expect(dtsOf(inTick!.received), "made in the late frame: its Late step, then the lateness left out").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
   })
 
   // FL2: a run made in a long task begins at its first frame, however that frame is stamped: here at 1090, near
   // when it ran, 2 ms on, the 74 ms since the frame before in its dt and its gap. Its gap is more than one and a
-  // half of the frames' interval (#1050), so the frame was held, and a run's first step there is one interval.
+  // half of the frames' interval (#1050), so the frame is late, and a run's first step there is one interval.
   // What was running takes the 74 ms.
-  it("FL2: a run made in a long task takes one interval as its first step, at a held frame stamped when it ran", async () => {
+  it("FL2: a run made in a long task takes one interval as its first step, at a late frame stamped when it ran", async () => {
     const h = await makeHarness({ lateFrames: LATE })
     const running = h.start(counting(Infinity))
     await endOfTask()
@@ -1447,9 +1447,9 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     expect(dtsOf(waiting.received), "made at 1020, its first frame run at 1092: an interval, then the tick's").toEqual([0.01667, 0.01667].map((dt) => expect.closeTo(dt, 4)))
   })
 
-  // FL3: a last-lane run (the projection's coordinator) made in the held frame's tick takes its first step
-  // at the next tick, whose dt holds the hold: it leaves it out there.
-  it("FL3: a last-lane run made in the frame a long task held leaves what it was held out of its first step, at the next tick", async () => {
+  // FL3: a last-lane run (the projection's coordinator) made in the late frame's tick takes its first step
+  // at the next tick, whose dt holds the lateness: it leaves it out there.
+  it("FL3: a last-lane run made in the frame a long task delayed leaves its lateness out of its first step, at the next tick", async () => {
     const h = await makeHarness({ lateFrames: LATE })
     let last: CountingRun | undefined
     h.start(counting(Infinity), (f) => {
@@ -1470,8 +1470,8 @@ describe("the Frame loop: a run's first step (#1026)", () => {
   })
 
   // FL4: a run on the frame timeline (a Handoff's legs, an Appear animation's `currentTime` its start)
-  // keeps the ticks' dt through the held frame: its time is the timestamps'.
-  it("FL4: a run on the frame timeline, made in a long task, takes the ticks' dt through the frame it held", async () => {
+  // keeps the ticks' dt through the late frame: its time is the timestamps'.
+  it("FL4: a run on the frame timeline, made in a long task, takes the ticks' dt through the frame it delayed", async () => {
     const h = await makeHarness({ lateFrames: LATE })
     h.start(counting(Infinity))
     await endOfTask()
@@ -1537,10 +1537,10 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL7 (#1048): a frame a long task held still trims on 30 Hz frames. Stamped when it ran, as WebKit stamps
+  // FL7 (#1048): a frame a long task delayed still trims on 30 Hz frames. Stamped when it ran, as WebKit stamps
   // one, its own gap holds the task, and the median of the last three gaps is a 30 Hz frame. A run made at the
   // task's start takes one interval as its first step, 1/30 s (#1050; a 60 Hz frame before).
-  it("FL7: on 30 Hz frames, a run made in a long task takes one interval as its first step, at a held frame stamped when it ran", async () => {
+  it("FL7: on 30 Hz frames, a run made in a long task takes one interval as its first step, at a late frame stamped when it ran", async () => {
     const h = await runningOn([1000, 1000 + F30, 1000 + 2 * F30])
     const waiting = await madeAt(h, 1000 + 2 * F30 + 1)
     await frame(h, 1150, 1150.5)
@@ -1550,11 +1550,11 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL8 (#1048): a held frame's own gap doesn't lift the interval. On 60 Hz frames, a task holds the next one
+  // FL8 (#1048): a late frame's own gap doesn't lift the interval. On 60 Hz frames, a task delays the next one
   // 35 ms after the last, stamped when it ran: the median of the last three gaps is a 60 Hz frame, the frame
-  // was held by the rest, and a run made at the task's start takes one interval as its first step. Read on the
-  // held frame's gap alone, the interval would be 35 ms, and the run would take it.
-  it("FL8: on 60 Hz frames, the gap of the held frame a run is first stepped at doesn't lift the interval", async () => {
+  // is late by the rest, and a run made at the task's start takes one interval as its first step. Read on the
+  // late frame's gap alone, the interval would be 35 ms, and the run would take it.
+  it("FL8: on 60 Hz frames, the gap of the late frame a run is first stepped at doesn't lift the interval", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     const waiting = await madeAt(h, 1034.33)
     await frame(h, 1068.33, 1068.83)
@@ -1564,8 +1564,8 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL9 (#1048): the frames' interval is a 30 Hz frame at most. Frames 100 ms apart, held one after another,
-  // keep it at 33.3 ms, so each is held by the rest: a run made just after one takes one interval as its first
+  // FL9 (#1048): the frames' interval is a 30 Hz frame at most. Frames 100 ms apart, late one after another,
+  // keep it at 33.3 ms, so each is late by the rest: a run made just after one takes one interval as its first
   // step, 1/30 s (#1050; a 60 Hz frame before), not the 100 ms.
   it("FL9: on frames 100 ms apart, a run takes a 30 Hz frame as its first step: the interval is a 30 Hz frame at most", async () => {
     const h = await runningOn([1000, 1100, 1200])
@@ -1578,10 +1578,10 @@ describe("the Frame loop: a run's first step (#1026)", () => {
   })
 
   // FL10 (#1048): the time between bursts is no frame's gap, so a burst's first tick times none. After a rest,
-  // on 60 Hz frames, a run made beside one just started, in a task that holds the burst's second frame 35 ms,
+  // on 60 Hz frames, a run made beside one just started, in a task that delays the burst's second frame 35 ms,
   // stamped when it ran, takes one interval as its first step: the gaps before the rest time it. Timed across
-  // the rest, the last gaps would be the rest's and the held frame's own, and the interval a 30 Hz frame's.
-  it("FL10: after a rest, a run made in a long task takes one interval as its first step at a burst's held second frame", async () => {
+  // the rest, the last gaps would be the rest's and the late frame's own, and the interval a 30 Hz frame's.
+  it("FL10: after a rest, a run made in a long task takes one interval as its first step at a burst's late second frame", async () => {
     const h = await makeHarness({ lateFrames: LINE_25 })
     h.start(counting(3))
     await endOfTask()
@@ -1597,11 +1597,11 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL11 (#1050): a frame a long task held, stamped when it ran (as WebKit stamps one), holds the task in its own
+  // FL11 (#1050): a frame a long task delayed, stamped when it ran (as WebKit stamps one), holds the task in its own
   // gap. A run made at the task's end, beside one running, waited 1 ms for it, under the line, and took its whole
   // 50.67 ms. Its gap is more than one and a half of the frames' interval, the median of the last three gaps: the
-  // frame was held by the rest, and a run's first step there leaves it out, one interval.
-  it("FL11: a run made at a long task's end takes one interval as its first step, at a held frame stamped when it ran", async () => {
+  // frame is late by the rest, and a run's first step there leaves it out, one interval.
+  it("FL11: a run made at a long task's end takes one interval as its first step, at a late frame stamped when it ran", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     const made = await madeAt(h, 1083)
     await frame(h, 1084, 1084)
@@ -1611,10 +1611,10 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL12 (#1050): a run made in the held frame's own tick, as a sink starts one, takes its Late step at that
+  // FL12 (#1050): a run made in the late frame's own tick, as a sink starts one, takes its Late step at that
   // frame's dt. Stamped when it ran, as WebKit stamps one, the frame isn't told late, so the run owed nothing
-  // and took the held 50.67 ms. It leaves what the frame was held out, one interval.
-  it("FL12: a run made in a held frame's tick, stamped when it ran, takes one interval as its Late step", async () => {
+  // and took the late frame's 50.67 ms. It leaves the frame's lateness out, one interval.
+  it("FL12: a run made in a late frame's tick, stamped when it ran, takes one interval as its Late step", async () => {
     const h = await makeHarness({ lateFrames: LINE_25 })
     let inTick: CountingRun | undefined
     h.start(counting(Infinity), (f) => {
@@ -1629,10 +1629,10 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL13 (#1050): a frame a long task held, stamped at the newest vsync, as Gecko stamps one (those during the
+  // FL13 (#1050): a frame a long task delayed, stamped at the newest vsync, as Gecko stamps one (those during the
   // task coalesced): it reads 1 ms late and holds the task in whole frames, 50 ms. A run made at the task's end
   // took all of it; it takes one interval.
-  it("FL13: a run made at a long task's end takes one interval as its first step, at a held frame stamped at the newest vsync", async () => {
+  it("FL13: a run made at a long task's end takes one interval as its first step, at a late frame stamped at the newest vsync", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     const made = await madeAt(h, 1083.5)
     await frame(h, 1083.33, 1084.3)
@@ -1642,11 +1642,11 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL14 (#1050): Chromium stamps a held frame at the vsync due during the task, and the frame after it at the
-  // last vsync the held one ran past, so that frame's gap holds the task. A run made between them, after the held
+  // FL14 (#1050): Chromium stamps a late frame at the vsync due during the task, and the frame after it at the
+  // last vsync the late one ran past, so that frame's gap holds the task. A run made between them, after the late
   // frame's window (a timer, a fetch's callback), took its whole 33.33 ms; it takes one interval. A run made in
   // the task leaves it out of its second step, as before (FL1).
-  it("FL14: a run made between a held frame and the next takes one interval as its first step, at a frame stamped at the last vsync passed", async () => {
+  it("FL14: a run made between a late frame and the next takes one interval as its first step, at a frame stamped at the last vsync passed", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     await frame(h, 1050, 1083.5)
     const made = await madeAt(h, 1084)
@@ -1657,11 +1657,11 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL15 (#1050): with runs going on, WebKit runs the frame after a held one 1–2 ms later, then the next 9–12 ms
+  // FL15 (#1050): with runs going on, WebKit runs the frame after a late one 1–2 ms later, then the next 9–12 ms
   // after that (the #1050 probe). The interval is the median of the last three gaps, 12 ms there, so the 12 ms
   // frame is on time and a run made before it takes its whole dt. The smaller of the last two would read 1 ms
   // and trim it to that.
-  it("FL15: a short gap after a held frame doesn't make the next frame read held", async () => {
+  it("FL15: a short gap after a late frame doesn't make the next frame read late", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     await frame(h, 1084, 1084)
     await frame(h, 1085, 1085)
@@ -1674,9 +1674,9 @@ describe("the Frame loop: a run's first step (#1026)", () => {
   })
 
   // FL16 (#1050): a binding's hint (Foldkit's patch, a later callback of the same frame) reopens the window of
-  // the frame the loop ticked: a run made then takes its Late step at that tick's dt, and leaves out what the
-  // frame was held, as one made in the tick does (FL12). The hint told it nothing held, and it took 50.67 ms.
-  it("FL16: a run made under a hint in a held frame, stamped when it ran, takes one interval as its Late step", async () => {
+  // the frame the loop ticked: a run made then takes its Late step at that tick's dt, and leaves out the
+  // frame's lateness, as one made in the tick does (FL12). The hint told it nothing late, and it took 50.67 ms.
+  it("FL16: a run made under a hint in a late frame, stamped when it ran, takes one interval as its Late step", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     await frame(h, 1084, 1084)
     h.loop.hint(1084)
@@ -1689,9 +1689,9 @@ describe("the Frame loop: a run's first step (#1026)", () => {
   })
 
   // FL17 (#1050): the same in a frame its tick told late, stamped when it was due, as Chromium stamps one: a run
-  // made under the hint takes its Late step at the tick's dt and leaves the hold out of its second, as one made in
-  // the tick does (FL1). The hint told it nothing late, and its second step took the 33.33 ms the frame after held.
-  it("FL17: a run made under a hint in a frame told late leaves the hold out of its second step", async () => {
+  // made under the hint takes its Late step at the tick's dt and leaves the lateness out of its second, as one made in
+  // the tick does (FL1). The hint told it nothing late, and its second step took the 33.33 ms the frame after carried.
+  it("FL17: a run made under a hint in a frame told late leaves the lateness out of its second step", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     await frame(h, 1050, 1083.5)
     h.loop.hint(1050)
@@ -1703,11 +1703,11 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     )
   })
 
-  // FL18 (#1050): WebKit's frame after a held one comes 1–2 ms later, and the next 9–12 ms after that. The interval
-  // is the median of the last five gaps, so neither the held gap nor the 1 ms one moves it: the 9 ms frame and the
+  // FL18 (#1050): WebKit's frame after a late one comes 1–2 ms later, and the next 9–12 ms after that. The interval
+  // is the median of the last five gaps, so neither the late gap nor the 1 ms one moves it: the 9 ms frame and the
   // on-time one after it are on time, and a run made before either takes its whole dt. The median of the last
-  // three read 9 ms at the on-time frame, held by 7.67, and trimmed a run there to 9 ms.
-  it("FL18: after a held frame and a 1 ms one, a 9 ms frame and the on-time frame after it don't read held", async () => {
+  // three read 9 ms at the on-time frame, late by 7.67, and trimmed a run there to 9 ms.
+  it("FL18: after a late frame and a 1 ms one, a 9 ms frame and the on-time frame after it don't read late", async () => {
     const h = await runningOn([1000, 1016.67, 1033.33])
     await frame(h, 1084, 1084)
     await frame(h, 1085, 1085)

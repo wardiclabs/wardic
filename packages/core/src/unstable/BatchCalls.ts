@@ -390,7 +390,7 @@ export const isMember: Predicate.Refinement<unknown, Imperative.BatchMember> = /
 /**
  * A compiled sequence's parts (Q40): each Batch's members as one part, in the order they first appear,
  * with their animations; every other subject as it is. `restOf` gives what of a member's animation its
- * Subject takes itself (the DOM's member element's keys the Batch doesn't draw), when it takes any.
+ * Subject takes itself (`@wardic/dom`'s member element's keys the Batch doesn't draw), when it takes any.
  */
 export const sequencePartsOf = <X, S>(
   compiled: ReadonlyArray<readonly [X | Imperative.BatchMember, Sequence.Animation]>,
