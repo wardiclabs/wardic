@@ -194,8 +194,6 @@ interface Entry {
    * the frame timeline, and on an Environment that tells no late frame.
    */
   owed: number
-  /** When it was made, on the Clock's `now()` (ms), where it owes its first step. */
-  readonly madeAt: number
 }
 
 /** How many Late rounds a window runs before the rest wait for the next tick: the Measure pass's cap (#680). */
@@ -390,17 +388,20 @@ export const make = Effect.fnUntraced(
     // what a long task held of it, in seconds; a window a hint opens tells nothing.
     const lateAfter = lateAfterOf(yield* Clock.LateFrames)
     const tellsLate = !Number.isNaN(lateAfter)
-    let windowRanAt = Number.NaN
     let windowLate = 0
     let lastStamp = Number.NaN
-    // The line a run waits past for its first frame (`FirstSteps.waitedLine`), once a tick, on the last two
-    // gaps between the frames' timestamps (#1048). The time between bursts is no frame's gap: a burst's first
-    // tick times none (`gapFrom` is `NaN` from its start), nor does a frame that repeats the one before's
-    // timestamp. `gapBefore` is a 60 Hz frame until the loop has timed one, so the line is `lateAfter` until
-    // it has timed two.
+    // The frames' interval, once a tick, from the last five gaps between their timestamps, and what the tick's
+    // frame was held by its gap, in seconds (`FirstSteps.intervalOf`, `heldFor`; #1048, #1050). The time between
+    // bursts is no frame's gap: a burst's first tick times none (`gapFrom` is `NaN` from its start), nor does a
+    // frame that repeats the one before's timestamp. A gap the loop hasn't timed is a 60 Hz frame's.
     let gapFrom = Number.NaN
-    let gapBefore = FirstSteps.NOMINAL_FRAME_MS
-    let waitedAfter = lateAfter
+    // The four gaps before the tick's, newest first.
+    let gapBefore1 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore2 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore3 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore4 = FirstSteps.NOMINAL_FRAME_MS
+    let windowInterval = Clock.NOMINAL_DT
+    let windowHeld = 0
     // Whether the tick is stepping its runs now (#1028): a step in its window after them is a Late step, the
     // loop's own or one a run takes there itself (the projection's after-tick step), and a member made in the
     // window owes it none of the window's frame, whose dt it takes.
@@ -447,8 +448,8 @@ export const make = Effect.fnUntraced(
      * The tick's frame, told late or on time (#1026): late once its callback ran past the line after its
      * timestamp, a long task holding it. A frame that repeats the one before's timestamp (Firefox's after
      * an input), which the Clock times by `now()`, is on time. Its gap from the frame before, in a burst, times
-     * the line a run waits past for its first frame (`FirstSteps.waitedLine`). Once a tick, where late frames
-     * are told.
+     * the frames' interval, and tells whether a long task held it, however it's stamped (`FirstSteps.heldFor`).
+     * Once a tick, where late frames are told.
      */
     const tellLate = (): void => {
       const stamp = clock.frameAt()
@@ -456,13 +457,19 @@ export const make = Effect.fnUntraced(
       let late = 0
       if (stamp !== lastStamp && ranAt - stamp > lateAfter) late = (ranAt - stamp) / 1000
       const gap = stamp - gapFrom
+      let held = 0
       if (gap > 0) {
-        waitedAfter = FirstSteps.waitedLine(lateAfter, gap, gapBefore)
-        gapBefore = gap
+        const interval = FirstSteps.intervalOf(gap, gapBefore1, gapBefore2, gapBefore3, gapBefore4)
+        held = FirstSteps.heldFor(gap, interval)
+        windowInterval = interval / 1000
+        gapBefore4 = gapBefore3
+        gapBefore3 = gapBefore2
+        gapBefore2 = gapBefore1
+        gapBefore1 = gap
       }
+      windowHeld = held / 1000
       gapFrom = stamp
       lastStamp = stamp
-      windowRanAt = ranAt
       windowLate = late
     }
 
@@ -471,13 +478,12 @@ export const make = Effect.fnUntraced(
      * rule per member, a Batch's, carried on the service (#1028). Its reads are the loop's own fields.
      */
     const reader: FirstSteps.Reader = {
-      now: () => clock.now(),
       madeOwing: () => {
         if (!tellsLate) return 0
         if (windowOpen) return FirstSteps.madeOwing(windowLate)
         return FirstSteps.madeOwing(0)
       },
-      owingDt: (owed, madeAt, dt) => FirstSteps.owingDt(owed, dt, windowRanAt - madeAt, waitedAfter, windowOpen && !tickStepping),
+      owingDt: (owed, dt) => FirstSteps.owingDt(owed, dt, windowOpen && !tickStepping, windowHeld, windowInterval),
       owedAfter: (owed) => FirstSteps.owedAfter(owed, windowLate),
     }
 
@@ -490,7 +496,7 @@ export const make = Effect.fnUntraced(
       const owed = entry.owed
       if (owed === 0) return dt
       entry.owed = reader.owedAfter(owed)
-      return reader.owingDt(owed, entry.madeAt, dt)
+      return reader.owingDt(owed, dt)
     }
 
     /**
@@ -711,9 +717,12 @@ export const make = Effect.fnUntraced(
       if (windowOpen) return
       if (bursting && clock.frameAt() !== frameTime) return
       windowOpen = true
-      // No tick told its frame (#1026): a run made in it is told nothing late.
-      windowRanAt = Number.NaN
-      windowLate = 0
+      // Idle, no tick told its frame (#1026): a run made in it is told nothing late. While a burst runs, it's
+      // the frame the last tick told, which still stands (#1050).
+      if (!bursting) {
+        windowLate = 0
+        windowHeld = 0
+      }
       if (!windowQueued) {
         windowQueued = true
         queueMicrotask(endLateWindow)
@@ -856,13 +865,9 @@ export const make = Effect.fnUntraced(
       let checkedSink: FrameLoop.Sink<F> = sink
       if (check) checkedSink = checked(sink)
       // What a long task held of its first frames (#1026), where late frames are told and it isn't on the
-      // frame timeline: when it was made, and its first step owed, made in a window or not.
+      // frame timeline: its first step owed, made in a window or not.
       let owed = 0
-      let madeAt = Number.NaN
-      if (tellsLate && !onFrameTimeline(options)) {
-        owed = reader.madeOwing()
-        madeAt = clock.now()
-      }
+      if (tellsLate && !onFrameTimeline(options)) owed = reader.madeOwing()
       const entry: Entry = {
         name: machine.span.name,
         step: machine.start(),
@@ -873,7 +878,6 @@ export const make = Effect.fnUntraced(
         late: windowOpen,
         span,
         owed,
-        madeAt,
       }
       lane.push(entry)
       if (entry.late) late.push(entry)

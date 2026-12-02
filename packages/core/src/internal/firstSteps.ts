@@ -1,45 +1,62 @@
 /**
  * The late-frame rule for a run's first steps, on plain numbers: a run takes none of a long task's time from
- * before it began. A long task delays a frame, whose timestamp is the time it was due, from before
- * the task, so the next frame's dt holds the task's time. A run made in that task leaves what that frame was
- * held out of its second step; one made in that frame's Late window and first stepped at a later tick, out of
- * its first; and one that waited past the line for its first frame (`waitedLine`, on the frames' interval)
- * begins there, a 60 Hz frame at most.
+ * before it began. A long task holds a frame. Stamped when it was due, the frame is told late (its callback ran
+ * past the line after its timestamp), and the next frame's dt holds the task's time: a run made in the task leaves
+ * what the frame was held out of its second step, and one made in its Late window and first stepped at a later
+ * tick, out of its first. Stamped near when it ran, the frame's own gap from the one before holds the task's time,
+ * as the gap after a frame told late does: a frame whose gap is more than one and a half of the frames' interval
+ * was held by the rest (`heldFor`), and a run's first step there leaves it out, one interval.
  *
- * A run keeps two numbers: when it was made, on the Clock's `now()`, and what it owes (`owed`): `NaN` until
- * its first step, or less than 0 for one made in the Late window of a frame a long task held, by what it held
- * (`madeOwing`); then what its first frame was held, which its second step leaves out; then 0. A run that
- * owes 0 steps at the tick's dt.
+ * A run keeps one number, what it owes (`owed`): `NaN` until its first step, or less than 0 for one made in the
+ * Late window of a frame told late, by what it held (`madeOwing`); then what its first frame was held, which its
+ * second step leaves out; then 0. A run that owes 0 steps at the tick's dt.
  *
  * @internal
  */
 // #1028 (ADR-0027 *Amendment (#1028)*): #1026's rule, out of the Frame loop's entries, so a Batch's members,
 // on one run, keep it per member. The Frame loop carries a `Reader` of its ticks for them (`internal/carried.ts`).
-// Per frame, for a run or a member that owes: plain math.
+// Per frame, for a run or a member that owes: plain math. #1050 (ADR-0027 *Amendment (#1050)*): a frame held by its
+// gap, in place of #1048's line a run waited past, which missed a run made late in the task: WebKit and Gecko stamp
+// a held frame near when it ran, so it's never told late.
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Clock from "../Clock.ts"
 import { carriedOf, carry } from "./carried.ts"
 
-/** `dt`, less `left` seconds left out of it: a nominal frame at least, and never more than `dt`. */
-const leavingOut = (dt: number, left: number): number => Math.min(dt, Math.max(dt - left, Clock.NOMINAL_DT))
+/** `dt`, less `left` seconds left out of it: `floor` at least, and never more than `dt`. */
+const leavingOut = (dt: number, left: number, floor: number): number => Math.min(dt, Math.max(dt - left, floor))
 
-/** A 60 Hz frame, in ms: the line allows for one as it is, and the Frame loop takes one for a gap it hasn't timed. */
+/** A 60 Hz frame, in ms: the Frame loop takes one for a gap it hasn't timed. */
 export const NOMINAL_FRAME_MS = Clock.NOMINAL_DT * 1000
 
-/** A 30 Hz frame, in ms: the slowest frames `waitedLine` allows for. */
+/** A 30 Hz frame, in ms: the longest interval `intervalOf` gives, so frames held one after another don't lift it. */
 const SLOWEST_FRAME_MS = 1000 / 30
 
+/** The median of `a`, `b` and `c`. */
+const medianOf3 = (a: number, b: number, c: number): number => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c))
+
 /**
- * The line a run waits past for its first frame, in ms, on frames timed by the last two gaps between their
- * timestamps, `gap` and `gapBefore` (ms): `line`, and what the smaller is longer than a 60 Hz frame, up to a
- * 30 Hz one. A held frame puts one long gap in, so the smaller is a frame's. On time, a run waits a frame at
- * most, so on slow frames it would wait past `line` alone, with no long task holding its first frame.
+ * The frames' interval, in ms, from the last five gaps between their timestamps, `gap` and the four before it,
+ * newest first: their median, so neither a held frame's long gap nor a short one after it moves it, and a 30 Hz
+ * frame at most.
  */
-// #1048 (ADR-0027 *Amendment (#1048)*): capped at a 30 Hz frame, so frames held one after another don't lift
-// the line with them.
-export const waitedLine = (line: number, gap: number, gapBefore: number): number =>
-  line + Math.max(0, Math.min(gap, gapBefore, SLOWEST_FRAME_MS) - NOMINAL_FRAME_MS)
+// The median of five: of the four before, the least and the most can't be it, so it's the median of the two
+// between them and `gap`.
+export const intervalOf = (gap: number, before1: number, before2: number, before3: number, before4: number): number =>
+  Math.min(
+    medianOf3(Math.max(Math.min(before1, before2), Math.min(before3, before4)), Math.min(Math.max(before1, before2), Math.max(before3, before4)), gap),
+    SLOWEST_FRAME_MS,
+  )
+
+/**
+ * What a frame `gap` ms after the one before was held, in ms, on frames `interval` ms apart: what its gap is
+ * longer than one interval, once that's more than half of one; else 0.
+ */
+export const heldFor = (gap: number, interval: number): number => {
+  const longer = gap - interval
+  if (longer > interval / 2) return longer
+  return 0
+}
 
 /** What a run made now owes: its first step, made in a frame a long task held `madeLate` seconds or not. */
 export const madeOwing = (madeLate: number): number => {
@@ -48,15 +65,17 @@ export const madeOwing = (madeLate: number): number => {
 }
 
 /**
- * The dt of a step of a run that owes `owed` (not 0): its second, `dt` less what its first frame was held;
- * its first, a 60 Hz frame at most once it `waited` past `line` (ms, `waitedLine`'s) for it, else `dt` less
- * what the frame it was made in was held, unless it's that frame's own Late step, whose dt doesn't hold it.
+ * The dt of a step of a run that owes `owed` (not 0), in a frame its gap held `held` seconds, on frames `interval`
+ * seconds apart: its second, `dt` less what its first frame was held, told late; its first, `dt` less what its
+ * frame was held, or less what a frame told late held, for one made in that frame's Late window and stepped at a
+ * later tick, whichever is more, and one interval at least. That frame's own Late step leaves only `held` out:
+ * its dt doesn't hold what the frame was told late by.
  */
-export const owingDt = (owed: number, dt: number, waited: number, line: number, lateStep: boolean): number => {
-  if (owed > 0) return leavingOut(dt, owed)
-  if (waited > line) return Math.min(dt, Clock.NOMINAL_DT)
-  if (owed < 0 && !lateStep) return leavingOut(dt, -owed)
-  return dt
+export const owingDt = (owed: number, dt: number, lateStep: boolean, held: number, interval: number): number => {
+  if (owed > 0) return leavingOut(dt, owed, Clock.NOMINAL_DT)
+  let left = held
+  if (owed < 0 && !lateStep && -owed > left) left = -owed
+  return leavingOut(dt, left, interval)
 }
 
 /** What a run that owed `owed` owes after a step in a frame held `held` seconds: that, after its first; else nothing. */
@@ -66,28 +85,25 @@ export const owedAfter = (owed: number, held: number): number => {
 }
 
 /**
- * The Frame loop's ticks as the rule reads them, for a run that keeps it per member: when one is made, and
- * the dt of a step of one that owes, in the tick or Late step running now. Stateless: it reads the loop.
+ * The Frame loop's ticks as the rule reads them, for a run that keeps it per member: what one made now owes,
+ * and the dt of a step of one that owes, in the tick or Late step running now. Stateless: it reads the loop.
  */
 export interface Reader {
-  /** The Clock's `now()`, in ms: when a member is made. */
-  readonly now: () => number
   /** What a member made now owes (`madeOwing`): 0, nothing, where the loop tells no late frame. */
   readonly madeOwing: () => number
   /**
-   * The dt of a step, now, of a member made at `madeAt` that owes `owed` (not 0): `owingDt`'s. A step in a
-   * tick's Late window, after its steps, is a Late step: the loop's own, or one a run takes there itself.
+   * The dt of a step, now, of a member that owes `owed` (not 0): `owingDt`'s. A step in a tick's Late window,
+   * after its steps, is a Late step: the loop's own, or one a run takes there itself.
    */
-  readonly owingDt: (owed: number, madeAt: number, dt: number) => number
+  readonly owingDt: (owed: number, dt: number) => number
   /** What a member that owed `owed` owes after its step now: `owedAfter`'s. */
   readonly owedAfter: (owed: number) => number
 }
 
 /** A `Reader` under which nothing owes: for a loop that carries none, so its runs step at the tick's dt. */
 export const owingNothing: Reader = {
-  now: () => 0,
   madeOwing: () => 0,
-  owingDt: (_owed, _madeAt, dt) => dt,
+  owingDt: (_owed, dt) => dt,
   owedAfter: () => 0,
 }
 
@@ -96,7 +112,7 @@ const KEY: unique symbol = Symbol("@wardic/core/internal/firstSteps")
 
 /** Whether a value is what `carrying` carries. Only `carrying` writes `KEY`, so its fields are read as they are. */
 const isReader = Predicate.and(
-  Predicate.and(Predicate.hasProperty("now"), Predicate.hasProperty("madeOwing")),
+  Predicate.hasProperty("madeOwing"),
   Predicate.and(Predicate.hasProperty("owingDt"), Predicate.hasProperty("owedAfter")),
 ) as Predicate.Refinement<unknown, Reader>
 

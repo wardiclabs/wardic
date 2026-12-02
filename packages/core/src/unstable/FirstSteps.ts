@@ -12,11 +12,10 @@
  * import * as Option from "effect/Option"
  *
  * const ticks = Option.getOrElse(FirstSteps.readerOf(loop), () => FirstSteps.owingNothing)
- * // A thing made now: when, and what it owes.
- * const madeAt = ticks.now()
+ * // A thing made now: what it owes.
  * let owed = ticks.madeOwing()
  * // A step of it at the tick's `dt`, while it owes: its own dt, and what it owes after.
- * const own = ticks.owingDt(owed, madeAt, dt)
+ * const own = ticks.owingDt(owed, dt)
  * owed = ticks.owedAfter(owed)
  *
  * @module

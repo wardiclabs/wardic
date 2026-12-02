@@ -481,8 +481,6 @@ interface Flight {
    * the Frame loop carries no reader of its ticks.
    */
   owed: number
-  /** When it was made, on the Clock's `now()` (ms), where it owes its first step. */
-  readonly madeAt: number
 }
 
 /** A flight's curve along its Path (#438, ADR-0065). */
@@ -530,7 +528,6 @@ const landedFlight = (): Flight => ({
   landed: false,
   curve: undefined,
   owed: 0,
-  madeAt: 0,
 })
 
 /** Motion's distance floor for a curved layout animation (#438): a shift shorter than this goes straight. */
@@ -1759,7 +1756,7 @@ export const makeProjectionSystem = (
         // this one animation: reported, and the node lands, as reduced motion lands it.
         try {
           const timing = timingOf(Option.getOrElse(node.transition(), () => DEFAULT_LAYOUT_TRANSITION))
-          return { position: 0, elapsed: 0, spring: Spring.init({}), timing, started: false, landed: false, curve: curveOf(node), owed: ticks.madeOwing(), madeAt: ticks.now() }
+          return { position: 0, elapsed: 0, spring: Spring.init({}), timing, started: false, landed: false, curve: curveOf(node), owed: ticks.madeOwing() }
         } catch (defect) {
           runtime.runFork(Report.failure("wardic.projection: layout transition rejected", Cause.die(defect)))
           return landedFlight()
@@ -4874,7 +4871,7 @@ export const makeProjectionSystem = (
     if (owed === 0) return dt
     if (dt === 0) return dt
     flight.owed = ticks.owedAfter(owed)
-    return ticks.owingDt(owed, flight.madeAt, dt)
+    return ticks.owingDt(owed, dt)
   }
 
   /**

@@ -230,8 +230,6 @@ interface State<S> {
   flags: Uint8Array
   /** The slots a `leave` freed, the next `enter`'s. */
   readonly free: Array<number>
-  /** When each member was set off from rest, on the Clock's `now()` (ms), while it owes a first step. */
-  madeAts: Float64Array
   /**
    * What each member owes of a long task's time (`FirstSteps`): its first step (`NaN`, or less than 0 for one
    * set off in a held frame's Late window), then what its first frame was held, which its second leaves out,
@@ -243,10 +241,9 @@ interface State<S> {
   owing: number
   /**
    * What the members a run starts with owe, all alike, until its first step (`FirstSteps`), 0 after: told at
-   * that step, they owe each, or, on time, nothing. When they were set off, the run's start.
+   * that step, they owe each, or, on time, nothing.
    */
   startOwing: number
-  startMadeAt: number
   /** The Frame loop's ticks as the late-frame rule reads them, from the Batch's first run on. */
   ticks: FirstSteps.Reader | undefined
   /** Each `STARTS` member's `startAt`, by slot, read once at its first step. */
@@ -489,11 +486,9 @@ export const make = <S>(options: Options<S>): Batch<S> => {
     movers: new Int32Array(capacity),
     flags: new Uint8Array(capacity),
     free: [],
-    madeAts: new Float64Array(capacity),
     owed: new Float64Array(capacity),
     owing: 0,
     startOwing: 0,
-    startMadeAt: 0,
     ticks: undefined,
     startAts: [],
     startList: [],
@@ -593,7 +588,7 @@ export const enter: {
   state.flags[slot] = flag
   // A slot the member before left while it moved is still in its list, stepped as a moving member's: the new
   // one owes its first steps from now while the run goes on (#1028), as one set off is; a run's start counts it.
-  if ((flag & (IN_PLAIN | IN_RULED)) !== 0 && state.running !== 0) owes(state, slot, owingNow(state), madeNow(state))
+  if ((flag & (IN_PLAIN | IN_RULED)) !== 0 && state.running !== 0) owes(state, slot, owingNow(state))
   const base = slot * state.stride
   Arr.forEach(state.keys, (key, k) => {
     const given = start[key]
@@ -686,7 +681,6 @@ const grow = <S>(state: State<S>, capacity: number): void => {
   state.pending = grown(state.pending, size)
   state.movers = grown(state.movers, capacity)
   state.flags = grown(state.flags, capacity)
-  state.madeAts = grown(state.madeAts, capacity)
   state.owed = grown(state.owed, capacity)
   state.plainList = grown(state.plainList, capacity)
   state.ruledList = grown(state.ruledList, capacity)
@@ -794,13 +788,9 @@ export const retarget: {
   const driven = state.animations.size > 0
   // Started partway (#706): each key it turns waits, `elapsed` `NaN`, for its member's first step to read where.
   const startAt = UndefinedOr.map(options, (bag) => bag.startAt)
-  // While its run goes on, a member it sets off from rest owes its first steps (#1028): the clock read once.
+  // While its run goes on, a member it sets off from rest owes its first steps (#1028), read once.
   let owing = 0
-  let madeAt = 0
-  if (state.running !== 0) {
-    owing = owingNow(state)
-    madeAt = madeNow(state)
-  }
+  if (state.running !== 0) owing = owingNow(state)
   let fresh = 0
   if (Predicate.isNotUndefined(startAt)) fresh = Number.NaN
   let setOff = 0
@@ -851,7 +841,7 @@ export const retarget: {
       setOff++
       // Set off from rest while its run goes on: it owes its first steps (#1028), unless its first step
       // takes an Appear animation over (`startedPartway`). A run that starts owes its members' at its start.
-      owes(state, slot, owing, madeAt)
+      owes(state, slot, owing)
     }
     // Into the ruled list, out of the plain one (which drops it at its next step); else into the plain
     // list, if it's in neither.
@@ -883,20 +873,12 @@ const owingNow = <S>(state: State<S>): number => {
   return ticks.madeOwing()
 }
 
-/** The Clock's `now()`, in ms, for a member or a Playhead set off now. */
-const madeNow = <S>(state: State<S>): number => {
-  const ticks = state.ticks
-  if (Predicate.isUndefined(ticks)) return 0
-  return ticks.now()
-}
-
-/** The member at `slot` owes `owing` (0, nothing), set off at `madeAt`. */
-// Per member at a change, the clock read once for all of them.
-const owes = <S>(state: State<S>, slot: number, owing: number, madeAt: number): void => {
+/** The member at `slot` owes `owing` (0, nothing). */
+// Per member at a change, what they owe read once for all of them.
+const owes = <S>(state: State<S>, slot: number, owing: number): void => {
   if (owing === 0) return
   if (state.owed[slot] === 0) state.owing = state.owing + 1
   state.owed[slot] = owing
-  state.madeAts[slot] = madeAt
 }
 
 /** The member at `slot` owes nothing: it rests, left, or keeps the frame timeline's time. */
@@ -906,12 +888,12 @@ const owesNothing = <S>(state: State<S>, slot: number): void => {
   state.owing = state.owing - 1
 }
 
-/** The dt now of a member or a Playhead set off at `madeAt` that owes `owed`: the step's, what it owes left out, clamped. */
+/** The dt now of a member or a Playhead that owes `owed`: the step's, what it owes left out, clamped. */
 // Per member or Playhead that owes, in a step: twice a play or a set-off at most.
-const owingDt = <S>(state: State<S>, owed: number, madeAt: number): number => {
+const owingDt = <S>(state: State<S>, owed: number): number => {
   const ticks = state.ticks
   let dt = state.frameDt
-  if (Predicate.isNotUndefined(ticks)) dt = ticks.owingDt(owed, madeAt, dt)
+  if (Predicate.isNotUndefined(ticks)) dt = ticks.owingDt(owed, dt)
   return Math.min(dt, Machine.MAX_DT)
 }
 
@@ -934,7 +916,6 @@ const runStarts = <S>(state: State<S>): void => {
     state.owing = 0
   }
   state.startOwing = owingNow(state)
-  state.startMadeAt = madeNow(state)
 }
 
 /**
@@ -945,29 +926,26 @@ const runStarts = <S>(state: State<S>): void => {
 // Once a run, at its first step; per member only where that step's frame came late.
 const startOwes = <S>(state: State<S>): void => {
   const owing = state.startOwing
-  const madeAt = state.startMadeAt
   state.startOwing = 0
-  if (owingDt(state, owing, madeAt) === Math.min(state.frameDt, Machine.MAX_DT) && owedAfter(state, owing) === 0) return
-  owesFromNow(state, state.plainList, state.plainCount, IN_PLAIN, madeAt, owing)
-  owesFromNow(state, state.ruledList, state.ruledCount, IN_RULED, madeAt, owing)
+  if (owingDt(state, owing) === Math.min(state.frameDt, Machine.MAX_DT) && owedAfter(state, owing) === 0) return
+  owesFromNow(state, state.plainList, state.plainCount, IN_PLAIN, owing)
+  owesFromNow(state, state.ruledList, state.ruledCount, IN_RULED, owing)
   // And each change a Playhead drives that it started with, played before it, but one played since.
   for (const animation of state.animations) {
     if (animation.owed !== 0) continue
     animation.owed = owing
-    animation.madeAt = madeAt
   }
 }
 
 /** Each live member of `list`'s first `count` still in it (`inList`), not drawn this step nor owing, owes as `owing`. */
-const owesFromNow = <S>(state: State<S>, list: Int32Array, count: number, inList: number, madeAt: number, owing: number): void => {
-  const { flags, owed, madeAts } = state
+const owesFromNow = <S>(state: State<S>, list: Int32Array, count: number, inList: number, owing: number): void => {
+  const { flags, owed } = state
   let added = 0
   for (let a = 0; a < count; a++) {
     const slot = list[a]
     if ((flags[slot] & (LIVE | inList | STARTED)) !== (LIVE | inList)) continue
     if (owed[slot] !== 0) continue
     owed[slot] = owing
-    madeAts[slot] = madeAt
     added++
   }
   state.owing = state.owing + added
@@ -1546,10 +1524,9 @@ interface AnimationState<S> {
   landing: boolean
   /**
    * What its Playhead owes of a long task's time (`FirstSteps`), as a member does: from its play while the
-   * run goes on, or from the run's start, its first ticks leave it out. When it was played.
+   * run goes on, or from the run's start, its first ticks leave it out.
    */
   owed: number
-  madeAt: number
   /** Each member it moves, by rank, its first key's index in `ats`, and one past the last's; whether each has been told it landed. */
   firsts: Int32Array
   told: Uint8Array
@@ -1599,7 +1576,7 @@ const drivenStep = <S>(animation: AnimationState<S>, clamped: number, frame: num
   let tick = clamped
   const owed = animation.owed
   if (owed !== 0) {
-    tick = owingDt(animation.state, owed, animation.madeAt)
+    tick = owingDt(animation.state, owed)
     animation.owed = owedAfter(animation.state, owed)
   }
   let by = 0
@@ -1756,13 +1733,13 @@ const owingPass = <S>(state: State<S>, clamped: number): void => {
 
 /** The owing pass over `list`'s first `count`: a member that left, or one drawn this step already, skipped. */
 const owingIn = <S>(state: State<S>, list: Int32Array, count: number, clamped: number): void => {
-  const { flags, owed, madeAts } = state
+  const { flags, owed } = state
   for (let a = 0; a < count; a++) {
     const slot = list[a]
     const was = owed[slot]
     if (was === 0) continue
     if ((flags[slot] & (LIVE | STARTED)) !== LIVE) continue
-    const own = owingDt(state, was, madeAts[slot])
+    const own = owingDt(state, was)
     const after = owedAfter(state, was)
     owed[slot] = after
     if (after === 0) state.owing = state.owing - 1
@@ -2062,7 +2039,6 @@ const animationFor = <S>(
     dt: 0,
     landing: false,
     owed: 0,
-    madeAt: 0,
     tracks: [],
     indexAt: new Int32Array(0),
     firsts: new Int32Array(0),
@@ -2366,10 +2342,7 @@ export const play = (self: Animation): number => {
   // Played while the run goes on, its Playhead owes its first ticks from now (#1028); played at rest, from
   // the run's start, as the run's members.
   animation.owed = 0
-  if (state.running !== 0) {
-    animation.owed = owingNow(state)
-    animation.madeAt = madeNow(state)
-  }
+  if (state.running !== 0) animation.owed = owingNow(state)
   state.animations.add(animation)
   // Once a play, per key it moves: each key's entry, then each entry held once for it and driven by it.
   playRules(animation)
