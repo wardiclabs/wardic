@@ -236,10 +236,17 @@ export interface Asking {
   readonly want: (names: ReadonlyArray<AutoFeature>) => void
   /** Asks for one more: a gesture listened to after its ward was made. */
   readonly ask: (name: AutoFeature) => void
+  /**
+   * Told each target its ward runs, as resolved: the first that names a colour only the `colors`
+   * Feature reads asks for it, so a colour an accessor shows only after its ward is made is read from
+   * then on (the scopes round's CL1). Its first change to it jumps, as any Feature's first use before
+   * it has arrived does. Once `colors` is asked for, it reads nothing.
+   */
+  readonly targeted: (values: Readonly<Record<string, unknown>>) => void
 }
 
 const NONE_ASKED: ReadonlyArray<AutoFeature> = []
-const SERVER_ASKING: Asking = { instance: { own: serverOwn }, want: constVoid, ask: constVoid }
+const SERVER_ASKING: Asking = { instance: { own: serverOwn }, want: constVoid, ask: constVoid, targeted: constVoid }
 
 /**
  * A ward's Features, asked for by name. One signal a ward: its services follow the names, so a
@@ -261,12 +268,17 @@ export const asking = (): Asking => {
     asked = ORDER.filter((name) => now.includes(name) || more.includes(name))
     return true
   }
+  // A listener's gesture: told at once, for a ward not yet mounted, and its signal after this task's
+  // code, for one whose computations have already read its services.
+  const ask = (name: AutoFeature): void => {
+    if (want([name])) queueMicrotask(() => setGrown((count) => count + 1))
+  }
   return {
     want,
-    // A listener's gesture: told at once, for a ward not yet mounted, and its signal after this task's
-    // code, for one whose computations have already read its services.
-    ask: (name) => {
-      if (want([name])) queueMicrotask(() => setGrown((count) => count + 1))
+    ask,
+    targeted: (values) => {
+      if (asked.includes("colors")) return
+      if (namesWideColor(values)) ask("colors")
     },
     instance: {
       own: (registry, host) => {

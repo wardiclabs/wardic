@@ -756,6 +756,12 @@ export interface WardInternals {
   /** Whether it's a **Complete element** (#511): an error in development under a `strict` section. */
   readonly complete?: boolean | undefined
   /**
+   * Told each target it runs, as resolved, just before it's run: for a ward that asks for its Features
+   * as it uses them (the hooks' `auto`), so a colour only the `colors` Feature reads, shown by an
+   * accessor only after the ward is made, still asks for it (the scopes round's CL1).
+   */
+  readonly targeted?: ((values: Readonly<Record<string, unknown>>) => void) | undefined
+  /**
    * Whether an element given to it now enters afresh, from its config's `initial` as it is then, as
    * one given after the last left the page does (#414). The hooks' presence (probe: hooks-first), for
    * a value that came after the page opened or after another: read as its ref is called, of the ward
@@ -2006,6 +2012,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       // effect's apply, STRICT_READ_UNTRACKED). The effect's compute is what re-runs it.
       const m = mounted
       const spine = m.spine
+      // What it resolved to, told to a ward that asks for its Features as it uses them (`targeted`).
+      const targeted = internal.targeted
+      if (Predicate.isNotUndefined(targeted)) targeted(resolution.resolved)
       untrack(() => spine.retarget(resolution))
       // A hooks ward's runes' `ref`s, once it's mounted and aimed (probe: behaviour-runes): the last
       // element's undone, then this one's run. Not untracked, which is the `ref`'s author's to say.

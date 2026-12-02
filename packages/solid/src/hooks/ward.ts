@@ -1688,7 +1688,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
 export const auto = (): Begun => {
   const features = asking()
   return {
-    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh },
+    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh, targeted: features.targeted },
     config: (config) => {
       // A key still loading as the ward is made is left out, and followed until it lands (`auto.ts`).
       const pending: Array<string> = []
