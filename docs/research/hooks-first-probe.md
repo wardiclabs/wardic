@@ -1747,9 +1747,79 @@ The storefront typechecks with each constant typed as a part and not as its lite
 
 ### Each example's own hook
 
-Each converted example keeps its motion and state in a `createX` hook, in its own `Demo.tsx`, so the page's code panel shows it; the component under it is markup that spreads what the hook returns. Each hook is exported.
+**Rewritten 2026-12-01,** from the owner's grill that day (Q1–Q15, every answer theirs). Until then, by the rule of 2026-11-25, each example kept its state *and its wards* in a `createX` hook, and the component under it was markup that spread what the hook returned. This section's table listed 33 of those hooks and the wards each handed out; it's kept, folded, at the section's end. The rule that replaces it:
 
-| Hook | Example | What it returns | Made |
+- **A hook holds state, and the runes that depend on it. A component, or a row's callback, makes the wards it spreads.** A ward is one Subject, so a hook that returns wards fixes which elements there are. Runes are what a ward is made of, and a ward made beside its JSX says what moves there.
+- **A hook returns state** (accessors and actions), **runes that close over its state, rune factories** (`drifts(travel)`, `pulses(line)`), **and `createRuneWith` values** (`createOrbit`, `createSlideshow`). Never a ward.
+- **Every ward is made in a component's body or a row's callback:** `createWard`, `createWards`, `createPresence`, `createBatch`, and a Reorder's rows. A follower is written out where it's made, `createWard({ follow: frame }, dims)`; no rune factory takes a leader.
+- **A rune is made once for what it describes:** at module level if it depends on nothing, once in its hook if it depends on the hook's state, and by a factory per element if it depends on which element. Never in JSX or a spread.
+- **A hook with no state goes:** its runes move to module level, and its wards to the component.
+- **A hook that reads its own ward returns a function rune** (`createRune((ward) => …)`). Where the reading is the page's business, the component wires it.
+- **`createReorder` may be made in a hook,** since its list is a rune with an API. The rows are the component's.
+- **TSDoc and these findings say so.** Nothing enforces it: no lint, no development warning.
+
+**The sweep** (2026-12-01), one commit for each area. Of the storefront's 59 hooks, 26 went and one came (`createWishReorder`), which leaves 34, none of which makes a ward. A throwaway scan finds every `create*` function whose body makes one, and finds 32 such calls in four of the files as they were before.
+
+- **Gone, with no state of their own:** `createProductGrid`, `createMeter`, browse's `createShelf`, `createCartLists`, `createFaqItem`, `createOrderRow`, `createTabs`, `createSwap`, `createFold`, `createGallery`, `createSavedRows`, `createSpotlight`, `createReveal`, `createBanner`, `createRoomPiece`, `createLift`, `createNoticeRows`, `createMoveLines`, `createPages`, `createPieceTurn`, `createOrbitDial`, `createCartArrivals`, `createCrossover`, and the shell's `createIconButton`.
+- **Replaced:**
+  - The orbit dial's `createOdometer` is an `Odometer` component.
+  - `createWishRows` is `createWishReorder`, which returns the list with its holds and drops wired to the wishlist.
+
+The hooks that stayed, and what each returns now:
+
+| Hook | Example | What it returns |
+| --- | --- | --- |
+| `createMagnifier({ image, zoom, size })` | `magnifier` | `tracks`, a function rune: the photo's hover, press and pan place the lens. `magnifies`, the lens's rune |
+| `createLeaningBar({ pace })` | `leaning-bar` | `leans`, `runs`, `measure(el)` |
+| `createReadingProgress({ container, minutes })` | `reading-progress` | `grows`, `minutesLeft()`, `progress` |
+| `createParallax({ container, target })` | `parallax` | `drifts(travel)`, `progress` |
+| `createCompare()` | `before-after` | `width()`, `frameRef`, `knobRef`, `slides`, `keysFor(x)`, `release()` |
+| `createAnnouncements(messages)` | `announcements` | `current()`, `progress()`, `hovered`, `held()`, `toggle()`, `step()` |
+| `createAddedNotice(ms)` | `add-to-cart` | `added()`, `show()`, `clear()` |
+| `createDrawer()`, `createProductDetail()`, `createQuickView()`, `createPieceDetails()` | `cart-drawer`, `product-detail`, `quick-view`, `orbit-dial` | `open()`, `show(…)`, `close()` |
+| `createPairings(piece)` | `quick-view` | `left()`, `dismiss(other)` |
+| `createSizeGuide()` | `size-guide` | `open()`, `setOpen` |
+| `createSort()` | `sort-by` | `order()`, `sortBy(next)`, `open()`, `setOpen` |
+| `createDetailsTabs()` | `details-tabs` | `tab()`, `setTab` |
+| `createOrderCard()` | `gift-note` | `open()`, `toggle()` |
+| `createDelivery()` | `delivery-estimate` | `chosen()`, `choose(method)`, `way()` |
+| `createSlideshow(pieces)` | `gallery` | A `createRuneWith`: a function rune that steps on a swipe, with `piece()`, `at()`, `go(to)` |
+| `createToasts()` | `toasts` | `toasts()`, `show(kind, text)`, `dismiss(id)` |
+| `createSaved()` | `saved` | Unchanged: `pieces()`, `empty()`, `failure()`, `move`, `remove`, `restore` |
+| `createNotice(options)` | `notifications` | `swipes`, a function rune: a fling throws the card, and an action waits on its landing. `out()`, `undoable()`, `undoNow()` |
+| `createTestTile()` | `test-tiles` | `turned()`, and `turns`, a function rune: a tap turns it over |
+| `createShelf(pieces)`, `createShortlist(pieces)`, `createSideBySide(pieces)` | `shelf-grid`, `shortlist`, `side-by-side` | `order()`, and `list`, the `createReorder` |
+| `createSharedWishlist()` | `wishlist` | Unchanged |
+| `createWishReorder(wishlist)` | `wishlist` | `list`, its holds and drops told to the wishlist |
+| `createArchiveSearch()` | `archive-search` | `query()`, `search(text)`, `shown()`, `columns()`, `height()`, `fit(el)` |
+| `createStudioYear()` | `studio-year` | `measure()`, `family()`, `show`, `pick`, `shown()`, `top()`, `yOf(glaze)`, `pointed()`, `point(glaze)` |
+| `createRearrange()` | `rearrange` | Its state; `loadDrag()`, for the page's `wardic.with`; `inside`, a rune; and `times`, a function rune that hears `ready` |
+| `createOrbit(count, options)` | `orbit-dial` | Unchanged: a `createRuneWith` |
+| `createPieceInfo(piece)` | `orbit-dial` | `fetch()`, `pulses(line)` |
+| `createAddToCart(piece)` | `orbit-dial` | `copy()`, `add()`, `adding()`, `ended()` |
+| `createCounting(value, step)` | `orbit-dial` | Unchanged: a memo |
+
+What the sweep showed:
+
+- **Four hooks read their own ward,** and each now returns a function rune: `createMagnifier`, `createNotice`, `createTestTile` and `createRearrange`. A function rune runs once for each ward it's part of, so one made at module level serves every card: the spotlight's `tilts`, `towardThePointer(8)`, is made once for three cards, and each card still has its own springs.
+- **One reading is the page's business:** `studio-year`'s Batch hovers. A Batch has no function rune, so the component wires `points.when("hoverStart")` to the hook's `point(glaze)`.
+- **A component is where a page's ward maker goes too:** `rearrange` calls `wardic.with(room.loadDrag)` in its component, since its wards are the component's.
+- **Followers written out read better than the factories they replace:** `createWard({ follow: banner }, risesIn)` in place of `line()`. One example added runes to a line, `line(nudges)`; that is now `createWard({ follow: banner }, risesIn, nudges)`, and nothing is special about it.
+- **Solid 2 was tidied on the way:**
+  - Derived values read in several places are memos: the dial's and the dots' `front`, `studio-year`'s `named`, and reading-progress's whole minutes, so its words change only as a minute passes.
+  - A rune's runes are read once with `untrack`, as in `Lift` and `Odometer`.
+  - `.with(…)` is called in the body and not in the spread.
+  - Every ternary in a touched file went, replaced by a lookup record, `<Show>`, `String(…)` for an `aria-*`, or an `if`.
+- **The checks, for each area:** the storefront's typecheck; the production smoke, 97 of 99, the two scenes that fail on the baseline too; the attribute audit, 0 stray attributes on 48 routes; and the smoke's screenshots compared with two baselines taken first.
+  - Two runs were spoiled by a busy host (FL Studio and Voicemeeter running on Windows). One failed wishlist, lifted-tiles and kintsugi as well; each passed alone and in the next full run. The other stopped at fire-the-kiln, waiting 30 s for its button, which is there alone. The final run, on everything, is 97 of 99.
+  - Each page shows its own `Demo.tsx`, so the screenshots are compared above the code panel. Within that, only the baselines' own noise differs: the leaning bar's ticker, the glaze library, the order history and the wishlist.
+  - The magnifier, the spotlight, the test tiles and the notifications' swipe and undo were driven in a browser (`.tmp/sweep/check-live.ts`).
+- **Found on the way, and not the sweep's:** a pointer resting on a spotlight card as the page loads starts no hover there until it leaves and comes back. HEAD's spotlight, built and probed the same way, does the same.
+
+<details>
+<summary>The hooks before 2026-12-01, each handing out wards</summary>
+
+| Hook | Example | What it returned | Made |
 | --- | --- | --- | --- |
 | `createMagnifier({ image, zoom, size })` | `magnifier` | `photo`, `lens` | Once |
 | `createSpotlight({ tilt })` | `spotlight` | `card` | Once a card, three cards |
@@ -1785,12 +1855,14 @@ Each converted example keeps its motion and state in a `createX` hook, in its ow
 | `createSwap(current, way)` | `delivery-estimate` | A ward for each element in the slot | Once, in `Swap` |
 | `createDelivery()` | `delivery-estimate` | `chosen()`, `choose(method)`, `way()`, `mark()` | Once; `mark()` once a method |
 
-What the hooks showed:
+What those hooks showed, then:
 
 - **A hook that hands out wards returns a function,** `card()`, `piece()`, `line()`, `layer()`, called once where each element is made. A ward is made once an element, so the call can't sit inside the spread.
 - **An element that needs its own `ref`** takes its props from a function, `frame()` and `handle()`, which is the ward's `.with({ ref })`.
 - **`line(...parts)` takes more parts,** so one line of the banner adds a hover and a press to what the hook gives it. It's the one place a converted example joins parts.
 - **The smoke test reads the same** after the move: 81 of 83, the two scenes.
+
+</details>
 
 ### What a hook is given is a memo, where it's worked out
 

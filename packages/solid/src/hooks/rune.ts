@@ -191,8 +191,11 @@ export interface WardicKeys extends Pick<WardConfig, WardicConfigKey> {
    *
    * @example
    * const STATE = { true: "open", false: "closed" } as const
+   * const turns = createRune({ variants: { open: { rotate: 180 }, closed: { rotate: 0 } } })
+   *
+   * // In the component:
    * const panel = createWard({ initial: "closed", animate: () => STATE[String(open()) as "true" | "false"] })
-   * const chevron = createWard({ follow: panel }, createRune({ variants: { open: { rotate: 180 }, closed: { rotate: 0 } } }))
+   * const chevron = createWard({ follow: panel }, turns)
    */
   readonly follow?: AnyWard | undefined
   /** Whether it's shown: it enters from `initial` when true; when false it leaves by `exit`, then hides. */

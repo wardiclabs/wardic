@@ -48,19 +48,29 @@ const tilt = (degrees: number) =>
     return { style: { rotateY: createSpring(turn, { stiffness: 260, damping: 22 }) } }
   })
 
-// Another element gets a ward of its own: a photo that zooms while some other ward is hovered. It works with any ward.
+// A hook holds state, and the runes that depend on it. This one reads some other ward's hover through a
+// sensor, and gives a rune that zooms while it's hovered. It works with any ward.
 function createZoom(over: Ward) {
   const hovered = createHover(over)
   // eslint-disable-next-line no-ternary -- the draft's own line, for a reader who knows no Effect
-  return createWard({ animate: () => ({ scale: hovered() ? 1.06 : 1 }) })
+  return createRune({ animate: () => ({ scale: hovered() ? 1.06 : 1 }) })
 }
 
-// A bigger hook, made of hooks: a shop's motion and its state, with no markup.
+// A bigger hook, made of hooks: a shop's state, with no markup and no ward.
 function createShop(products: Accessor<ReadonlyArray<Product>>) {
+  const [category, setCategory] = createSignal("All")
+  // What the filter shows: a memo, so the list is worked out once a change, and whatever reads it gets the same one.
+  const shown = createMemo(() => products().filter((product) => category() === "All" || product.category === category()))
   const [picked, pick] = createSignal<Product>()
+  return { category, setCategory, shown, picked, pick }
+}
+
+// The component makes the wards it spreads, from the runes.
+function Shop(props: { readonly products: ReadonlyArray<Product> }) {
+  const shop = createShop(() => props.products)
   // A card for each product: eight runes, joined into each card's one ward.
   const cards = createWards(
-    { each: products, key: (product) => product.id },
+    { each: shop.shown, key: (product) => product.id },
     // How it enters: each adds its own keys to `initial` and `animate`. With no `exit`, it leaves the way it came.
     fadeIn,
     grow,
@@ -75,23 +85,15 @@ function createShop(products: Accessor<ReadonlyArray<Product>>) {
   )
   // The picked product's details: two of the same runes, on a slower spring. The last one leaves before the next enters.
   const details = createWard(fadeIn, rise, spring(260))
-  const showing = createPresence(details, picked)
-  return { cards, details, showing, pick }
-}
-
-// The component is markup.
-function Shop(props: { readonly products: ReadonlyArray<Product> }) {
-  const [category, setCategory] = createSignal("All")
-  // What the filter shows: a memo, so the list is worked out once a change, and whatever reads it gets the same one.
-  const shown = createMemo(() => props.products.filter((product) => category() === "All" || product.category === category()))
-  const shop = createShop(shown)
+  const showing = createPresence(details, shop.picked)
   return (
     <>
-      <Filters value={category()} onChange={setCategory} />
+      <Filters value={shop.category()} onChange={shop.setCategory} />
       <ul class="shelf">
-        <For each={shop.cards()}>
+        <For each={cards()}>
           {(card) => {
-            const photo = createZoom(card)
+            // The card's photo, a ward of its own: it zooms while the card is hovered.
+            const photo = createWard(createZoom(card))
             return (
               <li {...card} onClick={() => shop.pick(card.item)}>
                 <img {...photo} src={card.item.photo} alt="" />
@@ -101,9 +103,9 @@ function Shop(props: { readonly products: ReadonlyArray<Product> }) {
           }}
         </For>
       </ul>
-      <Show when={shop.showing()} keyed>
+      <Show when={showing()} keyed>
         {(product) => (
-          <aside {...shop.details}>
+          <aside {...details}>
             <h2>{product.name}</h2>
             <p>{product.tagline}</p>
           </aside>
