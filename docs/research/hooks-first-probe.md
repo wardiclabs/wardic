@@ -2808,6 +2808,98 @@ Where it stands: `s2-slim` 136.3 against `main`'s 121.2 (+12.5%); the hooks' fad
 
 The discussion draft's figures are these.
 
+### The scopes round
+
+The last area of the gap grill's order (Q48), grilled with the owner on 2026-12-02 (Q1–Q26) and built the same day, a
+commit a piece, each test seen to fail first at the seams the grill agreed. Every scope is a `create*` hook made where it's
+called, whose value has `within(build)`; the config scope and the layout group are runes too (`createRuneWith`), so a ward
+made in the same body takes one as a rune.
+
+| Piece | Commit | What it is |
+| --- | --- | --- |
+| The colour bug (Q46), CL1 | `ed1fec04` | A colour only `colors` reads, shown by an accessor after its ward is made, asks for `colors` then: the base ward tells the hooks' `auto` each resolved target (`WardInternals.targeted`) |
+| Page settings (Q41), PG1–PG5 | `c5375e69` | `setupWard` and `makeWard` take `transition`, `skipAnimations` and `transformPagePoint`, read where a `<WardicConfig>`'s are, under every config an app nests |
+| `createConfigScope(...parts)` (Q42, Q43), CS1–CS6 | `c6fb34f7` | Its settings as a ward's own keys, given as a rune; `within` for a subtree; parts joined as runes join (`transition` field by field, today's `inherit`); `useConfigScope()`; `isValidProp` the scope's, read by `w.<tag>`; `<WardicConfig>` a utility |
+| `createLayoutGroup(id, { inherit, layoutDependency })` (Q44), LG1–LG5 | `e9e4d09a` | A namespace for `layoutId`s, as a rune and with `within`; the value the only way into a group; `<LayoutGroup>` a utility |
+| `createWardicScope(options)` (Q45), GS1–GS6 | `2ba3be9d` | A page of its own inside the page, `within` alone, `makeWard`'s options; its runtime ended with its owner; none of the page's settings; `<WardicProvider>` a utility |
+
+Every utility passed today's tests of it unedited: the ten `<WardicConfig>` files, the five `<LayoutGroup>` files, and the
+132 that use `<WardicProvider>` (at the end, every Solid 2 browser test, 982 of 982, the hydration project's 69 and the
+server's 216). HU1 holds all three to the hooks' public names. The repo's whole suite once at the end: its unit tests
+found three module examples of mine with a top-level `return` (site's EX6, fixed); three browser tests failed with the
+projects running side by side (DG12b, HD12, the scene lab's SL7) and passed alone. The storefront, whose root's
+reduced-motion switch is a config scope around every route now: the full smoke 97 of 99, the two scene routes that fail
+on `main` on this machine; the attribute audit 0 on 48 routes.
+
+What building it found, beside the grill:
+
+- **CL1 passed without the fix** where it sat beside HY6: Features are the page's, and HY6 had loaded `colors` for the
+  file. Alone in a file it failed, and failed beside HY6 with `colors` made unable to load.
+- **The storefront's reduced-motion switch is no page setting,** where Q25 had it one: it's each visitor's, read per
+  request, and a page setting is the module's, shared by every request on a server. It became a config scope made in
+  the request's component (Q43's case). Arrange-room's `transformPagePoint` is a config scope given to each piece as a rune.
+- **`layoutDependency` is the group's option** (the owner's word, reversing Q12's "id and inherit only"): no public hook
+  reaches the projection system, so `<LayoutGroup layoutDependency>` had no other way to be a utility.
+- **A carried rune was taken anywhere,** so a Stage's ward took a config scope in its types (piece 3's gap). Both scopes
+  carry a type-only `PageOnly` mark now, which a Stage's ward refuses by name. Written as one flat conditional: nested,
+  TypeScript's inference lost the rune, and the Stage took both again.
+- **Fixing a ward's runes copies a carried one,** so a layout group is found among the runes as they're written.
+- **A Wardic scope takes nothing from around it** (the owner's word, after the review). As built, it cut off the page
+  but let a config scope around it through, as one around a provider did; the review found the page's settings came in
+  that way, a config scope made on the page being worked out over them, and an outer config's `reducedMotion` beat the
+  scope's own. Now each config keeps the Wardic scope it was made in (`withConfig`), and a ward under another scope
+  reads none of it (GS4b, seen to fail first, on the page's transition reaching in). A scope that sets none of a
+  config's settings provides no config, so `<WardicProvider>` renders as it did, hydration keys and all; today's
+  `<WardicConfig>` around a `<WardicProvider>`, which no test uses, no longer reaches in.
+- **`transformPagePoint` is a function, not "a value or an accessor"** (Q5): an accessor of a function is a function
+  too, and the two can't be told apart. It's called at each drag or pan start, so it follows whatever it reads.
+- **CS1–CS5 were first seen failing on a missing export alone;** the review asked for more. Each was then seen to fail
+  on a break of its own (the scope's rune half emptied; `within` providing nothing; the scope's transition read before
+  the ward's own), and CS5, which after the swap compared `within` with a utility built on it, was run once against the
+  pre-round `<WardicConfig>`, restored for the run: the same markup.
+- **`<WardicProvider>` built on `createConfigScope` brought a config scope's code into every app** (`s2-batch` +1.2%,
+  over the gate). The scope's own config is written out with core's helpers instead: +0.4%.
+- **The page warns of a tracer reading no Wardic span** too (Q45), at idle once its first ward has asked. No seam was
+  agreed for it: checked once by a throwaway test and its mutation, then taken out.
+
+**Size** (each piece against the one before; today's API is gated at 1%): today's API 0 to +0.4 KB gzip a piece, hooks
+apps +0.1 to +0.5. The `w.<tag>` apps' budgets were raised once at the end, at the owner's word, to their size then with
+the same 0.5 KB of room: 1.2 to 1.6 KB over the sizes they were set at, about 1.0 of it the config scope's (half on every
+hooks ward, half `w.<tag>`'s read of its `isValidProp`). `s1-slim`, `f-slim`, `t2-stage` and `t2-features`, over by 0.1 to
+0.3 since before the round and no `w.<tag>` app, are as they were.
+
+**Timing** (Q26, `bench:solid --hooks` on the box, 1,000 elements, 11 paired reps, nothing else running in any run):
+the round's start (`05aa91f9`) against its end, twice, the second pair the other way round (start, then `c5ef5c4e`; then
+`3a7d21b7`, which adds the cut-off, then start). A run's absolute times drift (in the second pair's first run today's
+side was slower too), so each run's own ratio of the hooks over today's is what's compared:
+
+| Page | Start | End |
+| --- | --- | --- |
+| One ward, mount+frame | −0.2%, −0.1% | −0.3%, +0.3% |
+| One ward, retarget | +1.6%, +3.0% | +3.7%, +2.7% |
+| Two runes, mount+frame | +5.4%, +4.2% | +7.8%, +3.9% |
+| Under a provider, mount+frame | −1.3%, −0.7% | +0.3%, +0.9% |
+| Rows, enter | −16.1%, −16.6% | −13.0%, −12.3% |
+| Rows, enter+frame | −16.1%, −16.5% | −13.2%, −12.1% |
+| Rows, leave / until gone | −20.2%, −19.8% / +0.4%, −0.3% | −14.9%, −19.8% / +0.2%, +0.1% |
+
+A single ward's moves are within the two or three points a ratio moves between runs on the same code. A list's rows enter
+about four points nearer today's in both pairs, the one move that holds: some +4.4% on the hooks' own enter, inside the
+5% bar. Each row now asks its runes for a layout group and the one-rune path for its settings, and every ward reads its
+config through one more step; not profiled.
+
+**The review** (two axes, from the round's start): fixed, the examples above, `w.<tag>` asking the app's `isValidProp` of
+an `on` prop too (`Bool.and` reads both), a misplaced TSDoc, the config scope's word on a ward's own key (given as a rune,
+a scope joins as any rune: a later rune's key wins), CONTEXT.md's Utility (built from the hooks' public parts, the scopes
+among them), and the Wardic scope's cut-off above. Left, as judgement calls: the settings' shape written four ways
+(`ConfigSettings`, `PageConfigSettings`, `PageKeys`, the settings' key lists) and the config built three ways (a config
+scope's `within`, a Wardic scope's own, the page's), each for a reason of its own (a rune's keys, a page's function
+`transformPagePoint`, the size a `<WardicProvider>` pays); a config scope's `Joined.read` typed `unknown`, with its casts;
+a scope's `isValidProp()` member, there so `w.<tag>` reads it through public names (HU1).
+
+**For the owner, each on its own** (Q22): deleting `<LazyWardic>`, `<AnimatePresence>`, `createWardic` and `wardic.*`, and
+the three presence hooks; whether the utilities stay; and the four budgets above. Nothing was deleted.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
