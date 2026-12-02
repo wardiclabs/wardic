@@ -1,35 +1,38 @@
 import { useLocation } from "@solidjs/router"
 import { type Hydration, hydrationOf } from "@wardic/example-storefront-shared/hydration"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createWard, type Rune } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createSignal, onSettled, Show } from "solid-js"
 
-const zoomOut = {
-  hidden: { opacity: 0, scale: 1.12 },
-  shown: { opacity: 1, scale: 1, transition: { duration: 1.6, ease: "easeOut" } },
-} as const
+// A banner's entrance. Nothing here asks for the server: Wardic writes it into the page's CSS, so it
+// plays from the first paint.
 
-const rise = {
-  hidden: { opacity: 0, y: 18 },
-  shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 140, damping: 20 } },
-} as const
+// The banner names "shown", and what follows it comes in a little after, an eighth of a second apart,
+// in the order its wards are made.
+const leads = createRune({
+  variants: { hidden: {}, shown: { followers: { stagger: 0.12, delay: 0.1 } } },
+  initial: "hidden",
+  animate: "shown",
+})
 
-/**
- * A banner's entrance, with no markup: the banner names a variant, its `photo` follows first, and each
- * `line()` after it, `stagger` seconds apart, in the order they're made. Nothing here asks for the
- * server: Wardic writes this entrance into the page's CSS, so it plays from the first paint. A line
- * takes more runes, such as a button's hover and press.
- */
-export function createBanner(options: { readonly stagger?: number; readonly delay?: number } = {}) {
-  const banner = createWard({
-    variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.12, delay: options.delay ?? 0.1 } } },
-    initial: "hidden",
-    animate: "shown",
-  })
-  const photo = createWard({ follow: banner, variants: zoomOut })
-  const line = (...more: ReadonlyArray<Rune>) => createWard({ follow: banner, variants: rise }, ...more)
-  return { banner, photo, line }
-}
+// Its photo zooms out into place, slowly.
+const zoomsOut = createRune({
+  variants: {
+    hidden: { opacity: 0, scale: 1.12 },
+    shown: { opacity: 1, scale: 1, transition: { duration: 1.6, ease: "easeOut" } },
+  },
+})
+
+// Each line rises in on a spring.
+const risesIn = createRune({
+  variants: {
+    hidden: { opacity: 0, y: 18 },
+    shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 140, damping: 20 } },
+  },
+})
+
+// The button lifts under the pointer and gives as it's pressed.
+const nudges = createRune({ whileHover: { y: -2 }, whileTap: { scale: 0.97 } })
 
 const vase = photoOf("lagoon-vase")
 
@@ -62,16 +65,17 @@ function HydrationStatus() {
 
 export default function BeforeHydration() {
   // The banner leads; its photo and lines follow it, in the order they're made here.
-  const season = createBanner()
-  const eyebrow = season.line()
-  const heading = season.line()
-  const blurb = season.line()
-  const more = season.line({ whileHover: { y: -2 }, whileTap: { scale: 0.97 } })
+  const banner = createWard(leads)
+  const photo = createWard({ follow: banner }, zoomsOut)
+  const eyebrow = createWard({ follow: banner }, risesIn)
+  const heading = createWard({ follow: banner }, risesIn)
+  const blurb = createWard({ follow: banner }, risesIn)
+  const more = createWard({ follow: banner }, risesIn, nudges)
   return (
     <>
-      <section class="season" {...season.banner}>
+      <section class="season" {...banner}>
         <div class="season-photo">
-          <img {...season.photo} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
+          <img {...photo} src={vase.large} srcset={srcsetOf(vase)} sizes="(max-width: 640px) 100vw, 480px" width={vase.width} height={vase.height} alt="The Lagoon Vase" />
         </div>
         <div class="season-copy">
           <p class="eyebrow" {...eyebrow}>
