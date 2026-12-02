@@ -1,49 +1,41 @@
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createWard } from "@wardic/solid/hooks"
+import { createRune, createWard, type HookWard } from "@wardic/solid/hooks"
 import { createMemo, For, Loading } from "solid-js"
 import { products } from "~/lib/store.ts"
 
-const riseIn = {
-  hidden: { opacity: 0, y: 24 },
-  shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 240, damping: 24 } },
-} as const
+// The grid names a state for its cards, and they follow it in, one after another.
+const reveals = createRune({
+  variants: { hidden: {}, shown: { followers: { stagger: 0.06, delay: 0.1 } } },
+  initial: "hidden",
+  animate: "shown",
+})
 
-// Under the pointer the card lifts, and its photo eases in. The photo reads the hover as state.
-const lift = { y: -4, transition: { type: "spring", stiffness: 400, damping: 28 } } as const
+// A card rises in by the grid's names.
+const risesIn = createRune({
+  variants: {
+    hidden: { opacity: 0, y: 24 },
+    shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 240, damping: 24 } },
+  },
+})
+
+// Under the pointer the card lifts.
+const lifts = createRune({ whileHover: { y: -4, transition: { type: "spring", stiffness: 400, damping: 28 } } })
 
 /** The photo's scale, by whether its card is under the pointer. */
 const ZOOM: Record<"true" | "false", { readonly scale: number }> = { true: { scale: 1.05 }, false: { scale: 1 } }
 
-/**
- * A product grid's motion and state, with no markup: the grid names a variant, and each card follows
- * it in, `stagger` seconds after the one before. Spread `grid` on the list, and call `card()` once for
- * each card, where the card is made.
- */
-export function createProductGrid(options: { readonly stagger?: number; readonly delay?: number } = {}) {
-  const grid = createWard({
-    variants: { hidden: {}, shown: { followers: { stagger: options.stagger ?? 0.06, delay: options.delay ?? 0.1 } } },
-    initial: "hidden",
-    animate: "shown",
-  })
-  /** One card: it follows the grid in and lifts under the pointer, and its photo eases in with the hover. */
-  const card = () => {
-    const made = createWard({ follow: grid, variants: riseIn, whileHover: lift })
-    // The card's own hover, as state: the ward's to say.
-    const photo = createWard({ animate: () => ZOOM[String(made.hovering()) as "true" | "false"] })
-    return { card: made, photo, hovered: made.hovering }
-  }
-  return { grid, card }
-}
-
-function Card(props: { readonly product: Product; readonly grid: ReturnType<typeof createProductGrid> }) {
+function Card(props: { readonly product: Product; readonly grid: HookWard }) {
   const image = photoOf(props.product.id)
-  const motion = props.grid.card()
+  // The card follows the grid in and lifts under the pointer; its photo eases in with the card's own
+  // hover, read as state from the card's ward.
+  const card = createWard({ follow: props.grid }, risesIn, lifts)
+  const photo = createWard({ animate: () => ZOOM[String(card.hovering()) as "true" | "false"] })
   return (
-    <li class="product-card" {...motion.card}>
+    <li class="product-card" {...card}>
       <div class="photo">
-        <img {...motion.photo} src={image.small} srcset={srcsetOf(image)} sizes="(max-width: 640px) 50vw, 240px" width={image.width} height={image.height} alt={props.product.name} />
+        <img {...photo} src={image.small} srcset={srcsetOf(image)} sizes="(max-width: 640px) 50vw, 240px" width={image.width} height={image.height} alt={props.product.name} />
       </div>
       <div class="line">
         <span class="name">{props.product.name}</span>
@@ -57,11 +49,11 @@ function Card(props: { readonly product: Product; readonly grid: ReturnType<type
 export default function ProductGrid() {
   // An async memo: the grid waits for the products under <Loading>, then reveals them.
   const all = createMemo(() => products())
-  const shop = createProductGrid()
+  const grid = createWard(reveals)
   return (
     <Loading fallback={<p class="muted">Loading the shop…</p>}>
-      <ul class="product-grid" {...shop.grid}>
-        <For each={all()}>{(product) => <Card product={product} grid={shop} />}</For>
+      <ul class="product-grid" {...grid}>
+        <For each={all()}>{(product) => <Card product={product} grid={grid} />}</For>
       </ul>
     </Loading>
   )

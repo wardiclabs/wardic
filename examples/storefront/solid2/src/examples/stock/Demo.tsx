@@ -1,8 +1,8 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf } from "@wardic/example-storefront-shared/images"
 import type { Product } from "@wardic/example-storefront-shared/server"
-import { createWard } from "@wardic/solid/hooks"
-import { type Accessor, createMemo, createSignal, For, isPending, Loading } from "solid-js"
+import { createRune, createWard } from "@wardic/solid/hooks"
+import { type Accessor, createMemo, createSignal, For, isPending, Loading, Show } from "solid-js"
 import { stock } from "~/lib/store.ts"
 
 /** When the stock is counted: now, or after the next delivery. */
@@ -15,15 +15,8 @@ const PIECES = PRODUCTS.filter((product) => ["blossom-jar", "bottle-vase", "tuli
 
 const FILL = { type: "spring", stiffness: 140, damping: 22 } as const
 
-/**
- * A meter's motion and state, with no markup: its bar fills from empty to `level`, a share from 0 to 1,
- * and `filling()` says whether it's still on its way. Spread `fill` on the bar.
- */
-export function createMeter(level: Accessor<number>) {
-  const fill = createWard({ initial: { scaleX: 0 }, animate: () => ({ scaleX: level() }), transition: FILL })
-  // The bar's own word for it: true while an animation of its is on its way.
-  return { fill, filling: fill.animating }
-}
+/** A meter's bar: it fills from empty to `level`, a share from 0 to 1, on a spring. One for each meter. */
+const fills = (level: Accessor<number>) => createRune({ initial: { scaleX: 0 }, animate: () => ({ scaleX: level() }), transition: FILL })
 
 export default function Stock() {
   const [when, setWhen] = createSignal<When>("now")
@@ -56,19 +49,22 @@ export default function Stock() {
 }
 
 function StockRow(props: { readonly piece: Product; readonly left: () => number }) {
-  // One meter a row: it fills to the piece's share of a shelf.
+  // One meter a row: its bar fills to the piece's share of a shelf.
   const share = createMemo(() => props.left() / SHELF)
-  const meter = createMeter(share)
-  // "filling…" while it's on its way, then the count once it lands.
-  const label = () => (meter.filling() ? "filling…" : `✓ ${props.left()} left`)
+  const fill = createWard(fills(share))
   return (
     <li class="stock-row">
       <img src={photoOf(props.piece.id).thumb} width="48" height="48" alt="" />
       <span class="name">{props.piece.name}</span>
       <span class="meter">
-        <span class="meter-fill" {...meter.fill} />
+        <span class="meter-fill" {...fill} />
       </span>
-      <span class="stock-label">{label()}</span>
+      {/* "filling…" while the bar's on its way, by its own word (`animating()`), then the count once it lands. */}
+      <span class="stock-label">
+        <Show when={fill.animating()} fallback={`✓ ${props.left()} left`}>
+          filling…
+        </Show>
+      </span>
     </li>
   )
 }
