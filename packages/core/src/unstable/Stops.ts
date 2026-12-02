@@ -7,7 +7,7 @@
  * Unstable, for Wardic's own packages: public, with no semver promise. `@wardic/dom/Style` re-exports
  * it for binding authors.
  *
- * Observability: pure and per element, so quiet (no span, no log).
+ * Observability: pure and per Subject, so quiet (no span, no log).
  *
  * @module
  */
@@ -164,7 +164,7 @@ export const valuesAt = (v: object | undefined, at: StopAt): Values.Values => {
 export const keyframesOf = (v: object | undefined): Option.Option<Readonly<Record<string, Stops>>> => splitValues(v, "last").keyframes
 
 /**
- * What of an element's config its starting style is read from. Its values are typed `object`, so a
+ * What of a Subject's config its starting style is read from. Its values are typed `object`, so a
  * binding's own value types fit as they are.
  */
 export interface InitialConfig {
@@ -192,7 +192,7 @@ const isList = (entry: unknown): entry is ReadonlyArray<string> => Arr.isArray(e
 
 /**
  * A values map, or the `variants` entry a name names (an unknown name is empty), or nothing.
- * Built once, at module load: every element reads its own at setup (#69).
+ * Built once, at module load: every Subject reads its own at setup (#69).
  */
 const entryOf: (entry: Entry) => Values.Values = Match.type<Entry>().pipe(
   Match.when({ entry: Match.undefined }, (): Values.Values => ({})),
@@ -204,7 +204,7 @@ const entryOf: (entry: Entry) => Values.Values = Match.type<Entry>().pipe(
 )
 
 /**
- * The values an element starts from: its `initial` values, or the `variants` entries its `initial` names,
+ * The values a Subject starts from: its `initial` values, or the `variants` entries its `initial` names,
  * an unknown name empty, or nothing. With `initial: false`, its `animate`, resolved the same way, so it
  * starts at its target and nothing animates at mount, as Motion's. A keyframes value starts at its first
  * stop, or, with `initial: false`, at `animate`'s last, where the animation it skips would end. Read once,

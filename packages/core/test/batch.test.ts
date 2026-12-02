@@ -57,7 +57,7 @@
 //   own transition (a Clock's tick can be 0 s: a repeated timestamp).
 // - B28 (#706): a 0 s tween lands as its delay ends, at that very time: a step of 0 s after its change,
 //   and a start partway at 0 s, draw its target (a skipped change's, and reduced motion's Snap, from the
-//   first stop of an Appear rule, as an element's); held by a delay, not before it ends.
+//   first stop of an Appear rule, as a Subject's); held by a delay, not before it ends.
 // - B29: a member a step doesn't move isn't written: one waiting out its delay, until it moves, but once at
 //   its first step after it enters, so a writer's first draw of it stands.
 // - B30: a change that starts a member from a given value (`from`) has it written at its next step, though

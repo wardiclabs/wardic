@@ -631,10 +631,10 @@ export const leave: {
 
 /**
  * The member at `slot` is drawn on `subject` from now on: its values, speed, targets and delays carry
- * on as they were. For an element its framework made again for the same member.
+ * on as they were. For a Subject its framework made again for the same member.
  *
  * @example
- * Batch.replace(grid, slot, element)
+ * Batch.replace(grid, slot, subject)
  */
 export const replace: {
   <S>(slot: number, subject: S): (self: Batch<S>) => void
@@ -1590,7 +1590,7 @@ const drivenStep = <S>(animation: AnimationState<S>, clamped: number, frame: num
   return by
 }
 
-/** Whether the key at `at` is held by a paused Playhead: it hands on no speed, as a held element's frames read 0 (#464). */
+/** Whether the key at `at` is held by a paused Playhead: it hands on no speed, as a held Subject's frames read 0 (#464). */
 // Per key per change, while a driven change plays.
 const heldAt = <S>(state: State<S>, at: number): boolean => {
   const driver = state.drivers[state.rules[at]]
@@ -2322,7 +2322,7 @@ const playRules = <S>(animation: AnimationState<S>): void => {
 /**
  * Plays `animation` from its Playhead's time: from its start at 0, its change worked out then, and from
  * wherever a seek put the time, every key it moves taken again there. It returns how many members it
- * sets off from rest. One that moves nothing lands at once, as an element's call with no key does.
+ * sets off from rest. One that moves nothing lands at once, as a Subject's call with no key does.
  */
 export const play = (self: Animation): number => {
   const animation = animationOf(self)

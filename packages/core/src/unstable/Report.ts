@@ -67,7 +67,7 @@ export const debugKept: Effect.Effect<boolean> = /*#__PURE__*/ Effect.map(Refere
  * A lifecycle debug log for `scope` (`wardic.projection`, say): `log(event, annotations?)` logs
  * `scope: event` at Debug, forked on `runner`, with the annotations. Whether a Debug log would be kept
  * is read once, here ({@link debugKept}): when it wouldn't, `on` is `false` and `log` returns at once,
- * forking nothing. A site that builds its annotations per element checks `on` first.
+ * forking nothing. A site that builds its annotations per Subject checks `on` first.
  */
 // #618 (M4): each call forked a fiber whatever the level, 0.3-0.5 µs to log nothing (one per layout
 // node's mount and unmount); core's Frame loop reads the level once as this does (frameLoop.ts).

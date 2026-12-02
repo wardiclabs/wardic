@@ -27,12 +27,13 @@ const FRAME_MESSAGE = "Request Refresh frames from the Environment's RefreshFram
 
 /**
  * The words core's doc comments don't use (#609, #1053; ADR-0036 *Amendment (#1053)*): the DOM's, CSS's and
- * the browsers', and "paint", a browser's step, where core says "draw". The names are matched as they're
- * written, so `@wardic/dom` and a blink animation pass; the words in any case.
+ * the browsers', "paint", a browser's step, where core says "draw", and "element", the DOM's kind of Subject
+ * (#1056). The names are matched as they're written, so `@wardic/dom` and a blink animation pass; the words in
+ * any case.
  */
 const PLATFORM_NAMES =
   /\b(DOM\w*|HTML|CSS|requestAnimationFrame|cancelAnimationFrame|rAF|Chromium|Chrome|Blink|Firefox|Gecko|Safari|WebKit)\b/g
-const PLATFORM_WORDS = /\b(browsers?|pages?|document|selectors?|paint(?:s|ed|ing)?|cubic-bezier|motion-dom)\b/gi
+const PLATFORM_WORDS = /\b(browsers?|pages?|document|selectors?|paint(?:s|ed|ing)?|cubic-bezier|motion-dom|elements?)\b/gi
 
 /**
  * A doc comment in core names no platform: one that points at the DOM names `@wardic/dom` and says what it does
@@ -44,7 +45,7 @@ const coreDocWords = {
     schema: [],
     messages: {
       platform:
-        "Core's doc comments name no platform: \"{{word}}\". Name `@wardic/dom` and say what it does in core's words (\"draw\", not \"paint\"); a platform's fact goes in a // note (ADR-0036, Amendment (#1053)).",
+        "Core's doc comments name no platform: \"{{word}}\". Name `@wardic/dom` and say what it does in core's words (\"draw\", not \"paint\"; \"Subject\", not \"element\"); a platform's fact goes in a // note (ADR-0036, Amendments (#1053) and (#1056)).",
     },
   },
   create: (context) => ({

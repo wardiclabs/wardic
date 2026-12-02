@@ -17,7 +17,7 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Point from "./Point.ts"
 
-/** A point along a path: `x` and `y`, and, for a path that turns the element, `rotate` in degrees. */
+/** A point along a path: `x` and `y`, and, for a path that turns the Subject, `rotate` in degrees. */
 export interface PathPoint extends Point.Point {
   readonly rotate?: number | undefined
 }
@@ -50,7 +50,7 @@ export interface Options {
    * keeps to one side of the screen across the paths one arc makes.
    */
   readonly direction?: "cw" | "ccw" | undefined
-  /** Whether it turns the element to follow the curve: `true` all the way, a number 0–1 that share of it. */
+  /** Whether it turns the Subject to follow the curve: `true` all the way, a number 0–1 that share of it. */
   readonly rotate?: boolean | number | undefined
 }
 
@@ -83,7 +83,7 @@ const controlOf = (from: Point.Point, to: Point.Point, strength: number, peak: n
   return { x: from.x + dx * peak - (dy / distance) * height, y: from.y + dy * peak + (dx / distance) * height }
 }
 
-/** How much of the tangent an arc turns the element by. */
+/** How much of the tangent an arc turns the Subject by. */
 const rotationOf = (rotate: boolean | number | undefined): number =>
   Match.value(rotate).pipe(
     Match.when(true, () => 1),

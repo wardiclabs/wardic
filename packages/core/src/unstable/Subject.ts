@@ -1,6 +1,6 @@
 /**
- * What an Environment draws and a Ward binds (**Subject**): opaque to core. An element in `@wardic/dom`, an
- * object in a scene; an Environment decides what its Subjects are.
+ * What an Environment draws and a Ward binds (**Subject**): opaque to core. `@wardic/dom`'s are its own kind,
+ * a scene's its objects; an Environment decides what its Subjects are.
  *
  * Unstable, for Wardic's own packages: public, with no semver promise.
  *

@@ -2,7 +2,7 @@
  * The **Frame loop**'s implementation (ADR-0027), behind the `FrameLoop` module's service and
  * `layer` (ADR-0028, decision 11): one fiber per burst that steps every running
  * Primitive's machine once per tick, in one pass, and hands each its Frame. Each animation used
- * to be a fiber running its own `Stream`; at 1,000 elements that machinery was about 90% of a
+ * to be a fiber running its own `Stream`; at 1,000 Subjects that machinery was about 90% of a
  * Primitive's per-frame cost.
  *
  * - **A run** is `run(machine, sink)`: an entry added, its Frames handed to `sink` from the loop's

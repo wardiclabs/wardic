@@ -56,7 +56,7 @@ it("B5: BaseValue.of: then the key's initial value, without asking style or own"
   expect(r).toEqual(Option.some({ value: 0.5, source: "initial" }))
 })
 
-it("B6: BaseValue.of: then the element's style value, without asking own", () => {
+it("B6: BaseValue.of: then the Subject's style value, without asking own", () => {
   const r = BaseValue.of("opacity", empty({ style: (k) => Option.filter(Option.some(0.5), () => k === "opacity"), own: never("own") }))
   expect(r).toEqual(Option.some({ value: 0.5, source: "style" }))
 })
@@ -101,14 +101,14 @@ it("B12: a zero or an empty string is a value, not a miss", () => {
   )
 })
 
-it("B13: BaseValue.of: with initial={false}, the style value before the value the element started at (#134, Motion's baseTarget)", () => {
+it("B13: BaseValue.of: with initial={false}, the style value before the value the Subject started at (#134, Motion's baseTarget)", () => {
   const styled = BaseValue.of("opacity", empty({ style: (k) => Option.filter(Option.some(0.8), () => k === "opacity"), started: { opacity: 0.5 }, own: never("own") }))
   expect(Option.getOrUndefined(styled)).toEqual({ value: 0.8, source: "style" })
   const started = BaseValue.of("opacity", empty({ started: { opacity: 0.5 }, own: never("own") }))
   expect(Option.getOrUndefined(started)).toEqual({ value: 0.5, source: "started" })
 })
 
-it("B14: BaseValue.of: a key the element didn't start at falls to its own value past an empty started link", () => {
+it("B14: BaseValue.of: a key the Subject didn't start at falls to its own value past an empty started link", () => {
   const r = BaseValue.of("scale", empty({ started: { opacity: 0.5 }, own: (k) => BaseValue.transformIdentity(k) }))
   expect(Option.getOrUndefined(r)).toEqual({ value: 1, source: "own" })
 })

@@ -27,13 +27,13 @@ it("number entry decodes numbers and lerps", () => {
   expect(blendOf(Interpolator.number, 0, 10)(0.5)).toBe(5)
 })
 
-it("array entry interpolates element-wise", () => {
+it("array entry interpolates item by item", () => {
   expect(decodes(Interpolator.array, [0, 0])).toBe(true)
   expect(blendOf(Interpolator.array, [0, 0], [10, 20])(0.5)).toEqual([5, 10])
 })
 
 // The array entry's blend runs per frame (#110): these pin what it gives, whatever its loop.
-it("array entry lerps each element at any t, unclamped", () => {
+it("array entry lerps each item at any t, unclamped", () => {
   const blend = blendOf(Interpolator.array, [0, 10, -4], [10, 30, 4])
   expect([blend(0), blend(0.25), blend(1), blend(1.5), blend(-0.5)]).toEqual([
     [0, 10, -4],
@@ -44,7 +44,7 @@ it("array entry lerps each element at any t, unclamped", () => {
   ])
 })
 
-it("array entry, a `to` shorter than `from`: the elements past its end hold `from`'s", () => {
+it("array entry, a `to` shorter than `from`: the items past its end hold `from`'s", () => {
   const blend = blendOf(Interpolator.array, [0, 10, 20], [100])
   expect([blend(0), blend(0.5), blend(1)]).toEqual([
     [0, 10, 20],

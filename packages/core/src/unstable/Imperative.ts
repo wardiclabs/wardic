@@ -4,8 +4,8 @@
  * An Environment says what its Subjects are and how a plain one starts ({@link Subjects}), and what
  * its Batches are ({@link Batches}); each binding's `createAnimate()` builds on it.
  *
- * - **A Wardic element** animates through its own spine, registered here while it's mounted: the
- *   call takes the keys it animates, which stay where it leaves them until the element's own target
+ * - **A Ward's Subject** animates through its own spine, registered here while it's mounted: the
+ *   call takes the keys it animates, which stay where it leaves them until the Subject's own target
  *   for them changes (Motion's latest-wins).
  * - **A plain Subject** animates through a spine of its own (#433's Q4), with no config, presence or
  *   layout node: it starts from the Subject's Own value (ADR-0022) and keeps its values for the next
@@ -58,15 +58,15 @@ import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 
-/** What an Imperative animation animates a Wardic element through: what its spine hands over (`host`). */
+/** What an Imperative animation animates a Ward's Subject through: what its spine hands over (`host`). */
 type Animatable = Pick<Spine.SubjectSpine, "host">
 
-/** Each mounted Wardic element's spine (Motion's `visualElementStore`), by its Subject. */
-// Module state (#460, Q7): each Wardic element's animatable, held weakly by its Subject.
+/** Each mounted Ward's Subject's spine (Motion's `visualElementStore`), by its Subject. */
+// Module state (#460, Q7): each Ward's Subject's animatable, held weakly by the Subject.
 const wardedSubjects = new WeakMap<object, Animatable>()
 
 /**
- * Register a mounted Wardic element's spine for the Imperative animations of its Subject (#433): until
+ * Register a mounted Ward's Subject's spine for the Imperative animations of its Subject (#433): until
  * the returned function, which its unmount calls.
  */
 export const registerAnimatable = (subject: object, spine: Animatable): (() => void) => {
@@ -98,7 +98,7 @@ export interface AnimateEnv {
 
 /**
  * An Environment's Subjects, for `animate`: what its first argument names, and where a plain one
- * starts. `@wardic/dom`'s are elements, the strings it looks up in the scope, and lists of them; a scene's,
+ * starts. `@wardic/dom`'s are its own kind, the strings it looks up in the scope, and lists of them; a scene's,
  * its objects.
  */
 export interface Subjects<S extends object> {
@@ -273,7 +273,7 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
 
 /**
  * `transition` with `skipAnimations` when its scope's animations are skipped (#468, Motion's
- * `useAnimate`, which hands its config's to each animation): a Wardic element's own config can skip it
+ * `useAnimate`, which hands its config's to each animation): a Ward's Subject's own config can skip it
  * too, and a plain Subject has none.
  */
 const skippedIn = (env: AnimateEnv, transition: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
@@ -449,7 +449,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   }
   /**
    * Its Transition end's keys put back as they were before it was set (Q5): at a cancel, a seek or a
-   * replay, each a key no leg has drawn since, a later call's or the element's own. The next landing
+   * replay, each a key no leg has drawn since, a later call's or the Subject's own. The next landing
    * sets them again.
    */
   const putBack = (): void => {
@@ -463,10 +463,10 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   // frame, its keys landed from its start, so a take before then takes nothing in flight, as Motion's
   // skipped value makes no animation. Its machine read only for a leg that lost a key.
   const snaps = (i: number): boolean => Machine.durationOf(machineOf(UndefinedOr.getOrThrow(built[i]))) === 0
-  // A leg the element's own Retarget carried on, toward the same target, as its own (Q7): the call has lost it.
+  // A leg the Subject's own Retarget carried on, toward the same target, as its own (Q7): the call has lost it.
   let carried = false
   // Taken (#896's Q3, #951): a key it animates taken from its leg mid-flight, by a later animation or the
-  // element's own target, or a leg carried off whole. A leg that lost one has fewer than it started
+  // Subject's own target, or a leg carried off whole. A leg that lost one has fewer than it started
   // with; one taken after its leg landed doesn't count, as Motion's, nor one that snaps.
   const taken = (): boolean => {
     if (carried) return true
@@ -509,7 +509,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   }
   /**
    * A leg of this run ended **Superseded** (#951), told at its end, as it settles nothing of this
-   * track's: carried on by the element's own Retarget as its own, its landing the Retarget's now (Q7);
+   * track's: carried on by the Subject's own Retarget as its own, its landing the Retarget's now (Q7);
    * or with every key taken, a count of 0 (only a take lowers it), which `taken` reads. Either counts
    * toward the track's landing, which finds it taken.
    */
@@ -534,7 +534,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
     if (head.speed < 0) return false
     return head.time >= duration()
   }
-  // A key another leg draws: a later animation's, or the element's own.
+  // A key another leg draws: a later animation's, or the Subject's own.
   const drawnByAnother = (key: string): boolean => Predicate.isNotUndefined(owners.get(key))
   const run = (): void => {
     runs++
@@ -581,7 +581,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
 
 /**
  * A call's transition on its target's own (#896, ADR-0061 *Amendment (#896)*, Q1): the options' fields
- * laid over the target's, shallowly, as `inherit: true` lays a target's over its element's. Motion's
+ * laid over the target's, shallowly, as `inherit: true` lays a target's over its Subject's. Motion's
  * `animate` reads the options alone.
  */
 // Its own handed back as it is with no options, so the legs' decode cache (#66) holds for it. Its
@@ -597,7 +597,7 @@ interface Readied<S extends object> {
   readonly subject: S
   readonly target: VariantTarget.Target
   readonly host: Spine.SpineHost
-  /** Its plain spine: `undefined` for a Wardic element's, which runs through the element's own. */
+  /** Its plain spine: `undefined` for a Ward's Subject's, which runs through the Subject's own. */
   readonly plain: Plain | undefined
 }
 
@@ -635,7 +635,7 @@ const readOwnValues = <S extends object>(readied: Readied<S>): Readied<S> => {
 }
 
 /**
- * A readied Subject's animation (`readiedOf`): through its spine when it's a Wardic element's, else through
+ * A readied Subject's animation (`readiedOf`): through its spine when it's a Ward's Subject's, else through
  * its plain spine, in the gate while any of its animations runs.
  */
 const trackOf = <S extends object>(env: AnimateEnv, readied: Readied<S>, given: Config.WardicTransition | undefined, head: Playback.Playhead, settled: (landed: boolean) => void): Spine.ImperativeTrack => {

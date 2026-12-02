@@ -1,6 +1,6 @@
 /**
  * Live values: values derived from other values as they change, each an `effect/reactivity` Atom an
- * element's `style` can follow. `transform` maps one through ranges, `follow` and `spring` follow one on
+ * Subject's `style` can follow. `transform` maps one through ranges, `follow` and `spring` follow one on
  * a transition, `velocity` tracks how fast one moves, `scroll` gives a container's scroll, `time` the
  * time since it started, and `eachFrame` calls you every frame. A binding wraps them in its own
  * reactive values, as Solid's `createSpring` and `createTransform` do.
@@ -12,8 +12,8 @@
  * const x = yield* LiveValue.spring(pointerX, { stiffness: 300, damping: 30 })
  * const opacity = yield* LiveValue.transform(x, [0, 200], [1, 0])
  */
-// #130, ADR-0043: a Live value is one the user moves themselves, given in an element's `style`: the
-// key's `style` link, which the element follows while no entry of the Override stack sets it
+// #130, ADR-0043: a Live value is one the user moves themselves, given in a Subject's `style`: the
+// key's `style` link, which the Subject follows while no entry of the Override stack sets it
 // (CONTEXT.md). Its shared form is an Atom, as core's other live data is (`Probe.viewport`). Motion's
 // `useTransform` (with a `mixer`, #440), `interpolate`, `followValue` (#441), `useSpring`,
 // `MotionValue.jump` (#257 item 7), `useScroll` (#234), `useVelocity`, `useTime`, `useAnimationFrame`
@@ -701,7 +701,7 @@ const derivationNow = (atom: Atom.Atom<unknown>): ScrollDerivation | undefined =
 /**
  * Describe `atom` as deriving from a container's scroll as `source` does: for an Atom a binding
  * keeps for a value's life and sets from `source`, made after it, as a `createScroll` does once its
- * elements are there. A `transform` made over `atom` before then derives through it too. Called again,
+ * Subjects are there. A `transform` made over `atom` before then derives through it too. Called again,
  * it derives as the new `source` does. `source` mustn't derive from `atom`.
  *
  * @example

@@ -2,7 +2,7 @@
  * The registry of value kinds: given two values, it finds the kind that blends them and returns the
  * blend each frame calls. An Environment builds one over core's kinds and its own (`make`, or `layer`
  * for core's alone), and adds Key rules, which blend a key by its name, as `@wardic/dom`'s keep a key
- * that hides an element at its old value until an animation's last frame. A binding resolves each pair once, as it builds an animation.
+ * that hides a Subject at its old value until an animation's last frame. A binding resolves each pair once, as it builds an animation.
  *
  * @example
  * import * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
@@ -70,7 +70,7 @@ export type ResolveByValue = <From, To>(from: From, to: To) => Effect.Effect<(t:
 /**
  * A key's pair as the rules after one rule, then the kinds, blend it: what a rule that rewrites a pair
  * hands it on to, so the rules after it still apply. A rule that reads a value from elsewhere, as
- * `@wardic/dom`'s for an element's own variables, resolves it, then blends what it resolved to through
+ * `@wardic/dom`'s for a Subject's own variables, resolves it, then blends what it resolved to through
  * `next`, so the key's other rules still apply to it.
  */
 // ADR-0035, *Amendment (#55)*: its Animatable none.
@@ -81,9 +81,9 @@ export type KeyBlendOf = (key: string, from: number | string, to: number | strin
 
 /**
  * An Environment's Key rule: how one key's pair blends, picked by the key's name, as `@wardic/dom`'s keep
- * a key that hides an element at its old value until an animation's last frame. Core holds none: which
- * keys need one is the Environment's to know. Most hold for the whole Environment (`make`, `registerKeyRule`); one that reads an element
- * is added for that element's animations with `withKeyRules`.
+ * a key that hides a Subject at its old value until an animation's last frame. Core holds none: which
+ * keys need one is the Environment's to know. Most hold for the whole Environment (`make`, `registerKeyRule`); one that reads a Subject
+ * is added for that Subject's animations with `withKeyRules`.
  */
 // CONTEXT.md, ADR-0035; `@wardic/dom`'s are its `keyRules`. The registry asks every rule for every
 // key of every leg it builds, so a key no rule wants costs what it did with none (ADR-0035, *Amendment
@@ -193,7 +193,7 @@ const blendDecoded = <From, To>(decoded: DecodedPair, from: From, to: To): Effec
 const CACHE_CAPACITY = 1024
 
 /**
- * Resolved blends of string pairs, by `from`, then `to` (ADR-0026, decision 9). Elements often
+ * Resolved blends of string pairs, by `from`, then `to` (ADR-0026, decision 9). Subjects often
  * animate the same pair (a hover state's value, say), so each pair is decoded
  * and built once per registry, and every stream that resolves it shares the closure. That's safe:
  * the closures are pure, and `complex`'s, which reuses one numbers array, rewrites every number and
@@ -317,13 +317,13 @@ export const make = (
 
 /**
  * `self` run with `rules` asked first, ahead of the registry's own Key rules, for that run alone: how a
- * binding adds a rule bound to one element, as `@wardic/dom`'s for its own variables, to that element's
+ * binding adds a rule bound to one Subject, as `@wardic/dom`'s for its own variables, to that Subject's
  * animations.
  * Each rule's `next` is the rules after it, then the registry's, then by value. The registry itself is
- * unchanged, so one element's rule never reaches another's.
+ * unchanged, so one Subject's rule never reaches another's.
  *
  * @example
- * yield* buildLegs.pipe(InterpolatorRegistry.withKeyRules([ruleOf(element)]))
+ * yield* buildLegs.pipe(InterpolatorRegistry.withKeyRules([ruleOf(subject)]))
  */
 // ADR-0035, *Amendment (#55)*: `@wardic/dom`'s `variableValues(element)`.
 export const withKeyRules: {
@@ -340,8 +340,8 @@ type Service = InterpolatorRegistry["Service"]
 
 /**
  * Each rule list's layered registries, by the registry under them: a binding binds one list to an
- * element and wraps each leg it starts with it, so the chain is built once per element and
- * Environment, not per leg. Weak, so an element's list goes with it.
+ * Subject and wraps each leg it starts with it, so the chain is built once per Subject and
+ * Environment, not per leg. Weak, so a Subject's list goes with it.
  */
 // Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
 const layered = new WeakMap<ReadonlyArray<KeyRule>, WeakMap<Service, Service>>()

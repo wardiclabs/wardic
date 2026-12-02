@@ -36,7 +36,7 @@ export const frameNow: () => number = Clock.syncNow(() => performance.now())
 const clockNows = new WeakMap<WardicServices.Runner<WardicServices.WardicServices>, () => number>()
 
 /**
- * The time a provider's elements read their velocities against (#460, Q7): its Environment's Clock's
+ * The time a provider's Subjects read their velocities against (#460, Q7): its Environment's Clock's
  * `now` (#464's sync time, `@wardic/dom`'s or a test Environment's own), kept per runtime.
  */
 export const clockNowOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): (() => number) => {

@@ -13,7 +13,7 @@
 // Unstable: ADR-0071, decision 5. #672 (PR2-Q1, PR2-Q2; ADR-0071's *Amendment (#672)*): a port, so the
 // spine and `live-style` read their Environment's values through it, not through dom. A provider
 // resolves it once into its record when its Environment gives one, else its DOM binding gives the
-// DOM's (PR2-Q4: so `DomLive` ships none of it to an app that never reads it); each element's spine gets it in its options. Each member is a plain
+// DOM's (PR2-Q4: so `DomLive` ships none of it to an app that never reads it); each Subject's spine gets it in its options. Each member is a plain
 // function: `valueLike` runs on a Follow leg's every step.
 import * as Context from "effect/Context"
 import type * as Option from "effect/Option"
