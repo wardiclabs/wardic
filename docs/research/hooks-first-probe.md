@@ -1757,6 +1757,8 @@ The storefront typechecks with each constant typed as a part and not as its lite
 - **A hook that reads its own ward returns a function rune** (`createRune((ward) => …)`). Where the reading is the page's business, the component wires it.
 - **`createReorder` may be made in a hook,** since its list is a rune with an API. The rows are the component's.
 - **TSDoc and these findings say so.** Nothing enforces it: no lint, no development warning.
+  - The hooks' own TSDoc states it, at the owner's word (2026-12-02): the module's header; `createWard`, where a ward is made and what an app's hooks give, with a follower written out; `createWards` and `createPresence`, made where their wards are drawn; and `createRune`, where a rune is made and why a hook that reads its own ward gives a function rune.
+  - The storefront's hooks' TSDoc says what each returns.
 
 **The sweep** (2026-12-01), one commit for each area. Of the storefront's 59 hooks, 26 went and one came (`createWishReorder`), which leaves 34, none of which makes a ward. A throwaway scan (`.tmp/sweep/hooks-making-wards.ts`) finds every `create*` function whose body makes one. Over the whole app it finds none now. Run as a check over four of the files as they were before (the orbit dial, the magnifier, rearrange and studio-year), it finds all 32 of their ward-making calls.
 

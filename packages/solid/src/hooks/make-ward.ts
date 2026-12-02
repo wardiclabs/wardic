@@ -176,16 +176,36 @@ setupDefaultPage()
  *     const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, whileHover: { y: -4 } })
  *     return <article {...card} />
  *
+ * **A ward is made where its Subject is drawn:** in a component's body, or a row's callback, beside
+ * the markup it's spread on. A ward is one Subject, so a hook that handed one out would fix which
+ * elements there are, and the line that says what moves would sit away from what it moves. So an
+ * app's hooks hold state and give runes ({@link createRune}): runes that close over that state,
+ * functions that make one for each element, and `createRuneWith` values. Never a ward. A follower is
+ * written out where it's made, beside its leader:
+ *
+ *     const opens = createRune({ initial: "closed", animate: "open" })
+ *     const turns = createRune({ variants: { open: { rotate: 180 }, closed: { rotate: 0 } } })
+ *
+ *     // In the component:
+ *     const panel = createWard(opens)
+ *     const chevron = createWard({ follow: panel }, turns)
+ *
  * Each its own export, so an app ships only the ones it imports: one object of them all, taken apart
  * as they're exported, kept every hook in every app that imported any (probe: hooks-first), a
  * presence's taking and the layout hooks among them.
  */
 export const createWard: HookWardOf = /*#__PURE__*/ hookWardOf(auto)
 
-/** A ward for each item of a list, kept until its exit has landed: {@link createWard}'s, for a list. */
+/**
+ * A ward for each item of a list, kept until its exit has landed: {@link createWard}'s, for a list.
+ * Made where the list is drawn, as a ward is, from runes made once.
+ */
 export const createWards: HookWardsOf = /*#__PURE__*/ hookWardsOf(/*#__PURE__*/ rawWardOf(auto))
 
-/** One ward at a time, for a value that changes: the last one leaves, then the new one enters. */
+/**
+ * One ward at a time, for a value that changes: the last one leaves, then the new one enters. Made
+ * where its ward is, in the component that draws it, beside that ward.
+ */
 export const createPresence: HookPresenceOf = hookPresence
 
 /** The layout hooks, `layout` brought at the first call of one. */

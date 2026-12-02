@@ -798,6 +798,12 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
 /**
  * A rune, written apart from the wards that take it.
  *
+ * **A rune is made once, for what it describes:** in a module if it depends on nothing, once in a hook
+ * if it depends on that hook's state, and by a function, once for each element, if it depends on
+ * which element it's on. Never in JSX or in a spread. Runes are what a hook of an app's gives, where
+ * the ward is the component's ({@link createWard}): a hook that reads or listens to its own ward gives
+ * a function rune, as `dragToClose` below does, rather than making the ward itself.
+ *
  * **Given a function of its ward,** it's a rune that listens to the ward it's part of. `make` is a
  * hook's body: it's called once for each ward the rune is given to, as that ward is made and under its
  * owner, with a ward whose events and reads are the finished ward's. So the rune is written once and

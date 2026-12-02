@@ -5,6 +5,10 @@
  * gives its own settings or Features, with `elements` for one that returns `w` too. Not in the
  * package's `exports`: an app in this repo reaches it by an alias to this file.
  *
+ * A ward is made where its Subject is drawn, in a component's body or a row's callback, and a rune
+ * once, for what it describes: an app's hooks hold state and give runes, never a ward (`createWard`,
+ * `createRune`).
+ *
  * @module
  */
 export type { AutoFeature } from "./auto.ts"
