@@ -28,7 +28,6 @@ import type * as ReducedMotion from "../ReducedMotion.ts"
 import * as Supersede from "../Supersede.ts"
 import * as UnitScale from "../UnitScale.ts"
 import * as Values from "../Values.ts"
-import { lazy } from "../internal/memo.ts"
 import * as Report from "./Report.ts"
 import type * as MeasuredPairs from "./MeasuredPairs.ts"
 import type * as OwnValues from "./OwnValues.ts"
@@ -44,7 +43,7 @@ import * as Effect from "effect/Effect"
 import * as Equivalence from "effect/Equivalence"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constUndefined, constVoid, identity, memoize } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
@@ -2275,6 +2274,12 @@ export interface ElementSpine {
   readonly stop: () => void
 }
 
+/** `runtime`'s Environment's `UnitScale`, read at its first ask: a mount reads a WeakMap, not a run of its own. */
+// Module state (#460, Q7): each runtime's, held weakly by the runtime, so it goes with it.
+export const unitScaleOf: (runtime: WardicServices.Runner<WardicServices.WardicServices>) => UnitScale.Rule = /*#__PURE__*/ memoize(
+  (runtime: WardicServices.Runner<WardicServices.WardicServices>): UnitScale.Rule => runtime.runSync(UnitScale.UnitScale),
+)
+
 /**
  * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its
  * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
@@ -2284,19 +2289,6 @@ export interface ElementSpine {
  * *Amendment (#200)*). A leg the token didn't reach is interrupted (`endLeg`). The runtime's own
  * fiber Scope interrupts what's left when the provider ends.
  */
-/** Each runtime's unit scale, read once: a mount reads a WeakMap, not a run of its own. */
-// Module state (#460, Q7): held weakly by the runtime, so it goes with it.
-const UNIT_SCALES = new WeakMap<object, UnitScale.Rule>()
-
-/** `runtime`'s Environment's `UnitScale`, read at its first ask. */
-export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): UnitScale.Rule => {
-  const known = UNIT_SCALES.get(runtime)
-  if (Predicate.isNotUndefined(known)) return known
-  const read = runtime.runSync(UnitScale.UnitScale)
-  UNIT_SCALES.set(runtime, read)
-  return read
-}
-
 export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => {
   const { animation, byName, canStart, config, defaultTransition, diagnostics, element, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, tag, variableValues } = options
   // The Environment's unit scale (ADR-0069 decision 8, #883): read from the runtime the spine already holds,
@@ -3484,8 +3476,13 @@ const liveTargetOf = (ownValues: OwnValues.Shape, routes: LiveRoutes, key: strin
 const isValue = (value: unknown): value is number | string => Bool.or(Predicate.isNumber(value), Predicate.isString(value))
 
 /** A provider runtime's `AtomRegistry`, read on first need: an element with no Atom never reads it. */
-export const registryOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): (() => AtomRegistry.AtomRegistry) =>
-  lazy(() => runtime.runSync(AtomRegistry.AtomRegistry))
+export const registryOf = (runtime: WardicServices.Runner<WardicServices.WardicServices>): (() => AtomRegistry.AtomRegistry) => {
+  let registry: AtomRegistry.AtomRegistry | undefined
+  return () => {
+    if (Predicate.isUndefined(registry)) registry = runtime.runSync(AtomRegistry.AtomRegistry)
+    return registry
+  }
+}
 
 /** Whether a config makes its element a layout node: `layout` (or a mode), or a `layoutId`. */
 export const isLayoutNode = (c: Config.SpineConfig): boolean =>

@@ -39,7 +39,7 @@ import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DefaultTransition from "./DefaultTransition.ts"
 import * as Easing from "./Easing.ts"
-import { getOrInsert } from "./internal/memo.ts"
+import { getOrInsertComputed } from "./internal/memo.ts"
 import * as Machine from "./Machine.ts"
 import { OptionError } from "./internal/options.ts"
 import * as Scalar from "./Scalar.ts"
@@ -364,15 +364,6 @@ const keyAnimationOf = (list: ReadonlyArray<Placed>, total: number, options: Opt
   return [toEnd.stops, { type: "tween", duration: total, ease: toEnd.eases, times: toEnd.times, ...given }]
 }
 
-/**
- * Compiles a sequence: each subject's animation, in the order the subjects first appear, each of its
- * keys through its stops on one tween over the whole sequence, with `options` laid over each. Run each
- * subject's animation as keyframes, all started together.
- *
- * @example
- * const animations = Sequence.compile(steps, { repeat: 1, repeatType: "reverse" })
- * for (const [subject, animation] of animations) play(subject, animation)
- */
 /** Where a sequence's steps have got to: the last Segment's start, the next one's, and where the last pass ends. */
 interface Cursor {
   readonly previous: number
@@ -383,34 +374,43 @@ interface Cursor {
 /** A sequence's start: nothing placed. */
 const SEQUENCE_START: Cursor = { previous: 0, current: 0, total: 0 }
 
-/** A Segment's passes, placed: the longest one's delay and duration, and where the last one ends. */
-interface Span {
+/** How far a Segment's passes reach: the longest one's delay and duration, and where the last one ends. */
+interface SegmentReach {
   readonly longest: number
   readonly end: number
 }
 
 /** A Segment with nothing placed. */
-const NO_SPAN: Span = { longest: 0, end: 0 }
+const NO_REACH: SegmentReach = { longest: 0, end: 0 }
 
 /** A subject's keys, none placed yet. */
 const noKeys = (): Map<string, ReadonlyArray<Placed>> => new Map()
 
 /** Places each pass of `segment`, starting at `current`, on its subject's keys in `bySubject`. */
-const placeSegment = <S>(bySubject: Map<S, Map<string, ReadonlyArray<Placed>>>, segment: Segment<S>, current: number): Span => {
+const placeSegment = <S>(bySubject: Map<S, Map<string, ReadonlyArray<Placed>>>, segment: Segment<S>, current: number): SegmentReach => {
   const count = segment.subjects.length
-  return Arr.reduce(segment.subjects, NO_SPAN, (span, subject, index) => {
-    const byKey = getOrInsert(bySubject, subject, noKeys)
-    return Arr.reduce(Rec.toEntries(segment.target), span, (placedSoFar, [key, given]): Span => {
+  return Arr.reduce(segment.subjects, NO_REACH, (reach, subject, index) => {
+    const byKey = getOrInsertComputed(bySubject, subject, noKeys)
+    return Arr.reduce(Rec.toEntries(segment.target), reach, (soFar, [key, given]): SegmentReach => {
       const transition = UndefinedOr.match(segment.transitions[key], { onUndefined: () => TWEEN, onDefined: identity })
       const pass = passOf(given, transition, index, count)
       const start = current + pass.delay
       const end = start + pass.duration
       byKey.set(key, placed(UndefinedOr.match(byKey.get(key), { onUndefined: () => [], onDefined: identity }), pass, start, end))
-      return { longest: Math.max(placedSoFar.longest, pass.delay + pass.duration), end: Math.max(placedSoFar.end, end) }
+      return { longest: Math.max(soFar.longest, pass.delay + pass.duration), end: Math.max(soFar.end, end) }
     })
   })
 }
 
+/**
+ * Compiles a sequence: each subject's animation, in the order the subjects first appear, each of its
+ * keys through its stops on one tween over the whole sequence, with `options` laid over each. Run each
+ * subject's animation as keyframes, all started together.
+ *
+ * @example
+ * const animations = Sequence.compile(steps, { repeat: 1, repeatType: "reverse" })
+ * for (const [subject, animation] of animations) play(subject, animation)
+ */
 // #433, Motion's `createAnimationsFromSequence`.
 export const compile = <S>(steps: ReadonlyArray<Step<S>>, options: Options = NO_OPTIONS): ReadonlyMap<S, Animation> => {
   const labels = new Map<string, number>()
@@ -425,8 +425,8 @@ export const compile = <S>(steps: ReadonlyArray<Step<S>>, options: Options = NO_
       return at
     }
     const current = UndefinedOr.match(step.at, { onUndefined: () => at.current, onDefined: (given) => timeOf(at.current, given, at.previous, labels) })
-    const span = placeSegment(bySubject, step, current)
-    return { previous: current, current: current + span.longest, total: Math.max(at.total, span.end) }
+    const reach = placeSegment(bySubject, step, current)
+    return { previous: current, current: current + reach.longest, total: Math.max(at.total, reach.end) }
   })
   return new Map(Arr.map(Arr.fromIterable(bySubject), ([subject, keys]): readonly [S, Animation] => {
     const animations = Arr.map(Arr.fromIterable(keys), ([key, list]) => [key, keyAnimationOf(list, total, options)] as const)

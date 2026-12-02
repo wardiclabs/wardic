@@ -33,7 +33,6 @@ import * as InputSource from "./InputSource.ts"
 import * as PressClaims from "./PressClaims.ts"
 import * as Probe from "./Probe.ts"
 import { contextFor, switchedOn } from "./internal/guarded.ts"
-import { lazyOf } from "./internal/memo.ts"
 import { tracedScoped } from "./internal/tracing.ts"
 import { amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
 import type { AmongHandlers } from "./internal/watch.ts"
@@ -567,10 +566,9 @@ export const watchPress: (
     const state = MutableRef.make(noPress)
     const feeds = MutableRef.make(feedsWatched(keys, Predicate.isNotUndefined(focusWithin)))
     // The keys while focus is within the target (#460): made at the first focus, let go with the watches.
-    const keysNow = lazyOf(() => switchedOn(input.keyboard(target), onKey(), handlers.onDefect, context))
+    let keysNow: InputFeed.Switch | undefined
     const closeKeys = (): void => {
-      const made = keysNow.made()
-      if (Option.isSome(made)) made.value.close()
+      if (Predicate.isNotUndefined(keysNow)) keysNow.close()
     }
     const watching: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd" | "onStop"> = {
       onDefect: handlers.onDefect,
@@ -605,7 +603,10 @@ export const watchPress: (
       return
     }
     // Keys only while focus is within the target (#460), from a focus, or from now when it already is.
-    const openKeys = (): void => keysNow.get().open()
+    const openKeys = (): void => {
+      if (Predicate.isUndefined(keysNow)) keysNow = switchedOn(input.keyboard(target), onKey(), handlers.onDefect, context)
+      keysNow.open()
+    }
     const blurs = onFocus()
     const focuses = (event: InputSource.FocusLikeEvent): boolean => {
       if (event.type === "focus") openKeys()

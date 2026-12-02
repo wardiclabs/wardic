@@ -14,6 +14,7 @@
 // environment-agnostic part moved here, so `@wardic/object`'s Batch runs the DOM's calls; #665's rules
 // (ADR-0069, *Amendment (#665)*; ADR-0070, *Amendment (#665)*).
 import type * as Batch from "../Batch.ts"
+import { getOrInsertComputed } from "../internal/memo.ts"
 import type * as Machine from "../Machine.ts"
 import type * as Playback from "../Playback.ts"
 import * as ReducedMotion from "../ReducedMotion.ts"
@@ -21,10 +22,9 @@ import type * as Sequence from "../Sequence.ts"
 import type * as Config from "./Config.ts"
 import type * as Imperative from "./Imperative.ts"
 import * as RetargetLegs from "./RetargetLegs.ts"
-import { getOrInsert } from "../internal/memo.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constVoid } from "effect/Function"
+import { constVoid, memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
@@ -95,19 +95,17 @@ const snapAfter = (delay: number): Batch.Transition => {
   return made
 }
 
+/** A transition's copies, each held by a delay, by the delay. */
+// Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
+const delaysOf = /*#__PURE__*/ memoize((_transition: Batch.Transition): Map<number, Batch.Transition> => new Map())
+
 /**
  * A Default transition held by a key's own `delay`, as a Wardic element's is when its transition gives
  * only a delay (ADR-0051): one object for each transition and delay, so the members on it share it.
  */
-// Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
-const DELAYED = new WeakMap<object, Map<number, Batch.Transition>>()
-
-/** A transition's delays, none yet. */
-const noDelays = (): Map<number, Batch.Transition> => new Map()
-
 export const delayedBy = (transition: Batch.Transition, delay: number): Batch.Transition => {
   if (delay === 0) return transition
-  const byDelay = getOrInsert(DELAYED, transition, noDelays)
+  const byDelay = delaysOf(transition)
   const known = byDelay.get(delay)
   if (Predicate.isNotUndefined(known)) return known
   const made = { ...transition, delay } as Batch.Transition
@@ -385,6 +383,15 @@ export const isMember: Predicate.Refinement<unknown, Imperative.BatchMember> = /
   /*#__PURE__*/ Predicate.hasProperty("member"),
 ) as Predicate.Refinement<unknown, Imperative.BatchMember>
 
+/** A Batch's members in a sequence, and their animations, as `sequencePartsOf` groups them. */
+interface SequenceGroup {
+  readonly members: Array<number>
+  readonly animations: Array<Sequence.Animation>
+}
+
+/** A Batch's group, none yet. */
+const noGroup = (): SequenceGroup => ({ members: [], animations: [] })
+
 /**
  * A compiled sequence's parts (Q40): each Batch's members as one part, in the order they first appear,
  * with their animations; every other subject as it is. `restOf` gives what of a member's animation its
@@ -398,7 +405,7 @@ export const sequencePartsOf = <X, S>(
   const byBinding = new Map<Imperative.BatchCalls, SequenceGroup>()
   Arr.forEach(compiled, ([subject, animation]) => {
     if (!isMember(subject)) return
-    const group = getOrInsert(byBinding, subject.binding, noGroup)
+    const group = getOrInsertComputed(byBinding, subject.binding, noGroup)
     group.members.push(subject.member)
     group.animations.push(animation)
   })
@@ -411,12 +418,4 @@ export const sequencePartsOf = <X, S>(
   return { batches: Arr.map(Arr.fromIterable(byBinding), ([binding, group]): Imperative.SequencePart => ({ binding, ...group })), others }
 }
 
-/** A Batch's members in a sequence, and their animations, as `sequencePartsOf` groups them. */
-interface SequenceGroup {
-  readonly members: Array<number>
-  readonly animations: Array<Sequence.Animation>
-}
-
-/** A Batch's group, none yet. */
-const noGroup = (): SequenceGroup => ({ members: [], animations: [] })
 

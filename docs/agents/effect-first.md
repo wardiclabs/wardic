@@ -149,9 +149,9 @@ Wardic's spans are the app's to give (ADR-0067, *Amendment (#746)*): each opens 
 | a loop over Effects | `Effect.forEach`, `Effect.all` |
 | `switch`, or `if … else` on a union | `Match.type<T>().pipe(Match.discriminator("type")("down", …), Match.exhaustive)`, `Match.value(x).pipe(…)` |
 | `let x: T \| undefined` in a callback | `MutableRef.make(Option.none<T>())` |
-| `let x = a; if (c) x = b`, picking a value off the per-frame path | one expression: `Math.min` / `Math.max`, a named helper with early returns, or `Boolean.match` |
-| a `let` made once at its first read and kept (`if (x === undefined) x = make()`) | `lazy(make)`, or `lazyOf(make)` to read it unmade (`internal/memo.ts`) |
-| a Map's entry read, made and set when missing | `getOrInsert(map, key, make)` (`internal/memo.ts`), `make` declared once |
+| `let x = a; if (c) x = b`, picking a value | one expression: `Math.min` / `Math.max`, a named helper with early returns, or `Boolean.match`. On the hot path and the mount path's sites, a `let` set in a guard stays (below) |
+| a module's cache, a `WeakMap` keyed by an object, read, made when missing and set | `Function.memoize(f)`, built once at module scope |
+| a map a call builds, its entry read, made when missing and set | in core, `getOrInsertComputed(map, key, make)` (`internal/memo.ts`), its `make` declared once |
 | `Effect.fn(name)(…)`, a function that only returns `Effect.gen(…)` | `Effect.fnUntraced(function* (…) { … })`, and with a span, `Effect.fnUntraced(body, (self) => traced(self, name, options))` in core, `Effect.fnUntraced(body, Spans.withSpan(name, options))` elsewhere: the span its pipeable (#460, Q6; #746). `Effect.gen` builds its generator closure on every call; `fnUntraced` once. A gen passed as a value (`Stream.unwrap`, `runSync`, `Layer.effect`) stays one |
 | `effect.pipe(Effect.withSpan(name))` | `effect.pipe(Spans.withSpan(name, options))`, or core's `traced(effect, name, options)`, `tracedScoped` and `tracedStream`: the app's to give, with no call-site stack (#746). Effect's own `withSpan` opens under any tracer and brings `Tracer` into every app; only `internal/tracing.ts`, behind `Spans.layer`, calls it, with `captureStackTrace: false`. `Effect.fn` always captures a stack (ADR-0040, decision 2; lint's `SPANS`) |
 

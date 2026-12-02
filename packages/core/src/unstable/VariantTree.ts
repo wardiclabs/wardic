@@ -418,18 +418,10 @@ export const controlsChangeOf = (
   return change
 }
 
-/** Whether a config gives variants. */
-const givesVariants = (config: VariantConfig): boolean => Predicate.isNotUndefined(config.variants)
-
-/** Whether a config takes its parent's variant context: it doesn't set `inherit` to `false`. */
-const inherits = (config: VariantConfig): boolean => config.inherit !== false
-
 /** Whether an element is a **Variant child** (CONTEXT.md). */
-export const isVariantChild: Predicate.Predicate<VariantConfig> = /*#__PURE__*/ Predicate.every([
-  givesVariants,
-  /*#__PURE__*/ Predicate.not(namesOwnVariants),
-  inherits,
-])
+// Per element at mount (#540): statements, as `inheritedContext`, a measured site, reads it.
+export const isVariantChild = (config: VariantConfig): boolean =>
+  Predicate.isNotUndefined(config.variants) && !namesOwnVariants(config) && config.inherit !== false
 
 /** The context an element inherits names and its default transition from: its parent's, for a Variant child. */
 export const inheritedContext = (
