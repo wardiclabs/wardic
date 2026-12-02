@@ -394,9 +394,10 @@ const TIME_FIELDS = ["duration", "bounce", "visualDuration"] as const
 
 /**
  * The fields that don't define a transition, beside the orchestration's ({@link motionOf}): Motion's
- * `isTransitionDefined` (at 16c6122) skips `delay`; Wardic's reduced-motion opt-out, `skipAnimations`
+ * `isTransitionDefined` skips `delay`; Wardic's reduced-motion opt-out, `skipAnimations`
  * (#468) and a target's `inherit` aren't a transition's either. `repeat` and its fields do define one, a tween (ADR-0051).
  */
+// `isTransitionDefined` at 16c6122.
 const NOT_DEFINING: ReadonlySet<string> = new Set(["delay", "respectReducedMotion", "skipAnimations", "inherit"])
 
 /** Motion's spring defaults (`springDefaults`): what a spring transition leaves out (ADR-0051). */

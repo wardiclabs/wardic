@@ -1,6 +1,6 @@
 // A fake-sink harness for projection engine tests: requestAnimationFrame is stubbed before the
 // runtime builds, so the test fires Refresh frames by hand, and `performance.now()` reads the last
-// fired frame's timestamp, or past it for a frame a long task held (`fireLateFrame`); ResizeObserver is
+// fired frame's timestamp, or past it for a frame a long task delayed (`fireLateFrame`); ResizeObserver is
 // a no-op, so every Measure pass comes from `notify` (or the engine's own resize handling). Call
 // `stubFrames()` in a `beforeEach` and `unstubFrames()` in an `afterEach`.
 import * as Projection from "@wardic/core/Projection"
@@ -28,7 +28,7 @@ export const FRAMES_FROM = 1000
 
 let pendingFrames = new Map<number, FrameCallback>()
 let nextHandle = 1
-// What `performance.now()` reads: the last frame's timestamp, or past it once a long task held that frame.
+// What `performance.now()` reads: the last frame's timestamp, or past it once a long task delayed that frame.
 let now = FRAMES_FROM
 let clock: MockInstance<() => number> | undefined
 
@@ -82,7 +82,7 @@ export const fireFrameAfter = (ms: number): void => fireAt(now + ms, now + ms)
 
 /**
  * Fire every pending Refresh frame `after` ms after the last one ran (a 60 Hz frame by default), run `late` ms
- * past its timestamp: a long task held it, so `performance.now()` reads `late` ms on while it runs, and the
+ * past its timestamp: a long task delayed it, so `performance.now()` reads `late` ms on while it runs, and the
  * next frame comes once it has run, its dt holding the task's time.
  */
 // #1028: the DOM's Frame loop tells it late past its line (`LateFramesDomLive`), as a browser's frame

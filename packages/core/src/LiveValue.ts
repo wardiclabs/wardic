@@ -724,8 +724,8 @@ export const derivesAs: {
  * How `atom` derives from a container's scroll, now: one of `scroll`'s values, an Atom
  * `derivesAs` one, or a `transform` over either, a `transform` over that, and so on; `None` for any
  * other, a `spring` or a `velocity` of one among them. Read again while nothing it derives from
- * changed, it's the same object. An Environment reads it to run the value on a native scroll timeline
- * where it can (a **Timeline value**).
+ * changed, it's the same object. An Environment reads it to run the value with the scroll itself where it
+ * can, as `@wardic/dom` can (a **Timeline value**).
  *
  * @example
  * const { scrollYProgress } = yield* LiveValue.scroll({ container })

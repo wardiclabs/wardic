@@ -1059,7 +1059,7 @@ export const step = <S>(self: Batch<S>, dt: number): boolean => {
 
 /**
  * Writes every member where it is now, with no step, then flushes the writer: a change that started its
- * members from their targets (`retarget`'s `from`), drawn now, before the frame is drawn, where the run would
+ * members from their targets (`retarget`'s `from`), committed now, before the frame is drawn, where the run would
  * draw it at its next tick.
  */
 // #712: a Batch Reorder group's first read of its element places its items at once. Once a change, over

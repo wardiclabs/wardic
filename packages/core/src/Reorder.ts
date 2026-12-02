@@ -212,7 +212,8 @@ interface Line<V> {
   readonly max: number
 }
 
-/** Motion's `"xy"` branch (check-reorder.ts:17-51 at 16c6122). */
+/** Motion's `"xy"` branch. */
+// `check-reorder.ts:17-51` at 16c6122.
 const checkReorderXY = <V>(
   order: ReadonlyArray<ItemData<V>>,
   index: number,

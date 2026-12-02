@@ -27,12 +27,12 @@ const FRAME_MESSAGE = "Request Refresh frames from the Environment's RefreshFram
 
 /**
  * The words core's doc comments don't use (#609, #1053; ADR-0036 *Amendment (#1053)*): the DOM's, CSS's and
- * the browsers', and "paint", a browser's step, where core says "draw". `DOM` is matched in capitals only, so
- * `@wardic/dom` passes; the rest in any case.
+ * the browsers', and "paint", a browser's step, where core says "draw". The names are matched as they're
+ * written, so `@wardic/dom` and a blink animation pass; the words in any case.
  */
-const PLATFORM_DOM = /\bDOM\b/g
-const PLATFORM_WORDS =
-  /\b(browsers?|pages?|document|HTML|selectors?|paint(?:s|ed|ing)?|requestAnimationFrame|rAF|CSS|cubic-bezier|Chromium|Chrome|Firefox|Gecko|Safari|WebKit|motion-dom)\b/gi
+const PLATFORM_NAMES =
+  /\b(DOM\w*|HTML|CSS|requestAnimationFrame|cancelAnimationFrame|rAF|Chromium|Chrome|Blink|Firefox|Gecko|Safari|WebKit)\b/g
+const PLATFORM_WORDS = /\b(browsers?|pages?|document|selectors?|paint(?:s|ed|ing)?|cubic-bezier|motion-dom)\b/gi
 
 /**
  * A doc comment in core names no platform: one that points at the DOM names `@wardic/dom` and says what it does
@@ -52,7 +52,7 @@ const coreDocWords = {
       const source = context.sourceCode
       for (const comment of source.getAllComments()) {
         if (comment.type !== "Block" || !comment.value.startsWith("*")) continue
-        for (const pattern of [PLATFORM_DOM, PLATFORM_WORDS]) {
+        for (const pattern of [PLATFORM_NAMES, PLATFORM_WORDS]) {
           for (const match of comment.value.matchAll(pattern)) {
             const start = comment.range[0] + 2 + match.index
             context.report({

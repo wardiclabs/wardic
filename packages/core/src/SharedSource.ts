@@ -52,7 +52,7 @@ interface Held<V> {
  * @example
  * // One listener set per container, however many readers hold it
  * const containers = SharedSource.counted(
- *   (container: Container) => ({ remove: listenTo(container) }),
+ *   (container: object) => ({ remove: listenTo(container) }),
  *   (listening) => Effect.sync(listening.remove),
  * )
  * const listening = yield* containers(list) // held until the current Scope closes
