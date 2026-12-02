@@ -97,7 +97,7 @@ export const tracedScoped = <A, E, R>(
 /**
  * `self` under the span `name` when the fiber running it is traced and the app gives spans; as it is
  * otherwise. Decided once, when the stream is run, and the pull handed on is `self`'s own: a
- * `Stream.unwrap` here suspended every pull, per Subject per frame for a Stream consumer (+4–6% on
+ * `Stream.unwrap` here suspended every pull, per stream per frame for a Stream consumer (+4–6% on
  * Bun's `ticksOnly`). `Shape.tracedStream` hands `self` back untraced, which is how it's told.
  */
 export const tracedStream = <A, E, R>(self: Stream.Stream<A, E, R>, name: string, options: Spans.Options = {}): Stream.Stream<A, E, R> => {

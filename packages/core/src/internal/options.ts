@@ -12,7 +12,7 @@
  * field takes its default; a given one is checked. Then a bag's cross-field `check`, if any, reads
  * the filled fields.
  *
- * Each resolver checks once per bag: its result is cached by the bag's identity, so a Wardic
+ * Each resolver checks once per bag: its result is cached by the bag's identity, so a Ward's
  * Subject's `transition`, the same object across its Retargets, is checked once. A bag is read
  * once and never again: one changed after its first check keeps the first result (the bags are
  * `readonly` in their types). None of this is on the per-frame path: a resolver runs when an

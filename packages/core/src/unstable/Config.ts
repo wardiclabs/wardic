@@ -318,7 +318,7 @@ export type WardicAnimationDefinition = WardicVariantLabels | ValueKeys
 export type WardicTransformPoint = (point: { readonly x: number; readonly y: number }) => { readonly x: number; readonly y: number }
 
 /**
- * What the spine reads of a Subject's config: its start, its targets, variants and transitions, each
+ * What the spine reads of a Ward's config: its start, its targets, variants and transitions, each
  * gesture's target, its layout, and the callbacks it tells. Every binding's config extends it, with
  * its Environment's own props beside.
  */

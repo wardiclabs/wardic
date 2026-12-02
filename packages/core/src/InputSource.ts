@@ -3,7 +3,7 @@
  * focus as Input feeds, and the events they carry, in core's own terms, so no recognizer reads a
  * platform's events. An Environment provides it, mapping its platform's events onto these, as
  * `@wardic/dom` does. A target is the Environment's own, opaque to core: a Subject, or a part of one,
- * as a node in a scene graph.
+ * such as a node in a scene graph.
  * `heldPointer` is how an Environment builds a target's pointer feed: once a pointer goes down on the
  * target, its moves and its release keep reaching it wherever they land.
  *

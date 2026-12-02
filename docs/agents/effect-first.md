@@ -10,7 +10,7 @@ How code in this repo is written: Effect's modules over vanilla TypeScript, and 
    - **Loops:** `Arr`, `Rec` and `Iter` (`map`, `filter`, `reduce`, `findFirst`, …), and `Effect.forEach` / `Effect.all` over Effects. Not `for` or `while`.
    - **Boolean checks:** named `Predicate`s, built with `Predicate`'s combinators and `Num`, `Str` and `Bool`. Not `typeof`, and not hand-written `&&` chains. `Bool.and` and `Bool.or` take values in hand: they read both arguments, so an operand that calls something costly or effectful, or that means anything only once the first holds, goes in `Predicate.and(a, b)(x)` or a statement `if` with an early return (#460, Q8; lint holds it). `Bool.every` and `Bool.some` read every element of their array the same way (#618, H1). On the hot path, statements (below).
    - **Missing values:** `Option`. Not `??`, `!` or `=== undefined`. To read a value that is already `A | undefined` (an option bag's `?:` field, a `Map.get`), `UndefinedOr.match` / `map` is fine: it allocates no `Some`.
-   - **The rest, where they fit:** `Match` (on a path that runs per element or per key, a matcher built once with `Match.type` at module level: `Match.value(x).pipe(…)` builds it again on every call; #69's PR 2 measured 136 ns a call against 46); Services and `Scope`; `Schedule` for policies on wall time.
+   - **The rest, where they fit:** `Match` (on a path that runs per Subject or per key, a matcher built once with `Match.type` at module level: `Match.value(x).pipe(…)` builds it again on every call; #69's PR 2 measured 136 ns a call against 46); Services and `Scope`; `Schedule` for policies on wall time.
    - **Not `Schema`, in any package's `src`** (#511, ADR-0067 decision 9): it was 54 KB minified of every app. Values are decoded by hand, with Wardic's own checks: an option bag's fields through `internal/options.ts` (each a plain `(value) => true | string`, a rejected bag throwing `Machine.OptionError`, ADR-0025 *Amendment (#511)*), and an Interpolator's values through its `parse` and `format` (ADR-0026 *Amendment (#511)*). Never per frame. Tests and benches may use it where they test something else. The Clock's frames don't come from `Schedule` or `Scheduler` (ADR-0025, decision 8).
 2. **No ternary operators.** Use `Boolean.match`, `Option.match` or `Match`.
 
@@ -79,7 +79,7 @@ A change on the per-frame path is checked with `bun run bench:core --base main`.
 ## Once a frame, or once an input event: built once
 
 How often code runs decides its forms, not only where it is (#618, H1; ADR-0025, *Amendment (#618)*):
-- **Per element, key or node, every frame:** the per-frame path's plain forms (above).
+- **Per Subject, key or node, every frame:** the per-frame path's plain forms (above).
 - **Once a frame, or once an input event:** Effect's helpers, in forms built once. A `Match.type` matcher at module scope, never a `Match.value(x).pipe(…)` built at the call; handlers hoisted to module level; `Bool.not`, which is Effect's `self => !self` and free. An input feed's mapping of a DOM event (`kindOf`, `keyOf`) and the Frame loop's own step are here.
 - **A call that runs once for each of its callers, every frame, is per caller:** `LiveValue.eachFrame`'s step runs for every `eachFrame` there is, so it takes plain `Math.min` / `Math.max`, not `Num.clamp`.
 - **Per key per Retarget, or per leg:** the hot path (below).

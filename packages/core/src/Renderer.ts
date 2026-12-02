@@ -1,6 +1,6 @@
 /**
- * The Renderer: how an Environment writes animated values to what it draws, a Subject, a canvas
- * context, a native view. It has two halves: `project`, pure, turns a Frame's values into the
+ * The Renderer: how an Environment writes animated values to what it draws, its Subjects, such
+ * as a canvas context or a native view. It has two halves: `project`, pure, turns a Frame's values into the
  * Environment's own `Patch`, grouping keys as it likes; and `commit` writes a patch onto a target, now.
  * A binding writes its Subjects through its flush; `applyTo` writes a Frame stream outside one.
  *

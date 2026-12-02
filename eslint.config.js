@@ -45,7 +45,7 @@ const coreDocWords = {
     schema: [],
     messages: {
       platform:
-        "Core's doc comments name no platform: \"{{word}}\". Name `@wardic/dom` and say what it does in core's words (\"draw\", not \"paint\"; \"Subject\", not \"element\"); a platform's fact goes in a // note (ADR-0036, Amendment (#1053)).",
+        "Core's doc comments name no platform: \"{{word}}\". Name `@wardic/dom` and say what it does in core's words (\"draw\", not \"paint\"; \"Subject\", not \"element\"); a platform's fact goes in a // note (ADR-0036, Amendments (#1053) and (#1056)).",
     },
   },
   create: (context) => ({

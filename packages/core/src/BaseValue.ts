@@ -65,7 +65,7 @@ export type ValueLookup = (key: string) => Option.Option<number | string>
 /**
  * The links of a key's chain, in order.
  *
- * - `base`: the base of the Subject's Override stack: its own `animate`, else an inherited variant,
+ * - `base`: the base of the Ward's Override stack: its own `animate`, else an inherited variant,
  *   else its `initial`.
  * - `initial`: the Subject's `initial` values, an inherited `initial` among them.
  * - `style`: the Subject's user style for the key, coerced to the key's shape; a surface

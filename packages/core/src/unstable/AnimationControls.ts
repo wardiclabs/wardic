@@ -1,6 +1,6 @@
 /**
  * **Animation controls** (#433's PR 3, CONTEXT.md; Motion's `useAnimationControls`), on every binding:
- * one object made outside any component and given as `animate={controls}` to any number of Wardic
+ * one object made outside any component and given as `animate={controls}` to any number of Wards'
  * Subjects, which follow its calls.
  *
  * - **`start(definition, transitionOverride)`** sets each Subject's `animate` entry (a **Controls
@@ -12,7 +12,7 @@
  *   - Their next Retarget, a gesture's, runs on their own transitions again.
  * - **`set(definition)`** is an **Instant change**: the Subjects and their Variant children
  *   snap there, as Motion's `setValues` sets them.
- * - **`stop()`** ends each Subject's running legs where they are.
+ * - **`stop()`** ends each Ward's running legs where they are.
  *
  * A function definition is called once per Subject, with its `custom`, values and velocities, as
  * Motion's `controls.start((i) => …)`, every Subject's before any is set: one that throws for a Subject
@@ -211,7 +211,7 @@ export interface ControlledState {
   readonly snapshot: ControlledSnapshot
 }
 
-/** What Animation controls read of a Subject's Snapshot: its values, and its velocities now (#663). */
+/** What Animation controls read of a Ward's Snapshot: its values, and its velocities now (#663). */
 // #672: the controls name what they read, so they import nothing of the spine, whose Snapshot meets it.
 export interface ControlledSnapshot {
   readonly values: Values.Values

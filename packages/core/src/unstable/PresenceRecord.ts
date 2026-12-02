@@ -140,7 +140,7 @@ export interface PresenceContextValue<E extends Subject.Subject = Subject.Subjec
   /** The presence's `custom`, reactive: `usePresenceData`'s. Left out, `undefined`. */
   readonly data?: () => unknown
   /**
-   * A Ward's Subject made: its `key` and whether it's a twin, told as its Subject is
+   * A Ward's Subject made: its `key` and whether it's a twin, told as the Subject is
    * made, before the presence decides what it shows (so `mode="wait"` doesn't hold a child
    * back under its key), and before any of its child's wards mount (so the Subjects inside pair).
    * Optional: left out, no child is keyed.

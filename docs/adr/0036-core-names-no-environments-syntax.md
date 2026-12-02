@@ -175,7 +175,7 @@ Behaviour is unchanged; the renames are internal.
 
 ## Amendment (#1056, 2026-12-02): what a Ward binds is a Subject, in core's names and docs
 
-#609 kept "element" as core's word on 2026-11-05; two days later ADR-0068 named the **Subject**, "what an Environment draws and a Ward binds", with element on its _Avoid_ list, "the DOM's kind of Subject". Core wasn't swept: `Spine.makeElementSpine`, `ElementSpine`, the Spine's `element` fields and about 420 doc lines kept the DOM's word, and #1053's lint guard left it out, carrying #609's call forward.
+#609 kept "element" as core's word on 2026-11-05; two days later ADR-0068 named the **Subject**, "what an Environment draws and a Ward binds", with element on its _Avoid_ list, "the DOM's kind of Subject". Core wasn't swept: `Spine.makeElementSpine`, `ElementSpine`, the Spine's `element` fields and about 420 doc lines kept the DOM's word, and #1053's lint guard left it out, carrying #609's call forward (*Amendment (#1053)*, decision 2: "Element … are core's own words, and stay"). This amendment replaces that word of it: px, viewport, a layout node and a binding's `style` stay.
 
 **Decided** (Q1–Q7, all as recommended, and three calls in the review):
 1. **Subject throughout core** (Q1): its names, its JSDoc and `//` notes, its test names, and `CONTEXT.md`'s entries for core's concepts. The DOM's and the bindings' entries keep "element", which is right for them; the **Wardic element** entry says it's the DOM's word, and core says "a Ward's Subject".

@@ -1062,7 +1062,7 @@ export const step = <S>(self: Batch<S>, dt: number): boolean => {
  * members from their targets (`retarget`'s `from`), committed now, before the frame is drawn, where the run would
  * draw it at its next tick.
  */
-// #712: a Batch Reorder group's first read of its Subject places its items at once. Once a change, over
+// #712: a Batch Reorder group's first read of its element places its items at once. Once a change, over
 // every slot (ADR-0025, *Amendment (#665)*): a counted loop.
 export const draw = <S>(self: Batch<S>): void => {
   const state = stateOf(self)

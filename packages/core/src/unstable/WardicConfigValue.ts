@@ -46,7 +46,7 @@ export interface WardicConfigValue {
    */
   readonly skipAnimations: () => boolean | undefined
   /**
-   * Which of a Subject's own props it passes on (#443, Motion's `MotionConfig` `isValidProp`): its
+   * Which of a Ward's own props it passes on (#443, Motion's `MotionConfig` `isValidProp`): its
    * own, else an enclosing config's, else `undefined`, every one. Read as each Subject is made.
    */
   readonly isValidProp: () => ((key: string) => boolean) | undefined

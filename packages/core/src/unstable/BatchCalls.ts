@@ -115,7 +115,7 @@ export const delayedBy = (transition: Batch.Transition, delay: number): Batch.Tr
 
 /**
  * A transition without a `stagger()` delay, which a change gives each member by its place: one object
- * each. A `delay` in seconds stays, held by the keys the transition's own fields reach, as a Wardic
+ * each. A `delay` in seconds stays, held by the keys the transition's own fields reach, as a Ward's
  * Subject's top-level delay is.
  */
 // Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.

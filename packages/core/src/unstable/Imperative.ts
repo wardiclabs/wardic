@@ -98,7 +98,7 @@ export interface AnimateEnv {
 
 /**
  * An Environment's Subjects, for `animate`: what its first argument names, and where a plain one
- * starts. `@wardic/dom`'s are its own Subjects, the strings it looks up in the scope, and lists of them; a scene's,
+ * starts. `@wardic/dom`'s are its own kind, the strings it looks up in the scope, and lists of them; a scene's,
  * its objects.
  */
 export interface Subjects<S extends object> {

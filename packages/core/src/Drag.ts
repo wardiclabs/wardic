@@ -159,7 +159,7 @@ const rangeWithin = (near: number, far: number, containerNear: number, container
 
 /**
  * The bounds on a Subject's x and y that keep its box inside `container`, as Motion's drag
- * constraints given a Subject. On an axis where the box is the bigger they turn around, so it can be
+ * constraints given a container. On an axis where the box is the bigger they turn around, so it can be
  * dragged to show what overflows and no further. `own` is the Subject's box with no x or y of its own:
  * its layout box.
  *

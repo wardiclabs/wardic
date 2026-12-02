@@ -93,7 +93,7 @@ interface Fanned<A> {
 /** A fresh source's entry, with no subscriber, no pump and no end. */
 const fanned = <A>(): Fanned<A> => ({ hearings: new Set(), pump: Option.none(), ended: Option.none() })
 
-/** The pump: `acquire`'s source, each Subject to every subscriber; its end, kept and handed to each. */
+/** The pump: `acquire`'s source, each value to every subscriber; its end, kept and handed to each. */
 const pumpOf = <A>(entry: Fanned<A>, acquire: Effect.Effect<Stream.Stream<A>, never, Scope.Scope>): Effect.Effect<void> =>
   Effect.scoped(
     Effect.flatMap(acquire, (source) => Stream.runForEach(source, (a) => Effect.sync(() => Iter.forEach(entry.hearings, (hearing) => hearing.hear(a))))),
