@@ -85,3 +85,16 @@ export const realMouse: BrowserCommand<[
   if (type === "down") await ctx.page.mouse.down({ button })
   if (type === "up") await ctx.page.mouse.up({ button })
 }
+
+/**
+ * A flick in one command (#1059): Playwright's mouse moved through `points`, client points inside the
+ * calling file's iframe, one straight after another, then the left button released at the last, with no
+ * round trip to the browser between them. A release's velocity is its last 100 ms's; a separate `up`
+ * command followed the last move by a round trip, which a loaded runner stretched to 70 ms and more, and
+ * the release lost the moves' velocity.
+ */
+export const realFlick: BrowserCommand<[points: ReadonlyArray<{ readonly x: number; readonly y: number }>]> = async (ctx, points) => {
+  const offset = await iframeOffset(ctx)
+  for (const point of points) await ctx.page.mouse.move(offset.x + point.x, offset.y + point.y)
+  await ctx.page.mouse.up()
+}

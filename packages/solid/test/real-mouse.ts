@@ -1,6 +1,6 @@
 // The browser's own mouse (Playwright's) for the browser tests, at viewport points, and the points it
-// aims at. No Solid in it, so the Foldkit tier imports it too (#793); `reorder-harness.tsx` re-exports
-// it for the Solid tests. Each event is the browser's (`isTrusted`), through its input pipeline.
+// aims at. No Solid in it, so the Foldkit tier imports it too (#793); Solid 1's `reorder-harness.tsx` and
+// Solid 2's `reorder-scene.tsx` re-export it for the Solid tests (#1059). Each event is the browser's (`isTrusted`), through its input pipeline.
 import { commands } from "vitest/browser"
 import "./browser-commands.ts"
 
@@ -39,6 +39,16 @@ export const glide = async (from: Pt, to: Pt, steps: number, ms = 20): Promise<v
 }
 
 export const add = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy })
+
+/**
+ * Move through `points`, one straight after another, and let go at the last, in one command (#1059):
+ * the release follows the last move with no round trip between, so it keeps the moves' velocity on a
+ * loaded runner.
+ */
+export const flick = async (points: ReadonlyArray<Pt>): Promise<void> => {
+  await commands.realFlick(points)
+  held = false
+}
 
 /** `el`'s centre in the viewport. */
 export const centreOf = (el: Element): Pt => {
