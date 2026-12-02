@@ -53,9 +53,11 @@ export type { AnimateLayout } from "./provider.tsx"
 
 /**
  * `<WardicConfig>` (#434, Motion's `MotionConfig`): settings for the Wardic elements below it, its
- * **Config transition** their default `transition`. It nests anywhere under a `WardicProvider`.
+ * **Config transition** their default `transition`. It nests anywhere under a `WardicProvider`. A
+ * utility over the hooks' `createConfigScope` (probe: behaviour-runes, the scopes round's Q43).
  */
-export { WardicConfig, type WardicConfigProps } from "./wardic-config.tsx"
+export { WardicConfig } from "./hooks/config.tsx"
+export type { WardicConfigProps } from "./wardic-config.tsx"
 
 /**
  * `ward(config)`: a **Ward**, one element's motion, as a ref that carries its props. Make it once and

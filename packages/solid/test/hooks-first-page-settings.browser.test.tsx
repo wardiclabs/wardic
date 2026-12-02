@@ -14,7 +14,7 @@ import type { WardicTransformPoint, WardicVariantTransition } from "@wardic/core
 import { createEffect, createRoot, createSignal, flush } from "solid-js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createWard, type HookWard, setupWard } from "../src/hooks/index.ts"
-import { WardicConfig } from "../src/wardic-config.tsx"
+import { WardicConfig } from "@wardic/solid"
 import "./browser-commands.ts"
 import { leftOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"

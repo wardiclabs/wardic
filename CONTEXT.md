@@ -107,7 +107,7 @@ One value's own transition, inside an element's, a variant's, a gesture target's
 _Avoid_: per-key transition, override (that's the **Override stack**'s word).
 
 **Config transition**:
-A subtree's default transition (#434, Motion's `MotionConfig` `transition`), given by a `WardicConfig` above its Wardic elements: an element with no transition of its own runs on it, before its **Default transition**, and a **Variant child** on it in place of its parent's, as in Motion. A `WardicConfig` inside another replaces its transition or, with `inherit: true`, lays its own fields over it.
+A subtree's default transition (#434, Motion's `MotionConfig` `transition`), given by a `WardicConfig` or a **Config scope** above its Wardic elements, or by the page's own settings under them all: an element with no transition of its own runs on it, before its **Default transition**, and a **Variant child** on it in place of its parent's, as in Motion. A `WardicConfig` inside another replaces its transition or, with `inherit: true`, lays its own fields over it.
 _Avoid_: global transition, provider transition.
 
 **Skipped animation**:
@@ -579,6 +579,10 @@ _Avoid_: controller, plugin, gesture handler.
 **Capability rune**:
 A **Rune** Wardic makes for one **Environment**, for a job whose hard parts are that Environment's own: its input, its layout, its focus, its server render. An app composes it onto a **Ward** as any Rune, and needs nothing else to use it. The page's **Grip** is one (`createGrip(ward)`); another Environment can make its own under the same name, to the same contract, its parts its own.
 _Avoid_: primitive (a **Primitive** is what produces Frames), plugin, feature (a **Feature** is a binding's loadable part).
+
+**Config scope**:
+Settings for **Wards** that an app holds as a value (`createConfigScope`, on the hooks): their **Config transition**, their reduced motion, whether their animations are a **Skipped animation**, and where a drag's points are. It is a **Rune**, which gives a Ward made beside it those settings as its own, and it carries `within`, which builds a subtree under it, every Ward made there reading it as a `WardicConfig`'s elements read theirs. Scopes layer as Runes join, a later one's settings winning and its transition laid field by field over the one before; one nested in another's `within` without it replaces what it gives. A page's own settings sit under every scope. Not Effect's `Scope`, which in core is a resource's lifetime.
+_Avoid_: context, config provider, scope (alone: Effect's word here).
 
 **Utility** (on the hooks):
 A hook built from **Wards** and **Runes** alone, as an app would build it, knowing nothing of an **Environment**'s details: `w.<tag>` over `createWard`, `<Presence>` over its presence scope.

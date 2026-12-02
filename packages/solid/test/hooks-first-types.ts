@@ -223,6 +223,15 @@ export const popsInAScene = scene.createWard(crate, popsOut)
 export const popsAndFadesInAScene = scene.createWard(crate, fades, popsAndFades)
 // @ts-expect-error nor in a rune written there.
 export const popsWrittenThere = scene.createWard(crate, { pop: true, exit: { opacity: 0 } })
+// The page's own settings for a ward, a config scope's rune keys (the scopes round's Q23): none a Stage's.
+// @ts-expect-error "skipAnimations" isn't a key a ward on a Stage takes.
+export const skipsInAScene = scene.createWard(crate, { skipAnimations: true })
+// @ts-expect-error nor "reducedMotion".
+export const reducesInAScene = scene.createWard(crate, { reducedMotion: "always" })
+// @ts-expect-error nor "transformPagePoint".
+export const mapsInAScene = scene.createWard(crate, { transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
+// On the page, each is a ward's key.
+export const skipsOnThePage: HookWard = createWard({ skipAnimations: true, reducedMotion: "always", transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
 // @ts-expect-error nor with its Subject given as a rune's.
 export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
 // @ts-expect-error and a scene's own `createRune` says so where the rune is written.

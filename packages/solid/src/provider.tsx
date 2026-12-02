@@ -455,9 +455,15 @@ export function useWardicDefaultTransition(): DefaultTransition.DefaultTransitio
  */
 // Untracked: read as each animation starts, an exit's in its presence's effect apply among them, where
 // a config's `reducedMotion={signal()}` was Solid 2's STRICT_READ_UNTRACKED.
-export function useWardicReducedMotion(): () => boolean {
-  const config = useWardicConfig()
+export function useWardicReducedMotion(own?: WardicConfigValue.WardicConfigValue): () => boolean {
+  const config = configHere(own)
   return fromContext(contextValue(), "useWardicReducedMotion", (value) => untracked(reducedMotionWith(value, config)))
+}
+
+/** A ward's own config settings where it gives them (probe: behaviour-runes), else the nearest `WardicConfig`'s. */
+const configHere = (own: WardicConfigValue.WardicConfigValue | undefined): WardicConfigValue.WardicConfigValue | undefined => {
+  if (Predicate.isNotUndefined(own)) return own
+  return useWardicConfig()
 }
 
 /**
@@ -466,8 +472,8 @@ export function useWardicReducedMotion(): () => boolean {
  * Internal.
  */
 // Untracked, as `useWardicReducedMotion`: a config's `skipAnimations={signal()}` is read as each starts.
-export function useWardicSkipAnimations(): () => boolean {
-  const config = WardicConfigValue.skipAnimationsOf(useWardicConfig())
+export function useWardicSkipAnimations(own?: WardicConfigValue.WardicConfigValue): () => boolean {
+  const config = WardicConfigValue.skipAnimationsOf(configHere(own))
   const value = contextValue()
   if (Predicate.isUndefined(value)) return untracked(config)
   const instant = value.instant

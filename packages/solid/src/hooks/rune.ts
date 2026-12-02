@@ -33,6 +33,7 @@
 import type { JSX } from "@solidjs/web"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as Config from "@wardic/core/unstable/Config"
+import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Iter from "effect/Iterable"
@@ -247,6 +248,23 @@ export interface PageKeys extends Omit<WardConfig, keyof WardicKeys | "dragListe
    * other runes of the call, which TypeScript can't type by it. The last rune to give one wins.
    */
   readonly tag?: ElementTag | undefined
+  /**
+   * How it honours the visitor's reduced-motion setting (probe: behaviour-runes, the scopes round's Q10):
+   * `"user"` follows it, `"always"` reduces its motion, `"never"` animates whatever it is. Over the
+   * config around it, read as each of its animations starts. A config scope given to a ward gives it.
+   */
+  readonly reducedMotion?: ReducedMotion.Config | Accessor<ReducedMotion.Config | undefined> | undefined
+  /**
+   * Its animations land at their ends on the next frame (the scopes round's Q10): for end-to-end and
+   * visual-regression tests. Over the config around it, read as each of its animations starts.
+   */
+  readonly skipAnimations?: boolean | Accessor<boolean | undefined> | undefined
+  /**
+   * Where the points its drag or pan uses are (the scopes round's Q10, the gap grill's Q42): handed each
+   * in the viewport's coordinates, it gives the one the gesture uses. The function itself, called at each
+   * drag or pan start, so it follows what it reads. Over the config around it.
+   */
+  readonly transformPagePoint?: Config.WardicTransformPoint | undefined
 }
 
 /**
@@ -1110,7 +1128,7 @@ const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", 
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref", "lifted"])
+const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref", "lifted", "transformPagePoint"])
 /**
  * The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's
  * own: none wins (`refs.ts`). Its `props` are joined name by name, onto the ward's spread (`props.ts`).

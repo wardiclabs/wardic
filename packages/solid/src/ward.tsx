@@ -762,6 +762,12 @@ export interface WardInternals {
    */
   readonly targeted?: ((values: Readonly<Record<string, unknown>>) => void) | undefined
   /**
+   * Its own settings over the config around it (probe: behaviour-runes, the scopes round's Q10): a hook
+   * ward's `reducedMotion`, `skipAnimations` and `transformPagePoint`, laid over its nearest
+   * `WardicConfig`'s and read in its place. None for a ward that gives none of them.
+   */
+  readonly wardicConfig?: WardicConfigValue.WardicConfigValue | undefined
+  /**
    * Whether an element given to it now enters afresh, from its config's `initial` as it is then, as
    * one given after the last left the page does (#414). The hooks' presence (probe: hooks-first), for
    * a value that came after the page opened or after another: read as its ref is called, of the ward
@@ -1032,6 +1038,13 @@ const controlsOf = (given: WardConfigValues, animate: WardConfigValues["animate"
  * `view` with its **Config transition** as its own when it gives none (#434, Motion's
  * `{ ...config, ...props }`), read per read as its keys are; `view` itself with no `WardicConfig` above.
  */
+/** A ward's config settings: its own over its nearest `WardicConfig`'s, where it has any (`wardicConfig`), else that config's. */
+const configOf = (internal: WardInternals): WardicConfigValue.WardicConfigValue | undefined => {
+  const own = internal.wardicConfig
+  if (Predicate.isNotUndefined(own)) return own
+  return useWardicConfig()
+}
+
 export const configuredView = (view: WardConfigValues, config: WardicConfigValue.WardicConfigValue | undefined): WardConfigValues => {
   if (Predicate.isUndefined(config)) return view
   return Object.create(view, {
@@ -1149,11 +1162,14 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const layoutProjection = Keys.projectionIn(untrack(features.services))
   // The provider's, once any section has built it: what its values register with.
   const builtProjection = useBuiltProjection()
-  const reducedMotion = useWardicReducedMotion()
+  // Its config's settings: its own over its nearest WardicConfig's, where a hook ward gives any
+  // (probe: behaviour-runes), else that config's.
+  const wardicConfig = configOf(internal)
+  const reducedMotion = useWardicReducedMotion(wardicConfig)
   // Whether its animations are skipped (#468): its nearest WardicConfig's, read as each starts.
-  const skipAnimations = useWardicSkipAnimations()
+  const skipAnimations = useWardicSkipAnimations(wardicConfig)
   // Where its drag's and pan's points are (#443): its nearest WardicConfig's, read as each starts.
-  const pagePoint = WardicConfigValue.transformPagePointOf(useWardicConfig())
+  const pagePoint = WardicConfigValue.transformPagePointOf(wardicConfig)
   const positionalKeys = useWardicPositionalKeys()
   const defaultTransition = useWardicDefaultTransition()
   // How a value is read in the Environment's own terms (#672).
@@ -1171,7 +1187,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // Animation controls for its `animate` (#433), read once, each change they make is its entry.
   // Under a `WardicConfig`, its Config transition is its own when it gives none (#434).
   const written = WARD_VIEW.of(config, internal.fixed)
-  const asGiven = configuredView(written, useWardicConfig())
+  const asGiven = configuredView(written, wardicConfig)
   // The config at setup, a plain copy read untracked: what setup reads, the keys read once among it.
   // A key still loading (#257 item 1) is left out of it: one the ward reads as it goes holds its
   // region until it lands; one setup fixes is an error, naming it. Its `animate` there tells
@@ -2358,7 +2374,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   // A server's own values: the DOM's, its context's constant (#672).
   const ownValues = ElementSetup.valueReadsOf(useWardicValueReads()).ownValues
   createUniqueId()
-  const view = configuredView(WARD_VIEW.of(config, internal.fixed), useWardicConfig())
+  const view = configuredView(WARD_VIEW.of(config, internal.fixed), configOf(internal))
   // A key still loading (#257 item 1): one setup fixes is the client's error here too. One the ward
   // reads as it goes is read again, throwing Solid's `NotReadyError`: a server waits for it and
   // renders the component again, so its region streams once the data is in, Appear and all.

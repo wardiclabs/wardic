@@ -7,11 +7,10 @@
 import type { JSX } from "@solidjs/web"
 import { constUndefined } from "effect/Function"
 import * as Predicate from "effect/Predicate"
-import { createContext, createMemo, useContext } from "solid-js"
+import { createContext, useContext } from "solid-js"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
-import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
-import { CLIENT_ONLY } from "./solid-reactivity.ts"
+import type * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 
 // `null` for none, as the binding's other contexts: Solid 2 throws on a read of a context made with
 // `undefined` and no provider above, and most elements have no `WardicConfig` above them.
@@ -61,24 +60,9 @@ export interface WardicConfigProps {
   readonly children?: JSX.Element
 }
 
-/**
- * Settings for the Wardic elements below it (Motion's `MotionConfig`): their default
- * `transition`, their `reducedMotion` and `skipAnimations`. Nest it anywhere under a
- * `WardicProvider`; an inner one replaces an outer one's, unless its transition inherits it.
- *
- * ```tsx
- * <WardicConfig transition={{ type: "spring", stiffness: 300, damping: 30 }}>
- *   <wardic.div animate={{ x: 100 }} />
- * </WardicConfig>
- * ```
- */
-export function WardicConfig(props: WardicConfigProps): JSX.Element {
-  const parent = useWardicConfig()
-  // One object per change, so the elements below share it, and its caches (#66, #301) hit. Transparent
-  // to hydration ids, as every computation the binding makes (#209).
-  const transition = createMemo(() => WardicConfigValue.configTransitionOf(props.transition, parent), CLIENT_ONLY)
-  return <WardicConfigContext value={{ transition, reducedMotion: () => WardicConfigValue.configReducedMotionOf(props.reducedMotion, parent), skipAnimations: () => WardicConfigValue.configSkipAnimationsOf(props.skipAnimations, parent), isValidProp: () => WardicConfigValue.configIsValidPropOf(props.isValidProp, parent), transformPagePoint: () => WardicConfigValue.configTransformPagePointOf(props.transformPagePoint, parent) }}>{props.children}</WardicConfigContext>
-}
+// `<WardicConfig>` itself is a utility over the hooks' `createConfigScope` (probe: behaviour-runes, the
+// scopes round's Q43): `hooks/config.tsx`, built from their public names alone. This module keeps its
+// props' type, its context and what reads it.
 
 // Module state (#460, Q7): the page's own settings for its wards (probe: behaviour-runes, the scopes
 // round's Q41), what `setupWard` and `makeWard` give: `undefined` until a page gives one.
@@ -90,6 +74,16 @@ let pageConfig: () => WardicConfigValue.WardicConfigValue | undefined = constUnd
  */
 export const setPageConfig = (read: () => WardicConfigValue.WardicConfigValue | undefined): void => {
   pageConfig = read
+}
+
+/** The config context, for a config scope's `within` (probe: behaviour-runes, `hooks/config-scope.tsx`). Internal. */
+export const WardicConfigProvider = WardicConfigContext
+
+/** The nearest `WardicConfig`'s settings, and not the page's: for `useConfigScope` (probe: behaviour-runes). Internal. */
+export const useConfigContext = (): WardicConfigValue.WardicConfigValue | undefined => {
+  const given = useContext(WardicConfigContext)
+  if (Predicate.isNull(given)) return undefined
+  return given
 }
 
 /** The nearest `WardicConfig`'s settings, else the page's own, or none. Internal. */

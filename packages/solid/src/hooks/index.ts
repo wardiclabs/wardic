@@ -12,6 +12,7 @@
  * @module
  */
 export type { AutoFeature } from "./auto.ts"
+export { type ConfigScope, type ConfigScopeApi, type ConfigSettings, createConfigScope, useConfigScope } from "./config-scope.tsx"
 export { createGrip, type DraggingWard, type KeyOptions, type Measured, type WardDrag } from "./drag.ts"
 export {
   createInstantLayoutTransition,

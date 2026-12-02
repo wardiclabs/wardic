@@ -22,6 +22,7 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import { $PROXY, type Component, createMemo, createRoot, isHydrating, omit, runWithOwner, untrack } from "solid-js"
+import { useConfigScope } from "./config-scope.tsx"
 import type { Rune } from "./rune.ts"
 import type { HookWardOf } from "./ward.ts"
 
@@ -164,6 +165,21 @@ const plainElementOf = (tag: string): Component<Record<string, unknown>> => {
   }
 }
 
+/**
+ * Its props without those the config scope around keeps off it (the scopes round's Q7): those its
+ * `isValidProp` refuses, never one starting with `on`. Asked once, as the element is made, for the props
+ * it has then, as today's `wardic.<tag>` asks; none kept off where no scope is around, or it refuses none.
+ */
+const shownOf = (rest: Record<string, unknown>): Record<string, unknown> => {
+  const scope = useConfigScope()
+  if (Predicate.isUndefined(scope)) return rest
+  const valid = untrack(scope.isValidProp)
+  if (Predicate.isUndefined(valid)) return rest
+  const refused = untrack(() => Arr.filter(Object.keys(rest), (key) => Bool.and(Bool.not(key.startsWith("on")), Bool.not(valid(key)))))
+  if (Arr.isReadonlyArrayEmpty(refused)) return rest
+  return omit(rest, ...refused)
+}
+
 /** `w.<tag>`: the element named `tag`, its ward made by `createWard`. */
 const elementOf = (tag: string, createWard: HookWardOf): Component<Record<string, unknown>> => {
   const Element = plainElementOf(tag)
@@ -179,7 +195,7 @@ const elementOf = (tag: string, createWard: HookWardOf): Component<Record<string
     // Its own keys as they're spread, `style` a getter still: what `{...ward}` puts on an element. Its
     // enumerable ones alone: a function's own `name` and `length` aren't, and would land on the element.
     const spread = spreadOf(ward)
-    const rest = omit(props, ...KEPT_KEYS)
+    const rest = shownOf(omit(props, ...KEPT_KEYS))
     const refs = refsOf(untrack(() => own.ref), ward)
     const element = (): JSX.Element => <Element {...rest} {...spread} ref={refs} />
     return Bool.match(untrack(() => changesWhatChildrenRead(props)), {

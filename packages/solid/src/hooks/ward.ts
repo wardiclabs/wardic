@@ -42,6 +42,8 @@ import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { useWardicConfig } from "../wardic-config.tsx"
+import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
@@ -2352,7 +2354,8 @@ const wardMakerOf =
       const only = runes[0] as Rune
       // Its runes are joined only if a presence takes it.
       // One that drags goes the way below, which gives it grips (probe: behaviour-runes).
-      if (!isFunctionRune(only) && isPlainRune(only) && Bool.not(givesDrag(only as RuneConfig))) {
+      // One that gives settings of its own goes that way too, which lays them over the config around it.
+      if (!isFunctionRune(only) && isPlainRune(only) && Bool.not(givesDrag(only as RuneConfig)) && Bool.not(runeGivesSettings(only))) {
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
@@ -2454,6 +2457,9 @@ const wardMakerOf =
     if (Predicate.isNotUndefined(axisAt)) internal = { ...internal, dragAxis: dragAxisAt(axisAt) }
     // A follower that names a gesture of its own: a Variant child by its own word, which core is told (Q26).
     if (made.variantChild) internal = { ...internal, variantChild: true }
+    // Its own settings, where its runes give any (the scopes round's Q10): laid over the config around it,
+    // and read by the base ward in that config's place.
+    if (givesSettings(made.has)) internal = { ...internal, wardicConfig: settingsOver(useWardicConfig(), made.value) }
     // A rune read through as it's written: its wired keys are fixed over it.
     internal = wiredOver(internal, made.wired)
     // Naming no gesture, it makes nothing to watch for one until a first want (#525's `gestureless`).

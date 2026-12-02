@@ -1,5 +1,5 @@
-import { correctParentTransform, WardicConfig } from "@wardic/solid"
-import { createRune, createWard } from "@wardic/solid/hooks"
+import { correctParentTransform } from "@wardic/solid"
+import { createConfigScope, createRune, createWard } from "@wardic/solid/hooks"
 import { createSignal, For } from "solid-js"
 
 const PIECES = [
@@ -25,6 +25,10 @@ export default function ArrangeRoom() {
   let plan!: HTMLDivElement
   // Every piece moves inside the plan.
   const moves = movesWithin(() => plan)
+  // `correctParentTransform` turns each pointer point back through the plan's zoom, so a piece stays
+  // under the pointer at any zoom, and its constraints are measured in the plan's pixels: a config
+  // scope, given to each piece as a rune.
+  const inPlan = createConfigScope({ transformPagePoint: correctParentTransform(() => plan) })
 
   return (
     <div class="room-demo">
@@ -35,21 +39,17 @@ export default function ArrangeRoom() {
       </label>
       <div class="room-frame">
         <div class="room-plan" ref={plan} style={{ transform: `scale(${zoom()})` }}>
-          {/* correctParentTransform turns each pointer point back through the plan's zoom, so a piece
-              stays under the pointer at any zoom, and its constraints are measured in the plan's pixels. */}
-          <WardicConfig transformPagePoint={correctParentTransform(() => plan)}>
-            <For each={PIECES}>
-              {(piece) => {
-                // One drag a piece, each where it starts.
-                const item = createWard(moves, placedAt(piece))
-                return (
-                  <div class="room-piece" data-id={piece.id} {...item}>
-                    {piece.name}
-                  </div>
-                )
-              }}
-            </For>
-          </WardicConfig>
+          <For each={PIECES}>
+            {(piece) => {
+              // One drag a piece, each where it starts, its points read in the plan's pixels.
+              const item = createWard(moves, inPlan, placedAt(piece))
+              return (
+                <div class="room-piece" data-id={piece.id} {...item}>
+                  {piece.name}
+                </div>
+              )
+            }}
+          </For>
         </div>
       </div>
     </div>
