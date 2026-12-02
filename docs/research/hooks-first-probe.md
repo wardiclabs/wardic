@@ -2798,6 +2798,16 @@ source file by source file, and settled in a grill (the size grill, the owner's,
 Where it stands: `s2-slim` 136.3 against `main`'s 121.2 (+12.5%); the hooks' fade with nothing set up (`h2-ward`) 138.9,
 20.8 KB minified over today's kept ward on the branch, most of it the hooks' core.
 
+**Measured again on 2026-12-02,** at `25c18443`, against the merge base `4529c3f6` (`main` as the branch last merged it;
+`main` is 30 commits on):
+
+- **Today's API:** `s2-instance-ward` 128.8 → 129.8 (+0.8%) and `s2-complete` +0.7%, within the gate.
+- **The hooks:** `h2-ward` 138.9, `h2-ward-made` 140.1.
+- **`w.<tag>`:** `s2-slim` 136.3 against 120.9 (+12.7%); its siblings +9.1 to +12.1%, each within its budget.
+- **The four budgets said above to fail on `main` too:** they don't, by this base. `s1-slim` 98.3, `f-slim` 201.5, `t2-stage` 247.5 and `t2-features` 255.4 sit at or under their budgets on the merge base, and the branch is over by 0.1 to 0.3 KB on each (98.5, 201.8, 247.6, 255.6). The "on `main` too" was `origin/main` of 2026-12-01. So, by the merge base, these four are the branch's own: a few hundred bytes from its changes to dom and core.
+
+The discussion draft's figures are these.
+
 ## Running it
 
 The storefront needs Node 24 (here through fnm; the repo's nix shell has it).
