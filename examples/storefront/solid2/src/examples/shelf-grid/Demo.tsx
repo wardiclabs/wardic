@@ -7,7 +7,7 @@ import { createMemo, createSignal, For } from "solid-js"
 const PIECES = PRODUCTS.slice(0, 8)
 
 // A piece picked up comes forward off the shelf, onto the deepest of the theme's shadows.
-const lift = createRune({ whileDrag: { scale: 1.06, "box-shadow": "var(--shadow-l)" } })
+const lifts = createRune({ whileDrag: { scale: 1.06, "box-shadow": "var(--shadow-l)" } })
 const springy = createRune({ transition: { type: "spring", stiffness: 460, damping: 34 } })
 
 /**
@@ -25,7 +25,7 @@ export function createShelf(pieces: ReadonlyArray<Product>) {
 export default function ShelfGrid() {
   const shelf = createShelf(PIECES)
   // A ward for each piece: the list's rune for it, and the looks every piece shares.
-  const rows = createWards(shelf.order, (row) => shelf.list.item(row.item), lift, springy)
+  const rows = createWards(shelf.order, (row) => shelf.list.item(row.item), lifts, springy)
 
   return (
     <ul class="shelf-grid" {...shelf.list}>

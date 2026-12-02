@@ -8,7 +8,7 @@ import { products } from "~/lib/store.ts"
 
 // The list grows from the edge it opens from, and shrinks back there as it goes. Kobalte writes that
 // edge into a variable, which the list's own style reads.
-const grow = createRune({
+const grows = createRune({
   initial: { opacity: 0, scale: 0.94 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.94 },
@@ -17,7 +17,7 @@ const grow = createRune({
 })
 
 // A card is a layout element: a re-sort slides it to its new place.
-const slides = createRune({ layout: true })
+const resizes = createRune({ layout: true })
 
 const ORDERS = ["Featured", "Price, low to high", "Price, high to low", "Name"]
 
@@ -56,7 +56,7 @@ export default function SortBy() {
   const sorted = createMemo(() => sortedBy(pieces(), sort.order()))
   // The select's list, and its presence's: `showing()` is whether it's on the page, while it's open and
   // until it has shrunk away.
-  const list = createWard(grow)
+  const list = createWard(grows)
   const showing = createPresence(list, sort.open)
 
   return (
@@ -99,7 +99,7 @@ export default function SortBy() {
           <For each={sorted()}>
             {(piece) => {
               // Made once for each card, here where the card is.
-              const card = createWard(slides)
+              const card = createWard(resizes)
               return <Card piece={piece} card={card} />
             }}
           </For>

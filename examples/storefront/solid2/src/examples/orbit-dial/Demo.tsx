@@ -341,7 +341,7 @@ const leftHalf = createRune({ tag: "path", variants: { pause: { d: "M6 5 L9 5 L9
 const rightHalf = createRune({ tag: "path", variants: { pause: { d: "M15 5 L18 5 L18 19 L15 19 Z" }, play: { d: "M13 8.5 L19 12 L19 12 L13 15.5 Z" } } })
 const morphs = createRune({ transition: { type: "spring", stiffness: 300, damping: 24 } })
 // The button gives a little as it's pressed.
-const gives = createRune({ whileTap: { scale: 0.88 } })
+const givesMore = createRune({ whileTap: { scale: 0.88 } })
 
 // A piece's photo flies between the dial and its details along an arc (#438): one arc, made once, so
 // it bows to the same side both ways, out along the curve and back along it. On a spring, so it lands
@@ -412,7 +412,7 @@ const PULSE = {
 const fadesOut = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.25 } } })
 // The details say "waiting" and then "here", and their lines follow them in one after the other.
 const arrives = createRune({ initial: "waiting", animate: "here", followers: { stagger: 0.06 } })
-const linesRise = createRune({
+const risesInTurn = createRune({
   variants: { waiting: { opacity: 0, y: 8 }, here: { opacity: 1, y: 0 } },
   transition: { type: "spring", stiffness: 300, damping: 30 },
 })
@@ -451,7 +451,7 @@ interface Added {
 }
 
 // "Add to cart" gives a little under a press.
-const pressesIn = createRune({ whileTap: { scale: 0.96 } })
+const gives = createRune({ whileTap: { scale: 0.96 } })
 // A copy that's gone, its twin flying to the cart, stays a moment, so its twin flies from where it was.
 // It's held as Saved's photos are, in a holder that fades: the copy's own opacity is untouched, so the
 // photo flying from it starts whole.
@@ -533,7 +533,7 @@ const glintsAt = (place: Accessor<number>, speed: Accessor<number>) =>
   })
 
 // The glow behind the front card takes on its glaze slowly.
-const slowly = createRune({ transition: { type: "tween", duration: 0.9, ease: "easeOut" } })
+const slow = createRune({ transition: { type: "tween", duration: 0.9, ease: "easeOut" } })
 
 // A dot's pill grows and shrinks on a stiff spring.
 const stretches = createRune({ transition: { type: "spring", stiffness: 500, damping: 36 } })
@@ -566,13 +566,13 @@ export default function OrbitDial() {
   const stage = createWard(orbit)
   const wheel = createWard(orbit.wheel)
   const sways = swaysBy(orbit.speed)
-  const glow = createWard({ animate: () => ({ "background-color": glazeOf(piece()) }) }, slowly)
+  const glow = createWard({ animate: () => ({ "background-color": glazeOf(piece()) }) }, slow)
   // The name rolls over as the dial turns, from the side it's turning from; the price counts its way to
   // the next.
   const names = createWards({ value: piece, key: (shown) => shown.id, initial: false }, rolls, counter, { custom: orbit.way })
   const price = createCounting(() => piece().price, 100)
   // The play button says "pause" and "play" by autoplay; its icon's two shapes follow it.
-  const play = createWard({ initial: false, animate: () => ICON[wordOf(orbit.playing())] }, gives)
+  const play = createWard({ initial: false, animate: () => ICON[wordOf(orbit.playing())] }, givesMore)
   const iconLeft = createWard({ follow: play }, leftHalf, morphs)
   const iconRight = createWard({ follow: play }, rightHalf, morphs)
   // The details, and their presence's: `showing()` is the piece whose details are on the page, the open
@@ -707,7 +707,7 @@ export default function OrbitDial() {
           // A holder for the hidden copy of the photo that's the cart's twin, kept a moment as it goes;
           // "Add to cart" gives under a press.
           const copies = createWards({ value: cart.copy, key: (id) => id, initial: false }, lingers)
-          const press = createWard(pressesIn)
+          const press = createWard(gives)
           return (
             <>
               <div class="backdrop orbit-backdrop" {...backdrop} onClick={() => details.close()} />
@@ -810,10 +810,10 @@ function DetailsWaiting(props: { readonly info: PieceInfo }) {
 function DetailsArrived(props: { readonly info: PieceInfo }) {
   const piece = props.info.fetch()
   const arrived = createWard(arrives)
-  const tagline = createWard({ follow: arrived }, linesRise)
-  const description = createWard({ follow: arrived }, linesRise)
-  const list = createWard({ follow: arrived }, linesRise)
-  const stock = createWard({ follow: arrived }, linesRise)
+  const tagline = createWard({ follow: arrived }, risesInTurn)
+  const description = createWard({ follow: arrived }, risesInTurn)
+  const list = createWard({ follow: arrived }, risesInTurn)
+  const stock = createWard({ follow: arrived }, risesInTurn)
   return (
     <div class="orbit-detail-arrived" {...arrived}>
       <p class="orbit-detail-tagline" {...tagline}>

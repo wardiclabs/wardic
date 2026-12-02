@@ -13,8 +13,8 @@ import { onFirstDraw, SceneView } from "~/lib/scene-view.tsx"
 type Product = (typeof PRODUCTS)[number]
 
 // A piece's detail comes in from the right as it's looked at, on a soft spring.
-const fromTheRight = createRune({ initial: { opacity: 0, x: 24 }, animate: { opacity: 1, x: 0 } })
-const softly = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.4 } })
+const slidesIn = createRune({ initial: { opacity: 0, x: 24 }, animate: { opacity: 1, x: 0 } })
+const soft = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.4 } })
 
 const CATEGORIES: ReadonlyArray<string> = ["All", ...new Set(PRODUCTS.map((product) => product.category))]
 
@@ -159,7 +159,7 @@ export default function TheShelf() {
         <Show when={focused()} keyed>
           {(product: Product) => {
             // A ward for each piece's detail, so each comes in afresh as the piece looked at changes.
-            const detail = createWard(fromTheRight, softly)
+            const detail = createWard(slidesIn, soft)
             return (
               <aside class="display-detail" {...detail}>
                 <p class="eyebrow">{product.category}</p>

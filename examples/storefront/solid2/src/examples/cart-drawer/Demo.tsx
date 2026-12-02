@@ -10,9 +10,9 @@ import { addToCart, setCartQuantity } from "~/server/store.ts"
 const SUGGESTED = ["white-bowl", "celadon-bowl", "slip-dish", "painted-jug"]
 
 // The drawer slides in from the right edge; a line arrives from the right and leaves the same way.
-const slide = createRune({ initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } })
-const slideIn = createRune({ initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } })
-const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const slides = createRune({ initial: { x: 460 }, animate: { x: 0 }, exit: { x: 460 }, transition: { type: "spring", stiffness: 380, damping: 40 } })
+const slidesIn = createRune({ initial: { opacity: 0, x: 32 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 32 } })
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 // A line is a layout element, popped out of the flow as it goes, so what's below slides into its place.
 const stepsAside = createRune({ layout: true, pop: true })
@@ -36,8 +36,8 @@ export default function CartDrawer() {
   const cartDrawer = createDrawer()
   // The backdrop fades and the drawer slides, each shown while it's open. The drawer says it's a dialog
   // too, by its `modal` rune, which has Escape shut it, and is out of reach as it slides away.
-  const backdrop = createWard({ show: cartDrawer.open }, fade)
-  const drawer = createWard({ show: cartDrawer.open }, slide, modal(cartDrawer.close), inertAsItLeaves)
+  const backdrop = createWard({ show: cartDrawer.open }, fades)
+  const drawer = createWard({ show: cartDrawer.open }, slides, modal(cartDrawer.close), inertAsItLeaves)
   // On the page until the backdrop and the drawer have both left.
   const mounted = () => backdrop.mounted() || drawer.mounted()
   const [problem, setProblem] = createSignal<string>()
@@ -97,10 +97,10 @@ export default function CartDrawer() {
   // What's on the page while the drawer is: made as it opens, so its lists start from what's there then,
   // and what comes later animates in. A line or a suggestion that goes is kept until it has gone.
   const Open = () => {
-    const lineRows = createWards({ each: () => lines, key: (one) => one.productId, initial: false }, slideIn, stepsAside)
-    const empty = createWard({ show: () => lines.length === 0, enter: false }, fade)
+    const lineRows = createWards({ each: () => lines, key: (one) => one.productId, initial: false }, slidesIn, stepsAside)
+    const empty = createWard({ show: () => lines.length === 0, enter: false }, fades)
     const section = createWard(travels)
-    const offers = createWards({ each: suggestions, initial: false }, fade, travelsAside)
+    const offers = createWards({ each: suggestions, initial: false }, fades, travelsAside)
     return (
       <>
           <div class="backdrop" {...backdrop} onClick={cartDrawer.close} />

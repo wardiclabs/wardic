@@ -17,7 +17,7 @@ const PIECE = pieceOf("moon-vase")
 const WRAP = 6
 
 // The note fades in once its card has started to grow, and out quickly as it folds away.
-const fade = createRune({
+const fades = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.12 } },
@@ -44,7 +44,7 @@ function Fold(props: { readonly open: boolean; readonly children?: JSX.Element }
   const child = children(() => props.children)
   // What's on the page: the element while it's open, and nothing once it's closed.
   const there = createMemo(() => props.open && child())
-  const rows = createWards({ value: there, initial: false }, (row) => ({ subject: row.item }), fade, folds)
+  const rows = createWards({ value: there, initial: false }, (row) => ({ subject: row.item }), fades, folds)
   // The element as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={rows()}>{(row) => <>{row.item}</>}</For>
 }

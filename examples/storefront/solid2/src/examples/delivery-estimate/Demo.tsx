@@ -14,7 +14,7 @@ type Method = (typeof METHODS)[number]
 
 // The estimate that comes slides in from the side you moved to, and the one that goes leaves by the
 // other. Both read which way from the one `custom`, each as it moves.
-const slide = createRune({
+const slides = createRune({
   variants: {
     enter: (way: number) => ({ x: way * 28, opacity: 0 }),
     rest: { x: 0, opacity: 1 },
@@ -50,7 +50,7 @@ function Swap(props: { readonly way: number; readonly children?: JSX.Element }) 
   // Resolved once: reading it is what makes the element.
   const current = children(() => props.children)
   const way = createMemo(() => props.way)
-  const rows = createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), slide, soft, { custom: way, pop: true })
+  const rows = createWards({ value: current, initial: false }, (row) => ({ subject: row.item }), slides, soft, { custom: way, pop: true })
   // Each element as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={rows()}>{(row) => <>{row.item}</>}</For>
 }

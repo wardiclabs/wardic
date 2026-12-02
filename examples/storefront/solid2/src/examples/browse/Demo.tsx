@@ -11,7 +11,7 @@ type Filter = (typeof FILTERS)[number]
 type View = "grid" | "list"
 
 // A product a filter brings in grows into place; one it takes out shrinks and fades where it was.
-const growIn = createRune({
+const grows = createRune({
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.9 },
@@ -33,7 +33,7 @@ export default function Browse() {
   const shown = createMemo(() => all().filter((product) => filter() === "All" || product.category === filter()))
   // A ward for each product shown, one a filter takes out kept until it has gone. The products already
   // there when the page opens don't grow in (`initial: false`).
-  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, growIn, stepsAside)
+  const rows = createWards({ each: shown, key: (product) => product.id, initial: false }, grows, stepsAside)
 
   return (
     <div class="shop">

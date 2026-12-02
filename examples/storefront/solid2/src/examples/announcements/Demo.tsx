@@ -14,7 +14,7 @@ const MESSAGES = [
 const HOLD = 4000
 
 // The message going fades up and out, then the next fades up in.
-const fadeUp = createRune({
+const fadesUp = createRune({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
@@ -62,7 +62,7 @@ export default function Announcements() {
   const news = createAnnouncements(MESSAGES)
   // The message, and its presence's: `showing()` is the one on the page, so one leaves before the next
   // enters. The bar is its time, as a live value.
-  const message = createWard(fadeUp)
+  const message = createWard(fadesUp)
   const showing = createPresence(message, news.current)
   const bar = createWard({ style: { scaleX: news.progress } })
 

@@ -6,7 +6,7 @@ import { product } from "~/lib/store.ts"
 import { addToCart } from "~/server/store.ts"
 
 // "View cart" slides out from behind the button once the piece is in the cart.
-const slideIn = createRune({
+const slidesIn = createRune({
   initial: { opacity: 0, x: -12 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -12, transition: { type: "tween", duration: 0.12 } },
@@ -43,7 +43,7 @@ export default function AddToCart() {
   const button = createWard(resizes)
   const label = createWard(travels)
   // The way to the cart is shown while the notice is: it slides in, and slides back out before it hides.
-  const link = createWard({ show: notice.added }, slideIn)
+  const link = createWard({ show: notice.added }, slidesIn)
   const [failure, setFailure] = createSignal<string>()
   // "Adding…" is an optimistic value: set inside the action, it shows at once, and goes back by
   // itself when the action settles, whether the store answered or refused.

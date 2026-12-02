@@ -6,7 +6,7 @@ import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { product } from "~/lib/store.ts"
 
 // A panel fades up in each time its tab is chosen.
-const fadeIn = createRune({
+const fadesIn = createRune({
   initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0 },
   transition: { type: "tween", duration: 0.2 },
@@ -64,7 +64,7 @@ export default function DetailsTabs() {
             </Tabs.List>
             <For each={TABS}>
               {(name, index) => {
-                const panel = createWard(fadeIn)
+                const panel = createWard(fadesIn)
                 return (
                   <Tabs.Content class="tab-panel" value={name} {...panel}>
                     {piece().details[index()]}

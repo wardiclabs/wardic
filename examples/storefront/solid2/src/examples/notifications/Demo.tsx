@@ -13,7 +13,7 @@ type Side = "left" | "right"
 // the release, against 650.
 const flyOut = { x: { type: "spring", stiffness: 300, damping: 35, restDelta: 1, restSpeed: 20 }, opacity: { type: "tween", duration: 0.2 } } as const
 const sides = { shown: { x: 0, opacity: 1 }, left: { x: -420, opacity: 0, transition: flyOut }, right: { x: 420, opacity: 0, transition: flyOut } } as const
-const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 // A row that goes leaves the list at once (`pop`), and the rows below close the gap, each a layout
 // element.
 const stepsAside = createRune({ layout: true, pop: true })
@@ -82,7 +82,7 @@ export default function Notifications() {
   const [problem, setProblem] = createSignal<string>()
   // A ward for each notice, one that's gone kept until it has faded. The notices there as the page
   // opens don't fade in.
-  const rows = createWards({ each: list, key: (notice) => notice.id, initial: false }, fade, stepsAside)
+  const rows = createWards({ each: list, key: (notice) => notice.id, initial: false }, fades, stepsAside)
 
   const restore = action(function* () {
     setProblem(undefined)
@@ -132,7 +132,7 @@ function NoticeRow(props: { readonly row: RowWard<Notice>; readonly list: Source
     failed: () => props.onProblem("Couldn't dismiss it. It's back."),
   })
   const card = createWard(notice.swipes)
-  const undo = createWard({ show: notice.undoable }, fade)
+  const undo = createWard({ show: notice.undoable }, fades)
 
   return (
     <li class="notice-row" data-id={row.item.id} {...row}>

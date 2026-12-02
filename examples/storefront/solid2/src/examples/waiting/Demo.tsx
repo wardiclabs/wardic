@@ -27,7 +27,7 @@ type Wait = "skeleton" | "hold"
 const WaitContext = createContext<Accessor<Wait>>()
 
 // Each page fades in and out; what the two share flies on top of that.
-const fade = createRune({
+const fades = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },
@@ -75,7 +75,7 @@ function Pages(props: { readonly children?: JSX.Element }) {
   // each page's root is its ward's Subject (`subject`): the layout moves an element it didn't render, with
   // nothing around it. A server's markup is the page's own, so the page there as the site opens has no
   // entrance (`initial: false`).
-  const pages = createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fade, stepsOut)
+  const pages = createWards({ value: outlet, initial: false }, (page) => ({ subject: page.item }), fades, stepsOut)
   // Each page as it is, with nothing around it. In a fragment, so its item is read where it's followed.
   return <For each={pages()}>{(page) => <>{page.item}</>}</For>
 }

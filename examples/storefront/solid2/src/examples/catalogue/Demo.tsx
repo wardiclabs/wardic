@@ -21,7 +21,7 @@ const pieceOf = (id: string | undefined): Product | undefined => PIECES.find((pi
 const nextOf = (piece: Product): Product => PIECES[(PIECES.indexOf(piece) + 1) % PIECES.length] as Product
 
 // Each page fades in and out; what the two share flies on top of that.
-const fade = createRune({
+const fades = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },
@@ -29,7 +29,7 @@ const fade = createRune({
 })
 
 // Another piece on the same page slides on, the last one off the other way.
-const slide = createRune({
+const slides = createRune({
   initial: { opacity: 0, x: 32 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -32 },
@@ -48,7 +48,7 @@ const stepsOut = createRune({ pop: true })
  * of the flow where it was, so the next one is in place at once and a shared `layoutId` flies between
  * them.
  *
- * Each page's motion is the page's own, made by a hook on its own root (`createWard(fade)`, below): a
+ * Each page's motion is the page's own, made by a hook on its own root (`createWard(fades)`, below): a
  * ward made under a `<Presence>` leaves by it, whoever made the ward.
  */
 export default function Catalogue(props: { readonly children?: JSX.Element }) {
@@ -117,7 +117,7 @@ function AddButton(props: { readonly piece: Product }) {
 /** The catalogue: `/transitions/catalogue`. */
 export function CatalogueList() {
   // The page's own ward, on its own root: it fades in, and out as the layout's presence lets it go.
-  const page = createWard(fade)
+  const page = createWard(fades)
   return (
     <ul class="catalogue-list" {...page}>
       <For each={PIECES}>
@@ -150,9 +150,9 @@ export function CataloguePiece() {
   // A ward for each piece on the page. Another id keeps this route, and so this page: its content leaves
   // and enters by its own wards, the last piece sliding off as the next slides on. Not on the page's
   // first render, where the photo flies (`initial: false`).
-  const heroes = createWards({ value: piece, key: (shown) => shown.id, initial: false }, slide, stepsOut)
+  const heroes = createWards({ value: piece, key: (shown) => shown.id, initial: false }, slides, stepsOut)
   // The page's own ward, on its own root.
-  const page = createWard(fade)
+  const page = createWard(fades)
   return (
     <article class="catalogue-piece" {...page}>
       <Show when={piece()} fallback={<p class="muted">That piece isn't in the catalogue.</p>}>

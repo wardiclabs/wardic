@@ -15,22 +15,22 @@ import { sharedWishlistFeed } from "~/server/wishlist.ts"
 // keyboard's focus, "held" while it's dragged or lifted with the keys.
 const states = createRune({ whileHover: "ready", whileFocus: "ready", whileDrag: "held" })
 // Held, it comes up off the list a little.
-const lift = createRune({ variants: { held: { scale: 1.03 } } })
+const lifts = createRune({ variants: { held: { scale: 1.03 } } })
 // And casts the deeper shadow, the theme's own, where it rests on the shallow one.
-const shadow = createRune({ variants: { held: { "box-shadow": "var(--shadow-m)" } } })
+const castsShadow = createRune({ variants: { held: { "box-shadow": "var(--shadow-m)" } } })
 // All of it on one quick spring: a row picked up shouldn't lag the hand.
 const springy = createRune({ transition: { type: "spring", stiffness: 520, damping: 34 } })
 
 // A row's grip follows the row: faint at rest, it shows as the row's ready, and grows as it's held.
 // It names none of these itself. The row does, and the grip says what each means for it.
-const handle = createRune({
+const brightens = createRune({
   initial: false,
   animate: { opacity: 0.45, scale: 1 },
   variants: { ready: { opacity: 1 }, held: { opacity: 1, scale: 1.3 } },
 })
 
 // The line that says who moved what fades in, and the one it replaces fades out beside it.
-const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 
 /**
  * A list everyone shares, as state with no markup: its order, and what a visitor's own hands do to it.
@@ -132,14 +132,14 @@ export default function SharedWishlist() {
   const List = () => {
     const list = createWishReorder(wishlist)
     // Each piece's row, in the order shown: the list's rune for it, and the looks every row shares.
-    const rows = createWards(wishlist.order, (row) => list.item(row.item), states, lift, shadow, springy)
+    const rows = createWards(wishlist.order, (row) => list.item(row.item), states, lifts, castsShadow, springy)
     return (
       <ul class="wish-list" {...list}>
         <For each={rows()}>
           {(row) => {
             // A row's grip picks it up: while it has one, a press on its photo or its name doesn't drag
             // it, and the grip is where the keys are. Its look follows its row's.
-            const grip = createWard(createGrip(row), { follow: row }, handle)
+            const grip = createWard(createGrip(row), { follow: row }, brightens)
             return (
               <li class="wish" data-id={row.item} {...row}>
                 <img src={photoOf(row.item).thumb} width="56" height="56" alt="" draggable="false" />
@@ -166,7 +166,7 @@ export default function SharedWishlist() {
   const Moved = () => {
     // A ward for the move there now, and one for the move it replaced until that has faded. A move there
     // as the page opens doesn't fade in.
-    const lines = createWards({ value: wishlist.lastMove, initial: false }, fade)
+    const lines = createWards({ value: wishlist.lastMove, initial: false }, fades)
     return (
       <For each={lines()}>
         {(line) => (

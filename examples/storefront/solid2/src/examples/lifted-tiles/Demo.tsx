@@ -19,13 +19,13 @@ const PIECE = pieceOf("moon-vase")
 const SHADOW = "0 18px 32px -14px rgb(40 30 20 / 0.4)"
 
 // Under the pointer, or a keyboard's focus, it rises.
-const lift = createRune({ whileHover: { y: -6 }, whileFocus: { y: -6 } })
+const lifts = createRune({ whileHover: { y: -6 }, whileFocus: { y: -6 } })
 // And casts a shadow as it does.
-const shadow = createRune({ whileHover: { "box-shadow": SHADOW }, whileFocus: { "box-shadow": SHADOW } })
+const castsShadow = createRune({ whileHover: { "box-shadow": SHADOW }, whileFocus: { "box-shadow": SHADOW } })
 // Pressed, it gives.
-const give = createRune({ whileTap: { scale: 0.97 } })
+const gives = createRune({ whileTap: { scale: 0.97 } })
 // A photo leans a little as it's picked up.
-const lean = createRune({ whileHover: { rotate: -1.5 } })
+const leans = createRune({ whileHover: { rotate: -1.5 } })
 // All of it on one spring, soft enough to settle without a snap.
 const springy = createRune({ transition: { type: "spring", stiffness: 300, damping: 22 } })
 
@@ -39,7 +39,7 @@ function Lift(props: { readonly runes?: ReadonlyArray<Rune>; readonly children?:
   const child = children(() => props.children)
   // A ward's runes are its own from the start: read once.
   const more = untrack(() => props.runes ?? [])
-  createWard({ subject: child }, lift, shadow, springy, ...more)
+  createWard({ subject: child }, lifts, castsShadow, springy, ...more)
   return <>{child()}</>
 }
 
@@ -57,7 +57,7 @@ export default function LiftedTiles() {
         </a>
       </Lift>
       {/* What's pressed gives as well. */}
-      <Lift runes={[give]}>
+      <Lift runes={[gives]}>
         <button class="tile" aria-pressed={wordOf(wrapped())} onClick={() => setWrapped(!wrapped())}>
           <strong>Gift wrap</strong>
           <span class="muted">
@@ -68,7 +68,7 @@ export default function LiftedTiles() {
         </button>
       </Lift>
       {/* And a photo leans as it's picked up. */}
-      <Lift runes={[give, lean]}>
+      <Lift runes={[gives, leans]}>
         <figure class="tile">
           <img src={photo.small} srcset={srcsetOf(photo)} sizes="200px" width={photo.width} height={photo.height} alt={PIECE.name} />
           <figcaption>

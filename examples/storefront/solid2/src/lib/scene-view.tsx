@@ -13,8 +13,8 @@ import type { Object3D } from "three"
 import { canDrawWebGL } from "~/lib/pottery.ts"
 
 // The photo and the scene cross over in half a second; the scene starts unseen, over the photo.
-const crossover = createRune({ transition: { duration: 0.5 } })
-const unseen = createRune({ initial: { opacity: 0 } })
+const crossesOver = createRune({ transition: { duration: 0.5 } })
+const startsUnseen = createRune({ initial: { opacity: 0 } })
 
 export function SceneView(props: {
   /** The catalogue piece whose photo shows until the scene has drawn. */
@@ -30,8 +30,8 @@ export function SceneView(props: {
   const [drawn, setDrawn] = createSignal(false)
   // The photo and the scene cross over: once the scene has drawn its first frame, the photo fades out as
   // the scene fades in.
-  const poster = createWard({ animate: () => ({ opacity: 1 - Number(drawn()) }) }, crossover)
-  const scene = createWard(unseen, { animate: () => ({ opacity: Number(drawn()) }) }, crossover)
+  const poster = createWard({ animate: () => ({ opacity: 1 - Number(drawn()) }) }, crossesOver)
+  const scene = createWard(startsUnseen, { animate: () => ({ opacity: Number(drawn()) }) }, crossesOver)
   onSettled(() => {
     setWebgl(canDrawWebGL())
   })

@@ -18,11 +18,11 @@ const placeOf = (piece: Piece) => ({ left: `${piece.x}px`, top: `${piece.y}px`, 
 // A piece's motion, in runes that each do one thing.
 
 // It's dragged, and stays where it's let go.
-const dragged = createRune({ drag: true, dragMomentum: false })
+const drags = createRune({ drag: true, dragMomentum: false })
 // It gives a little at the room's walls, and no further.
 const walled = (walls: () => HTMLElement | undefined) => createRune({ dragConstraints: walls, dragElastic: 0.1 })
 // In the hand, it's a little bigger.
-const lifted = createRune({ whileDrag: { scale: 1.05 } })
+const lifts = createRune({ whileDrag: { scale: 1.05 } })
 
 /**
  * A room whose pieces stay put until asked, as state.
@@ -112,7 +112,7 @@ export default function Rearrange() {
           <Show when={room.wanted()} fallback={<For each={PIECES}>{(one) => <div class="room-piece" data-id={one.id} style={placeOf(one)}>{one.name}</div>}</For>}>
             <For each={PIECES}>
               {(one) => {
-                const piece = lazy.createWard(dragged, room.inside, lifted, room.times, { style: placeOf(one) })
+                const piece = lazy.createWard(drags, room.inside, lifts, room.times, { style: placeOf(one) })
                 return (
                   <div class="room-piece" data-id={one.id} {...piece}>
                     {one.name}

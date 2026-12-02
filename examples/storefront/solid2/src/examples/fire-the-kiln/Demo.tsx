@@ -9,7 +9,7 @@ import { glowAt, kilnOf, OPEN, PEAK, ROOM, SHUT } from "./kiln.ts"
 
 // Each step of a firing rises into the readout as it begins, on a soft spring.
 const risesIn = createRune({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 } })
-const softly = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.3 } })
+const soft = createRune({ transition: { type: "spring", bounce: 0.2, visualDuration: 0.3 } })
 
 /** A firing's steps, and `idle` between firings. */
 type Step = "idle" | "coating" | "closing" | "heating" | "soaking" | "cooling" | "opening"
@@ -212,7 +212,7 @@ export default function FireTheKiln() {
           <Show when={said()} keyed>
             {(now: Said) => {
               // A ward for each step's line, so each rises in afresh as the firing moves on.
-              const line = createWard(risesIn, softly)
+              const line = createWard(risesIn, soft)
               return (
                 <span class="kiln-step" aria-live="polite" {...line}>
                   {SAID[now]}

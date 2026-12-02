@@ -1815,6 +1815,19 @@ What the sweep showed:
   - Two runs were spoiled by a busy host (FL Studio and Voicemeeter running on Windows). One failed wishlist, lifted-tiles and kintsugi as well; each passed alone and in the next full run. The other stopped at fire-the-kiln, waiting 30 s for its button, which is there alone. The final run, on everything, is 97 of 99.
   - Each page shows its own `Demo.tsx`, so the screenshots are compared above the code panel. Within that, only the baselines' own noise differs: the leaning bar's ticker, the glaze library, the order history and the wishlist.
   - The magnifier, the spotlight, the test tiles and the notifications' swipe and undo were driven in a browser (`.tmp/sweep/check-live.ts`).
+- **Rune names made alike** (2026-12-02, at the owner's ask: each file keeps its own definitions, under names that match across files).
+  - **The grammar:** a rune is named for what its element does, as a verb (`fades`, `risesIn`, `lifts`, `gives`, `travels`); a rune that only sets a transition is named as an adjective (`springy`, `snappy`, `soft`, `slow`).
+  - **One name for one behaviour, in every file.** The values are each page's own:
+    - `resizes` (`layout: true`) and `travels` (`layout: "position"`);
+    - `stepsOut` (`pop`), with `stepsAside` and `travelsAside` for `pop` with each layout;
+    - `entersLater` (`enter: false`);
+    - `fades`, `fadesIn`, `fadesOut`, `fadesUp`, `risesIn`, `slides`, `slidesIn` and `grows`;
+    - `lifts`, `gives` (a press), `nudges` (a hover's lift and a press's give), `dims`, `opens`, `arrives` and `leads`.
+  - **What changed:**
+    - `{ layout: true }` was `resizes`, `settles` or `slides`, and the gallery's sideways `travels` is `slides`.
+    - delivery-faq's and order-history's `stepsOut` also held `layout: "position"` and `enter: false`, so it's `travelsAside` and `entersLater`.
+    - A noun or a participle became a verb: the wishlist grip's `handle` is `brightens`, and `shadow` is `castsShadow`.
+  - A throwaway inventory (`.tmp/sweep/rune-names.ts`) finds 148 runes in constants, and no config under two names.
 - **Found on the way, and not the sweep's:** a pointer resting on a spotlight card as the page loads starts no hover there until it leaves and comes back. HEAD's spotlight, built and probed the same way, does the same.
 
 <details>

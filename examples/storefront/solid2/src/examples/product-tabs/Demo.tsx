@@ -10,7 +10,7 @@ const TABS = ["Description", "Details", "Delivery"] as const
 type Tab = (typeof TABS)[number]
 
 // The panel that's going fades up and out, then the next fades up in.
-const fadeUp = createRune({
+const fadesUp = createRune({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
@@ -29,7 +29,7 @@ export default function ProductTabs() {
   const photo = photoOf("lagoon-vase")
   // The panel, and its presence's: `shown()` is the tab on the page, one at a time, so the last panel
   // leaves before the next enters.
-  const panel = createWard(fadeUp, entersLater)
+  const panel = createWard(fadesUp, entersLater)
   const shown = createPresence(panel, tab)
   return (
     <Loading fallback={<p class="muted">Loading the piece…</p>}>

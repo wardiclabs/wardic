@@ -8,7 +8,7 @@ import { createMemo, createSignal, For } from "solid-js"
 const PIECES = PRODUCTS.slice(4, 7)
 
 // A piece picked up comes forward a little, onto the deeper of the theme's shadows.
-const lift = createRune({ whileDrag: { scale: 1.04, "box-shadow": "var(--shadow-m)" } })
+const lifts = createRune({ whileDrag: { scale: 1.04, "box-shadow": "var(--shadow-m)" } })
 const springy = createRune({ transition: { type: "spring", stiffness: 480, damping: 34 } })
 
 /**
@@ -25,7 +25,7 @@ export function createSideBySide(pieces: ReadonlyArray<Product>) {
 export default function SideBySide() {
   const compared = createSideBySide(PIECES)
   // A ward for each piece: the list's rune for it, and the looks every piece shares.
-  const rows = createWards(compared.order, (row) => compared.list.item(row.item), lift, springy)
+  const rows = createWards(compared.order, (row) => compared.list.item(row.item), lifts, springy)
 
   return (
     <ul class="side-by-side" {...compared.list}>

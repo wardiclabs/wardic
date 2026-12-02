@@ -15,7 +15,7 @@ const stages = createRune({ initial: "enter", animate: "center", exit: "exit" })
 // Where each name puts it: in from the side you're heading to, and out by the other. Both photos read
 // which way you went from the one `custom` the slideshow gives them (below), each as it moves: a photo's
 // ward is the hook's, not the photo's, so it's still there to read the way while its photo leaves.
-const travels = createRune({
+const slides = createRune({
   variants: {
     enter: (way: number) => ({ x: way * 320 }),
     center: { x: 0 },
@@ -35,10 +35,10 @@ const glides = createRune({
 })
 
 // A photo drags across, held at the centre and followed all the way: let go, it springs back.
-const held = createRune({ drag: "x", dragConstraints: { left: 0, right: 0 }, dragElastic: 1 })
+const swipes = createRune({ drag: "x", dragConstraints: { left: 0, right: 0 }, dragElastic: 1 })
 
 // In the hand, it gives a little.
-const grabbed = createRune({ whileDrag: { scale: 0.97 } })
+const givesInHand = createRune({ whileDrag: { scale: 0.97 } })
 
 // A swipe, as Motion's slideshow judges one: the release's distance times its speed, across. A
 // throw to the left goes forward, to the right back; anything softer springs back to the centre.
@@ -101,7 +101,7 @@ export default function Gallery() {
   const slideshow = createSlideshow(PIECES)
   // A ward for each photo on the stage, the one showing and the one it took the place of until that has
   // slid off. The first photo is there as the page opens; only a change slides.
-  const photos = createWards({ value: slideshow.piece, key: (shown) => shown.id, initial: false }, stages, travels, fades, glides, held, grabbed, slideshow)
+  const photos = createWards({ value: slideshow.piece, key: (shown) => shown.id, initial: false }, stages, slides, fades, glides, swipes, givesInHand, slideshow)
 
   return (
     <div class="gallery">

@@ -28,7 +28,7 @@ const OWN_DEPTH = { tile: DEPTH, wall: 0 } as const
 // A tile's motion, in runes that each do one thing.
 
 // Pressed, it gives a little, as a slab does under a thumb.
-const give = createRune({ whileTap: { scale: 0.96 } })
+const gives = createRune({ whileTap: { scale: 0.96 } })
 
 /**
  * How it's seen: in a depth of its own, `depth()` px, `transformPerspective`, a perspective() at the head of
@@ -82,7 +82,7 @@ export default function TestTiles() {
 function Tile(props: { readonly tile: TestTile; readonly ownDepth: number }) {
   const made = createTestTile()
   // It turns, presses in under a tap, and turns in its own depth.
-  const tile = createWard(made.turns, give, seenAs(() => props.ownDepth, colourOf(props.tile.glaze)))
+  const tile = createWard(made.turns, gives, seenAs(() => props.ownDepth, colourOf(props.tile.glaze)))
   const recipeId = `recipe-${props.tile.glaze.id}`
   // Turned, its recipe describes it.
   const describedBy = () => {

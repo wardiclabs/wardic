@@ -9,9 +9,9 @@ import { products } from "~/lib/store.ts"
 // The view's frame says "closed" and "open"; its backdrop and its text follow it, and these are what the
 // two do under those names.
 const opens = createRune({ initial: "closed", animate: "open" })
-const fade = createRune({ variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
+const fades = createRune({ variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
 // The text fades in once the card has grown into the view, and out at once when it closes.
-const riseIn = createRune({
+const risesIn = createRune({
   initial: { opacity: 0, y: 8 },
   variants: {
     open: { opacity: 1, y: 0, transition: { delay: 0.15 } },
@@ -49,8 +49,8 @@ export default function ProductDetail() {
   // backdrop and its text follow it in and out.
   const frame = createWard(opens)
   const showing = createPresence(frame, detail.open)
-  const backdrop = createWard({ follow: frame }, fade)
-  const text = createWard({ follow: frame }, riseIn)
+  const backdrop = createWard({ follow: frame }, fades)
+  const text = createWard({ follow: frame }, risesIn)
 
   return (
     <Loading fallback={<p class="muted">Loading the shop…</p>}>

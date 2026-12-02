@@ -8,7 +8,7 @@ import { createSignal, For } from "solid-js"
 const PIECES = PRODUCTS.slice(0, 4)
 
 // A piece picked up comes off the list a little, onto the deeper of the theme's shadows.
-const lift = createRune({ whileDrag: { scale: 1.03, "box-shadow": "var(--shadow-m)" } })
+const lifts = createRune({ whileDrag: { scale: 1.03, "box-shadow": "var(--shadow-m)" } })
 // On a quick spring: a row picked up shouldn't lag the hand.
 const springy = createRune({ transition: { type: "spring", stiffness: 520, damping: 34 } })
 
@@ -26,7 +26,7 @@ export function createShortlist(pieces: ReadonlyArray<Product>) {
 export default function Shortlist() {
   const shortlist = createShortlist(PIECES)
   // A ward for each piece, in its order: the list's rune for it, and the looks every piece shares.
-  const rows = createWards(shortlist.order, (row) => shortlist.list.item(row.item), lift, springy)
+  const rows = createWards(shortlist.order, (row) => shortlist.list.item(row.item), lifts, springy)
 
   return (
     <ol class="shortlist" {...shortlist.list}>

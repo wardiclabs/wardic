@@ -7,7 +7,7 @@ import { wordOf } from "~/lib/words.ts"
 import { orders, products } from "~/lib/store.ts"
 
 // An order's pieces fade in once its row has started to open, and out quickly as it closes.
-const reveal = createRune({
+const fades = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
@@ -18,9 +18,11 @@ const reveal = createRune({
 const resizes = createRune({ layout: true })
 const travels = createRune({ layout: "position" })
 
-// Closing, an order's pieces leave the flow at once (`pop`), so the row shrinks while they fade, and then
-// they're taken off the page. An order open as the page loads doesn't fade in (`enter: false`).
-const stepsOut = createRune({ pop: true, layout: "position", enter: false })
+// Closing, an order's pieces leave the flow at once, travelling from where they're held (`pop`), so the
+// row shrinks while they fade, and then they're taken off the page.
+const travelsAside = createRune({ layout: "position", pop: true })
+// An order open as the page loads doesn't fade in (`enter: false`).
+const entersLater = createRune({ enter: false })
 
 const SORTS = { newest: "Newest first", oldest: "Oldest first", total: "Highest total" } as const
 type Sort = keyof typeof SORTS
@@ -77,7 +79,7 @@ export default function OrderHistory() {
               const row = createWard(resizes)
               const summary = createWard(travels)
               // Its pieces are there while it's open: each opening is a new element, which their ward fades in.
-              const lines = createWard(reveal, stepsOut)
+              const lines = createWard(fades, travelsAside, entersLater)
               const showing = createPresence(lines, opened)
               return (
               <li class="order" {...row}>

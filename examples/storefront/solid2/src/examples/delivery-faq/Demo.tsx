@@ -23,7 +23,7 @@ const QUESTIONS = [
 ] as const
 
 // An answer fades in once its card has started to grow, and out quickly as it closes.
-const fade = createRune({
+const fades = createRune({
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { type: "tween", duration: 0.2, delay: 0.1 } },
   exit: { opacity: 0, transition: { type: "tween", duration: 0.1 } },
@@ -42,10 +42,11 @@ const STATE = { true: "open", false: "shut" } as const
 const resizes = createRune({ layout: true })
 const travels = createRune({ layout: "position" })
 
-// A closing answer leaves the flow at once (`pop`), so its card shrinks while it fades, and then it's
-// taken off the page. An answer open as the page loads doesn't fade in (`enter: false`); one opened
-// later does.
-const stepsOut = createRune({ pop: true, layout: "position", enter: false })
+// A closing answer leaves the flow at once, travelling from where it's held (`pop`), so its card
+// shrinks while it fades, and then it's taken off the page.
+const travelsAside = createRune({ layout: "position", pop: true })
+// An answer open as the page loads doesn't fade in (`enter: false`); one opened later does.
+const entersLater = createRune({ enter: false })
 
 export default function DeliveryFaq() {
   // Each answer opens on its own; the first is open as the page loads.
@@ -83,7 +84,7 @@ export default function DeliveryFaq() {
             // Its chevron is turned already for an answer open as the page loads (`initial: false`).
             const chevron = createWard(turnsOver, { animate: () => STATE[wordOf(opened())] })
             // The answer is there while it's open: each opening is a new element, which its ward fades in.
-            const answer = createWard(fade, stepsOut)
+            const answer = createWard(fades, travelsAside, entersLater)
             const answering = createPresence(answer, opened)
             return (
               <li class="faq-item" {...card}>

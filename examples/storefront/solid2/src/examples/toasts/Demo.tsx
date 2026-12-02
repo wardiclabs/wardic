@@ -13,7 +13,7 @@ interface Toast {
 }
 
 // A toast rises in at the bottom of the stack and shrinks away as it goes.
-const toastMotion = createRune({
+const risesIn = createRune({
   initial: { opacity: 0, y: 24, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, scale: 0.9, transition: { type: "tween", duration: 0.18 } },
@@ -57,13 +57,13 @@ export function createToasts(options: { readonly stays?: number; readonly atMost
 }
 
 // An "Add to cart" button rises a little under the pointer and gives under a press.
-const nudge = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
+const nudges = createRune({ whileHover: { y: -1 }, whileTap: { scale: 0.96 } })
 
 export default function Toasts() {
   const toasts = createToasts()
   const show = toasts.show
   // A ward for each toast, a leaving one kept until it has gone.
-  const rows = createWards(toasts.toasts, toastMotion, stacks)
+  const rows = createWards(toasts.toasts, risesIn, stacks)
 
   const buy = action(function* (product: Product) {
     try {
@@ -80,7 +80,7 @@ export default function Toasts() {
         <For each={SHELF}>
           {(product) => {
             const photo = photoOf(product.id)
-            const add = createWard(nudge)
+            const add = createWard(nudges)
             return (
               <li class="shelf-item">
                 <div class="photo">

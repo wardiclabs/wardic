@@ -7,7 +7,7 @@ import { wordOf } from "~/lib/words.ts"
 import { products } from "~/lib/store.ts"
 
 // The grid names a state for its cards, and they follow it in, one after another.
-const reveals = createRune({
+const leads = createRune({
   variants: { hidden: {}, shown: { followers: { stagger: 0.06, delay: 0.1 } } },
   initial: "hidden",
   animate: "shown",
@@ -50,7 +50,7 @@ function Card(props: { readonly product: Product; readonly grid: HookWard }) {
 export default function ProductGrid() {
   // An async memo: the grid waits for the products under <Loading>, then reveals them.
   const all = createMemo(() => products())
-  const grid = createWard(reveals)
+  const grid = createWard(leads)
   return (
     <Loading fallback={<p class="muted">Loading the shop…</p>}>
       <ul class="product-grid" {...grid}>

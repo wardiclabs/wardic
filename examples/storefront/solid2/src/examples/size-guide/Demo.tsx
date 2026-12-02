@@ -5,7 +5,7 @@ import { products } from "~/lib/store.ts"
 
 // The guide says "closed" and "open". It rises a little as it fades in, and sinks back, quicker, as
 // it goes.
-const rise = createRune({
+const risesIn = createRune({
   variants: {
     open: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 380, damping: 32 } },
     closed: { opacity: 0, y: 12, scale: 0.98, transition: { type: "tween", duration: 0.15 } },
@@ -16,7 +16,7 @@ const rise = createRune({
 })
 
 // The shade behind it fades by the same two names.
-const dim = createRune({
+const dims = createRune({
   variants: { open: { opacity: 1 }, closed: { opacity: 0 } },
   initial: { opacity: 0 },
   transition: { type: "tween", duration: 0.2 },
@@ -40,8 +40,8 @@ export default function SizeGuide() {
   // The guide, and its presence's: `showing()` is whether its parts are on the page, while it's open and
   // until they've left. A component library's dialog would take them off the moment it closes. The
   // shade follows the guide out and in, and the guide stays until the shade has gone too.
-  const guide = createWard(rise)
-  const shade = createWard({ follow: guide }, dim)
+  const guide = createWard(risesIn)
+  const shade = createWard({ follow: guide }, dims)
   const showing = createPresence(guide, sizes.open)
   return (
     // forceMount: Kobalte keeps its parts mounted, and `showing()` decides when they go, so they're

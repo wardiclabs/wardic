@@ -14,20 +14,20 @@ const SAVED = PRODUCTS.filter((product) => ["bottle-vase", "tulip-bowl", "painte
 // into one ward.
 
 // What a row says of itself, for what follows it: "away" before it's there, "here" once it is.
-const named = createRune({ initial: "away", animate: "here" })
+const arrives = createRune({ initial: "away", animate: "here" })
 // Here, it's whole. It has no "away" of its own: a row that comes back is there at once, so its photo,
 // flying home from the cart, is never dimmed by it.
 const whole = createRune({ variants: { here: { opacity: 1 } } })
 // What follows it comes one after the other.
 const oneByOne = createRune({ followers: { stagger: 0.06 } })
 // It keeps its place by layout: when a row above it goes, it moves up to close the gap.
-const settles = createRune({ layout: true })
+const resizes = createRune({ layout: true })
 // On a spring, so the rows close up softly.
 const closesUp = createRune({ transition: { layout: { type: "spring", visualDuration: 0.4, bounce: 0.15 } } })
 // Leaving, it steps out of the list at once, held where it was: the gap closes while it goes.
 const stepsOut = createRune({ pop: true })
 // And it fades as it goes, moved or removed.
-const fades = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } })
+const fadesOut = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } })
 
 // A row's words and its buttons follow it in. They name no state themselves: the row does, and this
 // says what each means for them.
@@ -102,7 +102,7 @@ export default function SavedForLater() {
   // A ward for each piece, made of the runes above. One that leaves stays in the list until it has faded,
   // stepped out of it, so the rows below close the gap while it goes. The rows the page opens with have
   // no entrance.
-  const rows = createWards({ each: saved.pieces, key: (piece) => piece.id, initial: false }, named, whole, oneByOne, settles, closesUp, stepsOut, fades)
+  const rows = createWards({ each: saved.pieces, key: (piece) => piece.id, initial: false }, arrives, whole, oneByOne, resizes, closesUp, stepsOut, fadesOut)
 
   return (
     <div class="saved">
