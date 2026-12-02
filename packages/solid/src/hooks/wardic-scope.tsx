@@ -15,9 +15,10 @@
  * Its runtime is made where it's called, and ends with that owner: a layout animation still waiting
  * then is rejected with an `AbortError`. Its Features are built at the browser's idle time once it has
  * settled, and development warns of a tracer that reads no Wardic span, as `<WardicProvider>`, a
- * utility over it, does. It takes none of the page's settings: what it doesn't set is each setting's
- * default, and the config scopes inside it lay over it. One around it still reaches its wards, as one
- * around a `<WardicProvider>` did, under what it sets of its own.
+ * utility over it, does. Nothing from around it reaches its wards, neither the page's settings nor a
+ * config scope's (the owner's word, after the round's review): what it doesn't set is each setting's
+ * default, and the config scopes inside it lay over it alone. Today's `<WardicConfig>` around a
+ * `<WardicProvider>` reached in; under the utility, it doesn't.
  *
  * `within` alone (the round's Q11): a scope is no rune, since a ward is made in a scope, not given one.
  * Page-only: a Stage has its own.
@@ -34,7 +35,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { createMemo } from "solid-js"
 import { type ScopeProps, scopeOf } from "../provider.tsx"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
-import { useWardicConfig, WardicConfigProvider } from "../wardic-config.tsx"
+import { useWardicConfig, withConfig } from "../wardic-config.tsx"
 import type { MakeWardSettings } from "./make-ward.ts"
 
 /** What a Wardic scope takes: `makeWard`'s settings, and its Features, given at once or by a loader. */
@@ -76,8 +77,8 @@ const settingOf = <A,>(given: A | (() => A | undefined) | undefined): A | undefi
 }
 
 /**
- * `build()` under the scope's own config settings, laid over the config around it inside the scope,
- * the page's cut off (Q20): a config scope's `within`, written out with core's own helpers, so a
+ * `build()` under the scope's own config settings, over nothing from around the scope (Q20): a config
+ * scope's `within`, written out with core's own helpers, so a
  * `<WardicProvider>`, which sets none, brings none of a config scope's code (+1.2% gzip in the smallest app).
  */
 const configuredOf =
@@ -93,7 +94,7 @@ const configuredOf =
       isValidProp: () => WardicConfigValue.configIsValidPropOf(undefined, parent),
       transformPagePoint: () => WardicConfigValue.configTransformPagePointOf(options.transformPagePoint, parent),
     }
-    return <WardicConfigProvider value={value}>{build()}</WardicConfigProvider>
+    return withConfig(value, build)
   }
 
 /**
@@ -102,8 +103,8 @@ const configuredOf =
  */
 export const createWardicScope = (options: WardicScopeOptions): WardicScope => {
   const inScope = scopeOf(propsOf(options))
-  // Where it sets a config's settings, a config of them inside it, over the config around it; with none,
-  // its wards read the config around it, the page's cut off (Q20). `<WardicProvider>` sets none, so it
+  // Where it sets a config's settings, a config of them inside it; with none, its wards read none, what's
+  // around it cut off (Q20, `useWardicConfig`). `<WardicProvider>` sets none, so it
   // renders as it did.
   if (!givesConfig(options)) return { within: inScope }
   const configured = configuredOf(options)

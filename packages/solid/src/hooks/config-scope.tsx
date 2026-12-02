@@ -47,7 +47,7 @@ import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createMemo } from "solid-js"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
-import { useConfigContext, useWardicConfig, WardicConfigProvider } from "../wardic-config.tsx"
+import { useConfigContext, useWardicConfig, withConfig } from "../wardic-config.tsx"
 import { type CarriedRune, createRuneWith, type PageOnly } from "./rune.ts"
 
 /** What a config scope sets: today's `<WardicConfig>`'s settings, each a value or an accessor. */
@@ -171,7 +171,7 @@ const withinOf =
       isValidProp: () => WardicConfigValue.configIsValidPropOf(joined.read("isValidProp") as ((key: string) => boolean) | undefined, parent),
       transformPagePoint: () => WardicConfigValue.configTransformPagePointOf(joined.read("transformPagePoint") as Config.WardicTransformPoint | undefined, parent),
     }
-    return <WardicConfigProvider value={value}>{build()}</WardicConfigProvider>
+    return withConfig(value, build)
   }
 
 /**

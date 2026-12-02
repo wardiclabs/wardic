@@ -21,3 +21,6 @@ export const WardicContext = createContext<WardicContextValue | null>(null)
  * one, the page's own settings are cut off, as a page of its own inside the page. Internal.
  */
 export const useInWardicScope = (): boolean => Predicate.isNotNull(useContext(WardicContext))
+
+/** The Wardic scope around the caller, or `null` for none: what a config is made in. Internal. */
+export const useWardicScopeHere = (): WardicContextValue | null => useContext(WardicContext)

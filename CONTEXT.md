@@ -585,7 +585,7 @@ Settings for **Wards** that an app holds as a value (`createConfigScope`, on the
 _Avoid_: context, config provider, scope (alone: Effect's word here).
 
 **Wardic scope**:
-A page of its own inside the page (`createWardicScope`, on the hooks): an **Environment**, the **Features** its elements have, and its settings, as a page's setup takes them, for the **Wards** made in its `within`. Its runtime is made where it's made and ends with that owner. It takes none of the page's settings; a **Config scope** around it still reaches its Wards, under what it sets itself. It carries `within` alone, and is no **Rune**: a Ward is made in a scope, not given one. `<WardicProvider>` is a **Utility** over it. Not Effect's `Scope`.
+A page of its own inside the page (`createWardicScope`, on the hooks): an **Environment**, the **Features** its elements have, and its settings, as a page's setup takes them, for the **Wards** made in its `within`. Its runtime is made where it's made and ends with that owner. Nothing around it reaches its Wards, neither the page's settings nor a **Config scope**'s; one inside it lays over it alone. It carries `within` alone, and is no **Rune**: a Ward is made in a scope, not given one. `<WardicProvider>` is a **Utility** over it. Not Effect's `Scope`.
 _Avoid_: provider (the utility's name, not the thing), context, scope (alone: Effect's word here).
 
 **Utility** (on the hooks):

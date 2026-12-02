@@ -11,7 +11,8 @@ import { createContext, useContext } from "solid-js"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import type * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
-import { useInWardicScope } from "./wardic-context.ts"
+import type { WardicContextValue } from "./runtime.ts"
+import { useInWardicScope, useWardicScopeHere } from "./wardic-context.ts"
 
 // `null` for none, as the binding's other contexts: Solid 2 throws on a read of a context made with
 // `undefined` and no provider above, and most elements have no `WardicConfig` above them.
@@ -77,24 +78,50 @@ export const setPageConfig = (read: () => WardicConfigValue.WardicConfigValue | 
   pageConfig = read
 }
 
-/** The config context, for a config scope's `within` (probe: behaviour-runes, `hooks/config-scope.tsx`). Internal. */
-export const WardicConfigProvider = WardicConfigContext
+// Module state (#460, Q7): the Wardic scope each config was made in, `null` for none, held weakly by the
+// config: a config reaches no ward of another scope (probe: behaviour-runes, the scopes round's Q20).
+const MADE_IN = new WeakMap<WardicConfigValue.WardicConfigValue, WardicContextValue | null>()
 
-/** The nearest `WardicConfig`'s settings, and not the page's: for `useConfigScope` (probe: behaviour-runes). Internal. */
-export const useConfigContext = (): WardicConfigValue.WardicConfigValue | undefined => {
-  const given = useContext(WardicConfigContext)
-  if (Predicate.isNull(given)) return undefined
-  return given
+/**
+ * `build()` under `value`, a config made where this is called: a config scope's `within`, and a Wardic
+ * scope's own settings (probe: behaviour-runes). The Wardic scope it's made in is kept, so a scope inside
+ * it takes none of it. Internal.
+ */
+export const withConfig = (value: WardicConfigValue.WardicConfigValue, build: () => JSX.Element): JSX.Element => {
+  MADE_IN.set(value, useWardicScopeHere())
+  return <WardicConfigContext value={value}>{build()}</WardicConfigContext>
 }
 
 /**
- * The nearest `WardicConfig`'s settings, else the page's own, or none. Under a Wardic scope with no
- * config between, none: a scope is a page of its own inside the page, and takes none of the page's
- * settings (probe: behaviour-runes, the scopes round's Q20). Internal.
+ * The nearest config, where it reaches here: none where a Wardic scope it wasn't made in is between, as a
+ * scope takes nothing from around it (the owner's word, after the scopes round's review: the page's
+ * settings reached a scope's wards through a config scope around it).
+ */
+const nearestConfig = (): WardicConfigValue.WardicConfigValue | null | undefined => {
+  const given = useContext(WardicConfigContext)
+  if (Predicate.isNull(given)) return null
+  const made = MADE_IN.get(given)
+  if (Predicate.isUndefined(made)) return given
+  if (made !== useWardicScopeHere()) return undefined
+  return given
+}
+
+/** The nearest `WardicConfig`'s settings, and not the page's: for `useConfigScope` (probe: behaviour-runes). Internal. */
+export const useConfigContext = (): WardicConfigValue.WardicConfigValue | undefined => {
+  const nearest = nearestConfig()
+  if (Predicate.isNull(nearest)) return undefined
+  return nearest
+}
+
+/**
+ * The nearest `WardicConfig`'s settings, else the page's own, or none. Under a Wardic scope, nothing from
+ * around it: a scope is a page of its own inside the page, and takes neither the page's settings nor a
+ * config's around it (probe: behaviour-runes, the scopes round's Q20). Internal.
  */
 export const useWardicConfig = (): WardicConfigValue.WardicConfigValue | undefined => {
-  const given = useContext(WardicConfigContext)
-  if (Predicate.isNotNull(given)) return given
+  const nearest = nearestConfig()
+  // One that reaches here, or `undefined`, cut off by a scope between.
+  if (Predicate.isNotNull(nearest)) return nearest
   const page = pageConfig()
   // Asked of the scope around only where the page has settings: most pages give none.
   if (Predicate.isUndefined(page)) return undefined

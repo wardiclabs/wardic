@@ -17,7 +17,7 @@ import { drag, layout, w } from "@wardic/solid"
 import { createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { useBuiltProjection } from "../src/provider.tsx"
-import { createWard, createWardicScope, type HookWard, setupWard, useAnimateLayout } from "../src/hooks/index.ts"
+import { createConfigScope, createWard, createWardicScope, type HookWard, setupWard, useAnimateLayout } from "../src/hooks/index.ts"
 import { until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { pushedPointer } from "./pushed-pointer.ts"
@@ -153,6 +153,21 @@ describe("createWardicScope: a page of its own inside the page, with `within` (p
     const own = (to: () => number): HookWard => createWard({ animate: () => ({ x: to() }), transition: SLOW })
     expect(await movedBy(own, (made) => createWardicScope({ env: DomLive, skipAnimations: true }).within(made), 150), "skipping").toBeCloseTo(100, 0)
     expect(await movedBy(own, (made) => createWardicScope({ env: DomLive, reducedMotion: "always" }).within(made), 150), "reduced motion").toBeCloseTo(100, 0)
+  })
+
+  it("GS4b: nor a config scope's around it, which the page's would reach it through (the owner's word, after the review)", async () => {
+    const piece = (to: () => number): HookWard => createWard({ animate: () => ({ x: to() }) })
+    // Around it, a config scope made on the page: the page's ten seconds, and its own reduced motion.
+    const around = createConfigScope({ reducedMotion: "always" })
+    const slowAround = createConfigScope({ transition: SLOW })
+    expect(await movedBy(piece, (made) => slowAround.within(made)), "a control: the config around applies outside a scope").toBeLessThan(30)
+    expect(await movedBy(piece, (made) => slowAround.within(() => createWardicScope({ env: DomLive }).within(made))), "none of its transition").toBeGreaterThan(90)
+    expect(await movedBy(piece, (made) => around.within(() => createWardicScope({ env: DomLive }).within(made))), "nor the page's, through it").toBeGreaterThan(90)
+    const own = (to: () => number): HookWard => createWard({ animate: () => ({ x: to() }), transition: SLOW })
+    expect(await movedBy(own, (made) => around.within(() => createWardicScope({ env: DomLive }).within(made)), 150), "nor its reduced motion").toBeLessThan(30)
+    // A config scope inside it lays over the scope alone.
+    const inside = createConfigScope({ transition: { inherit: true, delay: 0 } })
+    expect(await movedBy(piece, (made) => slowAround.within(() => createWardicScope({ env: DomLive }).within(() => inside.within(made)))), "one inside lays over nothing of the page's").toBeGreaterThan(90)
   })
 
   it("GS6: it builds its Features at idle, once it has settled, with no element under it", async () => {
