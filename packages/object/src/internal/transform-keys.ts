@@ -8,7 +8,8 @@
  */
 // #1002 (ADR-0073, *Amendment (#1002)*, Q4): core's table lost the six only the DOM draws, but an object's
 // keys are Motion's names (`animate(sprite, { rotate: 90 })`), so it adds them, as three adds `fov` and
-// `zoom`. Every Environment built on `WardicObject`'s takes this Default transition, three's among them.
+// `zoom`. An Environment built on `WardicObject`'s takes this Default transition unless its own `layers` give
+// another: three's gives core's, since a scene draws none of the six (Q9, the review).
 import * as DefaultTransition from "@wardic/core/DefaultTransition"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as Layer from "effect/Layer"
@@ -29,14 +30,14 @@ const RUNS_AS: ReadonlyMap<string, string> = new Map([
 const isOwnTransformKey = (key: string): boolean => RUNS_AS.has(key)
 
 /** Whether `key` is one of an object's transform keys: core's, or Motion's names beside them. */
-export const isTransformKey: Predicate.Predicate<string> = /*#__PURE__*/ Predicate.or(ReducedMotion.isTransform, isOwnTransformKey)
+const isTransformKey: Predicate.Predicate<string> = /*#__PURE__*/ Predicate.or(ReducedMotion.isTransform, isOwnTransformKey)
 
 /** An object's Positional keys: its transform keys, which reduced motion snaps. */
 export const positionalKeys: Layer.Layer<ReducedMotion.PositionalKeys> = /*#__PURE__*/ Layer.succeed(ReducedMotion.PositionalKeys, { isPositional: isTransformKey })
 
 /** The transition `key` runs on toward `target` when its own isn't defined: Motion's, by its name. */
 // Per key per Retarget: statements (docs/agents/effect-first.md, the hot path).
-export const transitionFor = (key: string, target: number | string): DefaultTransition.Transition => {
+const transitionFor = (key: string, target: number | string): DefaultTransition.Transition => {
   const twin = RUNS_AS.get(key)
   if (Predicate.isUndefined(twin)) return DefaultTransition.byKey(key, target)
   return DefaultTransition.byKey(twin, target)

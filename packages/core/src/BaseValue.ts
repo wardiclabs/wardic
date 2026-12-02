@@ -19,8 +19,9 @@ import type * as Values from "./Values.ts"
 
 /**
  * Each transform key's identity: the value that leaves a Subject untransformed, 1 for a scale and 0 for
- * a translation or rotation. A transform key's Own value is its identity, as Motion's is. These are the
- * keys every Environment builds one `transform` from; an Environment adds keys of its own.
+ * a translation or rotation. A transform key's Own value is its identity, as Motion's is. These are core's:
+ * the translations, scales and turns about each axis, which every Environment draws, and a Path's turn
+ * (`pathRotation`), which core's path legs write. An Environment adds keys of its own.
  */
 // Motion's `defaultTransformValue` (motion-dom parse-transform.ts:62-64 at 16c61222c4166bbef5ff6ab0051192faa79fa8c8),
 // and what Motion uses at runtime, since every motion element's read takes its projected branch

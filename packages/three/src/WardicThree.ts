@@ -36,6 +36,7 @@
 // `@wardic/object`'s runtime through `WardicObject.makeWith`, on three's Environment. The scene's input
 // (`hover`, `press`, the raycast) is #883's PR 5a (`ThreeInput`); colours are PR 3's (`ThreeColours`), split at the call
 // into their channels; an `InstancedMesh`'s instances PR 4's (`ThreeInstances`, its Environment's `batchSource`).
+import * as DefaultTransition from "@wardic/core/DefaultTransition"
 import * as UnitScale from "@wardic/core/UnitScale"
 import type * as Config from "@wardic/core/unstable/Config"
 import * as Imperative from "@wardic/core/unstable/Imperative"
@@ -44,6 +45,7 @@ import * as ObjectValues from "@wardic/object/ObjectValues"
 import * as WardicObject from "@wardic/object/WardicObject"
 import * as Arr from "effect/Array"
 import { constUndefined } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type { Camera, Object3D } from "three"
@@ -329,7 +331,11 @@ export const environment = (unitScale: number = UNIT_SCALE): WardicObject.Enviro
   batchWriter: ThreeRenderer.writer,
   batchRead: ThreeValues.read,
   batchSource: ThreeInstances.batchSource(),
-  layers: UnitScale.layerWith(ThreeColours.unitScale(unitScale)),
+  // Core's Default transition, over `@wardic/object`'s: a scene draws none of the keys object adds to core's
+  // transforms (`rotate`, `skewX`, `translateX`…), so a number named so is a scene's own key, which eases as
+  // `uProgress` does and which its Positional keys, core's, don't snap (#1002, ADR-0073 *Amendment (#1002)*).
+  // An Environment's `layers` merge after object's, so its own wins.
+  layers: Layer.merge(UnitScale.layerWith(ThreeColours.unitScale(unitScale)), DefaultTransition.layerByKey),
 })
 
 /** A Segment of a sequence with its colour keys split: a Segment of a Subject or of a Batch, `[subject, target, options?]`; any other as it is. */

@@ -1147,7 +1147,7 @@ Decision 4's last DOM key. #887 asked for `scaleZ` and Motion's `transformPerspe
 The grill found a second reader. `@wardic/object` took core's positional keys (`ReducedMotion.transformsOnly`) and Default transition (`DefaultTransition.layerByKey`), and its keys are Motion's names: its README animates `wardic.animate(sprite, { x: 100, rotate: 90 })` and promises a transform's spring for `rotate`.
 
 **Decided:**
-1. **All six leave core's table** (Q1). Core's holds the keys every Environment draws, as its doc said: `x`, `y`, `z`, the scales, `rotateX`/`Y`/`Z` and `pathRotation`, which core's path legs write. `@wardic/dom`'s table adds the six at 0 beside `transformPerspective`, and `@wardic/object` a key set of its own, so `rotate` on a sprite still springs and snaps under reduced motion.
+1. **All six leave core's table** (Q1). Core's holds the translations, scales and turns about each axis, which every Environment draws (`x`, `y`, `z`, the scales, `rotateX`/`Y`/`Z`), and `pathRotation`, which core's path legs write. `@wardic/dom`'s table adds the six at 0 beside `transformPerspective`, and `@wardic/object` a key set of its own, so `rotate` on a sprite still springs and snaps under reduced motion.
    - Rejected: object dropping them, which breaks its promise of Motion's names; keeping `rotate` in core as the plane's turn, which leaves object without the other five; not moving them, which keeps core's table naming keys a scene never draws.
 2. **A patch** (Q2): no app sees a change, since dom and object keep the six. An Environment author reading core's table, `isTransform`/`transformsOnly` or `byKey`/`layerByKey` directly loses them. A minor would read 1.4.0, the roadmap's performance viewer.
 3. **A twin's Default transition** (Q3): each Environment runs its own keys as a key of core's, `translateX`/`Y`/`Z` as `x`/`y`/`z`, `rotate` and the skews as `rotateZ`, as dom ran its depth as `rotateY`. The same object as before, and no new core API.
@@ -1157,17 +1157,20 @@ The grill found a second reader. `@wardic/object` took core's positional keys (`
 6. **Spine's drag hold-back list stays** (Q6): core's `unstable/Spine.ts` holds back `translateX` and `translateY` beside `x` and `y` while a drag sets them, plumbing outside semver, with a note.
 7. **Solid's server placeholder stays** (Q7): `SERVER_POSITIONAL_KEYS` never applies, and pointing it at dom's keys would be Solid's first import of dom's internals.
 8. **Core's names stay** (Q8): only their docs change, to say what core keeps and that an Environment adds its own.
+9. **A scene's number named so is its own key** (the review, the user's call). `@wardic/three` builds on `WardicObject`'s layers, so it took object's Default transition, where the six spring, while its Positional keys, core's transforms and its `fov` and `zoom`, no longer snap them. three draws none of the six: a `rotate` on a scene's Subject is a uniform or a field the app named so. Its Environment's `layers` give it core's Default transition, which wins over object's since an Environment's layers merge after it, so such a number eases as `uProgress` does and animates under reduced motion, where on `main` it sprang and snapped. No new API.
+   - Rejected: recording the split, a spring that reduced motion doesn't snap; three reading object's key set, which snaps a uniform as motion and needs a public export from object.
 
 **As built:**
 - **dom:** `internal/transform-keys.ts`' table lists the six; `internal/default-transition.ts`' `RUNS_AS` map gives each, and the depth, its twin, read in a statement per key per Retarget.
 - **object:** `isTransformKey` is `Predicate.or(ReducedMotion.isTransform, …)` over its six; its `positionalKeys` and `defaultTransition` layers replace core's in `OBJECTS` and `layerWith`.
-- **three** builds on `WardicObject`'s `layerWith`, so it takes object's Default transition, as it took core's: `rotate` still springs there. Its positional keys, core's transforms and its own `fov` and `zoom`, lose the six, none of which it draws.
+- **three:** its Environment's `layers` merge core's `DefaultTransition.layerByKey` beside its unit scale, after object's Default transition in `layerWith`. `WardicObject.Environment`'s `layers` doc says an Environment's own win.
 
 **Tests** (Q9):
 - **Core, failing first:** B1, core's table without the six, none with an identity; DT4, each on core's ease; the Test Environment's `isTransform` test, none of them a transform.
-- **dom, passing on `main` and failing with core's change alone:** D8, the DOM's table, every key by name, the six at 0; DD7, each on a transform's spring, its twin's object, through the layer too; PK4, each positional, through the layer too.
+- **dom, passing on `main` and failing with core's change alone:** D8, the DOM's table, every key by name, the six at 0; DD7, each on a transform's spring, its twin's object, through the layer too, and every key of the DOM's table on a spring, so a key added with no twin fails (the review); PK4, each positional, through the layer too.
 - **object, the same:** WO39, each run frame by frame as `x` runs where an object's own key eases; WO40, each snapped under reduced motion.
+- **three:** WT21, a uniforms object's numbers named as the six, run frame by frame as `uProgress` runs, on the ease, and animated under reduced motion; failing with object's Default transition.
 
 **Size:** `s2-slim` measured 121.32 KB gzip, 59 B over `main`, 22 B over its budget, which went to 121.4: core's minified code lost 0.1 KB and dom's gained 0.2 KB, the six and their twins, in every app with a Wardic element. One twin for all of dom's own keys saved 6 B and stayed over, so each keeps its own. The other four budgets held, `s1-slim` by 4 B, and every app was within the 1% gate.
 
-**The record:** this amendment; CONTEXT.md's **Identity**; the hover docs on core's `TRANSFORM_IDENTITY`, `byKey`, `layerByKey` and `PositionalKeys`; a patch changeset for `@wardic/core`, `@wardic/dom` and `@wardic/object`.
+**The record:** this amendment; CONTEXT.md's **Identity**; the hover docs on core's `TRANSFORM_IDENTITY`, `byKey`, `layerByKey` and `PositionalKeys`; a patch changeset for `@wardic/core`, `@wardic/dom`, `@wardic/object` and `@wardic/three`.

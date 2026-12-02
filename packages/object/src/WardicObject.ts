@@ -320,7 +320,7 @@ export interface Environment {
    * its own way. `undefined` for anything it doesn't make a Batch of.
    */
   readonly batchSource?: ((given: object) => BatchSource | undefined) | undefined
-  /** Layers of its own: its `UnitScale`, say. */
+  /** Layers of its own, which win over the services `make` gives: its `UnitScale`, say, or a Default transition. */
   readonly layers?: Layer.Layer<never> | undefined
 }
 
