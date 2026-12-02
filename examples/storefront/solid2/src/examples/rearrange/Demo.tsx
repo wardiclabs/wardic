@@ -25,12 +25,15 @@ const walled = (walls: () => HTMLElement | undefined) => createRune({ dragConstr
 const lifted = createRune({ whileDrag: { scale: 1.05 } })
 
 /**
- * A room whose pieces stay put until asked, as state and motion with no markup.
+ * A room whose pieces stay put until asked, as state.
  *
  * - `wanted()` is whether "Rearrange" was pressed, and `rearrange()` presses it. `slow()` and
  *   `setSlow(on)` are the "Slow connection" switch.
- * - `piece(one)` is a piece's ward, made once the pieces are wanted: the first one made is what has
- *   the page fetch `drag`. Until it arrives, a drag does nothing; the ward's `ready` says when it has.
+ * - `loadDrag()` loads `drag`, held back under "Slow connection": the room's own load, for a ward maker
+ *   of its own (`wardic.with`), whose first ward has the page fetch it. Until it arrives, a drag does
+ *   nothing.
+ * - `inside` is a piece's rune for the walls it's dragged inside, and `times` its rune that hears the
+ *   ward's `ready`, that `drag` is here: the first piece to say so times it.
  * - `arrivedIn()` is how long `drag` took, from the press: absent until it has arrived. `state()` is
  *   where the room is: "still", "loading" or "arrived".
  * - `walls(element)` takes the plan: the pieces are dragged inside it.
@@ -46,28 +49,24 @@ export function createRearrange() {
   let pressedAt = 0
   let held = false
 
-  // The room's `drag`, loaded the first time one of its wards is made. A page that has fetched it
-  // once, this one or another, has it at once.
-  const { createWard } = wardic.with(async () => {
-    if (held) await new Promise((resolve) => setTimeout(resolve, HOLD_MS))
-    return (await import("~/lib/drag-feature.ts")).drag
-  })
-
-  const piece = (one: Piece) => {
-    const ward = createWard(dragged, walled(() => plan), lifted, { style: placeOf(one) })
-    // Ready: `drag` is here, and a drag moves the piece from now on. The first piece to say so times it.
-    createEffect(ward.when("ready"), () => {
-      setArrivedIn((known) => known ?? Math.round(performance.now() - pressedAt))
-    })
-    return ward
-  }
-
   return {
     wanted,
     slow,
     setSlow: (on: boolean) => void setSlow(on),
     arrivedIn,
-    piece,
+    // The room's `drag`. A page that has fetched it once, this one or another, has it at once.
+    loadDrag: async () => {
+      if (held) await new Promise((resolve) => setTimeout(resolve, HOLD_MS))
+      return (await import("~/lib/drag-feature.ts")).drag
+    },
+    inside: walled(() => plan),
+    // A function rune, since it listens to the ward it's part of: ready, a drag moves the piece from now on.
+    times: createRune((piece) => {
+      createEffect(piece.when("ready"), () => {
+        setArrivedIn((known) => known ?? Math.round(performance.now() - pressedAt))
+      })
+      return {}
+    }),
     rearrange: () => {
       pressedAt = performance.now()
       held = slow()
@@ -86,6 +85,8 @@ export function createRearrange() {
 
 export default function Rearrange() {
   const room = createRearrange()
+  // The room's ward maker: the page's, with its `drag` loaded the first time one of its wards is made.
+  const lazy = wardic.with(room.loadDrag)
 
   return (
     <div class="room-demo">
@@ -111,7 +112,7 @@ export default function Rearrange() {
           <Show when={room.wanted()} fallback={<For each={PIECES}>{(one) => <div class="room-piece" data-id={one.id} style={placeOf(one)}>{one.name}</div>}</For>}>
             <For each={PIECES}>
               {(one) => {
-                const piece = room.piece(one)
+                const piece = lazy.createWard(dragged, room.inside, lifted, room.times, { style: placeOf(one) })
                 return (
                   <div class="room-piece" data-id={one.id} {...piece}>
                     {one.name}
