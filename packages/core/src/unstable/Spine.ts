@@ -2270,15 +2270,6 @@ export interface ElementSpine {
   readonly stop: () => void
 }
 
-/**
- * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its
- * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
- * its Retarget's token: a Retarget ends the token before it starts its own legs, and {@link
- * ElementSpine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
- * run leaves the loop at once, and its fiber ends Superseded, inline (ADR-0027, decision 5,
- * *Amendment (#200)*). A leg the token didn't reach is interrupted (`endLeg`). The runtime's own
- * fiber Scope interrupts what's left when the provider ends.
- */
 /** Each runtime's unit scale, read once: a mount reads a WeakMap, not a run of its own. */
 // Module state (#460, Q7): held weakly by the runtime, so it goes with it.
 const UNIT_SCALES = new WeakMap<object, UnitScale.Rule>()
@@ -2292,6 +2283,15 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
   return read
 }
 
+/**
+ * A mounted element's spine: its Retarget, the returns to its Base values, the follower of its
+ * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
+ * its Retarget's token: a Retarget ends the token before it starts its own legs, and {@link
+ * ElementSpine.dispose} ends every leg's (#542). Both end the legs in the calling task: each leg's
+ * run leaves the loop at once, and its fiber ends Superseded, inline (ADR-0027, decision 5,
+ * *Amendment (#200)*). A leg the token didn't reach is interrupted (`endLeg`). The runtime's own
+ * fiber Scope interrupts what's left when the provider ends.
+ */
 export const makeElementSpine = (options: ElementSpineOptions): ElementSpine => {
   const { animation, byName, canStart, config, defaultTransition, diagnostics, element, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, tag, variableValues } = options
   // The Environment's unit scale (ADR-0069 decision 8, #883): read from the runtime the spine already holds,
