@@ -328,6 +328,24 @@ export interface CarriedRune {
   readonly [CARRIED]: true
 }
 
+/** The mark of a carried rune that's the page's ({@link PageOnly}): in a type alone, never on a value. */
+declare const PAGE_ONLY: unique symbol
+
+/**
+ * A carried rune that's the page's alone (probe: behaviour-runes, the scopes round's Q23): a config scope,
+ * a layout group. A mark in its type alone, which a Stage's ward refuses ({@link NotOnAStage}): a carried
+ * rune is taken as it is, its keys its maker's to check, and these give what only the page has.
+ */
+export interface PageOnly {
+  readonly [PAGE_ONLY]: true
+}
+
+/** What a page-only carried rune ({@link PageOnly}) is told where a ward on a Stage is given it. */
+export type NotOnAStage = "a config scope or a layout group is the page's: a ward on a Stage takes none"
+
+/** A carried rune `X` where `Taken` is: as it is, unless it's the page's alone and `Taken` isn't the page. */
+type FitCarried<X, Taken extends RunesTaken> = [X, Taken["whose"]] extends [PageOnly, "a ward on a Stage"] ? NotOnAStage : X
+
 /** `value` marked a {@link CarriedRune}: a rune as it is wherever a ward is given it. */
 export const carriedRune = <A extends object>(value: A): A & CarriedRune => Object.defineProperty(value, CARRIED, { value: true }) as A & CarriedRune
 
@@ -764,11 +782,11 @@ export type NotAConfig = "a function isn't a config"
 /**
  * One rune as a ward is given it: a config, checked key by key ({@link GivenRune}); a function rune
  * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't; a carried one
- * as it is ({@link CarriedRune}). Anything that's no object is no rune: it's told the rune it should
- * have been.
+ * as it is ({@link CarriedRune}), unless it's the page's alone ({@link PageOnly}) and `Taken` isn't the
+ * page. Anything that's no object is no rune: it's told the rune it should have been.
  */
 export type FitRune<X, Taken extends RunesTaken> = X extends CarriedRune
-  ? X
+  ? FitCarried<X, Taken>
   : X extends FunctionRune
     ? Taken["functionRune"] extends true
       ? X
@@ -797,7 +815,7 @@ export type PageRunesGiven<A extends ReadonlyArray<unknown>> = { readonly [I in 
  * is also what a rune still being worked out, a `ref` alone in it, is typed by, so it names no tag.
  */
 export type FitTaggedRune<X, Taken extends RunesTaken> = X extends CarriedRune
-  ? X
+  ? FitCarried<X, Taken>
   : X extends FunctionRune
     ? Taken["functionRune"] extends true
       ? X

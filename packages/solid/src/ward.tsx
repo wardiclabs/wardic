@@ -768,6 +768,12 @@ export interface WardInternals {
    */
   readonly wardicConfig?: WardicConfigValue.WardicConfigValue | undefined
   /**
+   * The **Layout group** its `layoutId` goes in, where its maker chose one (probe: behaviour-runes, the
+   * scopes round's Q44): a hook ward given a layout group as a rune, its id resolved where the ward is
+   * made. Read in place of the group around it. None, and it's in the one it's made in.
+   */
+  readonly layoutGroup?: { readonly id: string | undefined } | undefined
+  /**
    * Whether an element given to it now enters afresh, from its config's `initial` as it is then, as
    * one given after the last left the page does (#414). The hooks' presence (probe: hooks-first), for
    * a value that came after the page opened or after another: read as its ref is called, of the ward
@@ -957,14 +963,22 @@ const LISTENING_PARENT =
   "and its element's props hold its variants, so a child can't join it by `{ parent }` (#398). Render the child inside that " +
   "ward's element, where it joins through the tree, or put the variants in the parent's ward({ … })."
 
+/** The **Layout group** a ward made here with `internal` is in: its maker's choice, else the one around it. */
+const groupOf = (internal: WardInternals): string | undefined => {
+  const chosen = internal.layoutGroup
+  if (Predicate.isNotUndefined(chosen)) return chosen.id
+  return useLayoutGroupId()
+}
+
 /**
  * The **Layout group** a ward's `layoutId` goes in (#432): the one it's made in, as its presence and
- * variant parent are; a driving ward's is its given ward's, where that was made, unless the element's
- * own props set the `layoutId` (#398), which is then the element's.
+ * variant parent are, or its maker's choice; a driving ward's is its given ward's, where that was made,
+ * unless the element's own props set the `layoutId` (#398), which is then the element's.
  */
-const layoutGroupFor = (share: WardShare | undefined, fixed: WardInternals["fixed"]): string | undefined => {
-  if (Predicate.isUndefined(share)) return useLayoutGroupId()
-  if (Bool.and(Predicate.isNotUndefined(fixed), Predicate.hasProperty(fixed, "layoutId"))) return useLayoutGroupId()
+const layoutGroupFor = (share: WardShare | undefined, internal: WardInternals): string | undefined => {
+  if (Predicate.isUndefined(share)) return groupOf(internal)
+  const fixed = internal.fixed
+  if (Bool.and(Predicate.isNotUndefined(fixed), Predicate.hasProperty(fixed, "layoutId"))) return groupOf(internal)
   return share.layoutGroup
 }
 
@@ -1218,7 +1232,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // The nearest <AnimatePresence> (ADR-0007), or none.
   const presence = usePresenceContext()
   // The Layout group its `layoutId` goes in (#432): where it's made, or a given ward's.
-  const layoutGroup = layoutGroupFor(share, internal.fixed)
+  const layoutGroup = layoutGroupFor(share, internal)
 
   // The values it starts from, read once (ADR-0003): its `initial`, or the one it inherits, or its
   // `animate` with `initial={false}` (its own, inherited, or its presence's first render, #134).
@@ -2446,7 +2460,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: carriesFor(internal, atSetup),
     provided: appear.provided,
-    layoutGroup: useLayoutGroupId(),
+    layoutGroup: groupOf(internal),
     node: undefined,
     lifecycle: undefined,
     drive: () => constVoid,
@@ -2538,7 +2552,7 @@ export const holderFinished = (holder: object, ward: Ward): void => {
 export const holderWard = (internal: WardInternals): Ward => {
   // Where it's made: the variant context and Layout group its finished ward takes through its share.
   const parent = variantParentOf(internal)
-  const layoutGroup = useLayoutGroupId()
+  const layoutGroup = groupOf(internal)
   if (isServer) return serverHolder(internal, parent, layoutGroup)
   return clientHolder(internal, parent, layoutGroup)
 }

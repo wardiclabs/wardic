@@ -37,7 +37,7 @@ import * as Predicate from "effect/Predicate"
 import { type Accessor, createMemo } from "solid-js"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
 import { useConfigContext, useWardicConfig, WardicConfigProvider } from "../wardic-config.tsx"
-import { type CarriedRune, createRuneWith } from "./rune.ts"
+import { type CarriedRune, createRuneWith, type PageOnly } from "./rune.ts"
 
 /** What a config scope sets: today's `<WardicConfig>`'s settings, each a value or an accessor. */
 export interface ConfigSettings {
@@ -65,8 +65,8 @@ export interface ConfigScopeApi {
   readonly isValidProp: () => ((key: string) => boolean) | undefined
 }
 
-/** A config scope: a rune that carries {@link ConfigScopeApi}. */
-export type ConfigScope = CarriedRune & ConfigScopeApi
+/** A config scope: a rune, the page's alone, that carries {@link ConfigScopeApi}. */
+export type ConfigScope = CarriedRune & PageOnly & ConfigScopeApi
 
 type SettingKey = keyof ConfigSettings
 

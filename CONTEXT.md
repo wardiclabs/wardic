@@ -368,7 +368,7 @@ A layout animation between two *distinct* elements that share a `layoutId` — o
 _Avoid_: magic motion, shared element (reserve as the informal gloss only).
 
 **Layout group**:
-A `<LayoutGroup>` and the elements made under it (#432, Motion's `LayoutGroup`). Given an `id`, it is a namespace for `layoutId`: **Shared layout** twins pair only within it, so two copies of a component that uses a `layoutId` (a tab bar's underline) keep their own. A group inside another joins the outer one's id unless it opts out (`inherit={false}`), and one with no `id` of its own takes the outer one's. A group bounds no **Measure pass**: the whole projection tree re-measures, whatever groups it holds.
+A `<LayoutGroup>` and the elements made under it (#432, Motion's `LayoutGroup`). Given an `id`, it is a namespace for `layoutId`: **Shared layout** twins pair only within it, so two copies of a component that uses a `layoutId` (a tab bar's underline) keep their own. A group inside another joins the outer one's id unless it opts out (`inherit={false}`), and one with no `id` of its own takes the outer one's. A group bounds no **Measure pass**: the whole projection tree re-measures, whatever groups it holds. On the hooks a group is a value an app holds (`createLayoutGroup`): a **Rune**, which puts a **Ward** made beside it in the group, carrying `within`, which builds a subtree in it; that value is the only way into a group, and `<LayoutGroup>` is a **Utility** over it.
 _Avoid_: shared layout scope, layout namespace (the `id`'s job, not the group's name).
 
 **Crossfade**:

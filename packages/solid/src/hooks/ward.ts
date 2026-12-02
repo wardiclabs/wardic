@@ -43,6 +43,7 @@ import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstabl
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
+import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { eachOf, Waiters, whenOf } from "../waiters.ts"
@@ -2295,6 +2296,12 @@ const warnsFollowingNothing = (make: WardMaker): WardMaker => {
   }) as WardMaker
 }
 
+/** `internal`, its ward in `group` where a rune gives it one: as it is where none does. */
+const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"]): WardInternals => {
+  if (Predicate.isUndefined(group)) return internal
+  return { ...internal, layoutGroup: group }
+}
+
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf = (begin: () => Begun, open: boolean): WardMaker => warnsFollowingNothing(wardMakerOf(begin, open))
 
@@ -2306,6 +2313,9 @@ const wardMakerOf =
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
     // here: a tag types its runes' `ref` and `props` for its caller alone.
     const runes = fixedRunes(written as ReadonlyArray<Rune>)
+    // The Layout group it's in, where a rune is one (the scopes round's Q44): found among its runes as
+    // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
+    const group = layoutGroupIn(written)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -2354,8 +2364,9 @@ const wardMakerOf =
       const only = runes[0] as Rune
       // Its runes are joined only if a presence takes it.
       // One that drags goes the way below, which gives it grips (probe: behaviour-runes).
-      // One that gives settings of its own goes that way too, which lays them over the config around it.
-      if (!isFunctionRune(only) && isPlainRune(only) && Bool.not(givesDrag(only as RuneConfig)) && Bool.not(runeGivesSettings(only))) {
+      // One that gives settings of its own goes that way too, which lays them over the config around it,
+      // and a layout group, which puts the ward in it.
+      if (!isFunctionRune(only) && isPlainRune(only) && Bool.not(givesDrag(only as RuneConfig)) && Bool.not(runeGivesSettings(only)) && Predicate.isUndefined(group)) {
         begun.config(featureKeysOf(only, open))
         // Its runes are its one config: the list of them is the one it was called with.
         const configs = runes as ReadonlyArray<RuneConfig>
@@ -2393,7 +2404,7 @@ const wardMakerOf =
     let holder: Ward | undefined
     let finished: Ward | undefined
     const holderNow = (): Ward => {
-      if (Predicate.isUndefined(holder)) holder = withMounted(begun.made(holderWard(gesturelessKind(internalsOf(options, kind)))), mounted, shown)
+      if (Predicate.isUndefined(holder)) holder = withMounted(begun.made(holderWard(groupedIn(gesturelessKind(internalsOf(options, kind)), group))), mounted, shown)
       return holder
     }
     let configs = runes as ReadonlyArray<RuneConfig>
@@ -2438,6 +2449,8 @@ const wardMakerOf =
     let internal = internalsOf(options, kind)
     // Driving its function runes' holder, where it has one: that holder's lifecycle is this one's.
     if (Predicate.isNotUndefined(holder)) internal = { ...kind, name: NAME, share: shareOf(holder) }
+    // In the layout group a rune gives it, where one does: a holder's is that group too.
+    internal = groupedIn(internal, group)
     // A behaviour's drag (probe: behaviour-runes): its samples, its node and its input heard; its
     // `lifted` raising it (Q9); its axis read per gesture (Q6); development's word on no drag (Q19). A
     // ward that drags has grips (Q14), its site made for them where no behaviour made one.

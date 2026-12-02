@@ -11,7 +11,7 @@
 // check. What they cost is measured apart, on a file of many wards (the findings' types section).
 import type { Accessor } from "solid-js"
 import { createDragControls } from "@wardic/dom/unstable/DragControls"
-import { createGrip, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
+import { createConfigScope, createGrip, createLayoutGroup, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
 import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
@@ -232,7 +232,15 @@ export const reducesInAScene = scene.createWard(crate, { reducedMotion: "always"
 export const mapsInAScene = scene.createWard(crate, { transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
 // On the page, each is a ward's key.
 export const skipsOnThePage: HookWard = createWard({ skipAnimations: true, reducedMotion: "always", transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
-// @ts-expect-error nor with its Subject given as a rune's.
+// A config scope and a layout group are the page's too, given as runes (the scopes round's Q23): a
+// Stage's ward takes neither, though a carried rune is taken as it is.
+const calm = createConfigScope({ skipAnimations: true })
+const tabs = createLayoutGroup("tabs")
+// @ts-expect-error a config scope is the page's.
+export const scopedInAScene = scene.createWard(crate, calm)
+// @ts-expect-error and a layout group.
+export const groupedInAScene = scene.createWard(crate, fades, tabs)
+export const scopedOnThePage: HookWard = createWard(calm, tabs, fades)// @ts-expect-error nor with its Subject given as a rune's.
 export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
 // @ts-expect-error and a scene's own `createRune` says so where the rune is written.
 export const popsAsASceneRune = scene.createRune({ pop: true, exit: { opacity: 0 } })

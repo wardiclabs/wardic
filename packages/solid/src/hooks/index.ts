@@ -29,6 +29,7 @@ export {
   setupWard,
   useAnimateLayout,
 } from "./make-ward.ts"
+export { createLayoutGroup, type HookLayoutGroup, type LayoutGroupApi, type LayoutGroupOptions } from "./layout-group.tsx"
 export { createRune, createRuneWith, type Followers, type FunctionRune, type PageKeys, type Rune, type RuneConfig, type RuneVariant, type RuneWard, type RuneWith, type PopCorner, type WardicKeys } from "./rune.ts"
 export { Presence, type PresenceProps } from "./presence.tsx"
 export { createPresenceRef, createPresenceScope, type PresenceRef, type PresenceScope, type PresenceScopeOptions } from "./presence-scope.tsx"

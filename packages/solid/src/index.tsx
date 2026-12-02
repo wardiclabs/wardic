@@ -196,8 +196,10 @@ export type { PresenceContextValue, PresenceMode, PresenceRecord } from "@wardic
 /**
  * Layout (ADR-0009, ADR-0010): a ward's `layout`, `layoutId`, `layoutScroll`, `layoutRoot` and
  * `layoutAnchor` register its projection node; `<LayoutGroup layoutDependency>` re-measures them all.
+ * `<LayoutGroup>` is a utility over the hooks' `createLayoutGroup` (probe: behaviour-runes, the scopes
+ * round's Q44).
  */
-export { LayoutGroup } from "./layout.tsx"
+export { LayoutGroup } from "./hooks/group.tsx"
 export { measureLayoutBox } from "@wardic/dom/ProjectionSystem"
 
 /**
