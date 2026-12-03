@@ -1,7 +1,7 @@
 {
   "name": "@wardic/solid",
   "version": "2.2.0",
-  "description": "Motion for React's API on Solid 2, and on Solid 1 at @wardic/solid/v1: Wardic's elements, gestures, layout and presence animations.",
+  "description": "Wardic's hooks for Solid 2, and Solid 1's binding at @wardic/solid/v1: elements, gestures, layout and presence animations.",
   "keywords": [
     "animation",
     "motion",

@@ -1,30 +1,34 @@
 # @wardic/solid
 
-Motion for React's API on [Solid](https://www.solidjs.com): elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. For Solid 2, last tested with `solid-js` and `@solidjs/web` 2.0.1, and for Solid 1 under `@wardic/solid/v1`, deprecated.
+Wardic's hooks for [Solid](https://www.solidjs.com) 2: elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. Last tested with `solid-js` and `@solidjs/web` 2.0.1. Solid 1's binding is at `@wardic/solid/v1`, deprecated.
+
+> **This is a prerelease, on npm's `next` tag.** It's built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch so you can try the hooks, and its API may still change. The stable 2.x, with Motion's components, is on `latest`. Tell us how it goes in [the hooks' discussion](https://github.com/wardiclabs/wardic/discussions/966).
 
 ```sh
-npm install @wardic/solid @wardic/dom effect
+npm install @wardic/solid@next @wardic/dom@next effect
 ```
 
 ```tsx
-import { DomLive } from "@wardic/dom"
-import { createWardic, domAnimation, WardicProvider } from "@wardic/solid"
+import { createWard } from "@wardic/solid/hooks"
 
-// Your app's Wardic instance, in a module of its own: hover, press, focus and in-view.
-const { w } = createWardic(domAnimation)
-
-export function App() {
-  return (
-    <WardicProvider env={DomLive}>
-      <w.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} whileHover={{ scale: 1.05 }} />
-    </WardicProvider>
-  )
+export function Card() {
+  // One element's motion, made of runes, spread on the element. Nothing to set up: the ward fetches the
+  // Features its config uses (here hover) the first time it asks for them.
+  const card = createWard({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, whileHover: { scale: 1.05 } })
+  return <div {...card} />
 }
 ```
 
-Solid 1's binding, `@wardic/solid/v1`, is deprecated and frozen for features, and goes at Wardic's next major: a Solid 1 app on 1.x moves to 2.0 by changing its imports from `@wardic/solid` to `@wardic/solid/v1`. `@wardic/solid/unstable/v2`, Solid 2's entry before 2.0, re-exports the root, deprecated, until then. The Effect-typed packages, `@wardic/core`, `@wardic/dom` and `@wardic/test`, and the bindings' Effect-typed entries, move to a new Effect major only in a Wardic major.
+- **A list:** `createWards(items, ...runes)`, a ward for each row, which leaves by its `exit` when its item goes.
+- **What leaves:** `createPresence(ward, value)` for one thing at a time, `<Presence>` round children you don't make wards for.
+- **A reorder:** `createReorder`, with `createGrip(row)` for a handle.
+- **Scopes:** `createConfigScope`, `createLayoutGroup` and `createWardicScope`, each with `within(fn)`.
+- **Features at once:** `makeWard({ features })` in a module of its own, for wards that shouldn't wait for theirs, with the page's settings (`strict`, `reducedMotion`, `transition`).
 
-- Docs: https://wardic.dev
-- Live examples: https://solid2.wardic.dev
-- Source: https://github.com/wardiclabs/wardic/tree/main/packages/solid
+**From 2.x:** `<AnimatePresence>` is `<Presence>`; `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`; `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`; `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks.
+
+`@wardic/solid/v1`, Solid 1's binding, is unchanged in this prerelease. `@wardic/solid/unstable/v2`, Solid 2's entry before 2.0, re-exports the root, deprecated. The Effect-typed packages, `@wardic/core`, `@wardic/dom` and `@wardic/test`, and the bindings' Effect-typed entries, move to a new Effect major only in a Wardic major.
+
+- Docs: https://wardic.dev (2.x)
+- Source: https://github.com/wardiclabs/wardic/tree/solid-next/packages/solid
 - Licence: MIT
