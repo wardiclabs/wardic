@@ -1,0 +1,23 @@
+{
+  "mode": "pre",
+  "tag": "next",
+  "initialVersions": {
+    "@wardic/example-hand-checks": "0.0.1",
+    "@wardic/example-layout-lab": "0.0.0",
+    "@wardic/example-scene-lab": "0.0.0",
+    "@wardic/example-solid-start-basic": "0.0.0",
+    "@wardic/example-solid2-start": "0.0.0",
+    "@wardic/example-storefront-foldkit": "0.0.0",
+    "@wardic/example-storefront-shared": "0.0.1",
+    "@wardic/example-storefront-solid1": "0.0.0",
+    "@wardic/example-storefront-solid2": "0.0.0",
+    "@wardic/core": "1.4.0",
+    "@wardic/dom": "1.4.0",
+    "@wardic/foldkit": "1.4.0",
+    "@wardic/object": "1.4.0",
+    "@wardic/solid": "2.2.0",
+    "@wardic/test": "1.4.0",
+    "@wardic/three": "1.4.0"
+  },
+  "changesets": []
+}

@@ -5,7 +5,7 @@
   "fixed": [["@wardic/core", "@wardic/dom", "@wardic/test", "@wardic/foldkit", "@wardic/object", "@wardic/three"]],
   "linked": [],
   "access": "public",
-  "baseBranch": "main",
+  "baseBranch": "solid-next",
   "updateInternalDependencies": "patch",
   "changedFilePatterns": ["src/**", "package.json", "README.md", "tsconfig.json", "tsconfig*build*.json"],
   "privatePackages": {

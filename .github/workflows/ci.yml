@@ -14,7 +14,7 @@ jobs:
   # `bun run changeset --empty` for a change no release needs to mention. From launch day (#560),
   # once the repo is public; the Version Packages PR uses its changesets up, so it's left out.
   changeset:
-    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private && github.head_ref != 'changeset-release/main' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private && github.head_ref != 'changeset-release/main' && github.head_ref != 'changeset-release/solid-next' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -17,13 +17,18 @@ name: Release
 # OIDC. It runs once the repo is public: provenance needs a public repo, and until launch day (#560)
 # there's nothing to release.
 
+# This is solid-next's copy (docs/research/solid-next-prereleases.md): in Changesets' pre mode, it opens
+# "Version Packages (next)" into solid-next, and merging that publishes each package's prerelease on
+# `next`. Main's copy runs on main. Leaving pre mode takes this trigger out, in the same commit as
+# `changeset pre exit`.
 on:
   push:
-    branches: [main]
+    branches: [solid-next]
 
-# One release at a time, and never cut short: a publish stopped halfway leaves packages to finish.
+# One release at a time, and never cut short: a publish stopped halfway leaves packages to finish. A
+# group of its own, so a solid-next run never waits on main's, nor cancels one waiting.
 concurrency:
-  group: release
+  group: release-solid-next
   cancel-in-progress: false
 
 permissions:
@@ -100,8 +105,8 @@ jobs:
         with:
           version: bun run version-packages
           publish: bun run release
-          title: Version Packages
-          commit: Version Packages
+          title: Version Packages (next)
+          commit: Version Packages (next)
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

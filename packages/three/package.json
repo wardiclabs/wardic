@@ -76,7 +76,7 @@
     "@types/three": ">=0.160.0",
     "effect": "^4.1.4",
     "three": ">=0.160.0",
-    "@wardic/solid": "workspace:^",
+    "@wardic/solid": "workspace:^2.2.0 || ^3.0.0-0",
     "@solidjs/web": ">=2.0.1",
     "solid-js": ">=2.0.1"
   },

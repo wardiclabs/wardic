@@ -67,6 +67,18 @@ const hasStable = (name: string): boolean => {
   return versions.some((version) => !version.includes("-"))
 }
 
+/**
+ * The range a tarball should name for `dependency`, a `@wardic/*` peer of the package in `dir`: its
+ * `workspace:^` as a caret range from the version in the repo, or a range the manifest writes out as it
+ * is (solid-next's `@wardic/three`, which takes `@wardic/solid` 3's prereleases beside 2.x).
+ */
+const peerRangeOf = (dir: string, dependency: string): string => {
+  const own = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { readonly peerDependencies?: Record<string, string> }
+  const spec = (own.peerDependencies ?? {})[dependency] ?? "workspace:^"
+  if (spec === "workspace:^") return `^${versionOf(dependency)}`
+  return spec.replace(/^workspace:/, "")
+}
+
 /** The dist-tag `name`'s release goes to: `next` for a pre release of a package with a stable version on npm, else `latest`. */
 const tagOf = (name: string): string => {
   if (inPreMode() && hasStable(name)) return "next"
@@ -92,6 +104,12 @@ for (const pkg of PACKAGES) {
     console.log(`${name}@${version} is on npm already: skipped`)
     continue
   }
+  // In pre mode (solid-next), a stable version is main's to publish, on `latest`: one a merge from main
+  // brought before main published it would go out here on `next`, and main's own run would then skip it.
+  if (inPreMode() && !version.includes("-")) {
+    console.log(`${name}@${version} is a stable version, main's to publish: skipped in pre mode`)
+    continue
+  }
   for (const module of versionModulesOf(dir)) {
     const constant = /^export const VERSION = "([^"]*)"$/m.exec(readFileSync(module, "utf8"))
     if (constant !== null && constant[1] !== version) throw new Error(`${name}@${version} exports VERSION "${constant[1]}": run bun run version-packages`)
@@ -101,12 +119,13 @@ for (const pkg of PACKAGES) {
   if (tarball === undefined) throw new Error(`bun pm pack wrote no tarball for ${name}@${version}`)
   // Each names the others at their own versions in the repo, exactly: one group's at its own, and
   // `@wardic/solid` the `core` and `dom` it was built with (#566). A peer is a caret range from its
-  // version in the repo: `@wardic/three`'s `@wardic/solid` (#564), the app's own copy.
+  // version in the repo, `@wardic/three`'s `@wardic/solid` (#564), the app's own copy, or the range
+  // its manifest writes out (solid-next).
   const packed = spawnSync("tar", ["-xzOf", join(tarballs, tarball), "package/package.json"], { encoding: "utf8" })
   const manifest = JSON.parse(packed.stdout) as { readonly dependencies?: Record<string, string>; readonly peerDependencies?: Record<string, string> }
   const stale = [
     ...Object.entries(manifest.dependencies ?? {}).filter(([dependency, range]) => dependency.startsWith("@wardic/") && range !== versionOf(dependency)),
-    ...Object.entries(manifest.peerDependencies ?? {}).filter(([dependency, range]) => dependency.startsWith("@wardic/") && range !== `^${versionOf(dependency)}`),
+    ...Object.entries(manifest.peerDependencies ?? {}).filter(([dependency, range]) => dependency.startsWith("@wardic/") && range !== peerRangeOf(dir, dependency)),
   ]
   if (stale.length > 0) throw new Error(`${name}@${version}'s tarball names ${stale.map(([d, r]) => `${d}@${r}`).join(", ")}: run bun run version-packages`)
   const flags = ["--access", "public", "--tag", tagOf(name), "--provenance"]
