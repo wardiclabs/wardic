@@ -1,6 +1,6 @@
 ---
 name: wardic-solid
-description: Write motion with Wardic's hooks on Solid 2 (`@wardic/solid/hooks`). Use when writing, reviewing or porting animation in a Solid 2 app (a ward, a rune, a list's rows, something leaving, a drag or a reorder, a layout animation), or moving code over from Motion (`motion.div`, `AnimatePresence`) or Wardic 2.x's components.
+description: Write motion with Wardic's hooks on Solid 2 (`@wardic/solid/hooks`). Use when writing, reviewing or porting animation in a Solid 2 app (a ward, a rune, a list's rows, something leaving, a drag or a reorder, a layout animation), or moving code over from Motion (`motion.div`, `AnimatePresence`).
 ---
 
 # Motion with Wardic's hooks on Solid 2
@@ -51,7 +51,8 @@ Each rule's tier says what catches it: **type** (the compiler), **code** (a `[WA
 
 - **A `[WARDIC_…]` code** in a warning, an error or a test: the `wardic-diagnostics` skill, one section per code (`node_modules/@wardic/solid/skills/wardic-diagnostics/SKILL.md`).
 - **Writing or naming a rune,** joining runes, a function rune, a rune's `ref` or `props`: [runes.md](runes.md).
-- **Porting** Motion or Wardic 2.x's components: [from-motion.md](from-motion.md).
+- **Porting from Motion:** [from-motion.md](from-motion.md).
+- **Porting Wardic 2.x's own** (`w.*`, `wardic.*`, `ward(config)`, `<AnimatePresence>`): the `wardic-migrate` skill (`node_modules/@wardic/solid/skills/wardic-migrate/SKILL.md`).
 - **A list's rows, something leaving,** one value at a time, a router's pages: [lists-and-presence.md](lists-and-presence.md).
 - **Drag to reorder,** a grip, a behaviour of your own: [reorder-and-grips.md](reorder-and-grips.md).
 - **Settings,** a default transition, reduced motion, `layoutId` groups, Features at once, a page of its own: [scopes-and-settings.md](scopes-and-settings.md).

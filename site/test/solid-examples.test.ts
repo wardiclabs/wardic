@@ -71,8 +71,9 @@ const bindingsOf = (code: string, named: string | undefined): ReadonlyArray<Bind
 const siteExamples = (): ReadonlyArray<Example> =>
   [
     ...filesUnder(join(SITE, "src/content"), (path) => path.endsWith(".mdx") && !path.includes("/reference/core/") && !path.includes("/reference/dom/")),
-    // The skill @wardic/solid ships for agents (solid-next, the skill grill's Q11): its fences, read as a page's are.
+    // The skills @wardic/solid ships for agents (solid-next, the skill grill's Q11): their fences, read as a page's are.
     ...filesUnder(join(REPO, "packages/solid/skills/wardic-solid"), (path) => path.endsWith(".md")),
+    ...filesUnder(join(REPO, "packages/solid/skills/wardic-migrate"), (path) => path.endsWith(".md")),
   ].flatMap(
     (page) => {
       const text = readFileSync(page, "utf8")
@@ -314,7 +315,14 @@ const skillNames = (): ReadonlyArray<string> => {
       .map((line) => line.replace(/^\|[^|]*\|/, "|"))
       .join("\n")
   })
-  const text = texts.join("\n")
+  // wardic-migrate names 2.x's own on purpose: what it gives an app is in its afters and its tables' other cells.
+  const migrate = readFileSync(join(REPO, "packages/solid/skills/wardic-migrate/SKILL.md"), "utf8")
+  const afters = [...migrate.matchAll(/```tsx solid2\n([\s\S]*?)```/g)].map((fence) => fence[1]!)
+  const cells = migrate
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) => line.replace(/^\|[^|]*\|/, "|"))
+  const text = [...texts, ...afters, ...cells].join("\n")
   const defined = new Set([...text.matchAll(/\b(?:const|function)\s+(\w+)/g)].map((match) => match[1]!))
   const named = new Set([...text.matchAll(/\b((?:create|use|make|setup)[A-Z]\w*)/g)].map((match) => match[1]!))
   return [...named].filter((name) => !defined.has(name) && name !== "createX").sort()
@@ -337,7 +345,7 @@ const exportedNames = (): ReadonlySet<string> => {
 }
 
 describe("the skill @wardic/solid ships (solid-next)", () => {
-  it("SK1: every name the wardic-solid skill gives an app to call is exported by the hooks, the main entry or Solid", { timeout: 120_000 }, () => {
+  it("SK1: every name wardic-solid and wardic-migrate give an app to call is exported by the hooks, the main entry or Solid", { timeout: 120_000 }, () => {
     const names = skillNames()
     expect(names.length, "its names, found").toBeGreaterThan(15)
     const exported = exportedNames()

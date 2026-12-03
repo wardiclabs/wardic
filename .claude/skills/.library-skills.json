@@ -20,6 +20,10 @@
     "from": "@solidjs/diagnostics@2.0.1"
   },
   {
+    "skill": "wardic-migrate",
+    "from": "@wardic/solid@3.0.0-next.0"
+  },
+  {
     "skill": "wardic-diagnostics",
     "from": "@wardic/solid@3.0.0-next.0"
   },

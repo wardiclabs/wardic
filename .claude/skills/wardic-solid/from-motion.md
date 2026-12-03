@@ -1,4 +1,6 @@
-# From Motion, and from Wardic 2.x
+# From Motion
+
+Porting Wardic 2.x's own components (`w.*`, `wardic.*`, `ward(config)`, `<AnimatePresence>`) is the `wardic-migrate` skill's, beside this one: `node_modules/@wardic/solid/skills/wardic-migrate/SKILL.md`.
 
 The keys keep Motion's names and meanings: `initial`, `animate`, `exit`, `variants`, `custom`, `transition`, the `while*` targets, `viewport`, `layout`, `layoutId`, `drag` and its options. What changes is where they're written: in runes, made into a ward where the Subject is drawn. The full map: https://next.wardic.dev/motion
 
@@ -26,9 +28,9 @@ function Card() {
 
 ## What replaces what
 
-| Motion, or Wardic 2.x | The hooks |
+| Motion | The hooks |
 | --- | --- |
-| `<motion.div …>`, 2.x's `w.div`, `wardic.div`, `ward(config)` | `createWard(...runes)`, spread on the element: `<div {...card} />` |
+| `<motion.div …>` | `createWard(...runes)`, spread on the element: `<div {...card} />` |
 | `motion.create(Component)` | Spread the ward on the component, which passes `props.ref` and `props.style` to its element; or give the ward its Subject with a rune's `subject` |
 | Children taking a parent's variants | Each child's ward follows its leader, written beside it: `createWard({ follow: parent }, ...runes)` |
 | `staggerChildren`, `delayChildren`, `when` | The leader's `followers: { stagger, delay, order }` |
@@ -40,15 +42,12 @@ function Card() {
 | `usePresence`'s `safeToRemove`, `useIsPresent` | `ward.hold()`, `ward.exiting()` |
 | `<LayoutGroup id>` | `createLayoutGroup(id)`: a rune for a ward, and `within` for what it builds |
 | `<MotionConfig transition reducedMotion>` | `createConfigScope({ transition, reducedMotion })`, a rune and `within`; for the whole page, `setupWard` |
-| `<LazyMotion features>`, `m.div`, 2.x's `createWardic` and `<LazyWardic>` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` |
+| `<LazyMotion features>`, `m.div` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` |
 | `<Reorder.Group values onReorder>`, `<Reorder.Item value>` | `createReorder({ each, onReorder })` on the list, `list.item(value)` on each row |
 | `useDragControls`, `dragListener={false}` | `createGrip(row)`, the grip's own ward |
 | `onHoverStart`, `onTap`, `onAnimationComplete`, … | The ward's events: an effect over `ward.when("hoverStart")`, or `await ward.next("settled")`. See [events.md](events.md) |
 | Hover or press state kept by hand | `ward.hovering()`, `ward.pressing()` |
-| 2.x's `wardRef` | Not for a hook's ward: spread it |
 | `useMotionValue`, `useTransform`, `useSpring`, `useScroll`, `useAnimate` | The main entry's `create*` (`createTransform`, `createSpring`, `createScroll`, `createAnimate`): https://next.wardic.dev/motion#hooks |
-
-`<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` still work on Solid 2, built over the hooks. New code is written with the hooks; port old code to them when you touch it.
 
 ## Porting a component
 
