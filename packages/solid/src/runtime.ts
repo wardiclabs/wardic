@@ -377,16 +377,17 @@ export const prepareIdle = (value: WardicContextValue, section: Feature.FeatureS
   }
 }
 
-/** What the error outside a provider says to do, by default: Solid 1's way, a provider above. */
-const PROVIDER_FIX = "render the component that calls it inside one, `<WardicProvider env={DomLive}>`."
+/** How the error outside a provider ends, by default: Solid 1's fix, a provider above. */
+const PROVIDER_FIX = ": render the component that calls it inside one, `<WardicProvider env={DomLive}>`."
 
 /**
  * Reads `pick` off a provider's context value, or throws `name`'s clear error outside one, ending on
- * `fix`: coded (solid-next), by core's line, as Solid 1's binding shares this module and has no Solid 2
- * channel. Solid 2's gives a fix of its own, the page its hooks set up.
+ * `ending`: coded (solid-next), by core's line, as Solid 1's binding shares this module and has no
+ * Solid 2 channel. Solid 2's gives an ending of its own: the page its hooks set up, in development, and
+ * none in a production build (`"."`).
  */
-export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A, fix: string = PROVIDER_FIX): A => {
-  if (Predicate.isUndefined(value)) throw new Error(Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>: ${fix}`))
+export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A, ending: string = PROVIDER_FIX): A => {
+  if (Predicate.isUndefined(value)) throw new Error(Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>${ending}`))
   return pick(value)
 }
 
@@ -412,14 +413,14 @@ const runOnly: AnimateLayout = (fn, options = NO_OPTIONS) => {
  * just run until a section builds `layout`, as with no layout element there's nothing to animate, and
  * during a server render.
  */
-export const animateLayoutOf = (value: WardicContextValue | undefined, fix?: string): AnimateLayout =>
+export const animateLayoutOf = (value: WardicContextValue | undefined, ending?: string): AnimateLayout =>
   fromContext(
     value,
     "useAnimateLayout",
     (v): AnimateLayout =>
       (fn, options) =>
         UndefinedOr.match(v.projection, { onUndefined: () => runOnly(fn, options), onDefined: (projection) => projection.animateLayout(fn, options) }),
-    fix,
+    ending,
   )
 
 /**

@@ -227,8 +227,9 @@ const GATE = 1.01
 // raised to their sizes then with the same room, 0.2 to 0.3 KB over the budgets above them: what the branch's changes to
 // dom and core, which every binding ships, cost them, measured against the merge base before the scopes round. Main
 // merged in after (2026-12-02): each also carries main's own raise for its core and dom (#1028, #1048, #1050, #1046,
-// #1002), 0.4 KB on `s1-slim`, `s2-slim` and `f-slim`, 0.9 on `t2-stage` and `t2-features`.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 138.6, "f-slim": 202.7, "t2-stage": 249.1, "t2-features": 257.1 }
+// #1002), 0.4 KB on `s1-slim`, `s2-slim` and `f-slim`, 0.9 on `t2-stage` and `t2-features`. `s2-slim` raised again
+// with the `w.<tag>` apps for the coded diagnostics (solid-next, 2026-12-03, the owner's word): see W_TAG_BUDGETS.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 139.2, "f-slim": 202.7, "t2-stage": 249.1, "t2-features": 257.1 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -242,17 +243,23 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 
  * layout group's, 0.2 to 0.3 `<WardicProvider>` as a utility over `createWardicScope`, and the rest the colour
  * fix's and the page settings'. Main merged in after (2026-12-02): each also carries main's raise of `s2-slim`
  * for its core and dom, 0.4 KB, as {@link BUDGETS} do; main's growth took 0.3 to 0.5 KB of every app's room.
+ * The coded diagnostics (solid-next, steps 1 and 2 of the skill grill's order) raised each, `s2-slim`'s too, once
+ * after step 2 (2026-12-03, the owner's word), to its size then with the same room: 0.5 to 0.9 KB gzip over
+ * `origin/solid-next`, 1.8 to 2.8 KB minified. About 0.8 KB minified is the reporting every code needs (core's
+ * `Diagnostic` and `Report`, Solid's `diagnostics.ts`), the rest the codes at their sites and the fixes core's and
+ * dom's messages carry, which have no `DEV` to drop them. The provider's page fix was moved under Solid's `DEV`
+ * first, as `messages.ts`'s are: 0.16 KB minified.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 143.0,
-  "s2-layout": 161.5,
-  "s2-hover": 143.5,
-  "s2-drag": 150.1,
-  "s2-dom-animation": 145.2,
-  "s2-dom-max": 179.2,
-  "s2-scroll": 147.1,
-  "s2-reorder": 186.3,
-  "s2-routes": 150.8,
+  "s2-colors": 143.5,
+  "s2-layout": 162.3,
+  "s2-hover": 144.1,
+  "s2-drag": 150.8,
+  "s2-dom-animation": 145.8,
+  "s2-dom-max": 179.9,
+  "s2-scroll": 147.8,
+  "s2-reorder": 187.2,
+  "s2-routes": 151.3,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

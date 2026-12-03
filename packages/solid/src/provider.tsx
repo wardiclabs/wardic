@@ -92,12 +92,18 @@ const contextValue = (): WardicContextValue | undefined => {
   return pageContext()
 }
 
-/** Solid 2's fix for a read with neither a provider nor a page: the page its hooks set up needs no provider (the skill grill's Q19). */
-const PAGE_FIX =
-  "render the component that calls it inside one, or set the page up for it with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` gives it your own."
+/**
+ * How Solid 2's error for a read with neither a provider nor a page ends: in development, the fix, the
+ * page its hooks set up needing no provider (the skill grill's Q19); in a production build, the line
+ * alone, as `messages.ts`'s are, so a bundle drops the fix it never names (the size step after step 2).
+ */
+const pageEnding = (): string => {
+  if (DEV) return ": render the component that calls it inside one, or set the page up for it with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` gives it your own."
+  return "."
+}
 
-/** `pick` off the nearest provider's value, else the page's, or the coded error naming `name`, ending on Solid 2's fix. */
-const fromScope = <A,>(name: string, pick: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, pick, PAGE_FIX)
+/** `pick` off the nearest provider's value, else the page's, or the coded error naming `name`, ending on Solid 2's ending. */
+const fromScope = <A,>(name: string, pick: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, pick, pageEnding())
 
 /**
  * What a client provider fails with when its `env` waits as it builds (#746, ADR-0067 *Amendment
@@ -572,7 +578,7 @@ export type AnimateLayout = <A>(fn: () => A) => Promise<Awaited<A>>
  */
 export function useAnimateLayout(): AnimateLayout {
   const value = contextValue()
-  const declare = animateLayoutOf(value, PAGE_FIX)
+  const declare = animateLayoutOf(value, pageEnding())
   const disposed = UndefinedOr.match(value, { onUndefined: constUndefined, onDefined: (v) => disposals.get(v) })
   return <A,>(fn: () => A): Promise<Awaited<A>> => {
     // A server render has nothing to animate, and never settles.
