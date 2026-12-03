@@ -1,0 +1,37 @@
+---
+title: WARDIC_WARD_ON_TWO_SUBJECTS
+description: "One ward was spread on, or given to, a second element while the first is still on the page."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_WARD_ON_TWO_SUBJECTS
+
+One ward was spread on, or given to, a second element while the first is still on the page.
+
+**Why:** A ward drives one Subject at a time: its values, its gestures and its exits are that Subject's. Two elements on one ward would fight over them, so Wardic refuses the second.
+
+**Fix:** Make one ward for each element, where each is drawn: in the `<For>` callback, or in a component of its own. A ward that moves from one element to the next, the first gone before the second arrives, is fine.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const card = createWard(fadesIn)
+<div {...card} />
+<div {...card} />
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+function Card() {
+  const card = createWard(fadesIn)
+  return <div {...card} />
+}
+```
+
+[Every diagnostic](/diagnostics)

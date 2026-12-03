@@ -82,6 +82,9 @@ export const NAV: ReadonlyArray<NavSection> = [
     title: "Reference",
     pages: [
       { path: "/reference/solid", title: "Solid reference" },
+      // The codes Wardic reports in development, generated from the registries (solid-next): one entry,
+      // the index; each code's page is served, not listed.
+      { path: "/diagnostics", title: "Diagnostics" },
       ...indexOf("core", "Core reference"),
       ...indexOf("dom", "DOM reference"),
       ...indexOf("foldkit", "Foldkit reference"),

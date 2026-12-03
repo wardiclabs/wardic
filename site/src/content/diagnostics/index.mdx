@@ -1,0 +1,22 @@
+---
+title: Diagnostics
+description: "Every code Wardic reports in development: what it means and how to fix it."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# Diagnostics
+
+In development, Wardic reports a broken rule as Solid reports its own: a code, `[WARDIC_…]`, then what happened and how to fix it, and the components it happened under. Each code has a page here. A coding agent has the same text in the `wardic-diagnostics` skill that `@wardic/solid` ships.
+
+## Refs and spread
+
+- [`WARDIC_WARD_ON_TWO_SUBJECTS`](/diagnostics/wardic_ward_on_two_subjects): One ward was spread on, or given to, a second element while the first is still on the page.
+
+## Grips and reorder
+
+- [`WARDIC_GRIP_ROW_DOESNT_DRAG`](/diagnostics/wardic_grip_row_doesnt_drag): A grip was made for a ward that doesn't drag.
+
+## Style
+
+- [`WARDIC_TRANSFORM_STRING_DROPPED`](/diagnostics/wardic_transform_string_dropped): A `transform` string in `style` was dropped, because the same `style` sets a transform key.

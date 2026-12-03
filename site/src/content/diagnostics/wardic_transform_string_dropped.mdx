@@ -1,0 +1,32 @@
+---
+title: WARDIC_TRANSFORM_STRING_DROPPED
+description: "A `transform` string in `style` was dropped, because the same `style` sets a transform key."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_TRANSFORM_STRING_DROPPED
+
+A `transform` string in `style` was dropped, because the same `style` sets a transform key.
+
+**Why:** Wardic draws `x`, `scale`, `rotate` and the other transform keys as one `transform`, as Motion does. A `transform` string beside them can't join it, so the keys win and the string is ignored, which can move or turn the element in a way its author didn't write.
+
+**Fix:** Give the whole transform as keys (`{ x: 10, scale: 2 }`), or keep the string and leave the keys out of that `style`.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const box = createWard({ style: { transform: "scale(2)", x: 10 } })
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+const box = createWard({ style: { scale: 2, x: 10 } })
+```
+
+[Every diagnostic](/diagnostics)

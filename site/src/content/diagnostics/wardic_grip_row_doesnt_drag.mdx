@@ -1,0 +1,34 @@
+---
+title: WARDIC_GRIP_ROW_DOESNT_DRAG
+description: "A grip was made for a ward that doesn't drag."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_GRIP_ROW_DOESNT_DRAG
+
+A grip was made for a ward that doesn't drag.
+
+**Why:** A grip starts its row's drag: a press on it is one the row's drag hears. A row with no `drag` has no drag to start, so the grip does nothing, and the row can't be moved by it.
+
+**Fix:** Give the row `drag` (`createRune({ drag: "y" })`), or a behaviour rune whose ward drags, such as a `createReorder` list's `list.item(value)`. If the row isn't meant to move, give it no grip.
+
+**Before:**
+
+```tsx before
+import { createGrip, createWard } from "@wardic/solid/hooks"
+
+const row = createWard(fadesIn)
+const grip = createWard(createGrip(row as never))
+```
+
+**After:**
+
+```tsx solid2
+import { createGrip, createWard } from "@wardic/solid/hooks"
+
+const row = createWard(fadesIn, list.item(value))
+const grip = createWard(createGrip(row))
+```
+
+[Every diagnostic](/diagnostics)
