@@ -9,12 +9,26 @@ description: "Every code Wardic reports in development: what it means and how to
 
 In development, Wardic reports a broken rule as Solid reports its own: a code, `[WARDIC_…]`, then what happened and how to fix it, and the components it happened under. Each code has a page here. A coding agent has the same text in the `wardic-diagnostics` skill that `@wardic/solid` ships.
 
+## Presence
+
+- [`WARDIC_PRESENCE_SCOPE_REUSED`](/diagnostics/wardic_presence_scope_reused): A presence scope's `within` was used round a second boundary while the first is still on the page.
+- [`WARDIC_PRESENCE_WARD_HAS_SHOW`](/diagnostics/wardic_presence_ward_has_show): `createPresence(ward, value)` was given a ward that has a `show` of its own, or is a list's row.
+- [`WARDIC_PRESENCE_WARD_TAKEN`](/diagnostics/wardic_presence_ward_taken): A ward given to `createPresence` already has a presence.
+
 ## Refs and spread
 
+- [`WARDIC_REF_NOT_CALLED`](/diagnostics/wardic_ref_not_called): A ward was spread on a component that never called its `ref`, so no element is its Subject.
+- [`WARDIC_SUBJECT_NOT_ONE_ELEMENT`](/diagnostics/wardic_subject_not_one_element): A rune's `subject` didn't resolve to one element.
 - [`WARDIC_WARD_ON_TWO_SUBJECTS`](/diagnostics/wardic_ward_on_two_subjects): One ward was spread on, or given to, a second element while the first is still on the page.
+
+## Follow, variants and config
+
+- [`WARDIC_FOLLOW_LEADER_UNNAMED`](/diagnostics/wardic_follow_leader_unnamed): A ward follows a leader that names no states.
 
 ## Grips and reorder
 
+- [`WARDIC_DRAG_NOT_GIVEN`](/diagnostics/wardic_drag_not_given): A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
+- [`WARDIC_GRIP_OUTSIDE_ROW`](/diagnostics/wardic_grip_outside_row): A grip was rendered outside its row's element.
 - [`WARDIC_GRIP_ROW_DOESNT_DRAG`](/diagnostics/wardic_grip_row_doesnt_drag): A grip was made for a ward that doesn't drag.
 
 ## Style

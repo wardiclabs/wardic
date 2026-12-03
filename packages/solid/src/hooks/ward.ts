@@ -50,6 +50,7 @@ import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import { misuse, report } from "../diagnostics.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
@@ -752,7 +753,7 @@ const warnsUnforwarded = (ward: Ward): void => {
   onSettledClientOnly(() => {
     if (!STYLE_READ.has(ward)) return
     if (HANDED.has(ward)) return
-    console.warn(UNFORWARDED)
+    report("WARDIC_REF_NOT_CALLED", UNFORWARDED)
   })
 }
 
@@ -969,7 +970,7 @@ const elementIn = (subject: unknown): WardElement | undefined => {
  */
 const subjectElementOf = (subject: unknown): WardElement => {
   const el = elementIn(subject)
-  if (Predicate.isUndefined(el)) throw new Error(NOT_ONE_ELEMENT)
+  if (Predicate.isUndefined(el)) throw misuse("WARDIC_SUBJECT_NOT_ONE_ELEMENT", NOT_ONE_ELEMENT)
   return el
 }
 
@@ -1764,7 +1765,7 @@ export interface Takeable {
 export const takenOf = (ward: object): Taken | undefined => {
   const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: Takeable })[TAKE])
   if (Predicate.isUndefined(take)) return undefined
-  if (take.taken) throw new Error(TAKEN_TWICE)
+  if (take.taken) throw misuse("WARDIC_PRESENCE_WARD_TAKEN", TAKEN_TWICE)
   take.taken = true
   return takenBy(take)
 }
@@ -2275,7 +2276,7 @@ const warnIfFollowingNothing = (leader: object | undefined): void => {
   if (!NAMING_NOTHING.has(leader)) return
   if (WARNED_OF.has(leader)) return
   WARNED_OF.add(leader)
-  console.warn(FOLLOWS_NOTHING)
+  report("WARDIC_FOLLOW_LEADER_UNNAMED", FOLLOWS_NOTHING)
 }
 
 /**

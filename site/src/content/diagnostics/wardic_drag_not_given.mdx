@@ -1,0 +1,16 @@
+---
+title: WARDIC_DRAG_NOT_GIVEN
+description: "A rune listens to `ward.drag`, but nothing gives the ward a `drag`."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_DRAG_NOT_GIVEN
+
+A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
+
+**Why:** `ward.drag`'s samples, keys and measured box are a dragging ward's. With no `drag` key, the ward never drags, so the behaviour listening to it never hears a sample.
+
+**Fix:** Give the ward `drag` (`createRune({ drag: "x" })`), or have the behaviour return `drag` in the rune it makes.
+
+[Every diagnostic](/diagnostics)

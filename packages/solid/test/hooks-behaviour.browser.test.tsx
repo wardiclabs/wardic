@@ -24,6 +24,7 @@ import { createRune, createWard, createWards, type Measured, useAnimateLayout } 
 import type { AnimateLayout } from "../src/provider.tsx"
 import "./browser-commands.ts"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, type Pt, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -328,6 +329,7 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
   })
 
   it("BV6: a rune listening to ward.drag on a ward with no drag is told so in development, once; one with a drag isn't", async () => {
+    allowDiagnostic("WARDIC_DRAG_NOT_GIVEN", "BV6 makes it on purpose")
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     try {
       const listening = createRune((ward) => {

@@ -1,0 +1,33 @@
+---
+title: WARDIC_REF_NOT_CALLED
+description: "A ward was spread on a component that never called its `ref`, so no element is its Subject."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_REF_NOT_CALLED
+
+A ward was spread on a component that never called its `ref`, so no element is its Subject.
+
+**Why:** A ward finds its Subject through the `ref` in its spread. A component that takes the spread but doesn't pass `ref` on to the element it renders leaves the ward with nothing to move: nothing it says moves anything.
+
+**Fix:** In the component, pass `props.ref` to the element it renders (`<div ref={props.ref}>`), or spread its props on that element whole. Or spread the ward on an element of your own.
+
+**Before:**
+
+```tsx before
+function Card(props) {
+  return <div class="card">{props.children}</div>
+}
+<Card {...card} />
+```
+
+**After:**
+
+```tsx solid2
+function Card(props: { ref?: (el: HTMLElement) => void; children?: unknown }) {
+  return <div class="card" ref={props.ref}>{props.children as never}</div>
+}
+```
+
+[Every diagnostic](/diagnostics)

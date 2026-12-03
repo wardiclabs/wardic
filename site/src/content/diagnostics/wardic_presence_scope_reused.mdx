@@ -1,0 +1,16 @@
+---
+title: WARDIC_PRESENCE_SCOPE_REUSED
+description: "A presence scope's `within` was used round a second boundary while the first is still on the page."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_PRESENCE_SCOPE_REUSED
+
+A presence scope's `within` was used round a second boundary while the first is still on the page.
+
+**Why:** A presence scope is one boundary: its `exiting()`, `next` and `when` tell of what leaves inside it. Used round two at once, it tells of both as one, so a wait on one ends when the other's exit does.
+
+**Fix:** Make a scope for each boundary, with `createPresenceScope` where each is drawn.
+
+[Every diagnostic](/diagnostics)

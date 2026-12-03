@@ -17,15 +17,16 @@ import { createSignal } from "solid-js"
 import { describe, expect, it, type MockInstance, vi } from "vitest"
 import { createRune, createWard } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 /** The hooks' word for a leader that names nothing (the follow fix's Q2). */
 const NAMES_NOTHING =
-  "createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or name its states in `animate`."
+  "[WARDIC_FOLLOW_LEADER_UNNAMED] createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or name its states in `animate`."
 
-/** What development has said of `follow` so far. */
+/** What development has said of `follow` so far: each report's first line, its code and what happened. */
 const followWarningsIn = (warn: MockInstance<typeof console.warn>): ReadonlyArray<string> =>
-  warn.mock.calls.map((call) => String(call[0])).filter((message) => message.includes("follow"))
+  warn.mock.calls.map((call) => String(call[0]).split("\n")[0]!).filter((message) => message.includes("follow"))
 
 const STATE = { true: "open", false: "closed" } as const
 const BRIGHT = { true: "bright", false: "dim" } as const
@@ -73,6 +74,7 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
   })
 
   it("FO3: a leader that names nothing is followed with one warning for it, and a leader naming through a function or a getter, or one followed only to leave with it, with none", () => {
+    allowDiagnostic("WARDIC_FOLLOW_LEADER_UNNAMED", "FO3 makes it on purpose")
     const warn = vi.spyOn(console, "warn")
     try {
       // What the function and the getter below read: their leaders are closed throughout.

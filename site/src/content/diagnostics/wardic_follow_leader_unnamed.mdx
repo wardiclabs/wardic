@@ -1,0 +1,34 @@
+---
+title: WARDIC_FOLLOW_LEADER_UNNAMED
+description: "A ward follows a leader that names no states."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_FOLLOW_LEADER_UNNAMED
+
+A ward follows a leader that names no states.
+
+**Why:** A follower takes its leader's variant names for the values it doesn't set. A leader whose `animate` and `initial` are values, not names, has no names to give, so the follower's own `variants` never play.
+
+**Fix:** Give the leader `variants` and name its states in `animate` (`animate: "open"`), or give the follower values of its own instead of following.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const panel = createWard({ animate: { opacity: 1 } })
+const chevron = createWard({ follow: panel, variants: { open: { rotate: 180 } } })
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+const panel = createWard({ variants: { open: { opacity: 1 } }, animate: "open" })
+const chevron = createWard({ follow: panel, variants: { open: { rotate: 180 } } })
+```
+
+[Every diagnostic](/diagnostics)

@@ -594,7 +594,7 @@ export const GRIP_OUTSIDE = "createGrip(row): this grip isn't inside its row's e
 const warnIfOutside = (site: Site, subject: HTMLElement): void => {
   if (DEV) {
     UndefinedOr.map(site.at, (at) => {
-      if (Bool.not(at.element.contains(subject))) console.warn(GRIP_OUTSIDE)
+      if (Bool.not(at.element.contains(subject))) report("WARDIC_GRIP_OUTSIDE_ROW", GRIP_OUTSIDE)
     })
   }
 }
@@ -657,7 +657,7 @@ export const NO_DRAG = "createWard(...runes): a rune listens to `ward.drag`, but
 export const warnIfUndragged = (site: Site, drags: boolean): void => {
   if (Bool.or(warned, Bool.or(drags, Bool.not(site.listened)))) return
   warned = true
-  console.warn(NO_DRAG)
+  report("WARDIC_DRAG_NOT_GIVEN", NO_DRAG)
 }
 
 /** A `drag` value as a drag's axis: `"x"`, `"y"`, or whether it drags freely. */

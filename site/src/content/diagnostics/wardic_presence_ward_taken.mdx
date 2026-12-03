@@ -1,0 +1,35 @@
+---
+title: WARDIC_PRESENCE_WARD_TAKEN
+description: "A ward given to `createPresence` already has a presence."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_PRESENCE_WARD_TAKEN
+
+A ward given to `createPresence` already has a presence.
+
+**Why:** A presence drives its ward's coming and going. Two presences on one ward would each try to show and remove it.
+
+**Fix:** Make a ward for each presence.
+
+**Before:**
+
+```tsx before
+import { createPresence, createWard } from "@wardic/solid/hooks"
+
+const panel = createWard(fadesIn)
+const a = createPresence(panel, open)
+const b = createPresence(panel, other)
+```
+
+**After:**
+
+```tsx solid2
+import { createPresence, createWard } from "@wardic/solid/hooks"
+
+const a = createPresence(createWard(fadesIn), open)
+const b = createPresence(createWard(fadesIn), other)
+```
+
+[Every diagnostic](/diagnostics)

@@ -29,6 +29,7 @@ import type { PopAnchors, PresenceMode } from "@wardic/dom/unstable/PresenceCont
 import * as Predicate from "effect/Predicate"
 import { DEV, getOwner, onCleanup } from "solid-js"
 import { AnimatePresence } from "../presence.tsx"
+import { report } from "../diagnostics.ts"
 import { createPresence as makeRef, ownPresenceHandle, type Presence as Handle } from "../presence-handle.ts"
 import type { PopCorner } from "./rune.ts"
 import { popAnchorsOf } from "./ward.ts"
@@ -125,7 +126,7 @@ export const createPresenceScope = (options: PresenceScopeOptions = {}): Presenc
     if (Predicate.isNotNull(getOwner())) onCleanup(() => void (live -= 1))
     if (!DEV || warned || live < 2) return
     warned = true
-    console.warn(ONE_BOUNDARY)
+    report("WARDIC_PRESENCE_SCOPE_REUSED", ONE_BOUNDARY)
   }
   // Read where the boundary reads each: `options` may be a component's props.
   const within = (build: () => JSX.Element): JSX.Element => {

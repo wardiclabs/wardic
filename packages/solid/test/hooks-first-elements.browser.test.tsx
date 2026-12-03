@@ -24,6 +24,7 @@ import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it, type MockInstance, vi } from "vitest"
 import { makeWard } from "../src/hooks/index.ts"
 import { until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard } = makeWard({ env: DomLive, features: [domAnimation] })
@@ -43,6 +44,7 @@ const aFewFrames = (): Promise<void> => new Promise((resolve) => setTimeout(reso
 
 describe("a hook ward on what a component renders, in a browser (probe: hooks-first)", () => {
   it("DW1: a ward spread on a component that never calls its ref warns once in development, once its owner has settled", async () => {
+    allowDiagnostic("WARDIC_REF_NOT_CALLED", "DW1 makes it on purpose")
     const warn = vi.spyOn(console, "warn")
     try {
       // It renders the element and gives it the spread's style, but keeps the ref to itself.

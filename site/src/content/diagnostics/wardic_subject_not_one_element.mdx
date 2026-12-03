@@ -1,0 +1,16 @@
+---
+title: WARDIC_SUBJECT_NOT_ONE_ELEMENT
+description: "A rune's `subject` didn't resolve to one element."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_SUBJECT_NOT_ONE_ELEMENT
+
+A rune's `subject` didn't resolve to one element.
+
+**Why:** A ward moves one Subject. A `subject` that resolves to nothing, to text, or to several elements leaves it nothing it can drive.
+
+**Fix:** Give `subject` the one element the ward should move, or an accessor of it, or leave `subject` out and spread the ward on that element.
+
+[Every diagnostic](/diagnostics)

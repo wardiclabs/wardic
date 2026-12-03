@@ -28,6 +28,7 @@ import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -241,6 +242,7 @@ describe("createPresenceScope (probe: hooks-first)", () => {
   })
 
   it("SW1: a scope's within called a second time warns once in development; one used once warns nothing", () => {
+    allowDiagnostic("WARDIC_PRESENCE_SCOPE_REUSED", "SW1 makes it on purpose")
     const warn = vi.spyOn(console, "warn")
     const twice = (): ReadonlyArray<string> => warn.mock.calls.map((call) => String(call[0])).filter((message) => /one boundary/.test(message))
     try {

@@ -54,6 +54,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
+import { misuse } from "../diagnostics.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
@@ -565,7 +566,8 @@ const stagePresenceOf = <T>(source: Accessor<T> | StagePresenceSource<T>): { rea
   return { options: source, value: source.value }
 }
 
-const NOT_MADE = "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row."
+const NOT_MADE =
+  "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row. Make a ward for the presence alone, and let the presence show it, not a `show`."
 
 /** What's on the page: what its value is matched by, and the latest value seen under that. */
 interface On<T> {
@@ -594,7 +596,7 @@ const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value:
  */
 export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)): Accessor<NonNullable<T> | undefined> & Leaving => {
   const taken = takenOf(given)
-  if (Predicate.isUndefined(taken)) throw new Error(NOT_MADE)
+  if (Predicate.isUndefined(taken)) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", NOT_MADE)
   const { value, key } = sourceOf(source)
   const state = taken.state
   if (!Predicate.isFunction(source) && source.affectsLayout === false) state.affectsLayout = false

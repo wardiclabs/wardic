@@ -1,0 +1,16 @@
+---
+title: WARDIC_PRESENCE_WARD_HAS_SHOW
+description: "`createPresence(ward, value)` was given a ward that has a `show` of its own, or is a list's row."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_PRESENCE_WARD_HAS_SHOW
+
+`createPresence(ward, value)` was given a ward that has a `show` of its own, or is a list's row.
+
+**Why:** A presence decides when its ward is on the page and when it leaves. A ward with its own `show`, or a row that its list shows, already has something deciding that, and the two would fight.
+
+**Fix:** Make a ward for the presence alone, with no `show`, and let the presence show it. A list's rows leave by their list: use `createWards` for a list.
+
+[Every diagnostic](/diagnostics)
