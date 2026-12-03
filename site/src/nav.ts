@@ -89,6 +89,19 @@ export const NAV: ReadonlyArray<NavSection> = [
       ...indexOf("object", "Object reference"),
     ],
     groups: [
+      // The hooks, `@wardic/solid/hooks` (solid-next): this site's version, a prerelease. 2.x's docs are the selector's other link.
+      {
+        title: "Hooks",
+        pages: [
+          { path: "/reference/solid/hooks/create-ward", title: "createWard" },
+          { path: "/reference/solid/hooks/runes", title: "Runes" },
+          { path: "/reference/solid/hooks/create-wards", title: "createWards" },
+          { path: "/reference/solid/hooks/presence", title: "Presence" },
+          { path: "/reference/solid/hooks/reorder", title: "Reorder" },
+          { path: "/reference/solid/hooks/scopes", title: "Scopes" },
+          { path: "/reference/solid/hooks/make-ward", title: "makeWard" },
+        ],
+      },
       {
         title: "Elements",
         pages: [

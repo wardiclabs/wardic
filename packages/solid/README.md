@@ -29,6 +29,6 @@ export function Card() {
 
 `@wardic/solid/v1`, Solid 1's binding, is unchanged in this prerelease. `@wardic/solid/unstable/v2`, Solid 2's entry before 2.0, re-exports the root, deprecated. The Effect-typed packages, `@wardic/core`, `@wardic/dom` and `@wardic/test`, and the bindings' Effect-typed entries, move to a new Effect major only in a Wardic major.
 
-- Docs: https://wardic.dev (2.x)
+- Docs: https://solid-next.wardic-docs.pages.dev (this prerelease), https://wardic.dev (2.x)
 - Source: https://github.com/wardiclabs/wardic/tree/solid-next/packages/solid
 - Licence: MIT

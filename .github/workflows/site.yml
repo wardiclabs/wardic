@@ -9,9 +9,12 @@ name: Docs site
 # Upload), an API token with "Cloudflare Pages: Edit", and the repo secrets CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID.
 
+# This is solid-next's copy: a push to solid-next deploys its site as the Pages project's solid-next branch,
+# served at solid-next.wardic-docs.pages.dev, the docs of @wardic/solid@next that the Solid pages' version
+# selector links (site/src/lib/versions.ts). wardic.dev stays main's. Back to [main] when solid-next merges.
 on:
   push:
-    branches: [main]
+    branches: [solid-next]
     paths:
       - "site/**"
       - "packages/*/src/**"

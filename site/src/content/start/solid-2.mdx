@@ -1,85 +1,87 @@
 ---
 title: Start
-description: Install Wardic in a Solid 2 app, add the provider, choose its Features, and animate your first element.
+description: Install Wardic's hooks in a Solid 2 app and animate your first element, with nothing to set up.
 ---
 
 # Start
 
-Wardic's binding for Solid 2 is `@wardic/solid`, and it follows semver from `2.0.0`, its [Effect-typed parts](/roadmap#10-motions-api-on-solid) moving to a new Effect major only in a Wardic major. It works in a Solid 2 app rendered on the server or not.
+> **These are the docs of `@wardic/solid@next`,** a prerelease built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch so you can try Wardic's hooks. Its API may still change. The stable 2.x, with Motion's components, has [its own docs](https://wardic.dev/start/solid-2). Tell us how it goes in [the hooks' discussion](https://github.com/wardiclabs/wardic/discussions/966).
 
-It takes Motion's elements and animation props. Where Motion takes callback props, such as `onTap`, Wardic tells the same moments as a ward's events: give the element a ward, `<w.button wardRef={card}>`, and `onTap` is `await card.next("tap")`. See [Ward events](/reference/solid/elements/ward-events).
+Wardic's binding for Solid 2 is `@wardic/solid`, and its hooks are at `@wardic/solid/hooks`. `createWard` makes one element's motion out of runes, and you spread it on the element: nothing to set up, no provider. Its [Effect-typed parts](/roadmap#10-motions-api-on-solid) move to a new Effect major only in a Wardic major. It works in a Solid 2 app rendered on the server or not.
 
-On Solid 1, see [Start on Solid 1](/start/solid-1): its binding is `@wardic/solid/v1`, deprecated. On Foldkit, see [Start on Foldkit](/start/foldkit): its binding is `@wardic/foldkit`.
+On Solid 1, see [Start on Solid 1](/start/solid-1): its binding is `@wardic/solid/v1`, deprecated, unchanged in this prerelease. On Foldkit, see [Start on Foldkit](/start/foldkit): its binding is `@wardic/foldkit`.
 
 ## Install
 
-<InstallTabs packages="@wardic/solid @wardic/dom effect solid-js @solidjs/web" />
+<InstallTabs packages="@wardic/solid@next @wardic/dom@next effect solid-js @solidjs/web" />
 
-`effect`, `solid-js` and `@solidjs/web` are peers: Wardic uses the copies your app has.
+`effect`, `solid-js` and `@solidjs/web` are peers: Wardic uses the copies your app has. `@wardic/dom` at `@next` too, so it's the one `@wardic/solid@next` was built with.
 
-## The provider
+## Your first ward
 
-Every Wardic element sits under one `WardicProvider`. It takes the environment Wardic runs in: `DomLive` in a browser.
+A ward takes Motion's animation keys: it animates from `initial` to `animate`, and to its `whileHover` target while the pointer is over its Subject, the element it's spread on.
 
-```tsx
-import { DomLive } from "@wardic/dom"
-import { WardicProvider } from "@wardic/solid"
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
 
-export default function App() {
+export function Card() {
+  const card = createWard({ initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, whileHover: { y: -4, scale: 1.02 } })
   return (
-    <WardicProvider env={DomLive}>
-      <Page />
-    </WardicProvider>
+    <div class="card" {...card}>
+      Hello, Wardic
+    </div>
   )
 }
 ```
-
-## Your app's Features
-
-What an element does beyond animating its values, a gesture, layout or a colour space, is a [Feature](/guides/features), code a page ships only if it asks for it. Choose your app's once, in a module of their own: `domAnimation` is hover, press, focus and in-view.
-
-```tsx
-// src/lib/wardic.ts
-import { domAnimation } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
-
-export const { w } = makeWard({ features: domAnimation, elements })
-```
-
-Import `w` from it, not from the binding. Its elements take those Features' props, and its wards hear their events: a prop or an event of another is a type error that names it. These guides import it as `~/lib/wardic.ts`, an alias for `src`; without one, import it by its path.
-
-## Your first element
-
-A `w.*` element takes Motion's props: it animates from `initial` to `animate`, and to its `whileHover` target while the pointer is over it.
 
 <Demo sample="enter" />
 
 <CodeTabs sample="enter" />
 
-The same motion can go on an element of your own, with a ward: `w.ward(config)`, spread onto it.
+Nothing is set up: a ward brings the [Features](/guides/features) its own config uses, here hover, each a module of its own that the page fetches the first time a ward asks for it. Until it arrives, its keys do nothing, and values animate at once. A ward's `when("ready")` says when they're all there.
+
+## Runes
+
+A ward is made of runes: `createWard(...runes)`, each a config, or a rune made once with `createRune` and shared by every ward that takes it. A rune that listens is a function rune, `createRune((ward) => …)`: it's handed its ward, whose `when` and `next` hear the ward's events.
 
 ```tsx solid2
-import { w } from "~/lib/wardic.ts"
+import { createRune, createWard } from "@wardic/solid/hooks"
+
+const fadesIn = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+const lifts = createRune({ whileHover: { y: -4 } })
 
 export function Card() {
-  const card = w.ward({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+  const card = createWard(fadesIn, lifts)
   return <div class="card" {...card} />
 }
 ```
 
-## Only what a page uses
+See [`createWard`](/reference/solid/hooks/create-ward) and [Runes](/reference/solid/hooks/runes).
 
-A page that drags or lays out makes an instance of its own, in a module only its pages import, so the pages that don't never load `drag` or `layout`:
+## Features at once
+
+Wards that shouldn't wait for theirs come from a `makeWard`, in a module of its own, given the Features at once, and with the page's settings:
 
 ```tsx
-// src/lib/wardic-drag.ts
-import { domAnimation, drag } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+// src/lib/wardic.ts
+import { domAnimation } from "@wardic/solid"
+import { makeWard } from "@wardic/solid/hooks"
 
-export const { w } = makeWard({ features: [domAnimation, drag], elements })
+export const wardic = makeWard({ features: domAnimation, strict: true })
 ```
 
-[Shipping less](/guides/features) has the rest: loading a Feature later, and the Features a provider gives.
+Its `createWard` brings those Features, and `wardic.with(...)` the same with more, a lazy load among them. See [`makeWard`](/reference/solid/hooks/make-ward).
+
+## Lists, leaving and the rest
+
+- **A list:** [`createWards`](/reference/solid/hooks/create-wards), a ward for each row, which leaves by its `exit` when its item goes.
+- **What leaves:** [`createPresence` and `<Presence>`](/reference/solid/hooks/presence).
+- **A reorder:** [`createReorder` and `createGrip`](/reference/solid/hooks/reorder).
+- **Scopes:** [the config scope, the layout group and the Wardic scope](/reference/solid/hooks/scopes), each with `within(fn)`.
+
+## From 2.x
+
+`<AnimatePresence>` is `<Presence>`. `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`. `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`. `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks. Many of the guides' samples still show 2.x's `w.*` elements: they run here, and the hooks' form is in the reference.
 
 ## Rendered on the server
 
@@ -87,5 +89,6 @@ On a server-rendered page, an element arrives in the HTML already at `initial`, 
 
 ## Next
 
+- [`createWard`](/reference/solid/hooks/create-ward): what a ward is, reads and hears.
 - [Animate an element](/guides/animate): `initial`, `animate` and `transition`.
 - [Coming from Motion](/motion): every Motion API, and its name in Wardic.

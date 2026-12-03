@@ -43,7 +43,10 @@ const apiOf = (file: string): ReadonlyArray<string> => {
     .filter((name) => name !== "")
 }
 
-const program = ts.createProgram([join(SOLID, "index.tsx"), join(SOLID, "v1/index.tsx"), THREE_SOLID], {
+// The hooks' entry, `@wardic/solid/hooks` (solid-next): a package export since the prerelease, so its names have pages too.
+const HOOKS = join(SOLID, "hooks/index.ts")
+
+const program = ts.createProgram([join(SOLID, "index.tsx"), join(SOLID, "v1/index.tsx"), HOOKS, THREE_SOLID], {
   allowImportingTsExtensions: true,
   noEmit: true,
   jsx: ts.JsxEmit.Preserve,
@@ -53,7 +56,12 @@ const program = ts.createProgram([join(SOLID, "index.tsx"), join(SOLID, "v1/inde
   customConditions: ["@wardic/source"],
   skipLibCheck: true,
 })
-const exported = new Set([...exportsOf(program, join(SOLID, "index.tsx")), ...exportsOf(program, join(SOLID, "v1/index.tsx")), ...exportsOf(program, THREE_SOLID)])
+const exported = new Set([
+  ...exportsOf(program, join(SOLID, "index.tsx")),
+  ...exportsOf(program, join(SOLID, "v1/index.tsx")),
+  ...exportsOf(program, HOOKS),
+  ...exportsOf(program, THREE_SOLID),
+])
 const pages = pagesUnder(REFERENCE)
 const documented = new Map(pages.flatMap((page) => apiOf(page).map((name) => [name, relative(REFERENCE, page)] as const)))
 

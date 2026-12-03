@@ -16,6 +16,8 @@ import { createSignal, For, onFlush, Show } from "solid-js"
 import { Logo } from "~/components/Logo.tsx"
 import { Search } from "~/components/Search.tsx"
 import { ThemeToggle } from "~/components/ThemeToggle.tsx"
+import { VersionSelect } from "~/components/VersionSelect.tsx"
+import { isSolidPage } from "~/lib/versions.ts"
 import { NAV, type NavPage } from "~/nav.ts"
 
 const GITHUB = "https://github.com/wardiclabs/wardic"
@@ -98,6 +100,8 @@ const MenuTrigger = w.create(Dialog.Trigger)
 const DrawerPanel = w.create(Dialog.Content)
 
 export function Layout(props: { readonly children?: JSX.Element }) {
+  const location = useLocation()
+  const here = () => pathOf(location.pathname)
   const [open, setOpen] = createSignal(false)
   // The logo's variant: `shown`, its entrance, until every star has landed, then `rest`, which a hover's end comes back to at once.
   const [mark, setMark] = createSignal<"shown" | "rest">("shown")
@@ -155,7 +159,13 @@ export function Layout(props: { readonly children?: JSX.Element }) {
         <nav class="sidebar" aria-label="Pages">
           <Sections marker="nav-marker" />
         </nav>
-        <main class="site-main">{props.children}</main>
+        <main class="site-main">
+          {/* On a Solid page, the docs' version: this site's, and the same page on the other's (solid-next). */}
+          <Show when={isSolidPage(here())}>
+            <VersionSelect path={here()} />
+          </Show>
+          {props.children}
+        </main>
       </div>
       <footer class="site-footer">
         <p>

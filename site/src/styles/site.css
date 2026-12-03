@@ -395,6 +395,46 @@ a {
   min-height: 120px;
 }
 
+/* The Solid docs' version, on a Solid page (VersionSelect.tsx, solid-next): this site's marked, the other a link. */
+.version-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--tile);
+  font-size: var(--text-s);
+}
+
+.version-select-label {
+  padding: 0 var(--space-2);
+  color: var(--muted);
+}
+
+.version-select a {
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.version-select a:hover {
+  color: var(--ink);
+}
+
+.version-select a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.version-select-note {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
 .code-tab-list {
   display: flex;
   gap: var(--space-1);
