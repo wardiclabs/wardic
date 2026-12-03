@@ -23,6 +23,16 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - **A misuse that throws** has the same lines as its error's message.
 - **On Solid's diagnostics channel** it's an event with the code, at `warn`, so `@solidjs/diagnostics`' `captureArtifact` records it and a test's `expectDiagnostic` can name it.
 
+## Features
+
+### WARDIC_COMPLETE_UNDER_STRICT
+
+A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `strict` is on.
+
+**Why:** A Complete element brings every Feature's code with it, whatever it uses. `strict` says the page ships only the Features its elements ask for, so a Complete element under it would undo that.
+
+**Fix:** Use the hooks (`createWard`), which bring only the Features a ward's config uses, or a Slim element (`w.*`, `w.create`, `w.ward()`). Or leave `strict` off.
+
 ## Presence
 
 ### WARDIC_PRESENCE_SCOPE_REUSED
@@ -70,6 +80,14 @@ const b = createPresence(createWard(fadesIn), other)
 
 ## Refs and spread
 
+### WARDIC_HOOK_WARD_IN_WARDREF
+
+A ward `createWard` made was given to a component's `wardRef`.
+
+**Why:** `wardRef` drives a ward made with `ward(config)`, or calls a function with the component's own ward. A hooks ward finds its Subject by its spread, so given to `wardRef` it never would, and nothing it says would move.
+
+**Fix:** Spread the ward on the element (`{...ward}`), or on a component that forwards its `ref`.
+
 ### WARDIC_REF_NOT_CALLED
 
 A ward was spread on a component that never called its `ref`, so no element is its Subject.
@@ -95,6 +113,22 @@ function Card(props: { ref?: (el: HTMLElement) => void; children?: unknown }) {
 }
 ```
 
+### WARDIC_REF_NOT_FORWARDED
+
+A component wrapped by `w.create` or `wardic.create` didn't forward its `ref`.
+
+**Why:** The wrapper reaches the element it animates through the component's `ref`. A component that doesn't pass `ref` on to the element it renders gives it nothing to animate.
+
+**Fix:** Pass `props.ref` to the element the component renders, or spread its props on that element whole.
+
+### WARDIC_RUNE_READ_TOO_EARLY
+
+A function rune used a member of its ward in the rune's body, before the ward was made.
+
+**Why:** A ward is made from all its runes, so it doesn't exist while one of them is still running. A member of it read there has nothing to read yet.
+
+**Fix:** Use the member where the ward is rendered, or in an effect or a callback the rune sets up, which run once the ward is made.
+
 ### WARDIC_SUBJECT_NOT_ONE_ELEMENT
 
 A rune's `subject` didn't resolve to one element.
@@ -102,6 +136,14 @@ A rune's `subject` didn't resolve to one element.
 **Why:** A ward moves one Subject. A `subject` that resolves to nothing, to text, or to several elements leaves it nothing it can drive.
 
 **Fix:** Give `subject` the one element the ward should move, or an accessor of it, or leave `subject` out and spread the ward on that element.
+
+### WARDIC_WARD_MADE_IN_SPREAD
+
+`ward(config)` was called inside a spread, so a new ward was made each time the element's props ran.
+
+**Why:** Solid 2 runs a spread's expression again on every run of the element's props. A ward made there is a new ward each time, and the one before it is lost mid-animation.
+
+**Fix:** Make the ward once, in the component's body, and spread that: `const card = ward(config)`, then `<div {...card} />`.
 
 ### WARDIC_WARD_ON_TWO_SUBJECTS
 
@@ -132,7 +174,31 @@ function Card() {
 }
 ```
 
+### WARDIC_WARDREF_CONFLICT
+
+A ward given to `wardRef` and its element disagree: a key set on both, variants on the ward with its keys on the element, or the ward made outside the element's variant parent.
+
+**Why:** A ward given to `wardRef` and the element it's on make one config. A key set in both places, or a ward's variants split from the keys that read them, leaves it unclear which wins.
+
+**Fix:** Set each key in one place: in `ward({ … })`, or on the element. A ward with variants takes its variant keys too. A ward made outside its element's variant parent names it with `ward(config, { parent })`, or stands alone with `inherit: false`.
+
 ## Follow, variants and config
+
+### WARDIC_ACCESSOR_RETURNED_PROMISE
+
+A key's accessor returned a promise.
+
+**Why:** An accessor is called at every read of its key, so one that fetches would fetch at each read. A ward can't animate to a promise either.
+
+**Fix:** Give the key an async memo, `key: createMemo(() => …)`, which fetches once and holds the value it resolves to.
+
+### WARDIC_CONFIG_AS_ACCESSOR
+
+A whole config was given as one accessor (`ward(() => ({ … }))`).
+
+**Why:** A config is read key by key, so each key follows its own source. One accessor for all of it would make every key rerun whenever any of them changed.
+
+**Fix:** Give the config as an object and make the keys that change reactive one at a time: `ward({ animate: () => ({ x: x() }) })`, a getter, a store or a component's props.
 
 ### WARDIC_FOLLOW_LEADER_UNNAMED
 
@@ -159,6 +225,30 @@ import { createWard } from "@wardic/solid/hooks"
 const panel = createWard({ variants: { open: { opacity: 1 } }, animate: "open" })
 const chevron = createWard({ follow: panel, variants: { open: { rotate: 180 } } })
 ```
+
+### WARDIC_KEY_LOADING_AT_SETUP
+
+A key was still loading when its ward was made.
+
+**Why:** A ward reads some keys once, as it's made: where it starts, and what it's set up with. A key whose async source hasn't resolved has nothing to read then.
+
+**Fix:** Give the key a value to start from, such as an `initial`, or make the ward once its data is in, inside the `<Loading>` that waits for it.
+
+### WARDIC_PARENT_WITHOUT_VARIANTS
+
+`ward(config, { parent })` named a parent that carries no variants.
+
+**Why:** A child joins its parent's variants through the parent's variant node. A parent with no `variants` or `inherit` in its config only listens: its element's props hold its variants, so there's nothing for the child to join by `{ parent }`.
+
+**Fix:** Render the child inside that ward's element, where it joins through the tree, or put the variants in the parent's `ward({ … })`.
+
+### WARDIC_RUNE_WITH_INVALID
+
+`createRuneWith(rune, api)` was given something it can't carry: a rune that already carries an API, a bare function, or an API member named like one of the rune's keys.
+
+**Why:** `createRuneWith` joins one rune and one API into a value that's both. A second API would hide the first, a bare function isn't a rune a ward can read, and an API member named like a rune key would hide that key from the ward.
+
+**Fix:** Give it the rune as written, with one API that has every member. Write a behaviour as `createRune((ward) => …)`. Give an API member that clashes another name.
 
 ## Grips and reorder
 
@@ -203,6 +293,22 @@ import { createGrip, createWard } from "@wardic/solid/hooks"
 const row = createWard(fadesIn, list.item(value))
 const grip = createWard(createGrip(row))
 ```
+
+### WARDIC_REORDER_ITEM_OUTSIDE_GROUP
+
+A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`.
+
+**Why:** An item finds its list through its group, and a grip its row through its item. Outside them there's no list to reorder in, or no row to drag.
+
+**Fix:** Render each item among its group's children, and each grip among its item's.
+
+### WARDIC_REORDER_REF_NOT_FUNCTION
+
+`<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
+
+**Why:** These take a function the component calls with the group or ward it makes. A group or ward made beforehand isn't one the component can drive.
+
+**Fix:** Give the config as the component's props, and a function to `groupRef` or `wardRef` to be handed what it makes: `wardRef={(row) => …}`.
 
 ## Style
 

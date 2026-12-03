@@ -1,0 +1,16 @@
+---
+title: WARDIC_COMPLETE_UNDER_STRICT
+description: "A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `strict` is on."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_COMPLETE_UNDER_STRICT
+
+A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `strict` is on.
+
+**Why:** A Complete element brings every Feature's code with it, whatever it uses. `strict` says the page ships only the Features its elements ask for, so a Complete element under it would undo that.
+
+**Fix:** Use the hooks (`createWard`), which bring only the Features a ward's config uses, or a Slim element (`w.*`, `w.create`, `w.ward()`). Or leave `strict` off.
+
+[Every diagnostic](/diagnostics)

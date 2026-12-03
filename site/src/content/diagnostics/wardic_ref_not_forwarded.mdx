@@ -1,0 +1,16 @@
+---
+title: WARDIC_REF_NOT_FORWARDED
+description: "A component wrapped by `w.create` or `wardic.create` didn't forward its `ref`."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_REF_NOT_FORWARDED
+
+A component wrapped by `w.create` or `wardic.create` didn't forward its `ref`.
+
+**Why:** The wrapper reaches the element it animates through the component's `ref`. A component that doesn't pass `ref` on to the element it renders gives it nothing to animate.
+
+**Fix:** Pass `props.ref` to the element the component renders, or spread its props on that element whole.
+
+[Every diagnostic](/diagnostics)

@@ -19,6 +19,7 @@ import type { JSX } from "@solidjs/web"
 import { createSignal, Errored, flush } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { raf, until, waitAtMost } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const opacityOf = (el: HTMLElement): number => Number(el.style.opacity)
@@ -261,6 +262,7 @@ describe("wardic.create(Component): the ward on the forwarded element", () => {
   })
 
   it("WCC3: a component that never forwards its ref is the actionable ADR-0008 error", async () => {
+    allowDiagnostic("WARDIC_REF_NOT_FORWARDED", "WCC3 makes it on purpose")
     const Bad = (): JSX.Element => <div>bad</div>
     const W = wardic.create(Bad)
     const { host } = mount(() => (

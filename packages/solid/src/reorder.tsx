@@ -67,6 +67,7 @@ import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import { watchItemInput } from "@wardic/dom/unstable/ReorderInput"
 import { plainOrder } from "./reorder-values.ts"
+import { misuse } from "./diagnostics.ts"
 import { configView, type PerKey } from "./config-view.ts"
 import { useBrought, useWardicRuntime } from "./provider.tsx"
 import { useLayoutServices } from "./layout-projection.tsx"
@@ -268,10 +269,10 @@ const itemLayoutOf = (layout: unknown): ReorderItemLayout =>
 
 /** A config given whole as an accessor, which the Solid 2 binding no longer reads (#259). */
 const WHOLE_GROUP_ACCESSOR =
-  "reorderGroup(config) takes its config as an object, read per key (#259): make a key reactive with an accessor " +
+  "reorderGroup(config) takes its config as an object, read per key: make a key reactive with an accessor " +
   "(`reorderGroup({ values: items, onReorder: setItems })`), a getter, a store or a component's props."
 const WHOLE_ITEM_ACCESSOR =
-  "reorderItem(list, config) takes its config as an object, read per key (#259): `reorderItem(list, { value })`, " +
+  "reorderItem(list, config) takes its config as an object, read per key: `reorderItem(list, { value })`, " +
   "a key made reactive with an accessor, a getter, a store or a component's props."
 
 /** Whether a call is Solid applying a ref. */
@@ -333,7 +334,7 @@ const refCarrying = <G,>(attach: (element: HTMLElement) => void, props: Property
 // A `values` change re-measures. On a server it renders the element's style and nothing else: no
 // controller, no runtime; its `group`, `move` and `controller` do nothing (ADR-0021).
 export function reorderGroup<V>(config: ReorderGroupConfig<V>): ReorderGroup<V> {
-  if (Predicate.isFunction(config)) throw new Error(WHOLE_GROUP_ACCESSOR)
+  if (Predicate.isFunction(config)) throw misuse("WARDIC_CONFIG_AS_ACCESSOR", WHOLE_GROUP_ACCESSOR)
   const view = groupViewOf(config)
   const cfg = (): ReorderGroupConfigValues<V> => view
   const runtime = useWardicRuntime()
@@ -524,7 +525,7 @@ export type ReorderItem<V, C extends ReorderItemConfig<V> = ReorderItemConfig<V>
 // The Reorder round's RF1: an item took its parent and its tag alone, so a hook row's function rune
 // never heard its row, its lifecycle unshared.
 export const reorderItemWith = <V,>(list: ReorderGroup<V>, config: ReorderItemConfig<V>, internal: WardInternals): Ward => {
-  if (Predicate.isFunction(config)) throw new Error(WHOLE_ITEM_ACCESSOR)
+  if (Predicate.isFunction(config)) throw misuse("WARDIC_CONFIG_AS_ACCESSOR", WHOLE_ITEM_ACCESSOR)
   // Its own keys read per key (#259); the rest are its ward's config, read by the ward. Its `layout`
   // is its Layout mode, `true` or `"position"` whatever the config gives, read at each layout
   // animation's start as any ward's is (ADR-0009, *Amendment (#42)*).

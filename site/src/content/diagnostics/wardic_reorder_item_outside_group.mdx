@@ -1,0 +1,16 @@
+---
+title: WARDIC_REORDER_ITEM_OUTSIDE_GROUP
+description: "A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_REORDER_ITEM_OUTSIDE_GROUP
+
+A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`.
+
+**Why:** An item finds its list through its group, and a grip its row through its item. Outside them there's no list to reorder in, or no row to drag.
+
+**Fix:** Render each item among its group's children, and each grip among its item's.
+
+[Every diagnostic](/diagnostics)

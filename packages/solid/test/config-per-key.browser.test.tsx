@@ -22,6 +22,7 @@ import { reorderGroup, reorderItem, ward, wardic, WardicProvider, type WardConfi
 import { createSignal, createStore, flush, For } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 /** The opacity the gate last committed onto `el`. */
@@ -236,6 +237,7 @@ describe("a ward's config, read per key (#259)", () => {
   })
 
   it("CK7: the whole config as an accessor throws, for ward, reorderGroup and reorderItem", () => {
+    allowDiagnostic("WARDIC_CONFIG_AS_ACCESSOR", "CK7 makes it on purpose")
     const whole = (() => ({ animate: { opacity: 1 } })) as unknown as WardConfig
     expect(() => ward(whole)).toThrow(/read per key/)
     expect(() => reorderGroup((() => ({ values: [], onReorder: () => {} })) as never)).toThrow(/read per key/)

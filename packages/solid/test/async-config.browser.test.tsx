@@ -22,6 +22,7 @@ import * as Bool from "effect/Boolean"
 import { createMemo, createSignal, Errored, flush, Loading } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { swallow } from "./swallow.ts"
 
@@ -187,6 +188,7 @@ describe("a ward's async config (#257 item 1)", () => {
   })
 
   it("AC5: a key setup fixes, still loading, is an error naming it", async () => {
+    allowDiagnostic("WARDIC_KEY_LOADING_AT_SETUP", "AC5 makes it on purpose")
     /** A card whose `key` reads a pending async memo. */
     const cardWith = (key: "layout" | "drag") => (): JSX.Element => {
       const value = createMemo(() => later(100, true as const))
@@ -205,14 +207,15 @@ describe("a ward's async config (#257 item 1)", () => {
         </WardicProvider>
       ))
       for (let i = 0; i < 4; i++) await raf()
-      expect(host.querySelector("[data-err]")?.textContent).toBe(
-        `ward(config): \`${key}\` was still loading when the ward was made. A ward reads it once, when it's made: give it a value, or make the ward once its data is in.`,
+      expect(host.querySelector("[data-err]")?.textContent?.split("\n")[0]).toBe(
+        `[WARDIC_KEY_LOADING_AT_SETUP] ward(config): \`${key}\` was still loading when the ward was made. A ward reads it once, when it's made: give it a value, or make the ward once its data is in.`,
       )
       unmount()
     }
   })
 
   it("AC6: initial={false} with a pending animate is an error", async () => {
+    allowDiagnostic("WARDIC_KEY_LOADING_AT_SETUP", "AC6 makes it on purpose")
     const Card = (): JSX.Element => {
       const x = createMemo(() => later(100, 100))
       const card = ward({ initial: false, animate: () => ({ x: x() }) })
@@ -232,6 +235,7 @@ describe("a ward's async config (#257 item 1)", () => {
   })
 
   it("AC7: an accessor that returns a promise is an error, showing the async memo to use", async () => {
+    allowDiagnostic("WARDIC_ACCESSOR_RETURNED_PROMISE", "AC7 makes it on purpose")
     const Card = (): JSX.Element => {
       const card = ward({ initial: { x: 0 }, animate: (() => later(100, { x: 100 })) as never })
       return <div {...card.with({ style: BOX })} data-card />

@@ -45,6 +45,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { $PROXY, DEV, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
+import { misuse } from "../diagnostics.ts"
 import type { HookWard } from "./ward.ts"
 import type { Drags, WardDrag } from "./drag.ts"
 
@@ -442,10 +443,10 @@ const isBareFunction = (rune: object): boolean => {
  * or where the API would hide one of its keys.
  */
 const refusedInDevelopment = (rune: object, api: object): void => {
-  if (RUNE_API in rune) throw new Error(SECOND_API)
-  if (isBareFunction(rune)) throw new Error(BARE_FUNCTION)
+  if (RUNE_API in rune) throw misuse("WARDIC_RUNE_WITH_INVALID", SECOND_API)
+  if (isBareFunction(rune)) throw misuse("WARDIC_RUNE_WITH_INVALID", BARE_FUNCTION)
   const clash = Arr.findFirst(Object.keys(api), isOwnKeyOf(rune))
-  if (Option.isSome(clash)) throw new Error(clashOf(clash.value))
+  if (Option.isSome(clash)) throw misuse("WARDIC_RUNE_WITH_INVALID", clashOf(clash.value))
 }
 
 /**

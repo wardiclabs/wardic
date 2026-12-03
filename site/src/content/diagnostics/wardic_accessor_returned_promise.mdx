@@ -1,0 +1,16 @@
+---
+title: WARDIC_ACCESSOR_RETURNED_PROMISE
+description: "A key's accessor returned a promise."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_ACCESSOR_RETURNED_PROMISE
+
+A key's accessor returned a promise.
+
+**Why:** An accessor is called at every read of its key, so one that fetches would fetch at each read. A ward can't animate to a promise either.
+
+**Fix:** Give the key an async memo, `key: createMemo(() => …)`, which fetches once and holds the value it resolves to.
+
+[Every diagnostic](/diagnostics)

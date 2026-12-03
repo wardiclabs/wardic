@@ -11,9 +11,11 @@ import { WardicProvider, ward } from "@wardic/solid"
 import { createSignal, Errored, flush, Show } from "solid-js"
 import { expect, it } from "vitest"
 import { until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 it("WT1: {...ward(config)} throws once the spread runs again, naming the kept ward and the ref", async () => {
+  allowDiagnostic("WARDIC_WARD_MADE_IN_SPREAD", "WT1 makes it on purpose")
   const { host } = mount(() => (
     <WardicProvider env={DomLive}>
       <Errored fallback={(error) => <p>{String(error())}</p>}>

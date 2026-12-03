@@ -9,6 +9,10 @@ description: "Every code Wardic reports in development: what it means and how to
 
 In development, Wardic reports a broken rule as Solid reports its own: a code, `[WARDIC_…]`, then what happened and how to fix it, and the components it happened under. Each code has a page here. A coding agent has the same text in the `wardic-diagnostics` skill that `@wardic/solid` ships.
 
+## Features
+
+- [`WARDIC_COMPLETE_UNDER_STRICT`](/diagnostics/wardic_complete_under_strict): A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `strict` is on.
+
 ## Presence
 
 - [`WARDIC_PRESENCE_SCOPE_REUSED`](/diagnostics/wardic_presence_scope_reused): A presence scope's `within` was used round a second boundary while the first is still on the page.
@@ -17,19 +21,31 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 
 ## Refs and spread
 
+- [`WARDIC_HOOK_WARD_IN_WARDREF`](/diagnostics/wardic_hook_ward_in_wardref): A ward `createWard` made was given to a component's `wardRef`.
 - [`WARDIC_REF_NOT_CALLED`](/diagnostics/wardic_ref_not_called): A ward was spread on a component that never called its `ref`, so no element is its Subject.
+- [`WARDIC_REF_NOT_FORWARDED`](/diagnostics/wardic_ref_not_forwarded): A component wrapped by `w.create` or `wardic.create` didn't forward its `ref`.
+- [`WARDIC_RUNE_READ_TOO_EARLY`](/diagnostics/wardic_rune_read_too_early): A function rune used a member of its ward in the rune's body, before the ward was made.
 - [`WARDIC_SUBJECT_NOT_ONE_ELEMENT`](/diagnostics/wardic_subject_not_one_element): A rune's `subject` didn't resolve to one element.
+- [`WARDIC_WARD_MADE_IN_SPREAD`](/diagnostics/wardic_ward_made_in_spread): `ward(config)` was called inside a spread, so a new ward was made each time the element's props ran.
 - [`WARDIC_WARD_ON_TWO_SUBJECTS`](/diagnostics/wardic_ward_on_two_subjects): One ward was spread on, or given to, a second element while the first is still on the page.
+- [`WARDIC_WARDREF_CONFLICT`](/diagnostics/wardic_wardref_conflict): A ward given to `wardRef` and its element disagree: a key set on both, variants on the ward with its keys on the element, or the ward made outside the element's variant parent.
 
 ## Follow, variants and config
 
+- [`WARDIC_ACCESSOR_RETURNED_PROMISE`](/diagnostics/wardic_accessor_returned_promise): A key's accessor returned a promise.
+- [`WARDIC_CONFIG_AS_ACCESSOR`](/diagnostics/wardic_config_as_accessor): A whole config was given as one accessor (`ward(() => ({ … }))`).
 - [`WARDIC_FOLLOW_LEADER_UNNAMED`](/diagnostics/wardic_follow_leader_unnamed): A ward follows a leader that names no states.
+- [`WARDIC_KEY_LOADING_AT_SETUP`](/diagnostics/wardic_key_loading_at_setup): A key was still loading when its ward was made.
+- [`WARDIC_PARENT_WITHOUT_VARIANTS`](/diagnostics/wardic_parent_without_variants): `ward(config, { parent })` named a parent that carries no variants.
+- [`WARDIC_RUNE_WITH_INVALID`](/diagnostics/wardic_rune_with_invalid): `createRuneWith(rune, api)` was given something it can't carry: a rune that already carries an API, a bare function, or an API member named like one of the rune's keys.
 
 ## Grips and reorder
 
 - [`WARDIC_DRAG_NOT_GIVEN`](/diagnostics/wardic_drag_not_given): A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
 - [`WARDIC_GRIP_OUTSIDE_ROW`](/diagnostics/wardic_grip_outside_row): A grip was rendered outside its row's element.
 - [`WARDIC_GRIP_ROW_DOESNT_DRAG`](/diagnostics/wardic_grip_row_doesnt_drag): A grip was made for a ward that doesn't drag.
+- [`WARDIC_REORDER_ITEM_OUTSIDE_GROUP`](/diagnostics/wardic_reorder_item_outside_group): A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`.
+- [`WARDIC_REORDER_REF_NOT_FUNCTION`](/diagnostics/wardic_reorder_ref_not_function): `<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
 
 ## Style
 

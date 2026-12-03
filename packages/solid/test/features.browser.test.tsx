@@ -22,6 +22,7 @@ import { createSignal, Errored, flush, For, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { useFeatureSection } from "../src/provider.tsx"
 import { opacityOf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
 
@@ -130,6 +131,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
   })
 
   it("FW5: strict makes a Complete element below it an error in development; a Slim one and a Reorder render", () => {
+    allowDiagnostic("WARDIC_COMPLETE_UNDER_STRICT", "FW5 makes it on purpose")
     const Ward = (): JSX.Element => {
       ward({ animate: { opacity: 1 } })
       return undefined

@@ -15,6 +15,7 @@ import { For } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { Reorder, reorderGroup, ward } from "@wardic/solid"
 import { createReorder, createWards } from "../src/hooks/index.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { serve, tagsOf } from "./ssr.ts"
 
 describe("createReorder on a server (probe: hooks-first, the Reorder round)", () => {
@@ -66,6 +67,7 @@ describe("createReorder on a server (probe: hooks-first, the Reorder round)", ()
   })
 
   it("RG3: a group given to groupRef, or a ward given to wardRef, to drive is an error naming the callback each takes", () => {
+    allowDiagnostic("WARDIC_REORDER_REF_NOT_FUNCTION", "RG3 makes it on purpose")
     const group = () =>
       serve(() => {
         const made = reorderGroup({ values: ["a"], onReorder: () => undefined })

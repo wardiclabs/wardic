@@ -1,0 +1,16 @@
+---
+title: WARDIC_CONFIG_AS_ACCESSOR
+description: "A whole config was given as one accessor (`ward(() => ({ … }))`)."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_CONFIG_AS_ACCESSOR
+
+A whole config was given as one accessor (`ward(() => ({ … }))`).
+
+**Why:** A config is read key by key, so each key follows its own source. One accessor for all of it would make every key rerun whenever any of them changed.
+
+**Fix:** Give the config as an object and make the keys that change reactive one at a time: `ward({ animate: () => ({ x: x() }) })`, a getter, a store or a component's props.
+
+[Every diagnostic](/diagnostics)

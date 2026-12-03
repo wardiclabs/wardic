@@ -19,6 +19,7 @@ import { createFrameEffect, type Stage, type StageWard, w, ward, WardicProvider,
 import { createMemo, createSignal, Loading } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const frames = async (n: number): Promise<void> => {
@@ -160,6 +161,7 @@ describe("ward with its Subject first, held, and a Stage (#884's PR 3)", () => {
   })
 
   it("WS5 and WS6: with no Stage, a flagged object is an error naming <WardicStage>; a whole accessor config is the ward's own error", () => {
+    allowDiagnostic("WARDIC_CONFIG_AS_ACCESSOR", "WS6 makes it on purpose")
     const errors: Array<string> = []
     const Box = () => {
       try {

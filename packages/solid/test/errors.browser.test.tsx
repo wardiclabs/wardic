@@ -21,6 +21,7 @@ import type { JSX } from "@solidjs/web"
 import { createMemo, createSignal, Errored, flush, isPending, Loading, Show } from "solid-js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { BROKEN, envWith, errorsNamed, type Logged } from "./report-env.ts"
 import { mount } from "./mount.tsx"
 
@@ -88,6 +89,10 @@ describe("the misuse errors reach <Errored> (#257 item 4)", () => {
   }
 
   it("ER1: a remade ward, wardic.create with no ref forwarded, Reorder.Item outside a group, a whole-config accessor, no provider", async () => {
+    allowDiagnostic("WARDIC_WARD_MADE_IN_SPREAD", "ER1 makes it on purpose")
+    allowDiagnostic("WARDIC_REF_NOT_FORWARDED", "ER1 makes it on purpose")
+    allowDiagnostic("WARDIC_REORDER_ITEM_OUTSIDE_GROUP", "ER1 makes it on purpose")
+    allowDiagnostic("WARDIC_CONFIG_AS_ACCESSOR", "ER1 makes it on purpose")
     const [n, setN] = createSignal(0)
     const remade = await caught(() => <div data-n={n()} {...ward({ animate: { opacity: 1 } })} />, { after: () => setN(1) })
     expect(remade.message).toContain("ward(config) made a new ward for an element another ward just left")
@@ -99,7 +104,9 @@ describe("the misuse errors reach <Errored> (#257 item 4)", () => {
     expect(unforwarded.outside).toBe("1")
 
     const item = await caught(() => <Reorder.Item value={1}>x</Reorder.Item>)
-    expect(item.message).toBe("Reorder.Item must be a child of Reorder.Group")
+    expect(item.message?.split("\n")[0]).toBe(
+      "[WARDIC_REORDER_ITEM_OUTSIDE_GROUP] Reorder.Item must be a child of Reorder.Group: render each item inside its group's children.",
+    )
     expect(item.outside).toBe("1")
 
     const whole = await caught(() => <div {...ward((() => ({ animate: { opacity: 1 } })) as never)} />)

@@ -27,6 +27,7 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { latest, NotReadyError, runWithOwner, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
+import { misuse } from "./diagnostics.ts"
 
 /**
  * A config whose keys may each be an accessor (#259): a key's value, or a function returning it,
@@ -119,7 +120,10 @@ const NONE_PENDING: ReadonlyArray<never> = []
 
 /** The error for an accessor that returned a promise (#257 item 1, Q3). */
 const promiseError = (key: string): Error =>
-  new Error(`\`${key}\`'s accessor returned a promise: give it an async memo instead, \`${key}: createMemo(() => …)\`. An accessor is called at every read of its key, so it would fetch at each.`)
+  misuse(
+    "WARDIC_ACCESSOR_RETURNED_PROMISE",
+    `\`${key}\`'s accessor returned a promise: give it an async memo instead, \`${key}: createMemo(() => …)\`. An accessor is called at every read of its key, so it would fetch at each.`,
+  )
 
 
 /**

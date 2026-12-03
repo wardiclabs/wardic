@@ -1,0 +1,16 @@
+---
+title: WARDIC_PARENT_WITHOUT_VARIANTS
+description: "`ward(config, { parent })` named a parent that carries no variants."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_PARENT_WITHOUT_VARIANTS
+
+`ward(config, { parent })` named a parent that carries no variants.
+
+**Why:** A child joins its parent's variants through the parent's variant node. A parent with no `variants` or `inherit` in its config only listens: its element's props hold its variants, so there's nothing for the child to join by `{ parent }`.
+
+**Fix:** Render the child inside that ward's element, where it joins through the tree, or put the variants in the parent's `ward({ … })`.
+
+[Every diagnostic](/diagnostics)

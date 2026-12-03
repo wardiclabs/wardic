@@ -29,6 +29,7 @@ import { identity } from "effect/Function"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type ComponentProps, dynamic, isServer, type JSX, type ValidComponent } from "@solidjs/web"
 import { $PROXY, children, type Component, createEffect, createMemo, createRoot, DEV, omit, runWithOwner, untrack } from "solid-js"
+import { misuse } from "./diagnostics.ts"
 import { unforwardedRefFix, unforwardedRefLine } from "./messages.ts"
 import { MOTION_PROPS_V2 as MOTION_PROPS, type WardicMotionPropsV2 as WardicMotionProps } from "./motion-props.ts"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
@@ -215,17 +216,18 @@ export const besideOf = (name: string, props: object, share: WardShare, keys: Re
   if (beside.length === 0) return beside
   const twice = setKeysOf(share.config, beside)
   if (twice.length > 0) {
-    throw new Error(
-      `${name}: ${listOf(twice)} set both in the ward given to wardRef and on the element (#398). ` +
-        "Set each key in one place: in ward({ … }), or on the element.",
+    throw misuse(
+      "WARDIC_WARDREF_CONFLICT",
+      `${name}: ${listOf(twice)} set both in the ward given to wardRef and on the element. ` + "Set each key in one place: in ward({ … }), or on the element.",
     )
   }
   if (share.carries) {
     const carried = Arr.filter(beside, (key) => NODE_KEYS.has(key))
     if (carried.length > 0) {
-      throw new Error(
+      throw misuse(
+        "WARDIC_WARDREF_CONFLICT",
         `${name}: the ward given to wardRef carries its variants (\`variants\` or \`inherit\` in its ward({ … })), so ${listOf(carried)} ` +
-          "go there too: its variant node, made where the ward is made, reads them (#398). Or leave the variants to the element: " +
+          "go there too: its variant node, made where the ward is made, reads them. Or leave the variants to the element: " +
           "a ward with neither only listens, and its element's props set its motion.",
       )
     }
@@ -261,8 +263,9 @@ const checkParent = (name: string, share: WardShare): void => {
   const here = useVariantContext()
   if (Bool.or(here === share.parent, Predicate.isUndefined(here))) return
   if (Bool.not(VariantTree.isVariantChild(share.setup))) return
-  throw new Error(
-    `${name}: the ward in wardRef was made outside its element's variant parent, so it wouldn't inherit from it (#349). ` +
+  throw misuse(
+    "WARDIC_WARDREF_CONFLICT",
+    `${name}: the ward in wardRef was made outside its element's variant parent, so it wouldn't inherit from it. ` +
       "Make it with ward(config, { parent }), naming the ward whose element it renders in, or give it `inherit: false` to stand alone.",
   )
 }
@@ -483,7 +486,7 @@ const tagComponent = (tag: string, routing: string | undefined, forward: boolean
     const wardRef = untrack(() => own.wardRef)
     const given = shareOf(wardRef)
     if (Predicate.isNotUndefined(given)) {
-      if (madeByTheHooks(given)) throw new Error(hookWardGiven(name))
+      if (madeByTheHooks(given)) throw misuse("WARDIC_HOOK_WARD_IN_WARDREF", hookWardGiven(name))
       const { ward: driving, setup } = drivenWard(name, own, given, { ...kind, tag: routing }, MOTION_PROPS)
       return withProvider(driving, setup, () => <Element {...rest} {...driving.with({ style: own.style })} ref={refsOf(own, [driving])} />)
     }
@@ -533,7 +536,7 @@ const wrapComponent = (Wrapped: Component<Record<string, unknown>>, routing: str
         (elements) => {
           if (Arr.isArrayEmpty(elements)) return
           if (Arr.some(elements, (inside) => Predicate.isNotUndefined(reached) && inside.contains(reached))) return
-          throw new Error(unforwardedRefMessage(name))
+          throw misuse("WARDIC_REF_NOT_FORWARDED", unforwardedRefMessage(name))
         },
         CLIENT_ONLY,
       )
@@ -543,7 +546,7 @@ const wrapComponent = (Wrapped: Component<Record<string, unknown>>, routing: str
     const wardRef = untrack(() => own.wardRef)
     const given = shareOf(wardRef)
     if (Predicate.isNotUndefined(given)) {
-      if (madeByTheHooks(given)) throw new Error(hookWardGiven(name))
+      if (madeByTheHooks(given)) throw misuse("WARDIC_HOOK_WARD_IN_WARDREF", hookWardGiven(name))
       const { ward: driving, setup } = drivenWard(name, own, given, { ...kind, defaultsOnElement: true, tag: routing }, MOTION_PROPS)
       return withProvider(driving, setup, () => checked(() => <Element {...rest} {...driving.with({ style: own.style })} ref={refsOf(own, [driving, seen])} />))
     }

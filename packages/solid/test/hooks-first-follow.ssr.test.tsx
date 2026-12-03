@@ -7,13 +7,14 @@
 import { type JSX, renderToString } from "@solidjs/web"
 import { describe, expect, it, vi } from "vitest"
 import { createRune, createWard } from "../src/hooks/index.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { tagsOf } from "./ssr.ts"
 
 const STATE = { true: "open", false: "closed" } as const
 
 /** The hooks' word for a leader that names nothing (the follow grill's Q2), as the browser's half has it. */
 const NAMES_NOTHING =
-  "createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or name its states in `animate`."
+  "[WARDIC_FOLLOW_LEADER_UNNAMED] createWard({ follow }): the ward it follows names no states, so there's nothing to follow; give it `variants`, or name its states in `animate`."
 
 const page = (ui: () => JSX.Element): string =>
   renderToString(() => (
@@ -46,6 +47,7 @@ describe("follow on a server (probe: behaviour-runes)", () => {
   })
 
   it("FO3: a follower of a leader that names nothing renders, and development warns once for that leader on a server too", () => {
+    allowDiagnostic("WARDIC_FOLLOW_LEADER_UNNAMED", "FO3 makes it on purpose")
     const warn = vi.spyOn(console, "warn")
     try {
       const Glow = (): JSX.Element => {
@@ -62,7 +64,8 @@ describe("follow on a server (probe: behaviour-runes)", () => {
       }
       const html = page(() => <Glow />)
       expect(tag(html, "halo"), "the follower renders").toBeDefined()
-      const said = warn.mock.calls.map((call) => String(call[0])).filter((message) => message.includes("follow"))
+      // Its first line: the code and the message, before the owner's path and the footer.
+      const said = warn.mock.calls.map((call) => String(call[0]).split("\n")[0]!).filter((message) => message.includes("follow"))
       expect(said, "once, for the one leader, in the hooks' words").toEqual([NAMES_NOTHING])
     } finally {
       warn.mockRestore()

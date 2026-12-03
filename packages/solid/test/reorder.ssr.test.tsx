@@ -18,6 +18,7 @@ import type { JSX } from "@solidjs/web"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { For } from "solid-js"
 import { describe, expect, expectTypeOf, it } from "vitest"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { serve, type Tag, tagsOf } from "./ssr.ts"
 
 const VALUES = ["a", "b", "c"]
@@ -144,6 +145,7 @@ describe("<Reorder> on a server, on Solid 2", () => {
   })
 
   it("RS5: Reorder.Item outside a Reorder.Group throws, as Motion's does", () => {
+    allowDiagnostic("WARDIC_REORDER_ITEM_OUTSIDE_GROUP", "RS5 makes it on purpose")
     expect(() => serve(() => <Reorder.Item value="a">a</Reorder.Item>)).toThrow("Reorder.Item must be a child of Reorder.Group")
   })
 

@@ -1,0 +1,16 @@
+---
+title: WARDIC_REORDER_REF_NOT_FUNCTION
+description: "`<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_REORDER_REF_NOT_FUNCTION
+
+`<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
+
+**Why:** These take a function the component calls with the group or ward it makes. A group or ward made beforehand isn't one the component can drive.
+
+**Fix:** Give the config as the component's props, and a function to `groupRef` or `wardRef` to be handed what it makes: `wardRef={(row) => …}`.
+
+[Every diagnostic](/diagnostics)

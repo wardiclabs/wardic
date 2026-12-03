@@ -94,7 +94,7 @@ import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 
 
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
-import { misuse } from "./diagnostics.ts"
+import { misuse, report } from "./diagnostics.ts"
 import { inViewOptionsOf } from "./gesture-callbacks.ts"
 import type { WardicRuntime, WardicServices } from "./runtime.ts"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
@@ -266,7 +266,7 @@ export const wardConfigView = (config: WardConfig): WardConfigValues => WARD_VIE
 
 /** A config given whole as an accessor, which the Solid 2 binding no longer reads (#259). */
 const WHOLE_ACCESSOR =
-  "ward(config) takes its config as an object, read per key (#259): make a key reactive with an accessor " +
+  "ward(config) takes its config as an object, read per key: make a key reactive with an accessor " +
   "(`ward({ animate: () => ({ x: x() }) })`), a getter, a store or a component's props, not the whole config " +
   "(`ward(() => ({ … }))`)."
 
@@ -973,7 +973,7 @@ const carriesFor = (internal: WardInternals, config: WardConfigValues): boolean 
 /** A child made with `{ parent }` naming a Listening ward (#398's Q10). */
 const LISTENING_PARENT =
   "ward(config, { parent }): the parent given carries no variants (no `variants` or `inherit` in its ward({ … })): it only listens, " +
-  "and its element's props hold its variants, so a child can't join it by `{ parent }` (#398). Render the child inside that " +
+  "and its element's props hold its variants, so a child can't join it by `{ parent }`. Render the child inside that " +
   "ward's element, where it joins through the tree, or put the variants in the parent's ward({ … })."
 
 /** The **Layout group** a ward made here with `internal` is in: its maker's choice, else the one around it. */
@@ -1008,7 +1008,7 @@ const variantParentOf = (internal: WardInternals): VariantTree.WardicVariantCont
   }
   const parent = shareOf(internal.parent)
   if (Predicate.isNotUndefined(parent)) {
-    if (Bool.not(parent.carries)) throw new Error(LISTENING_PARENT)
+    if (Bool.not(parent.carries)) throw misuse("WARDIC_PARENT_WITHOUT_VARIANTS", LISTENING_PARENT)
     return parent.provided
   }
   return useVariantContext()
@@ -1151,7 +1151,7 @@ const variantChildBy = <C extends WardConfigValues>(internal: WardInternals, con
 export const configAtSetup = (setup: { readonly config: WardConfigValues; readonly pending: ReadonlyArray<string> }): WardConfigValues => {
   if (setup.pending.length === 0) return setup.config
   const fixed = Arr.findFirst(setup.pending, (key) => Bool.not(LOADS_AS_IT_GOES.has(key)))
-  if (Option.isSome(fixed)) throw new Error(loadingAtSetup(fixed.value))
+  if (Option.isSome(fixed)) throw misuse("WARDIC_KEY_LOADING_AT_SETUP", loadingAtSetup(fixed.value))
   const config = setup.config
   if (Bool.and(Arr.contains(setup.pending, "animate"), Predicate.isNotUndefined(config.variants))) return { ...config, animate: LOADING_NAMES as NonNullable<WardConfigValues["animate"]> }
   return config
@@ -1176,7 +1176,7 @@ const layoutArrivedIn = (arrive: ((projection: ProjectionSystem.Shape) => void) 
 
 
 export function wardWith(config: WardConfig, internal: WardInternals): Ward {
-  if (Predicate.isFunction(config)) throw new Error(WHOLE_ACCESSOR)
+  if (Predicate.isFunction(config)) throw misuse("WARDIC_CONFIG_AS_ACCESSOR", WHOLE_ACCESSOR)
   const runtime = useWardicRuntime()
   // Its Features (#511, ADR-0067), a Complete element's every one: what they register, a server
   // render's elements read too (the `colors` Feature's spaces).
@@ -1250,7 +1250,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // The values it starts from, read once (ADR-0003): its `initial`, or the one it inherits, or its
   // `animate` with `initial={false}` (its own, inherited, or its presence's first render, #134).
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
-  if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(initialConfig, node.inherited, presenceBlocks))) throw new Error(STARTS_AT_PENDING)
+  if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(initialConfig, node.inherited, presenceBlocks))) throw misuse("WARDIC_KEY_LOADING_AT_SETUP", STARTS_AT_PENDING)
   // Untracked as a whole: a target that's a store's (a store given as a hook's rune) is read here,
   // in the component's body, for its values now.
   const start = untrack(() => Spine.startOf(initialConfig, node.inherited, presenceBlocks, untrack))
@@ -1658,7 +1658,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   })
 
   const mount = (el: HTMLElement): Mounted => {
-    if (justLeft.has(el)) throw new Error(REMADE)
+    if (justLeft.has(el)) throw misuse("WARDIC_WARD_MADE_IN_SPREAD", REMADE)
     // The ward a component was given follows this element while it's mounted (#349): one at a time.
     let undrive: (() => void) | undefined
     if (Predicate.isNotUndefined(share)) {
@@ -2412,7 +2412,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   // Where it's made, its given parent's, or its given ward's (#349).
   const parent = variantParentOf(internal)
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(usePresenceContext())
-  if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(atSetup, VariantTree.inheritedContext(atSetup, parent), presenceBlocks))) throw new Error(STARTS_AT_PENDING)
+  if (Bool.and(Arr.contains(setup.pending, "animate"), VariantTree.startsAtAnimate(atSetup, VariantTree.inheritedContext(atSetup, parent), presenceBlocks))) throw misuse("WARDIC_KEY_LOADING_AT_SETUP", STARTS_AT_PENDING)
   const c = variantChildBy(internal, AnimationControls.uncontrolledOf(WARD_VIEW.snapshotOf(view)))
   const node = VariantTree.serverVariantNode(c, parent)
   const serverStart = Spine.startOf(c, node.inherited, presenceBlocks, untrack)
@@ -2540,7 +2540,7 @@ const sayEarly = (member: HandedOn): void => {
   if (Predicate.isUndefined(DEV)) return
   if (SAID_EARLY.has(member)) return
   SAID_EARLY.add(member)
-  console.warn(usedEarly(member))
+  report("WARDIC_RUNE_READ_TOO_EARLY", usedEarly(member))
 }
 
 /** The finished ward each function rune's ward hands on to, told it by {@link holderFinished}. */

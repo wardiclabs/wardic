@@ -1,0 +1,16 @@
+---
+title: WARDIC_RUNE_READ_TOO_EARLY
+description: "A function rune used a member of its ward in the rune's body, before the ward was made."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_RUNE_READ_TOO_EARLY
+
+A function rune used a member of its ward in the rune's body, before the ward was made.
+
+**Why:** A ward is made from all its runes, so it doesn't exist while one of them is still running. A member of it read there has nothing to read yet.
+
+**Fix:** Use the member where the ward is rendered, or in an effect or a callback the rune sets up, which run once the ward is made.
+
+[Every diagnostic](/diagnostics)

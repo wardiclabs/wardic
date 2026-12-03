@@ -29,6 +29,7 @@ import { opacityOf, until } from "./browser-helpers.ts"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
 import { useFeatureRegistry } from "../src/provider.tsx"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { pushedPointer } from "./pushed-pointer.ts"
 import { settle, wait } from "./reorder-scene.tsx"
@@ -131,6 +132,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV7: strict allows an instance's elements, an instance of domMax's too; a wardic.* still throws", async () => {
+    allowDiagnostic("WARDIC_COMPLETE_UNDER_STRICT", "INV7 makes it on purpose")
     const { w } = makeWard({ features: domMax, elements })
     let el!: HTMLElement
     mount(() => (

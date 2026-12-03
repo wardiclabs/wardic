@@ -66,6 +66,7 @@ import type { JSX } from "@solidjs/web"
 import { createEffect } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { Presence } from "../src/hooks/index.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { serve, type Tag, tagsOf } from "./ssr.ts"
 
 /** The DOM's projection, from the Renderer DomLive provides. */
@@ -429,6 +430,7 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
   })
 
   it("SV21: a key set both in a given ward and on its element throws on a server too (#349, #398)", () => {
+    allowDiagnostic("WARDIC_WARDREF_CONFLICT", "SV21 makes it on purpose")
     const Card = () => {
       const card = ward({ animate: { opacity: 1 } })
       // @ts-expect-error -- `animate` set twice (#398)

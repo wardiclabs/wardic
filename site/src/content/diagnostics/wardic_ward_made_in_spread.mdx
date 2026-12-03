@@ -1,0 +1,16 @@
+---
+title: WARDIC_WARD_MADE_IN_SPREAD
+description: "`ward(config)` was called inside a spread, so a new ward was made each time the element's props ran."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_WARD_MADE_IN_SPREAD
+
+`ward(config)` was called inside a spread, so a new ward was made each time the element's props ran.
+
+**Why:** Solid 2 runs a spread's expression again on every run of the element's props. A ward made there is a new ward each time, and the one before it is lost mid-animation.
+
+**Fix:** Make the ward once, in the component's body, and spread that: `const card = ward(config)`, then `<div {...card} />`.
+
+[Every diagnostic](/diagnostics)

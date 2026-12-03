@@ -60,7 +60,7 @@ import {
 } from "./runtime.ts"
 import type * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import { WAITING_ENV_FIX, WAITING_ENV_LINE } from "./messages.ts"
-import { reporterLayer } from "./diagnostics.ts"
+import { misuse, reporterLayer } from "./diagnostics.ts"
 import { warnWithoutSpans } from "./spans-check.ts"
 import { onSettledClientOnly, reactivityIn, untracked } from "./solid-reactivity.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
@@ -257,7 +257,7 @@ export function useElementFeatures(internal: Feature.ElementFeatures): Feature.F
   const { brings, instance } = internal
   const complete = internal.complete === true
   const section = useFeatureSection()
-  if (DEV && complete && section.strict) throw new Error(Feature.strictMessage("wardic.*, wardic.create, ward()", "w.*, w.create, w.ward()", STRICT_UNDER))
+  if (DEV && complete && section.strict) throw misuse("WARDIC_COMPLETE_UNDER_STRICT", Feature.strictMessage("wardic.*, wardic.create, ward()", "w.*, w.create, w.ward()", STRICT_UNDER))
   // A Wardic instance's element (#516): its instance's Features, given at once or loaded, beside its section's;
   // and what it brings besides, a hooks Reorder row's (the Reorder round's RF3), where it brings any.
   if (Predicate.isNotUndefined(instance)) return broughtBeside(Feature.joinSections(section, useInstanceFeatures(instance)), brings)

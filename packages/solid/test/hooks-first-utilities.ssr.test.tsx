@@ -3,7 +3,8 @@
 // else of Wardic's. So a utility can be written by an app the same way, and what's private can't
 // creep back into one. Read with TypeScript's own parser, as `entries.ssr.test.tsx` reads the entries.
 //
-// - HU1: each utility's imports: Solid's, Effect's, or names `hooks/index.ts` exports.
+// - HU1: each utility's imports: Solid's, Effect's, names `hooks/index.ts` exports, or the binding's
+//   coded `misuse` and `report`.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import ts from "typescript"
@@ -16,6 +17,13 @@ const UTILITIES: ReadonlyArray<string> = ["presence.tsx", "elements.tsx", "reord
 
 /** What a utility may import from outside Wardic. */
 const outside = (source: string): boolean => source === "solid-js" || source === "@solidjs/web" || source.startsWith("effect/")
+
+/**
+ * The binding's coded diagnostics: a utility's misuse said in Wardic's words, with its code. It gives a
+ * utility no capability an app's lacks; an app's utility says its misuse its own way.
+ */
+const DIAGNOSTICS = "../diagnostics.ts"
+const CODED = new Set(["misuse", "report"])
 
 const parsed = (file: string): ts.SourceFile => ts.createSourceFile(file, readFileSync(join(HOOKS, file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 
@@ -49,6 +57,7 @@ describe("the hooks' utility components (probe: hooks-first)", () => {
     const exported = publicNames()
     const private_ = importsOf(file).flatMap(({ from, names }) => {
       if (outside(from)) return []
+      if (from === DIAGNOSTICS) return names.filter((name) => !CODED.has(name)).map((name) => `${name} from "${from}"`)
       if (!from.startsWith("./")) return [`${names.join(", ")} from "${from}"`]
       return names.filter((name) => !exported.has(name)).map((name) => `${name} from "${from}"`)
     })

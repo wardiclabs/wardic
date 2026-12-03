@@ -1,0 +1,16 @@
+---
+title: WARDIC_HOOK_WARD_IN_WARDREF
+description: "A ward `createWard` made was given to a component's `wardRef`."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_HOOK_WARD_IN_WARDREF
+
+A ward `createWard` made was given to a component's `wardRef`.
+
+**Why:** `wardRef` drives a ward made with `ward(config)`, or calls a function with the component's own ward. A hooks ward finds its Subject by its spread, so given to `wardRef` it never would, and nothing it says would move.
+
+**Fix:** Spread the ward on the element (`{...ward}`), or on a component that forwards its `ref`.
+
+[Every diagnostic](/diagnostics)

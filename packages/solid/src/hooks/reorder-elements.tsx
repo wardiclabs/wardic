@@ -29,6 +29,7 @@ import { createGrip, type DraggingWard } from "./drag.ts"
 import type { HookWardOf } from "./ward.ts"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
 import type { Rune, RuneConfig } from "./rune.ts"
+import { misuse } from "../diagnostics.ts"
 
 /** What makes a group's list: `createReorder`, as an app has it. */
 export type ListMaker = (source: ReorderSource<unknown>) => ListOf
@@ -255,7 +256,7 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
     }
     const list = listOf(source)
     const groupRef = untrack(() => own.groupRef)
-    if (isGroup(groupRef)) throw new Error(GIVEN_GROUP)
+    if (isGroup(groupRef)) throw misuse("WARDIC_REORDER_REF_NOT_FUNCTION", GIVEN_GROUP)
     if (Predicate.isFunction(groupRef)) groupRef(list)
     const Element = UndefinedOr.getOrThrow(elements[UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "ul", onDefined: identity })])
     const rest = omit(props, ...GROUP_KEPT)
@@ -268,14 +269,15 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
 
   const Item = (props: Record<string, unknown>): JSX.Element => {
     const list = useContext(ListContext)
-    if (Predicate.isNull(list)) throw new Error("Reorder.Item must be a child of Reorder.Group")
+    if (Predicate.isNull(list))
+      throw misuse("WARDIC_REORDER_ITEM_OUTSIDE_GROUP", "Reorder.Item must be a child of Reorder.Group: render each item inside its group's children.")
     const own = props as unknown as ItemProps
     const Element = plainOf(UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "li", onDefined: identity }))
     // Its row a plain ward of its group's behaviour and its own props (probe: behaviour-runes, Q12): what
     // an app writes, `createWard(list.item(value), ...)`.
     const row = untrack(() => createWard(list.item(own.value), itemRuneOf(props) as RuneConfig)) as object
     const wardRef = untrack(() => own.wardRef)
-    if (isWard(wardRef)) throw new Error(GIVEN_WARD)
+    if (isWard(wardRef)) throw misuse("WARDIC_REORDER_REF_NOT_FUNCTION", GIVEN_WARD)
     if (Predicate.isFunction(wardRef)) wardRef(row)
     // Its spread's props, as a spread of it reads them: called with nothing, as Solid's `merge` calls a
     // ward it spreads (#495), for the keyboard attributes and the drag's style a row's binding gives
@@ -306,7 +308,7 @@ export const reorderElementsOf = (elements: Readonly<Record<string, Component<Re
    */
   const Grip = (props: Record<string, unknown>): JSX.Element => {
     const row = useContext(RowContext)
-    if (Predicate.isNull(row)) throw new Error("Reorder.Grip must be inside a Reorder.Item")
+    if (Predicate.isNull(row)) throw misuse("WARDIC_REORDER_ITEM_OUTSIDE_GROUP", "Reorder.Grip must be inside a Reorder.Item: render it among its item's children.")
     const own = props as unknown as { readonly as?: string | undefined; readonly ref?: unknown }
     const tag = UndefinedOr.match(untrack(() => own.as), { onUndefined: () => "button", onDefined: identity })
     const Element = plainOf(tag)

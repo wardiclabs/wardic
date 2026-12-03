@@ -27,6 +27,7 @@ import { createSignal, Errored, flush, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { resetScene } from "./reorder-scene.tsx"
 
@@ -203,6 +204,7 @@ describe("a ward that only listens (#398)", () => {
   })
 
   it("LW7: ward(…, { parent: card }) naming a Listening ward is an error with the ways out", async () => {
+    allowDiagnostic("WARDIC_PARENT_WITHOUT_VARIANTS", "LW7 makes it on purpose")
     const message = await caught(() => {
       const card = ward()
       ward({ variants: { shown: { opacity: 1 } } }, { parent: card })
@@ -213,6 +215,7 @@ describe("a ward that only listens (#398)", () => {
   })
 
   it("LW8: a ward that carries its variants keeps its node's keys; any other key goes on the element", async () => {
+    allowDiagnostic("WARDIC_WARDREF_CONFLICT", "LW8 makes it on purpose")
     const variants = { rest: { opacity: 0.5 }, out: { opacity: 0 } }
     const node = await caught(() => {
       const card = ward({ variants })

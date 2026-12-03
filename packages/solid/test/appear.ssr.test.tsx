@@ -545,6 +545,7 @@ describe("Appear animations on a server, on Solid 2 (#48, ADR-0044)", () => {
 
   it("AR19: a key setup fixes, still loading on a server, is the client's error", () => {
     allowDiagnostic("SSR_RENDER_ERROR_CONTAINED", "the test makes the error on purpose, and its <Errored> contains it")
+    allowDiagnostic("WARDIC_KEY_LOADING_AT_SETUP", "AR19 makes it on purpose")
     const Card = () => {
       const layout = after(20, true as const)
       const card = ward({ animate: { x: 100 }, layout: () => layout() })

@@ -152,6 +152,7 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
   })
 
   it("GW4: a key set both in a given ward and on its element is an error naming it", async () => {
+    allowDiagnostic("WARDIC_WARDREF_CONFLICT", "GW4 makes it on purpose")
     const twice = await caught(() => {
       const card = ward({ animate: { opacity: 1 } })
       // @ts-expect-error -- `animate` set both in the given ward and on the element (#398)
@@ -223,6 +224,7 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
   })
 
   it("GW6: made outside its element's variant parent with no parent, an error; inherit: false and a chosen parent are fine", async () => {
+    allowDiagnostic("WARDIC_WARDREF_CONFLICT", "GW6 makes it on purpose")
     const VARIANTS = { closed: { opacity: 0 }, open: { opacity: 1 } }
     const orphan = await caught(() => {
       const list = ward({ variants: { closed: {}, open: {} }, initial: "closed", animate: "open" })

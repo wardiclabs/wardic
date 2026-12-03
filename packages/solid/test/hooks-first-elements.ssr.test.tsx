@@ -14,6 +14,7 @@ import { type JSX, renderToString } from "@solidjs/web"
 import { ward, wardic } from "@wardic/solid"
 import { describe, expect, it, vi } from "vitest"
 import { createWard } from "../src/hooks/index.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { serve } from "./ssr.ts"
 
 describe("a hook ward on what a component renders, on a server (probe: hooks-first)", () => {
@@ -54,6 +55,7 @@ describe("a hook ward on what a component renders, on a server (probe: hooks-fir
   })
 
   it("DW5: a ward createWard made, given to a component's wardRef to drive, is refused, naming its spread; one ward(config) made still drives", () => {
+    allowDiagnostic("WARDIC_HOOK_WARD_IN_WARDREF", "DW5 makes it on purpose")
     const refused = /a ward createWard made isn't given to wardRef to drive\. Spread it on the element/
     const onATag = (): string =>
       serve(() => {

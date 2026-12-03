@@ -24,6 +24,7 @@ import { ward, wardic, WardicProvider } from "@wardic/solid"
 import { createMemo, createSignal, Errored, flush, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const frames = async (n: number): Promise<void> => {
@@ -280,6 +281,7 @@ describe("a ward's element that comes after mount, or comes back, on Solid 2 (#4
   })
 
   it("LE12: an element rendered without the ref forwarded to it still throws, at mount and later", async () => {
+    allowDiagnostic("WARDIC_REF_NOT_FORWARDED", "LE12 makes it on purpose")
     const NoRef = (props: { readonly shown: boolean; readonly ref?: JSX.Ref<HTMLDivElement> }) => (
       <Show when={props.shown}>
         <div data-later />

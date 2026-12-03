@@ -1,0 +1,16 @@
+---
+title: WARDIC_KEY_LOADING_AT_SETUP
+description: "A key was still loading when its ward was made."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_KEY_LOADING_AT_SETUP
+
+A key was still loading when its ward was made.
+
+**Why:** A ward reads some keys once, as it's made: where it starts, and what it's set up with. A key whose async source hasn't resolved has nothing to read then.
+
+**Fix:** Give the key a value to start from, such as an `initial`, or make the ward once its data is in, inside the `<Loading>` that waits for it.
+
+[Every diagnostic](/diagnostics)

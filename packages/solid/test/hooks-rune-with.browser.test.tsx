@@ -13,6 +13,7 @@ import { createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { createRune, createRuneWith, createWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle } from "./reorder-scene.tsx"
 
@@ -105,6 +106,7 @@ describe("createRuneWith (probe: behaviour-runes, the rune-with grill)", () => {
   })
 
   it("CW3: development refuses a clash, a second API and a bare function, a ref's API is read-only, and a rune given twice is never changed", () => {
+    allowDiagnostic("WARDIC_RUNE_WITH_INVALID", "CW3 makes it on purpose")
     const TRACK = { transition: { type: "tween" as const, duration: 0.05 } }
     // Development's word, checked through a call the types don't see: for a plain rune they refuse a clash and
     // a second API, and a bare function anywhere, before any of them runs.
