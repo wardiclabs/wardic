@@ -37,7 +37,7 @@
  * in the system's temp folder, goes at the end unless `--keep`.
  */
 import { execFileSync, spawn } from "node:child_process"
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { chromium } from "playwright"
@@ -87,9 +87,11 @@ const ALL: ReadonlyArray<Fixture> = [
     ssr: true,
     nodeImport: { spec: "@wardic/solid", dist: "/dist/server/index.js" },
     lazyFeatures: "dist/client/.vite/manifest.json",
+    // A coded diagnostic's footer (solid-next): development's alone.
+    devOnly: "next.wardic.dev/diagnostics",
   },
   { name: "solid1-compiled", installs: ["core", "dom", "solid"], ssr: false },
-  { name: "solid2-compiled", installs: ["core", "dom", "solid"], ssr: false, lazyFeatures: "dist/.vite/manifest.json" },
+  { name: "solid2-compiled", installs: ["core", "dom", "solid"], ssr: false, lazyFeatures: "dist/.vite/manifest.json", devOnly: "next.wardic.dev/diagnostics" },
   // `@wardic/foldkit` on Vite, client-rendered (#791, Q12), packed and installed as the others.
   { name: "foldkit-vite", installs: ["core", "dom", "foldkit"], ssr: false, drag: false },
   // `@wardic/foldkit` server-rendered and hydrated (#794, Q12): Node's import reads the package's `node` condition.
@@ -178,7 +180,8 @@ for (const fixture of fixtures) {
   if (fixture.devOnly !== undefined) {
     const text = fixture.devOnly
     await step(`${fixture.name}: its production build carries no dev-only code`, () => {
-      const assets = join(dir, "dist", "assets")
+      // A client-rendered app's assets, or a server-rendered one's client half (SolidStart's `dist/client`).
+      const assets = [join(dir, "dist", "assets"), join(dir, "dist", "client", "assets")].find((path) => existsSync(path))!
       const found = readdirSync(assets).filter((name) => name.endsWith(".js") && readFileSync(join(assets, name), "utf8").includes(text))
       if (found.length > 0) throw new Error(`"${text}" is in ${found.join(", ")}`)
     })

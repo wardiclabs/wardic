@@ -12,7 +12,6 @@
 import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { DEV, type DiagnosticCode, type DiagnosticEvent, getOwner, OBSERVE } from "solid-js"
 
@@ -49,23 +48,24 @@ const printedOf = (code: Code, event: DiagnosticEvent): string =>
   ].join("\n")
 
 /**
- * `code` on Solid's channel, under the current owner, at `warn`: Solid prints an `error` with its own
- * footer, which names its docs and its skill. `undefined` in production, where Solid has no channel.
+ * `code` on Solid's channel, under the current owner, at `warn` (Solid prints an `error` with its own
+ * footer, which names its docs and its skill), and what's printed for it. Development's alone.
  */
-const emitted = (code: Code, message: string): DiagnosticEvent | undefined => {
-  if (Predicate.isUndefined(OBSERVE)) return undefined
-  // Solid's codes are a closed list: a Wardic one is carried as one of its own.
-  return OBSERVE.diagnostics.emit({ code: code as unknown as DiagnosticCode, kind: "render", severity: "warn", message: coded(code, message) }, getOwner())
-}
+const emittedInDev = (code: Code, message: string): string =>
+  UndefinedOr.match(OBSERVE, {
+    onUndefined: () => coded(code, message),
+    // Solid's codes are a closed list: a Wardic one is carried as one of its own.
+    onDefined: (observe) =>
+      printedOf(code, observe.diagnostics.emit({ code: code as unknown as DiagnosticCode, kind: "render", severity: "warn", message: coded(code, message) }, getOwner())),
+  })
 
 /**
  * Reports `code` in development, `message` saying what happened and its fix: on Solid's channel, under
- * the current owner, and printed. Nothing in production, where Solid has no channel.
+ * the current owner, and printed. Nothing in production: under `DEV`, which Solid's production build
+ * leaves undefined, so a bundle drops it, the footer's text with it.
  */
 export const report = (code: Code, message: string): void => {
-  const event = emitted(code, message)
-  if (Predicate.isUndefined(event) || Predicate.isUndefined(DEV)) return
-  console.warn(printedOf(code, event))
+  if (DEV) console.warn(emittedInDev(code, message))
 }
 
 /**
@@ -81,5 +81,7 @@ export const reporterLayer: Layer.Layer<never> = Layer.succeed(Diagnostic.Report
  * throw, its message `code`'s line, with its owners and its code's footer the first time. In production,
  * the line alone.
  */
-export const misuse = (code: Code, message: string): Error =>
-  new Error(UndefinedOr.match(emitted(code, message), { onUndefined: () => coded(code, message), onDefined: (event) => printedOf(code, event) }))
+export const misuse = (code: Code, message: string): Error => {
+  if (DEV) return new Error(emittedInDev(code, message))
+  return new Error(coded(code, message))
+}
