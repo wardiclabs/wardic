@@ -17,6 +17,8 @@ PROTOTYPE, throwaway (#1038 slice 0). Runs in headless Chromium (Playwright 1.59
 
 ~~**For Q40:** accept, with `frameTime` on BrowserHost. Firefox is the open risk (see Not verified).~~ **Superseded by the follow-up:** accept with the plain adapter (never later than dom in any browser), or with eui-ev if rule 3 across chains is wanted. No fallback to DomClock is needed.
 
+**Decided (2026-12-03, Q40 revised):** **DomClock in the browser,** exact by construction, and nothing new on the per-frame path. **The plain adapter as a test layer only** (`WardicHtml.layerTest`), running Wardic's frames from `TestAnimationFrames`, where test frames are synthetic and its early-frame edge doesn't matter. Reduced motion from `MediaQueries` either way.
+
 ## Rerun
 
 From `.tmp/1038/probes`. The worktree has no `node_modules`, so `drive.mjs` builds the probe itself with `p9-frames/build.ts` instead of `run.mjs`'s `bun build`.
