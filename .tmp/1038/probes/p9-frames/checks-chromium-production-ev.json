@@ -1,0 +1,9258 @@
+{
+  "rules-dom": {
+    "log": [
+      {
+        "at": 78.8,
+        "frame": 0,
+        "ev": "env",
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+        "crossOriginIsolated": true,
+        "timerStepMs": 0.005,
+        "cell": "dom"
+      },
+      {
+        "at": 95.1,
+        "frame": 3,
+        "ev": "=== R1: a callback is never called inside requestFrame"
+      },
+      {
+        "at": 95.3,
+        "frame": 3,
+        "ev": "asked r1",
+        "calledInsideRequestFrame": false
+      },
+      {
+        "at": 111.8,
+        "frame": 4,
+        "ev": "run",
+        "name": "r1",
+        "t": 111.6
+      },
+      {
+        "at": 145.4,
+        "frame": 6,
+        "ev": "=== R2-R4: order, a cancel before the frame, an ask and a cancel inside it, a throw"
+      },
+      {
+        "at": 145.6,
+        "frame": 6,
+        "ev": "asked a b c d f, cancelled b"
+      },
+      {
+        "at": 162.4,
+        "frame": 7,
+        "ev": "run",
+        "name": "a",
+        "t": 161.6
+      },
+      {
+        "at": 162.4,
+        "frame": 7,
+        "ev": "a: asked e, cancelled c"
+      },
+      {
+        "at": 162.4,
+        "frame": 7,
+        "ev": "run",
+        "name": "d (throws)",
+        "t": 161.6
+      },
+      {
+        "at": 162.7,
+        "frame": 7,
+        "ev": "run",
+        "name": "f",
+        "t": 161.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 178.7,
+        "frame": 8,
+        "ev": "run",
+        "name": "e (asked inside a)",
+        "t": 178.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 212.3,
+        "frame": 10,
+        "ev": "=== R5: across sources, the source idle: ask p, a native rAF x, ask q, in one task"
+      },
+      {
+        "at": 212.5,
+        "frame": 10,
+        "ev": "asked p, x, q"
+      },
+      {
+        "at": 228.8,
+        "frame": 11,
+        "ev": "run",
+        "name": "p",
+        "t": 228.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 228.8,
+        "frame": 11,
+        "ev": "run",
+        "name": "x (native rAF)",
+        "t": 228.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 228.8,
+        "frame": 11,
+        "ev": "run",
+        "name": "q",
+        "t": 228.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 278.9,
+        "frame": 14,
+        "ev": "=== R6a: asked from a rAF callback earlier in the frame, the source idle"
+      },
+      {
+        "at": 295.4,
+        "frame": 15,
+        "ev": "early: asked i"
+      },
+      {
+        "at": 312.1,
+        "frame": 16,
+        "ev": "run",
+        "name": "i (asked in the early rAF callback)",
+        "t": 311.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 345.6,
+        "frame": 18,
+        "ev": "=== R6b: the same, with an ask made in a task before the frame (the source listening)"
+      },
+      {
+        "at": 345.8,
+        "frame": 18,
+        "ev": "asked h, armed the early callback"
+      },
+      {
+        "at": 362.3,
+        "frame": 19,
+        "ev": "early: asked j"
+      },
+      {
+        "at": 362.3,
+        "frame": 19,
+        "ev": "run",
+        "name": "h (asked in the task)",
+        "t": 361.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 379,
+        "frame": 20,
+        "ev": "run",
+        "name": "j (asked in the early rAF callback)",
+        "t": 378.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 412.3,
+        "frame": 22,
+        "ev": "=== R8: the source listening (a loop re-asks each frame), a task runs 25 ms, past the next vsync, then asks k"
+      },
+      {
+        "at": 487.3,
+        "frame": 25,
+        "ev": "asked k after a 25 ms task",
+        "tl": 461.6,
+        "lastFrameT": 461.6
+      },
+      {
+        "at": 487.4,
+        "frame": 26,
+        "ev": "run",
+        "name": "k (asked at the end of a 25 ms task)",
+        "t": 478.3,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 562.4,
+        "frame": 31,
+        "ev": "=== R7: 30 frames of a Clock-like loop (each frame: ask the next, ask a gate-like flush, cancel it)"
+      },
+      {
+        "at": 1128.9,
+        "frame": 65,
+        "ev": "R7 counts",
+        "frames": 30,
+        "loopFrames": 30,
+        "duringLoop": {
+          "rafRequests": 59,
+          "rafCancels": 29,
+          "listens": 0,
+          "offs": 0
+        },
+        "includingIdle": {
+          "rafRequests": 59,
+          "rafCancels": 29,
+          "listens": 0,
+          "offs": 0
+        },
+        "wholePage": {
+          "rafRequests": 78,
+          "rafCancels": 31,
+          "listens": 0,
+          "offs": 0
+        }
+      },
+      {
+        "at": 1129,
+        "frame": 65,
+        "ev": "frame facts",
+        "frames": 65,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": []
+      }
+    ],
+    "errors": [
+      "p9: d throws, on purpose"
+    ]
+  },
+  "rules-eui-ev": {
+    "log": [
+      {
+        "at": 77.3,
+        "frame": 0,
+        "ev": "env",
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+        "crossOriginIsolated": true,
+        "timerStepMs": 0.005,
+        "cell": "eui-ev"
+      },
+      {
+        "at": 79,
+        "frame": 3,
+        "ev": "=== R1: a callback is never called inside requestFrame"
+      },
+      {
+        "at": 79.1,
+        "frame": 3,
+        "ev": "asked r1",
+        "calledInsideRequestFrame": false
+      },
+      {
+        "at": 95.8,
+        "frame": 4,
+        "ev": "run",
+        "name": "r1",
+        "t": 95.6
+      },
+      {
+        "at": 129.7,
+        "frame": 6,
+        "ev": "=== R2-R4: order, a cancel before the frame, an ask and a cancel inside it, a throw"
+      },
+      {
+        "at": 130,
+        "frame": 6,
+        "ev": "asked a b c d f, cancelled b"
+      },
+      {
+        "at": 146.3,
+        "frame": 7,
+        "ev": "run",
+        "name": "a",
+        "t": 145.6
+      },
+      {
+        "at": 146.3,
+        "frame": 7,
+        "ev": "a: asked e, cancelled c"
+      },
+      {
+        "at": 146.4,
+        "frame": 7,
+        "ev": "run",
+        "name": "d (throws)",
+        "t": 145.6
+      },
+      {
+        "at": 146.8,
+        "frame": 7,
+        "ev": "run",
+        "name": "f",
+        "t": 145.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 163.1,
+        "frame": 8,
+        "ev": "run",
+        "name": "e (asked inside a)",
+        "t": 162.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 196.3,
+        "frame": 10,
+        "ev": "=== R5: across sources, the source idle: ask p, a native rAF x, ask q, in one task"
+      },
+      {
+        "at": 196.6,
+        "frame": 10,
+        "ev": "asked p, x, q"
+      },
+      {
+        "at": 212.9,
+        "frame": 11,
+        "ev": "run",
+        "name": "p",
+        "t": 212.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 212.9,
+        "frame": 11,
+        "ev": "run",
+        "name": "q",
+        "t": 212.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 213,
+        "frame": 11,
+        "ev": "run",
+        "name": "x (native rAF)",
+        "t": 212.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 262.9,
+        "frame": 14,
+        "ev": "=== R6a: asked from a rAF callback earlier in the frame, the source idle"
+      },
+      {
+        "at": 279.6,
+        "frame": 15,
+        "ev": "early: asked i"
+      },
+      {
+        "at": 296.3,
+        "frame": 16,
+        "ev": "run",
+        "name": "i (asked in the early rAF callback)",
+        "t": 295.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 329.6,
+        "frame": 18,
+        "ev": "=== R6b: the same, with an ask made in a task before the frame (the source listening)"
+      },
+      {
+        "at": 329.8,
+        "frame": 18,
+        "ev": "asked h, armed the early callback"
+      },
+      {
+        "at": 346.3,
+        "frame": 19,
+        "ev": "early: asked j"
+      },
+      {
+        "at": 346.3,
+        "frame": 19,
+        "ev": "run",
+        "name": "h (asked in the task)",
+        "t": 345.6,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 362.9,
+        "frame": 20,
+        "ev": "run",
+        "name": "j (asked in the early rAF callback)",
+        "t": 362.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 396.2,
+        "frame": 22,
+        "ev": "=== R8: the source listening (a loop re-asks each frame), a task runs 25 ms, past the next vsync, then asks k"
+      },
+      {
+        "at": 471.5,
+        "frame": 25,
+        "ev": "asked k after a 25 ms task",
+        "tl": 445.6,
+        "lastFrameT": 445.6
+      },
+      {
+        "at": 471.5,
+        "frame": 26,
+        "ev": "run",
+        "name": "k (asked at the end of a 25 ms task)",
+        "t": 462.2,
+        "timelineEqualsT": true
+      },
+      {
+        "at": 546.3,
+        "frame": 31,
+        "ev": "=== R7: 30 frames of a Clock-like loop (each frame: ask the next, ask a gate-like flush, cancel it)"
+      },
+      {
+        "at": 1112.7,
+        "frame": 65,
+        "ev": "R7 counts",
+        "frames": 30,
+        "loopFrames": 30,
+        "duringLoop": {
+          "rafRequests": 31,
+          "rafCancels": 1,
+          "listens": 1,
+          "offs": 1
+        },
+        "includingIdle": {
+          "rafRequests": 31,
+          "rafCancels": 1,
+          "listens": 1,
+          "offs": 1
+        },
+        "wholePage": {
+          "rafRequests": 50,
+          "rafCancels": 7,
+          "listens": 7,
+          "offs": 7
+        }
+      },
+      {
+        "at": 1112.7,
+        "frame": 65,
+        "ev": "frame facts",
+        "frames": 65,
+        "tlMismatch": 0,
+        "repeats": 1,
+        "mismatchSamples": [],
+        "repeatSamples": [
+          {
+            "i": 2,
+            "t": 66.664,
+            "sinceLastRanMs": 0.6550006866455078
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "p9: d throws, on purpose"
+    ]
+  },
+  "cold-dom": {
+    "log": [
+      {
+        "at": 77.7,
+        "frame": 0,
+        "ev": "env",
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+        "crossOriginIsolated": true,
+        "timerStepMs": 0.005,
+        "cell": "dom"
+      },
+      {
+        "at": 121.2,
+        "frame": 5,
+        "ev": "=== S0: a write outside a tick, the Clock idle (a drag's move with nothing animating)"
+      },
+      {
+        "at": 121.3,
+        "frame": 5,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 10 })"
+      },
+      {
+        "at": 121.4,
+        "frame": 5,
+        "ev": "ask",
+        "name": "gate#1"
+      },
+      {
+        "at": 138.2,
+        "frame": 6,
+        "ev": "run",
+        "name": "gate#1",
+        "t": 137.3
+      },
+      {
+        "at": 139,
+        "frame": 6,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(10px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 171.4,
+        "frame": 8,
+        "ev": "frames",
+        "frames": [
+          "5@120.6",
+          "6@137.3",
+          "7@154",
+          "8@170.6"
+        ]
+      },
+      {
+        "at": 254.6,
+        "frame": 13,
+        "ev": "=== S1: Cold start from a task: animate(a, { x: [0, 600] }, 2 s linear)"
+      },
+      {
+        "at": 254.8,
+        "frame": 13,
+        "ev": "call",
+        "what": "animate(a)"
+      },
+      {
+        "at": 258.1,
+        "frame": 13,
+        "ev": "ask",
+        "name": "gate#2"
+      },
+      {
+        "at": 260.2,
+        "frame": 13,
+        "ev": "ask",
+        "name": "clock#3"
+      },
+      {
+        "at": 271.4,
+        "frame": 14,
+        "ev": "run",
+        "name": "gate#2",
+        "t": 270.6
+      },
+      {
+        "at": 271.6,
+        "frame": 14,
+        "ev": "draw",
+        "el": "a",
+        "transform": "none",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 271.6,
+        "frame": 14,
+        "ev": "run",
+        "name": "clock#3",
+        "t": 270.6
+      },
+      {
+        "at": 272.1,
+        "frame": 14,
+        "ev": "ask",
+        "name": "gate#4"
+      },
+      {
+        "at": 272.1,
+        "frame": 14,
+        "ev": "cancel",
+        "name": "gate#4"
+      },
+      {
+        "at": 272.2,
+        "frame": 14,
+        "ev": "ask",
+        "name": "clock#5"
+      },
+      {
+        "at": 272.2,
+        "frame": 14,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(5px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 288.1,
+        "frame": 15,
+        "ev": "run",
+        "name": "clock#5",
+        "t": 287.3
+      },
+      {
+        "at": 288.3,
+        "frame": 15,
+        "ev": "ask",
+        "name": "gate#6"
+      },
+      {
+        "at": 288.3,
+        "frame": 15,
+        "ev": "cancel",
+        "name": "gate#6"
+      },
+      {
+        "at": 288.4,
+        "frame": 15,
+        "ev": "ask",
+        "name": "clock#7"
+      },
+      {
+        "at": 288.5,
+        "frame": 15,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(9.9995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 304.6,
+        "frame": 16,
+        "ev": "run",
+        "name": "clock#7",
+        "t": 304
+      },
+      {
+        "at": 304.7,
+        "frame": 16,
+        "ev": "ask",
+        "name": "gate#8"
+      },
+      {
+        "at": 304.7,
+        "frame": 16,
+        "ev": "cancel",
+        "name": "gate#8"
+      },
+      {
+        "at": 304.8,
+        "frame": 16,
+        "ev": "ask",
+        "name": "clock#9"
+      },
+      {
+        "at": 304.9,
+        "frame": 16,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(14.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 321.3,
+        "frame": 17,
+        "ev": "run",
+        "name": "clock#9",
+        "t": 320.6
+      },
+      {
+        "at": 321.5,
+        "frame": 17,
+        "ev": "ask",
+        "name": "gate#10"
+      },
+      {
+        "at": 321.5,
+        "frame": 17,
+        "ev": "cancel",
+        "name": "gate#10"
+      },
+      {
+        "at": 321.6,
+        "frame": 17,
+        "ev": "ask",
+        "name": "clock#11"
+      },
+      {
+        "at": 321.7,
+        "frame": 17,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(19.9985px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 338,
+        "frame": 18,
+        "ev": "run",
+        "name": "clock#11",
+        "t": 337.3
+      },
+      {
+        "at": 338.1,
+        "frame": 18,
+        "ev": "ask",
+        "name": "gate#12"
+      },
+      {
+        "at": 338.1,
+        "frame": 18,
+        "ev": "cancel",
+        "name": "gate#12"
+      },
+      {
+        "at": 338.3,
+        "frame": 18,
+        "ev": "ask",
+        "name": "clock#13"
+      },
+      {
+        "at": 338.3,
+        "frame": 18,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(24.998px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 354.3,
+        "frame": 19,
+        "ev": "run",
+        "name": "clock#13",
+        "t": 354
+      },
+      {
+        "at": 354.4,
+        "frame": 19,
+        "ev": "ask",
+        "name": "gate#14"
+      },
+      {
+        "at": 354.4,
+        "frame": 19,
+        "ev": "cancel",
+        "name": "gate#14"
+      },
+      {
+        "at": 354.5,
+        "frame": 19,
+        "ev": "ask",
+        "name": "clock#15"
+      },
+      {
+        "at": 354.6,
+        "frame": 19,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(29.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 371,
+        "frame": 20,
+        "ev": "run",
+        "name": "clock#15",
+        "t": 370.6
+      },
+      {
+        "at": 371.1,
+        "frame": 20,
+        "ev": "ask",
+        "name": "gate#16"
+      },
+      {
+        "at": 371.1,
+        "frame": 20,
+        "ev": "cancel",
+        "name": "gate#16"
+      },
+      {
+        "at": 371.2,
+        "frame": 20,
+        "ev": "ask",
+        "name": "clock#17"
+      },
+      {
+        "at": 371.2,
+        "frame": 20,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(34.9985px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 388,
+        "frame": 21,
+        "ev": "run",
+        "name": "clock#17",
+        "t": 387.3
+      },
+      {
+        "at": 388.1,
+        "frame": 21,
+        "ev": "ask",
+        "name": "gate#18"
+      },
+      {
+        "at": 388.1,
+        "frame": 21,
+        "ev": "cancel",
+        "name": "gate#18"
+      },
+      {
+        "at": 388.2,
+        "frame": 21,
+        "ev": "ask",
+        "name": "clock#19"
+      },
+      {
+        "at": 388.2,
+        "frame": 21,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(39.998px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 404.7,
+        "frame": 22,
+        "ev": "run",
+        "name": "clock#19",
+        "t": 404
+      },
+      {
+        "at": 404.8,
+        "frame": 22,
+        "ev": "ask",
+        "name": "gate#20"
+      },
+      {
+        "at": 404.8,
+        "frame": 22,
+        "ev": "cancel",
+        "name": "gate#20"
+      },
+      {
+        "at": 404.9,
+        "frame": 22,
+        "ev": "ask",
+        "name": "clock#21"
+      },
+      {
+        "at": 405,
+        "frame": 22,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(44.9975px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 421.3,
+        "frame": 23,
+        "ev": "run",
+        "name": "clock#21",
+        "t": 420.6
+      },
+      {
+        "at": 421.5,
+        "frame": 23,
+        "ev": "ask",
+        "name": "gate#22"
+      },
+      {
+        "at": 421.5,
+        "frame": 23,
+        "ev": "cancel",
+        "name": "gate#22"
+      },
+      {
+        "at": 421.6,
+        "frame": 23,
+        "ev": "ask",
+        "name": "clock#23"
+      },
+      {
+        "at": 421.7,
+        "frame": 23,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(49.997px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 437.9,
+        "frame": 24,
+        "ev": "run",
+        "name": "clock#23",
+        "t": 437.3
+      },
+      {
+        "at": 438,
+        "frame": 24,
+        "ev": "ask",
+        "name": "gate#24"
+      },
+      {
+        "at": 438,
+        "frame": 24,
+        "ev": "cancel",
+        "name": "gate#24"
+      },
+      {
+        "at": 438.1,
+        "frame": 24,
+        "ev": "ask",
+        "name": "clock#25"
+      },
+      {
+        "at": 438.1,
+        "frame": 24,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(54.9965px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 454.7,
+        "frame": 25,
+        "ev": "=== S2: warm Retarget from a task: animate(a, { x: 0 }, 2 s linear), replacing the running one"
+      },
+      {
+        "at": 454.7,
+        "frame": 25,
+        "ev": "run",
+        "name": "clock#25",
+        "t": 454
+      },
+      {
+        "at": 454.8,
+        "frame": 25,
+        "ev": "ask",
+        "name": "gate#26"
+      },
+      {
+        "at": 454.8,
+        "frame": 25,
+        "ev": "cancel",
+        "name": "gate#26"
+      },
+      {
+        "at": 454.9,
+        "frame": 25,
+        "ev": "ask",
+        "name": "clock#27"
+      },
+      {
+        "at": 454.9,
+        "frame": 25,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(59.9975px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 455.2,
+        "frame": 25,
+        "ev": "call",
+        "what": "animate(a, { x: 0 })"
+      },
+      {
+        "at": 455.7,
+        "frame": 25,
+        "ev": "ask",
+        "name": "gate#28"
+      },
+      {
+        "at": 471.3,
+        "frame": 26,
+        "ev": "run",
+        "name": "clock#27",
+        "t": 470.6
+      },
+      {
+        "at": 471.4,
+        "frame": 26,
+        "ev": "cancel",
+        "name": "gate#28"
+      },
+      {
+        "at": 471.8,
+        "frame": 26,
+        "ev": "ask",
+        "name": "clock#29"
+      },
+      {
+        "at": 471.8,
+        "frame": 26,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(59.4976px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 488,
+        "frame": 27,
+        "ev": "run",
+        "name": "clock#29",
+        "t": 487.3
+      },
+      {
+        "at": 488.1,
+        "frame": 27,
+        "ev": "ask",
+        "name": "gate#30"
+      },
+      {
+        "at": 488.1,
+        "frame": 27,
+        "ev": "cancel",
+        "name": "gate#30"
+      },
+      {
+        "at": 488.1,
+        "frame": 27,
+        "ev": "ask",
+        "name": "clock#31"
+      },
+      {
+        "at": 488.2,
+        "frame": 27,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(58.9976px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 504.7,
+        "frame": 28,
+        "ev": "run",
+        "name": "clock#31",
+        "t": 504
+      },
+      {
+        "at": 504.8,
+        "frame": 28,
+        "ev": "ask",
+        "name": "gate#32"
+      },
+      {
+        "at": 504.8,
+        "frame": 28,
+        "ev": "cancel",
+        "name": "gate#32"
+      },
+      {
+        "at": 504.9,
+        "frame": 28,
+        "ev": "ask",
+        "name": "clock#33"
+      },
+      {
+        "at": 504.9,
+        "frame": 28,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(58.4977px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 520.9,
+        "frame": 29,
+        "ev": "run",
+        "name": "clock#33",
+        "t": 520.6
+      },
+      {
+        "at": 521,
+        "frame": 29,
+        "ev": "ask",
+        "name": "gate#34"
+      },
+      {
+        "at": 521,
+        "frame": 29,
+        "ev": "cancel",
+        "name": "gate#34"
+      },
+      {
+        "at": 521,
+        "frame": 29,
+        "ev": "ask",
+        "name": "clock#35"
+      },
+      {
+        "at": 521.1,
+        "frame": 29,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(57.9976px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 537.4,
+        "frame": 30,
+        "ev": "=== S3: a write outside a tick while the Clock ticks (a drag's move beside an animation)"
+      },
+      {
+        "at": 537.4,
+        "frame": 30,
+        "ev": "run",
+        "name": "clock#35",
+        "t": 537.3
+      },
+      {
+        "at": 537.4,
+        "frame": 30,
+        "ev": "ask",
+        "name": "gate#36"
+      },
+      {
+        "at": 537.4,
+        "frame": 30,
+        "ev": "cancel",
+        "name": "gate#36"
+      },
+      {
+        "at": 537.5,
+        "frame": 30,
+        "ev": "ask",
+        "name": "clock#37"
+      },
+      {
+        "at": 537.5,
+        "frame": 30,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(57.4977px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 537.6,
+        "frame": 30,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 20 })"
+      },
+      {
+        "at": 537.6,
+        "frame": 30,
+        "ev": "ask",
+        "name": "gate#38"
+      },
+      {
+        "at": 554.6,
+        "frame": 31,
+        "ev": "run",
+        "name": "clock#37",
+        "t": 554
+      },
+      {
+        "at": 554.7,
+        "frame": 31,
+        "ev": "cancel",
+        "name": "gate#38"
+      },
+      {
+        "at": 554.8,
+        "frame": 31,
+        "ev": "ask",
+        "name": "clock#39"
+      },
+      {
+        "at": 554.8,
+        "frame": 31,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(20px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 554.8,
+        "frame": 31,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(56.9978px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 571.3,
+        "frame": 32,
+        "ev": "run",
+        "name": "clock#39",
+        "t": 570.6
+      },
+      {
+        "at": 571.4,
+        "frame": 32,
+        "ev": "ask",
+        "name": "gate#40"
+      },
+      {
+        "at": 571.4,
+        "frame": 32,
+        "ev": "cancel",
+        "name": "gate#40"
+      },
+      {
+        "at": 571.5,
+        "frame": 32,
+        "ev": "ask",
+        "name": "clock#41"
+      },
+      {
+        "at": 571.5,
+        "frame": 32,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(56.4978px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 587.7,
+        "frame": 33,
+        "ev": "run",
+        "name": "clock#41",
+        "t": 587.3
+      },
+      {
+        "at": 587.8,
+        "frame": 33,
+        "ev": "ask",
+        "name": "gate#42"
+      },
+      {
+        "at": 587.8,
+        "frame": 33,
+        "ev": "cancel",
+        "name": "gate#42"
+      },
+      {
+        "at": 587.9,
+        "frame": 33,
+        "ev": "ask",
+        "name": "clock#43"
+      },
+      {
+        "at": 587.9,
+        "frame": 33,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(55.9979px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 604.6,
+        "frame": 34,
+        "ev": "frames",
+        "frames": [
+          "11@220.6",
+          "12@237.3",
+          "13@254",
+          "14@270.6",
+          "15@287.3",
+          "16@304",
+          "17@320.6",
+          "18@337.3",
+          "19@354",
+          "20@370.6",
+          "21@387.3",
+          "22@404",
+          "23@420.6",
+          "24@437.3",
+          "25@454",
+          "26@470.6",
+          "27@487.3",
+          "28@504",
+          "29@520.6",
+          "30@537.3",
+          "31@554",
+          "32@570.6",
+          "33@587.3",
+          "34@603.9"
+        ]
+      },
+      {
+        "at": 604.8,
+        "frame": 34,
+        "ev": "ask",
+        "name": "gate#44"
+      },
+      {
+        "at": 604.9,
+        "frame": 34,
+        "ev": "run",
+        "name": "clock#43",
+        "t": 603.9
+      },
+      {
+        "at": 604.9,
+        "frame": 34,
+        "ev": "cancel",
+        "name": "gate#44"
+      },
+      {
+        "at": 605.3,
+        "frame": 34,
+        "ev": "ask",
+        "name": "clock#45"
+      },
+      {
+        "at": 621.3,
+        "frame": 35,
+        "ev": "run",
+        "name": "clock#45",
+        "t": 620.6
+      },
+      {
+        "at": 704.6,
+        "frame": 40,
+        "ev": "=== S4: a write outside a tick, then a Cold start, in one task"
+      },
+      {
+        "at": 704.8,
+        "frame": 40,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 30 }); animate(c, { x: [0, 100] }, 0.25 s)"
+      },
+      {
+        "at": 704.8,
+        "frame": 40,
+        "ev": "ask",
+        "name": "gate#46"
+      },
+      {
+        "at": 705.5,
+        "frame": 40,
+        "ev": "ask",
+        "name": "clock#47"
+      },
+      {
+        "at": 721.1,
+        "frame": 41,
+        "ev": "run",
+        "name": "gate#46",
+        "t": 720.6
+      },
+      {
+        "at": 721.2,
+        "frame": 41,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(30px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 721.2,
+        "frame": 41,
+        "ev": "draw",
+        "el": "c",
+        "transform": "none",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 721.2,
+        "frame": 41,
+        "ev": "run",
+        "name": "clock#47",
+        "t": 720.6
+      },
+      {
+        "at": 721.3,
+        "frame": 41,
+        "ev": "ask",
+        "name": "gate#48"
+      },
+      {
+        "at": 721.3,
+        "frame": 41,
+        "ev": "cancel",
+        "name": "gate#48"
+      },
+      {
+        "at": 721.4,
+        "frame": 41,
+        "ev": "ask",
+        "name": "clock#49"
+      },
+      {
+        "at": 721.4,
+        "frame": 41,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 738,
+        "frame": 42,
+        "ev": "run",
+        "name": "clock#49",
+        "t": 737.3
+      },
+      {
+        "at": 738.1,
+        "frame": 42,
+        "ev": "ask",
+        "name": "gate#50"
+      },
+      {
+        "at": 738.2,
+        "frame": 42,
+        "ev": "cancel",
+        "name": "gate#50"
+      },
+      {
+        "at": 738.2,
+        "frame": 42,
+        "ev": "ask",
+        "name": "clock#51"
+      },
+      {
+        "at": 738.3,
+        "frame": 42,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 754.3,
+        "frame": 43,
+        "ev": "run",
+        "name": "clock#51",
+        "t": 753.9
+      },
+      {
+        "at": 754.4,
+        "frame": 43,
+        "ev": "ask",
+        "name": "gate#52"
+      },
+      {
+        "at": 754.4,
+        "frame": 43,
+        "ev": "cancel",
+        "name": "gate#52"
+      },
+      {
+        "at": 754.4,
+        "frame": 43,
+        "ev": "ask",
+        "name": "clock#53"
+      },
+      {
+        "at": 754.5,
+        "frame": 43,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(20.0007px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 771.4,
+        "frame": 44,
+        "ev": "frames",
+        "frames": [
+          "40@703.9",
+          "41@720.6",
+          "42@737.3",
+          "43@753.9",
+          "44@770.6"
+        ]
+      },
+      {
+        "at": 771.4,
+        "frame": 44,
+        "ev": "run",
+        "name": "clock#53",
+        "t": 770.6
+      },
+      {
+        "at": 771.5,
+        "frame": 44,
+        "ev": "ask",
+        "name": "gate#54"
+      },
+      {
+        "at": 771.5,
+        "frame": 44,
+        "ev": "cancel",
+        "name": "gate#54"
+      },
+      {
+        "at": 771.6,
+        "frame": 44,
+        "ev": "ask",
+        "name": "clock#55"
+      },
+      {
+        "at": 771.6,
+        "frame": 44,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 787.9,
+        "frame": 45,
+        "ev": "run",
+        "name": "clock#55",
+        "t": 787.3
+      },
+      {
+        "at": 788,
+        "frame": 45,
+        "ev": "ask",
+        "name": "gate#56"
+      },
+      {
+        "at": 788,
+        "frame": 45,
+        "ev": "cancel",
+        "name": "gate#56"
+      },
+      {
+        "at": 788.1,
+        "frame": 45,
+        "ev": "ask",
+        "name": "clock#57"
+      },
+      {
+        "at": 788.1,
+        "frame": 45,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 804.6,
+        "frame": 46,
+        "ev": "run",
+        "name": "clock#57",
+        "t": 803.9
+      },
+      {
+        "at": 804.7,
+        "frame": 46,
+        "ev": "ask",
+        "name": "gate#58"
+      },
+      {
+        "at": 804.7,
+        "frame": 46,
+        "ev": "cancel",
+        "name": "gate#58"
+      },
+      {
+        "at": 804.7,
+        "frame": 46,
+        "ev": "ask",
+        "name": "clock#59"
+      },
+      {
+        "at": 804.8,
+        "frame": 46,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(39.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 821.3,
+        "frame": 47,
+        "ev": "run",
+        "name": "clock#59",
+        "t": 820.6
+      },
+      {
+        "at": 821.3,
+        "frame": 47,
+        "ev": "ask",
+        "name": "gate#60"
+      },
+      {
+        "at": 821.3,
+        "frame": 47,
+        "ev": "cancel",
+        "name": "gate#60"
+      },
+      {
+        "at": 821.4,
+        "frame": 47,
+        "ev": "ask",
+        "name": "clock#61"
+      },
+      {
+        "at": 821.4,
+        "frame": 47,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 837.9,
+        "frame": 48,
+        "ev": "run",
+        "name": "clock#61",
+        "t": 837.3
+      },
+      {
+        "at": 838,
+        "frame": 48,
+        "ev": "ask",
+        "name": "gate#62"
+      },
+      {
+        "at": 838,
+        "frame": 48,
+        "ev": "cancel",
+        "name": "gate#62"
+      },
+      {
+        "at": 838.1,
+        "frame": 48,
+        "ev": "ask",
+        "name": "clock#63"
+      },
+      {
+        "at": 838.1,
+        "frame": 48,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 854.6,
+        "frame": 49,
+        "ev": "run",
+        "name": "clock#63",
+        "t": 853.9
+      },
+      {
+        "at": 854.6,
+        "frame": 49,
+        "ev": "ask",
+        "name": "gate#64"
+      },
+      {
+        "at": 854.6,
+        "frame": 49,
+        "ev": "cancel",
+        "name": "gate#64"
+      },
+      {
+        "at": 854.7,
+        "frame": 49,
+        "ev": "ask",
+        "name": "clock#65"
+      },
+      {
+        "at": 854.7,
+        "frame": 49,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(59.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 871,
+        "frame": 50,
+        "ev": "run",
+        "name": "clock#65",
+        "t": 870.6
+      },
+      {
+        "at": 871,
+        "frame": 50,
+        "ev": "ask",
+        "name": "gate#66"
+      },
+      {
+        "at": 871,
+        "frame": 50,
+        "ev": "cancel",
+        "name": "gate#66"
+      },
+      {
+        "at": 871.1,
+        "frame": 50,
+        "ev": "ask",
+        "name": "clock#67"
+      },
+      {
+        "at": 871.1,
+        "frame": 50,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6627px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 888,
+        "frame": 51,
+        "ev": "run",
+        "name": "clock#67",
+        "t": 887.3
+      },
+      {
+        "at": 888,
+        "frame": 51,
+        "ev": "ask",
+        "name": "gate#68"
+      },
+      {
+        "at": 888,
+        "frame": 51,
+        "ev": "cancel",
+        "name": "gate#68"
+      },
+      {
+        "at": 888.1,
+        "frame": 51,
+        "ev": "ask",
+        "name": "clock#69"
+      },
+      {
+        "at": 888.2,
+        "frame": 51,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 904.7,
+        "frame": 52,
+        "ev": "run",
+        "name": "clock#69",
+        "t": 903.9
+      },
+      {
+        "at": 904.7,
+        "frame": 52,
+        "ev": "ask",
+        "name": "gate#70"
+      },
+      {
+        "at": 904.8,
+        "frame": 52,
+        "ev": "cancel",
+        "name": "gate#70"
+      },
+      {
+        "at": 904.8,
+        "frame": 52,
+        "ev": "ask",
+        "name": "clock#71"
+      },
+      {
+        "at": 904.9,
+        "frame": 52,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(79.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 921.3,
+        "frame": 53,
+        "ev": "run",
+        "name": "clock#71",
+        "t": 920.6
+      },
+      {
+        "at": 921.4,
+        "frame": 53,
+        "ev": "ask",
+        "name": "gate#72"
+      },
+      {
+        "at": 921.4,
+        "frame": 53,
+        "ev": "cancel",
+        "name": "gate#72"
+      },
+      {
+        "at": 921.4,
+        "frame": 53,
+        "ev": "ask",
+        "name": "clock#73"
+      },
+      {
+        "at": 921.5,
+        "frame": 53,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6627px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 937.9,
+        "frame": 54,
+        "ev": "run",
+        "name": "clock#73",
+        "t": 937.3
+      },
+      {
+        "at": 938,
+        "frame": 54,
+        "ev": "ask",
+        "name": "gate#74"
+      },
+      {
+        "at": 938,
+        "frame": 54,
+        "ev": "cancel",
+        "name": "gate#74"
+      },
+      {
+        "at": 938,
+        "frame": 54,
+        "ev": "ask",
+        "name": "clock#75"
+      },
+      {
+        "at": 938,
+        "frame": 54,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3287px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 954.7,
+        "frame": 55,
+        "ev": "run",
+        "name": "clock#75",
+        "t": 953.9
+      },
+      {
+        "at": 954.8,
+        "frame": 55,
+        "ev": "ask",
+        "name": "gate#76"
+      },
+      {
+        "at": 954.8,
+        "frame": 55,
+        "ev": "cancel",
+        "name": "gate#76"
+      },
+      {
+        "at": 954.8,
+        "frame": 55,
+        "ev": "ask",
+        "name": "clock#77"
+      },
+      {
+        "at": 954.9,
+        "frame": 55,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(99.9947px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 971.3,
+        "frame": 56,
+        "ev": "run",
+        "name": "clock#77",
+        "t": 970.6
+      },
+      {
+        "at": 971.3,
+        "frame": 56,
+        "ev": "ask",
+        "name": "gate#78"
+      },
+      {
+        "at": 971.8,
+        "frame": 56,
+        "ev": "cancel",
+        "name": "gate#78"
+      },
+      {
+        "at": 971.9,
+        "frame": 56,
+        "ev": "ask",
+        "name": "gate#79"
+      },
+      {
+        "at": 972,
+        "frame": 56,
+        "ev": "ask",
+        "name": "clock#80"
+      },
+      {
+        "at": 972,
+        "frame": 56,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 988,
+        "frame": 57,
+        "ev": "run",
+        "name": "gate#79",
+        "t": 987.3
+      },
+      {
+        "at": 988,
+        "frame": 57,
+        "ev": "run",
+        "name": "clock#80",
+        "t": 987.3
+      },
+      {
+        "at": 1071,
+        "frame": 62,
+        "ev": "=== S5a: a Cold start inside a rAF callback earlier in the frame, nothing else asked"
+      },
+      {
+        "at": 1088.1,
+        "frame": 63,
+        "ev": "call-in-early-raf",
+        "what": "animate(c, { x: [100, 0] }, 0.25 s)"
+      },
+      {
+        "at": 1088.3,
+        "frame": 63,
+        "ev": "ask",
+        "name": "gate#81"
+      },
+      {
+        "at": 1088.7,
+        "frame": 63,
+        "ev": "ask",
+        "name": "clock#82"
+      },
+      {
+        "at": 1104.7,
+        "frame": 64,
+        "ev": "run",
+        "name": "gate#81",
+        "t": 1103.9
+      },
+      {
+        "at": 1104.8,
+        "frame": 64,
+        "ev": "run",
+        "name": "clock#82",
+        "t": 1103.9
+      },
+      {
+        "at": 1104.8,
+        "frame": 64,
+        "ev": "ask",
+        "name": "gate#83"
+      },
+      {
+        "at": 1104.9,
+        "frame": 64,
+        "ev": "cancel",
+        "name": "gate#83"
+      },
+      {
+        "at": 1104.9,
+        "frame": 64,
+        "ev": "ask",
+        "name": "clock#84"
+      },
+      {
+        "at": 1104.9,
+        "frame": 64,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1121.3,
+        "frame": 65,
+        "ev": "run",
+        "name": "clock#84",
+        "t": 1120.6
+      },
+      {
+        "at": 1121.3,
+        "frame": 65,
+        "ev": "ask",
+        "name": "gate#85"
+      },
+      {
+        "at": 1121.4,
+        "frame": 65,
+        "ev": "cancel",
+        "name": "gate#85"
+      },
+      {
+        "at": 1121.4,
+        "frame": 65,
+        "ev": "ask",
+        "name": "clock#86"
+      },
+      {
+        "at": 1121.5,
+        "frame": 65,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6673px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1137.6,
+        "frame": 66,
+        "ev": "frames",
+        "frames": [
+          "62@1070.6",
+          "63@1087.3",
+          "64@1103.9",
+          "65@1120.6",
+          "66@1137.3"
+        ]
+      },
+      {
+        "at": 1137.7,
+        "frame": 66,
+        "ev": "run",
+        "name": "clock#86",
+        "t": 1137.3
+      },
+      {
+        "at": 1137.7,
+        "frame": 66,
+        "ev": "ask",
+        "name": "gate#87"
+      },
+      {
+        "at": 1137.7,
+        "frame": 66,
+        "ev": "cancel",
+        "name": "gate#87"
+      },
+      {
+        "at": 1137.8,
+        "frame": 66,
+        "ev": "ask",
+        "name": "clock#88"
+      },
+      {
+        "at": 1137.8,
+        "frame": 66,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(80.0013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1154,
+        "frame": 67,
+        "ev": "run",
+        "name": "clock#88",
+        "t": 1153.9
+      },
+      {
+        "at": 1154.1,
+        "frame": 67,
+        "ev": "ask",
+        "name": "gate#89"
+      },
+      {
+        "at": 1154.1,
+        "frame": 67,
+        "ev": "cancel",
+        "name": "gate#89"
+      },
+      {
+        "at": 1154.1,
+        "frame": 67,
+        "ev": "ask",
+        "name": "clock#90"
+      },
+      {
+        "at": 1154.1,
+        "frame": 67,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1170.7,
+        "frame": 68,
+        "ev": "run",
+        "name": "clock#90",
+        "t": 1170.6
+      },
+      {
+        "at": 1170.7,
+        "frame": 68,
+        "ev": "ask",
+        "name": "gate#91"
+      },
+      {
+        "at": 1170.8,
+        "frame": 68,
+        "ev": "cancel",
+        "name": "gate#91"
+      },
+      {
+        "at": 1170.8,
+        "frame": 68,
+        "ev": "ask",
+        "name": "clock#92"
+      },
+      {
+        "at": 1170.8,
+        "frame": 68,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6693px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1187.4,
+        "frame": 69,
+        "ev": "run",
+        "name": "clock#92",
+        "t": 1187.3
+      },
+      {
+        "at": 1187.4,
+        "frame": 69,
+        "ev": "ask",
+        "name": "gate#93"
+      },
+      {
+        "at": 1187.4,
+        "frame": 69,
+        "ev": "cancel",
+        "name": "gate#93"
+      },
+      {
+        "at": 1187.4,
+        "frame": 69,
+        "ev": "ask",
+        "name": "clock#94"
+      },
+      {
+        "at": 1187.4,
+        "frame": 69,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(60.0013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1204.6,
+        "frame": 70,
+        "ev": "run",
+        "name": "clock#94",
+        "t": 1203.9
+      },
+      {
+        "at": 1204.6,
+        "frame": 70,
+        "ev": "ask",
+        "name": "gate#95"
+      },
+      {
+        "at": 1204.7,
+        "frame": 70,
+        "ev": "cancel",
+        "name": "gate#95"
+      },
+      {
+        "at": 1204.7,
+        "frame": 70,
+        "ev": "ask",
+        "name": "clock#96"
+      },
+      {
+        "at": 1204.7,
+        "frame": 70,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3353px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1221.2,
+        "frame": 71,
+        "ev": "run",
+        "name": "clock#96",
+        "t": 1220.6
+      },
+      {
+        "at": 1221.3,
+        "frame": 71,
+        "ev": "ask",
+        "name": "gate#97"
+      },
+      {
+        "at": 1221.3,
+        "frame": 71,
+        "ev": "cancel",
+        "name": "gate#97"
+      },
+      {
+        "at": 1221.4,
+        "frame": 71,
+        "ev": "ask",
+        "name": "clock#98"
+      },
+      {
+        "at": 1221.4,
+        "frame": 71,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6693px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1238,
+        "frame": 72,
+        "ev": "run",
+        "name": "clock#98",
+        "t": 1237.3
+      },
+      {
+        "at": 1238,
+        "frame": 72,
+        "ev": "ask",
+        "name": "gate#99"
+      },
+      {
+        "at": 1238.1,
+        "frame": 72,
+        "ev": "cancel",
+        "name": "gate#99"
+      },
+      {
+        "at": 1238.1,
+        "frame": 72,
+        "ev": "ask",
+        "name": "clock#100"
+      },
+      {
+        "at": 1238.2,
+        "frame": 72,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(40.0033px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1254.6,
+        "frame": 73,
+        "ev": "run",
+        "name": "clock#100",
+        "t": 1253.9
+      },
+      {
+        "at": 1254.7,
+        "frame": 73,
+        "ev": "ask",
+        "name": "gate#101"
+      },
+      {
+        "at": 1254.7,
+        "frame": 73,
+        "ev": "cancel",
+        "name": "gate#101"
+      },
+      {
+        "at": 1254.8,
+        "frame": 73,
+        "ev": "ask",
+        "name": "clock#102"
+      },
+      {
+        "at": 1254.8,
+        "frame": 73,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3373px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1271.3,
+        "frame": 74,
+        "ev": "run",
+        "name": "clock#102",
+        "t": 1270.6
+      },
+      {
+        "at": 1271.4,
+        "frame": 74,
+        "ev": "ask",
+        "name": "gate#103"
+      },
+      {
+        "at": 1271.4,
+        "frame": 74,
+        "ev": "cancel",
+        "name": "gate#103"
+      },
+      {
+        "at": 1271.5,
+        "frame": 74,
+        "ev": "ask",
+        "name": "clock#104"
+      },
+      {
+        "at": 1271.6,
+        "frame": 74,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6693px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1287.7,
+        "frame": 75,
+        "ev": "run",
+        "name": "clock#104",
+        "t": 1287.3
+      },
+      {
+        "at": 1287.7,
+        "frame": 75,
+        "ev": "ask",
+        "name": "gate#105"
+      },
+      {
+        "at": 1287.7,
+        "frame": 75,
+        "ev": "cancel",
+        "name": "gate#105"
+      },
+      {
+        "at": 1287.8,
+        "frame": 75,
+        "ev": "ask",
+        "name": "clock#106"
+      },
+      {
+        "at": 1287.8,
+        "frame": 75,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(20.0033px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1304.3,
+        "frame": 76,
+        "ev": "run",
+        "name": "clock#106",
+        "t": 1303.9
+      },
+      {
+        "at": 1304.4,
+        "frame": 76,
+        "ev": "ask",
+        "name": "gate#107"
+      },
+      {
+        "at": 1304.4,
+        "frame": 76,
+        "ev": "cancel",
+        "name": "gate#107"
+      },
+      {
+        "at": 1304.4,
+        "frame": 76,
+        "ev": "ask",
+        "name": "clock#108"
+      },
+      {
+        "at": 1304.5,
+        "frame": 76,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3373px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1321.2,
+        "frame": 77,
+        "ev": "run",
+        "name": "clock#108",
+        "t": 1320.6
+      },
+      {
+        "at": 1321.3,
+        "frame": 77,
+        "ev": "ask",
+        "name": "gate#109"
+      },
+      {
+        "at": 1321.3,
+        "frame": 77,
+        "ev": "cancel",
+        "name": "gate#109"
+      },
+      {
+        "at": 1321.4,
+        "frame": 77,
+        "ev": "ask",
+        "name": "clock#110"
+      },
+      {
+        "at": 1321.4,
+        "frame": 77,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.67133px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1337.9,
+        "frame": 78,
+        "ev": "run",
+        "name": "clock#110",
+        "t": 1337.3
+      },
+      {
+        "at": 1338,
+        "frame": 78,
+        "ev": "ask",
+        "name": "gate#111"
+      },
+      {
+        "at": 1338,
+        "frame": 78,
+        "ev": "cancel",
+        "name": "gate#111"
+      },
+      {
+        "at": 1338,
+        "frame": 78,
+        "ev": "ask",
+        "name": "clock#112"
+      },
+      {
+        "at": 1338.1,
+        "frame": 78,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(0.0053333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1354.6,
+        "frame": 79,
+        "ev": "run",
+        "name": "clock#112",
+        "t": 1353.9
+      },
+      {
+        "at": 1354.7,
+        "frame": 79,
+        "ev": "ask",
+        "name": "gate#113"
+      },
+      {
+        "at": 1354.9,
+        "frame": 79,
+        "ev": "cancel",
+        "name": "gate#113"
+      },
+      {
+        "at": 1354.9,
+        "frame": 79,
+        "ev": "ask",
+        "name": "gate#114"
+      },
+      {
+        "at": 1355,
+        "frame": 79,
+        "ev": "ask",
+        "name": "clock#115"
+      },
+      {
+        "at": 1355,
+        "frame": 79,
+        "ev": "draw",
+        "el": "c",
+        "transform": "none",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1371.3,
+        "frame": 80,
+        "ev": "run",
+        "name": "gate#114",
+        "t": 1370.6
+      },
+      {
+        "at": 1371.3,
+        "frame": 80,
+        "ev": "run",
+        "name": "clock#115",
+        "t": 1370.6
+      },
+      {
+        "at": 1454.6,
+        "frame": 85,
+        "ev": "=== S5b: the same, with a write outside a tick asked in a task before the frame"
+      },
+      {
+        "at": 1454.8,
+        "frame": 85,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 40 }), and arm the early rAF callback"
+      },
+      {
+        "at": 1454.8,
+        "frame": 85,
+        "ev": "ask",
+        "name": "gate#116"
+      },
+      {
+        "at": 1471.3,
+        "frame": 86,
+        "ev": "call-in-early-raf",
+        "what": "animate(c, { x: [0, 100] }, 0.25 s)"
+      },
+      {
+        "at": 1472,
+        "frame": 86,
+        "ev": "ask",
+        "name": "clock#117"
+      },
+      {
+        "at": 1472,
+        "frame": 86,
+        "ev": "run",
+        "name": "gate#116",
+        "t": 1470.6
+      },
+      {
+        "at": 1472.1,
+        "frame": 86,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(40px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1487.6,
+        "frame": 87,
+        "ev": "run",
+        "name": "clock#117",
+        "t": 1487.2
+      },
+      {
+        "at": 1487.7,
+        "frame": 87,
+        "ev": "ask",
+        "name": "gate#118"
+      },
+      {
+        "at": 1487.7,
+        "frame": 87,
+        "ev": "cancel",
+        "name": "gate#118"
+      },
+      {
+        "at": 1487.8,
+        "frame": 87,
+        "ev": "ask",
+        "name": "clock#119"
+      },
+      {
+        "at": 1487.8,
+        "frame": 87,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1504.7,
+        "frame": 88,
+        "ev": "run",
+        "name": "clock#119",
+        "t": 1503.9
+      },
+      {
+        "at": 1504.7,
+        "frame": 88,
+        "ev": "ask",
+        "name": "gate#120"
+      },
+      {
+        "at": 1504.7,
+        "frame": 88,
+        "ev": "cancel",
+        "name": "gate#120"
+      },
+      {
+        "at": 1504.8,
+        "frame": 88,
+        "ev": "ask",
+        "name": "clock#121"
+      },
+      {
+        "at": 1504.8,
+        "frame": 88,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1521.3,
+        "frame": 89,
+        "ev": "frames",
+        "frames": [
+          "85@1453.9",
+          "86@1470.6",
+          "87@1487.2",
+          "88@1503.9",
+          "89@1520.6"
+        ]
+      },
+      {
+        "at": 1521.3,
+        "frame": 89,
+        "ev": "run",
+        "name": "clock#121",
+        "t": 1520.6
+      },
+      {
+        "at": 1521.4,
+        "frame": 89,
+        "ev": "ask",
+        "name": "gate#122"
+      },
+      {
+        "at": 1521.4,
+        "frame": 89,
+        "ev": "cancel",
+        "name": "gate#122"
+      },
+      {
+        "at": 1521.4,
+        "frame": 89,
+        "ev": "ask",
+        "name": "clock#123"
+      },
+      {
+        "at": 1521.5,
+        "frame": 89,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(19.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1537.4,
+        "frame": 90,
+        "ev": "run",
+        "name": "clock#123",
+        "t": 1537.2
+      },
+      {
+        "at": 1537.4,
+        "frame": 90,
+        "ev": "ask",
+        "name": "gate#124"
+      },
+      {
+        "at": 1537.4,
+        "frame": 90,
+        "ev": "cancel",
+        "name": "gate#124"
+      },
+      {
+        "at": 1537.4,
+        "frame": 90,
+        "ev": "ask",
+        "name": "clock#125"
+      },
+      {
+        "at": 1537.5,
+        "frame": 90,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1554.6,
+        "frame": 91,
+        "ev": "run",
+        "name": "clock#125",
+        "t": 1553.9
+      },
+      {
+        "at": 1554.7,
+        "frame": 91,
+        "ev": "ask",
+        "name": "gate#126"
+      },
+      {
+        "at": 1554.7,
+        "frame": 91,
+        "ev": "cancel",
+        "name": "gate#126"
+      },
+      {
+        "at": 1554.8,
+        "frame": 91,
+        "ev": "ask",
+        "name": "clock#127"
+      },
+      {
+        "at": 1554.8,
+        "frame": 91,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1571,
+        "frame": 92,
+        "ev": "run",
+        "name": "clock#127",
+        "t": 1570.6
+      },
+      {
+        "at": 1571,
+        "frame": 92,
+        "ev": "ask",
+        "name": "gate#128"
+      },
+      {
+        "at": 1571,
+        "frame": 92,
+        "ev": "cancel",
+        "name": "gate#128"
+      },
+      {
+        "at": 1571.1,
+        "frame": 92,
+        "ev": "ask",
+        "name": "clock#129"
+      },
+      {
+        "at": 1571.1,
+        "frame": 92,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(39.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1587.9,
+        "frame": 93,
+        "ev": "run",
+        "name": "clock#129",
+        "t": 1587.2
+      },
+      {
+        "at": 1588,
+        "frame": 93,
+        "ev": "ask",
+        "name": "gate#130"
+      },
+      {
+        "at": 1588,
+        "frame": 93,
+        "ev": "cancel",
+        "name": "gate#130"
+      },
+      {
+        "at": 1588.1,
+        "frame": 93,
+        "ev": "ask",
+        "name": "clock#131"
+      },
+      {
+        "at": 1588.1,
+        "frame": 93,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1604.3,
+        "frame": 94,
+        "ev": "run",
+        "name": "clock#131",
+        "t": 1603.9
+      },
+      {
+        "at": 1604.3,
+        "frame": 94,
+        "ev": "ask",
+        "name": "gate#132"
+      },
+      {
+        "at": 1604.4,
+        "frame": 94,
+        "ev": "cancel",
+        "name": "gate#132"
+      },
+      {
+        "at": 1604.4,
+        "frame": 94,
+        "ev": "ask",
+        "name": "clock#133"
+      },
+      {
+        "at": 1604.4,
+        "frame": 94,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1620.9,
+        "frame": 95,
+        "ev": "run",
+        "name": "clock#133",
+        "t": 1620.6
+      },
+      {
+        "at": 1621,
+        "frame": 95,
+        "ev": "ask",
+        "name": "gate#134"
+      },
+      {
+        "at": 1621,
+        "frame": 95,
+        "ev": "cancel",
+        "name": "gate#134"
+      },
+      {
+        "at": 1621.1,
+        "frame": 95,
+        "ev": "ask",
+        "name": "clock#135"
+      },
+      {
+        "at": 1621.1,
+        "frame": 95,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(59.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1638,
+        "frame": 96,
+        "ev": "run",
+        "name": "clock#135",
+        "t": 1637.2
+      },
+      {
+        "at": 1638.1,
+        "frame": 96,
+        "ev": "ask",
+        "name": "gate#136"
+      },
+      {
+        "at": 1638.1,
+        "frame": 96,
+        "ev": "cancel",
+        "name": "gate#136"
+      },
+      {
+        "at": 1638.1,
+        "frame": 96,
+        "ev": "ask",
+        "name": "clock#137"
+      },
+      {
+        "at": 1638.2,
+        "frame": 96,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1654.6,
+        "frame": 97,
+        "ev": "run",
+        "name": "clock#137",
+        "t": 1653.9
+      },
+      {
+        "at": 1654.7,
+        "frame": 97,
+        "ev": "ask",
+        "name": "gate#138"
+      },
+      {
+        "at": 1654.7,
+        "frame": 97,
+        "ev": "cancel",
+        "name": "gate#138"
+      },
+      {
+        "at": 1654.7,
+        "frame": 97,
+        "ev": "ask",
+        "name": "clock#139"
+      },
+      {
+        "at": 1654.7,
+        "frame": 97,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1671.2,
+        "frame": 98,
+        "ev": "run",
+        "name": "clock#139",
+        "t": 1670.6
+      },
+      {
+        "at": 1671.3,
+        "frame": 98,
+        "ev": "ask",
+        "name": "gate#140"
+      },
+      {
+        "at": 1671.3,
+        "frame": 98,
+        "ev": "cancel",
+        "name": "gate#140"
+      },
+      {
+        "at": 1671.4,
+        "frame": 98,
+        "ev": "ask",
+        "name": "clock#141"
+      },
+      {
+        "at": 1671.4,
+        "frame": 98,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(79.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1687.9,
+        "frame": 99,
+        "ev": "run",
+        "name": "clock#141",
+        "t": 1687.2
+      },
+      {
+        "at": 1688,
+        "frame": 99,
+        "ev": "ask",
+        "name": "gate#142"
+      },
+      {
+        "at": 1688,
+        "frame": 99,
+        "ev": "cancel",
+        "name": "gate#142"
+      },
+      {
+        "at": 1688,
+        "frame": 99,
+        "ev": "ask",
+        "name": "clock#143"
+      },
+      {
+        "at": 1688.1,
+        "frame": 99,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1704.6,
+        "frame": 100,
+        "ev": "run",
+        "name": "clock#143",
+        "t": 1703.9
+      },
+      {
+        "at": 1704.7,
+        "frame": 100,
+        "ev": "ask",
+        "name": "gate#144"
+      },
+      {
+        "at": 1704.7,
+        "frame": 100,
+        "ev": "cancel",
+        "name": "gate#144"
+      },
+      {
+        "at": 1704.7,
+        "frame": 100,
+        "ev": "ask",
+        "name": "clock#145"
+      },
+      {
+        "at": 1704.7,
+        "frame": 100,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1721.3,
+        "frame": 101,
+        "ev": "run",
+        "name": "clock#145",
+        "t": 1720.6
+      },
+      {
+        "at": 1721.4,
+        "frame": 101,
+        "ev": "ask",
+        "name": "gate#146"
+      },
+      {
+        "at": 1721.4,
+        "frame": 101,
+        "ev": "cancel",
+        "name": "gate#146"
+      },
+      {
+        "at": 1721.4,
+        "frame": 101,
+        "ev": "ask",
+        "name": "clock#147"
+      },
+      {
+        "at": 1721.5,
+        "frame": 101,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(99.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1737.9,
+        "frame": 102,
+        "ev": "run",
+        "name": "clock#147",
+        "t": 1737.2
+      },
+      {
+        "at": 1738,
+        "frame": 102,
+        "ev": "ask",
+        "name": "gate#148"
+      },
+      {
+        "at": 1738.4,
+        "frame": 102,
+        "ev": "cancel",
+        "name": "gate#148"
+      },
+      {
+        "at": 1738.4,
+        "frame": 102,
+        "ev": "ask",
+        "name": "gate#149"
+      },
+      {
+        "at": 1738.6,
+        "frame": 102,
+        "ev": "ask",
+        "name": "clock#150"
+      },
+      {
+        "at": 1738.6,
+        "frame": 102,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1754.3,
+        "frame": 103,
+        "ev": "run",
+        "name": "gate#149",
+        "t": 1753.9
+      },
+      {
+        "at": 1754.3,
+        "frame": 103,
+        "ev": "run",
+        "name": "clock#150",
+        "t": 1753.9
+      },
+      {
+        "at": 1837.6,
+        "frame": 108,
+        "ev": "=== S6a: real pointer moves written to the gate, the Clock idle"
+      },
+      {
+        "at": 1854.4,
+        "frame": 108,
+        "ev": "pointermove",
+        "x": 100,
+        "timeline": 1837.2,
+        "lastFrameT": 1837.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1854.4,
+        "frame": 108,
+        "ev": "ask",
+        "name": "gate#151"
+      },
+      {
+        "at": 1854.5,
+        "frame": 109,
+        "ev": "run",
+        "name": "gate#151",
+        "t": 1853.9
+      },
+      {
+        "at": 1854.5,
+        "frame": 109,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1904.3,
+        "frame": 111,
+        "ev": "pointermove",
+        "x": 110,
+        "timeline": 1887.2,
+        "lastFrameT": 1887.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1904.3,
+        "frame": 111,
+        "ev": "ask",
+        "name": "gate#152"
+      },
+      {
+        "at": 1904.4,
+        "frame": 112,
+        "ev": "run",
+        "name": "gate#152",
+        "t": 1903.9
+      },
+      {
+        "at": 1904.5,
+        "frame": 112,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(110px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1954.4,
+        "frame": 114,
+        "ev": "pointermove",
+        "x": 120,
+        "timeline": 1937.2,
+        "lastFrameT": 1937.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1954.4,
+        "frame": 114,
+        "ev": "ask",
+        "name": "gate#153"
+      },
+      {
+        "at": 1954.5,
+        "frame": 115,
+        "ev": "run",
+        "name": "gate#153",
+        "t": 1953.9
+      },
+      {
+        "at": 1954.6,
+        "frame": 115,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(120px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2004.3,
+        "frame": 117,
+        "ev": "pointermove",
+        "x": 130,
+        "timeline": 1987.2,
+        "lastFrameT": 1987.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2004.3,
+        "frame": 117,
+        "ev": "ask",
+        "name": "gate#154"
+      },
+      {
+        "at": 2004.4,
+        "frame": 118,
+        "ev": "run",
+        "name": "gate#154",
+        "t": 2003.9
+      },
+      {
+        "at": 2004.4,
+        "frame": 118,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(130px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2054.6,
+        "frame": 120,
+        "ev": "pointermove",
+        "x": 140,
+        "timeline": 2037.2,
+        "lastFrameT": 2037.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2054.6,
+        "frame": 120,
+        "ev": "ask",
+        "name": "gate#155"
+      },
+      {
+        "at": 2054.7,
+        "frame": 121,
+        "ev": "run",
+        "name": "gate#155",
+        "t": 2053.9
+      },
+      {
+        "at": 2054.8,
+        "frame": 121,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(140px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2104.7,
+        "frame": 123,
+        "ev": "pointermove",
+        "x": 150,
+        "timeline": 2087.2,
+        "lastFrameT": 2087.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2104.7,
+        "frame": 123,
+        "ev": "ask",
+        "name": "gate#156"
+      },
+      {
+        "at": 2104.8,
+        "frame": 124,
+        "ev": "run",
+        "name": "gate#156",
+        "t": 2103.9
+      },
+      {
+        "at": 2104.9,
+        "frame": 124,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(150px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2154.4,
+        "frame": 126,
+        "ev": "pointermove",
+        "x": 160,
+        "timeline": 2137.2,
+        "lastFrameT": 2137.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2154.4,
+        "frame": 126,
+        "ev": "ask",
+        "name": "gate#157"
+      },
+      {
+        "at": 2154.5,
+        "frame": 127,
+        "ev": "run",
+        "name": "gate#157",
+        "t": 2153.9
+      },
+      {
+        "at": 2154.6,
+        "frame": 127,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(160px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2204.2,
+        "frame": 129,
+        "ev": "pointermove",
+        "x": 170,
+        "timeline": 2187.2,
+        "lastFrameT": 2187.2,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2204.3,
+        "frame": 129,
+        "ev": "ask",
+        "name": "gate#158"
+      },
+      {
+        "at": 2204.4,
+        "frame": 130,
+        "ev": "run",
+        "name": "gate#158",
+        "t": 2203.9
+      },
+      {
+        "at": 2204.4,
+        "frame": 130,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(170px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2421.3,
+        "frame": 143,
+        "ev": "=== S6b: real pointer moves written to the gate, the Clock ticking (a runs)"
+      },
+      {
+        "at": 2421.6,
+        "frame": 143,
+        "ev": "ask",
+        "name": "gate#159"
+      },
+      {
+        "at": 2421.9,
+        "frame": 143,
+        "ev": "ask",
+        "name": "clock#160"
+      },
+      {
+        "at": 2437.9,
+        "frame": 144,
+        "ev": "run",
+        "name": "gate#159",
+        "t": 2437.2
+      },
+      {
+        "at": 2438,
+        "frame": 144,
+        "ev": "run",
+        "name": "clock#160",
+        "t": 2437.2
+      },
+      {
+        "at": 2438.1,
+        "frame": 144,
+        "ev": "ask",
+        "name": "gate#161"
+      },
+      {
+        "at": 2438.1,
+        "frame": 144,
+        "ev": "cancel",
+        "name": "gate#161"
+      },
+      {
+        "at": 2438.1,
+        "frame": 144,
+        "ev": "ask",
+        "name": "clock#162"
+      },
+      {
+        "at": 2438.2,
+        "frame": 144,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(1.25px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2454.3,
+        "frame": 145,
+        "ev": "run",
+        "name": "clock#162",
+        "t": 2453.9
+      },
+      {
+        "at": 2454.4,
+        "frame": 145,
+        "ev": "ask",
+        "name": "gate#163"
+      },
+      {
+        "at": 2454.4,
+        "frame": 145,
+        "ev": "cancel",
+        "name": "gate#163"
+      },
+      {
+        "at": 2454.5,
+        "frame": 145,
+        "ev": "ask",
+        "name": "clock#164"
+      },
+      {
+        "at": 2454.5,
+        "frame": 145,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(2.50025px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2471.2,
+        "frame": 146,
+        "ev": "run",
+        "name": "clock#164",
+        "t": 2470.5
+      },
+      {
+        "at": 2471.3,
+        "frame": 146,
+        "ev": "ask",
+        "name": "gate#165"
+      },
+      {
+        "at": 2471.3,
+        "frame": 146,
+        "ev": "cancel",
+        "name": "gate#165"
+      },
+      {
+        "at": 2471.4,
+        "frame": 146,
+        "ev": "ask",
+        "name": "clock#166"
+      },
+      {
+        "at": 2471.4,
+        "frame": 146,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(3.75013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2487.9,
+        "frame": 147,
+        "ev": "run",
+        "name": "clock#166",
+        "t": 2487.2
+      },
+      {
+        "at": 2487.9,
+        "frame": 147,
+        "ev": "ask",
+        "name": "gate#167"
+      },
+      {
+        "at": 2487.9,
+        "frame": 147,
+        "ev": "cancel",
+        "name": "gate#167"
+      },
+      {
+        "at": 2488,
+        "frame": 147,
+        "ev": "ask",
+        "name": "clock#168"
+      },
+      {
+        "at": 2488,
+        "frame": 147,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(5px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2504.2,
+        "frame": 148,
+        "ev": "run",
+        "name": "clock#168",
+        "t": 2503.9
+      },
+      {
+        "at": 2504.3,
+        "frame": 148,
+        "ev": "ask",
+        "name": "gate#169"
+      },
+      {
+        "at": 2504.3,
+        "frame": 148,
+        "ev": "cancel",
+        "name": "gate#169"
+      },
+      {
+        "at": 2504.4,
+        "frame": 148,
+        "ev": "ask",
+        "name": "clock#170"
+      },
+      {
+        "at": 2504.4,
+        "frame": 148,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(6.25025px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2520.9,
+        "frame": 148,
+        "ev": "pointermove",
+        "x": 105,
+        "timeline": 2503.9,
+        "lastFrameT": 2503.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2520.9,
+        "frame": 148,
+        "ev": "ask",
+        "name": "gate#171"
+      },
+      {
+        "at": 2521,
+        "frame": 149,
+        "ev": "run",
+        "name": "clock#170",
+        "t": 2520.5
+      },
+      {
+        "at": 2521.1,
+        "frame": 149,
+        "ev": "cancel",
+        "name": "gate#171"
+      },
+      {
+        "at": 2521.1,
+        "frame": 149,
+        "ev": "ask",
+        "name": "clock#172"
+      },
+      {
+        "at": 2521.2,
+        "frame": 149,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(105px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2521.2,
+        "frame": 149,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(7.49975px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2537.3,
+        "frame": 150,
+        "ev": "run",
+        "name": "clock#172",
+        "t": 2537.2
+      },
+      {
+        "at": 2537.3,
+        "frame": 150,
+        "ev": "ask",
+        "name": "gate#173"
+      },
+      {
+        "at": 2537.3,
+        "frame": 150,
+        "ev": "cancel",
+        "name": "gate#173"
+      },
+      {
+        "at": 2537.3,
+        "frame": 150,
+        "ev": "ask",
+        "name": "clock#174"
+      },
+      {
+        "at": 2537.4,
+        "frame": 150,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(8.75px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2554.5,
+        "frame": 151,
+        "ev": "run",
+        "name": "clock#174",
+        "t": 2553.9
+      },
+      {
+        "at": 2554.7,
+        "frame": 151,
+        "ev": "ask",
+        "name": "gate#175"
+      },
+      {
+        "at": 2554.7,
+        "frame": 151,
+        "ev": "cancel",
+        "name": "gate#175"
+      },
+      {
+        "at": 2554.7,
+        "frame": 151,
+        "ev": "ask",
+        "name": "clock#176"
+      },
+      {
+        "at": 2554.8,
+        "frame": 151,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(9.99987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2571.2,
+        "frame": 151,
+        "ev": "pointermove",
+        "x": 115,
+        "timeline": 2553.9,
+        "lastFrameT": 2553.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2571.2,
+        "frame": 151,
+        "ev": "ask",
+        "name": "gate#177"
+      },
+      {
+        "at": 2571.3,
+        "frame": 152,
+        "ev": "run",
+        "name": "clock#176",
+        "t": 2570.5
+      },
+      {
+        "at": 2571.4,
+        "frame": 152,
+        "ev": "cancel",
+        "name": "gate#177"
+      },
+      {
+        "at": 2571.4,
+        "frame": 152,
+        "ev": "ask",
+        "name": "clock#178"
+      },
+      {
+        "at": 2571.5,
+        "frame": 152,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(115px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2571.5,
+        "frame": 152,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(11.2497px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2587.9,
+        "frame": 153,
+        "ev": "run",
+        "name": "clock#178",
+        "t": 2587.2
+      },
+      {
+        "at": 2587.9,
+        "frame": 153,
+        "ev": "ask",
+        "name": "gate#179"
+      },
+      {
+        "at": 2588,
+        "frame": 153,
+        "ev": "cancel",
+        "name": "gate#179"
+      },
+      {
+        "at": 2588,
+        "frame": 153,
+        "ev": "ask",
+        "name": "clock#180"
+      },
+      {
+        "at": 2588,
+        "frame": 153,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(12.4996px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2604.5,
+        "frame": 154,
+        "ev": "run",
+        "name": "clock#180",
+        "t": 2603.9
+      },
+      {
+        "at": 2604.6,
+        "frame": 154,
+        "ev": "ask",
+        "name": "gate#181"
+      },
+      {
+        "at": 2604.6,
+        "frame": 154,
+        "ev": "cancel",
+        "name": "gate#181"
+      },
+      {
+        "at": 2604.7,
+        "frame": 154,
+        "ev": "ask",
+        "name": "clock#182"
+      },
+      {
+        "at": 2604.7,
+        "frame": 154,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(13.7499px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2621.2,
+        "frame": 154,
+        "ev": "pointermove",
+        "x": 125,
+        "timeline": 2603.9,
+        "lastFrameT": 2603.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2621.2,
+        "frame": 154,
+        "ev": "ask",
+        "name": "gate#183"
+      },
+      {
+        "at": 2621.3,
+        "frame": 155,
+        "ev": "run",
+        "name": "clock#182",
+        "t": 2620.5
+      },
+      {
+        "at": 2621.4,
+        "frame": 155,
+        "ev": "cancel",
+        "name": "gate#183"
+      },
+      {
+        "at": 2621.4,
+        "frame": 155,
+        "ev": "ask",
+        "name": "clock#184"
+      },
+      {
+        "at": 2621.5,
+        "frame": 155,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(125px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2621.5,
+        "frame": 155,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(14.9997px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2637.9,
+        "frame": 156,
+        "ev": "run",
+        "name": "clock#184",
+        "t": 2637.2
+      },
+      {
+        "at": 2638,
+        "frame": 156,
+        "ev": "ask",
+        "name": "gate#185"
+      },
+      {
+        "at": 2638,
+        "frame": 156,
+        "ev": "cancel",
+        "name": "gate#185"
+      },
+      {
+        "at": 2638,
+        "frame": 156,
+        "ev": "ask",
+        "name": "clock#186"
+      },
+      {
+        "at": 2638.1,
+        "frame": 156,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(16.2496px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2654.5,
+        "frame": 157,
+        "ev": "run",
+        "name": "clock#186",
+        "t": 2653.9
+      },
+      {
+        "at": 2654.6,
+        "frame": 157,
+        "ev": "ask",
+        "name": "gate#187"
+      },
+      {
+        "at": 2654.6,
+        "frame": 157,
+        "ev": "cancel",
+        "name": "gate#187"
+      },
+      {
+        "at": 2654.7,
+        "frame": 157,
+        "ev": "ask",
+        "name": "clock#188"
+      },
+      {
+        "at": 2654.7,
+        "frame": 157,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(17.4995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2670.9,
+        "frame": 157,
+        "ev": "pointermove",
+        "x": 135,
+        "timeline": 2653.9,
+        "lastFrameT": 2653.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2670.9,
+        "frame": 157,
+        "ev": "ask",
+        "name": "gate#189"
+      },
+      {
+        "at": 2671,
+        "frame": 158,
+        "ev": "run",
+        "name": "clock#188",
+        "t": 2670.5
+      },
+      {
+        "at": 2671.1,
+        "frame": 158,
+        "ev": "cancel",
+        "name": "gate#189"
+      },
+      {
+        "at": 2671.2,
+        "frame": 158,
+        "ev": "ask",
+        "name": "clock#190"
+      },
+      {
+        "at": 2671.2,
+        "frame": 158,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(135px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2671.2,
+        "frame": 158,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(18.7494px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2687.6,
+        "frame": 159,
+        "ev": "run",
+        "name": "clock#190",
+        "t": 2687.2
+      },
+      {
+        "at": 2687.7,
+        "frame": 159,
+        "ev": "ask",
+        "name": "gate#191"
+      },
+      {
+        "at": 2687.7,
+        "frame": 159,
+        "ev": "cancel",
+        "name": "gate#191"
+      },
+      {
+        "at": 2687.7,
+        "frame": 159,
+        "ev": "ask",
+        "name": "clock#192"
+      },
+      {
+        "at": 2687.8,
+        "frame": 159,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(19.9996px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2704.6,
+        "frame": 160,
+        "ev": "run",
+        "name": "clock#192",
+        "t": 2703.9
+      },
+      {
+        "at": 2704.6,
+        "frame": 160,
+        "ev": "ask",
+        "name": "gate#193"
+      },
+      {
+        "at": 2704.7,
+        "frame": 160,
+        "ev": "cancel",
+        "name": "gate#193"
+      },
+      {
+        "at": 2704.7,
+        "frame": 160,
+        "ev": "ask",
+        "name": "clock#194"
+      },
+      {
+        "at": 2704.8,
+        "frame": 160,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(21.2495px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2721.2,
+        "frame": 160,
+        "ev": "pointermove",
+        "x": 145,
+        "timeline": 2703.9,
+        "lastFrameT": 2703.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2721.2,
+        "frame": 160,
+        "ev": "ask",
+        "name": "gate#195"
+      },
+      {
+        "at": 2721.3,
+        "frame": 161,
+        "ev": "run",
+        "name": "clock#194",
+        "t": 2720.5
+      },
+      {
+        "at": 2721.4,
+        "frame": 161,
+        "ev": "cancel",
+        "name": "gate#195"
+      },
+      {
+        "at": 2721.5,
+        "frame": 161,
+        "ev": "ask",
+        "name": "clock#196"
+      },
+      {
+        "at": 2721.5,
+        "frame": 161,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(145px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2721.5,
+        "frame": 161,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(22.4994px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2737.8,
+        "frame": 162,
+        "ev": "run",
+        "name": "clock#196",
+        "t": 2737.2
+      },
+      {
+        "at": 2737.9,
+        "frame": 162,
+        "ev": "ask",
+        "name": "gate#197"
+      },
+      {
+        "at": 2737.9,
+        "frame": 162,
+        "ev": "cancel",
+        "name": "gate#197"
+      },
+      {
+        "at": 2738,
+        "frame": 162,
+        "ev": "ask",
+        "name": "clock#198"
+      },
+      {
+        "at": 2738,
+        "frame": 162,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(23.7492px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2754.5,
+        "frame": 163,
+        "ev": "run",
+        "name": "clock#198",
+        "t": 2753.9
+      },
+      {
+        "at": 2754.6,
+        "frame": 163,
+        "ev": "ask",
+        "name": "gate#199"
+      },
+      {
+        "at": 2754.6,
+        "frame": 163,
+        "ev": "cancel",
+        "name": "gate#199"
+      },
+      {
+        "at": 2754.7,
+        "frame": 163,
+        "ev": "ask",
+        "name": "clock#200"
+      },
+      {
+        "at": 2754.7,
+        "frame": 163,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(24.9991px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2771.2,
+        "frame": 163,
+        "ev": "pointermove",
+        "x": 155,
+        "timeline": 2753.9,
+        "lastFrameT": 2753.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2771.2,
+        "frame": 163,
+        "ev": "ask",
+        "name": "gate#201"
+      },
+      {
+        "at": 2771.3,
+        "frame": 164,
+        "ev": "run",
+        "name": "clock#200",
+        "t": 2770.5
+      },
+      {
+        "at": 2771.4,
+        "frame": 164,
+        "ev": "cancel",
+        "name": "gate#201"
+      },
+      {
+        "at": 2771.5,
+        "frame": 164,
+        "ev": "ask",
+        "name": "clock#202"
+      },
+      {
+        "at": 2771.5,
+        "frame": 164,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(155px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2771.5,
+        "frame": 164,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(26.249px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2787.8,
+        "frame": 165,
+        "ev": "run",
+        "name": "clock#202",
+        "t": 2787.2
+      },
+      {
+        "at": 2787.9,
+        "frame": 165,
+        "ev": "ask",
+        "name": "gate#203"
+      },
+      {
+        "at": 2787.9,
+        "frame": 165,
+        "ev": "cancel",
+        "name": "gate#203"
+      },
+      {
+        "at": 2788,
+        "frame": 165,
+        "ev": "ask",
+        "name": "clock#204"
+      },
+      {
+        "at": 2788,
+        "frame": 165,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(27.4992px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2804.5,
+        "frame": 166,
+        "ev": "run",
+        "name": "clock#204",
+        "t": 2803.9
+      },
+      {
+        "at": 2804.6,
+        "frame": 166,
+        "ev": "ask",
+        "name": "gate#205"
+      },
+      {
+        "at": 2804.6,
+        "frame": 166,
+        "ev": "cancel",
+        "name": "gate#205"
+      },
+      {
+        "at": 2804.6,
+        "frame": 166,
+        "ev": "ask",
+        "name": "clock#206"
+      },
+      {
+        "at": 2804.7,
+        "frame": 166,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(28.7491px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2821.3,
+        "frame": 166,
+        "ev": "pointermove",
+        "x": 165,
+        "timeline": 2803.9,
+        "lastFrameT": 2803.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2821.3,
+        "frame": 166,
+        "ev": "ask",
+        "name": "gate#207"
+      },
+      {
+        "at": 2821.4,
+        "frame": 167,
+        "ev": "run",
+        "name": "clock#206",
+        "t": 2820.5
+      },
+      {
+        "at": 2821.5,
+        "frame": 167,
+        "ev": "cancel",
+        "name": "gate#207"
+      },
+      {
+        "at": 2821.5,
+        "frame": 167,
+        "ev": "ask",
+        "name": "clock#208"
+      },
+      {
+        "at": 2821.5,
+        "frame": 167,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(165px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2821.6,
+        "frame": 167,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(29.9994px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2837.8,
+        "frame": 168,
+        "ev": "run",
+        "name": "clock#208",
+        "t": 2837.2
+      },
+      {
+        "at": 2837.9,
+        "frame": 168,
+        "ev": "ask",
+        "name": "gate#209"
+      },
+      {
+        "at": 2837.9,
+        "frame": 168,
+        "ev": "cancel",
+        "name": "gate#209"
+      },
+      {
+        "at": 2838,
+        "frame": 168,
+        "ev": "ask",
+        "name": "clock#210"
+      },
+      {
+        "at": 2838,
+        "frame": 168,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(31.2489px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2854.5,
+        "frame": 169,
+        "ev": "run",
+        "name": "clock#210",
+        "t": 2853.9
+      },
+      {
+        "at": 2854.6,
+        "frame": 169,
+        "ev": "ask",
+        "name": "gate#211"
+      },
+      {
+        "at": 2854.6,
+        "frame": 169,
+        "ev": "cancel",
+        "name": "gate#211"
+      },
+      {
+        "at": 2854.7,
+        "frame": 169,
+        "ev": "ask",
+        "name": "clock#212"
+      },
+      {
+        "at": 2854.7,
+        "frame": 169,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(32.4991px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2870.8,
+        "frame": 169,
+        "ev": "pointermove",
+        "x": 175,
+        "timeline": 2853.9,
+        "lastFrameT": 2853.9,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2870.8,
+        "frame": 169,
+        "ev": "ask",
+        "name": "gate#213"
+      },
+      {
+        "at": 2870.9,
+        "frame": 170,
+        "ev": "run",
+        "name": "clock#212",
+        "t": 2870.5
+      },
+      {
+        "at": 2870.9,
+        "frame": 170,
+        "ev": "cancel",
+        "name": "gate#213"
+      },
+      {
+        "at": 2871,
+        "frame": 170,
+        "ev": "ask",
+        "name": "clock#214"
+      },
+      {
+        "at": 2871,
+        "frame": 170,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(175px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2871,
+        "frame": 170,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(33.7486px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2887.8,
+        "frame": 171,
+        "ev": "run",
+        "name": "clock#214",
+        "t": 2887.2
+      },
+      {
+        "at": 2887.9,
+        "frame": 171,
+        "ev": "ask",
+        "name": "gate#215"
+      },
+      {
+        "at": 2888,
+        "frame": 171,
+        "ev": "cancel",
+        "name": "gate#215"
+      },
+      {
+        "at": 2888,
+        "frame": 171,
+        "ev": "ask",
+        "name": "clock#216"
+      },
+      {
+        "at": 2888.1,
+        "frame": 171,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(34.9989px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2904.6,
+        "frame": 172,
+        "ev": "run",
+        "name": "clock#216",
+        "t": 2903.9
+      },
+      {
+        "at": 2904.6,
+        "frame": 172,
+        "ev": "ask",
+        "name": "gate#217"
+      },
+      {
+        "at": 2904.7,
+        "frame": 172,
+        "ev": "cancel",
+        "name": "gate#217"
+      },
+      {
+        "at": 2904.7,
+        "frame": 172,
+        "ev": "ask",
+        "name": "clock#218"
+      },
+      {
+        "at": 2904.8,
+        "frame": 172,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(36.2488px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2921.2,
+        "frame": 173,
+        "ev": "run",
+        "name": "clock#218",
+        "t": 2920.5
+      },
+      {
+        "at": 2921.3,
+        "frame": 173,
+        "ev": "ask",
+        "name": "gate#219"
+      },
+      {
+        "at": 2921.3,
+        "frame": 173,
+        "ev": "cancel",
+        "name": "gate#219"
+      },
+      {
+        "at": 2921.4,
+        "frame": 173,
+        "ev": "ask",
+        "name": "clock#220"
+      },
+      {
+        "at": 2921.4,
+        "frame": 173,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(37.4986px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2937.9,
+        "frame": 174,
+        "ev": "run",
+        "name": "clock#220",
+        "t": 2937.2
+      },
+      {
+        "at": 2937.9,
+        "frame": 174,
+        "ev": "ask",
+        "name": "gate#221"
+      },
+      {
+        "at": 2938,
+        "frame": 174,
+        "ev": "cancel",
+        "name": "gate#221"
+      },
+      {
+        "at": 2938,
+        "frame": 174,
+        "ev": "ask",
+        "name": "clock#222"
+      },
+      {
+        "at": 2938.1,
+        "frame": 174,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(38.7485px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2954.6,
+        "frame": 175,
+        "ev": "run",
+        "name": "clock#222",
+        "t": 2953.9
+      },
+      {
+        "at": 2954.7,
+        "frame": 175,
+        "ev": "ask",
+        "name": "gate#223"
+      },
+      {
+        "at": 2954.7,
+        "frame": 175,
+        "ev": "cancel",
+        "name": "gate#223"
+      },
+      {
+        "at": 2954.8,
+        "frame": 175,
+        "ev": "ask",
+        "name": "clock#224"
+      },
+      {
+        "at": 2954.9,
+        "frame": 175,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(39.9988px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2971.1,
+        "frame": 176,
+        "ev": "run",
+        "name": "clock#224",
+        "t": 2970.5
+      },
+      {
+        "at": 2971.2,
+        "frame": 176,
+        "ev": "ask",
+        "name": "gate#225"
+      },
+      {
+        "at": 2971.3,
+        "frame": 176,
+        "ev": "cancel",
+        "name": "gate#225"
+      },
+      {
+        "at": 2971.3,
+        "frame": 176,
+        "ev": "ask",
+        "name": "clock#226"
+      },
+      {
+        "at": 2971.4,
+        "frame": 176,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(41.2486px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2987.8,
+        "frame": 177,
+        "ev": "run",
+        "name": "clock#226",
+        "t": 2987.2
+      },
+      {
+        "at": 2987.9,
+        "frame": 177,
+        "ev": "ask",
+        "name": "gate#227"
+      },
+      {
+        "at": 2987.9,
+        "frame": 177,
+        "ev": "cancel",
+        "name": "gate#227"
+      },
+      {
+        "at": 2988,
+        "frame": 177,
+        "ev": "ask",
+        "name": "clock#228"
+      },
+      {
+        "at": 2988,
+        "frame": 177,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(42.4985px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 3004.6,
+        "frame": 178,
+        "ev": "run",
+        "name": "clock#228",
+        "t": 3003.9
+      },
+      {
+        "at": 3004.8,
+        "frame": 178,
+        "ev": "ask",
+        "name": "gate#229"
+      },
+      {
+        "at": 3004.8,
+        "frame": 178,
+        "ev": "cancel",
+        "name": "gate#229"
+      },
+      {
+        "at": 3004.8,
+        "frame": 178,
+        "ev": "ask",
+        "name": "clock#230"
+      },
+      {
+        "at": 3004.9,
+        "frame": 178,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(43.7484px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 3018.9,
+        "frame": 178,
+        "ev": "ask",
+        "name": "gate#231"
+      },
+      {
+        "at": 3020.8,
+        "frame": 179,
+        "ev": "run",
+        "name": "clock#230",
+        "t": 3020.5
+      },
+      {
+        "at": 3020.8,
+        "frame": 179,
+        "ev": "cancel",
+        "name": "gate#231"
+      },
+      {
+        "at": 3021,
+        "frame": 179,
+        "ev": "ask",
+        "name": "clock#232"
+      },
+      {
+        "at": 3037.9,
+        "frame": 180,
+        "ev": "run",
+        "name": "clock#232",
+        "t": 3037.2
+      },
+      {
+        "at": 3121.1,
+        "frame": 185,
+        "ev": "counts",
+        "rafRequests": 232,
+        "rafCancels": 105,
+        "listens": 0,
+        "offs": 0
+      },
+      {
+        "at": 3121.1,
+        "frame": 185,
+        "ev": "frame facts",
+        "frames": 185,
+        "tlMismatch": 0,
+        "repeats": 1,
+        "mismatchSamples": [],
+        "repeatSamples": [
+          {
+            "i": 2,
+            "t": 70.639,
+            "sinceLastRanMs": 0.5999994277954102
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "cold-eui-ev": {
+    "log": [
+      {
+        "at": 75.4,
+        "frame": 0,
+        "ev": "env",
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+        "crossOriginIsolated": true,
+        "timerStepMs": 0.005,
+        "cell": "eui-ev"
+      },
+      {
+        "at": 126.4,
+        "frame": 5,
+        "ev": "=== S0: a write outside a tick, the Clock idle (a drag's move with nothing animating)"
+      },
+      {
+        "at": 126.5,
+        "frame": 5,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 10 })"
+      },
+      {
+        "at": 126.6,
+        "frame": 5,
+        "ev": "ask",
+        "name": "gate#1"
+      },
+      {
+        "at": 143.2,
+        "frame": 6,
+        "ev": "run",
+        "name": "gate#1",
+        "t": 142.4
+      },
+      {
+        "at": 143.9,
+        "frame": 6,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(10px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 176.7,
+        "frame": 8,
+        "ev": "frames",
+        "frames": [
+          "5@125.7",
+          "6@142.4",
+          "7@159.1",
+          "8@175.7"
+        ]
+      },
+      {
+        "at": 259.7,
+        "frame": 13,
+        "ev": "=== S1: Cold start from a task: animate(a, { x: [0, 600] }, 2 s linear)"
+      },
+      {
+        "at": 259.9,
+        "frame": 13,
+        "ev": "call",
+        "what": "animate(a)"
+      },
+      {
+        "at": 263.5,
+        "frame": 13,
+        "ev": "ask",
+        "name": "gate#2"
+      },
+      {
+        "at": 265.4,
+        "frame": 13,
+        "ev": "ask",
+        "name": "clock#3"
+      },
+      {
+        "at": 276.5,
+        "frame": 14,
+        "ev": "run",
+        "name": "gate#2",
+        "t": 275.7
+      },
+      {
+        "at": 276.6,
+        "frame": 14,
+        "ev": "run",
+        "name": "clock#3",
+        "t": 275.7
+      },
+      {
+        "at": 277.1,
+        "frame": 14,
+        "ev": "ask",
+        "name": "gate#4"
+      },
+      {
+        "at": 277.1,
+        "frame": 14,
+        "ev": "cancel",
+        "name": "gate#4"
+      },
+      {
+        "at": 277.2,
+        "frame": 14,
+        "ev": "ask",
+        "name": "clock#5"
+      },
+      {
+        "at": 277.2,
+        "frame": 14,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(5px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 277.2,
+        "frame": 14,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(5px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 293.1,
+        "frame": 15,
+        "ev": "run",
+        "name": "clock#5",
+        "t": 292.4
+      },
+      {
+        "at": 293.3,
+        "frame": 15,
+        "ev": "ask",
+        "name": "gate#6"
+      },
+      {
+        "at": 293.3,
+        "frame": 15,
+        "ev": "cancel",
+        "name": "gate#6"
+      },
+      {
+        "at": 293.3,
+        "frame": 15,
+        "ev": "ask",
+        "name": "clock#7"
+      },
+      {
+        "at": 293.4,
+        "frame": 15,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(9.9995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 309.2,
+        "frame": 16,
+        "ev": "run",
+        "name": "clock#7",
+        "t": 309.1
+      },
+      {
+        "at": 309.3,
+        "frame": 16,
+        "ev": "ask",
+        "name": "gate#8"
+      },
+      {
+        "at": 309.3,
+        "frame": 16,
+        "ev": "cancel",
+        "name": "gate#8"
+      },
+      {
+        "at": 309.3,
+        "frame": 16,
+        "ev": "ask",
+        "name": "clock#9"
+      },
+      {
+        "at": 309.3,
+        "frame": 16,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(15.0005px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 326.4,
+        "frame": 17,
+        "ev": "run",
+        "name": "clock#9",
+        "t": 325.7
+      },
+      {
+        "at": 326.5,
+        "frame": 17,
+        "ev": "ask",
+        "name": "gate#10"
+      },
+      {
+        "at": 326.6,
+        "frame": 17,
+        "ev": "cancel",
+        "name": "gate#10"
+      },
+      {
+        "at": 326.6,
+        "frame": 17,
+        "ev": "ask",
+        "name": "clock#11"
+      },
+      {
+        "at": 326.7,
+        "frame": 17,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(20px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 342.8,
+        "frame": 18,
+        "ev": "run",
+        "name": "clock#11",
+        "t": 342.4
+      },
+      {
+        "at": 342.9,
+        "frame": 18,
+        "ev": "ask",
+        "name": "gate#12"
+      },
+      {
+        "at": 342.9,
+        "frame": 18,
+        "ev": "cancel",
+        "name": "gate#12"
+      },
+      {
+        "at": 343,
+        "frame": 18,
+        "ev": "ask",
+        "name": "clock#13"
+      },
+      {
+        "at": 343.1,
+        "frame": 18,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(24.9995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 359.5,
+        "frame": 19,
+        "ev": "run",
+        "name": "clock#13",
+        "t": 359.1
+      },
+      {
+        "at": 359.6,
+        "frame": 19,
+        "ev": "ask",
+        "name": "gate#14"
+      },
+      {
+        "at": 359.6,
+        "frame": 19,
+        "ev": "cancel",
+        "name": "gate#14"
+      },
+      {
+        "at": 359.7,
+        "frame": 19,
+        "ev": "ask",
+        "name": "clock#15"
+      },
+      {
+        "at": 359.7,
+        "frame": 19,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(29.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 376.4,
+        "frame": 20,
+        "ev": "run",
+        "name": "clock#15",
+        "t": 375.7
+      },
+      {
+        "at": 376.5,
+        "frame": 20,
+        "ev": "ask",
+        "name": "gate#16"
+      },
+      {
+        "at": 376.5,
+        "frame": 20,
+        "ev": "cancel",
+        "name": "gate#16"
+      },
+      {
+        "at": 376.6,
+        "frame": 20,
+        "ev": "ask",
+        "name": "clock#17"
+      },
+      {
+        "at": 376.6,
+        "frame": 20,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(35px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 393.1,
+        "frame": 21,
+        "ev": "run",
+        "name": "clock#17",
+        "t": 392.4
+      },
+      {
+        "at": 393.2,
+        "frame": 21,
+        "ev": "ask",
+        "name": "gate#18"
+      },
+      {
+        "at": 393.2,
+        "frame": 21,
+        "ev": "cancel",
+        "name": "gate#18"
+      },
+      {
+        "at": 393.3,
+        "frame": 21,
+        "ev": "ask",
+        "name": "clock#19"
+      },
+      {
+        "at": 393.3,
+        "frame": 21,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(39.9995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 409.8,
+        "frame": 22,
+        "ev": "run",
+        "name": "clock#19",
+        "t": 409.1
+      },
+      {
+        "at": 409.9,
+        "frame": 22,
+        "ev": "ask",
+        "name": "gate#20"
+      },
+      {
+        "at": 409.9,
+        "frame": 22,
+        "ev": "cancel",
+        "name": "gate#20"
+      },
+      {
+        "at": 410,
+        "frame": 22,
+        "ev": "ask",
+        "name": "clock#21"
+      },
+      {
+        "at": 410,
+        "frame": 22,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(44.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 426.4,
+        "frame": 23,
+        "ev": "run",
+        "name": "clock#21",
+        "t": 425.7
+      },
+      {
+        "at": 426.6,
+        "frame": 23,
+        "ev": "ask",
+        "name": "gate#22"
+      },
+      {
+        "at": 426.6,
+        "frame": 23,
+        "ev": "cancel",
+        "name": "gate#22"
+      },
+      {
+        "at": 426.7,
+        "frame": 23,
+        "ev": "ask",
+        "name": "clock#23"
+      },
+      {
+        "at": 426.7,
+        "frame": 23,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(49.9985px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 443,
+        "frame": 24,
+        "ev": "run",
+        "name": "clock#23",
+        "t": 442.4
+      },
+      {
+        "at": 443.1,
+        "frame": 24,
+        "ev": "ask",
+        "name": "gate#24"
+      },
+      {
+        "at": 443.1,
+        "frame": 24,
+        "ev": "cancel",
+        "name": "gate#24"
+      },
+      {
+        "at": 443.2,
+        "frame": 24,
+        "ev": "ask",
+        "name": "clock#25"
+      },
+      {
+        "at": 443.2,
+        "frame": 24,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(54.998px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 459.8,
+        "frame": 25,
+        "ev": "=== S2: warm Retarget from a task: animate(a, { x: 0 }, 2 s linear), replacing the running one"
+      },
+      {
+        "at": 459.8,
+        "frame": 25,
+        "ev": "run",
+        "name": "clock#25",
+        "t": 459.1
+      },
+      {
+        "at": 459.9,
+        "frame": 25,
+        "ev": "ask",
+        "name": "gate#26"
+      },
+      {
+        "at": 459.9,
+        "frame": 25,
+        "ev": "cancel",
+        "name": "gate#26"
+      },
+      {
+        "at": 460,
+        "frame": 25,
+        "ev": "ask",
+        "name": "clock#27"
+      },
+      {
+        "at": 460,
+        "frame": 25,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(59.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 460.4,
+        "frame": 25,
+        "ev": "call",
+        "what": "animate(a, { x: 0 })"
+      },
+      {
+        "at": 461.2,
+        "frame": 25,
+        "ev": "ask",
+        "name": "gate#28"
+      },
+      {
+        "at": 476.4,
+        "frame": 26,
+        "ev": "run",
+        "name": "clock#27",
+        "t": 475.7
+      },
+      {
+        "at": 476.5,
+        "frame": 26,
+        "ev": "cancel",
+        "name": "gate#28"
+      },
+      {
+        "at": 476.7,
+        "frame": 26,
+        "ev": "ask",
+        "name": "clock#29"
+      },
+      {
+        "at": 476.7,
+        "frame": 26,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(59.4992px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 493,
+        "frame": 27,
+        "ev": "run",
+        "name": "clock#29",
+        "t": 492.4
+      },
+      {
+        "at": 493.1,
+        "frame": 27,
+        "ev": "ask",
+        "name": "gate#30"
+      },
+      {
+        "at": 493.1,
+        "frame": 27,
+        "ev": "cancel",
+        "name": "gate#30"
+      },
+      {
+        "at": 493.2,
+        "frame": 27,
+        "ev": "ask",
+        "name": "clock#31"
+      },
+      {
+        "at": 493.2,
+        "frame": 27,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(58.9991px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 509.7,
+        "frame": 28,
+        "ev": "run",
+        "name": "clock#31",
+        "t": 509.1
+      },
+      {
+        "at": 509.8,
+        "frame": 28,
+        "ev": "ask",
+        "name": "gate#32"
+      },
+      {
+        "at": 509.8,
+        "frame": 28,
+        "ev": "cancel",
+        "name": "gate#32"
+      },
+      {
+        "at": 509.9,
+        "frame": 28,
+        "ev": "ask",
+        "name": "clock#33"
+      },
+      {
+        "at": 509.9,
+        "frame": 28,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(58.4992px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 526.3,
+        "frame": 29,
+        "ev": "run",
+        "name": "clock#33",
+        "t": 525.7
+      },
+      {
+        "at": 526.4,
+        "frame": 29,
+        "ev": "ask",
+        "name": "gate#34"
+      },
+      {
+        "at": 526.4,
+        "frame": 29,
+        "ev": "cancel",
+        "name": "gate#34"
+      },
+      {
+        "at": 526.5,
+        "frame": 29,
+        "ev": "ask",
+        "name": "clock#35"
+      },
+      {
+        "at": 526.5,
+        "frame": 29,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(57.9991px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 543,
+        "frame": 30,
+        "ev": "=== S3: a write outside a tick while the Clock ticks (a drag's move beside an animation)"
+      },
+      {
+        "at": 543,
+        "frame": 30,
+        "ev": "run",
+        "name": "clock#35",
+        "t": 542.4
+      },
+      {
+        "at": 543.1,
+        "frame": 30,
+        "ev": "ask",
+        "name": "gate#36"
+      },
+      {
+        "at": 543.1,
+        "frame": 30,
+        "ev": "cancel",
+        "name": "gate#36"
+      },
+      {
+        "at": 543.2,
+        "frame": 30,
+        "ev": "ask",
+        "name": "clock#37"
+      },
+      {
+        "at": 543.2,
+        "frame": 30,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(57.4993px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 543.5,
+        "frame": 30,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 20 })"
+      },
+      {
+        "at": 543.5,
+        "frame": 30,
+        "ev": "ask",
+        "name": "gate#38"
+      },
+      {
+        "at": 559.8,
+        "frame": 31,
+        "ev": "run",
+        "name": "clock#37",
+        "t": 559.1
+      },
+      {
+        "at": 559.9,
+        "frame": 31,
+        "ev": "cancel",
+        "name": "gate#38"
+      },
+      {
+        "at": 560,
+        "frame": 31,
+        "ev": "ask",
+        "name": "clock#39"
+      },
+      {
+        "at": 560,
+        "frame": 31,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(20px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 560,
+        "frame": 31,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(56.9992px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 576.4,
+        "frame": 32,
+        "ev": "run",
+        "name": "clock#39",
+        "t": 575.7
+      },
+      {
+        "at": 576.5,
+        "frame": 32,
+        "ev": "ask",
+        "name": "gate#40"
+      },
+      {
+        "at": 576.5,
+        "frame": 32,
+        "ev": "cancel",
+        "name": "gate#40"
+      },
+      {
+        "at": 576.6,
+        "frame": 32,
+        "ev": "ask",
+        "name": "clock#41"
+      },
+      {
+        "at": 576.6,
+        "frame": 32,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(56.4993px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 593.1,
+        "frame": 33,
+        "ev": "run",
+        "name": "clock#41",
+        "t": 592.4
+      },
+      {
+        "at": 593.2,
+        "frame": 33,
+        "ev": "ask",
+        "name": "gate#42"
+      },
+      {
+        "at": 593.2,
+        "frame": 33,
+        "ev": "cancel",
+        "name": "gate#42"
+      },
+      {
+        "at": 593.3,
+        "frame": 33,
+        "ev": "ask",
+        "name": "clock#43"
+      },
+      {
+        "at": 593.4,
+        "frame": 33,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(55.9993px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 609.9,
+        "frame": 34,
+        "ev": "frames",
+        "frames": [
+          "11@225.7",
+          "12@242.4",
+          "13@259.1",
+          "14@275.7",
+          "15@292.4",
+          "16@309.1",
+          "17@325.7",
+          "18@342.4",
+          "19@359.1",
+          "20@375.7",
+          "21@392.4",
+          "22@409.1",
+          "23@425.7",
+          "24@442.4",
+          "25@459.1",
+          "26@475.7",
+          "27@492.4",
+          "28@509.1",
+          "29@525.7",
+          "30@542.4",
+          "31@559.1",
+          "32@575.7",
+          "33@592.4",
+          "34@609.1"
+        ]
+      },
+      {
+        "at": 610.1,
+        "frame": 34,
+        "ev": "ask",
+        "name": "gate#44"
+      },
+      {
+        "at": 610.2,
+        "frame": 34,
+        "ev": "run",
+        "name": "clock#43",
+        "t": 609.1
+      },
+      {
+        "at": 610.2,
+        "frame": 34,
+        "ev": "cancel",
+        "name": "gate#44"
+      },
+      {
+        "at": 610.9,
+        "frame": 34,
+        "ev": "ask",
+        "name": "clock#45"
+      },
+      {
+        "at": 626.4,
+        "frame": 35,
+        "ev": "run",
+        "name": "clock#45",
+        "t": 625.7
+      },
+      {
+        "at": 709.8,
+        "frame": 40,
+        "ev": "=== S4: a write outside a tick, then a Cold start, in one task"
+      },
+      {
+        "at": 710,
+        "frame": 40,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 30 }); animate(c, { x: [0, 100] }, 0.25 s)"
+      },
+      {
+        "at": 710,
+        "frame": 40,
+        "ev": "ask",
+        "name": "gate#46"
+      },
+      {
+        "at": 710.7,
+        "frame": 40,
+        "ev": "ask",
+        "name": "clock#47"
+      },
+      {
+        "at": 726.4,
+        "frame": 41,
+        "ev": "run",
+        "name": "gate#46",
+        "t": 725.7
+      },
+      {
+        "at": 726.5,
+        "frame": 41,
+        "ev": "run",
+        "name": "clock#47",
+        "t": 725.7
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "ask",
+        "name": "gate#48"
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "cancel",
+        "name": "gate#48"
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "ask",
+        "name": "clock#49"
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(30px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 726.6,
+        "frame": 41,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 743.2,
+        "frame": 42,
+        "ev": "run",
+        "name": "clock#49",
+        "t": 742.4
+      },
+      {
+        "at": 743.2,
+        "frame": 42,
+        "ev": "ask",
+        "name": "gate#50"
+      },
+      {
+        "at": 743.3,
+        "frame": 42,
+        "ev": "cancel",
+        "name": "gate#50"
+      },
+      {
+        "at": 743.3,
+        "frame": 42,
+        "ev": "ask",
+        "name": "clock#51"
+      },
+      {
+        "at": 743.4,
+        "frame": 42,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 759.7,
+        "frame": 43,
+        "ev": "run",
+        "name": "clock#51",
+        "t": 759
+      },
+      {
+        "at": 759.8,
+        "frame": 43,
+        "ev": "ask",
+        "name": "gate#52"
+      },
+      {
+        "at": 759.8,
+        "frame": 43,
+        "ev": "cancel",
+        "name": "gate#52"
+      },
+      {
+        "at": 759.8,
+        "frame": 43,
+        "ev": "ask",
+        "name": "clock#53"
+      },
+      {
+        "at": 759.9,
+        "frame": 43,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(19.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 776.5,
+        "frame": 44,
+        "ev": "frames",
+        "frames": [
+          "40@709",
+          "41@725.7",
+          "42@742.4",
+          "43@759",
+          "44@775.7"
+        ]
+      },
+      {
+        "at": 776.5,
+        "frame": 44,
+        "ev": "run",
+        "name": "clock#53",
+        "t": 775.7
+      },
+      {
+        "at": 776.6,
+        "frame": 44,
+        "ev": "ask",
+        "name": "gate#54"
+      },
+      {
+        "at": 776.6,
+        "frame": 44,
+        "ev": "cancel",
+        "name": "gate#54"
+      },
+      {
+        "at": 776.7,
+        "frame": 44,
+        "ev": "ask",
+        "name": "clock#55"
+      },
+      {
+        "at": 776.7,
+        "frame": 44,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 793.1,
+        "frame": 45,
+        "ev": "run",
+        "name": "clock#55",
+        "t": 792.4
+      },
+      {
+        "at": 793.1,
+        "frame": 45,
+        "ev": "ask",
+        "name": "gate#56"
+      },
+      {
+        "at": 793.2,
+        "frame": 45,
+        "ev": "cancel",
+        "name": "gate#56"
+      },
+      {
+        "at": 793.2,
+        "frame": 45,
+        "ev": "ask",
+        "name": "clock#57"
+      },
+      {
+        "at": 793.3,
+        "frame": 45,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 809.8,
+        "frame": 46,
+        "ev": "run",
+        "name": "clock#57",
+        "t": 809
+      },
+      {
+        "at": 809.8,
+        "frame": 46,
+        "ev": "ask",
+        "name": "gate#58"
+      },
+      {
+        "at": 809.9,
+        "frame": 46,
+        "ev": "cancel",
+        "name": "gate#58"
+      },
+      {
+        "at": 809.9,
+        "frame": 46,
+        "ev": "ask",
+        "name": "clock#59"
+      },
+      {
+        "at": 810,
+        "frame": 46,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(39.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 826.4,
+        "frame": 47,
+        "ev": "run",
+        "name": "clock#59",
+        "t": 825.7
+      },
+      {
+        "at": 826.4,
+        "frame": 47,
+        "ev": "ask",
+        "name": "gate#60"
+      },
+      {
+        "at": 826.4,
+        "frame": 47,
+        "ev": "cancel",
+        "name": "gate#60"
+      },
+      {
+        "at": 826.5,
+        "frame": 47,
+        "ev": "ask",
+        "name": "clock#61"
+      },
+      {
+        "at": 826.5,
+        "frame": 47,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 842.7,
+        "frame": 48,
+        "ev": "run",
+        "name": "clock#61",
+        "t": 842.4
+      },
+      {
+        "at": 842.8,
+        "frame": 48,
+        "ev": "ask",
+        "name": "gate#62"
+      },
+      {
+        "at": 842.8,
+        "frame": 48,
+        "ev": "cancel",
+        "name": "gate#62"
+      },
+      {
+        "at": 842.9,
+        "frame": 48,
+        "ev": "ask",
+        "name": "clock#63"
+      },
+      {
+        "at": 842.9,
+        "frame": 48,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 859.8,
+        "frame": 49,
+        "ev": "run",
+        "name": "clock#63",
+        "t": 859
+      },
+      {
+        "at": 859.8,
+        "frame": 49,
+        "ev": "ask",
+        "name": "gate#64"
+      },
+      {
+        "at": 859.9,
+        "frame": 49,
+        "ev": "cancel",
+        "name": "gate#64"
+      },
+      {
+        "at": 859.9,
+        "frame": 49,
+        "ev": "ask",
+        "name": "clock#65"
+      },
+      {
+        "at": 860,
+        "frame": 49,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(59.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 876.3,
+        "frame": 50,
+        "ev": "run",
+        "name": "clock#65",
+        "t": 875.7
+      },
+      {
+        "at": 876.4,
+        "frame": 50,
+        "ev": "ask",
+        "name": "gate#66"
+      },
+      {
+        "at": 876.4,
+        "frame": 50,
+        "ev": "cancel",
+        "name": "gate#66"
+      },
+      {
+        "at": 876.5,
+        "frame": 50,
+        "ev": "ask",
+        "name": "clock#67"
+      },
+      {
+        "at": 876.5,
+        "frame": 50,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 893,
+        "frame": 51,
+        "ev": "run",
+        "name": "clock#67",
+        "t": 892.4
+      },
+      {
+        "at": 893.1,
+        "frame": 51,
+        "ev": "ask",
+        "name": "gate#68"
+      },
+      {
+        "at": 893.1,
+        "frame": 51,
+        "ev": "cancel",
+        "name": "gate#68"
+      },
+      {
+        "at": 893.2,
+        "frame": 51,
+        "ev": "ask",
+        "name": "clock#69"
+      },
+      {
+        "at": 893.2,
+        "frame": 51,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 909.8,
+        "frame": 52,
+        "ev": "run",
+        "name": "clock#69",
+        "t": 909
+      },
+      {
+        "at": 909.9,
+        "frame": 52,
+        "ev": "ask",
+        "name": "gate#70"
+      },
+      {
+        "at": 909.9,
+        "frame": 52,
+        "ev": "cancel",
+        "name": "gate#70"
+      },
+      {
+        "at": 910,
+        "frame": 52,
+        "ev": "ask",
+        "name": "clock#71"
+      },
+      {
+        "at": 910,
+        "frame": 52,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(79.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 926.4,
+        "frame": 53,
+        "ev": "run",
+        "name": "clock#71",
+        "t": 925.7
+      },
+      {
+        "at": 926.5,
+        "frame": 53,
+        "ev": "ask",
+        "name": "gate#72"
+      },
+      {
+        "at": 926.5,
+        "frame": 53,
+        "ev": "cancel",
+        "name": "gate#72"
+      },
+      {
+        "at": 926.6,
+        "frame": 53,
+        "ev": "ask",
+        "name": "clock#73"
+      },
+      {
+        "at": 926.6,
+        "frame": 53,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6627px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 943,
+        "frame": 54,
+        "ev": "run",
+        "name": "clock#73",
+        "t": 942.4
+      },
+      {
+        "at": 943.1,
+        "frame": 54,
+        "ev": "ask",
+        "name": "gate#74"
+      },
+      {
+        "at": 943.1,
+        "frame": 54,
+        "ev": "cancel",
+        "name": "gate#74"
+      },
+      {
+        "at": 943.2,
+        "frame": 54,
+        "ev": "ask",
+        "name": "clock#75"
+      },
+      {
+        "at": 943.2,
+        "frame": 54,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3287px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 959.9,
+        "frame": 55,
+        "ev": "run",
+        "name": "clock#75",
+        "t": 959
+      },
+      {
+        "at": 959.9,
+        "frame": 55,
+        "ev": "ask",
+        "name": "gate#76"
+      },
+      {
+        "at": 959.9,
+        "frame": 55,
+        "ev": "cancel",
+        "name": "gate#76"
+      },
+      {
+        "at": 960,
+        "frame": 55,
+        "ev": "ask",
+        "name": "clock#77"
+      },
+      {
+        "at": 960,
+        "frame": 55,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(99.9947px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 976.4,
+        "frame": 56,
+        "ev": "run",
+        "name": "clock#77",
+        "t": 975.7
+      },
+      {
+        "at": 976.5,
+        "frame": 56,
+        "ev": "ask",
+        "name": "gate#78"
+      },
+      {
+        "at": 976.9,
+        "frame": 56,
+        "ev": "cancel",
+        "name": "gate#78"
+      },
+      {
+        "at": 977,
+        "frame": 56,
+        "ev": "ask",
+        "name": "gate#79"
+      },
+      {
+        "at": 977.1,
+        "frame": 56,
+        "ev": "ask",
+        "name": "clock#80"
+      },
+      {
+        "at": 977.1,
+        "frame": 56,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 993,
+        "frame": 57,
+        "ev": "run",
+        "name": "gate#79",
+        "t": 992.4
+      },
+      {
+        "at": 993,
+        "frame": 57,
+        "ev": "run",
+        "name": "clock#80",
+        "t": 992.4
+      },
+      {
+        "at": 1076.3,
+        "frame": 62,
+        "ev": "=== S5a: a Cold start inside a rAF callback earlier in the frame, nothing else asked"
+      },
+      {
+        "at": 1093.1,
+        "frame": 63,
+        "ev": "call-in-early-raf",
+        "what": "animate(c, { x: [100, 0] }, 0.25 s)"
+      },
+      {
+        "at": 1093.3,
+        "frame": 63,
+        "ev": "ask",
+        "name": "gate#81"
+      },
+      {
+        "at": 1093.7,
+        "frame": 63,
+        "ev": "ask",
+        "name": "clock#82"
+      },
+      {
+        "at": 1109.5,
+        "frame": 64,
+        "ev": "run",
+        "name": "gate#81",
+        "t": 1109
+      },
+      {
+        "at": 1109.6,
+        "frame": 64,
+        "ev": "run",
+        "name": "clock#82",
+        "t": 1109
+      },
+      {
+        "at": 1109.7,
+        "frame": 64,
+        "ev": "ask",
+        "name": "gate#83"
+      },
+      {
+        "at": 1109.7,
+        "frame": 64,
+        "ev": "cancel",
+        "name": "gate#83"
+      },
+      {
+        "at": 1109.7,
+        "frame": 64,
+        "ev": "ask",
+        "name": "clock#84"
+      },
+      {
+        "at": 1109.7,
+        "frame": 64,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1126.1,
+        "frame": 65,
+        "ev": "run",
+        "name": "clock#84",
+        "t": 1125.7
+      },
+      {
+        "at": 1126.1,
+        "frame": 65,
+        "ev": "ask",
+        "name": "gate#85"
+      },
+      {
+        "at": 1126.1,
+        "frame": 65,
+        "ev": "cancel",
+        "name": "gate#85"
+      },
+      {
+        "at": 1126.2,
+        "frame": 65,
+        "ev": "ask",
+        "name": "clock#86"
+      },
+      {
+        "at": 1126.2,
+        "frame": 65,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6653px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1143.1,
+        "frame": 66,
+        "ev": "frames",
+        "frames": [
+          "62@1075.7",
+          "63@1092.4",
+          "64@1109",
+          "65@1125.7",
+          "66@1142.4"
+        ]
+      },
+      {
+        "at": 1143.2,
+        "frame": 66,
+        "ev": "run",
+        "name": "clock#86",
+        "t": 1142.4
+      },
+      {
+        "at": 1143.2,
+        "frame": 66,
+        "ev": "ask",
+        "name": "gate#87"
+      },
+      {
+        "at": 1143.2,
+        "frame": 66,
+        "ev": "cancel",
+        "name": "gate#87"
+      },
+      {
+        "at": 1143.3,
+        "frame": 66,
+        "ev": "ask",
+        "name": "clock#88"
+      },
+      {
+        "at": 1143.3,
+        "frame": 66,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(79.9993px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1159.7,
+        "frame": 67,
+        "ev": "run",
+        "name": "clock#88",
+        "t": 1159
+      },
+      {
+        "at": 1159.8,
+        "frame": 67,
+        "ev": "ask",
+        "name": "gate#89"
+      },
+      {
+        "at": 1159.8,
+        "frame": 67,
+        "ev": "cancel",
+        "name": "gate#89"
+      },
+      {
+        "at": 1159.9,
+        "frame": 67,
+        "ev": "ask",
+        "name": "clock#90"
+      },
+      {
+        "at": 1159.9,
+        "frame": 67,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1176.4,
+        "frame": 68,
+        "ev": "run",
+        "name": "clock#90",
+        "t": 1175.7
+      },
+      {
+        "at": 1176.5,
+        "frame": 68,
+        "ev": "ask",
+        "name": "gate#91"
+      },
+      {
+        "at": 1176.5,
+        "frame": 68,
+        "ev": "cancel",
+        "name": "gate#91"
+      },
+      {
+        "at": 1176.6,
+        "frame": 68,
+        "ev": "ask",
+        "name": "clock#92"
+      },
+      {
+        "at": 1176.6,
+        "frame": 68,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6673px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1193.1,
+        "frame": 69,
+        "ev": "run",
+        "name": "clock#92",
+        "t": 1192.4
+      },
+      {
+        "at": 1193.1,
+        "frame": 69,
+        "ev": "ask",
+        "name": "gate#93"
+      },
+      {
+        "at": 1193.2,
+        "frame": 69,
+        "ev": "cancel",
+        "name": "gate#93"
+      },
+      {
+        "at": 1193.2,
+        "frame": 69,
+        "ev": "ask",
+        "name": "clock#94"
+      },
+      {
+        "at": 1193.3,
+        "frame": 69,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(60.0013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1209.7,
+        "frame": 70,
+        "ev": "run",
+        "name": "clock#94",
+        "t": 1209
+      },
+      {
+        "at": 1209.8,
+        "frame": 70,
+        "ev": "ask",
+        "name": "gate#95"
+      },
+      {
+        "at": 1209.8,
+        "frame": 70,
+        "ev": "cancel",
+        "name": "gate#95"
+      },
+      {
+        "at": 1209.8,
+        "frame": 70,
+        "ev": "ask",
+        "name": "clock#96"
+      },
+      {
+        "at": 1209.9,
+        "frame": 70,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3353px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1226.3,
+        "frame": 71,
+        "ev": "run",
+        "name": "clock#96",
+        "t": 1225.7
+      },
+      {
+        "at": 1226.4,
+        "frame": 71,
+        "ev": "ask",
+        "name": "gate#97"
+      },
+      {
+        "at": 1226.4,
+        "frame": 71,
+        "ev": "cancel",
+        "name": "gate#97"
+      },
+      {
+        "at": 1226.5,
+        "frame": 71,
+        "ev": "ask",
+        "name": "clock#98"
+      },
+      {
+        "at": 1226.5,
+        "frame": 71,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6673px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1243.1,
+        "frame": 72,
+        "ev": "run",
+        "name": "clock#98",
+        "t": 1242.4
+      },
+      {
+        "at": 1243.1,
+        "frame": 72,
+        "ev": "ask",
+        "name": "gate#99"
+      },
+      {
+        "at": 1243.2,
+        "frame": 72,
+        "ev": "cancel",
+        "name": "gate#99"
+      },
+      {
+        "at": 1243.2,
+        "frame": 72,
+        "ev": "ask",
+        "name": "clock#100"
+      },
+      {
+        "at": 1243.3,
+        "frame": 72,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(40.0013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1259.5,
+        "frame": 73,
+        "ev": "run",
+        "name": "clock#100",
+        "t": 1259
+      },
+      {
+        "at": 1259.5,
+        "frame": 73,
+        "ev": "ask",
+        "name": "gate#101"
+      },
+      {
+        "at": 1259.6,
+        "frame": 73,
+        "ev": "cancel",
+        "name": "gate#101"
+      },
+      {
+        "at": 1259.6,
+        "frame": 73,
+        "ev": "ask",
+        "name": "clock#102"
+      },
+      {
+        "at": 1259.7,
+        "frame": 73,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3353px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1276.4,
+        "frame": 74,
+        "ev": "run",
+        "name": "clock#102",
+        "t": 1275.7
+      },
+      {
+        "at": 1276.5,
+        "frame": 74,
+        "ev": "ask",
+        "name": "gate#103"
+      },
+      {
+        "at": 1276.5,
+        "frame": 74,
+        "ev": "cancel",
+        "name": "gate#103"
+      },
+      {
+        "at": 1276.5,
+        "frame": 74,
+        "ev": "ask",
+        "name": "clock#104"
+      },
+      {
+        "at": 1276.6,
+        "frame": 74,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6693px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1293,
+        "frame": 75,
+        "ev": "run",
+        "name": "clock#104",
+        "t": 1292.4
+      },
+      {
+        "at": 1293.1,
+        "frame": 75,
+        "ev": "ask",
+        "name": "gate#105"
+      },
+      {
+        "at": 1293.1,
+        "frame": 75,
+        "ev": "cancel",
+        "name": "gate#105"
+      },
+      {
+        "at": 1293.2,
+        "frame": 75,
+        "ev": "ask",
+        "name": "clock#106"
+      },
+      {
+        "at": 1293.2,
+        "frame": 75,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(20.0013px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1309.2,
+        "frame": 76,
+        "ev": "run",
+        "name": "clock#106",
+        "t": 1309
+      },
+      {
+        "at": 1309.2,
+        "frame": 76,
+        "ev": "ask",
+        "name": "gate#107"
+      },
+      {
+        "at": 1309.2,
+        "frame": 76,
+        "ev": "cancel",
+        "name": "gate#107"
+      },
+      {
+        "at": 1309.2,
+        "frame": 76,
+        "ev": "ask",
+        "name": "clock#108"
+      },
+      {
+        "at": 1309.2,
+        "frame": 76,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3353px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1326.5,
+        "frame": 77,
+        "ev": "run",
+        "name": "clock#108",
+        "t": 1325.7
+      },
+      {
+        "at": 1326.6,
+        "frame": 77,
+        "ev": "ask",
+        "name": "gate#109"
+      },
+      {
+        "at": 1326.6,
+        "frame": 77,
+        "ev": "cancel",
+        "name": "gate#109"
+      },
+      {
+        "at": 1326.6,
+        "frame": 77,
+        "ev": "ask",
+        "name": "clock#110"
+      },
+      {
+        "at": 1326.7,
+        "frame": 77,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66933px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1343,
+        "frame": 78,
+        "ev": "run",
+        "name": "clock#110",
+        "t": 1342.4
+      },
+      {
+        "at": 1343.1,
+        "frame": 78,
+        "ev": "ask",
+        "name": "gate#111"
+      },
+      {
+        "at": 1343.1,
+        "frame": 78,
+        "ev": "cancel",
+        "name": "gate#111"
+      },
+      {
+        "at": 1343.1,
+        "frame": 78,
+        "ev": "ask",
+        "name": "clock#112"
+      },
+      {
+        "at": 1343.2,
+        "frame": 78,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(0.0033333px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1359.4,
+        "frame": 79,
+        "ev": "run",
+        "name": "clock#112",
+        "t": 1359
+      },
+      {
+        "at": 1359.5,
+        "frame": 79,
+        "ev": "ask",
+        "name": "gate#113"
+      },
+      {
+        "at": 1359.7,
+        "frame": 79,
+        "ev": "cancel",
+        "name": "gate#113"
+      },
+      {
+        "at": 1359.8,
+        "frame": 79,
+        "ev": "ask",
+        "name": "gate#114"
+      },
+      {
+        "at": 1359.9,
+        "frame": 79,
+        "ev": "ask",
+        "name": "clock#115"
+      },
+      {
+        "at": 1359.9,
+        "frame": 79,
+        "ev": "draw",
+        "el": "c",
+        "transform": "none",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1376.4,
+        "frame": 80,
+        "ev": "run",
+        "name": "gate#114",
+        "t": 1375.7
+      },
+      {
+        "at": 1376.4,
+        "frame": 80,
+        "ev": "run",
+        "name": "clock#115",
+        "t": 1375.7
+      },
+      {
+        "at": 1459.7,
+        "frame": 85,
+        "ev": "=== S5b: the same, with a write outside a tick asked in a task before the frame"
+      },
+      {
+        "at": 1459.9,
+        "frame": 85,
+        "ev": "call",
+        "what": "gate.write(drag, { x: 40 }), and arm the early rAF callback"
+      },
+      {
+        "at": 1459.9,
+        "frame": 85,
+        "ev": "ask",
+        "name": "gate#116"
+      },
+      {
+        "at": 1476.4,
+        "frame": 86,
+        "ev": "call-in-early-raf",
+        "what": "animate(c, { x: [0, 100] }, 0.25 s)"
+      },
+      {
+        "at": 1477,
+        "frame": 86,
+        "ev": "ask",
+        "name": "clock#117"
+      },
+      {
+        "at": 1477,
+        "frame": 86,
+        "ev": "run",
+        "name": "gate#116",
+        "t": 1475.7
+      },
+      {
+        "at": 1477.1,
+        "frame": 86,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(40px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1493,
+        "frame": 87,
+        "ev": "run",
+        "name": "clock#117",
+        "t": 1492.4
+      },
+      {
+        "at": 1493.1,
+        "frame": 87,
+        "ev": "ask",
+        "name": "gate#118"
+      },
+      {
+        "at": 1493.1,
+        "frame": 87,
+        "ev": "cancel",
+        "name": "gate#118"
+      },
+      {
+        "at": 1493.2,
+        "frame": 87,
+        "ev": "ask",
+        "name": "clock#119"
+      },
+      {
+        "at": 1493.2,
+        "frame": 87,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(6.66667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1509.7,
+        "frame": 88,
+        "ev": "run",
+        "name": "clock#119",
+        "t": 1509
+      },
+      {
+        "at": 1509.8,
+        "frame": 88,
+        "ev": "ask",
+        "name": "gate#120"
+      },
+      {
+        "at": 1509.8,
+        "frame": 88,
+        "ev": "cancel",
+        "name": "gate#120"
+      },
+      {
+        "at": 1509.9,
+        "frame": 88,
+        "ev": "ask",
+        "name": "clock#121"
+      },
+      {
+        "at": 1509.9,
+        "frame": 88,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(13.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1526.3,
+        "frame": 89,
+        "ev": "frames",
+        "frames": [
+          "85@1459",
+          "86@1475.7",
+          "87@1492.4",
+          "88@1509",
+          "89@1525.7"
+        ]
+      },
+      {
+        "at": 1526.4,
+        "frame": 89,
+        "ev": "run",
+        "name": "clock#121",
+        "t": 1525.7
+      },
+      {
+        "at": 1526.4,
+        "frame": 89,
+        "ev": "ask",
+        "name": "gate#122"
+      },
+      {
+        "at": 1526.4,
+        "frame": 89,
+        "ev": "cancel",
+        "name": "gate#122"
+      },
+      {
+        "at": 1526.5,
+        "frame": 89,
+        "ev": "ask",
+        "name": "clock#123"
+      },
+      {
+        "at": 1526.5,
+        "frame": 89,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(19.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1543,
+        "frame": 90,
+        "ev": "run",
+        "name": "clock#123",
+        "t": 1542.4
+      },
+      {
+        "at": 1543.1,
+        "frame": 90,
+        "ev": "ask",
+        "name": "gate#124"
+      },
+      {
+        "at": 1543.1,
+        "frame": 90,
+        "ev": "cancel",
+        "name": "gate#124"
+      },
+      {
+        "at": 1543.1,
+        "frame": 90,
+        "ev": "ask",
+        "name": "clock#125"
+      },
+      {
+        "at": 1543.2,
+        "frame": 90,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(26.6667px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1559.4,
+        "frame": 91,
+        "ev": "run",
+        "name": "clock#125",
+        "t": 1559
+      },
+      {
+        "at": 1559.5,
+        "frame": 91,
+        "ev": "ask",
+        "name": "gate#126"
+      },
+      {
+        "at": 1559.5,
+        "frame": 91,
+        "ev": "cancel",
+        "name": "gate#126"
+      },
+      {
+        "at": 1559.5,
+        "frame": 91,
+        "ev": "ask",
+        "name": "clock#127"
+      },
+      {
+        "at": 1559.6,
+        "frame": 91,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(33.3327px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1576.3,
+        "frame": 92,
+        "ev": "run",
+        "name": "clock#127",
+        "t": 1575.7
+      },
+      {
+        "at": 1576.4,
+        "frame": 92,
+        "ev": "ask",
+        "name": "gate#128"
+      },
+      {
+        "at": 1576.4,
+        "frame": 92,
+        "ev": "cancel",
+        "name": "gate#128"
+      },
+      {
+        "at": 1576.5,
+        "frame": 92,
+        "ev": "ask",
+        "name": "clock#129"
+      },
+      {
+        "at": 1576.5,
+        "frame": 92,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(39.9987px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1593,
+        "frame": 93,
+        "ev": "run",
+        "name": "clock#129",
+        "t": 1592.3
+      },
+      {
+        "at": 1593.1,
+        "frame": 93,
+        "ev": "ask",
+        "name": "gate#130"
+      },
+      {
+        "at": 1593.1,
+        "frame": 93,
+        "ev": "cancel",
+        "name": "gate#130"
+      },
+      {
+        "at": 1593.2,
+        "frame": 93,
+        "ev": "ask",
+        "name": "clock#131"
+      },
+      {
+        "at": 1593.2,
+        "frame": 93,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(46.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1609.1,
+        "frame": 94,
+        "ev": "run",
+        "name": "clock#131",
+        "t": 1609
+      },
+      {
+        "at": 1609.2,
+        "frame": 94,
+        "ev": "ask",
+        "name": "gate#132"
+      },
+      {
+        "at": 1609.2,
+        "frame": 94,
+        "ev": "cancel",
+        "name": "gate#132"
+      },
+      {
+        "at": 1609.2,
+        "frame": 94,
+        "ev": "ask",
+        "name": "clock#133"
+      },
+      {
+        "at": 1609.2,
+        "frame": 94,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(53.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1626.3,
+        "frame": 95,
+        "ev": "run",
+        "name": "clock#133",
+        "t": 1625.7
+      },
+      {
+        "at": 1626.4,
+        "frame": 95,
+        "ev": "ask",
+        "name": "gate#134"
+      },
+      {
+        "at": 1626.4,
+        "frame": 95,
+        "ev": "cancel",
+        "name": "gate#134"
+      },
+      {
+        "at": 1626.5,
+        "frame": 95,
+        "ev": "ask",
+        "name": "clock#135"
+      },
+      {
+        "at": 1626.5,
+        "frame": 95,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(59.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1643.1,
+        "frame": 96,
+        "ev": "run",
+        "name": "clock#135",
+        "t": 1642.3
+      },
+      {
+        "at": 1643.2,
+        "frame": 96,
+        "ev": "ask",
+        "name": "gate#136"
+      },
+      {
+        "at": 1643.2,
+        "frame": 96,
+        "ev": "cancel",
+        "name": "gate#136"
+      },
+      {
+        "at": 1643.3,
+        "frame": 96,
+        "ev": "ask",
+        "name": "clock#137"
+      },
+      {
+        "at": 1643.3,
+        "frame": 96,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(66.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1659.7,
+        "frame": 97,
+        "ev": "run",
+        "name": "clock#137",
+        "t": 1659
+      },
+      {
+        "at": 1659.8,
+        "frame": 97,
+        "ev": "ask",
+        "name": "gate#138"
+      },
+      {
+        "at": 1659.8,
+        "frame": 97,
+        "ev": "cancel",
+        "name": "gate#138"
+      },
+      {
+        "at": 1659.9,
+        "frame": 97,
+        "ev": "ask",
+        "name": "clock#139"
+      },
+      {
+        "at": 1659.9,
+        "frame": 97,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(73.3307px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1676.3,
+        "frame": 98,
+        "ev": "run",
+        "name": "clock#139",
+        "t": 1675.7
+      },
+      {
+        "at": 1676.4,
+        "frame": 98,
+        "ev": "ask",
+        "name": "gate#140"
+      },
+      {
+        "at": 1676.4,
+        "frame": 98,
+        "ev": "cancel",
+        "name": "gate#140"
+      },
+      {
+        "at": 1676.5,
+        "frame": 98,
+        "ev": "ask",
+        "name": "clock#141"
+      },
+      {
+        "at": 1676.5,
+        "frame": 98,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(79.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1693,
+        "frame": 99,
+        "ev": "run",
+        "name": "clock#141",
+        "t": 1692.3
+      },
+      {
+        "at": 1693.1,
+        "frame": 99,
+        "ev": "ask",
+        "name": "gate#142"
+      },
+      {
+        "at": 1693.1,
+        "frame": 99,
+        "ev": "cancel",
+        "name": "gate#142"
+      },
+      {
+        "at": 1693.1,
+        "frame": 99,
+        "ev": "ask",
+        "name": "clock#143"
+      },
+      {
+        "at": 1693.1,
+        "frame": 99,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(86.6647px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1709.7,
+        "frame": 100,
+        "ev": "run",
+        "name": "clock#143",
+        "t": 1709
+      },
+      {
+        "at": 1709.8,
+        "frame": 100,
+        "ev": "ask",
+        "name": "gate#144"
+      },
+      {
+        "at": 1709.8,
+        "frame": 100,
+        "ev": "cancel",
+        "name": "gate#144"
+      },
+      {
+        "at": 1709.8,
+        "frame": 100,
+        "ev": "ask",
+        "name": "clock#145"
+      },
+      {
+        "at": 1709.9,
+        "frame": 100,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(93.3287px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1726.3,
+        "frame": 101,
+        "ev": "run",
+        "name": "clock#145",
+        "t": 1725.7
+      },
+      {
+        "at": 1726.4,
+        "frame": 101,
+        "ev": "ask",
+        "name": "gate#146"
+      },
+      {
+        "at": 1726.4,
+        "frame": 101,
+        "ev": "cancel",
+        "name": "gate#146"
+      },
+      {
+        "at": 1726.5,
+        "frame": 101,
+        "ev": "ask",
+        "name": "clock#147"
+      },
+      {
+        "at": 1726.5,
+        "frame": 101,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(99.9967px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1743,
+        "frame": 102,
+        "ev": "run",
+        "name": "clock#147",
+        "t": 1742.3
+      },
+      {
+        "at": 1743.1,
+        "frame": 102,
+        "ev": "ask",
+        "name": "gate#148"
+      },
+      {
+        "at": 1743.3,
+        "frame": 102,
+        "ev": "cancel",
+        "name": "gate#148"
+      },
+      {
+        "at": 1743.4,
+        "frame": 102,
+        "ev": "ask",
+        "name": "gate#149"
+      },
+      {
+        "at": 1743.5,
+        "frame": 102,
+        "ev": "ask",
+        "name": "clock#150"
+      },
+      {
+        "at": 1743.5,
+        "frame": 102,
+        "ev": "draw",
+        "el": "c",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1759.7,
+        "frame": 103,
+        "ev": "run",
+        "name": "gate#149",
+        "t": 1759
+      },
+      {
+        "at": 1759.7,
+        "frame": 103,
+        "ev": "run",
+        "name": "clock#150",
+        "t": 1759
+      },
+      {
+        "at": 1842.8,
+        "frame": 108,
+        "ev": "=== S6a: real pointer moves written to the gate, the Clock idle"
+      },
+      {
+        "at": 1859.9,
+        "frame": 108,
+        "ev": "pointermove",
+        "x": 100,
+        "timeline": 1842.3,
+        "lastFrameT": 1842.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1859.9,
+        "frame": 108,
+        "ev": "ask",
+        "name": "gate#151"
+      },
+      {
+        "at": 1860,
+        "frame": 109,
+        "ev": "run",
+        "name": "gate#151",
+        "t": 1859
+      },
+      {
+        "at": 1860.1,
+        "frame": 109,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(100px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1909.9,
+        "frame": 111,
+        "ev": "pointermove",
+        "x": 110,
+        "timeline": 1892.3,
+        "lastFrameT": 1892.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1909.9,
+        "frame": 111,
+        "ev": "ask",
+        "name": "gate#152"
+      },
+      {
+        "at": 1910,
+        "frame": 112,
+        "ev": "run",
+        "name": "gate#152",
+        "t": 1909
+      },
+      {
+        "at": 1910.1,
+        "frame": 112,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(110px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 1959.3,
+        "frame": 114,
+        "ev": "pointermove",
+        "x": 120,
+        "timeline": 1942.3,
+        "lastFrameT": 1942.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 1959.4,
+        "frame": 114,
+        "ev": "ask",
+        "name": "gate#153"
+      },
+      {
+        "at": 1959.5,
+        "frame": 115,
+        "ev": "run",
+        "name": "gate#153",
+        "t": 1959
+      },
+      {
+        "at": 1959.5,
+        "frame": 115,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(120px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2009.3,
+        "frame": 117,
+        "ev": "pointermove",
+        "x": 130,
+        "timeline": 1992.3,
+        "lastFrameT": 1992.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2009.4,
+        "frame": 117,
+        "ev": "ask",
+        "name": "gate#154"
+      },
+      {
+        "at": 2009.5,
+        "frame": 118,
+        "ev": "run",
+        "name": "gate#154",
+        "t": 2009
+      },
+      {
+        "at": 2009.6,
+        "frame": 118,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(130px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2059.5,
+        "frame": 120,
+        "ev": "pointermove",
+        "x": 140,
+        "timeline": 2042.3,
+        "lastFrameT": 2042.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2059.5,
+        "frame": 120,
+        "ev": "ask",
+        "name": "gate#155"
+      },
+      {
+        "at": 2059.6,
+        "frame": 121,
+        "ev": "run",
+        "name": "gate#155",
+        "t": 2059
+      },
+      {
+        "at": 2059.7,
+        "frame": 121,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(140px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2109.7,
+        "frame": 123,
+        "ev": "pointermove",
+        "x": 150,
+        "timeline": 2092.3,
+        "lastFrameT": 2092.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2109.7,
+        "frame": 123,
+        "ev": "ask",
+        "name": "gate#156"
+      },
+      {
+        "at": 2109.8,
+        "frame": 124,
+        "ev": "run",
+        "name": "gate#156",
+        "t": 2109
+      },
+      {
+        "at": 2109.9,
+        "frame": 124,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(150px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2159.2,
+        "frame": 126,
+        "ev": "pointermove",
+        "x": 160,
+        "timeline": 2142.3,
+        "lastFrameT": 2142.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2159.2,
+        "frame": 126,
+        "ev": "ask",
+        "name": "gate#157"
+      },
+      {
+        "at": 2159.3,
+        "frame": 127,
+        "ev": "run",
+        "name": "gate#157",
+        "t": 2159
+      },
+      {
+        "at": 2159.3,
+        "frame": 127,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(160px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2209.7,
+        "frame": 129,
+        "ev": "pointermove",
+        "x": 170,
+        "timeline": 2192.3,
+        "lastFrameT": 2192.3,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2209.7,
+        "frame": 129,
+        "ev": "ask",
+        "name": "gate#158"
+      },
+      {
+        "at": 2209.8,
+        "frame": 130,
+        "ev": "run",
+        "name": "gate#158",
+        "t": 2209
+      },
+      {
+        "at": 2209.9,
+        "frame": 130,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(170px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2426.1,
+        "frame": 143,
+        "ev": "=== S6b: real pointer moves written to the gate, the Clock ticking (a runs)"
+      },
+      {
+        "at": 2426.4,
+        "frame": 143,
+        "ev": "ask",
+        "name": "gate#159"
+      },
+      {
+        "at": 2426.8,
+        "frame": 143,
+        "ev": "ask",
+        "name": "clock#160"
+      },
+      {
+        "at": 2443,
+        "frame": 144,
+        "ev": "run",
+        "name": "gate#159",
+        "t": 2442.3
+      },
+      {
+        "at": 2443.1,
+        "frame": 144,
+        "ev": "run",
+        "name": "clock#160",
+        "t": 2442.3
+      },
+      {
+        "at": 2443.2,
+        "frame": 144,
+        "ev": "ask",
+        "name": "gate#161"
+      },
+      {
+        "at": 2443.2,
+        "frame": 144,
+        "ev": "cancel",
+        "name": "gate#161"
+      },
+      {
+        "at": 2443.2,
+        "frame": 144,
+        "ev": "ask",
+        "name": "clock#162"
+      },
+      {
+        "at": 2443.3,
+        "frame": 144,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(1.25px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2459.6,
+        "frame": 145,
+        "ev": "run",
+        "name": "clock#162",
+        "t": 2459
+      },
+      {
+        "at": 2459.7,
+        "frame": 145,
+        "ev": "ask",
+        "name": "gate#163"
+      },
+      {
+        "at": 2459.8,
+        "frame": 145,
+        "ev": "cancel",
+        "name": "gate#163"
+      },
+      {
+        "at": 2459.8,
+        "frame": 145,
+        "ev": "ask",
+        "name": "clock#164"
+      },
+      {
+        "at": 2459.9,
+        "frame": 145,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(2.4995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2475.9,
+        "frame": 146,
+        "ev": "run",
+        "name": "clock#164",
+        "t": 2475.6
+      },
+      {
+        "at": 2476,
+        "frame": 146,
+        "ev": "ask",
+        "name": "gate#165"
+      },
+      {
+        "at": 2476,
+        "frame": 146,
+        "ev": "cancel",
+        "name": "gate#165"
+      },
+      {
+        "at": 2476.1,
+        "frame": 146,
+        "ev": "ask",
+        "name": "clock#166"
+      },
+      {
+        "at": 2476.1,
+        "frame": 146,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(3.74975px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2492.4,
+        "frame": 147,
+        "ev": "run",
+        "name": "clock#166",
+        "t": 2492.3
+      },
+      {
+        "at": 2492.5,
+        "frame": 147,
+        "ev": "ask",
+        "name": "gate#167"
+      },
+      {
+        "at": 2492.5,
+        "frame": 147,
+        "ev": "cancel",
+        "name": "gate#167"
+      },
+      {
+        "at": 2492.5,
+        "frame": 147,
+        "ev": "ask",
+        "name": "clock#168"
+      },
+      {
+        "at": 2492.5,
+        "frame": 147,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(4.99962px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2509.7,
+        "frame": 148,
+        "ev": "run",
+        "name": "clock#168",
+        "t": 2509
+      },
+      {
+        "at": 2509.8,
+        "frame": 148,
+        "ev": "ask",
+        "name": "gate#169"
+      },
+      {
+        "at": 2509.8,
+        "frame": 148,
+        "ev": "cancel",
+        "name": "gate#169"
+      },
+      {
+        "at": 2509.8,
+        "frame": 148,
+        "ev": "ask",
+        "name": "clock#170"
+      },
+      {
+        "at": 2509.9,
+        "frame": 148,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(6.2495px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2526.3,
+        "frame": 148,
+        "ev": "pointermove",
+        "x": 105,
+        "timeline": 2509,
+        "lastFrameT": 2509,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2526.4,
+        "frame": 148,
+        "ev": "ask",
+        "name": "gate#171"
+      },
+      {
+        "at": 2526.5,
+        "frame": 149,
+        "ev": "run",
+        "name": "clock#170",
+        "t": 2525.6
+      },
+      {
+        "at": 2526.5,
+        "frame": 149,
+        "ev": "cancel",
+        "name": "gate#171"
+      },
+      {
+        "at": 2526.6,
+        "frame": 149,
+        "ev": "ask",
+        "name": "clock#172"
+      },
+      {
+        "at": 2526.6,
+        "frame": 149,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(105px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2526.6,
+        "frame": 149,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(7.49937px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2543,
+        "frame": 150,
+        "ev": "run",
+        "name": "clock#172",
+        "t": 2542.3
+      },
+      {
+        "at": 2543,
+        "frame": 150,
+        "ev": "ask",
+        "name": "gate#173"
+      },
+      {
+        "at": 2543.1,
+        "frame": 150,
+        "ev": "cancel",
+        "name": "gate#173"
+      },
+      {
+        "at": 2543.1,
+        "frame": 150,
+        "ev": "ask",
+        "name": "clock#174"
+      },
+      {
+        "at": 2543.1,
+        "frame": 150,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(8.74962px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2559.6,
+        "frame": 151,
+        "ev": "run",
+        "name": "clock#174",
+        "t": 2559
+      },
+      {
+        "at": 2559.8,
+        "frame": 151,
+        "ev": "ask",
+        "name": "gate#175"
+      },
+      {
+        "at": 2559.8,
+        "frame": 151,
+        "ev": "cancel",
+        "name": "gate#175"
+      },
+      {
+        "at": 2559.8,
+        "frame": 151,
+        "ev": "ask",
+        "name": "clock#176"
+      },
+      {
+        "at": 2559.9,
+        "frame": 151,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(9.9995px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2576.1,
+        "frame": 151,
+        "ev": "pointermove",
+        "x": 115,
+        "timeline": 2559,
+        "lastFrameT": 2559,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2576.2,
+        "frame": 151,
+        "ev": "ask",
+        "name": "gate#177"
+      },
+      {
+        "at": 2576.3,
+        "frame": 152,
+        "ev": "run",
+        "name": "clock#176",
+        "t": 2575.6
+      },
+      {
+        "at": 2576.3,
+        "frame": 152,
+        "ev": "cancel",
+        "name": "gate#177"
+      },
+      {
+        "at": 2576.4,
+        "frame": 152,
+        "ev": "ask",
+        "name": "clock#178"
+      },
+      {
+        "at": 2576.5,
+        "frame": 152,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(115px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2576.5,
+        "frame": 152,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(11.2494px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2592.9,
+        "frame": 153,
+        "ev": "run",
+        "name": "clock#178",
+        "t": 2592.3
+      },
+      {
+        "at": 2593,
+        "frame": 153,
+        "ev": "ask",
+        "name": "gate#179"
+      },
+      {
+        "at": 2593,
+        "frame": 153,
+        "ev": "cancel",
+        "name": "gate#179"
+      },
+      {
+        "at": 2593.1,
+        "frame": 153,
+        "ev": "ask",
+        "name": "clock#180"
+      },
+      {
+        "at": 2593.1,
+        "frame": 153,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(12.4992px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2609.6,
+        "frame": 154,
+        "ev": "run",
+        "name": "clock#180",
+        "t": 2609
+      },
+      {
+        "at": 2609.7,
+        "frame": 154,
+        "ev": "ask",
+        "name": "gate#181"
+      },
+      {
+        "at": 2609.7,
+        "frame": 154,
+        "ev": "cancel",
+        "name": "gate#181"
+      },
+      {
+        "at": 2609.8,
+        "frame": 154,
+        "ev": "ask",
+        "name": "clock#182"
+      },
+      {
+        "at": 2609.8,
+        "frame": 154,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(13.7491px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2626.3,
+        "frame": 154,
+        "ev": "pointermove",
+        "x": 125,
+        "timeline": 2609,
+        "lastFrameT": 2609,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2626.3,
+        "frame": 154,
+        "ev": "ask",
+        "name": "gate#183"
+      },
+      {
+        "at": 2626.4,
+        "frame": 155,
+        "ev": "run",
+        "name": "clock#182",
+        "t": 2625.6
+      },
+      {
+        "at": 2626.4,
+        "frame": 155,
+        "ev": "cancel",
+        "name": "gate#183"
+      },
+      {
+        "at": 2626.5,
+        "frame": 155,
+        "ev": "ask",
+        "name": "clock#184"
+      },
+      {
+        "at": 2626.5,
+        "frame": 155,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(125px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2626.5,
+        "frame": 155,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(14.999px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2643,
+        "frame": 156,
+        "ev": "run",
+        "name": "clock#184",
+        "t": 2642.3
+      },
+      {
+        "at": 2643.1,
+        "frame": 156,
+        "ev": "ask",
+        "name": "gate#185"
+      },
+      {
+        "at": 2643.1,
+        "frame": 156,
+        "ev": "cancel",
+        "name": "gate#185"
+      },
+      {
+        "at": 2643.2,
+        "frame": 156,
+        "ev": "ask",
+        "name": "clock#186"
+      },
+      {
+        "at": 2643.2,
+        "frame": 156,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(16.2492px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2659.6,
+        "frame": 157,
+        "ev": "run",
+        "name": "clock#186",
+        "t": 2659
+      },
+      {
+        "at": 2659.7,
+        "frame": 157,
+        "ev": "ask",
+        "name": "gate#187"
+      },
+      {
+        "at": 2659.7,
+        "frame": 157,
+        "ev": "cancel",
+        "name": "gate#187"
+      },
+      {
+        "at": 2659.8,
+        "frame": 157,
+        "ev": "ask",
+        "name": "clock#188"
+      },
+      {
+        "at": 2659.8,
+        "frame": 157,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(17.4991px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2676.3,
+        "frame": 157,
+        "ev": "pointermove",
+        "x": 135,
+        "timeline": 2659,
+        "lastFrameT": 2659,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2676.3,
+        "frame": 157,
+        "ev": "ask",
+        "name": "gate#189"
+      },
+      {
+        "at": 2676.4,
+        "frame": 158,
+        "ev": "run",
+        "name": "clock#188",
+        "t": 2675.6
+      },
+      {
+        "at": 2676.5,
+        "frame": 158,
+        "ev": "cancel",
+        "name": "gate#189"
+      },
+      {
+        "at": 2676.6,
+        "frame": 158,
+        "ev": "ask",
+        "name": "clock#190"
+      },
+      {
+        "at": 2676.6,
+        "frame": 158,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(135px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2676.6,
+        "frame": 158,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(18.749px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2693.1,
+        "frame": 159,
+        "ev": "run",
+        "name": "clock#190",
+        "t": 2692.3
+      },
+      {
+        "at": 2693.1,
+        "frame": 159,
+        "ev": "ask",
+        "name": "gate#191"
+      },
+      {
+        "at": 2693.2,
+        "frame": 159,
+        "ev": "cancel",
+        "name": "gate#191"
+      },
+      {
+        "at": 2693.2,
+        "frame": 159,
+        "ev": "ask",
+        "name": "clock#192"
+      },
+      {
+        "at": 2693.2,
+        "frame": 159,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(19.9989px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2709.6,
+        "frame": 160,
+        "ev": "run",
+        "name": "clock#192",
+        "t": 2709
+      },
+      {
+        "at": 2709.7,
+        "frame": 160,
+        "ev": "ask",
+        "name": "gate#193"
+      },
+      {
+        "at": 2709.8,
+        "frame": 160,
+        "ev": "cancel",
+        "name": "gate#193"
+      },
+      {
+        "at": 2709.8,
+        "frame": 160,
+        "ev": "ask",
+        "name": "clock#194"
+      },
+      {
+        "at": 2709.9,
+        "frame": 160,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(21.2488px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2726.3,
+        "frame": 160,
+        "ev": "pointermove",
+        "x": 145,
+        "timeline": 2709,
+        "lastFrameT": 2709,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2726.3,
+        "frame": 160,
+        "ev": "ask",
+        "name": "gate#195"
+      },
+      {
+        "at": 2726.4,
+        "frame": 161,
+        "ev": "run",
+        "name": "clock#194",
+        "t": 2725.6
+      },
+      {
+        "at": 2726.5,
+        "frame": 161,
+        "ev": "cancel",
+        "name": "gate#195"
+      },
+      {
+        "at": 2726.6,
+        "frame": 161,
+        "ev": "ask",
+        "name": "clock#196"
+      },
+      {
+        "at": 2726.6,
+        "frame": 161,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(145px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2726.6,
+        "frame": 161,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(22.4986px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2743,
+        "frame": 162,
+        "ev": "run",
+        "name": "clock#196",
+        "t": 2742.3
+      },
+      {
+        "at": 2743,
+        "frame": 162,
+        "ev": "ask",
+        "name": "gate#197"
+      },
+      {
+        "at": 2743.1,
+        "frame": 162,
+        "ev": "cancel",
+        "name": "gate#197"
+      },
+      {
+        "at": 2743.1,
+        "frame": 162,
+        "ev": "ask",
+        "name": "clock#198"
+      },
+      {
+        "at": 2743.1,
+        "frame": 162,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(23.7489px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2759.6,
+        "frame": 163,
+        "ev": "run",
+        "name": "clock#198",
+        "t": 2759
+      },
+      {
+        "at": 2759.7,
+        "frame": 163,
+        "ev": "ask",
+        "name": "gate#199"
+      },
+      {
+        "at": 2759.7,
+        "frame": 163,
+        "ev": "cancel",
+        "name": "gate#199"
+      },
+      {
+        "at": 2759.8,
+        "frame": 163,
+        "ev": "ask",
+        "name": "clock#200"
+      },
+      {
+        "at": 2759.8,
+        "frame": 163,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(24.9988px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2776.3,
+        "frame": 163,
+        "ev": "pointermove",
+        "x": 155,
+        "timeline": 2759,
+        "lastFrameT": 2759,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2776.3,
+        "frame": 163,
+        "ev": "ask",
+        "name": "gate#201"
+      },
+      {
+        "at": 2776.4,
+        "frame": 164,
+        "ev": "run",
+        "name": "clock#200",
+        "t": 2775.6
+      },
+      {
+        "at": 2776.5,
+        "frame": 164,
+        "ev": "cancel",
+        "name": "gate#201"
+      },
+      {
+        "at": 2776.5,
+        "frame": 164,
+        "ev": "ask",
+        "name": "clock#202"
+      },
+      {
+        "at": 2776.5,
+        "frame": 164,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(155px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2776.5,
+        "frame": 164,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(26.2486px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2792.9,
+        "frame": 165,
+        "ev": "run",
+        "name": "clock#202",
+        "t": 2792.3
+      },
+      {
+        "at": 2793,
+        "frame": 165,
+        "ev": "ask",
+        "name": "gate#203"
+      },
+      {
+        "at": 2793,
+        "frame": 165,
+        "ev": "cancel",
+        "name": "gate#203"
+      },
+      {
+        "at": 2793.1,
+        "frame": 165,
+        "ev": "ask",
+        "name": "clock#204"
+      },
+      {
+        "at": 2793.1,
+        "frame": 165,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(27.4985px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2809.6,
+        "frame": 166,
+        "ev": "run",
+        "name": "clock#204",
+        "t": 2809
+      },
+      {
+        "at": 2809.7,
+        "frame": 166,
+        "ev": "ask",
+        "name": "gate#205"
+      },
+      {
+        "at": 2809.8,
+        "frame": 166,
+        "ev": "cancel",
+        "name": "gate#205"
+      },
+      {
+        "at": 2809.8,
+        "frame": 166,
+        "ev": "ask",
+        "name": "clock#206"
+      },
+      {
+        "at": 2809.9,
+        "frame": 166,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(28.7488px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2826.4,
+        "frame": 166,
+        "ev": "pointermove",
+        "x": 165,
+        "timeline": 2809,
+        "lastFrameT": 2809,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2826.4,
+        "frame": 166,
+        "ev": "ask",
+        "name": "gate#207"
+      },
+      {
+        "at": 2826.6,
+        "frame": 167,
+        "ev": "run",
+        "name": "clock#206",
+        "t": 2825.6
+      },
+      {
+        "at": 2826.6,
+        "frame": 167,
+        "ev": "cancel",
+        "name": "gate#207"
+      },
+      {
+        "at": 2826.7,
+        "frame": 167,
+        "ev": "ask",
+        "name": "clock#208"
+      },
+      {
+        "at": 2826.7,
+        "frame": 167,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(165px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2826.8,
+        "frame": 167,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(29.9986px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2842.9,
+        "frame": 168,
+        "ev": "run",
+        "name": "clock#208",
+        "t": 2842.3
+      },
+      {
+        "at": 2843,
+        "frame": 168,
+        "ev": "ask",
+        "name": "gate#209"
+      },
+      {
+        "at": 2843,
+        "frame": 168,
+        "ev": "cancel",
+        "name": "gate#209"
+      },
+      {
+        "at": 2843.1,
+        "frame": 168,
+        "ev": "ask",
+        "name": "clock#210"
+      },
+      {
+        "at": 2843.1,
+        "frame": 168,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(31.2485px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2859.6,
+        "frame": 169,
+        "ev": "run",
+        "name": "clock#210",
+        "t": 2859
+      },
+      {
+        "at": 2859.7,
+        "frame": 169,
+        "ev": "ask",
+        "name": "gate#211"
+      },
+      {
+        "at": 2859.8,
+        "frame": 169,
+        "ev": "cancel",
+        "name": "gate#211"
+      },
+      {
+        "at": 2859.8,
+        "frame": 169,
+        "ev": "ask",
+        "name": "clock#212"
+      },
+      {
+        "at": 2859.9,
+        "frame": 169,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(32.4984px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2876,
+        "frame": 169,
+        "ev": "pointermove",
+        "x": 175,
+        "timeline": 2859,
+        "lastFrameT": 2859,
+        "lastFramePainted": true,
+        "timelineAdvanced": false
+      },
+      {
+        "at": 2876,
+        "frame": 169,
+        "ev": "ask",
+        "name": "gate#213"
+      },
+      {
+        "at": 2876.1,
+        "frame": 170,
+        "ev": "run",
+        "name": "clock#212",
+        "t": 2875.6
+      },
+      {
+        "at": 2876.2,
+        "frame": 170,
+        "ev": "cancel",
+        "name": "gate#213"
+      },
+      {
+        "at": 2876.3,
+        "frame": 170,
+        "ev": "ask",
+        "name": "clock#214"
+      },
+      {
+        "at": 2876.3,
+        "frame": 170,
+        "ev": "draw",
+        "el": "b",
+        "transform": "translateX(175px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2876.3,
+        "frame": 170,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(33.7482px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2892.9,
+        "frame": 171,
+        "ev": "run",
+        "name": "clock#214",
+        "t": 2892.3
+      },
+      {
+        "at": 2893,
+        "frame": 171,
+        "ev": "ask",
+        "name": "gate#215"
+      },
+      {
+        "at": 2893,
+        "frame": 171,
+        "ev": "cancel",
+        "name": "gate#215"
+      },
+      {
+        "at": 2893.1,
+        "frame": 171,
+        "ev": "ask",
+        "name": "clock#216"
+      },
+      {
+        "at": 2893.1,
+        "frame": 171,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(34.9981px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2909.6,
+        "frame": 172,
+        "ev": "run",
+        "name": "clock#216",
+        "t": 2909
+      },
+      {
+        "at": 2909.7,
+        "frame": 172,
+        "ev": "ask",
+        "name": "gate#217"
+      },
+      {
+        "at": 2909.7,
+        "frame": 172,
+        "ev": "cancel",
+        "name": "gate#217"
+      },
+      {
+        "at": 2909.7,
+        "frame": 172,
+        "ev": "ask",
+        "name": "clock#218"
+      },
+      {
+        "at": 2909.8,
+        "frame": 172,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(36.2484px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2925.9,
+        "frame": 173,
+        "ev": "run",
+        "name": "clock#218",
+        "t": 2925.6
+      },
+      {
+        "at": 2926,
+        "frame": 173,
+        "ev": "ask",
+        "name": "gate#219"
+      },
+      {
+        "at": 2926,
+        "frame": 173,
+        "ev": "cancel",
+        "name": "gate#219"
+      },
+      {
+        "at": 2926.1,
+        "frame": 173,
+        "ev": "ask",
+        "name": "clock#220"
+      },
+      {
+        "at": 2926.1,
+        "frame": 173,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(37.4982px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2943,
+        "frame": 174,
+        "ev": "run",
+        "name": "clock#220",
+        "t": 2942.3
+      },
+      {
+        "at": 2943.1,
+        "frame": 174,
+        "ev": "ask",
+        "name": "gate#221"
+      },
+      {
+        "at": 2943.1,
+        "frame": 174,
+        "ev": "cancel",
+        "name": "gate#221"
+      },
+      {
+        "at": 2943.1,
+        "frame": 174,
+        "ev": "ask",
+        "name": "clock#222"
+      },
+      {
+        "at": 2943.2,
+        "frame": 174,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(38.7481px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2959.7,
+        "frame": 175,
+        "ev": "run",
+        "name": "clock#222",
+        "t": 2959
+      },
+      {
+        "at": 2959.8,
+        "frame": 175,
+        "ev": "ask",
+        "name": "gate#223"
+      },
+      {
+        "at": 2959.8,
+        "frame": 175,
+        "ev": "cancel",
+        "name": "gate#223"
+      },
+      {
+        "at": 2959.8,
+        "frame": 175,
+        "ev": "ask",
+        "name": "clock#224"
+      },
+      {
+        "at": 2959.9,
+        "frame": 175,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(39.9984px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2976.3,
+        "frame": 176,
+        "ev": "run",
+        "name": "clock#224",
+        "t": 2975.6
+      },
+      {
+        "at": 2976.3,
+        "frame": 176,
+        "ev": "ask",
+        "name": "gate#225"
+      },
+      {
+        "at": 2976.4,
+        "frame": 176,
+        "ev": "cancel",
+        "name": "gate#225"
+      },
+      {
+        "at": 2976.4,
+        "frame": 176,
+        "ev": "ask",
+        "name": "clock#226"
+      },
+      {
+        "at": 2976.5,
+        "frame": 176,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(41.2479px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 2992.9,
+        "frame": 177,
+        "ev": "run",
+        "name": "clock#226",
+        "t": 2992.3
+      },
+      {
+        "at": 2993,
+        "frame": 177,
+        "ev": "ask",
+        "name": "gate#227"
+      },
+      {
+        "at": 2993,
+        "frame": 177,
+        "ev": "cancel",
+        "name": "gate#227"
+      },
+      {
+        "at": 2993.1,
+        "frame": 177,
+        "ev": "ask",
+        "name": "clock#228"
+      },
+      {
+        "at": 2993.1,
+        "frame": 177,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(42.4978px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 3009.8,
+        "frame": 178,
+        "ev": "run",
+        "name": "clock#228",
+        "t": 3009
+      },
+      {
+        "at": 3009.8,
+        "frame": 178,
+        "ev": "ask",
+        "name": "gate#229"
+      },
+      {
+        "at": 3009.9,
+        "frame": 178,
+        "ev": "cancel",
+        "name": "gate#229"
+      },
+      {
+        "at": 3009.9,
+        "frame": 178,
+        "ev": "ask",
+        "name": "clock#230"
+      },
+      {
+        "at": 3010,
+        "frame": 178,
+        "ev": "draw",
+        "el": "a",
+        "transform": "translateX(43.748px)",
+        "opacity": "",
+        "drawnIn": "this frame"
+      },
+      {
+        "at": 3023.9,
+        "frame": 178,
+        "ev": "ask",
+        "name": "gate#231"
+      },
+      {
+        "at": 3025.8,
+        "frame": 179,
+        "ev": "run",
+        "name": "clock#230",
+        "t": 3025.6
+      },
+      {
+        "at": 3025.9,
+        "frame": 179,
+        "ev": "cancel",
+        "name": "gate#231"
+      },
+      {
+        "at": 3026,
+        "frame": 179,
+        "ev": "ask",
+        "name": "clock#232"
+      },
+      {
+        "at": 3043,
+        "frame": 180,
+        "ev": "run",
+        "name": "clock#232",
+        "t": 3042.3
+      },
+      {
+        "at": 3126.1,
+        "frame": 185,
+        "ev": "counts",
+        "rafRequests": 134,
+        "rafCancels": 14,
+        "listens": 14,
+        "offs": 14
+      },
+      {
+        "at": 3126.1,
+        "frame": 185,
+        "ev": "frame facts",
+        "frames": 185,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": []
+      }
+    ],
+    "errors": []
+  }
+}

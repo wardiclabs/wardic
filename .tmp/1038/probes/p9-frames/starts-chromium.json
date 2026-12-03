@@ -1,0 +1,1715 @@
+[
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 93.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 4285.5,
+      "frame": 253,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 10
+      },
+      "tlVsRef": {
+        "tl==last": 10
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 253,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 409.795,
+        "at": 422.6900005340576,
+        "lastT": 409.795,
+        "refT": 426.46,
+        "firstT": 426.46,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 809.78,
+        "at": 823.8199996948242,
+        "lastT": 809.78,
+        "refT": 826.445,
+        "firstT": 826.445,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1176.43,
+        "at": 1186.4049997329712,
+        "lastT": 1176.43,
+        "refT": 1193.1,
+        "firstT": 1193.1,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1526.42,
+        "at": 1533.5550003051758,
+        "lastT": 1526.42,
+        "refT": 1543.085,
+        "firstT": 1543.085,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1909.735,
+        "at": 1921.8450002670288,
+        "lastT": 1909.735,
+        "refT": 1926.405,
+        "firstT": 1926.405,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2309.715,
+        "at": 2310.625,
+        "lastT": 2309.715,
+        "refT": 2326.385,
+        "firstT": 2326.385,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2659.705,
+        "at": 2663.880000114441,
+        "lastT": 2659.705,
+        "refT": 2676.37,
+        "firstT": 2676.37,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 3109.685,
+        "at": 3123.414999961853,
+        "lastT": 3109.685,
+        "refT": 3126.35,
+        "firstT": 3126.35,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3476.34,
+        "at": 3490.585000038147,
+        "lastT": 3476.34,
+        "refT": 3493.005,
+        "firstT": 3493.005,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3859.66,
+        "at": 3861.289999961853,
+        "lastT": 3859.66,
+        "refT": 3876.325,
+        "firstT": 3876.325,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui",
+    "env": {
+      "at": 89.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui"
+    },
+    "summary": {
+      "at": 3993.9,
+      "frame": 236,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 10
+      },
+      "tlVsRef": {
+        "tl==last": 10
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 236,
+        "tlMismatch": 0,
+        "repeats": 1,
+        "mismatchSamples": [],
+        "repeatSamples": [
+          {
+            "i": 2,
+            "t": 83.33,
+            "sinceLastRanMs": 1.625
+          }
+        ],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 394,
+        "at": 410.1500005722046,
+        "lastT": 394,
+        "refT": 410.67,
+        "firstT": 410.67,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 693.99,
+        "at": 707.2449998855591,
+        "lastT": 693.99,
+        "refT": 710.655,
+        "firstT": 710.655,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1027.31,
+        "at": 1044.494999885559,
+        "lastT": 1027.31,
+        "refT": 1043.98,
+        "firstT": 1043.98,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1443.96,
+        "at": 1446.4900007247925,
+        "lastT": 1443.96,
+        "refT": 1460.63,
+        "firstT": 1460.63,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1877.28,
+        "at": 1890.755000114441,
+        "lastT": 1877.28,
+        "refT": 1893.94,
+        "firstT": 1893.94,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2310.595,
+        "at": 2326.3150005340576,
+        "lastT": 2310.595,
+        "refT": 2327.26,
+        "firstT": 2327.26,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2627.245,
+        "at": 2637,
+        "lastT": 2627.245,
+        "refT": 2643.915,
+        "firstT": 2643.915,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 2943.9,
+        "at": 2958.994999885559,
+        "lastT": 2943.9,
+        "refT": 2960.565,
+        "firstT": 2960.565,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3360.55,
+        "at": 3373.994999885559,
+        "lastT": 3360.55,
+        "refT": 3377.22,
+        "firstT": 3377.22,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3660.54,
+        "at": 3672.659999847412,
+        "lastT": 3660.54,
+        "refT": 3677.205,
+        "firstT": 3677.205,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 90.1,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 3970.5,
+      "frame": 235,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 10
+      },
+      "tlVsRef": {
+        "tl==last": 10
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 235,
+        "tlMismatch": 0,
+        "repeats": 1,
+        "mismatchSamples": [],
+        "repeatSamples": [
+          {
+            "i": 2,
+            "t": 83.33,
+            "sinceLastRanMs": 1.8249998092651367
+          }
+        ],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 413.03,
+        "at": 415.01499938964844,
+        "lastT": 413.03,
+        "refT": 429.695,
+        "firstT": 429.695,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 779.68,
+        "at": 785.789999961853,
+        "lastT": 779.68,
+        "refT": 796.345,
+        "firstT": 796.345,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1179.665,
+        "at": 1180.8899993896484,
+        "lastT": 1179.665,
+        "refT": 1196.33,
+        "firstT": 1196.33,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1479.65,
+        "at": 1492.1049995422363,
+        "lastT": 1479.65,
+        "refT": 1496.32,
+        "firstT": 1496.32,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1912.965,
+        "at": 1919.3149995803833,
+        "lastT": 1912.965,
+        "refT": 1929.635,
+        "firstT": 1929.635,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2279.62,
+        "at": 2292.425000190735,
+        "lastT": 2279.62,
+        "refT": 2296.285,
+        "firstT": 2296.285,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2596.275,
+        "at": 2598.699999809265,
+        "lastT": 2596.275,
+        "refT": 2612.945,
+        "firstT": 2612.945,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 2929.595,
+        "at": 2941.510000228882,
+        "lastT": 2929.595,
+        "refT": 2946.26,
+        "firstT": 2946.26,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3279.58,
+        "at": 3289.8049993515015,
+        "lastT": 3279.58,
+        "refT": 3296.25,
+        "firstT": 3296.25,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3646.235,
+        "at": 3663.029999732971,
+        "lastT": 3646.235,
+        "refT": 3662.9,
+        "firstT": 3662.9,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 89.7,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2624.3,
+      "frame": 153,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 153,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 390.275,
+        "at": 407.42499923706055,
+        "lastT": 390.275,
+        "refT": 406.945,
+        "firstT": 406.945,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 823.595,
+        "at": 840.539999961853,
+        "lastT": 823.595,
+        "refT": 840.26,
+        "firstT": 840.26,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1206.91,
+        "at": 1224.289999961853,
+        "lastT": 1206.91,
+        "refT": 1223.575,
+        "firstT": 1223.575,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1640.225,
+        "at": 1657.6749992370605,
+        "lastT": 1640.225,
+        "refT": 1656.89,
+        "firstT": 1656.89,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 1956.88,
+        "at": 1974.2749996185303,
+        "lastT": 1956.88,
+        "refT": 1973.55,
+        "firstT": 1973.55,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2290.205,
+        "at": 2307.3049993515015,
+        "lastT": 2290.205,
+        "refT": 2306.87,
+        "firstT": 2306.87,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui",
+    "env": {
+      "at": 90,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui"
+    },
+    "summary": {
+      "at": 2626.2,
+      "frame": 153,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 153,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 409.16,
+        "at": 426.75,
+        "lastT": 409.16,
+        "refT": 425.825,
+        "firstT": 425.825,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 775.81,
+        "at": 793.2150001525879,
+        "lastT": 775.81,
+        "refT": 792.475,
+        "firstT": 792.475,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1125.8,
+        "at": 1143.2700004577637,
+        "lastT": 1125.8,
+        "refT": 1142.465,
+        "firstT": 1142.465,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1542.445,
+        "at": 1560.210000038147,
+        "lastT": 1542.445,
+        "refT": 1559.11,
+        "firstT": 1559.11,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 1875.765,
+        "at": 1893.2600002288818,
+        "lastT": 1875.765,
+        "refT": 1892.43,
+        "firstT": 1892.43,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2259.085,
+        "at": 2276.164999961853,
+        "lastT": 2259.085,
+        "refT": 2275.75,
+        "firstT": 2275.75,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 89.8,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2551.2,
+      "frame": 149,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 149,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 405.945,
+        "at": 423.1049995422363,
+        "lastT": 405.945,
+        "refT": 422.61,
+        "firstT": 422.61,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 739.265,
+        "at": 756.585000038147,
+        "lastT": 739.265,
+        "refT": 755.93,
+        "firstT": 755.93,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1139.25,
+        "at": 1156.5199995040894,
+        "lastT": 1139.25,
+        "refT": 1155.915,
+        "firstT": 1155.915,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1472.57,
+        "at": 1489.625,
+        "lastT": 1472.57,
+        "refT": 1489.24,
+        "firstT": 1489.24,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 1889.22,
+        "at": 1906.3000001907349,
+        "lastT": 1889.22,
+        "refT": 1905.885,
+        "firstT": 1905.885,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2239.205,
+        "at": 2256.5249996185303,
+        "lastT": 2239.205,
+        "refT": 2255.875,
+        "firstT": 2255.875,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 90,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 4137.8,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 10
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4,
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 412.079,
+        "at": 425.7150001525879,
+        "lastT": -1,
+        "refT": 412.08,
+        "firstT": 412.08,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 795.396,
+        "at": 798.8150005340576,
+        "lastT": 528.74,
+        "refT": 795.396,
+        "firstT": 795.396,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1162.045,
+        "at": 1168.9500007629395,
+        "lastT": 912.055,
+        "refT": 1162.045,
+        "firstT": 1162.045,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1462.032,
+        "at": 1476.0750007629395,
+        "lastT": 1262.04,
+        "refT": 1462.035,
+        "firstT": 1462.035,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1795.353,
+        "at": 1797.7700004577637,
+        "lastT": 1578.695,
+        "refT": 1795.353,
+        "firstT": 1795.353,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2212.008,
+        "at": 2214.3250007629395,
+        "lastT": 1912.02,
+        "refT": 2212.008,
+        "firstT": 2212.008,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2511.991,
+        "at": 2515.430000305176,
+        "lastT": 2328.665,
+        "refT": 2511.991,
+        "firstT": 2511.991,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 2878.641,
+        "at": 2891.2850008010864,
+        "lastT": 2611.985,
+        "refT": 2878.645,
+        "firstT": 2878.645,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3295.293,
+        "at": 3297.925000190735,
+        "lastT": 2995.305,
+        "refT": 3295.293,
+        "firstT": 3295.293,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3728.609,
+        "at": 3729.715000152588,
+        "lastT": 3411.955,
+        "refT": 3728.61,
+        "firstT": 3728.61,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui",
+    "env": {
+      "at": 88.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui"
+    },
+    "summary": {
+      "at": 4035,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 10
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4,
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 391.542,
+        "at": 404.4099998474121,
+        "lastT": -1,
+        "refT": 391.545,
+        "firstT": 391.545,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 674.869,
+        "at": 685.585000038147,
+        "lastT": 508.205,
+        "refT": 674.869,
+        "firstT": 674.869,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1124.844,
+        "at": 1125.7749996185303,
+        "lastT": 791.53,
+        "refT": 1124.845,
+        "firstT": 1124.845,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1458.168,
+        "at": 1464.3649997711182,
+        "lastT": 1224.84,
+        "refT": 1458.168,
+        "firstT": 1458.168,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1774.821,
+        "at": 1782.7999992370605,
+        "lastT": 1574.83,
+        "refT": 1774.821,
+        "firstT": 1774.821,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2158.14,
+        "at": 2166.6049995422363,
+        "lastT": 1891.485,
+        "refT": 2158.14,
+        "firstT": 2158.14,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2524.794,
+        "at": 2531.1349992752075,
+        "lastT": 2274.8,
+        "refT": 2524.794,
+        "firstT": 2524.794,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 2891.439,
+        "at": 2903.880000114441,
+        "lastT": 2641.455,
+        "refT": 2891.44,
+        "firstT": 2891.44,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3308.093,
+        "at": 3321.2199993133545,
+        "lastT": 2991.44,
+        "refT": 3308.093,
+        "firstT": 3308.093,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3708.076,
+        "at": 3709.9849996566772,
+        "lastT": 3424.755,
+        "refT": 3708.08,
+        "firstT": 3708.08,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 92.4,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 4122.1,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 10,
+      "offsets": {
+        "0": 5,
+        "1": 5
+      },
+      "tlVsRef": {
+        "last<tl<ref": 5,
+        "tl==ref": 5
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 10
+      },
+      "lateStarts": [
+        {
+          "i": 2,
+          "event": "click",
+          "tl": 1172.908,
+          "at": 1188.005000114441,
+          "lastT": 939.58,
+          "refT": 1172.908,
+          "firstT": 1189.57,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 3,
+          "event": "click",
+          "tl": 1472.895,
+          "at": 1474.7700004577637,
+          "lastT": 1289.565,
+          "refT": 1472.895,
+          "firstT": 1489.56,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 5,
+          "event": "click",
+          "tl": 2272.863,
+          "at": 2288.375,
+          "lastT": 2039.535,
+          "refT": 2272.863,
+          "firstT": 2289.53,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 6,
+          "event": "click",
+          "tl": 2672.845,
+          "at": 2677.125,
+          "lastT": 2406.19,
+          "refT": 2672.845,
+          "firstT": 2689.51,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 9,
+          "event": "click",
+          "tl": 3722.806,
+          "at": 3737.3950004577637,
+          "lastT": 3439.48,
+          "refT": 3722.806,
+          "firstT": 3739.47,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        }
+      ]
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 406.268,
+        "at": 416.7749996185303,
+        "lastT": -1,
+        "refT": 406.27,
+        "firstT": 406.27,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 822.917,
+        "at": 828.789999961853,
+        "lastT": 522.93,
+        "refT": 822.92,
+        "firstT": 822.92,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1172.908,
+        "at": 1188.005000114441,
+        "lastT": 939.58,
+        "refT": 1172.908,
+        "firstT": 1189.57,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1472.895,
+        "at": 1474.7700004577637,
+        "lastT": 1289.565,
+        "refT": 1472.895,
+        "firstT": 1489.56,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1906.207,
+        "at": 1922.9849996566772,
+        "lastT": 1606.225,
+        "refT": 1922.875,
+        "firstT": 1922.875,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2272.863,
+        "at": 2288.375,
+        "lastT": 2039.535,
+        "refT": 2272.863,
+        "firstT": 2289.53,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 6,
+        "event": "click",
+        "tl": 2672.845,
+        "at": 2677.125,
+        "lastT": 2406.19,
+        "refT": 2672.845,
+        "firstT": 2689.51,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 7,
+        "event": "click",
+        "tl": 2972.83,
+        "at": 2975.1450004577637,
+        "lastT": 2789.505,
+        "refT": 2972.835,
+        "firstT": 2972.835,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 8,
+        "event": "click",
+        "tl": 3322.818,
+        "at": 3328.654999732971,
+        "lastT": 3089.495,
+        "refT": 3322.82,
+        "firstT": 3322.82,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 9,
+        "event": "click",
+        "tl": 3722.806,
+        "at": 3737.3950004577637,
+        "lastT": 3439.48,
+        "refT": 3722.806,
+        "firstT": 3739.47,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 90.3,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2672.7,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4,
+        "tl==ref": 2
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 410.468,
+        "at": 417.2299995422363,
+        "lastT": -1,
+        "refT": 410.47,
+        "firstT": 410.47,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 793.786,
+        "at": 795.1899995803833,
+        "lastT": 527.13,
+        "refT": 793.786,
+        "firstT": 793.786,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1177.107,
+        "at": 1187.4049997329712,
+        "lastT": 893.785,
+        "refT": 1177.107,
+        "firstT": 1177.107,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1593.753,
+        "at": 1598.9499998092651,
+        "lastT": 1293.765,
+        "refT": 1593.755,
+        "firstT": 1593.755,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 2010.403,
+        "at": 2024.585000038147,
+        "lastT": 1710.415,
+        "refT": 2010.405,
+        "firstT": 2010.405,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2310.391,
+        "at": 2325.6899995803833,
+        "lastT": 2127.065,
+        "refT": 2310.395,
+        "firstT": 2310.395,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui",
+    "env": {
+      "at": 90,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui"
+    },
+    "summary": {
+      "at": 2588.9,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 405.788,
+        "at": 419.61499977111816,
+        "lastT": -1,
+        "refT": 405.788,
+        "firstT": 405.788,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 755.773,
+        "at": 771.0100002288818,
+        "lastT": 522.45,
+        "refT": 755.773,
+        "firstT": 755.773,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1105.763,
+        "at": 1117.2799997329712,
+        "lastT": 872.435,
+        "refT": 1105.763,
+        "firstT": 1105.763,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1489.08,
+        "at": 1499.9049997329712,
+        "lastT": 1222.425,
+        "refT": 1489.08,
+        "firstT": 1489.08,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 1905.727,
+        "at": 1908.4349994659424,
+        "lastT": 1605.74,
+        "refT": 1905.727,
+        "firstT": 1905.727,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2239.047,
+        "at": 2247.6449995040894,
+        "lastT": 2022.39,
+        "refT": 2239.047,
+        "firstT": 2239.047,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 89,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.005,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2482.3,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 6,
+      "offsets": {
+        "0": 2,
+        "1": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4,
+        "last<tl<ref": 2
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [
+        {
+          "i": 0,
+          "event": "pointermove",
+          "tl": 401.313,
+          "at": 407.48499965667725,
+          "lastT": -1,
+          "refT": 401.313,
+          "firstT": 417.98,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 1,
+          "event": "pointermove",
+          "tl": 751.297,
+          "at": 753.7250003814697,
+          "lastT": 534.635,
+          "refT": 751.297,
+          "firstT": 767.96,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 2,
+          "event": "pointermove",
+          "tl": 1167.946,
+          "at": 1175.1450004577637,
+          "lastT": 884.625,
+          "refT": 1167.946,
+          "firstT": 1184.61,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 5,
+          "event": "pointermove",
+          "tl": 2167.906,
+          "at": 2171.164999961853,
+          "lastT": 1967.915,
+          "refT": 2167.906,
+          "firstT": 2184.57,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        }
+      ]
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 401.313,
+        "at": 407.48499965667725,
+        "lastT": -1,
+        "refT": 401.313,
+        "firstT": 417.98,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 751.297,
+        "at": 753.7250003814697,
+        "lastT": 534.635,
+        "refT": 751.297,
+        "firstT": 767.96,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1167.946,
+        "at": 1175.1450004577637,
+        "lastT": 884.625,
+        "refT": 1167.946,
+        "firstT": 1184.61,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1501.262,
+        "at": 1505.4250001907349,
+        "lastT": 1284.605,
+        "refT": 1501.27,
+        "firstT": 1501.27,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "pointermove",
+        "tl": 1851.248,
+        "at": 1852.090000152588,
+        "lastT": 1617.925,
+        "refT": 1851.25,
+        "firstT": 1851.25,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "pointermove",
+        "tl": 2167.906,
+        "at": 2171.164999961853,
+        "lastT": 1967.915,
+        "refT": 2167.906,
+        "firstT": 2184.57,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  }
+]

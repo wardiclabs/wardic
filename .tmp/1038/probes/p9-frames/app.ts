@@ -107,6 +107,10 @@ const timelineTime = (): number => (document.timeline.currentTime as number | nu
 const sourceOf = async (): Promise<RefreshFrameSource.Shape> => {
   if (cell === "eui") return fromAnimationFrames(counted(await framesReady))
   if (cell === "eui-tl") return fromAnimationFrames(counted(await framesReady), { frameTime: timelineTime })
+  if (cell === "eui-tl2") return fromAnimationFrames(counted(await framesReady), { frameTime: timelineTime, sinceLast: true })
+  if (cell === "eui-tl3") return fromAnimationFrames(counted(await framesReady), { frameTime: timelineTime, sinceLast: true, against: "stamp" })
+  if (cell === "eui-ev")
+    return fromAnimationFrames(counted(await framesReady), { frameTime: timelineTime, sinceLast: true, against: "stamp", inEvent: () => (window as { event?: Event }).event !== undefined })
   return domSource()
 }
 
@@ -229,6 +233,25 @@ const runRules = async (): Promise<void> => {
   })
   await inst.framesPass(4)
 
+  note("=== R8: the source listening (a loop re-asks each frame), a task runs 25 ms, past the next vsync, then asks k")
+  let looping = true
+  const keepListening = (): void => {
+    if (looping) requestFrame(keepListening)
+  }
+  await task(() => requestFrame(keepListening))
+  await inst.framesPass(3)
+  await task(() => {
+    const until = performance.now() + 25
+    while (performance.now() < until) {
+      // busy
+    }
+    requestFrame(run("k (asked at the end of a 25 ms task)"))
+    note("asked k after a 25 ms task", { tl: r1((document.timeline.currentTime as number | null) ?? 0), lastFrameT: r1(inst.currentFrame()?.t ?? 0) })
+  })
+  await inst.framesPass(3)
+  looping = false
+  await inst.framesPass(3)
+
   note("=== R7: 30 frames of a Clock-like loop (each frame: ask the next, ask a gate-like flush, cancel it)")
   const before = snapshot()
   const f0 = inst.state.index
@@ -252,6 +275,7 @@ const runRules = async (): Promise<void> => {
   await inst.framesPass(4)
   const after = diff(before, snapshot())
   note("R7 counts", { frames: lastFrame - f0, loopFrames: ran, duringLoop: during, includingIdle: after, wholePage: diff(start, snapshot()) })
+  note("frame facts", { ...inst.facts })
   w.__done = true
 }
 
@@ -261,6 +285,8 @@ const runRules = async (): Promise<void> => {
 let labelGate = false
 let gateFlush: unknown
 let liveAsks = 0
+/** `quiet`: count asks without logging them (mode=starts). `runT`: the timestamp of the source callback running now, or last. */
+const trace = { quiet: false, runT: Number.NaN, runAt: Number.NaN, lastAskAt: 0 }
 const traced = (source: RefreshFrameSource.Shape): RefreshFrameSource.Shape => {
   let n = 0
   const names = new Map<unknown, string>()
@@ -270,10 +296,13 @@ const traced = (source: RefreshFrameSource.Shape): RefreshFrameSource.Shape => {
       if (labelGate && gateFlush === undefined) gateFlush = callback
       const name = `${callback === gateFlush ? "gate" : "clock"}#${++n}`
       liveAsks++
-      note("ask", { name })
+      trace.lastAskAt = performance.now()
+      if (!trace.quiet) note("ask", { name })
       const handle = requestFrame((t) => {
         liveAsks--
-        note("run", { name, t: r1(t) })
+        trace.runT = t
+        trace.runAt = performance.now()
+        if (!trace.quiet) note("run", { name, t: r1(t) })
         callback(t)
       })
       names.set(handle, name)
@@ -281,7 +310,7 @@ const traced = (source: RefreshFrameSource.Shape): RefreshFrameSource.Shape => {
     },
     cancelFrame: (handle) => {
       liveAsks--
-      note("cancel", { name: names.get(handle) })
+      if (!trace.quiet) note("cancel", { name: names.get(handle) })
       cancelFrame(handle)
     },
   }
@@ -426,6 +455,170 @@ const runCold = async (): Promise<void> => {
 
   unregister()
   note("counts", { ...snapshot() })
+  note("frame facts", { ...inst.facts })
+  w.__done = true
+}
+
+// ---- The page's environment, noted first on every page ----
+
+/** The browser, whether the page is cross-origin isolated, and performance.now()'s smallest step seen. */
+const envNote = (): void => {
+  let step = Number.POSITIVE_INFINITY
+  let last = performance.now()
+  const until = last + 50
+  let seen = 0
+  while (seen < 200 && performance.now() < until) {
+    const now = performance.now()
+    if (now > last) {
+      step = Math.min(step, now - last)
+      last = now
+      seen++
+    }
+  }
+  note("env", { ua: navigator.userAgent, crossOriginIsolated: w.crossOriginIsolated, timerStepMs: Math.round(step * 1e4) / 1e4, cell })
+}
+
+// ---- mode=starts: task-started Cold starts, many times (Q40 follow-up: Firefox's repeated timestamp) ----
+// `?mode=starts&cell=…&warm=0|1&trigger=click|move&starts=200`. Each start: the driver clicks (or moves
+// the mouse over) a button; its handler reads `document.timeline.currentTime` first, asks a native rAF
+// (`ref`: the browser's next frame after the handler, by rAF's own rule), and starts
+// `animate(a, { x: [0, 300] }, 0.1 s linear)` from idle. The first draw of a moved value is stamped with
+// the timestamp of the source callback that drew it. `offset` = that frame against `ref`: 0 is dom's
+// promise (the first frame after the call). `warm=1` keeps the sentinel's rAF loop running throughout (a
+// page with something else on rAF, where Firefox's extra frame after an input shows); `warm=0` stops it, so
+// the page asks for no frame between starts (an idle page). The driver waits for `__armed === i`.
+const runStarts = async (): Promise<void> => {
+  const warm = params.get("warm") === "1"
+  const trigger = params.get("trigger") ?? "click"
+  const total = Number(params.get("starts") ?? "200")
+  trace.quiet = true
+  if (!warm) inst.stopLoops()
+  const { animate, gate } = await makeAnimate(clockOver(traced(await sourceOf())))
+  const a = document.getElementById("a")!
+  // pressclick: a press writes the gate on pointerdown (a write outside a tick, as a press style is), so
+  // the adapter may be listening already when the click's Cold start asks.
+  const unregister = gate.register("press", { target: document.getElementById("b")! })
+  let pressed = 0
+  const button = document.createElement("button")
+  button.id = "go"
+  button.textContent = "go"
+  button.style.cssText = "position:fixed;left:300px;top:400px;width:200px;height:100px"
+  document.body.append(button)
+  const xOf = (): number => {
+    const m = /translateX\(([-\d.e]+)px\)/.exec(a.style.transform)
+    return m === null ? 0 : Number(m[1])
+  }
+  // The last frame timestamp the page saw: the sentinel's (warm), a source callback's, or a ref rAF's.
+  let lastSeenT = Number.NaN
+  const seen = (): number => {
+    const f = inst.currentFrame()
+    const fromSentinel = warm && f !== undefined ? f.t : Number.NaN
+    return Math.max(Number.isNaN(fromSentinel) ? -1 : fromSentinel, Number.isNaN(trace.runT) ? -1 : trace.runT, Number.isNaN(lastSeenT) ? -1 : lastSeenT)
+  }
+  interface Start {
+    i: number
+    event: string
+    tl: number | null
+    at: number
+    lastT: number
+    refT?: number
+    firstT?: number
+    x?: number
+    refRepeats?: boolean
+    sentinelRepeatAtFirst?: boolean
+    /** When the last source callback before the handler ran, the ref rAF ran, and the first moved draw was seen. */
+    lastRunAt?: number
+    refRanAt?: number
+    firstAt?: number
+  }
+  const records: Array<Start> = []
+  let pending: Start | undefined
+  new MutationObserver(() => {
+    const rec = pending
+    if (rec === undefined || rec.firstT !== undefined) return
+    const x = xOf()
+    if (x > 0) {
+      rec.firstT = trace.runT
+      rec.firstAt = performance.now()
+      rec.x = x
+    }
+  }).observe(a, { attributes: true, attributeFilter: ["style"] })
+  let armedFor = -1
+  const onTrigger = (e: Event): void => {
+    if (armedFor < 0) return
+    const tl = (document.timeline.currentTime as number | null) ?? null
+    const rec: Start = { i: armedFor, event: e.type, tl, at: performance.now(), lastT: seen(), lastRunAt: trace.runAt }
+    armedFor = -1
+    inst.nativeRaf((t) => {
+      rec.refT = t
+      rec.refRanAt = performance.now()
+      lastSeenT = t
+    })
+    pending = rec
+    records.push(rec)
+    animate(a, { x: [0, 300] }, { duration: 0.1, ease: "linear" })
+  }
+  if (trigger === "click" || trigger === "pressclick" || trigger === "downstart") button.addEventListener("click", onTrigger)
+  else button.addEventListener("pointermove", onTrigger)
+  // downstart: the press starts an animation of its own (c), so the Clock runs, and the adapter listens,
+  // across the click; the click's start of `a` then joins it warm.
+  if (trigger === "downstart") {
+    const c = document.getElementById("c")!
+    button.addEventListener("pointerdown", () => {
+      if (armedFor < 0) return
+      animate(c, { x: [0, 200] }, { duration: 0.3, ease: "linear" })
+    })
+  }
+  // pressmove: the same press write, then the first pointermove starts the Cold start (a drag-like gesture),
+  // rAF-aligned in Chromium and Firefox, while the press's flush is still pending.
+  if (trigger === "pressclick" || trigger === "pressmove") {
+    button.addEventListener("pointerdown", () => {
+      if (armedFor < 0) return
+      pressed++
+      gate.write("press", { x: pressed % 2 === 0 ? 4 : 8 })
+    })
+  }
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+  // Idle: the start drew, nothing asked of the source, no ask for 60 ms; then a quiet gap with no frame asked.
+  const settle = async (rec: Start): Promise<void> => {
+    while (rec.firstT === undefined || rec.refT === undefined || liveAsks > 0 || performance.now() - trace.lastAskAt < 60) await sleep(10)
+    await sleep(100 + Math.random() * 150)
+  }
+  await sleep(300)
+  for (let i = 0; i < total; i++) {
+    armedFor = i
+    w.__armed = i
+    while (records.length <= i) await sleep(5)
+    await settle(records[i]!)
+  }
+  w.__armed = -1
+  unregister()
+  for (const rec of records) {
+    rec.refRepeats = rec.refT === rec.lastT
+    if (warm) rec.sentinelRepeatAtFirst = inst.frames.find((f) => f.t === rec.firstT)?.repeat ?? false
+  }
+  const interval = 1000 / 60
+  const offsets = records.map((r) => Math.round(((r.firstT ?? Number.NaN) - (r.refT ?? Number.NaN)) / interval))
+  const count = (xs: Array<number | string>) => xs.reduce<Record<string, number>>((acc, x) => ({ ...acc, [String(x)]: (acc[String(x)] ?? 0) + 1 }), {})
+  const tlVsRef = records.map((r) => {
+    if (r.tl === null || r.refT === undefined) return "none"
+    if (r.tl === r.refT) return "tl==ref"
+    if (r.tl > r.refT) return "tl>ref"
+    if (r.tl === r.lastT) return "tl==last"
+    return "last<tl<ref"
+  })
+  note("starts", {
+    warm,
+    trigger,
+    starts: records.length,
+    offsets: count(offsets),
+    tlVsRef: count(tlVsRef),
+    refRepeatsLast: records.filter((r) => r.refRepeats).length,
+    firstStepX: count(records.map((r) => (r.x ?? 0).toFixed(2))),
+    lateStarts: records.map((r, k) => ({ ...r, offset: offsets[k] })).filter((r) => r.offset !== 0),
+    sentinel: warm ? { ...inst.facts, frameRepeatsAtFirstDraw: records.filter((r) => r.sentinelRepeatAtFirst).length } : undefined,
+  })
+  note("start records", { records })
   w.__done = true
 }
 
@@ -577,7 +770,12 @@ const fail = (e: unknown): void => {
   w.__done = true
   w.__ready = true
 }
+if (mode === "rules" || mode === "cold") envNote()
 if (mode === "rules") runRules().catch(fail)
 if (mode === "cold") runCold().catch(fail)
 if (mode === "cost") runCost().catch(fail)
 if (mode === "micro") runMicro().catch(fail)
+if (mode === "starts") {
+  envNote()
+  runStarts().catch(fail)
+}

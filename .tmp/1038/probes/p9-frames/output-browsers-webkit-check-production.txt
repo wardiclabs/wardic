@@ -1,0 +1,13 @@
+p9 build: production, 727.4 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.4 production
+check rules-dom: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 65 repeats 0, errors: p9: d throws, on purpose
+check rules-eui: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 61 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 61 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl2: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 65 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl3: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 62 repeats 0, errors: p9: d throws, on purpose
+check cold-dom: 630 entries, coi true, timer step 0.02 ms, frames 187 tl!=t 181 repeats 0
+check cold-eui: 630 entries, coi true, timer step 0.02 ms, frames 187 tl!=t 182 repeats 0
+check cold-eui-tl: 630 entries, coi true, timer step 0.02 ms, frames 188 tl!=t 184 repeats 0
+check cold-eui-tl2: 630 entries, coi true, timer step 0.02 ms, frames 187 tl!=t 186 repeats 0
+check cold-eui-tl3: 630 entries, coi true, timer step 0.02 ms, frames 188 tl!=t 184 repeats 0

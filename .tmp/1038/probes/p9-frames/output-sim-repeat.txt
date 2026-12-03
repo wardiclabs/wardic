@@ -1,0 +1,44 @@
+
+### the extra frame N' at t = t_N = 1000; its timeline repeats too (t_N)
+  a: Wardic idle. A click's task asks (tl = t_N), then the extra frame N' (t = t_N)
+    eui     click ran in N'
+    eui-tl  click ran in N+1
+    eui-tl2 click ran in N'
+    eui-tl3 click ran in N'
+  b: the Clock running (its ask made in N's callback). A click's task asks (tl = t_N), then N'
+    eui     click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  click ran in N+1 | clock ticked in N N+1
+    eui-tl2 click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl3 click ran in N' | clock ticked in N-1 N N' N+1
+  c: as b, the click's task reading an advanced timeline (t_N + 3: #673's 'neither' in Firefox tasks)
+    eui     click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  click ran in N+1 | clock ticked in N N+1
+    eui-tl2 click ran in N+1 | clock ticked in N-1 N N' N+1
+    eui-tl3 click ran in N+1 | clock ticked in N-1 N N' N+1
+  d: the Clock running. Inside N', an earlier rAF chain asks (native: the frame after, N+1)
+    eui     early-chain ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  early-chain ran in N+1 | clock ticked in N N+1
+    eui-tl2 early-chain ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl3 early-chain ran in N' | clock ticked in N-1 N N' N+1
+
+### the extra frame N' at t = t_N = 1000; its timeline moves on (t_N + 9)
+  a: Wardic idle. A click's task asks (tl = t_N), then the extra frame N' (t = t_N)
+    eui     click ran in N'
+    eui-tl  click ran in N+1
+    eui-tl2 click ran in N'
+    eui-tl3 click ran in N'
+  b: the Clock running (its ask made in N's callback). A click's task asks (tl = t_N), then N'
+    eui     click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  click ran in N+1 | clock ticked in N N+1
+    eui-tl2 click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl3 click ran in N' | clock ticked in N-1 N N' N+1
+  c: as b, the click's task reading an advanced timeline (t_N + 3: #673's 'neither' in Firefox tasks)
+    eui     click ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  click ran in N+1 | clock ticked in N N+1
+    eui-tl2 click ran in N+1 | clock ticked in N-1 N N' N+1
+    eui-tl3 click ran in N' | clock ticked in N-1 N N' N+1
+  d: the Clock running. Inside N', an earlier rAF chain asks (native: the frame after, N+1)
+    eui     early-chain ran in N' | clock ticked in N-1 N N' N+1
+    eui-tl  early-chain ran in N+1 | clock ticked in N N+1
+    eui-tl2 early-chain ran in N+1 | clock ticked in N-1 N N' N+1
+    eui-tl3 early-chain ran in N+1 | clock ticked in N-1 N N' N+1

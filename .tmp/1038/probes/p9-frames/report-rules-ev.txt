@@ -1,0 +1,12 @@
+
+## checks-chromium-production-ev.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 461.6 vs last frame 461.6)
+  eui-ev  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 445.6 vs last frame 445.6)
+
+## checks-firefox-production-ev.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 734.9 vs last frame 734.9)
+  eui-ev  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 486.8 vs last frame 486.8)
+
+## checks-webkit-production-ev.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 440.1 vs last frame 440)
+  eui-ev  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 442.7 vs last frame 443)

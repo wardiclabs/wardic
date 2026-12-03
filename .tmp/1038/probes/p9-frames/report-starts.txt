@@ -1,0 +1,99 @@
+
+## chromium: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36 coi true step 0.005 ms
+  warm click      dom     n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 4500 repeats 0 tl!=t 0
+  warm click      eui     n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 4472 repeats 0 tl!=t 0
+  warm click      eui-tl  n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 4540 repeats 0 tl!=t 0
+  warm click      eui-tl2 n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 4507 repeats 1 tl!=t 0
+  warm click      eui-tl3 n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 4489 repeats 1 tl!=t 0
+  warm move       dom     n  60: on time  60, late   0  | tl {"tl==last":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 1382 repeats 0 tl!=t 0
+  warm move       eui     n  60: on time  60, late   0  | tl {"tl==last":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 1326 repeats 1 tl!=t 0
+  warm move       eui-tl  n  60: on time  60, late   0  | tl {"tl==last":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 1346 repeats 0 tl!=t 0
+  warm move       eui-tl2 n  60: on time  60, late   0  | tl {"tl==last":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 1334 repeats 0 tl!=t 0
+  warm move       eui-tl3 n  60: on time  60, late   0  | tl {"tl==last":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 1374 repeats 1 tl!=t 0
+  warm pressclick dom     n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.66/16.66/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 908 repeats 0 tl!=t 0
+  warm pressclick eui     n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.66/16.66/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 934 repeats 1 tl!=t 0
+  warm pressclick eui-tl  n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.66/16.66/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 922 repeats 0 tl!=t 0
+  warm pressclick eui-tl2 n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 908 repeats 0 tl!=t 0
+  warm pressclick eui-tl3 n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.66/16.67/16.67 ms, <12 ms 0, repeats 0 | sentinel frames 921 repeats 0 tl!=t 0
+  idle click      dom     n 200: on time 200, late   0  | tl {"tl==ref":113,"last<tl<ref":87} | x {"50.00":200}
+  idle click      eui     n 200: on time 200, late   0  | tl {"tl==ref":137,"last<tl<ref":63} | x {"50.00":200}
+  idle click      eui-tl  n 200: on time  80, late 120 {"0":80,"1":120} | tl {"last<tl<ref":80,"tl==ref":120} | x {"50.00":200}
+  idle click      eui-tl2 n 200: on time 200, late   0  | tl {"last<tl<ref":80,"tl==ref":120} | x {"50.00":200}
+  idle click      eui-tl3 n 200: on time 200, late   0  | tl {"last<tl<ref":77,"tl==ref":123} | x {"50.00":200}
+  idle move       dom     n  60: on time  60, late   0  | tl {"last<tl<ref":27,"tl==ref":33} | x {"50.00":60}
+  idle move       eui     n  60: on time  60, late   0  | tl {"tl==ref":32,"last<tl<ref":28} | x {"50.00":60}
+  idle move       eui-tl  n  60: on time  27, late  33 {"0":27,"1":33} | tl {"last<tl<ref":27,"tl==ref":33} | x {"50.00":60}
+  idle move       eui-tl2 n  60: on time  60, late   0  | tl {"tl==ref":37,"last<tl<ref":23} | x {"50.00":60}
+  idle move       eui-tl3 n  60: on time  60, late   0  | tl {"last<tl<ref":25,"tl==ref":35} | x {"50.00":60}
+  idle pressclick dom     n  40: on time  40, late   0  | tl {"last<tl<ref":21,"tl==ref":19} | x {"50.00":40}
+  idle pressclick eui     n  40: on time  40, late   0  | tl {"last<tl<ref":17,"tl==ref":23} | x {"50.00":40}
+  idle pressclick eui-tl  n  40: on time  20, late  20 {"0":20,"1":20} | tl {"last<tl<ref":20,"tl==ref":20} | x {"50.00":40}
+  idle pressclick eui-tl2 n  40: on time  40, late   0  | tl {"last<tl<ref":21,"tl==ref":19} | x {"50.00":40}
+  idle pressclick eui-tl3 n  40: on time  40, late   0  | tl {"tl==ref":21,"last<tl<ref":19} | x {"50.00":40}
+  late starts per cell, all settings: dom 0/600, eui 0/600, eui-tl 173/600, eui-tl2 0/600, eui-tl3 0/600
+
+## firefox: Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0 coi true step 0.02 ms
+  warm click      dom     n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.06/16.38/17.10 ms, <12 ms 0, repeats 0 | sentinel frames 4576 repeats 0 tl!=t 0
+  warm click      eui     n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.06/17.06/17.14 ms, <12 ms 0, repeats 0 | sentinel frames 4477 repeats 0 tl!=t 0
+  warm click      eui-tl  n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.06/16.40/17.12 ms, <12 ms 0, repeats 0 | sentinel frames 4534 repeats 0 tl!=t 0
+  warm click      eui-tl2 n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.06/16.46/17.16 ms, <12 ms 0, repeats 0 | sentinel frames 4503 repeats 0 tl!=t 0
+  warm click      eui-tl3 n 200: on time 200, late   0  | tl {"tl==last":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.06/16.40/17.10 ms, <12 ms 0, repeats 0 | sentinel frames 4514 repeats 0 tl!=t 0
+  warm move       dom     n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.06/16.40/17.24 ms, <12 ms 0, repeats 0 | sentinel frames 1300 repeats 0 tl!=t 0
+  warm move       eui     n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.08/17.02/17.38 ms, <12 ms 0, repeats 0 | sentinel frames 1300 repeats 0 tl!=t 0
+  warm move       eui-tl  n  60: on time   0, late  60 {"1":60} | tl {"tl==ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.06/16.50/17.26 ms, <12 ms 0, repeats 0 | sentinel frames 1349 repeats 0 tl!=t 0
+  warm move       eui-tl2 n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.08/17.06/17.38 ms, <12 ms 0, repeats 0 | sentinel frames 1321 repeats 0 tl!=t 0
+  warm move       eui-tl3 n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.08/17.04/17.36 ms, <12 ms 0, repeats 0 | sentinel frames 1304 repeats 0 tl!=t 0
+  warm pressclick dom     n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.06/17.02/17.10 ms, <12 ms 0, repeats 0 | sentinel frames 941 repeats 0 tl!=t 0
+  warm pressclick eui     n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.06/16.30/17.12 ms, <12 ms 0, repeats 0 | sentinel frames 905 repeats 0 tl!=t 0
+  warm pressclick eui-tl  n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.06/17.06/17.34 ms, <12 ms 0, repeats 0 | sentinel frames 922 repeats 0 tl!=t 0
+  warm pressclick eui-tl2 n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.06/16.16/17.22 ms, <12 ms 0, repeats 0 | sentinel frames 922 repeats 0 tl!=t 0
+  warm pressclick eui-tl3 n  40: on time  40, late   0  | tl {"tl==last":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.06/16.54/17.10 ms, <12 ms 0, repeats 0 | sentinel frames 907 repeats 0 tl!=t 0
+  idle click      dom     n 200: on time 200, late   0  | tl {"tl==ref":200} | x {"50.00":200}
+  idle click      eui     n 200: on time 200, late   0  | tl {"tl==ref":200} | x {"50.00":200}
+  idle click      eui-tl  n 200: on time  14, late 186 {"0":14,"1":186} | tl {"tl==ref":200} | x {"50.00":200}
+  idle click      eui-tl2 n 200: on time 200, late   0  | tl {"tl==ref":197,"last<tl<ref":3} | x {"50.00":200}
+  idle click      eui-tl3 n 200: on time 200, late   0  | tl {"tl==ref":200} | x {"50.00":200}
+  idle move       dom     n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60}
+  idle move       eui     n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60}
+  idle move       eui-tl  n  60: on time  23, late  37 {"0":23,"1":37} | tl {"tl==ref":60} | x {"50.00":60}
+  idle move       eui-tl2 n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60}
+  idle move       eui-tl3 n  60: on time  60, late   0  | tl {"tl==ref":60} | x {"50.00":60}
+  idle pressclick dom     n  40: on time  40, late   0  | tl {"last<tl<ref":32,"tl==ref":8} | x {"50.00":40}
+  idle pressclick eui     n  40: on time  40, late   0  | tl {"last<tl<ref":28,"tl==ref":12} | x {"50.00":40}
+  idle pressclick eui-tl  n  40: on time  27, late  13 {"0":27,"1":13} | tl {"last<tl<ref":27,"tl==ref":13} | x {"50.00":40}
+  idle pressclick eui-tl2 n  40: on time  40, late   0  | tl {"last<tl<ref":29,"tl==ref":11} | x {"50.00":40}
+  idle pressclick eui-tl3 n  40: on time  40, late   0  | tl {"last<tl<ref":31,"tl==ref":9} | x {"50.00":40}
+  late starts per cell, all settings: dom 0/600, eui 0/600, eui-tl 296/600, eui-tl2 0/600, eui-tl3 0/600
+
+## webkit: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15 coi true step 0.02 ms
+  warm click      dom     n 200: on time 200, late   0  | tl {"last<tl<ref":193,"tl==last":7} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 4567 repeats 0 tl!=t 4475
+  warm click      eui     n 200: on time 200, late   0  | tl {"last<tl<ref":199,"tl==last":1} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 4503 repeats 0 tl!=t 4415
+  warm click      eui-tl  n 200: on time 200, late   0  | tl {"last<tl<ref":199,"tl==last":1} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 4557 repeats 0 tl!=t 4462
+  warm click      eui-tl2 n 200: on time 200, late   0  | tl {"last<tl<ref":196,"tl==last":4} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 4594 repeats 0 tl!=t 4503
+  warm click      eui-tl3 n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 4472 repeats 0 tl!=t 4390
+  warm move       dom     n  60: on time  60, late   0  | tl {"last<tl<ref":59,"tl==last":1} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 1376 repeats 0 tl!=t 1342
+  warm move       eui     n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 1372 repeats 0 tl!=t 1349
+  warm move       eui-tl  n  60: on time  60, late   0  | tl {"tl==last":1,"last<tl<ref":59} | x {"50.00":60} | ts gap last->ref p5/p50/p95 15.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 1387 repeats 0 tl!=t 1353
+  warm move       eui-tl2 n  60: on time  60, late   0  | tl {"last<tl<ref":58,"tl==last":2} | x {"50.00":60} | ts gap last->ref p5/p50/p95 16.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 1354 repeats 0 tl!=t 1333
+  warm move       eui-tl3 n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60} | ts gap last->ref p5/p50/p95 15.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 1374 repeats 0 tl!=t 1354
+  warm pressclick dom     n  40: on time  40, late   0  | tl {"last<tl<ref":39,"tl==last":1} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 919 repeats 0 tl!=t 895
+  warm pressclick eui     n  40: on time  40, late   0  | tl {"last<tl<ref":38,"tl==last":2} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 899 repeats 0 tl!=t 888
+  warm pressclick eui-tl  n  40: on time  40, late   0  | tl {"last<tl<ref":39,"tl==last":1} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 960 repeats 0 tl!=t 943
+  warm pressclick eui-tl2 n  40: on time  40, late   0  | tl {"last<tl<ref":39,"tl==last":1} | x {"50.00":40} | ts gap last->ref p5/p50/p95 15.00/16.00/16.00 ms, <12 ms 0, repeats 0 | sentinel frames 924 repeats 1 tl!=t 907
+  warm pressclick eui-tl3 n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40} | ts gap last->ref p5/p50/p95 16.00/16.00/17.00 ms, <12 ms 0, repeats 0 | sentinel frames 948 repeats 0 tl!=t 923
+  idle click      dom     n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200}
+  idle click      eui     n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200}
+  idle click      eui-tl  n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200}
+  idle click      eui-tl2 n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200}
+  idle click      eui-tl3 n 200: on time 200, late   0  | tl {"last<tl<ref":200} | x {"50.00":200}
+  idle move       dom     n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60}
+  idle move       eui     n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60}
+  idle move       eui-tl  n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60}
+  idle move       eui-tl2 n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60}
+  idle move       eui-tl3 n  60: on time  60, late   0  | tl {"last<tl<ref":60} | x {"50.00":60}
+  idle pressclick dom     n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40}
+  idle pressclick eui     n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40}
+  idle pressclick eui-tl  n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40}
+  idle pressclick eui-tl2 n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40}
+  idle pressclick eui-tl3 n  40: on time  40, late   0  | tl {"last<tl<ref":40} | x {"50.00":40}
+  late starts per cell, all settings: dom 0/600, eui 0/600, eui-tl 0/600, eui-tl2 0/600, eui-tl3 0/600

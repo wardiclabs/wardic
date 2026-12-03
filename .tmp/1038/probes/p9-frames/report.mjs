@@ -46,13 +46,14 @@ const byFrame = (entries, base) => {
   return lines
 }
 
+const CELLS = ["dom", "eui", "eui-tl", "eui-tl2", "eui-tl3", "eui-ev"].filter((c) => checks[`cold-${c}`] !== undefined)
 for (const mode of ["rules", "cold"]) {
   const dom = sectionsOf(checks[`${mode}-dom`].log)
-  const eui = sectionsOf(checks[`${mode}-eui`].log)
-  const tl = sectionsOf(checks[`${mode}-eui-tl`].log)
+
+
   for (let i = 0; i < dom.length; i++) {
     console.log(`\n### ${mode}: ${dom[i].title}`)
-    for (const [name, sec] of [["dom", dom[i]], ["eui", eui[i]], ["eui-tl", tl[i]]]) {
+    for (const [name, sec] of CELLS.map((c) => [c, sectionsOf(checks[`${mode}-${c}`].log)[i]])) {
       if (sec.entries.length === 0) continue
       const base = sec.entries[0].frame
       const lines = byFrame(sec.entries, base)
@@ -75,7 +76,7 @@ for (const page of Object.keys(checks)) {
 
 // S6: each real pointer move written to the gate, and the frame that draws it (b at that x).
 console.log("\n### S6: pointer moves written to the gate (frame = the sentinel's number at the handler; drawn = the frame whose callbacks drew it)")
-for (const cell of ["dom", "eui", "eui-tl"]) {
+for (const cell of CELLS) {
   for (const sec of sectionsOf(checks[`cold-${cell}`].log)) {
     if (!sec.title.startsWith("S6")) continue
     const moves = sec.entries.filter((e) => e.ev === "pointermove")
@@ -96,7 +97,7 @@ const xOf = (e) => {
   const m = /translateX\(([-\d.e]+)px\)/.exec(e.transform)
   return m ? Number(m[1]) : 0
 }
-for (const cell of ["dom", "eui", "eui-tl"]) {
+for (const cell of CELLS) {
   const log = checks[`cold-${cell}`].log
   for (const sec of sectionsOf(log)) {
     const key = Object.keys(starts).find((k) => sec.title.startsWith(`${k}:`))
@@ -109,7 +110,23 @@ for (const cell of ["dom", "eui", "eui-tl"]) {
     const first = sec.entries.find((e) => e.ev === "draw" && e.el === el && e.at > call.at && Math.abs(xOf(e) - from) > 1e-6)
     const runIn = sec.entries.find((e) => e.ev === "run" && e.frame === first.frame)
     console.log(
-      `  ${cell.padEnd(6)} ${key.padEnd(4)} call frame ${callFrame} -> first step drawn in frame ${first.frame} (+${first.frame - callFrame}), t=${runIn?.t} ms, x ${from.toFixed(3)} -> ${xOf(first).toFixed(3)}, ${first.drawnIn}`,
+      `  ${cell.padEnd(7)} ${key.padEnd(4)} call frame ${callFrame} -> first step drawn in frame ${first.frame} (+${first.frame - callFrame}), t=${runIn?.t} ms, x ${from.toFixed(3)} -> ${xOf(first).toFixed(3)}, ${first.drawnIn}`,
     )
   }
+}
+
+// Each page's environment and its sentinel's per-frame facts: frames, timeline != rAF timestamp, repeated timestamps.
+console.log("\n### pages: isolation, timer step | sentinel frames, timeline != timestamp, repeated timestamps | rules runs with timeline == t")
+for (const page of Object.keys(checks)) {
+  const env = checks[page].log.find((e) => e.ev === "env")
+  const facts = checks[page].log.find((e) => e.ev === "frame facts")
+  const runs = checks[page].log.filter((e) => e.ev === "run" && e.timelineEqualsT !== undefined)
+  const moves = checks[page].log.filter((e) => e.ev === "pointermove")
+  console.log(
+    `  ${page.padEnd(14)} coi ${env?.crossOriginIsolated} step ${env?.timerStepMs} ms | frames ${facts?.frames} tl!=t ${facts?.tlMismatch} repeats ${facts?.repeats}` +
+      `${runs.length ? ` | rules runs tl==t ${runs.filter((r) => r.timelineEqualsT).length}/${runs.length}` : ""}` +
+      `${moves.length ? ` | pointermove: tl advanced ${moves.filter((m) => m.timelineAdvanced).length}/${moves.length}, last frame painted ${moves.filter((m) => m.lastFramePainted).length}/${moves.length}` : ""}` +
+      `${facts?.repeatSamples?.length ? ` | repeats ${JSON.stringify(facts.repeatSamples.slice(0, 4))}` : ""}` +
+      `${facts?.mismatchSamples?.length ? ` | mismatches ${JSON.stringify(facts.mismatchSamples.slice(0, 3))}` : ""}`,
+  )
 }

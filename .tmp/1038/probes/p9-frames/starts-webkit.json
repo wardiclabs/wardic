@@ -1,0 +1,2597 @@
+[
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 53.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2542.5,
+      "frame": 150,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 150,
+        "tlMismatch": 146,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 59,
+            "tl": 59.46
+          },
+          {
+            "i": 2,
+            "t": 148,
+            "tl": 147.52
+          },
+          {
+            "i": 3,
+            "t": 157,
+            "tl": 156.68
+          },
+          {
+            "i": 4,
+            "t": 173,
+            "tl": 172.76
+          },
+          {
+            "i": 5,
+            "t": 189,
+            "tl": 189.28
+          },
+          {
+            "i": 6,
+            "t": 206,
+            "tl": 205.66
+          },
+          {
+            "i": 7,
+            "t": 222,
+            "tl": 221.76
+          },
+          {
+            "i": 8,
+            "t": 238,
+            "tl": 237.7
+          },
+          {
+            "i": 9,
+            "t": 254,
+            "tl": 253.9
+          },
+          {
+            "i": 10,
+            "t": 270,
+            "tl": 269.86
+          },
+          {
+            "i": 11,
+            "t": 286,
+            "tl": 286.1
+          },
+          {
+            "i": 12,
+            "t": 302,
+            "tl": 302.24
+          },
+          {
+            "i": 13,
+            "t": 319,
+            "tl": 318.7
+          },
+          {
+            "i": 14,
+            "t": 335,
+            "tl": 334.78
+          },
+          {
+            "i": 15,
+            "t": 351,
+            "tl": 350.82
+          },
+          {
+            "i": 16,
+            "t": 367,
+            "tl": 366.82
+          },
+          {
+            "i": 17,
+            "t": 386,
+            "tl": 386.38
+          },
+          {
+            "i": 18,
+            "t": 399,
+            "tl": 398.92
+          },
+          {
+            "i": 19,
+            "t": 415,
+            "tl": 414.98
+          },
+          {
+            "i": 20,
+            "t": 431,
+            "tl": 431.08
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 382.04,
+        "at": 382.04,
+        "lastT": 367,
+        "refT": 386,
+        "firstT": 386,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 705.68,
+        "at": 705.7000000000002,
+        "lastT": 690,
+        "refT": 707,
+        "firstT": 707,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1076.92,
+        "at": 1082.1000000000001,
+        "lastT": 1077,
+        "refT": 1093,
+        "firstT": 1093,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1398.98,
+        "at": 1405.16,
+        "lastT": 1399,
+        "refT": 1415,
+        "firstT": 1415,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1785.36,
+        "at": 1794.6200000000001,
+        "lastT": 1785,
+        "refT": 1801,
+        "firstT": 1801,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2156.3,
+        "at": 2160.32,
+        "lastT": 2156,
+        "refT": 2172,
+        "firstT": 2172,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 53.1,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2528.6,
+      "frame": 152,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 152,
+        "tlMismatch": 147,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 59,
+            "tl": 58.9
+          },
+          {
+            "i": 2,
+            "t": 97,
+            "tl": 96.78
+          },
+          {
+            "i": 3,
+            "t": 113,
+            "tl": 112.74
+          },
+          {
+            "i": 4,
+            "t": 129,
+            "tl": 128.96
+          },
+          {
+            "i": 5,
+            "t": 145,
+            "tl": 145.02
+          },
+          {
+            "i": 6,
+            "t": 161,
+            "tl": 161.1
+          },
+          {
+            "i": 7,
+            "t": 177,
+            "tl": 177.06
+          },
+          {
+            "i": 8,
+            "t": 193,
+            "tl": 193.14
+          },
+          {
+            "i": 9,
+            "t": 209,
+            "tl": 209.4
+          },
+          {
+            "i": 10,
+            "t": 226,
+            "tl": 225.52
+          },
+          {
+            "i": 11,
+            "t": 242,
+            "tl": 241.94
+          },
+          {
+            "i": 12,
+            "t": 258,
+            "tl": 257.86
+          },
+          {
+            "i": 13,
+            "t": 274,
+            "tl": 274.4
+          },
+          {
+            "i": 14,
+            "t": 291,
+            "tl": 290.82
+          },
+          {
+            "i": 15,
+            "t": 307,
+            "tl": 306.92
+          },
+          {
+            "i": 16,
+            "t": 323,
+            "tl": 323.02
+          },
+          {
+            "i": 17,
+            "t": 339,
+            "tl": 339.14
+          },
+          {
+            "i": 18,
+            "t": 355,
+            "tl": 355.14
+          },
+          {
+            "i": 19,
+            "t": 371,
+            "tl": 371.14
+          },
+          {
+            "i": 20,
+            "t": 387,
+            "tl": 387.22
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 387.22,
+        "at": 389.40000000000003,
+        "lastT": 387,
+        "refT": 403,
+        "firstT": 403,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 806.22,
+        "at": 813.0400000000001,
+        "lastT": 806,
+        "refT": 822,
+        "firstT": 822,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1112.32,
+        "at": 1123.8799999999999,
+        "lastT": 1112,
+        "refT": 1128,
+        "firstT": 1128,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1531.5,
+        "at": 1532.7400000000002,
+        "lastT": 1532,
+        "refT": 1547,
+        "firstT": 1547,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1853.88,
+        "at": 1855.7,
+        "lastT": 1854,
+        "refT": 1870,
+        "firstT": 1870,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2208.22,
+        "at": 2222.98,
+        "lastT": 2208,
+        "refT": 2224,
+        "firstT": 2224,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 53.2,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 2644.5,
+      "frame": 161,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 161,
+        "tlMismatch": 158,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 2,
+            "t": 96,
+            "tl": 95.56
+          },
+          {
+            "i": 3,
+            "t": 97,
+            "tl": 97.46
+          },
+          {
+            "i": 4,
+            "t": 114,
+            "tl": 113.54
+          },
+          {
+            "i": 5,
+            "t": 130,
+            "tl": 130.06
+          },
+          {
+            "i": 6,
+            "t": 146,
+            "tl": 146.44
+          },
+          {
+            "i": 7,
+            "t": 162,
+            "tl": 162.38
+          },
+          {
+            "i": 8,
+            "t": 179,
+            "tl": 178.92
+          },
+          {
+            "i": 10,
+            "t": 211,
+            "tl": 211.12
+          },
+          {
+            "i": 11,
+            "t": 227,
+            "tl": 227.22
+          },
+          {
+            "i": 12,
+            "t": 243,
+            "tl": 243.34
+          },
+          {
+            "i": 13,
+            "t": 259,
+            "tl": 259.38
+          },
+          {
+            "i": 14,
+            "t": 275,
+            "tl": 275.4
+          },
+          {
+            "i": 15,
+            "t": 292,
+            "tl": 291.64
+          },
+          {
+            "i": 16,
+            "t": 308,
+            "tl": 308.02
+          },
+          {
+            "i": 17,
+            "t": 324,
+            "tl": 324.1
+          },
+          {
+            "i": 18,
+            "t": 340,
+            "tl": 340.2
+          },
+          {
+            "i": 19,
+            "t": 356,
+            "tl": 356.24
+          },
+          {
+            "i": 20,
+            "t": 372,
+            "tl": 372.22
+          },
+          {
+            "i": 21,
+            "t": 388,
+            "tl": 388.26
+          },
+          {
+            "i": 22,
+            "t": 404,
+            "tl": 404.34
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 372.22,
+        "at": 374.06,
+        "lastT": 372,
+        "refT": 388,
+        "firstT": 388,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 758.2,
+        "at": 758.4000000000001,
+        "lastT": 758,
+        "refT": 774,
+        "firstT": 774,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1177.6,
+        "at": 1184.5400000000002,
+        "lastT": 1178,
+        "refT": 1194,
+        "firstT": 1194,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1499.26,
+        "at": 1506.04,
+        "lastT": 1499,
+        "refT": 1515,
+        "firstT": 1515,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1837.06,
+        "at": 1844.8600000000001,
+        "lastT": 1837,
+        "refT": 1853,
+        "firstT": 1853,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2224.14,
+        "at": 2225.42,
+        "lastT": 2224,
+        "refT": 2240,
+        "firstT": 2240,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 53.4,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1689.6,
+      "frame": 100,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 100,
+        "tlMismatch": 98,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 59,
+            "tl": 59.44
+          },
+          {
+            "i": 2,
+            "t": 98,
+            "tl": 97.66
+          },
+          {
+            "i": 3,
+            "t": 111,
+            "tl": 111.2
+          },
+          {
+            "i": 4,
+            "t": 127,
+            "tl": 127.42
+          },
+          {
+            "i": 5,
+            "t": 144,
+            "tl": 143.52
+          },
+          {
+            "i": 6,
+            "t": 160,
+            "tl": 159.56
+          },
+          {
+            "i": 7,
+            "t": 176,
+            "tl": 175.72
+          },
+          {
+            "i": 8,
+            "t": 192,
+            "tl": 192.04
+          },
+          {
+            "i": 9,
+            "t": 208,
+            "tl": 208.18
+          },
+          {
+            "i": 10,
+            "t": 224,
+            "tl": 224.24
+          },
+          {
+            "i": 11,
+            "t": 240,
+            "tl": 240.24
+          },
+          {
+            "i": 12,
+            "t": 256,
+            "tl": 256.4
+          },
+          {
+            "i": 13,
+            "t": 273,
+            "tl": 272.52
+          },
+          {
+            "i": 14,
+            "t": 289,
+            "tl": 288.6
+          },
+          {
+            "i": 15,
+            "t": 305,
+            "tl": 304.78
+          },
+          {
+            "i": 16,
+            "t": 321,
+            "tl": 320.76
+          },
+          {
+            "i": 17,
+            "t": 337,
+            "tl": 336.96
+          },
+          {
+            "i": 18,
+            "t": 353,
+            "tl": 353.08
+          },
+          {
+            "i": 19,
+            "t": 369,
+            "tl": 369.04
+          },
+          {
+            "i": 20,
+            "t": 385,
+            "tl": 385.2
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 369.04,
+        "at": 380.70000000000005,
+        "lastT": 369,
+        "refT": 385,
+        "firstT": 385,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 691.04,
+        "at": 693.1800000000001,
+        "lastT": 691,
+        "refT": 707,
+        "firstT": 707,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1012.82,
+        "at": 1016.5000000000002,
+        "lastT": 1013,
+        "refT": 1029,
+        "firstT": 1029,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1383.94,
+        "at": 1384.2,
+        "lastT": 1384,
+        "refT": 1400,
+        "firstT": 1400,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 54.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1843.8,
+      "frame": 110,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 110,
+        "tlMismatch": 108,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 60,
+            "tl": 60.3
+          },
+          {
+            "i": 2,
+            "t": 98,
+            "tl": 97.56
+          },
+          {
+            "i": 3,
+            "t": 107,
+            "tl": 106.72
+          },
+          {
+            "i": 4,
+            "t": 123,
+            "tl": 122.8
+          },
+          {
+            "i": 5,
+            "t": 139,
+            "tl": 139.02
+          },
+          {
+            "i": 6,
+            "t": 155,
+            "tl": 155.06
+          },
+          {
+            "i": 7,
+            "t": 172,
+            "tl": 171.5
+          },
+          {
+            "i": 8,
+            "t": 188,
+            "tl": 187.86
+          },
+          {
+            "i": 10,
+            "t": 220,
+            "tl": 220.12
+          },
+          {
+            "i": 11,
+            "t": 236,
+            "tl": 236.28
+          },
+          {
+            "i": 12,
+            "t": 252,
+            "tl": 252.36
+          },
+          {
+            "i": 13,
+            "t": 268,
+            "tl": 268.48
+          },
+          {
+            "i": 14,
+            "t": 285,
+            "tl": 284.86
+          },
+          {
+            "i": 15,
+            "t": 301,
+            "tl": 300.96
+          },
+          {
+            "i": 16,
+            "t": 317,
+            "tl": 317.08
+          },
+          {
+            "i": 17,
+            "t": 334,
+            "tl": 333.54
+          },
+          {
+            "i": 18,
+            "t": 350,
+            "tl": 349.94
+          },
+          {
+            "i": 19,
+            "t": 366,
+            "tl": 365.9
+          },
+          {
+            "i": 20,
+            "t": 382,
+            "tl": 381.96
+          },
+          {
+            "i": 21,
+            "t": 398,
+            "tl": 398.04
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 365.9,
+        "at": 367.42,
+        "lastT": 366,
+        "refT": 382,
+        "firstT": 382,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 784.18,
+        "at": 797.7200000000001,
+        "lastT": 784,
+        "refT": 800,
+        "firstT": 800,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1090.56,
+        "at": 1099.6200000000001,
+        "lastT": 1091,
+        "refT": 1107,
+        "firstT": 1107,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1510.44,
+        "at": 1525.4,
+        "lastT": 1510,
+        "refT": 1526,
+        "firstT": 1526,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 52.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1747.9,
+      "frame": 105,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 105,
+        "tlMismatch": 101,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 59,
+            "tl": 58.68
+          },
+          {
+            "i": 2,
+            "t": 96,
+            "tl": 95.54
+          },
+          {
+            "i": 3,
+            "t": 97,
+            "tl": 97.08
+          },
+          {
+            "i": 4,
+            "t": 113,
+            "tl": 113.16
+          },
+          {
+            "i": 5,
+            "t": 129,
+            "tl": 129.4
+          },
+          {
+            "i": 6,
+            "t": 146,
+            "tl": 145.54
+          },
+          {
+            "i": 7,
+            "t": 162,
+            "tl": 161.66
+          },
+          {
+            "i": 8,
+            "t": 178,
+            "tl": 177.96
+          },
+          {
+            "i": 9,
+            "t": 194,
+            "tl": 194.02
+          },
+          {
+            "i": 10,
+            "t": 211,
+            "tl": 210.5
+          },
+          {
+            "i": 11,
+            "t": 227,
+            "tl": 226.86
+          },
+          {
+            "i": 12,
+            "t": 243,
+            "tl": 242.98
+          },
+          {
+            "i": 13,
+            "t": 259,
+            "tl": 259.08
+          },
+          {
+            "i": 14,
+            "t": 275,
+            "tl": 275.06
+          },
+          {
+            "i": 15,
+            "t": 291,
+            "tl": 291.22
+          },
+          {
+            "i": 16,
+            "t": 307,
+            "tl": 307.34
+          },
+          {
+            "i": 17,
+            "t": 324,
+            "tl": 323.94
+          },
+          {
+            "i": 18,
+            "t": 340,
+            "tl": 340.1
+          },
+          {
+            "i": 19,
+            "t": 356,
+            "tl": 356.3
+          },
+          {
+            "i": 20,
+            "t": 372,
+            "tl": 372.24
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 372.24,
+        "at": 376.92,
+        "lastT": 372,
+        "refT": 388,
+        "firstT": 388,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 677.76,
+        "at": 686.46,
+        "lastT": 678,
+        "refT": 694,
+        "firstT": 694,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 983.5,
+        "at": 990.84,
+        "lastT": 984,
+        "refT": 999,
+        "firstT": 999,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1369.96,
+        "at": 1376.5,
+        "lastT": 1370,
+        "refT": 1386,
+        "firstT": 1386,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "dom",
+    "env": {
+      "at": 54.3,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1808.5,
+      "frame": 108,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 108,
+        "tlMismatch": 107,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 60,
+            "tl": 60.26
+          },
+          {
+            "i": 2,
+            "t": 97,
+            "tl": 97.4
+          },
+          {
+            "i": 3,
+            "t": 112,
+            "tl": 111.64
+          },
+          {
+            "i": 4,
+            "t": 128,
+            "tl": 127.88
+          },
+          {
+            "i": 5,
+            "t": 144,
+            "tl": 143.98
+          },
+          {
+            "i": 6,
+            "t": 160,
+            "tl": 160.04
+          },
+          {
+            "i": 7,
+            "t": 176,
+            "tl": 176.18
+          },
+          {
+            "i": 8,
+            "t": 192,
+            "tl": 192.16
+          },
+          {
+            "i": 9,
+            "t": 209,
+            "tl": 208.68
+          },
+          {
+            "i": 10,
+            "t": 225,
+            "tl": 224.78
+          },
+          {
+            "i": 11,
+            "t": 241,
+            "tl": 240.84
+          },
+          {
+            "i": 12,
+            "t": 257,
+            "tl": 256.96
+          },
+          {
+            "i": 13,
+            "t": 273,
+            "tl": 272.9
+          },
+          {
+            "i": 14,
+            "t": 289,
+            "tl": 289.08
+          },
+          {
+            "i": 15,
+            "t": 306,
+            "tl": 305.66
+          },
+          {
+            "i": 16,
+            "t": 322,
+            "tl": 322.06
+          },
+          {
+            "i": 17,
+            "t": 338,
+            "tl": 338.12
+          },
+          {
+            "i": 18,
+            "t": 354,
+            "tl": 354.08
+          },
+          {
+            "i": 19,
+            "t": 370,
+            "tl": 370.12
+          },
+          {
+            "i": 20,
+            "t": 390,
+            "tl": 390.2
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 385.92,
+        "at": 385.92,
+        "lastT": 370,
+        "refT": 390,
+        "firstT": 390,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 723.76,
+        "at": 737.7,
+        "lastT": 724,
+        "refT": 740,
+        "firstT": 740,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1093.72,
+        "at": 1095.52,
+        "lastT": 1094,
+        "refT": 1110,
+        "firstT": 1110,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1432.74,
+        "at": 1439.0800000000002,
+        "lastT": 1433,
+        "refT": 1449,
+        "firstT": 1449,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "eui-tl",
+    "env": {
+      "at": 54.4,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1878.9,
+      "frame": 112,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 112,
+        "tlMismatch": 108,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 60,
+            "tl": 60.4
+          },
+          {
+            "i": 2,
+            "t": 98,
+            "tl": 97.72
+          },
+          {
+            "i": 3,
+            "t": 112,
+            "tl": 112.1
+          },
+          {
+            "i": 4,
+            "t": 128,
+            "tl": 128.18
+          },
+          {
+            "i": 5,
+            "t": 144,
+            "tl": 144.44
+          },
+          {
+            "i": 6,
+            "t": 161,
+            "tl": 160.52
+          },
+          {
+            "i": 7,
+            "t": 177,
+            "tl": 176.92
+          },
+          {
+            "i": 8,
+            "t": 193,
+            "tl": 193.3
+          },
+          {
+            "i": 9,
+            "t": 209,
+            "tl": 209.4
+          },
+          {
+            "i": 10,
+            "t": 226,
+            "tl": 225.52
+          },
+          {
+            "i": 11,
+            "t": 242,
+            "tl": 241.9
+          },
+          {
+            "i": 12,
+            "t": 258,
+            "tl": 258.02
+          },
+          {
+            "i": 13,
+            "t": 274,
+            "tl": 273.96
+          },
+          {
+            "i": 14,
+            "t": 290,
+            "tl": 290.22
+          },
+          {
+            "i": 15,
+            "t": 306,
+            "tl": 306.4
+          },
+          {
+            "i": 16,
+            "t": 323,
+            "tl": 322.94
+          },
+          {
+            "i": 17,
+            "t": 339,
+            "tl": 338.86
+          },
+          {
+            "i": 18,
+            "t": 355,
+            "tl": 354.94
+          },
+          {
+            "i": 19,
+            "t": 371,
+            "tl": 370.92
+          },
+          {
+            "i": 21,
+            "t": 403,
+            "tl": 403.06
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 354.94,
+        "at": 365.18,
+        "lastT": 355,
+        "firstT": 371,
+        "x": 50,
+        "refT": 371,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 757.64,
+        "at": 766.8600000000001,
+        "lastT": 758,
+        "firstT": 774,
+        "x": 50,
+        "refT": 774,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1080.58,
+        "at": 1081.7800000000002,
+        "lastT": 1081,
+        "firstT": 1097,
+        "x": 50,
+        "refT": 1097,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1530.76,
+        "at": 1530.7600000000002,
+        "lastT": 1515,
+        "firstT": 1531,
+        "x": 50,
+        "refT": 1531,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 53,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1858.6,
+      "frame": 111,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 111,
+        "tlMismatch": 109,
+        "repeats": 0,
+        "mismatchSamples": [
+          {
+            "i": 1,
+            "t": 59,
+            "tl": 58.92
+          },
+          {
+            "i": 2,
+            "t": 97,
+            "tl": 96.64
+          },
+          {
+            "i": 3,
+            "t": 112,
+            "tl": 111.68
+          },
+          {
+            "i": 4,
+            "t": 128,
+            "tl": 127.9
+          },
+          {
+            "i": 5,
+            "t": 144,
+            "tl": 144.48
+          },
+          {
+            "i": 6,
+            "t": 161,
+            "tl": 160.5
+          },
+          {
+            "i": 7,
+            "t": 176,
+            "tl": 176.46
+          },
+          {
+            "i": 8,
+            "t": 193,
+            "tl": 192.72
+          },
+          {
+            "i": 9,
+            "t": 209,
+            "tl": 208.84
+          },
+          {
+            "i": 10,
+            "t": 225,
+            "tl": 225.22
+          },
+          {
+            "i": 11,
+            "t": 242,
+            "tl": 241.6
+          },
+          {
+            "i": 12,
+            "t": 258,
+            "tl": 257.76
+          },
+          {
+            "i": 13,
+            "t": 274,
+            "tl": 273.62
+          },
+          {
+            "i": 14,
+            "t": 290,
+            "tl": 289.84
+          },
+          {
+            "i": 15,
+            "t": 306,
+            "tl": 305.94
+          },
+          {
+            "i": 16,
+            "t": 322,
+            "tl": 321.88
+          },
+          {
+            "i": 17,
+            "t": 338,
+            "tl": 337.94
+          },
+          {
+            "i": 18,
+            "t": 354,
+            "tl": 354.16
+          },
+          {
+            "i": 19,
+            "t": 373,
+            "tl": 372.86
+          },
+          {
+            "i": 20,
+            "t": 386,
+            "tl": 386.16
+          }
+        ],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 354.16,
+        "at": 368.6,
+        "lastT": 354,
+        "firstT": 373,
+        "x": 50,
+        "refT": 373,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 756.34,
+        "at": 769.1600000000001,
+        "lastT": 756,
+        "firstT": 772,
+        "x": 50,
+        "refT": 772,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1061.68,
+        "at": 1064.96,
+        "lastT": 1062,
+        "firstT": 1078,
+        "x": 50,
+        "refT": 1078,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1447.7,
+        "at": 1459.16,
+        "lastT": 1448,
+        "firstT": 1464,
+        "x": 50,
+        "refT": 1464,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 52.8,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2553.8,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 385.7,
+        "at": 385.72,
+        "lastT": -1,
+        "refT": 401,
+        "firstT": 401,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 724.56,
+        "at": 724.5600000000001,
+        "lastT": 514,
+        "refT": 740,
+        "firstT": 740,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1138.1,
+        "at": 1138.1000000000001,
+        "lastT": 853,
+        "refT": 1146,
+        "firstT": 1146,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1489.6,
+        "at": 1489.6000000000001,
+        "lastT": 1259,
+        "refT": 1502,
+        "firstT": 1502,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1915.34,
+        "at": 1915.3400000000004,
+        "lastT": 1614,
+        "refT": 1923,
+        "firstT": 1923,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2263.68,
+        "at": 2263.6800000000003,
+        "lastT": 2035,
+        "refT": 2279,
+        "firstT": 2279,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 52.2,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2593.8,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 374.12,
+        "at": 374.12,
+        "lastT": -1,
+        "refT": 389,
+        "firstT": 389,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 745.78,
+        "at": 745.7800000000001,
+        "lastT": 502,
+        "refT": 761,
+        "firstT": 761,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1113.54,
+        "at": 1113.5400000000002,
+        "lastT": 873,
+        "refT": 1116,
+        "firstT": 1116,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1518.26,
+        "at": 1518.28,
+        "lastT": 1229,
+        "refT": 1521,
+        "firstT": 1521,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1927.44,
+        "at": 1927.4600000000003,
+        "lastT": 1633,
+        "refT": 1942,
+        "firstT": 1942,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2307.28,
+        "at": 2307.28,
+        "lastT": 2054,
+        "refT": 2314,
+        "firstT": 2314,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 53.3,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 2590.2,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "last<tl<ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 371.06,
+        "at": 371.08000000000004,
+        "lastT": -1,
+        "refT": 376,
+        "firstT": 376,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 663.8,
+        "at": 663.8400000000001,
+        "lastT": 487,
+        "refT": 666,
+        "firstT": 666,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1052.28,
+        "at": 1052.2800000000002,
+        "lastT": 778,
+        "refT": 1054,
+        "firstT": 1054,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1362.34,
+        "at": 1362.3600000000001,
+        "lastT": 1167,
+        "refT": 1378,
+        "firstT": 1378,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1802.94,
+        "at": 1802.9400000000003,
+        "lastT": 1490,
+        "refT": 1816,
+        "firstT": 1816,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2195.74,
+        "at": 2195.7400000000002,
+        "lastT": 1929,
+        "refT": 2205,
+        "firstT": 2205,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 54.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1972.7,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 367.6,
+        "at": 367.62,
+        "lastT": -1,
+        "refT": 382,
+        "firstT": 382,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 781.36,
+        "at": 781.3800000000001,
+        "lastT": 495,
+        "refT": 787,
+        "firstT": 787,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1224.6,
+        "at": 1224.6200000000001,
+        "lastT": 900,
+        "refT": 1240,
+        "firstT": 1240,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1561.2,
+        "at": 1561.22,
+        "lastT": 1352,
+        "refT": 1563,
+        "firstT": 1563,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 53.3,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1690.4,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 370.84,
+        "at": 370.84,
+        "lastT": -1,
+        "refT": 383,
+        "firstT": 383,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 660.8,
+        "at": 660.82,
+        "lastT": 495,
+        "refT": 673,
+        "firstT": 673,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 986.02,
+        "at": 986.0400000000001,
+        "lastT": 786,
+        "refT": 996,
+        "firstT": 996,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1306.3,
+        "at": 1306.3200000000002,
+        "lastT": 1109,
+        "refT": 1320,
+        "firstT": 1320,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 53.6,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1931.3,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 387.12,
+        "at": 387.12,
+        "lastT": -1,
+        "refT": 403,
+        "firstT": 403,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 790.26,
+        "at": 790.2800000000001,
+        "lastT": 515,
+        "refT": 792,
+        "firstT": 792,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1159.74,
+        "at": 1159.74,
+        "lastT": 904,
+        "refT": 1163,
+        "firstT": 1163,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1569.56,
+        "at": 1569.5800000000002,
+        "lastT": 1275,
+        "refT": 1584,
+        "firstT": 1584,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "dom",
+    "env": {
+      "at": 54,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1741.3,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 385.36,
+        "at": 385.36,
+        "lastT": -1,
+        "refT": 401,
+        "firstT": 401,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 818.78,
+        "at": 818.8000000000001,
+        "lastT": 513,
+        "refT": 821,
+        "firstT": 821,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1170.14,
+        "at": 1170.14,
+        "lastT": 933,
+        "refT": 1177,
+        "firstT": 1177,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1466.3,
+        "at": 1466.3000000000002,
+        "lastT": 1290,
+        "refT": 1468,
+        "firstT": 1468,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "eui-tl",
+    "env": {
+      "at": 53.1,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1982.9,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 371.8,
+        "at": 372.24,
+        "lastT": -1,
+        "firstT": 387,
+        "x": 50,
+        "refT": 387,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 809.62,
+        "at": 809.96,
+        "lastT": 500,
+        "firstT": 823,
+        "x": 50,
+        "refT": 823,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1219.16,
+        "at": 1219.5,
+        "lastT": 936,
+        "firstT": 1228,
+        "x": 50,
+        "refT": 1228,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1640.52,
+        "at": 1640.98,
+        "lastT": 1341,
+        "firstT": 1649,
+        "x": 50,
+        "refT": 1649,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 52.8,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1991.2,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 389.64,
+        "at": 390.34000000000003,
+        "lastT": -1,
+        "firstT": 405,
+        "x": 50,
+        "refT": 405,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 815,
+        "at": 815.44,
+        "lastT": 517,
+        "firstT": 826,
+        "x": 50,
+        "refT": 826,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1150.32,
+        "at": 1150.6000000000001,
+        "lastT": 938,
+        "firstT": 1164,
+        "x": 50,
+        "refT": 1164,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1610.76,
+        "at": 1611.0800000000002,
+        "lastT": 1277,
+        "firstT": 1618,
+        "x": 50,
+        "refT": 1618,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  }
+]

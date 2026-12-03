@@ -1,0 +1,256 @@
+
+### rules: (setup)
+  [dom] (frame offsets from 0)
+    +0: env {"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15","crossOriginIsolated":true,"timerStepMs":0.02,"cell":"dom"}
+  [eui-ev] (frame offsets from 0)
+    +0: env {"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15","crossOriginIsolated":true,"timerStepMs":0.02,"cell":"eui-ev"}
+
+### rules: R1: a callback is never called inside requestFrame
+  [dom] (frame offsets from 3)
+    +0: asked r1 {"calledInsideRequestFrame":false}
+    +1: run r1 t=99
+  [eui-ev] (frame offsets from 3)
+    +0: asked r1 {"calledInsideRequestFrame":false}
+    +1: run r1 t=103
+
+### rules: R2-R4: order, a cancel before the frame, an ask and a cancel inside it, a throw
+  [dom] (frame offsets from 6)
+    +0: asked a b c d f, cancelled b 
+    +1: run a t=148 | a: asked e, cancelled c  | run d (throws) t=148 | run f t=148 (TIMELINE != t)
+    +2: run e (asked inside a) t=164 (TIMELINE != t)
+  [eui-ev] (frame offsets from 6)
+    +0: asked a b c d f, cancelled b 
+    +1: run a t=152 | a: asked e, cancelled c  | run d (throws) t=152 | run f t=152
+    +2: run e (asked inside a) t=168 (TIMELINE != t)
+
+### rules: R5: across sources, the source idle: ask p, a native rAF x, ask q, in one task
+  [dom] (frame offsets from 10)
+    +0: asked p, x, q 
+    +1: run p t=213 (TIMELINE != t) | run x (native rAF) t=213 (TIMELINE != t) | run q t=213 (TIMELINE != t)
+  [eui-ev] (frame offsets from 10)
+    +0: asked p, x, q 
+    +1: run p t=217 (TIMELINE != t) | run q t=217 (TIMELINE != t) | run x (native rAF) t=217 (TIMELINE != t)
+
+### rules: R6a: asked from a rAF callback earlier in the frame, the source idle
+  [dom] (frame offsets from 15)
+    +0: early: asked i 
+    +1: run i (asked in the early rAF callback) t=295 (TIMELINE != t)
+  [eui-ev] (frame offsets from 15)
+    +0: early: asked i 
+    +1: run i (asked in the early rAF callback) t=298 (TIMELINE != t)
+
+### rules: R6b: the same, with an ask made in a task before the frame (the source listening)
+  [dom] (frame offsets from 18)
+    +0: asked h, armed the early callback 
+    +1: early: asked j  | run h (asked in the task) t=343 (TIMELINE != t)
+    +2: run j (asked in the early rAF callback) t=359 (TIMELINE != t)
+  [eui-ev] (frame offsets from 18)
+    +0: asked h, armed the early callback 
+    +1: early: asked j  | run h (asked in the task) t=346 (TIMELINE != t)
+    +2: run j (asked in the early rAF callback) t=362 (TIMELINE != t)
+
+### rules: R8: the source listening (a loop re-asks each frame), a task runs 25 ms, past the next vsync, then asks k
+  [dom] (frame offsets from 25)
+    +0: asked k after a 25 ms task {"tl":440.1,"lastFrameT":440}
+    +1: run k (asked at the end of a 25 ms task) t=465 (TIMELINE != t)
+  [eui-ev] (frame offsets from 25)
+    +0: asked k after a 25 ms task {"tl":442.7,"lastFrameT":443}
+    +1: run k (asked at the end of a 25 ms task) t=468 (TIMELINE != t)
+
+### rules: R7: 30 frames of a Clock-like loop (each frame: ask the next, ask a gate-like flush, cancel it)
+  [dom] (frame offsets from 65)
+    +0: R7 counts {"frames":30,"loopFrames":30,"duringLoop":{"rafRequests":59,"rafCancels":29,"listens":0,"offs":0},"includingIdle":{"rafRequests":59,"rafCancels":29,"listens":0,"offs":0},"wholePage":{"rafRequests":78,"rafCancels":31,"listens":0,"offs":0}} | frame facts {"frames":65,"tlMismatch":64,"repeats":0,"mismatchSamples":[{"i":1,"t":47,"tl":46.72},{"i":2,"t":79,"tl":78.52},{"i":3,"t":83,"tl":83.26},{"i":4,"t":99,"tl":99.36},{"i":5,"t":116,"tl":115.6},{"i":6,"t":132,"tl":131.68},{"i":7,"t":148,"tl":148.28},{"i":8,"t":164,"tl":164.12},{"i":9,"t":181,"tl":180.62},{"i":10,"t":197,"tl":197.04},{"i":11,"t":213,"tl":213.18},{"i":12,"t":229,"tl":229.32},{"i":13,"t":246,"tl":245.66},{"i":14,"t":262,"tl":261.68},{"i":15,"t":278,"tl":278.32},{"i":16,"t":295,"tl":294.72},{"i":17,"t":311,"tl":310.84},{"i":18,"t":327,"tl":326.94},{"i":19,"t":343,"tl":343.38},{"i":20,"t":359,"tl":359.38}],"repeatSamples":[]}
+  [eui-ev] (frame offsets from 65)
+    +0: R7 counts {"frames":30,"loopFrames":30,"duringLoop":{"rafRequests":31,"rafCancels":1,"listens":1,"offs":1},"includingIdle":{"rafRequests":31,"rafCancels":1,"listens":1,"offs":1},"wholePage":{"rafRequests":50,"rafCancels":7,"listens":7,"offs":7}} | frame facts {"frames":65,"tlMismatch":64,"repeats":0,"mismatchSamples":[{"i":1,"t":45,"tl":45.44},{"i":2,"t":78,"tl":77.74},{"i":3,"t":87,"tl":87.08},{"i":4,"t":103,"tl":103.32},{"i":5,"t":119,"tl":119.44},{"i":6,"t":136,"tl":135.86},{"i":8,"t":168,"tl":167.9},{"i":9,"t":184,"tl":184.08},{"i":10,"t":200,"tl":200.24},{"i":11,"t":217,"tl":216.66},{"i":12,"t":233,"tl":233.04},{"i":13,"t":249,"tl":249.14},{"i":14,"t":265,"tl":265.1},{"i":15,"t":281,"tl":281.34},{"i":16,"t":298,"tl":297.76},{"i":17,"t":314,"tl":313.78},{"i":18,"t":330,"tl":329.84},{"i":19,"t":346,"tl":345.84},{"i":20,"t":362,"tl":361.9},{"i":21,"t":378,"tl":377.98}],"repeatSamples":[]}
+
+### cold: (setup)
+  [dom] (frame offsets from 0)
+    +0: env {"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15","crossOriginIsolated":true,"timerStepMs":0.02,"cell":"dom"}
+  [eui-ev] (frame offsets from 0)
+    +0: env {"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15","crossOriginIsolated":true,"timerStepMs":0.02,"cell":"eui-ev"}
+
+### cold: S0: a write outside a tick, the Clock idle (a drag's move with nothing animating)
+  [dom] (frame offsets from 5)
+    +0: CALL gate.write(drag, { x: 10 }) | ask gate
+    +1: run gate t=140 | DRAW b x=10.000
+  [eui-ev] (frame offsets from 5)
+    +0: CALL gate.write(drag, { x: 10 }) | ask gate
+    +1: run gate t=133 | DRAW b x=10.000
+
+### cold: S1: Cold start from a task: animate(a, { x: [0, 600] }, 2 s linear)
+  [dom] (frame offsets from 13)
+    +0: CALL animate(a) | ask gate | ask clock
+    +1: run gate t=270 | DRAW a none | run clock t=270 | ask gate | cancel gate | ask clock | DRAW a x=5.000
+    +2: run clock t=286 | ask gate | cancel gate | ask clock | DRAW a x=9.800
+    +3: run clock t=302 | ask gate | cancel gate | ask clock | DRAW a x=14.600
+    +4: run clock t=318 | ask gate | cancel gate | ask clock | DRAW a x=19.400
+    ... 5 frames ...
+    +10: run clock t=414 | ask gate | cancel gate | ask clock | DRAW a x=48.200
+    +11: run clock t=431 | ask gate | cancel gate | ask clock | DRAW a x=53.300
+  [eui-ev] (frame offsets from 13)
+    +0: CALL animate(a) | ask gate | ask clock
+    +1: run gate t=262 | run clock t=262 | ask gate | cancel gate | ask clock | DRAW a x=5.000 | DRAW a x=5.000
+    +2: run clock t=278 | ask gate | cancel gate | ask clock | DRAW a x=9.800
+    +3: run clock t=294 | ask gate | cancel gate | ask clock | DRAW a x=14.600
+    +4: run clock t=310 | ask gate | cancel gate | ask clock | DRAW a x=19.400
+    ... 5 frames ...
+    +10: run clock t=407 | ask gate | cancel gate | ask clock | DRAW a x=48.500
+    +11: run clock t=423 | ask gate | cancel gate | ask clock | DRAW a x=53.300
+
+### cold: S2: warm Retarget from a task: animate(a, { x: 0 }, 2 s linear), replacing the running one
+  [dom] (frame offsets from 25)
+    +0: run clock t=447 | ask gate | cancel gate | ask clock | DRAW a x=58.100 | CALL animate(a, { x: 0 }) | ask gate
+    +1: run clock t=463 | cancel gate | ask clock | DRAW a x=57.635
+    +2: run clock t=479 | ask gate | cancel gate | ask clock | DRAW a x=57.170
+    +3: run clock t=495 | ask gate | cancel gate | ask clock | DRAW a x=56.706
+    +4: run clock t=511 | ask gate | cancel gate | ask clock | DRAW a x=56.241
+  [eui-ev] (frame offsets from 25)
+    +0: run clock t=439 | ask gate | cancel gate | ask clock | DRAW a x=58.100 | CALL animate(a, { x: 0 }) | ask gate
+    +1: run clock t=455 | cancel gate | ask clock | DRAW a x=57.635
+    +2: run clock t=471 | ask gate | cancel gate | ask clock | DRAW a x=57.170
+    +3: run clock t=487 | ask gate | cancel gate | ask clock | DRAW a x=56.706
+    +4: run clock t=503 | ask gate | cancel gate | ask clock | DRAW a x=56.241
+
+### cold: S3: a write outside a tick while the Clock ticks (a drag's move beside an animation)
+  [dom] (frame offsets from 30)
+    +0: run clock t=527 | ask gate | cancel gate | ask clock | DRAW a x=55.776 | CALL gate.write(drag, { x: 20 }) | ask gate
+    +1: run clock t=543 | cancel gate | ask clock | DRAW b x=20.000 | DRAW a x=55.311
+    +2: run clock t=559 | ask gate | cancel gate | ask clock | DRAW a x=54.846
+    +3: run clock t=575 | ask gate | cancel gate | ask clock | DRAW a x=54.382
+    +4: ask gate | run clock t=591 | cancel gate | ask clock
+    +5: run clock t=607
+  [eui-ev] (frame offsets from 30)
+    +0: run clock t=519 | ask gate | cancel gate | ask clock | DRAW a x=55.776 | CALL gate.write(drag, { x: 20 }) | ask gate
+    +1: run clock t=535 | cancel gate | ask clock | DRAW b x=20.000 | DRAW a x=55.311
+    +2: run clock t=551 | ask gate | cancel gate | ask clock | DRAW a x=54.846
+    +3: run clock t=567 | ask gate | cancel gate | ask clock | DRAW a x=54.382
+    +4: ask gate | run clock t=583 | cancel gate | ask clock
+    +5: run clock t=600
+
+### cold: S4: a write outside a tick, then a Cold start, in one task
+  [dom] (frame offsets from 40)
+    +0: CALL gate.write(drag, { x: 30 }); animate(c, { x: [0, 100] }, 0.25 s) | ask gate | ask clock
+    +1: run gate t=705 | DRAW b x=30.000 | DRAW c none | run clock t=705 | ask gate | cancel gate | ask clock | DRAW c x=6.667
+    +2: run clock t=721 | ask gate | cancel gate | ask clock | DRAW c x=13.067
+    +3: run clock t=737 | ask gate | cancel gate | ask clock | DRAW c x=19.467
+    +4: run clock t=753 | ask gate | cancel gate | ask clock | DRAW c x=25.867
+    ... 11 frames ...
+    +16: run clock t=946 | ask gate | cancel gate | ask gate | ask clock | DRAW c x=100.000
+    +17: run gate t=962 | run clock t=962
+  [eui-ev] (frame offsets from 40)
+    +0: CALL gate.write(drag, { x: 30 }); animate(c, { x: [0, 100] }, 0.25 s) | ask gate | ask clock
+    +1: run gate t=696 | run clock t=696 | ask gate | cancel gate | ask clock | DRAW b x=30.000 | DRAW c x=6.667 | DRAW c x=6.667
+    +2: run clock t=712 | ask gate | cancel gate | ask clock | DRAW c x=13.067
+    +3: run clock t=728 | ask gate | cancel gate | ask clock | DRAW c x=19.467
+    +4: run clock t=744 | ask gate | cancel gate | ask clock | DRAW c x=25.867
+    ... 11 frames ...
+    +16: run clock t=937 | ask gate | cancel gate | ask gate | ask clock | DRAW c x=100.000
+    +17: run gate t=954 | run clock t=954
+
+### cold: S5a: a Cold start inside a rAF callback earlier in the frame, nothing else asked
+  [dom] (frame offsets from 63)
+    +0: CALL-IN-EARLY-RAF animate(c, { x: [100, 0] }, 0.25 s) | ask gate | ask clock
+    +1: run gate t=1075 | run clock t=1075 | ask gate | cancel gate | ask clock | DRAW c x=93.333
+    +2: run clock t=1091 | ask gate | cancel gate | ask clock | DRAW c x=86.933
+    +3: run clock t=1107 | ask gate | cancel gate | ask clock | DRAW c x=80.533
+    +4: run clock t=1123 | ask gate | cancel gate | ask clock | DRAW c x=74.133
+    ... 11 frames ...
+    +16: run clock t=1316 | ask gate | cancel gate | ask gate | ask clock | DRAW c none
+    +17: run gate t=1332 | run clock t=1332
+  [eui-ev] (frame offsets from 63)
+    +0: CALL-IN-EARLY-RAF animate(c, { x: [100, 0] }, 0.25 s) | ask gate | ask clock
+    +1: run gate t=1066 | run clock t=1066 | ask gate | cancel gate | ask clock | DRAW c x=93.333
+    +2: run clock t=1082 | ask gate | cancel gate | ask clock | DRAW c x=86.933
+    +3: run clock t=1098 | ask gate | cancel gate | ask clock | DRAW c x=80.533
+    +4: run clock t=1115 | ask gate | cancel gate | ask clock | DRAW c x=73.733
+    ... 11 frames ...
+    +16: run clock t=1307 | ask gate | cancel gate | ask gate | ask clock | DRAW c none
+    +17: run gate t=1323 | run clock t=1323
+
+### cold: S5b: the same, with a write outside a tick asked in a task before the frame
+  [dom] (frame offsets from 85)
+    +0: CALL gate.write(drag, { x: 40 }), and arm the early rAF callback | ask gate
+    +1: CALL-IN-EARLY-RAF animate(c, { x: [0, 100] }, 0.25 s) | ask clock | run gate t=1429 | DRAW b x=40.000
+    +2: run clock t=1444 | ask gate | cancel gate | ask clock | DRAW c x=6.667
+    +3: run clock t=1461 | ask gate | cancel gate | ask clock | DRAW c x=13.467
+    +4: run clock t=1477 | ask gate | cancel gate | ask clock | DRAW c x=19.867
+    ... 12 frames ...
+    +17: run clock t=1686 | ask gate | cancel gate | ask gate | ask clock | DRAW c x=100.000
+    +18: run gate t=1702 | run clock t=1702
+  [eui-ev] (frame offsets from 85)
+    +0: CALL gate.write(drag, { x: 40 }), and arm the early rAF callback | ask gate
+    +1: CALL-IN-EARLY-RAF animate(c, { x: [0, 100] }, 0.25 s) | ask clock | run gate t=1420 | DRAW b x=40.000
+    +2: run clock t=1436 | ask gate | cancel gate | ask clock | DRAW c x=6.667
+    +3: run clock t=1452 | ask gate | cancel gate | ask clock | DRAW c x=13.067
+    +4: run clock t=1468 | ask gate | cancel gate | ask clock | DRAW c x=19.467
+    ... 12 frames ...
+    +17: run clock t=1677 | ask gate | cancel gate | ask gate | ask clock | DRAW c x=100.000
+    +18: run gate t=1693 | run clock t=1693
+
+### cold: S6a: real pointer moves written to the gate, the Clock idle
+  [dom] (frame offsets from 109)
+    +0: pointermove {"x":100,"timeline":1798.4,"lastFrameT":1798,"lastFramePainted":true,"timelineAdvanced":true} | ask gate
+    +1: run gate t=1814 | DRAW b x=100.000
+    +3: pointermove {"x":110,"timeline":1846.6,"lastFrameT":1847,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    +4: run gate t=1863 | DRAW b x=110.000
+    +6: pointermove {"x":120,"timeline":1894.8,"lastFrameT":1895,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    ... 9 frames ...
+    +21: pointermove {"x":170,"timeline":2136.9,"lastFrameT":2137,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    +22: run gate t=2153 | DRAW b x=170.000
+  [eui-ev] (frame offsets from 110)
+    +0: pointermove {"x":100,"timeline":1806,"lastFrameT":1806,"lastFramePainted":true,"timelineAdvanced":true} | ask gate
+    +1: run gate t=1822 | DRAW b x=100.000
+    +3: pointermove {"x":110,"timeline":1854.4,"lastFrameT":1854,"lastFramePainted":true,"timelineAdvanced":true} | ask gate
+    +4: run gate t=1870 | DRAW b x=110.000
+    +6: pointermove {"x":120,"timeline":1902.6,"lastFrameT":1903,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    ... 9 frames ...
+    +21: pointermove {"x":170,"timeline":2143.7,"lastFrameT":2144,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    +22: run gate t=2160 | DRAW b x=170.000
+
+### cold: S6b: real pointer moves written to the gate, the Clock ticking (a runs)
+  [dom] (frame offsets from 145)
+    +0: ask gate | ask clock
+    +1: run gate t=2396 | run clock t=2396 | ask gate | cancel gate | ask clock | DRAW a x=1.250
+    +2: run clock t=2412 | ask gate | cancel gate | ask clock | DRAW a x=2.450
+    +3: run clock t=2428 | ask gate | cancel gate | ask clock | DRAW a x=3.650
+    +4: run clock t=2444 | ask gate | cancel gate | ask clock | DRAW a x=4.850 | pointermove {"x":105,"timeline":2444,"lastFrameT":2444,"lastFramePainted":true,"timelineAdvanced":true} | ask gate
+    ... 32 frames ...
+    +37: run clock t=2974
+    +42: counts {"rafRequests":232,"rafCancels":105,"listens":0,"offs":0} | frame facts {"frames":187,"tlMismatch":184,"repeats":0,"mismatchSamples":[{"i":1,"t":49,"tl":48.94},{"i":2,"t":81,"tl":81.18},{"i":3,"t":92,"tl":91.72},{"i":4,"t":108,"tl":107.94},{"i":5,"t":124,"tl":124.06},{"i":6,"t":140,"tl":140.46},{"i":7,"t":156,"tl":156.38},{"i":8,"t":173,"tl":172.62},{"i":9,"t":189,"tl":188.72},{"i":10,"t":205,"tl":205.24},{"i":11,"t":221,"tl":221.36},{"i":12,"t":237,"tl":237.46},{"i":13,"t":254,"tl":253.86},{"i":14,"t":270,"tl":269.78},{"i":15,"t":286,"tl":285.84},{"i":16,"t":302,"tl":301.92},{"i":17,"t":318,"tl":317.98},{"i":18,"t":334,"tl":334.2},{"i":19,"t":350,"tl":350.3},{"i":20,"t":366,"tl":366.26}],"repeatSamples":[]}
+  [eui-ev] (frame offsets from 146)
+    +0: ask gate | ask clock
+    +1: run gate t=2402 | run clock t=2402 | ask gate | cancel gate | ask clock | DRAW a x=1.250
+    +2: run clock t=2418 | ask gate | cancel gate | ask clock | DRAW a x=2.450
+    +3: run clock t=2434 | ask gate | cancel gate | ask clock | DRAW a x=3.650
+    +4: run clock t=2450 | ask gate | cancel gate | ask clock | DRAW a x=4.850 | pointermove {"x":105,"timeline":2449.8,"lastFrameT":2450,"lastFramePainted":true,"timelineAdvanced":false} | ask gate
+    ... 32 frames ...
+    +37: run clock t=2980
+    +42: counts {"rafRequests":134,"rafCancels":14,"listens":14,"offs":14} | frame facts {"frames":188,"tlMismatch":184,"repeats":0,"mismatchSamples":[{"i":1,"t":49,"tl":48.76},{"i":2,"t":81,"tl":81.06},{"i":3,"t":84,"tl":84.16},{"i":4,"t":100,"tl":100.24},{"i":5,"t":116,"tl":116.48},{"i":6,"t":133,"tl":132.56},{"i":7,"t":149,"tl":148.5},{"i":8,"t":165,"tl":164.56},{"i":9,"t":181,"tl":181.08},{"i":10,"t":198,"tl":197.5},{"i":11,"t":214,"tl":213.6},{"i":12,"t":230,"tl":229.7},{"i":13,"t":246,"tl":246.08},{"i":14,"t":262,"tl":262.04},{"i":15,"t":278,"tl":278.08},{"i":16,"t":294,"tl":294.14},{"i":17,"t":310,"tl":310.34},{"i":18,"t":326,"tl":326.3},{"i":19,"t":342,"tl":342.38},{"i":20,"t":358,"tl":358.44}],"repeatSamples":[]}
+
+rules-dom errors: p9: d throws, on purpose
+
+rules-eui-ev errors: p9: d throws, on purpose
+
+### S6: pointer moves written to the gate (frame = the sentinel's number at the handler; drawn = the frame whose callbacks drew it)
+  dom    S6a +1(tl advanced) +1 +1 +1(tl advanced) +1(tl advanced) +1(tl advanced) +1 +1
+  dom    S6b +1(tl advanced) +1(tl advanced) +1(tl advanced) +1 +1 +1 +1(tl advanced) +1
+  eui-ev S6a +1(tl advanced) +1(tl advanced) +1 +1 +1 +1(tl advanced) +1(tl advanced) +1
+  eui-ev S6b +1 +1 +1(tl advanced) +1(tl advanced) +1 +1 +1(tl advanced) +1(tl advanced)
+
+### first drawn step (frame = the sentinel's number; the call runs in a task after that frame, or for S5 inside it)
+  dom     S1   call frame 13 -> first step drawn in frame 14 (+1), t=270 ms, x 0.000 -> 5.000, this frame
+  dom     S2   call frame 25 -> first step drawn in frame 26 (+1), t=463 ms, x 58.100 -> 57.635, this frame
+  dom     S4   call frame 40 -> first step drawn in frame 41 (+1), t=705 ms, x 0.000 -> 6.667, this frame
+  dom     S5a  call frame 63 -> first step drawn in frame 64 (+1), t=1075 ms, x 100.000 -> 93.333, this frame
+  dom     S5b  call frame 86 -> first step drawn in frame 87 (+1), t=1444 ms, x 0.000 -> 6.667, this frame
+  eui-ev  S1   call frame 13 -> first step drawn in frame 14 (+1), t=262 ms, x 0.000 -> 5.000, this frame
+  eui-ev  S2   call frame 25 -> first step drawn in frame 26 (+1), t=455 ms, x 58.100 -> 57.635, this frame
+  eui-ev  S4   call frame 40 -> first step drawn in frame 41 (+1), t=696 ms, x 0.000 -> 6.667, this frame
+  eui-ev  S5a  call frame 63 -> first step drawn in frame 64 (+1), t=1066 ms, x 100.000 -> 93.333, this frame
+  eui-ev  S5b  call frame 86 -> first step drawn in frame 87 (+1), t=1436 ms, x 0.000 -> 6.667, this frame
+
+### pages: isolation, timer step | sentinel frames, timeline != timestamp, repeated timestamps | rules runs with timeline == t
+  rules-dom      coi true step 0.02 ms | frames 65 tl!=t 64 repeats 0 | rules runs tl==t 0/9 | mismatches [{"i":1,"t":47,"tl":46.72},{"i":2,"t":79,"tl":78.52},{"i":3,"t":83,"tl":83.26}]
+  rules-eui-ev   coi true step 0.02 ms | frames 65 tl!=t 64 repeats 0 | rules runs tl==t 1/9 | mismatches [{"i":1,"t":45,"tl":45.44},{"i":2,"t":78,"tl":77.74},{"i":3,"t":87,"tl":87.08}]
+  cold-dom       coi true step 0.02 ms | frames 187 tl!=t 184 repeats 0 | pointermove: tl advanced 8/16, last frame painted 16/16 | mismatches [{"i":1,"t":49,"tl":48.94},{"i":2,"t":81,"tl":81.18},{"i":3,"t":92,"tl":91.72}]
+  cold-eui-ev    coi true step 0.02 ms | frames 188 tl!=t 184 repeats 0 | pointermove: tl advanced 8/16, last frame painted 16/16 | mismatches [{"i":1,"t":49,"tl":48.76},{"i":2,"t":81,"tl":81.06},{"i":3,"t":84,"tl":84.16}]

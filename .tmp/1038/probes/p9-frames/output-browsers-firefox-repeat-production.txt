@@ -1,0 +1,8 @@
+p9 build: production, 727.4 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+firefox 148.0.2 production
+starts warm=0 pressclick dom: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":61,"tl==ref":19} refRepeatsLast 19 x {"50.00":80}
+starts warm=0 pressclick eui: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":55,"tl==ref":25} refRepeatsLast 25 x {"50.00":80}
+starts warm=0 pressclick eui-tl: n=80 offsets {"0":62,"1":18} tlVsRef {"last<tl<ref":62,"tl==ref":18} refRepeatsLast 18 x {"50.00":80}
+starts warm=0 pressclick eui-tl2: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":58,"tl==ref":22} refRepeatsLast 22 x {"50.00":80}
+starts warm=0 pressclick eui-tl3: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":62,"tl==ref":18} refRepeatsLast 18 x {"50.00":80}

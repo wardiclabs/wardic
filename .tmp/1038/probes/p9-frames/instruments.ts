@@ -23,7 +23,26 @@ export interface FrameRecord {
   readonly requests: number
   readonly cancels: number
   readonly watched: string
+  /** `document.timeline.currentTime` read at the start of the sentinel's callback. */
+  readonly tl: number | null
+  /** This frame's timestamp repeats the previous sentinel frame's. */
+  readonly repeat: boolean
 }
+
+/**
+ * Per-frame facts over the page's life: frames whose timeline differs from their timestamp, and frames whose
+ * timestamp repeats the previous one (Firefox's extra frame after an input, ADR-0017 *Amendment (#2)*).
+ */
+export const facts = {
+  frames: 0,
+  tlMismatch: 0,
+  repeats: 0,
+  mismatchSamples: [] as Array<{ i: number; t: number; tl: number | null }>,
+  repeatSamples: [] as Array<{ i: number; t: number; sinceLastRanMs: number }>,
+}
+
+/** Whether the sentinel and the early loop run. Off, the page asks for no frame of its own (an idle page). */
+export const loops = { on: true, running: true }
 
 export const state = { index: 0, watched: undefined as HTMLElement | undefined }
 export const counts = { requests: 0, cancels: 0 }
@@ -39,12 +58,31 @@ channel.port1.onmessage = () => {
 }
 
 const sentinel = (t: number): void => {
+  if (!loops.on) {
+    loops.running = false
+    return
+  }
   nativeRaf(sentinel)
+  const tl = document.timeline.currentTime as number | null
+  const prev = frames[frames.length - 1]
+  const repeat = prev !== undefined && prev.i === state.index && prev.t === t
+  const ranAt = performance.now()
+  facts.frames++
+  if (tl !== t) {
+    facts.tlMismatch++
+    if (facts.mismatchSamples.length < 20) facts.mismatchSamples.push({ i: state.index + 1, t, tl })
+  }
+  if (repeat) {
+    facts.repeats++
+    if (facts.repeatSamples.length < 50) facts.repeatSamples.push({ i: state.index + 1, t, sinceLastRanMs: ranAt - prev.ranAt })
+  }
   state.index++
   const rec: FrameRecord = {
+    tl,
+    repeat,
     i: state.index,
     t,
-    ranAt: performance.now(),
+    ranAt,
     js: 0,
     painted: 0,
     requests: counts.requests,
@@ -68,6 +106,7 @@ let waiters: Array<{ readonly at: number; readonly resolve: () => void }> = []
 nativeRaf(sentinel)
 
 const earlyLoop = (): void => {
+  if (!loops.on) return
   nativeRaf(earlyLoop)
   const fn = early.fn
   if (fn === undefined) return
@@ -75,6 +114,20 @@ const earlyLoop = (): void => {
   fn()
 }
 nativeRaf(earlyLoop)
+
+/** Stop the page's own loops: from the next frame it asks for none. */
+export const stopLoops = (): void => {
+  loops.on = false
+}
+
+/** Start them again (each first in its next frame: the sentinel, then the early loop). */
+export const startLoops = (): void => {
+  loops.on = true
+  if (loops.running) return
+  loops.running = true
+  nativeRaf(sentinel)
+  nativeRaf(earlyLoop)
+}
 
 /** The frame whose callbacks run now, or ran last. */
 export const currentFrame = (): FrameRecord | undefined => frames[frames.length - 1]

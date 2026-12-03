@@ -1,0 +1,3 @@
+chromium done: 08:01:16
+firefox done: 08:20:41
+webkit done: 08:40:01

@@ -1,0 +1,8 @@
+p9 build: production, 727.5 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+firefox 148.0.2 production
+starts warm=0 downstart dom: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":58,"tl==last":22} refRepeatsLast 0 x {"50.00":58,"46.86":1,"51.12":1,"47.04":7,"46.92":5,"46.68":1,"47.16":1,"46.74":1,"47.10":2,"46.98":1,"46.14":1,"47.22":1}
+starts warm=0 downstart eui: n=80 offsets {"0":80} tlVsRef {"tl==last":22,"last<tl<ref":58} refRepeatsLast 0 x {"51.24":1,"50.00":58,"47.10":7,"47.04":3,"46.68":1,"46.80":1,"46.92":4,"46.86":1,"47.16":3,"46.74":1}
+starts warm=0 downstart eui-tl: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":59,"tl==last":21} refRepeatsLast 0 x {"50.00":59,"51.18":1,"47.82":1,"47.04":4,"47.10":7,"49.86":1,"46.80":1,"46.98":2,"47.22":2,"49.56":1,"47.16":1}
+starts warm=0 downstart eui-tl2: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":54,"tl==last":26} refRepeatsLast 0 x {"50.00":54,"46.86":4,"47.04":6,"51.24":1,"46.68":1,"46.50":2,"46.56":1,"47.16":4,"51.36":1,"46.44":1,"47.22":1,"51.18":1,"46.98":1,"47.10":2}
+starts warm=0 downstart eui-tl3: n=80 offsets {"0":80} tlVsRef {"last<tl<ref":64,"tl==last":16} refRepeatsLast 0 x {"50.00":64,"47.04":6,"46.98":2,"46.68":1,"46.14":1,"46.86":2,"46.26":1,"47.10":1,"46.74":1,"46.32":1}

@@ -1,0 +1,1878 @@
+[
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 320.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2916,
+      "frame": 156,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 156,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 649.44,
+        "at": 654.32,
+        "lastT": 649.44,
+        "refT": 665.52,
+        "firstT": 665.52,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 1032.14,
+        "at": 1033.48,
+        "lastT": 1032.14,
+        "refT": 1049.22,
+        "firstT": 1049.22,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1465.46,
+        "at": 1466.72,
+        "lastT": 1465.46,
+        "refT": 1482.54,
+        "firstT": 1482.54,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1848.66,
+        "at": 1849.9,
+        "lastT": 1848.66,
+        "refT": 1865.72,
+        "firstT": 1865.72,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 2182.78,
+        "at": 2184.24,
+        "lastT": 2182.78,
+        "refT": 2198.84,
+        "firstT": 2198.84,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2599.58,
+        "at": 2601.64,
+        "lastT": 2599.58,
+        "refT": 2616,
+        "firstT": 2616,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 104.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2654.5,
+      "frame": 154,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 154,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 431.54,
+        "at": 437.96,
+        "lastT": 431.54,
+        "refT": 447.94,
+        "firstT": 447.94,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 848.2,
+        "at": 850.38,
+        "lastT": 848.2,
+        "refT": 864.78,
+        "firstT": 864.78,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1231.18,
+        "at": 1233,
+        "lastT": 1231.18,
+        "refT": 1248.2,
+        "firstT": 1248.2,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1598.08,
+        "at": 1599.74,
+        "lastT": 1598.08,
+        "refT": 1614.18,
+        "firstT": 1614.18,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1930.82,
+        "at": 1932.22,
+        "lastT": 1930.82,
+        "refT": 1947.88,
+        "firstT": 1947.88,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2314.76,
+        "at": 2315.86,
+        "lastT": 2314.76,
+        "refT": 2330.86,
+        "firstT": 2330.86,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "click",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 105.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 2926.2,
+      "frame": 170,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==last": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 170,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 435.56,
+        "at": 440.98,
+        "lastT": 435.56,
+        "refT": 452.62,
+        "firstT": 452.62,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 869.44,
+        "at": 870.66,
+        "lastT": 869.44,
+        "refT": 885.52,
+        "firstT": 885.52,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1236.1,
+        "at": 1237.98,
+        "lastT": 1236.1,
+        "refT": 1252.22,
+        "firstT": 1252.22,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1668.88,
+        "at": 1670.64,
+        "lastT": 1668.88,
+        "refT": 1685.98,
+        "firstT": 1685.98,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 2102.64,
+        "at": 2104.42,
+        "lastT": 2102.64,
+        "refT": 2118.74,
+        "firstT": 2118.74,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2518.74,
+        "at": 2520.02,
+        "lastT": 2518.74,
+        "refT": 2535.8,
+        "firstT": 2535.8,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 107.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1984.9,
+      "frame": 114,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 114,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 433.04,
+        "at": 433.38,
+        "lastT": 415.98,
+        "refT": 433.04,
+        "firstT": 433.04,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 833.3,
+        "at": 833.68,
+        "lastT": 816.84,
+        "refT": 833.3,
+        "firstT": 833.3,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1199.88,
+        "at": 1200.24,
+        "lastT": 1182.78,
+        "refT": 1199.88,
+        "firstT": 1199.88,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1616.5,
+        "at": 1616.62,
+        "lastT": 1599.42,
+        "refT": 1616.5,
+        "firstT": 1616.5,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 108.1,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1902.5,
+      "frame": 109,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "1": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [
+        {
+          "i": 0,
+          "event": "pointermove",
+          "tl": 434.44,
+          "at": 434.84,
+          "lastT": 417.36,
+          "refT": 434.44,
+          "firstT": 451.5,
+          "x": 50,
+          "refRepeats": false,
+          "sentinelRepeatAtFirst": false,
+          "offset": 1
+        },
+        {
+          "i": 1,
+          "event": "pointermove",
+          "tl": 868.18,
+          "at": 868.76,
+          "lastT": 851,
+          "refT": 868.18,
+          "firstT": 884.58,
+          "x": 50,
+          "refRepeats": false,
+          "sentinelRepeatAtFirst": false,
+          "offset": 1
+        },
+        {
+          "i": 2,
+          "event": "pointermove",
+          "tl": 1168.02,
+          "at": 1168.36,
+          "lastT": 1151.52,
+          "refT": 1168.02,
+          "firstT": 1184.12,
+          "x": 50,
+          "refRepeats": false,
+          "sentinelRepeatAtFirst": false,
+          "offset": 1
+        },
+        {
+          "i": 3,
+          "event": "pointermove",
+          "tl": 1584.68,
+          "at": 1584.98,
+          "lastT": 1567.6,
+          "refT": 1584.68,
+          "firstT": 1600.78,
+          "x": 50,
+          "refRepeats": false,
+          "sentinelRepeatAtFirst": false,
+          "offset": 1
+        }
+      ],
+      "sentinel": {
+        "frames": 109,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 434.44,
+        "at": 434.84,
+        "lastT": 417.36,
+        "refT": 434.44,
+        "firstT": 451.5,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 868.18,
+        "at": 868.76,
+        "lastT": 851,
+        "refT": 868.18,
+        "firstT": 884.58,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1168.02,
+        "at": 1168.36,
+        "lastT": 1151.52,
+        "refT": 1168.02,
+        "firstT": 1184.12,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1584.68,
+        "at": 1584.98,
+        "lastT": 1567.6,
+        "refT": 1584.68,
+        "firstT": 1600.78,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "move",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 105.7,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1923.4,
+      "frame": 110,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 110,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 430.72,
+        "at": 431.14,
+        "lastT": 413.62,
+        "refT": 430.72,
+        "firstT": 430.72,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 863.86,
+        "at": 864.22,
+        "lastT": 847.5,
+        "refT": 863.86,
+        "firstT": 863.86,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1313.56,
+        "at": 1313.74,
+        "lastT": 1297.48,
+        "refT": 1313.56,
+        "firstT": 1313.56,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1613.64,
+        "at": 1613.76,
+        "lastT": 1597.54,
+        "refT": 1613.64,
+        "firstT": 1613.64,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "dom",
+    "env": {
+      "at": 108.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1832.5,
+      "frame": 105,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==last": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 105,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 428.32,
+        "at": 433.58,
+        "lastT": 428.32,
+        "refT": 445.38,
+        "firstT": 445.38,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 761.7,
+        "at": 763.56,
+        "lastT": 761.7,
+        "refT": 777.82,
+        "firstT": 777.82,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1195.02,
+        "at": 1196.38,
+        "lastT": 1195.02,
+        "refT": 1212.06,
+        "firstT": 1212.06,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1511.32,
+        "at": 1512.7,
+        "lastT": 1511.32,
+        "refT": 1528.38,
+        "firstT": 1528.38,
+        "x": 50,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "eui-tl",
+    "env": {
+      "at": 106.6,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1836.9,
+      "frame": 105,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==last": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 105,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 416.6,
+        "at": 422.12,
+        "lastT": 416.6,
+        "firstT": 432.68,
+        "x": 50,
+        "refT": 432.68,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 749.72,
+        "at": 751.12,
+        "lastT": 749.72,
+        "firstT": 766.78,
+        "x": 50,
+        "refT": 766.78,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1166.56,
+        "at": 1168.58,
+        "lastT": 1166.56,
+        "firstT": 1182.66,
+        "x": 50,
+        "refT": 1182.66,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1516.62,
+        "at": 1517.74,
+        "lastT": 1516.62,
+        "firstT": 1532.68,
+        "x": 50,
+        "refT": 1532.68,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "1",
+    "trigger": "pressclick",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 105.2,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1964.9,
+      "frame": 112,
+      "ev": "starts",
+      "warm": true,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==last": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [],
+      "sentinel": {
+        "frames": 112,
+        "tlMismatch": 0,
+        "repeats": 0,
+        "mismatchSamples": [],
+        "repeatSamples": [],
+        "frameRepeatsAtFirstDraw": 0
+      }
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 448.58,
+        "at": 453.88,
+        "lastT": 448.58,
+        "firstT": 464.64,
+        "x": 50,
+        "refT": 464.64,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 864.5,
+        "at": 865.8,
+        "lastT": 864.5,
+        "firstT": 881.58,
+        "x": 50,
+        "refT": 881.58,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1214.76,
+        "at": 1216.18,
+        "lastT": 1214.76,
+        "firstT": 1231.84,
+        "x": 50,
+        "refT": 1231.84,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1631.72,
+        "at": 1633.3,
+        "lastT": 1631.72,
+        "firstT": 1647.8,
+        "x": 50,
+        "refT": 1647.8,
+        "refRepeats": false,
+        "sentinelRepeatAtFirst": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "dom",
+    "env": {
+      "at": 102.4,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 2617.3,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 430.36,
+        "at": 435.16,
+        "lastT": -1,
+        "refT": 430.36,
+        "firstT": 430.36,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 846.86,
+        "at": 847.94,
+        "lastT": 538.38,
+        "refT": 846.86,
+        "firstT": 846.86,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1161.24,
+        "at": 1162.5,
+        "lastT": 954.8,
+        "refT": 1161.24,
+        "firstT": 1161.24,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1475.3,
+        "at": 1476.46,
+        "lastT": 1271.1,
+        "refT": 1475.3,
+        "firstT": 1475.3,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1881.54,
+        "at": 1882.64,
+        "lastT": 1588.56,
+        "refT": 1881.54,
+        "firstT": 1881.54,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2314.92,
+        "at": 2316.42,
+        "lastT": 1987.8,
+        "refT": 2314.92,
+        "firstT": 2314.92,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui-tl",
+    "env": {
+      "at": 104.3,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 2614.7,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "1": 6
+      },
+      "tlVsRef": {
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": [
+        {
+          "i": 0,
+          "event": "click",
+          "tl": 413.56,
+          "at": 418.28,
+          "lastT": -1,
+          "refT": 413.56,
+          "firstT": 429.44,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 1,
+          "event": "click",
+          "tl": 749.32,
+          "at": 750.5,
+          "lastT": 529.5,
+          "refT": 749.32,
+          "firstT": 762.68,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 2,
+          "event": "click",
+          "tl": 1064.74,
+          "at": 1065.92,
+          "lastT": 878.88,
+          "refT": 1064.74,
+          "firstT": 1079.54,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 3,
+          "event": "click",
+          "tl": 1486.14,
+          "at": 1487.18,
+          "lastT": 1196.42,
+          "refT": 1486.14,
+          "firstT": 1495.84,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 4,
+          "event": "click",
+          "tl": 1803.72,
+          "at": 1804.64,
+          "lastT": 1595.86,
+          "refT": 1803.72,
+          "firstT": 1812.44,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 5,
+          "event": "click",
+          "tl": 2197.64,
+          "at": 2198.74,
+          "lastT": 1929.62,
+          "refT": 2197.64,
+          "firstT": 2212.28,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        }
+      ]
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 413.56,
+        "at": 418.28,
+        "lastT": -1,
+        "refT": 413.56,
+        "firstT": 429.44,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 749.32,
+        "at": 750.5,
+        "lastT": 529.5,
+        "refT": 749.32,
+        "firstT": 762.68,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1064.74,
+        "at": 1065.92,
+        "lastT": 878.88,
+        "refT": 1064.74,
+        "firstT": 1079.54,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1486.14,
+        "at": 1487.18,
+        "lastT": 1196.42,
+        "refT": 1486.14,
+        "firstT": 1495.84,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1803.72,
+        "at": 1804.64,
+        "lastT": 1595.86,
+        "refT": 1803.72,
+        "firstT": 1812.44,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2197.64,
+        "at": 2198.74,
+        "lastT": 1929.62,
+        "refT": 2197.64,
+        "firstT": 2212.28,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "click",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 103.8,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 2527.8,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "click",
+      "starts": 6,
+      "offsets": {
+        "0": 6
+      },
+      "tlVsRef": {
+        "tl==ref": 6
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 6
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 444.18,
+        "at": 449.8,
+        "lastT": -1,
+        "refT": 444.18,
+        "firstT": 444.18,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 745.3,
+        "at": 746.88,
+        "lastT": 544.64,
+        "refT": 745.3,
+        "firstT": 745.3,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1071.88,
+        "at": 1073.04,
+        "lastT": 861.34,
+        "refT": 1071.88,
+        "firstT": 1071.88,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1495.04,
+        "at": 1496.1,
+        "lastT": 1178.2,
+        "refT": 1495.04,
+        "firstT": 1495.04,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 4,
+        "event": "click",
+        "tl": 1822.42,
+        "at": 1823.34,
+        "lastT": 1611.58,
+        "refT": 1822.42,
+        "firstT": 1822.42,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 5,
+        "event": "click",
+        "tl": 2241.36,
+        "at": 2242.62,
+        "lastT": 1927.4,
+        "refT": 2241.36,
+        "firstT": 2241.36,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "dom",
+    "env": {
+      "at": 101.2,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1720.5,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 422.68,
+        "at": 422.94,
+        "lastT": -1,
+        "refT": 422.68,
+        "firstT": 422.68,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 723.2,
+        "at": 723.28,
+        "lastT": 539.52,
+        "refT": 723.2,
+        "firstT": 723.2,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1042.1,
+        "at": 1042.22,
+        "lastT": 839.52,
+        "refT": 1042.1,
+        "firstT": 1042.1,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1384.66,
+        "at": 1384.76,
+        "lastT": 1155.26,
+        "refT": 1384.66,
+        "firstT": 1384.66,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui-tl",
+    "env": {
+      "at": 128,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1874,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "1": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [
+        {
+          "i": 0,
+          "event": "pointermove",
+          "tl": 449.84,
+          "at": 450.14,
+          "lastT": -1,
+          "refT": 449.84,
+          "firstT": 466.9,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 1,
+          "event": "pointermove",
+          "tl": 771.22,
+          "at": 771.34,
+          "lastT": 567.42,
+          "refT": 771.22,
+          "firstT": 783.42,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 2,
+          "event": "pointermove",
+          "tl": 1184.18,
+          "at": 1184.28,
+          "lastT": 884.02,
+          "refT": 1184.18,
+          "firstT": 1200.76,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        },
+        {
+          "i": 3,
+          "event": "pointermove",
+          "tl": 1572.38,
+          "at": 1572.5,
+          "lastT": 1317.36,
+          "refT": 1572.38,
+          "firstT": 1583.74,
+          "x": 50,
+          "refRepeats": false,
+          "offset": 1
+        }
+      ]
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 449.84,
+        "at": 450.14,
+        "lastT": -1,
+        "refT": 449.84,
+        "firstT": 466.9,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 771.22,
+        "at": 771.34,
+        "lastT": 567.42,
+        "refT": 771.22,
+        "firstT": 783.42,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1184.18,
+        "at": 1184.28,
+        "lastT": 884.02,
+        "refT": 1184.18,
+        "firstT": 1200.76,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1572.38,
+        "at": 1572.5,
+        "lastT": 1317.36,
+        "refT": 1572.38,
+        "firstT": 1583.74,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "move",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 110.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1997.7,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "move",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "tl==ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "pointermove",
+        "tl": 431.84,
+        "at": 432.42,
+        "lastT": -1,
+        "refT": 431.84,
+        "firstT": 431.84,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "pointermove",
+        "tl": 825.86,
+        "at": 825.96,
+        "lastT": 532.28,
+        "refT": 825.86,
+        "firstT": 825.86,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "pointermove",
+        "tl": 1169.74,
+        "at": 1169.84,
+        "lastT": 932.08,
+        "refT": 1169.74,
+        "firstT": 1169.74,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "pointermove",
+        "tl": 1590.08,
+        "at": 1590.18,
+        "lastT": 1281.8,
+        "refT": 1590.08,
+        "firstT": 1590.08,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "dom",
+    "env": {
+      "at": 104.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "dom"
+    },
+    "summary": {
+      "at": 1721.7,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 428.06,
+        "at": 433.28,
+        "lastT": -1,
+        "refT": 445.12,
+        "firstT": 445.12,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 808.5,
+        "at": 809.72,
+        "lastT": 545.22,
+        "refT": 812.22,
+        "firstT": 812.22,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1109.56,
+        "at": 1110.64,
+        "lastT": 928.92,
+        "refT": 1111.42,
+        "firstT": 1111.42,
+        "x": 50,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1393.16,
+        "at": 1394.92,
+        "lastT": 1212.06,
+        "refT": 1395.58,
+        "firstT": 1395.58,
+        "x": 50,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "eui-tl",
+    "env": {
+      "at": 103.5,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl"
+    },
+    "summary": {
+      "at": 1733.6,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 3,
+        "1": 1
+      },
+      "tlVsRef": {
+        "tl==ref": 1,
+        "last<tl<ref": 3
+      },
+      "refRepeatsLast": 1,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": [
+        {
+          "i": 0,
+          "event": "click",
+          "tl": 420.16,
+          "at": 421.96,
+          "lastT": 420.16,
+          "refT": 420.16,
+          "firstT": 436.24,
+          "x": 50,
+          "refRepeats": true,
+          "offset": 1
+        }
+      ]
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 420.16,
+        "at": 421.96,
+        "lastT": 420.16,
+        "refT": 420.16,
+        "firstT": 436.24,
+        "x": 50,
+        "refRepeats": true
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 764.12,
+        "at": 765.28,
+        "lastT": 536.72,
+        "firstT": 770.24,
+        "x": 50,
+        "refT": 770.24,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1078.2,
+        "at": 1079.38,
+        "lastT": 869.7,
+        "firstT": 1086.6,
+        "x": 50,
+        "refT": 1086.6,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1426.58,
+        "at": 1427.66,
+        "lastT": 1186.76,
+        "firstT": 1437.06,
+        "x": 50,
+        "refT": 1437.06,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  },
+  {
+    "warm": "0",
+    "trigger": "pressclick",
+    "cell": "eui-tl2",
+    "env": {
+      "at": 105.9,
+      "frame": 0,
+      "ev": "env",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0",
+      "crossOriginIsolated": true,
+      "timerStepMs": 0.02,
+      "cell": "eui-tl2"
+    },
+    "summary": {
+      "at": 1857.2,
+      "frame": 0,
+      "ev": "starts",
+      "warm": false,
+      "trigger": "pressclick",
+      "starts": 4,
+      "offsets": {
+        "0": 4
+      },
+      "tlVsRef": {
+        "last<tl<ref": 4
+      },
+      "refRepeatsLast": 0,
+      "firstStepX": {
+        "50.00": 4
+      },
+      "lateStarts": []
+    },
+    "records": [
+      {
+        "i": 0,
+        "event": "click",
+        "tl": 431.08,
+        "at": 437.88,
+        "lastT": -1,
+        "firstT": 448.14,
+        "x": 50,
+        "refT": 448.14,
+        "refRepeats": false
+      },
+      {
+        "i": 1,
+        "event": "click",
+        "tl": 701.6,
+        "at": 702.8,
+        "lastT": 548.26,
+        "firstT": 715.24,
+        "x": 50,
+        "refT": 715.24,
+        "refRepeats": false
+      },
+      {
+        "i": 2,
+        "event": "click",
+        "tl": 1149.54,
+        "at": 1150.8,
+        "lastT": 831.14,
+        "firstT": 1164.94,
+        "x": 50,
+        "refT": 1164.94,
+        "refRepeats": false
+      },
+      {
+        "i": 3,
+        "event": "click",
+        "tl": 1471.18,
+        "at": 1472.24,
+        "lastT": 1264.92,
+        "firstT": 1481.8,
+        "x": 50,
+        "refT": 1481.8,
+        "refRepeats": false
+      }
+    ],
+    "errors": []
+  }
+]

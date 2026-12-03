@@ -1,0 +1,42 @@
+
+## checks-chromium.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 469.8 vs last frame 469.8)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 473.8 vs last frame 473.8)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 467 vs last frame 467)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 467.1 vs last frame 467.1)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 461.1 vs last frame 461.1)
+
+## checks-chromium-production.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 457.8 vs last frame 457.8)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 453.5 vs last frame 453.5)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 447.2 vs last frame 447.2)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 456.6 vs last frame 456.6)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 449.4 vs last frame 449.4)
+
+## checks-firefox.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 715.3 vs last frame 715.3)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 488.2 vs last frame 488.2)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 492.1 vs last frame 492.1)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 500.2 vs last frame 500.2)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 488.6 vs last frame 488.6)
+
+## checks-firefox-production.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 702.1 vs last frame 702.1)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 480.8 vs last frame 480.8)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 483.6 vs last frame 483.6)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 488.2 vs last frame 488.2)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 487.7 vs last frame 487.7)
+
+## checks-webkit.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 455.6 vs last frame 456)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 442.2 vs last frame 442)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 443.2 vs last frame 443)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 446.6 vs last frame 447)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 445.3 vs last frame 445)
+
+## checks-webkit-production.json
+  dom     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pxq | R6a i +1 | R6b j +1 | R8 k +1 (tl 435.6 vs last frame 436)
+  eui     R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 449.5 vs last frame 450)
+  eui-tl  R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 435.9 vs last frame 436)
+  eui-tl2 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +0 | R8 k +1 (tl 447.9 vs last frame 448)
+  eui-tl3 R1 inside=false | R2-R4 frame order adf, e +1 | R5 pqx | R6a i +1 | R6b j +1 | R8 k +1 (tl 442.4 vs last frame 442)

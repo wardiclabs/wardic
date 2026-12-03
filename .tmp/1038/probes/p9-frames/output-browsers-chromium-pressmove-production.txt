@@ -1,0 +1,30 @@
+file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p9-frames/run-browsers.mjs:43
+  if (build.status !== 0) throw new Error(`p9 build failed:\n${build.stdout}${build.stderr}`)
+                                ^
+
+Error: p9 build failed:
+============================================================
+Bun v1.3.13 (bf2e2cec) Linux x64
+Linux Kernel v6.8.0 | glibc v2.42
+CPU: sse42 popcnt avx avx2 avx512
+Args: "bun" "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p9-frames/build.ts" "--production"
+Features: define jsc tsconfig(9) tsconfig_paths 
+Builtins: "bun:main" "node:fs" "node:path" 
+Elapsed: 13ms | User: 18ms | Sys: 5ms
+RSS: 0.19GB | Peak: 72.48MB | Commit: 0.19GB | Faults: 0 | Machine: 67.01GB
+
+panic(main thread): Segmentation fault at address 0x218
+oh no: Bun has crashed. This indicates a bug in Bun, not your code.
+
+To send a redacted crash report to Bun's team,
+please file a GitHub issue using the link below:
+
+ https://bun.report/1.3.13/la1bf2e2cegGgoggC42yp8E+4zQyhoznD+/t4jD6wg4jDi5zkhD0um69Cuw+h4C+x2t6Dg1no6D_____msohlEw40jwF40tkxEiok3jDyozgkDA2AwhB
+
+
+    at file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p9-frames/run-browsers.mjs:43:33
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.22.3

@@ -1,6 +1,6 @@
 # P9: Wardic's Refresh frames from Effect UI's AnimationFrames (Q40) (Effect UI 9a74c82, effect 4.1.6)
 
-PROTOTYPE, throwaway (#1038 slice 0). Runs in headless Chromium (Playwright 1.59.1's). Wardic's `core` and `dom` are bundled from this worktree's source. Wardic citations are relative to the worktree. Effect UI citations are relative to `node_modules/@effect/ui/src/`.
+PROTOTYPE, throwaway (#1038 slice 0). Runs in headless Chromium (Playwright 1.59.1's). **The follow-up (the last section) ran it in Firefox and WebKit as well, and withdrew this report's fix for rule 3.** Read it first. Wardic's `core` and `dom` are bundled from this worktree's source. Wardic citations are relative to the worktree. Effect UI citations are relative to `node_modules/@effect/ui/src/`.
 
 ## Verdicts
 
@@ -8,14 +8,14 @@ PROTOTYPE, throwaway (#1038 slice 0). Runs in headless Chromium (Playwright 1.59
 2. **The source's three rules:**
    - **Rules 1 and 2:** no regression.
    - **Rule 3:** regression with the plain adapter. An ask made in another rAF callback earlier in the same frame, while the adapter is listening, runs in that frame instead of the next. A Cold start made there draws its first step one frame early.
-   - **The fix:** `frameTime: () => document.timeline.currentTime` makes it match dom in every scenario.
+   - **The fix:** `frameTime: () => document.timeline.currentTime` makes it match dom in every scenario here. **Withdrawn by the follow-up:** on an idle page, and in Firefox, it draws task-started Cold starts a frame late.
    - **The flush gate:** a write made outside a tick is drawn in the next frame, in every cell. That includes real rAF-aligned pointer moves.
 3. **Cost at 1,000 elements × (`x`, `opacity`):** no regression we can measure.
    - Paired medians over 21 runs: +0.4% to +1.7%, each with its 25th percentile below 1.
    - No late or dropped frames in any cell.
    - The adapter's own work is about 85 ns a frame. That's less than the native rAF request and cancel (about 117 ns) that dom's gate makes each frame and the adapter doesn't.
 
-**For Q40:** accept, with `frameTime` on BrowserHost. Firefox is the open risk (see Not verified).
+~~**For Q40:** accept, with `frameTime` on BrowserHost. Firefox is the open risk (see Not verified).~~ **Superseded by the follow-up:** accept with the plain adapter (never later than dom in any browser), or with eui-ev if rule 3 across chains is wanted. No fallback to DomClock is needed.
 
 ## Rerun
 
@@ -258,10 +258,7 @@ So the adapter costs about 85 ns a frame over the baseline, slightly less than t
 
 ## Not verified
 
-- **Firefox and WebKit.**
-  - Both of `frameTime`'s facts were seen only in headless Chromium: that the timeline equals the rAF timestamp inside a frame, and that it hasn't advanced when rAF-aligned input is dispatched.
-  - **A known risk:** Firefox's extra frame that repeats the previous timestamp (ADR-0017 *Amendment (#2)*). In that frame, `askedAt >= time` would carry an ask made in a task just before it, such as a click's start, to the frame after. That's a frame late.
-  - The plain adapter has no such case. A frame counter, rather than a time, would avoid it, but no source gives one.
+- **Firefox and WebKit:** run in the follow-up below. The risk named here was real: `askedAt >= time` drew every start in Firefox's repeated-timestamp frame a frame late.
 - **A real input device, or a headed browser.** S6 used Playwright's CDP mouse, which Chromium dispatched rAF-aligned.
 - **Effect UI's own `onAnimationFrame` as the earlier chain.** R6b and S5b used a native rAF loop in its place. framesOf also asks at the start of its callback, but this wasn't run.
 - **A real `@wardic/effect-ui` provider.**
@@ -270,4 +267,154 @@ So the adapter costs about 85 ns a frame over the baseline, slightly less than t
 - **Load where frames drop.** At 1,000 × 2 keys no frame was late in any cell, so check 3's "dropped or late" compares 0 with 0. Where the adapter's callback sits among late frames is untested.
 - **A hidden tab, and more than one provider** (one adapter, and so one listen chain, each).
 - **When the bench ran:** both benches ran before the adapter's `typeof handle` guard was added, which came with the typecheck. The checks (dev and production) and the micro bench were rerun after it, with the same results.
-- **Only Chromium,** headless, at a 60 Hz frame clock.
+- **Only Chromium,** headless, at a 60 Hz frame clock. (The follow-up adds Firefox and WebKit, headless.)
+
+## Follow-up (2026-12-03): Firefox and WebKit
+
+Playwright 1.59.1's browsers, headless: Chromium 147.0.7727.15, Firefox 148.0.2 and WebKit 26.4 (`$PLAYWRIGHT_BROWSERS_PATH`: chromium-1217, firefox-1511, webkit-2272). WebKit runs in software, with the flake's mesa 26.1.1 as its EGL vendor. Same instruments as above. Timing only: the cost bench wasn't rerun.
+
+### The answer for Q40
+
+**The first report's fix (`eui-tl`: `frameTime` with `askedAt >= time`) doesn't hold. It's withdrawn.**
+- **Chromium:** 173 of 600 task-started Cold starts drawn a frame late.
+- **Firefox:** 296 of 600, including every start in Firefox's repeated-timestamp frame (31 of 31).
+- **WebKit:** 0 of 600 late, but it breaks rule 3 there.
+- **Why the first report missed it:** its S6 always had the sentinel's rAF loop running, which hides the idle-page case, and it ran only in Chromium.
+
+**The plain adapter (`eui`, no `frameTime`) was never late against dom:** 0 late starts in every browser. Its one deviation is the cross-chain edge (R6b, S5b), where it runs **a frame early**.
+
+**No rule built only on the timeline holds everywhere.** One that also checks `window.event` (`eui-ev`) matched dom in every check and every start, in all three browsers.
+
+**Recommendation (the agent's):**
+- **Accept, with the plain adapter.** It's never later than dom in any browser, and early only across chains.
+- **Make it eui-ev** if rule 3 across chains is worth a legacy-API read per ask, after checking it through Effect UI's own event dispatch (Not verified, below).
+- **No fallback to DomClock is needed.**
+
+### Rerun (follow-up)
+
+From `.tmp/1038/probes`:
+- **`bash p9-frames/run-all-browsers.sh`:** for each browser, `mode=check` in dev and production, then the starts in production. Five cells; about 65 minutes. Writes `checks-<b>[-production].json`, `starts-<b>-production.json`, `output-browsers-*.txt` and `report-check-<b>*.txt`.
+- **`bash p9-frames/run-followup.sh`:** Chromium `pressmove`, then eui-ev's `pressmove`, starts and checks. About 35 minutes. Writes `*-pressmove*.json`, `*-ev.json` and `output-followup-*.txt`.
+- **The two Firefox runs:**
+  - repeated frame: `node p9-frames/run-browsers.mjs firefox --production --starts --warm 0 --triggers pressclick --press 80` (kept as `starts-firefox-repeat-production.json`);
+  - press-started Clock: the same with `--triggers downstart` (kept as `starts-firefox-downstart-production.json`).
+- **Summaries:** `node p9-frames/report-starts.mjs` → `report-starts.txt`; `node p9-frames/report-rules.mjs <checks files>` → `report-rules*.txt`; `node p9-frames/report.mjs <checks file>`.
+- **The simulation:** `bun p9-frames/sim-repeat.ts` → `output-sim-repeat.txt`.
+- **WebKit's environment** (the scripts set it): `__EGL_VENDOR_LIBRARY_FILENAMES=$(nix build --no-link --print-out-paths --inputs-from <worktree> nixpkgs#mesa)/share/glvnd/egl_vendor.d/50_mesa.json` and `LIBGL_ALWAYS_SOFTWARE=1`.
+- **Types:** `tsc -p p9-frames/tsconfig.json` is clean.
+- **Bun 1.3.13 segfaulted three times at the start of a build.** The runner retries now. No result came from a failed build: Chromium's first `pressmove` file was a stale copy, and was deleted and rerun.
+
+### What changed to run outside Chromium, and what can't be measured there
+
+- **`run-browsers.mjs`** launches any of the three (`run.mjs` launches Chromium only). It builds, serves with COOP/COEP, and drives the same pages, the S6 handshake included.
+- **CDP** was used only by the cost bench (`Performance.getMetrics`), so the bench stays Chromium-only.
+- **`crossOriginIsolated`** was true in all three. performance.now()'s step is 5 µs in Chromium, 20 µs in Firefox and WebKit.
+- **WebKit's rAF timestamps are whole milliseconds,** so frame identity there is by frame number, never by comparing clocks.
+- **The MessageChannel paint marker works everywhere:** 0 of about 2,480 draws in Firefox and WebKit landed after their frame's paint.
+- **New in the probe:**
+  - `mode=starts`: N task-started Cold starts, each triggered through Playwright's mouse by a real click, move, press+click, press+move or press-start. Each handler reads `document.timeline.currentTime` first, then asks a native rAF `ref` (the browser's next frame after the handler), then calls `animate(a, { x: [0, 300] }, 0.1 s)`. The offset is the first moved draw's frame against `ref`; 0 is dom's promise.
+  - `warm=1` keeps a rAF loop running; `warm=0` stops every loop, for an **idle page**.
+- **Can't be measured here:** a headed browser or a real input device (no X server), Firefox on Windows (where #18 was seen), Safari proper (WebKit runs on Linux, in software).
+
+### The cells
+
+| cell | what an ask made while the frame `time` is being drawn does (`adapter.ts`) |
+|---|---|
+| dom | native rAF |
+| eui | never carried |
+| eui-tl | carried when its timeline stamp is `>= time` (the first report's fix) |
+| eui-tl2 | the same, and only when the stamp is newer than the adapter's reference: its previous frame's time in this listen, or the stamp of the ask that opened the listen (`:91`, `:99`, `:138`) |
+| eui-tl3 | eui-tl2's rule, comparing with the timeline read at the adapter's own callback instead of `time` (`:85-87`), for WebKit's whole-ms `time` |
+| eui-ev | eui-tl3's rule, and an ask made while `window.event` is set (an input dispatching) is never carried (`:131`) |
+
+### F1. Cold start: no regression for eui, eui-tl3 and eui-ev in any browser. eui-tl regresses in Chromium and Firefox; eui-tl2 in WebKit's S5b
+
+**The cold traces** (`report-check-<b>[-production].txt`, `report-check-<b>-production-ev.txt`):
+- **S1 (Cold start), S2 (warm Retarget), S4 (a gate write, then a Cold start) and S5a (a Cold start in an earlier rAF callback):** +1 in every cell, browser and build. S1's first step is 5.000, the nominal dt. S2's is a measured dt (Chromium 59.998 → 59.498; WebKit 58.100 → 57.635).
+- **S5b** (an earlier rAF callback while the adapter listens for a pending gate write):
+
+| S5b, first step | Chromium | Firefox | WebKit dev | WebKit prod |
+|---|---|---|---|---|
+| dom | +1 | +1 | +1 | +1 |
+| eui | **+0** | **+0** | **+0** | **+0** |
+| eui-tl | +1 | +1 | **+0** | **+0** |
+| eui-tl2 | +1 | +1 | +1 | **+0** |
+| eui-tl3 | +1 | +1 | +1 | +1 |
+| eui-ev (prod) | +1 | +1 | – | +1 |
+
+**Task-started Cold starts,** late against dom's frame (dom: 0 in every row). Production, each setting run warm and idle:
+
+| | eui | eui-tl | eui-tl2 | eui-tl3 | eui-ev |
+|---|---|---|---|---|---|
+| Chromium: 200 clicks, 60 moves, 40 press+clicks | 0/600 | **173/600** | 0/600 | 0/600 | 0/400* |
+| Firefox: the same | 0/600 | **296/600** | 0/600 | 0/600 | 0/400* |
+| WebKit: the same | 0/600 | 0/600 | 0/600 | 0/600 | 0/400* |
+| Chromium press+move (80 warm, 80 idle; rerun) | 0/160 | **31/160** | 0/160 | 0/160 | 0/160 |
+| Firefox press+move | 0/160 | **160/160** | **73/160** | **78/160** | 0/160** |
+| WebKit press+move | 0/160 | 0/160 | 0/160 | 0/160 | 0/160** |
+
+\* 100 clicks, 60 moves, 40 press+clicks, beside dom, in `run-followup.sh`.
+\*\* In its own run, beside dom and eui: 0/160 each.
+
+**Where eui-tl's late starts come from:**
+- **Chromium:** every one is on an idle page, where the handler's timeline already reads the next frame's time (`tl==ref`): idle clicks late 120 of 200 (`tl==ref` 120), idle moves 33 of 60 (`tl==ref` 33). For example, the handler ran at 1188.005 ms with the timeline at 1172.908, which is `refT`. dom drew in that frame (1172.908); eui-tl drew at 1189.57.
+- **Firefox:** idle clicks (186 of 200), idle moves (37 of 60), warm moves (60 of 60), and the repeated-timestamp starts.
+
+### F2. The source's rules and the gate: dom parity for eui-tl3 and eui-ev in every browser. eui breaks rule 3 across chains everywhere
+
+From `report-rules.txt` and `report-rules-ev.txt` (dev and production; eui-ev production only):
+- **R1** (never called inside `requestFrame`): holds in every cell and browser.
+- **R2–R4:** frame order `a d f` (`b` and `c` cancelled), `e` +1, and a throw doesn't stop the frame. Holds in every cell and browser.
+- **R6a** (an earlier-chain ask while the adapter is idle): +1 everywhere.
+- **R8** (a 25 ms task, then an ask, while the adapter listens): `k` +1 everywhere. The timeline at the task's end was the last frame's time in Chromium and Firefox, and within 0.4 ms of it in WebKit (e.g. 455.6 against 456).
+- **R5** (order across chains): dom runs `p x q`; every adapter cell runs `p q x`. Not one of the rules: rule 2 covers one source's own callbacks.
+- **R6b, rule 3 across chains:** dom +1. eui **+0** in all three browsers. eui-tl +1 in Chromium and Firefox, **+0** in WebKit dev and production. eui-tl2 **+0** in WebKit production. eui-tl3 and eui-ev +1 everywhere.
+- **The gate** (`report-gate-scenarios.txt`): every write from a task is drawn +1, in every browser, build and cell (S0 Clock idle, S3 Clock ticking, S4 a write then a Cold start, S5b's write).
+- **S6, real moves written to the gate:** +1 everywhere, except **Firefox S6a under eui-tl: +2, 8 of 8, dev and production.** There the Clock is idle and Firefox's move reads the advanced timeline.
+
+### F3. Firefox's repeated-timestamp frame
+
+**Provoked, in idle press+click: yes.**
+- **When:** the press's gate write runs a frame of its own (ADR-0017 *Amendment (#2)*, l.46; ADR-0018 l.9). The click comes 0.34–0.66 ms after that frame ran (p5–p95). Firefox runs the click's frame 0.84–1.52 ms after the previous one (median 0.94), with **the previous frame's timestamp**.
+- **How often** (`starts-firefox-repeat-production.json`): 102 of 400 starts across five cells (19, 25, 18, 22, 18); 53 of 200 in the matrix; 21 of 80 in eui-ev's run.
+- **The handler's timeline equalled that repeated timestamp** in every repeated start.
+- **The first drawn frame:** dom drew the click's start in the repeated frame every time, as did eui, eui-tl2, eui-tl3 and eui-ev (0 late). **eui-tl was late in every repeated start:** 18 of 18 in the repeat run, 13 of 13 in the matrix.
+
+**Not provoked with a rAF loop running:** 0 repeated timestamps in about 36,000 warm Firefox frames. Nor with the press starting the Clock (`downstart`: 0 of 80 per cell, 0 late in every cell). So no run exercised the adapter **listening** across a repeated frame.
+
+**The simulation** (`output-sim-repeat.txt`) covers that case: eui-tl misses it (the Clock's own ask is carried, and the Clock skips the repeated frame); eui-tl2 and eui-tl3 are on time. Their one late case is a task whose timeline already reads past the last frame, followed by a repeated frame. eui-tl3 avoids it if the repeated frame's timeline moves on; Firefox's timeline inside its repeated frame wasn't read.
+
+### F4. `frameTime`'s two facts
+
+**Fact 1** (`document.timeline.currentTime` equals the rAF timestamp inside a frame's callbacks):
+- **Chromium:** holds. 0 of 36,364 frames differ. Its 16 repeated timestamps are all the page's second frame at load, 0.5–1.9 ms after the first.
+- **Firefox:** holds. 0 of 36,264 frames differ.
+- **WebKit:** **fails.** 36,004 of 36,730 frames (98.0%) differ, by −0.50 to +0.56 ms (|d| p50 0.26 ms, 700 samples). WebKit's rAF timestamps are whole milliseconds; its timeline has 20 µs steps.
+
+**Fact 2** (the timeline hasn't advanced when rAF-aligned input is dispatched):
+
+| browser | warm page (a rAF loop running) | idle page |
+|---|---|---|
+| Chromium | holds: the last frame's time at every click, move and press (1,500/1,500; S6 0/160 advanced; press+move 480/480) | **fails:** already the next frame's time in 885 of 1,500 (clicks 613/1,000, moves 170/300, press+clicks 102/200) |
+| Firefox | clicks and presses hold (1,200/1,200). **Moves fail:** the next frame's time in 300/300, S6 160/160, press+move 400/400 | **fails:** clicks 997/1,000, moves 300/300 |
+| WebKit | neither: live, between the two frames' times (about 99%), never the next frame's | live, between (1,500/1,500) |
+
+### F5. Firefox press+move, warm: the input inside the frame that `sinceLast` can't catch
+
+- **The sequence:** the press is a discrete event, dispatched in a task where the timeline still reads the last frame's time. Its gate write opens the adapter, and that stamp becomes the reference. Firefox then dispatches the move rAF-aligned, inside the next frame, with the timeline already at that frame's time. The Cold start's ask is newer than the reference and `>=` the frame's time, so it's carried.
+- **`sinceLast` catches an input inside the frame only when that input opens the listen** (the idle click: its own stamp is the reference). Here the press opened it.
+- **No timeline rule can separate the two:** the move's stamp equals that of an ask from an earlier rAF chain in the same frame (R6b).
+- **The split confirms it** (`starts-firefox-pressmove-production.json`): when the press's flush was still pending at the move, eui-tl2 was late 73 of 73 and eui-tl3 78 of 78. When the press had already flushed (the adapter closed and the move reopened it), they were on time 7 of 7 and 2 of 2. eui-tl was late in both cases.
+
+**What holds it:** dom and eui (80 of 80 on time, warm and idle), and **eui-ev**: an ask made while `window.event` is set is never carried. On time 80 of 80 warm and 80 of 80 idle in Firefox, likewise in Chromium and WebKit, and it keeps R6b and S5b (+1) in all three. Inferred from those starts: Firefox exposes `window.event` in the microtask where the Clock asks (`Microtask.next`), which runs at the checkpoint after the listener.
+
+**The proposal, if rule 3 across chains is wanted:** eui-tl3's rule (`adapter.ts:85-99, 138`), plus `inEvent: () => window.event !== undefined` (`:131`), with BrowserHost's `frameTime: () => document.timeline.currentTime`. Measured: 0 late in 1,200 eui-ev starts paired with dom across the three browsers (400 starts each, plus 160 press+moves each); every rule check, cold trace and S6 matches dom (production).
+
+**Otherwise, the plain adapter:** never late in any start in the three browsers, and early only in R6b and S5b.
+
+### Not verified (follow-up)
+
+- **eui-ev through Effect UI's own dispatch.** The probe calls `animate` from a plain DOM listener. If Effect UI's flush, where a ward would start Wardic, runs outside the event's dispatch, `window.event` is unset there: eui-ev then behaves as eui-tl3, and Firefox's press+move is late again. `window.event` is a legacy API, though all three engines have it.
+- **eui-ev in a dev build,** and its cost per ask (a `window.event` read, about 2 per frame). The cost bench wasn't rerun.
+- **The adapter listening across Firefox's repeated frame** (simulated only), and Firefox's timeline inside that frame.
+- **A headed browser or a real device,** Firefox 156 on Windows (where #18 was seen), and Safari proper.

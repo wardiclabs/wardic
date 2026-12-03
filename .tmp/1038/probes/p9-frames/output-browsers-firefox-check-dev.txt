@@ -1,0 +1,13 @@
+p9 build: development, 1717.0 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+firefox 148.0.2 development
+check rules-dom: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check rules-eui: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl2: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl3: 30 entries, coi true, timer step 0.02 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check cold-dom: 615 entries, coi true, timer step 0.02 ms, frames 183 tl!=t 0 repeats 0
+check cold-eui: 620 entries, coi true, timer step 0.02 ms, frames 182 tl!=t 0 repeats 0
+check cold-eui-tl: 625 entries, coi true, timer step 0.02 ms, frames 185 tl!=t 0 repeats 0
+check cold-eui-tl2: 620 entries, coi true, timer step 0.02 ms, frames 185 tl!=t 0 repeats 0
+check cold-eui-tl3: 620 entries, coi true, timer step 0.02 ms, frames 185 tl!=t 0 repeats 0

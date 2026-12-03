@@ -17,6 +17,16 @@
 // rAF chain), reads `time` and waits for the next frame, as rAF's rule 3 has it. Without it, such an ask
 // runs in that frame. BrowserHost's: `() => document.timeline.currentTime`, which a browser sets to the
 // frame's rAF timestamp before the frame's callbacks run.
+//
+// `sinceLast` (P9 follow-up, the `eui-tl2` cell): carry an ask only when its stamp is also newer than the
+// adapter's own reference, the time of its previous frame in this listen, or the stamp of the ask that
+// opened the listen. Without it (`eui-tl`), Chromium's input on an idle page, dispatched inside the frame
+// after the timeline has moved to the frame's time, is carried a frame late; and so would every ask in a
+// frame that repeats the previous timestamp (Firefox's extra frame after an input).
+//
+// `against: "stamp"` (the `eui-tl3` cell): compare the asks' stamps with `frameTime()` read at the start of
+// the adapter's own callback, not with the frame's `time`. WebKit rounds rAF timestamps to whole ms while
+// its timeline has 20 µs steps, so a stamp and `time` differ by up to 0.5 ms either way.
 import type { HtmlSubscription } from "@effect/ui/html"
 import type * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 
@@ -24,10 +34,22 @@ type Callback = (timestampMs: number) => void
 
 export interface Options {
   readonly frameTime?: () => number
+  readonly sinceLast?: boolean
+  readonly against?: "time" | "stamp"
+  /**
+   * (`eui-ev`) Whether an event is being dispatched now (BrowserHost's: `window.event !== undefined`): an ask
+   * made then is never carried. Input inside a frame (Firefox's rAF-aligned pointermove) reads the frame's
+   * timeline, as an earlier rAF chain does, so the timeline can't tell them apart; `window.event` can.
+   */
+  readonly inEvent?: () => boolean
 }
 
 export const fromAnimationFrames = (frames: HtmlSubscription.AnimationFrames, options: Options = {}): RefreshFrameSource.Shape => {
   const frameTime = options.frameTime
+  const sinceLast = options.sinceLast === true
+  const againstStamp = options.against === "stamp"
+  // The adapter's reference stamp: its previous frame's time in this listen, or the opening ask's stamp.
+  let since = Number.NEGATIVE_INFINITY
   let asked: Array<Callback | undefined> = [] // for the next frame
   let askedIds: Array<number> = []
   let askedAt: Array<number> = []
@@ -60,10 +82,13 @@ export const fromAnimationFrames = (frames: HtmlSubscription.AnimationFrames, op
     dueAt = ats
     live = 0
     // Asks made while this frame is drawn, before this callback, wait for the next frame, in their order.
+    let reference = time
     if (frameTime !== undefined) {
+      if (againstStamp) reference = frameTime()
       for (let i = 0; i < callbacks.length; i++) {
         const callback = callbacks[i]
-        if (callback === undefined || ats[i]! < time) continue
+        if (callback === undefined || ats[i]! < reference) continue
+        if (sinceLast && ats[i]! <= since) continue
         callbacks[i] = undefined
         asked.push(callback)
         askedIds.push(ids[i]!)
@@ -71,6 +96,7 @@ export const fromAnimationFrames = (frames: HtmlSubscription.AnimationFrames, op
         live++
       }
     }
+    since = reference
     running = true
     for (let i = 0; i < callbacks.length; i++) {
       const callback = callbacks[i]
@@ -100,11 +126,16 @@ export const fromAnimationFrames = (frames: HtmlSubscription.AnimationFrames, op
   return {
     requestFrame: (callback) => {
       lastId++
+      const timeline = frameTime === undefined ? 0 : frameTime()
+      let stamp = timeline
+      if (options.inEvent !== undefined && options.inEvent()) stamp = Number.NEGATIVE_INFINITY
       asked.push(callback)
       askedIds.push(lastId)
-      askedAt.push(frameTime === undefined ? 0 : frameTime())
+      askedAt.push(stamp)
       live++
       if (off === undefined) {
+        // The opening ask's stamp is the listen's first reference: it and asks stamped no later aren't carried.
+        since = timeline
         opening = true
         try {
           off = frames.listen(onFrame)

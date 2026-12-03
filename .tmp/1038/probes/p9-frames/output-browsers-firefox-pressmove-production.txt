@@ -1,0 +1,13 @@
+p9 build: production, 727.7 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+firefox 148.0.2 production
+starts warm=1 pressmove dom: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80} | sentinel frames 1725, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressmove eui: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80} | sentinel frames 1750, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressmove eui-tl: n=80 offsets {"1":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80} | sentinel frames 1809, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressmove eui-tl2: n=80 offsets {"0":7,"1":73} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80} | sentinel frames 1803, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressmove eui-tl3: n=80 offsets {"0":2,"1":78} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80} | sentinel frames 1787, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=0 pressmove dom: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80}
+starts warm=0 pressmove eui: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80}
+starts warm=0 pressmove eui-tl: n=80 offsets {"1":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80}
+starts warm=0 pressmove eui-tl2: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80}
+starts warm=0 pressmove eui-tl3: n=80 offsets {"0":80} tlVsRef {"tl==ref":80} refRepeatsLast 0 x {"50.00":80}

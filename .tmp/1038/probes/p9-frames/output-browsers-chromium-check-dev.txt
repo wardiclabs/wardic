@@ -1,0 +1,13 @@
+p9 build: development, 1715.7 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+chromium 147.0.7727.15 development
+check rules-dom: 30 entries, coi true, timer step 0.005 ms, frames 65 tl!=t 0 repeats 1, errors: p9: d throws, on purpose
+check rules-eui: 30 entries, coi true, timer step 0.005 ms, frames 65 tl!=t 0 repeats 0, errors: p9: d throws, on purpose
+check rules-eui-tl: 30 entries, coi true, timer step 0.005 ms, frames 65 tl!=t 0 repeats 1, errors: p9: d throws, on purpose
+check rules-eui-tl2: 30 entries, coi true, timer step 0.005 ms, frames 65 tl!=t 0 repeats 1, errors: p9: d throws, on purpose
+check rules-eui-tl3: 30 entries, coi true, timer step 0.005 ms, frames 65 tl!=t 0 repeats 1, errors: p9: d throws, on purpose
+check cold-dom: 630 entries, coi true, timer step 0.005 ms, frames 185 tl!=t 0 repeats 0
+check cold-eui: 630 entries, coi true, timer step 0.005 ms, frames 185 tl!=t 0 repeats 0
+check cold-eui-tl: 630 entries, coi true, timer step 0.005 ms, frames 185 tl!=t 0 repeats 0
+check cold-eui-tl2: 630 entries, coi true, timer step 0.005 ms, frames 185 tl!=t 0 repeats 1
+check cold-eui-tl3: 630 entries, coi true, timer step 0.005 ms, frames 185 tl!=t 0 repeats 1

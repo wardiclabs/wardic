@@ -1,0 +1,32 @@
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+chromium 147.0.7727.15 production
+starts warm=1 click dom: n=200 offsets {"0":200} tlVsRef {"tl==last":200} refRepeatsLast 0 x {"50.00":200} | sentinel frames 4500, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 click eui: n=200 offsets {"0":200} tlVsRef {"tl==last":200} refRepeatsLast 0 x {"50.00":200} | sentinel frames 4472, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 click eui-tl: n=200 offsets {"0":200} tlVsRef {"tl==last":200} refRepeatsLast 0 x {"50.00":200} | sentinel frames 4540, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 click eui-tl2: n=200 offsets {"0":200} tlVsRef {"tl==last":200} refRepeatsLast 0 x {"50.00":200} | sentinel frames 4507, repeats 1, tl!=t 0, repeat at first draw 0
+starts warm=1 click eui-tl3: n=200 offsets {"0":200} tlVsRef {"tl==last":200} refRepeatsLast 0 x {"50.00":200} | sentinel frames 4489, repeats 1, tl!=t 0, repeat at first draw 0
+starts warm=1 move dom: n=60 offsets {"0":60} tlVsRef {"tl==last":60} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1382, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 move eui: n=60 offsets {"0":60} tlVsRef {"tl==last":60} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1326, repeats 1, tl!=t 0, repeat at first draw 0
+starts warm=1 move eui-tl: n=60 offsets {"0":60} tlVsRef {"tl==last":60} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1346, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 move eui-tl2: n=60 offsets {"0":60} tlVsRef {"tl==last":60} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1334, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 move eui-tl3: n=60 offsets {"0":60} tlVsRef {"tl==last":60} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1374, repeats 1, tl!=t 0, repeat at first draw 0
+starts warm=1 pressclick dom: n=40 offsets {"0":40} tlVsRef {"tl==last":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 908, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressclick eui: n=40 offsets {"0":40} tlVsRef {"tl==last":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 934, repeats 1, tl!=t 0, repeat at first draw 0
+starts warm=1 pressclick eui-tl: n=40 offsets {"0":40} tlVsRef {"tl==last":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 922, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressclick eui-tl2: n=40 offsets {"0":40} tlVsRef {"tl==last":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 908, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=1 pressclick eui-tl3: n=40 offsets {"0":40} tlVsRef {"tl==last":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 921, repeats 0, tl!=t 0, repeat at first draw 0
+starts warm=0 click dom: n=200 offsets {"0":200} tlVsRef {"tl==ref":113,"last<tl<ref":87} refRepeatsLast 0 x {"50.00":200}
+starts warm=0 click eui: n=200 offsets {"0":200} tlVsRef {"tl==ref":137,"last<tl<ref":63} refRepeatsLast 0 x {"50.00":200}
+starts warm=0 click eui-tl: n=200 offsets {"0":80,"1":120} tlVsRef {"last<tl<ref":80,"tl==ref":120} refRepeatsLast 0 x {"50.00":200}
+starts warm=0 click eui-tl2: n=200 offsets {"0":200} tlVsRef {"last<tl<ref":80,"tl==ref":120} refRepeatsLast 0 x {"50.00":200}
+starts warm=0 click eui-tl3: n=200 offsets {"0":200} tlVsRef {"last<tl<ref":77,"tl==ref":123} refRepeatsLast 0 x {"50.00":200}
+starts warm=0 move dom: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":27,"tl==ref":33} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 move eui: n=60 offsets {"0":60} tlVsRef {"tl==ref":32,"last<tl<ref":28} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 move eui-tl: n=60 offsets {"0":27,"1":33} tlVsRef {"last<tl<ref":27,"tl==ref":33} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 move eui-tl2: n=60 offsets {"0":60} tlVsRef {"tl==ref":37,"last<tl<ref":23} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 move eui-tl3: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":25,"tl==ref":35} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 pressclick dom: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":21,"tl==ref":19} refRepeatsLast 0 x {"50.00":40}
+starts warm=0 pressclick eui: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":17,"tl==ref":23} refRepeatsLast 0 x {"50.00":40}
+starts warm=0 pressclick eui-tl: n=40 offsets {"0":20,"1":20} tlVsRef {"last<tl<ref":20,"tl==ref":20} refRepeatsLast 0 x {"50.00":40}
+starts warm=0 pressclick eui-tl2: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":21,"tl==ref":19} refRepeatsLast 0 x {"50.00":40}
+starts warm=0 pressclick eui-tl3: n=40 offsets {"0":40} tlVsRef {"tl==ref":21,"last<tl<ref":19} refRepeatsLast 0 x {"50.00":40}

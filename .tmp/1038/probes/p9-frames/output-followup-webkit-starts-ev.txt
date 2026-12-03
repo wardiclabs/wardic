@@ -1,0 +1,15 @@
+p9 build: production, 727.8 KB
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.4 production
+starts warm=1 click dom: n=100 offsets {"0":100} tlVsRef {"last<tl<ref":97,"tl==last":3} refRepeatsLast 0 x {"50.00":100} | sentinel frames 2275, repeats 0, tl!=t 2233, repeat at first draw 0
+starts warm=1 click eui-ev: n=100 offsets {"0":100} tlVsRef {"last<tl<ref":98,"tl==last":2} refRepeatsLast 0 x {"50.00":100} | sentinel frames 2281, repeats 0, tl!=t 2230, repeat at first draw 0
+starts warm=1 move dom: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":59,"tl==last":1} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1366, repeats 0, tl!=t 1330, repeat at first draw 0
+starts warm=1 move eui-ev: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":59,"tl==last":1} refRepeatsLast 0 x {"50.00":60} | sentinel frames 1391, repeats 0, tl!=t 1359, repeat at first draw 0
+starts warm=1 pressclick dom: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":39,"tl==last":1} refRepeatsLast 0 x {"50.00":40} | sentinel frames 927, repeats 0, tl!=t 908, repeat at first draw 0
+starts warm=1 pressclick eui-ev: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":40} refRepeatsLast 0 x {"50.00":40} | sentinel frames 909, repeats 0, tl!=t 892, repeat at first draw 0
+starts warm=0 click dom: n=100 offsets {"0":100} tlVsRef {"last<tl<ref":100} refRepeatsLast 0 x {"50.00":100}
+starts warm=0 click eui-ev: n=100 offsets {"0":100} tlVsRef {"last<tl<ref":100} refRepeatsLast 0 x {"50.00":100}
+starts warm=0 move dom: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":60} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 move eui-ev: n=60 offsets {"0":60} tlVsRef {"last<tl<ref":60} refRepeatsLast 0 x {"50.00":60}
+starts warm=0 pressclick dom: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":40} refRepeatsLast 0 x {"50.00":40}
+starts warm=0 pressclick eui-ev: n=40 offsets {"0":40} tlVsRef {"last<tl<ref":40} refRepeatsLast 0 x {"50.00":40}
