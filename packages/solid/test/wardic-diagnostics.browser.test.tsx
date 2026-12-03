@@ -1,0 +1,69 @@
+// Wardic's coded diagnostics on Solid 2 (solid-next, the skill grill's Q6, Q17, Q21): a broken rule is
+// reported as Solid reports its own, `[WARDIC_…]` and its fix, the owners it happened under, and, on a
+// code's first report, a footer naming its page on next.wardic.dev and its section in the
+// `wardic-diagnostics` skill. Each also goes on Solid's own channel (`OBSERVE.diagnostics`), where
+// `@solidjs/diagnostics`' `captureArtifact` and this repo's test gate read it.
+//
+// - WD1: a hooks misuse (a grip of a row that doesn't drag) prints one coded line with its fix and its
+//   owner path; its first report carries the footer, the next doesn't.
+// - WD2: the same finding is on Solid's channel: its code, at `warn`, with an owner path.
+import type { DiagnosticEvent } from "solid-js"
+import { OBSERVE } from "solid-js"
+import { describe, expect, it, vi } from "vitest"
+import { createGrip, createWard, type HookWard } from "../src/hooks/index.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
+import { mount } from "./mount.tsx"
+import { settle } from "./reorder-scene.tsx"
+
+const CODE = "WARDIC_GRIP_ROW_DOESNT_DRAG"
+
+/** A grip of a ward that doesn't drag, typed loosely, as an app that slipped would write it. */
+function LooseGrip() {
+  const still: HookWard = createWard({ initial: { opacity: 0 } })
+  const grip = createWard(createGrip(still as Parameters<typeof createGrip>[0]))
+  return <div {...grip} />
+}
+
+describe("Wardic's coded diagnostics on Solid 2", () => {
+  it("WD1: a misuse prints one coded line with its fix and owners, the footer on its first report alone", async () => {
+    allowDiagnostic(CODE, "WD1 makes it on purpose")
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      mount(() => (
+        <>
+          <LooseGrip />
+          <LooseGrip />
+        </>
+      ))
+      await settle()
+      const lines = warn.mock.calls.map((call) => String(call[0])).filter((text) => text.startsWith(`[${CODE}]`))
+      expect(lines, "one report each").toHaveLength(2)
+      const [first, second] = lines as [string, string]
+      expect(first, "the fix").toContain("give it `drag`")
+      expect(first, "the owners it happened under").toMatch(/\n\s*in .*<LooseGrip>/)
+      expect(first, "the footer: its page").toContain("https://next.wardic.dev/diagnostics/wardic_grip_row_doesnt_drag")
+      expect(first, "the footer: its skill section").toContain("skills/wardic-diagnostics/SKILL.md#wardic_grip_row_doesnt_drag")
+      expect(second, "no footer the second time").not.toContain("next.wardic.dev")
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it("WD2: the finding is on Solid's channel, with its code, at warn, under its owners", async () => {
+    allowDiagnostic(CODE, "WD2 makes it on purpose")
+    const capture = OBSERVE!.diagnostics.capture()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    let events: ReadonlyArray<DiagnosticEvent> = []
+    try {
+      mount(() => <LooseGrip />)
+      await settle()
+    } finally {
+      events = capture.stop()
+      warn.mockRestore()
+    }
+    const ours = events.filter((event) => (event.code as string) === CODE)
+    expect(ours, "one event").toHaveLength(1)
+    expect(ours[0]?.severity).toBe("warn")
+    expect(ours[0]?.ownerPath, "under its component").toContain("<LooseGrip>")
+  })
+})

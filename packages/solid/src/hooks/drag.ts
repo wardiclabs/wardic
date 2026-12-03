@@ -25,6 +25,7 @@ import * as InputSource from "@wardic/core/InputSource"
 import type * as Point from "@wardic/core/Point"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as Style from "@wardic/dom/Style"
+import { report } from "../diagnostics.ts"
 import type { WardicServices } from "../runtime.ts"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
@@ -550,7 +551,7 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
 
 /** A grip of a ward that doesn't drag: development says so, and it drives nothing (Q14, Q20). */
 const notDragging = (): RuneConfig => {
-  if (DEV) console.warn(NOT_DRAGGING)
+  if (DEV) report("WARDIC_GRIP_ROW_DOESNT_DRAG", NOT_DRAGGING)
   return NO_GRIP
 }
 

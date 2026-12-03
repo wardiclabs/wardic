@@ -22,6 +22,7 @@ import { commands } from "vitest/browser"
 import { createGrip, createReorder, createWard, type HookWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -221,6 +222,7 @@ describe("createGrip (probe: behaviour-runes)", () => {
   })
 
   it("GP6: a grip of a ward that doesn't drag, typed loosely, is told so in development", async () => {
+    allowDiagnostic("WARDIC_GRIP_ROW_DOESNT_DRAG", "GP6 makes it on purpose")
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     try {
       mount(() => {
