@@ -31,7 +31,7 @@ Each event has three forms:
 
 - **`next(name)`:** a promise of the next one, from the call on: `await card.next("settled")`.
 - **`each(name)`:** every one from the call on, for a `for await`.
-- **`when(name)`:** a memo of the latest, for an effect: pending until the first, so the effect runs at each one. Read it in an effect, not in JSX, and write the effect's apply as a block (Solid 2 keeps what an apply returns as its cleanup).
+- **`when(name)`:** a memo of the latest, for an effect: pending until the first, so the effect runs at each one. Read it in an effect, not in JSX, and write the effect's apply as a block (Solid 2 keeps what an apply returns as its cleanup). Anything reactive the apply needs (a row's `item`, a signal) is read in the compute and handed to the apply: read in the apply, it's `STRICT_READ_UNTRACKED`.
 
 ```tsx solid2
 import { createEffect, createSignal } from "solid-js"

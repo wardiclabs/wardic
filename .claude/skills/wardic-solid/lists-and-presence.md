@@ -53,6 +53,7 @@ function Toasts(props: { toasts: ReadonlyArray<{ id: string; text: string }> }) 
 
 - **The hook makes the rows' wards,** so an item that leaves the list stays in `rows()` until its exit has landed. Render `rows()`, not the list.
 - **A function among the runes** is called for each row, with its `item` and `index()`, and gives that row's rune.
+- **A row's `item` is reactive,** the latest under its key: read it in JSX, a memo, or an effect's compute, never in an effect's apply. An effect over the row's events reads the item in its compute and hands it on: `createEffect(() => [row.when("settled")(), row.item.id] as const, ([, id]) => { log(id) })`.
 - **`key`** matches items when the list is made again (a refetch); **`initial: false`** gives the first rows no entrance; **`wait: true`** has new items wait until the leaving ones have gone.
 - Made where the list is drawn, as a ward is.
 
