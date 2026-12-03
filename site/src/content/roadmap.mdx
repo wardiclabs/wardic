@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-description: "What 1.0, 1.1, 1.2 and 1.3 brought, Solid 2 by default in @wardic/solid 2.0, and what comes next, in order: a performance viewer, a Timeline, then the terminal."
+description: "What 1.0, 1.1, 1.2 and 1.3 brought, Solid 2 by default in @wardic/solid 2.0, the Effect UI binding being built, and what comes next, in order: a performance viewer, a Timeline, then the terminal."
 ---
 
 # Roadmap
@@ -40,6 +40,8 @@ A Wardic binding for [Foldkit](https://www.npmjs.com/package/foldkit), the Effec
 
 `@wardic/foldkit` shipped as 1.2.0 in November 2026 ([#795](https://github.com/wardiclabs/wardic/issues/795)): [Start on Foldkit](/start/foldkit), the [Foldkit reference](/reference/foldkit), and the storefront on Foldkit at [foldkit.wardic.dev](https://foldkit.wardic.dev), every example's code beside it.
 
+Foldkit's frontend is now Effect UI, so `@wardic/foldkit` is frozen on Foldkit 0.x, with critical fixes only, and is deprecated once [`@wardic/effect-ui`](#effect-ui) ships.
+
 [The 1.2 milestone](https://github.com/wardiclabs/wardic/milestone/3): [#561](https://github.com/wardiclabs/wardic/issues/561)
 
 ## 1.3: 3D
@@ -69,6 +71,14 @@ The [3D guide](/guides/3d) shows each, with live scenes, and its hooks are in th
 - [fire the kiln](https://solid2.wardic.dev/scenes/fire-the-kiln).
 
 [The 1.3 milestone](https://github.com/wardiclabs/wardic/milestone/8): [#564](https://github.com/wardiclabs/wardic/issues/564), [#881](https://github.com/wardiclabs/wardic/issues/881), [#882](https://github.com/wardiclabs/wardic/issues/882), [#883](https://github.com/wardiclabs/wardic/issues/883), [#884](https://github.com/wardiclabs/wardic/issues/884), [#885](https://github.com/wardiclabs/wardic/issues/885), [#927](https://github.com/wardiclabs/wardic/issues/927), [#934](https://github.com/wardiclabs/wardic/issues/934), [#935](https://github.com/wardiclabs/wardic/issues/935), [#936](https://github.com/wardiclabs/wardic/issues/936), [#937](https://github.com/wardiclabs/wardic/issues/937), [#939](https://github.com/wardiclabs/wardic/issues/939)
+
+## Effect UI
+
+A Wardic binding for [Effect UI](https://ui.effect.website), Foldkit's successor in the Effect organisation: `@wardic/effect-ui`. Animation there is data: a **rune** says one thing about an animation, and a **ward**, a headless component, joins runes and drives the element you apply its part to. Its events reach your `update` as Messages, and playing an animation from `update` is a Command. Solid 2's binding is being reworked on the same wards and runes, so a rune written once works in both.
+
+It's built now and published once `@effect/ui` is on npm, with layout and Appear in. It versions on its own, at 0.x, outside the 1.x milestones.
+
+[The Effect UI milestone](https://github.com/wardiclabs/wardic/milestone/9): [#1067](https://github.com/wardiclabs/wardic/issues/1067), [#1068](https://github.com/wardiclabs/wardic/issues/1068), [#1069](https://github.com/wardiclabs/wardic/issues/1069), [#1070](https://github.com/wardiclabs/wardic/issues/1070), [#1071](https://github.com/wardiclabs/wardic/issues/1071), [#1072](https://github.com/wardiclabs/wardic/issues/1072), [#1073](https://github.com/wardiclabs/wardic/issues/1073)
 
 ## 1.4: a performance viewer
 
