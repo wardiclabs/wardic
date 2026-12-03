@@ -34,6 +34,7 @@ import { createSignal, Errored, flush, For, Show } from "solid-js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Presence } from "../src/hooks/index.ts"
 import { afterPaint, raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { centreOf, mouse, resetScene, wait } from "./reorder-scene.tsx"
 
@@ -329,6 +330,7 @@ describe("a ward given to a Wardic component's wardRef (#349)", () => {
   })
 
   it("GW9: a ward on a second element still on the page is an error, given or spread; one after another is fine", async () => {
+    allowDiagnostic("WARDIC_WARD_ON_TWO_SUBJECTS", "GW9 makes it on purpose")
     const rows = await caught(() => {
       const card = ward({ animate: { opacity: 1 } })
       return <For each={[1, 2]}>{() => <wardic.div wardRef={card} />}</For>

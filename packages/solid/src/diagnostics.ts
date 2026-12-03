@@ -14,7 +14,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { DEV, type DiagnosticCode, type DiagnosticEvent, getOwner, OBSERVE } from "solid-js"
 
 /** A Wardic diagnostic's code: `WARDIC_` and what happened. */
-export type Code = "WARDIC_GRIP_ROW_DOESNT_DRAG"
+export type Code = "WARDIC_GRIP_ROW_DOESNT_DRAG" | "WARDIC_WARD_ON_TWO_SUBJECTS"
 
 /** Where a code's page is, by the code in lowercase. */
 const DOCS = "https://next.wardic.dev/diagnostics/"
@@ -46,13 +46,29 @@ const printedOf = (code: Code, event: DiagnosticEvent): string =>
   ].join("\n")
 
 /**
+ * `code` on Solid's channel, under the current owner, at `warn`: Solid prints an `error` with its own
+ * footer, which names its docs and its skill. `undefined` in production, where Solid has no channel.
+ */
+const emitted = (code: Code, message: string): DiagnosticEvent | undefined => {
+  if (Predicate.isUndefined(OBSERVE)) return undefined
+  // Solid's codes are a closed list: a Wardic one is carried as one of its own.
+  return OBSERVE.diagnostics.emit({ code: code as unknown as DiagnosticCode, kind: "render", severity: "warn", message: coded(code, message) }, getOwner())
+}
+
+/**
  * Reports `code` in development, `message` saying what happened and its fix: on Solid's channel, under
  * the current owner, and printed. Nothing in production, where Solid has no channel.
  */
 export const report = (code: Code, message: string): void => {
-  if (Predicate.isUndefined(OBSERVE)) return
-  // Solid's codes are a closed list: a Wardic one is carried as one of its own.
-  const event = OBSERVE.diagnostics.emit({ code: code as unknown as DiagnosticCode, kind: "render", severity: "warn", message: coded(code, message) }, getOwner())
-  if (Predicate.isUndefined(DEV)) return
+  const event = emitted(code, message)
+  if (Predicate.isUndefined(event) || Predicate.isUndefined(DEV)) return
   console.warn(printedOf(code, event))
 }
+
+/**
+ * A misuse that throws: on Solid's channel in development, as {@link report} puts one, and the error to
+ * throw, its message `code`'s line, with its owners and its code's footer the first time. In production,
+ * the line alone.
+ */
+export const misuse = (code: Code, message: string): Error =>
+  new Error(UndefinedOr.match(emitted(code, message), { onUndefined: () => coded(code, message), onDefined: (event) => printedOf(code, event) }))

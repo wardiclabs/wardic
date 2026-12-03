@@ -7,13 +7,28 @@
 // - WD1: a hooks misuse (a grip of a row that doesn't drag) prints one coded line with its fix and its
 //   owner path; its first report carries the footer, the next doesn't.
 // - WD2: the same finding is on Solid's channel: its code, at `warn`, with an owner path.
+// - WD3: a misuse that throws (one ward spread on two elements at once) throws with its code first, and
+//   is on the channel too.
 import type { DiagnosticEvent } from "solid-js"
-import { OBSERVE } from "solid-js"
+import { Errored, OBSERVE } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { createGrip, createWard, type HookWard } from "../src/hooks/index.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { settle } from "./reorder-scene.tsx"
+
+/** What `capture` saw of `code` while `run` ran and settled. */
+const capturedOf = async (code: string, run: () => void): Promise<ReadonlyArray<DiagnosticEvent>> => {
+  const capture = OBSERVE!.diagnostics.capture()
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    run()
+    await settle()
+  } finally {
+    warn.mockRestore()
+  }
+  return capture.stop().filter((event) => (event.code as string) === code)
+}
 
 const CODE = "WARDIC_GRIP_ROW_DOESNT_DRAG"
 
@@ -65,5 +80,35 @@ describe("Wardic's coded diagnostics on Solid 2", () => {
     expect(ours, "one event").toHaveLength(1)
     expect(ours[0]?.severity).toBe("warn")
     expect(ours[0]?.ownerPath, "under its component").toContain("<LooseGrip>")
+  })
+
+  it("WD3: a misuse that throws says its code first, and is on the channel too", async () => {
+    const code = "WARDIC_WARD_ON_TWO_SUBJECTS"
+    allowDiagnostic(code, "WD3 makes it on purpose")
+    let thrown = ""
+    function Twice() {
+      const card = createWard({ animate: { opacity: 1 } })
+      return (
+        <>
+          <div {...card} />
+          <div {...card} />
+        </>
+      )
+    }
+    const events = await capturedOf(code, () => {
+      mount(() => (
+        <Errored
+          fallback={(error) => {
+            thrown = String(error())
+            return <p>caught</p>
+          }}
+        >
+          <Twice />
+        </Errored>
+      ))
+    })
+    expect(thrown, "its code first").toMatch(new RegExp(`^(Error: )?\\[${code}\\] `))
+    expect(thrown, "what to do").toContain("make one for each element")
+    expect(events, "on the channel").toHaveLength(1)
   })
 })

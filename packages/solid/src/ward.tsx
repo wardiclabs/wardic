@@ -94,6 +94,7 @@ import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 
 
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
+import { misuse } from "./diagnostics.ts"
 import { inViewOptionsOf } from "./gesture-callbacks.ts"
 import type { WardicRuntime, WardicServices } from "./runtime.ts"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
@@ -2035,7 +2036,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       if (Predicate.isUndefined(mounted) || mounted.element !== el) {
         // Another element it was spread on, or the one it's on, still on the page: a ward drives one
         // element at a time (#349's Q5). One the page has let go of is left behind.
-        if (Bool.or(stillOn(refdBefore, el), stillOn(UndefinedOr.map(mounted, elementOfMount), el))) throw new Error(secondElement("ward(config)"))
+        if (Bool.or(stillOn(refdBefore, el), stillOn(UndefinedOr.map(mounted, elementOfMount), el))) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement("ward(config)"))
         refdBefore = undefined
         // Held off the page: nothing starts until it's on it.
         if (heldBack(el)) return
@@ -2186,7 +2187,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
      * element of its own (#349's Q5).
      */
     const drive = (next: Driver, name: string): (() => void) => {
-      if (Bool.or(Predicate.isNotUndefined(driver), stillOn(UndefinedOr.map(mounted, elementOfMount), undefined))) throw new Error(secondElement(name))
+      if (Bool.or(Predicate.isNotUndefined(driver), stillOn(UndefinedOr.map(mounted, elementOfMount), undefined))) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement(name))
       driver = next
       UndefinedOr.map(driven, (atom) => registry().set(atom, next))
       return () => {
@@ -2616,7 +2617,7 @@ const clientHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
   }
   // Followed by one finished ward at a time (#349's Q5).
   const drive = (next: Driver, name: string): (() => void) => {
-    if (Predicate.isNotUndefined(driver)) throw new Error(secondElement(name))
+    if (Predicate.isNotUndefined(driver)) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement(name))
     driver = next
     UndefinedOr.map(driven, (atom) => registry().set(atom, next))
     return () => {
