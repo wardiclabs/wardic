@@ -9,7 +9,8 @@
     "solidjs",
     "framer-motion",
     "layout-animation",
-    "gestures"
+    "gestures",
+    "tanstack-intent"
   ],
   "homepage": "https://wardic.dev",
   "bugs": "https://github.com/wardiclabs/wardic/issues",
@@ -29,6 +30,7 @@
     "dist/browser",
     "dist/server",
     "src",
+    "skills",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"

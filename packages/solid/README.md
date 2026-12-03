@@ -32,3 +32,19 @@ export function Card() {
 - Docs: https://next.wardic.dev (this prerelease), https://wardic.dev (2.x)
 - Source: https://github.com/wardiclabs/wardic/tree/solid-next/packages/solid
 - Licence: MIT
+
+## For LLMs / AI assistants
+
+This package ships two agent skills, in `node_modules/@wardic/solid/skills/`:
+
+- `wardic-solid/SKILL.md`: how to write motion with the hooks, its words, its rules and the steps of writing a ward.
+- `wardic-diagnostics/SKILL.md`: the repair for each `[WARDIC_…]` code a development build reports.
+
+Point your agent at them, in its `AGENTS.md` or `CLAUDE.md`: "For Wardic, read `node_modules/@wardic/solid/skills/wardic-solid/SKILL.md`." Or link them into its skills folder:
+
+```sh
+npx skills sync
+npx skills add https://github.com/wardiclabs/wardic/tree/solid-next/packages/solid/skills/wardic-solid
+```
+
+`skills sync` links every installed dependency's skills into `.agents/skills` and `.claude/skills`; `skills add` takes one skill from this repository.
