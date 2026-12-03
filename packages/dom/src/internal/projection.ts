@@ -65,6 +65,7 @@ import * as Box from "@wardic/core/Box"
 import * as Clock from "@wardic/core/Clock"
 import type * as Frame from "@wardic/core/Frame"
 import * as FrameLoop from "@wardic/core/FrameLoop"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import * as FirstSteps from "@wardic/core/unstable/FirstSteps"
 import * as Inertia from "@wardic/core/Inertia"
 import * as Microtask from "@wardic/core/Microtask"
@@ -4661,7 +4662,12 @@ export const makeProjectionSystem = (
     try {
       const result = fn()
       if (Predicate.isPromiseLike(result)) {
-        runtime.runFork(Effect.logWarning("wardic.projection: animateLayout's callback returned a promise; only its synchronous part animates"))
+        runtime.runFork(
+          Diagnostic.report(
+            "WARDIC_LAYOUT_CALLBACK_PROMISE",
+            "animateLayout's callback returned a promise, so only what it changed before its first `await` animates. Await what you need first, then call animateLayout with a callback that makes the change at once.",
+          ),
+        )
       }
       return result
     } finally {

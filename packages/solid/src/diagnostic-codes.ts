@@ -111,6 +111,14 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     notes: ["#511, ADR-0067 decision 7"],
   },
   {
+    code: "WARDIC_FEATURE_MISSING",
+    group: "Features",
+    summary: "An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.",
+    why: "A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one.",
+    repair: "Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`) or to `makeWard({ features })`.",
+    notes: ["#511, ADR-0067 decision 7"],
+  },
+  {
     code: "WARDIC_HOOK_WARD_IN_WARDREF",
     group: "Refs and spread",
     summary: "A ward `createWard` made was given to a component's `wardRef`.",

@@ -85,6 +85,7 @@ import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DragConstraints from "./DragConstraints.ts"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import type * as WardConfig from "./WardConfig.ts"
 import * as DragControls from "./DragControls.ts"
 import * as DragTransition from "./DragTransition.ts"
@@ -822,7 +823,10 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
                     onTrue: () => Effect.void,
                     onFalse: () => {
                       warned = true
-                      return Effect.logWarning("wardic.drag: dragConstraints' container isn't there at a drag's start, so it drags unconstrained")
+                      return Diagnostic.report(
+                        "WARDIC_DRAG_CONTAINER_MISSING",
+                        "`dragConstraints`' container isn't on the page at a drag's start, so the element drags unconstrained. Render the container before the element can be dragged, or give `dragConstraints` a box of numbers.",
+                      )
                     },
                   })),
                 ),

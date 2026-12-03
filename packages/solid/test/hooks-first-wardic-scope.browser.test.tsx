@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { useBuiltProjection } from "../src/provider.tsx"
 import { createConfigScope, createWard, createWardicScope, type HookWard, setupWard, useAnimateLayout } from "../src/hooks/index.ts"
 import { until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { pushedPointer } from "./pushed-pointer.ts"
 import { resetScene, settle, wait } from "./reorder-scene.tsx"
@@ -93,6 +94,7 @@ describe("createWardicScope: a page of its own inside the page, with `within` (p
   })
 
   it("GS2: its Features, given at once or by a loader, are there", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "GS2's last case drags a w.div given no Feature, on purpose")
     const draggedIn = async (features: Parameters<typeof createWardicScope>[0]["features"]): Promise<number> => {
       const pointer = pushedPointer()
       const Scoped = (): JSX.Element =>

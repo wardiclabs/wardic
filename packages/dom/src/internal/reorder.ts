@@ -56,6 +56,7 @@ import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { documentOf, prepareAnnouncer } from "./announcer.ts"
 import { type AutoScroller, makeAutoScroller } from "./auto-scroll.ts"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import * as Report from "@wardic/core/unstable/Report"
 import { type Rect, revealLayoutOf, revealRectOf } from "./reveal.ts"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
@@ -549,8 +550,9 @@ export const makeReorderController = <V>(wiring: ReorderControllerWiring, option
         if (!remountReported && unregisteredThisTask.has(value)) {
           remountReported = true
           runtime.runFork(
-            Effect.logWarning(
-              `wardic.reorder: an item remounted with the same value in one task (key items with ${keyedWith})`,
+            Diagnostic.report(
+              "WARDIC_REORDER_ITEM_REMOUNTED",
+              `Reorder: an item remounted with the same value in one task, \`${String(value)}\`, as a list keyed by index does when its order changes: key items with ${keyedWith}, so each value keeps its element.`,
             ).pipe(Effect.annotateLogs({ value: String(value) })),
           )
         }

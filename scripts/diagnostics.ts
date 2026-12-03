@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type * as Diagnostic from "../packages/core/src/unstable/Diagnostic.ts"
+import { CODES as CORE } from "../packages/core/src/internal/diagnostic-codes.ts"
 import { CODES as DOM } from "../packages/dom/src/internal/diagnostic-codes.ts"
 import { CODES as SOLID } from "../packages/solid/src/diagnostic-codes.ts"
 
@@ -25,7 +26,7 @@ const PAGES = "site/src/content/diagnostics"
 const SOURCES = ["packages/core/src", "packages/dom/src", "packages/solid/src"]
 
 /** The registries, which name each code without reporting it. */
-const REGISTRIES = ["packages/dom/src/internal/diagnostic-codes.ts", "packages/solid/src/diagnostic-codes.ts"]
+const REGISTRIES = ["packages/core/src/internal/diagnostic-codes.ts", "packages/dom/src/internal/diagnostic-codes.ts", "packages/solid/src/diagnostic-codes.ts"]
 
 /** The groups, in the index's order; one no entry names isn't shown. */
 const GROUPS = ["Features", "Presence", "Refs and spread", "Follow, variants and config", "Grips and reorder", "Style", "Runtime and page", "App callbacks"]
@@ -34,7 +35,7 @@ const GROUPS = ["Features", "Presence", "Refs and spread", "Follow, variants and
 const GENERATED = "Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file."
 
 /** Every registered code, each package's. */
-export const registered = (): ReadonlyArray<Diagnostic.Entry> => [...DOM, ...SOLID]
+export const registered = (): ReadonlyArray<Diagnostic.Entry> => [...CORE, ...DOM, ...SOLID]
 
 /** The `.ts` and `.tsx` files under `dir`, at any depth. */
 const filesUnder = (dir: string): ReadonlyArray<string> =>

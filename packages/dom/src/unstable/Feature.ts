@@ -29,6 +29,7 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as OwnerScope from "./OwnerScope.ts"
 import type * as WardConfig from "./WardConfig.ts"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 
@@ -317,8 +318,11 @@ export interface FeatureRegistry {
    * that brings no Feature works with when one is there (the projection system, for a presence).
    */
   readonly built: () => Context.Context<never>
-  /** Logs `message` at Warning the first time `feature` is named: development's word on a missing Feature. */
-  readonly warnOnce: (feature: string, message: string) => void
+  /**
+   * Logs `message` at Warning the first time `feature` is named: development's word on a missing Feature.
+   * With `code`, reports it as that coded diagnostic instead (`Diagnostic.report`, solid-next).
+   */
+  readonly warnOnce: (feature: string, message: string, code?: Diagnostic.Code) => void
   /** Runs `end` as the provider ends, before its Features: what a Wardic instance's loads stop by (#516). */
   readonly onEnd: (end: () => void) => void
   /** Ends every Feature built, the provider's runtime after (a Feature's Layer may stand on it). */
@@ -337,7 +341,7 @@ export interface InstanceHost extends Omit<SectionHost, "onCleanup"> {
  * A registry's sections of exactly a list, one per list; what runs as it ends (`onEnd`, run by `end`);
  * and its warnings, one per Feature.
  */
-const sectionsAndWarnings = (build: Build, warn: (message: string) => void) => {
+const sectionsAndWarnings = (build: Build, warn: (message: string, code: Diagnostic.Code | undefined) => void) => {
   const sections = new WeakMap<ReadonlyArray<Feature>, FeatureSection>()
   const ends: Array<() => void> = []
   const warned = new Set<string>()
@@ -356,10 +360,10 @@ const sectionsAndWarnings = (build: Build, warn: (message: string) => void) => {
           return section
         },
       }),
-    warnOnce: (feature: string, message: string): void => {
+    warnOnce: (feature: string, message: string, code?: Diagnostic.Code): void => {
       if (warned.has(feature)) return
       warned.add(feature)
-      warn(message)
+      warn(message, code)
     },
   }
 }
@@ -411,8 +415,8 @@ export const clientRegistry = (runtime: FeatureRuntime, dispose: () => Promise<v
         return services
       },
     })
-  const { end, ...rest } = sectionsAndWarnings(build, (message) => {
-    runtime.runFork(Effect.logWarning(message))
+  const { end, ...rest } = sectionsAndWarnings(build, (message, code) => {
+    runtime.runFork(UndefinedOr.match(code, { onUndefined: () => Effect.logWarning(message), onDefined: (code) => Diagnostic.report(code, message) }))
   })
   return {
     build,

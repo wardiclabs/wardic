@@ -372,7 +372,8 @@ describe("Live values in style (#130, ADR-0043)", () => {
     await settle()
     setTone("blue")
     await settle()
-    expect(warnings.filter((w) => w.startsWith("wardic.style:"))).toHaveLength(1)
+    // A coded diagnostic (solid-next): logged through core's default reporter, its code first.
+    expect(warnings.filter((w) => w.startsWith("[WARDIC_TRANSFORM_STRING_DROPPED] "))).toHaveLength(1)
   })
 
   it("LF16: a style that routes nothing at mount, and a Live value later, follows it from then on", async () => {

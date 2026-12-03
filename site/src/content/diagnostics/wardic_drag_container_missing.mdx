@@ -1,0 +1,16 @@
+---
+title: WARDIC_DRAG_CONTAINER_MISSING
+description: "`dragConstraints` names a container that isn't on the page when a drag starts."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_DRAG_CONTAINER_MISSING
+
+`dragConstraints` names a container that isn't on the page when a drag starts.
+
+**Why:** A drag is held inside its container's box, measured as the drag starts. With no container there's no box, so that drag runs unconstrained. It's said once for the element; each drag measures again.
+
+**Fix:** Render the container before the element can be dragged, and keep it on the page while it can be. Or give `dragConstraints` a box of numbers, `{ top, left, right, bottom }`.
+
+[Every diagnostic](/diagnostics)

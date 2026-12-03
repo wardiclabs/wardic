@@ -31,6 +31,7 @@ import { type Accessor, action, createSignal, flush, For } from "solid-js"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { page } from "vitest/browser"
 import { until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, grabOffsetOf, mountReorder, mouse, offPointer, type Pt, resetScene, sampleFrames, type Scene, settle, wait } from "./reorder-scene.tsx"
 
@@ -282,6 +283,7 @@ describe("reorderGroup and reorderItem", () => {
   })
 
   it("RV14: items rendered with .map log one warning per group when they remount; <For> logs none", async () => {
+    allowDiagnostic("WARDIC_REORDER_ITEM_REMOUNTED", "RV14 makes it on purpose")
     const lines: Array<string> = []
     const methods = ["log", "info", "warn", "error", "debug", "group", "groupCollapsed"] as const
     const spies = methods.map((m) =>

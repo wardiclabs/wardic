@@ -1,0 +1,16 @@
+---
+title: WARDIC_CANT_BLEND
+description: "Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_CANT_BLEND
+
+Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.
+
+**Why:** An animation moves through the values between its two ends. `10px` and `2em`, or two lists of different lengths, are read by the same interpolator but have no values between them, so Wardic switches at the first frame, as Motion does for values too different to mix.
+
+**Fix:** Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order.
+
+[Every diagnostic](/diagnostics)

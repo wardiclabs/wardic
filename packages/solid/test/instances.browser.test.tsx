@@ -258,6 +258,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
   })
 
   it("INV5: a failed load is reported once in a provider, for two elements", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "INV5 makes it on purpose: the failed load leaves its Feature missing")
     let calls = 0
     const { w } = makeWard({
       features: [

@@ -147,6 +147,8 @@ layer(InterpolatorRegistry.layer)("interpolator registry", (it) => {
       expect([fn(0), fn(0.01), fn(1)]).toEqual(["10px", "20em", "20em"])
       expect(warnings).toHaveLength(1)
       expect(warnings[0]?.annotations).toMatchObject({ interpolator: "unit", from: "10px", to: "20em" })
+      // Coded (solid-next), and both values in its line too, for a reporter that keeps no annotations.
+      expect(String(warnings[0]?.message)).toMatch(/^\[WARDIC_CANT_BLEND\] .*`10px`.*`20em`/)
     }),
   )
 

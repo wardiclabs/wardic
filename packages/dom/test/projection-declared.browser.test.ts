@@ -168,11 +168,13 @@ describe("a Declared layout change (#4, ADR-0038)", () => {
     ).toThrow("boom")
     await endOfTask()
     expect(seedOf(sk, "n0", at)?.ty, "what it changed before throwing animates").toBeCloseTo(-100, 6)
-    const warning = "wardic.projection: animateLayout's callback returned a promise; only its synchronous part animates"
-    expect(e.logs.filter((l) => l.message === warning)).toHaveLength(0)
+    // A coded diagnostic (solid-next): its code first, then what to do.
+    const warned = () => e.logs.filter((l) => String(l.message).startsWith("[WARDIC_LAYOUT_CALLBACK_PROMISE] "))
+    expect(warned()).toHaveLength(0)
     void e.system.animateLayout(async () => {})
     await endOfTask()
-    expect(e.logs.filter((l) => l.message === warning)).toHaveLength(1)
+    expect(warned()).toHaveLength(1)
+    expect(warned()[0]!.message).toContain("Await what you need first")
     e.dispose()
   })
 

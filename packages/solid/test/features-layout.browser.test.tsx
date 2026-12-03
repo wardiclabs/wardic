@@ -34,7 +34,7 @@ import { describe, expect, it, vi } from "vitest"
 import { Presence } from "../src/hooks/index.ts"
 import { useBuiltProjection } from "../src/provider.tsx"
 import { leftOf, raf, until } from "./browser-helpers.ts"
-import { seenDiagnostics } from "./diagnostics.ts"
+import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { pushedPointer } from "./pushed-pointer.ts"
 import { mount } from "./mount.tsx"
 import { sampleFrames, settle, wait } from "./reorder-scene.tsx"
@@ -78,6 +78,7 @@ const tint = (on: boolean): string => Bool.match(on, { onTrue: () => "oklch(0.7 
 
 describe("The layout Feature (#511), Solid 2", () => {
   it("FLV1: without `layout`, a w.div's layout prop does nothing, and development says so once per provider", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FLV1 makes it on purpose")
     const [left, setLeft] = createSignal(0)
     const els: Array<HTMLElement> = []
     const lines = await logged(async () => {
@@ -210,6 +211,7 @@ describe("The layout Feature (#511), Solid 2", () => {
   })
 
   it("FLV8: a lazy load that lands without `layout`: development says so then, once (#582)", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FLV8 makes it on purpose")
     let arrive!: () => void
     const load: FeatureLoad = () =>
       new Promise((resolve) => {

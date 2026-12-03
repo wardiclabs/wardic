@@ -23,6 +23,7 @@ import * as Predicate from "effect/Predicate"
 import * as Interpolator from "./Interpolator.ts"
 import { dual } from "./internal/dual.ts"
 import * as LerpsNumbers from "./internal/lerpsNumbers.ts"
+import * as Diagnostic from "./unstable/Diagnostic.ts"
 
 // The registry is heterogeneous by design: its entries are `Interpolator.Entry<any, any>`.
 
@@ -173,17 +174,27 @@ const decodedBy =
 const select = (entries: ReadonlyArray<Interpolator.Entry<any, any>>, from: unknown, to: unknown): Option.Option<DecodedPair> =>
   Arr.findFirst(entries, decodedBy(from, to))
 
+/** An endpoint as the blend warning names it: a string's or a number's own text, else "an object". */
+const named = (value: unknown): string => {
+  if (Predicate.isString(value) || Predicate.isNumber(value)) return `\`${value}\``
+  return "an object"
+}
+
 /**
  * A pair's blend from the entry that decodes both endpoints. When the entry can't blend them
  * (two units, two structures), the pair is a Discrete pair, and `resolve` warns: Motion warns on a
  * pair "too different to mix" (ADR-0026, decision 4). A pair of strings warns once per registry,
- * since the cache keeps it (decision 9).
+ * since the cache keeps it (decision 9). The warning is a coded diagnostic (solid-next), naming both
+ * values in its line as well as its annotations, for a reporter that keeps no annotations.
  */
 const blendDecoded = <From, To>(decoded: DecodedPair, from: From, to: To): Effect.Effect<Blend<From, To>> =>
   Option.match(decoded.entry.blend(decoded.from, decoded.to), {
     onSome: (blend) => Effect.succeed(blend),
     onNone: () =>
-      Effect.logWarning("wardic.interpolator: can't blend a pair it decodes; it switches at the first frame").pipe(
+      Diagnostic.report(
+        "WARDIC_CANT_BLEND",
+        `can't blend ${named(from)} into ${named(to)} (the ${decoded.entry.name} interpolator): their units or shapes differ, so the value switches to the target at the first frame. Give both ends one unit and the same shape.`,
+      ).pipe(
         Effect.annotateLogs({ interpolator: decoded.entry.name, from, to }),
         Effect.as(discreteBlend(from, to)),
       ),

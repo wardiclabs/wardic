@@ -245,6 +245,8 @@ describe("the Reorder controller (ADR-0020)", () => {
     reRegister("b")
     expect(remounts().map((l) => l.annotations.value)).toEqual(["b"])
     expect(remounts()[0]!.message).toContain("key items with <For>")
+    // A coded diagnostic (solid-next), naming the value in its line too, for a reporter that keeps no annotations.
+    expect(remounts()[0]!.message).toMatch(/^\[WARDIC_REORDER_ITEM_REMOUNTED\] .*`b`/)
     reRegister("c")
     expect(remounts()).toHaveLength(1)
     list.c.dispose()

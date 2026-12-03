@@ -83,6 +83,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
   })
 
   it("FW2: without `colors`, an oklch() isn't read as a colour, and development says so once per provider", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FW2 makes it on purpose")
     const els: Array<HTMLElement> = []
     const [on, setOn] = createSignal(false)
     const lines = await logged(async () => {
@@ -101,6 +102,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     const words = lines.filter((l) => l.includes(COLORS_WORD))
     expect(words, "one word for two elements").toHaveLength(1)
     expect(words[0]).toContain('import { colors } from "@wardic/solid"')
+    expect(words[0], "a coded diagnostic (solid-next)").toMatch(/^\[WARDIC_FEATURE_MISSING\] /)
   })
 
   it("FW3: colors loaded lazily: no word while it's on its way, and from its arrival on, oklch() is a colour", async () => {

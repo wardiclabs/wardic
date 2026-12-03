@@ -1,0 +1,16 @@
+---
+title: WARDIC_FEATURE_MISSING
+description: "An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_FEATURE_MISSING
+
+An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.
+
+**Why:** A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one.
+
+**Fix:** Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`) or to `makeWard({ features })`.
+
+[Every diagnostic](/diagnostics)

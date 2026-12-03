@@ -1,0 +1,16 @@
+---
+title: WARDIC_REORDER_ITEM_REMOUNTED
+description: "A Reorder item was unmounted and mounted again with the same value in one task."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_REORDER_ITEM_REMOUNTED
+
+A Reorder item was unmounted and mounted again with the same value in one task.
+
+**Why:** That's what a list keyed by index does when its order changes: each row's element is made again for whichever value lands on it. An element made again starts over, so the item's move doesn't animate from where it was, and a drag on it ends.
+
+**Fix:** Key the items by their value, as the message says: in Solid, a keyed `<For each={items}>`, not `<For keyed={false}>` or `.map`.
+
+[Every diagnostic](/diagnostics)

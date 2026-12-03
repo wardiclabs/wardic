@@ -1,0 +1,16 @@
+---
+title: WARDIC_LAYOUT_CALLBACK_PROMISE
+description: "The function given to `animateLayout` returned a promise."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_LAYOUT_CALLBACK_PROMISE
+
+The function given to `animateLayout` returned a promise.
+
+**Why:** `animateLayout(fn)` measures the layout before `fn` runs and again at the end of that task, and animates the difference. An async `fn` stops at its first `await`, so a change it makes after that lands in a later task, unmeasured, and jumps.
+
+**Fix:** Await what you need before calling `animateLayout`, and give it a function that makes the layout change at once.
+
+[Every diagnostic](/diagnostics)

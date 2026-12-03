@@ -12,6 +12,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 ## Features
 
 - [`WARDIC_COMPLETE_UNDER_STRICT`](/diagnostics/wardic_complete_under_strict): A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `strict` is on.
+- [`WARDIC_FEATURE_MISSING`](/diagnostics/wardic_feature_missing): An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.
 
 ## Presence
 
@@ -41,12 +42,19 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 
 ## Grips and reorder
 
+- [`WARDIC_DRAG_CONTAINER_MISSING`](/diagnostics/wardic_drag_container_missing): `dragConstraints` names a container that isn't on the page when a drag starts.
 - [`WARDIC_DRAG_NOT_GIVEN`](/diagnostics/wardic_drag_not_given): A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
 - [`WARDIC_GRIP_OUTSIDE_ROW`](/diagnostics/wardic_grip_outside_row): A grip was rendered outside its row's element.
 - [`WARDIC_GRIP_ROW_DOESNT_DRAG`](/diagnostics/wardic_grip_row_doesnt_drag): A grip was made for a ward that doesn't drag.
 - [`WARDIC_REORDER_ITEM_OUTSIDE_GROUP`](/diagnostics/wardic_reorder_item_outside_group): A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`.
+- [`WARDIC_REORDER_ITEM_REMOUNTED`](/diagnostics/wardic_reorder_item_remounted): A Reorder item was unmounted and mounted again with the same value in one task.
 - [`WARDIC_REORDER_REF_NOT_FUNCTION`](/diagnostics/wardic_reorder_ref_not_function): `<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
 
 ## Style
 
+- [`WARDIC_CANT_BLEND`](/diagnostics/wardic_cant_blend): Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.
 - [`WARDIC_TRANSFORM_STRING_DROPPED`](/diagnostics/wardic_transform_string_dropped): A `transform` string in `style` was dropped, because the same `style` sets a transform key.
+
+## App callbacks
+
+- [`WARDIC_LAYOUT_CALLBACK_PROMISE`](/diagnostics/wardic_layout_callback_promise): The function given to `animateLayout` returned a promise.

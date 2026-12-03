@@ -11,13 +11,15 @@
 //   is on the channel too.
 // - WD4: a finding from below Solid (dom's: a `transform` string dropped from a `style` that sets a
 //   transform key) reaches Solid's channel with its code, through the binding's reporter.
+// - WD5: one from a drag (`dragConstraints`' container not there at the drag's start) does too, once for
+//   its element, and the drag runs unconstrained.
 import type { DiagnosticEvent } from "solid-js"
 import { Errored, OBSERVE } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { createGrip, createWard, type HookWard } from "../src/hooks/index.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
-import { settle } from "./reorder-scene.tsx"
+import { add, again, centreOf, glide, mouse, resetScene, settle } from "./reorder-scene.tsx"
 
 /** What `capture` saw of `code` while `run` ran and settled. */
 const capturedOf = async (code: string, run: () => void): Promise<ReadonlyArray<DiagnosticEvent>> => {
@@ -125,5 +127,39 @@ describe("Wardic's coded diagnostics on Solid 2", () => {
     })
     expect(events, "on the channel").toHaveLength(1)
     expect(events[0]?.message, "what to do").toContain("Give the transform as keys")
+  })
+
+  it("WD5: a drag's finding from below Solid (its constraints' container not there at its start) reaches the channel once, and the drag runs unconstrained", async () => {
+    const code = "WARDIC_DRAG_CONTAINER_MISSING"
+    allowDiagnostic(code, "WD5 makes it on purpose")
+    const capture = OBSERVE!.diagnostics.capture()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const { host } = mount(() => {
+        const card = createWard({ drag: "x", dragConstraints: () => undefined, dragElastic: 0, dragMomentum: false, style: { width: "80px", height: "80px" } })
+        return <div {...card} data-box />
+      })
+      await settle()
+      const box = host.querySelector<HTMLElement>("[data-box]")!
+      const left = box.getBoundingClientRect().left
+      const dragRight = async (): Promise<void> => {
+        const c = centreOf(box)
+        await mouse.down(c)
+        await glide(c, add(c, 60, 0), 6)
+        await mouse.up(add(c, 60, 0))
+        await settle()
+      }
+      // The drag Feature is fetched at its first use: a drag made before it lands is lost.
+      await again(dragRight, () => box.getBoundingClientRect().left > left, "the first drag")
+      const after = box.getBoundingClientRect().left
+      await dragRight()
+      expect(Math.round(box.getBoundingClientRect().left - after), "unconstrained").toBe(60)
+    } finally {
+      warn.mockRestore()
+      await resetScene()
+    }
+    const events = capture.stop().filter((event) => (event.code as string) === code)
+    expect(events, "once for the element, on the channel").toHaveLength(1)
+    expect(events[0]?.message, "what to do").toContain("a box of numbers")
   })
 })

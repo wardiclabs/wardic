@@ -163,6 +163,10 @@ const missingMessage = (feature: string, what: string): string =>
     `which this element's WardicProvider doesn't have. Add it: \`import { ${feature} } from "${ENTRY}"\`, then \`<WardicProvider features={[${feature}]}>\`, or give it to \`makeWard({ features })\`.`,
   )
 
+/** Development's word on a missing Feature, once a provider, as its coded diagnostic (solid-next). */
+const warnMissing = (registry: Feature.FeatureRegistry, feature: string, what: string): void =>
+  registry.warnOnce(feature, missingMessage(feature, what), "WARDIC_FEATURE_MISSING")
+
 /** A ward's config values: the element's motion, and its `style`. */
 export interface WardConfigValues extends Omit<DomWardConfig.WardConfig, SolidOneCallback> {
   /**
@@ -958,7 +962,7 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
     },
     (unread) => {
       if (Predicate.isUndefined(unread)) return
-      registry.warnOnce("colors", missingMessage("colors", `The colour \`${unread}\``))
+      warnMissing(registry, "colors", `The colour \`${unread}\``)
     },
     CLIENT_ONLY,
   )
@@ -1367,7 +1371,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     return UndefinedOr.match(pending, { onUndefined: () => untrack(features.pending), onDefined: identity })
   }
   if (DEV && wantsNode && Predicate.isUndefined(layoutProjection) && Bool.not(untrack(features.pending))) {
-    useFeatureRegistry().warnOnce("layout", missingMessage("layout", Feature.LAYOUT_PROPS))
+    warnMissing(useFeatureRegistry(), "layout", Feature.LAYOUT_PROPS)
   }
   const layoutNodes = Bool.match(wantsNode, { onTrue: () => layoutProjection, onFalse: constUndefined })
   const dragTransition = DragTransition.dragTransitionOf(initialConfig.dragElastic, initialConfig.dragTransition)
@@ -1438,9 +1442,12 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     { equals: sameTarget, transparent: true },
   )
   // A colour only the `colors` Feature reads, on a Slim element without it (#511, decision 7): said
-  // once per provider, in development only, and not while a lazy load is on its way.
+  // once per provider, in development only, and not while a lazy load is on its way. Not of a ward that
+  // asks for its Features as it uses them (`targeted`, the hooks'): it asks for `colors` a microtask after
+  // a colour shows, when this had already found none on its way, and said so wrongly (AS2, CL1; seen once
+  // it was coded, where it had gone to Effect's log unread).
   // eslint-disable-next-line solid/reactivity -- read inside the warning's effect, where it tracks
-  if (DEV && internal.complete !== true) warnUnreadColors(useFeatureRegistry(), features, () => target().resolved)
+  if (DEV && internal.complete !== true && Predicate.isUndefined(internal.targeted)) warnUnreadColors(useFeatureRegistry(), features, () => target().resolved)
   // Its gesture states, for what its variant node hands down (#291): bound at setup, before its
   // children read them. Read from the gestures themselves, not the target: a gesture whose layer
   // resolves to nothing new leaves the target as it was (`sameResolution`), but is on all the same.
@@ -1521,7 +1528,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     if (Bool.not(wanted)) return undefined
     const service = GestureFeatures.serviceIn(services, key)
     if (DEV && Predicate.isUndefined(service) && Bool.not(untrack(features.pending))) {
-      featureRegistry.warnOnce(name, missingMessage(name, GestureFeatures.GESTURE_WORDS[name]))
+      warnMissing(featureRegistry, name, GestureFeatures.GESTURE_WORDS[name])
     }
     return service
   }
@@ -1964,7 +1971,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         // Its node reads its config's options (its `layoutId`, an accessor's): untracked, as at its mount, so said.
         UndefinedOr.map(mounted, (m) => untrack(() => layoutArrivedIn(m.arriveLayout, services)))
         if (DEV && Predicate.isUndefined(Keys.projectionIn(services)) && Bool.not(pending)) {
-          featureRegistry.warnOnce("layout", missingMessage("layout", Feature.LAYOUT_PROPS))
+          warnMissing(featureRegistry, "layout", Feature.LAYOUT_PROPS)
         }
       },
       CLIENT_ONLY_DEFERRED,
@@ -1990,7 +1997,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
               startRecognizers(m)
             }),
           onUndefined: () => {
-            if (DEV && Bool.not(pending)) featureRegistry.warnOnce("drag", missingMessage("drag", GestureFeatures.GESTURE_WORDS.drag))
+            if (DEV && Bool.not(pending)) warnMissing(featureRegistry, "drag", GestureFeatures.GESTURE_WORDS.drag)
           },
         })
       },

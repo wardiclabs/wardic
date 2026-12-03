@@ -25,6 +25,7 @@ import { describe, expect, it, vi } from "vitest"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { useFeatureRegistry } from "../src/provider.tsx"
 import { opacityOf, until, waitAtMost } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { pushedPointer } from "./pushed-pointer.ts"
 import { mount } from "./mount.tsx"
 import { settle, wait } from "./reorder-scene.tsx"
@@ -66,6 +67,7 @@ const hasInput = (registry: Feature.FeatureRegistry): boolean => Option.isSome(C
 
 describe("The gesture Features (#511), Solid 2", () => {
   it("FGV1: without `hover`, a w.div's whileHover does nothing, no input is built, and development says so once per provider", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FGV1 makes it on purpose")
     const els: Array<HTMLElement> = []
     let registry!: Feature.FeatureRegistry
     const Probe = (): JSX.Element => {
@@ -160,6 +162,7 @@ describe("The gesture Features (#511), Solid 2", () => {
   })
 
   it("FGV4: `drag` runs on the Environment's own input; without `drag`, development says so", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FGV4 makes it on purpose")
     const pointer = pushedPointer()
     let el!: HTMLElement
     const dragged = mount(() => (
@@ -187,6 +190,7 @@ describe("The gesture Features (#511), Solid 2", () => {
     expect(lines.filter((l) => l.includes(word("drag"))), "one word").toHaveLength(1)
   })
   it("FGV6 (#551): `drag` loaded lazily: an element mounted while it's on its way drags once it's here, and a load without it says so then", async () => {
+    allowDiagnostic("WARDIC_FEATURE_MISSING", "FGV6 makes it on purpose")
     const pointer = pushedPointer()
     let arrive!: () => void
     const load: FeatureLoad = () =>

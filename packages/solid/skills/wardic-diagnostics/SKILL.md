@@ -33,6 +33,14 @@ A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `s
 
 **Fix:** Use the hooks (`createWard`), which bring only the Features a ward's config uses, or a Slim element (`w.*`, `w.create`, `w.ward()`). Or leave `strict` off.
 
+### WARDIC_FEATURE_MISSING
+
+An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.
+
+**Why:** A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one.
+
+**Fix:** Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`) or to `makeWard({ features })`.
+
 ## Presence
 
 ### WARDIC_PRESENCE_SCOPE_REUSED
@@ -252,6 +260,14 @@ A key was still loading when its ward was made.
 
 ## Grips and reorder
 
+### WARDIC_DRAG_CONTAINER_MISSING
+
+`dragConstraints` names a container that isn't on the page when a drag starts.
+
+**Why:** A drag is held inside its container's box, measured as the drag starts. With no container there's no box, so that drag runs unconstrained. It's said once for the element; each drag measures again.
+
+**Fix:** Render the container before the element can be dragged, and keep it on the page while it can be. Or give `dragConstraints` a box of numbers, `{ top, left, right, bottom }`.
+
 ### WARDIC_DRAG_NOT_GIVEN
 
 A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
@@ -302,6 +318,14 @@ A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip
 
 **Fix:** Render each item among its group's children, and each grip among its item's.
 
+### WARDIC_REORDER_ITEM_REMOUNTED
+
+A Reorder item was unmounted and mounted again with the same value in one task.
+
+**Why:** That's what a list keyed by index does when its order changes: each row's element is made again for whichever value lands on it. An element made again starts over, so the item's move doesn't animate from where it was, and a drag on it ends.
+
+**Fix:** Key the items by their value, as the message says: in Solid, a keyed `<For each={items}>`, not `<For keyed={false}>` or `.map`.
+
 ### WARDIC_REORDER_REF_NOT_FUNCTION
 
 `<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
@@ -311,6 +335,14 @@ A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip
 **Fix:** Give the config as the component's props, and a function to `groupRef` or `wardRef` to be handed what it makes: `wardRef={(row) => …}`.
 
 ## Style
+
+### WARDIC_CANT_BLEND
+
+Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.
+
+**Why:** An animation moves through the values between its two ends. `10px` and `2em`, or two lists of different lengths, are read by the same interpolator but have no values between them, so Wardic switches at the first frame, as Motion does for values too different to mix.
+
+**Fix:** Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order.
 
 ### WARDIC_TRANSFORM_STRING_DROPPED
 
@@ -335,3 +367,13 @@ import { createWard } from "@wardic/solid/hooks"
 
 const box = createWard({ style: { scale: 2, x: 10 } })
 ```
+
+## App callbacks
+
+### WARDIC_LAYOUT_CALLBACK_PROMISE
+
+The function given to `animateLayout` returned a promise.
+
+**Why:** `animateLayout(fn)` measures the layout before `fn` runs and again at the end of that task, and animates the difference. An async `fn` stops at its first `await`, so a change it makes after that lands in a later task, unmeasured, and jumps.
+
+**Fix:** Await what you need before calling `animateLayout`, and give it a function that makes the layout change at once.
