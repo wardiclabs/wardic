@@ -24,7 +24,7 @@ function Shelf() {
 
 - **The list is the app's:** `each` is its order, and `onReorder` is handed the new order as an item passes another, or moves by the keys. Set the list from it.
 - **`list.item(value)` is each row's behaviour:** it gives the row `layout`, a drag along the list's axis, the keyboard reorder's tab stop, and its lift.
-- **Spread the list on the list's Subject** as it is. To move the list itself too, give a ward of its own the list as a rune, `createWard(fadesIn, list)`, and spread that ward in its place.
+- **Spread the list on the list's Subject** as it is. Its own style goes in `createReorder({ style })`, never beside the spread, where it would replace the list's. To move the list itself too, give a ward of its own the list as a rune, `createWard(fadesIn, list)`, and spread that ward in its place.
 - **Save once, at a reorder's end:** an effect over `list.when("reorderEnd")`, handed `values`.
 - **`key`** keeps an item's place and drag when the app makes its list again (a store's copy, a refetch); give the rows' `createWards` the same `key`.
 - `createReorder` may be made in the app's hook (its list is a rune with an API); the rows' wards are made in the component.

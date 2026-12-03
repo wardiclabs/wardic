@@ -10,7 +10,7 @@ Each line of the task's "Done when", as the code would do it in a browser: `pass
 
 1. **Wards where drawn:** every `createWard`, `createWards` and `createPresence` call is in a component's body or a row's callback (a `<For>`'s or `<Show>`'s child function), beside the markup its ward is spread on.
 2. **Hooks give runes:** no function of the app's other than a component returns a ward; a hook of the app's returns state and runes (configs, `createRune` values, functions that make one).
-3. **One-job runes, named:** each ward with more than one job is made of several runes, each a named constant or factory that does one thing (`fadesIn`, `lifts`); an inline config is fine for a ward with one job used once.
+3. **One-job runes, named:** each ward with more than one job is made of several runes, each a named constant or factory that does one thing (`fadesIn`, `lifts`); an inline config is fine for a ward with one job used once. An entrance and the exit that undoes it (`initial`, `animate` and `exit` of the same values) are one job, a fade's or a slide's.
 4. **Runes made once:** a rune is made in a module, once in a hook, or by a function for each Subject; none is made inside JSX or a spread.
 5. **Followers:** a ward that takes another's states does it with `follow`, written beside its leader; a leader times its followers with `followers`. `na` when nothing follows.
 6. **One Subject, its style through the ward:** each ward is spread on one element; no `style` attribute is written beside a ward's spread (a style goes through `ward.with({ style })` or the ward's own `style`).

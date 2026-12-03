@@ -6,7 +6,8 @@
  *
  *   bun scripts/skill-eval/run.ts prepare [--no-build]
  *   bun scripts/skill-eval/run.ts run [--tasks a,b] [--arms with,without] [--reps 1] [--concurrency 5] [--model m]
- *   bun scripts/skill-eval/run.ts score <stamp> [--concurrency 3] [--model m]
+ *   bun scripts/skill-eval/run.ts score <stamp> [--concurrency 3] [--model m] [--again]
+ *   bun scripts/skill-eval/run.ts browse <stamp>   (the browser pass again, each review kept)
  *
  * Everything it makes is under `~/skill-eval`, outside the repo, so an agent there reads none of the repo's
  * own instructions or skills; nothing is deleted, each prepare and run a fresh stamped directory. `prepare`
@@ -209,6 +210,10 @@ interface Scored extends RunEntry {
   readonly behaviour: ReadonlyArray<Verdict>
   readonly conventions: ReadonlyArray<Verdict>
   readonly reviewed: boolean
+  /** How many visits it took to warm the page, the judged one after them; absent from scores before it was counted. */
+  readonly warmVisits?: number
+  /** The browser pass's tries, each in a browser of its own; absent from scores before it was counted. */
+  readonly attempts?: number
 }
 
 /** Waits until `url` answers, or `ms` pass. */
@@ -229,24 +234,58 @@ const within = <A,>(work: Promise<A>, ms: number): Promise<A | undefined> =>
   Promise.race([work, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms))])
 
 /** The run's development build in Chromium: what its console said (the codes among it) and the page's errors. */
-const browse = async (dir: string, port: number): Promise<{ readonly loaded: boolean; readonly codes: ReadonlyArray<string>; readonly errors: ReadonlyArray<string> }> => {
+const browse = async (dir: string, port: number): Promise<Browsed> => {
   // Vite itself, in a process group of its own, so stopping the group stops it: `npx`'s child outlived `npx`.
-  const server: ChildProcess = spawn(join(dir, "node_modules/.bin/vite"), ["--port", String(port), "--strictPort"], { cwd: dir, stdio: "ignore", detached: true })
+  // What it says goes to the run's `vite.log`: a dependency it optimizes again reloads the page.
+  const log = openSync(join(dir, "vite.log"), "w")
+  const server: ChildProcess = spawn(join(dir, "node_modules/.bin/vite"), ["--port", String(port), "--strictPort"], { cwd: dir, stdio: ["ignore", log, log], detached: true })
   try {
     const url = `http://localhost:${port}/`
-    if (!(await answers(url, 30_000))) return { loaded: false, codes: [], errors: ["the dev server never answered"] }
-    const browser = await chromium.launch()
-    try {
+    if (!(await answers(url, 30_000))) return { loaded: false, codes: [], errors: ["the dev server never answered"], warmVisits: 0, attempts: 0 }
+    // Up to three tries, each in a browser launched afresh: a judged visit here timed out at random, in either
+    // arm, the same app loading on the next try, with Vite quiet and the host idle. An app that fails every try is
+    // reported with its errors; the tries it took are counted, so a flaky app shows too.
+    const codes = new Set<string>()
+    let last: { readonly errors: ReadonlyArray<string>; readonly warmVisits: number } = { errors: ["never visited"], warmVisits: 0 }
+    let attempts = 0
+    while (attempts < 3) {
+      attempts++
+      last = await visit(url, codes)
+      if (last.errors.length === 0) break
+    }
+    return { loaded: true, codes: [...codes], errors: last.errors, warmVisits: last.warmVisits, attempts }
+  } finally {
+    if (server.pid !== undefined) process.kill(-server.pid, "SIGTERM")
+    closeSync(log)
+  }
+}
+
+/** One try at the page in a browser of its own: its warm visits, then the judged one. The console's codes go into `codes`. */
+const visit = async (url: string, codes: Set<string>): Promise<{ readonly errors: ReadonlyArray<string>; readonly warmVisits: number }> => {
+  const browser = await within(chromium.launch(), 30_000)
+  if (browser === undefined) return { errors: ["the browser didn't launch within 30 s"], warmVisits: 0 }
+  try {
+    {
       const page = await browser.newPage()
       const lines: Array<string> = []
       const errors: Array<string> = []
+      let navigations = 0
       page.on("console", (message) => lines.push(message.text()))
       page.on("pageerror", (error) => errors.push(String(error)))
-      // A first visit warms Vite's dependency cache, which reloads the page once it's optimized; what's
-      // judged is the visit after it.
-      await within(page.goto(url, { waitUntil: "load", timeout: 60_000 }).catch(() => undefined), 65_000)
-      await page.waitForTimeout(3000)
-      lines.length = 0
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) navigations++
+      })
+      // Warm visits until one loads and stays: Vite optimizes a cold cache's dependencies as the page asks for
+      // them, and reloads the page after, so the visit judged comes once a visit ran 3 s with no navigation.
+      let warmVisits = 0
+      for (; warmVisits < 4; ) {
+        warmVisits++
+        const loaded = await within(page.goto(url, { waitUntil: "load", timeout: 30_000 }).then(() => true, () => false), 35_000)
+        const before = navigations
+        await page.waitForTimeout(3000)
+        if (loaded === true && navigations === before) break
+      }
+      // Its console's codes are kept from every visit; its errors are the judged visit's alone.
       errors.length = 0
       const passed = await within(
         (async () => {
@@ -264,14 +303,22 @@ const browse = async (dir: string, port: number): Promise<{ readonly loaded: boo
         PAGE_DEADLINE_MS,
       )
       if (passed === undefined) errors.push(`the page stopped answering within ${PAGE_DEADLINE_MS / 1000} s`)
-      const codes = [...new Set(lines.flatMap((line) => [...line.matchAll(/\[([A-Z][A-Z0-9_]{3,})\]/g)].map((match) => match[1]!)))]
-      return { loaded: true, codes, errors }
-    } finally {
-      await within(browser.close(), 10_000)
+      for (const line of lines) for (const match of line.matchAll(/\[([A-Z][A-Z0-9_]{3,})\]/g)) codes.add(match[1]!)
+      return { errors, warmVisits }
     }
   } finally {
-    if (server.pid !== undefined) process.kill(-server.pid, "SIGTERM")
+    await within(browser.close(), 10_000)
   }
+}
+
+/** What the browser pass saw of one run. */
+interface Browsed {
+  readonly loaded: boolean
+  readonly codes: ReadonlyArray<string>
+  readonly errors: ReadonlyArray<string>
+  readonly warmVisits: number
+  /** The tries it took, each in a browser of its own; the last one's errors are the ones kept. */
+  readonly attempts: number
 }
 
 /** The reviewer's prompt: the task, the checklist, and where to look. It isn't told which arm wrote the app. */
@@ -323,10 +370,7 @@ const score = async (): Promise<void> => {
       agentFailed: agent.is_error === true,
       typechecks: typecheck.status === 0,
       typeErrors: typecheck.stdout.split("\n").filter((line) => line.includes("error TS")).slice(0, 10),
-      loaded: browsed.loaded,
-      wardicCodes: browsed.codes.filter((code) => code.startsWith("WARDIC_")),
-      solidCodes: browsed.codes.filter((code) => !code.startsWith("WARDIC_")),
-      pageErrors: browsed.errors,
+      ...browsedFields(browsed),
       behaviour: verdicts?.behaviour ?? [],
       conventions: verdicts?.conventions ?? [],
       reviewed: verdicts !== undefined,
@@ -334,8 +378,37 @@ const score = async (): Promise<void> => {
     writeFileSync(join(entry.dir, "score.json"), JSON.stringify(scored, null, 2))
     console.log(`skill-eval: scored ${entry.task}-${entry.arm}-${entry.rep}`)
   })
-  // Every run's score, the ones kept from before among them.
-  const scores = entries.filter((entry) => existsSync(scoredOf(entry))).map((entry) => JSON.parse(readFileSync(scoredOf(entry), "utf8")) as Scored)
+  writeResults(stamp, entries)
+}
+
+/** A score's fields from the browser pass. */
+const browsedFields = (browsed: Browsed) => ({
+  loaded: browsed.loaded,
+  wardicCodes: browsed.codes.filter((code) => code.startsWith("WARDIC_")),
+  solidCodes: browsed.codes.filter((code) => !code.startsWith("WARDIC_")),
+  pageErrors: browsed.errors,
+  warmVisits: browsed.warmVisits,
+  attempts: browsed.attempts,
+})
+
+/** The browser pass again over a run's scored apps, each `score.json`'s browser fields replaced, its review kept. */
+const browseAgain = async (): Promise<void> => {
+  const stamp = args[1]
+  if (stamp === undefined) throw new Error("browse: give the run's stamp")
+  const { entries } = JSON.parse(readFileSync(join(EVAL, "runs", stamp, "runs.json"), "utf8")) as { readonly entries: ReadonlyArray<RunEntry> }
+  const scored = entries.filter((entry) => existsSync(join(entry.dir, "score.json")))
+  await pooled(scored, 1, async (entry, index) => {
+    const file = join(entry.dir, "score.json")
+    const browsed = await browse(entry.dir, 4300 + index)
+    writeFileSync(file, JSON.stringify({ ...(JSON.parse(readFileSync(file, "utf8")) as Scored), ...browsedFields(browsed) }, null, 2))
+    console.log(`skill-eval: browsed ${entry.task}-${entry.arm}-${entry.rep}: ${browsed.errors.length} errors, ${browsed.attempts} tries, ${browsed.warmVisits} warm visits`)
+  })
+  writeResults(stamp, entries)
+}
+
+/** `results/<stamp>.json` and `.md`, from every run's `score.json`. */
+const writeResults = (stamp: string, entries: ReadonlyArray<RunEntry>): void => {
+  const scores = entries.filter((entry) => existsSync(join(entry.dir, "score.json"))).map((entry) => JSON.parse(readFileSync(join(entry.dir, "score.json"), "utf8")) as Scored)
   mkdirSync(RESULTS, { recursive: true })
   writeFileSync(join(RESULTS, `${stamp}.json`), JSON.stringify(scores, null, 2))
   const rows = scores.map(
@@ -357,4 +430,7 @@ const score = async (): Promise<void> => {
 if (command === "prepare") prepare()
 else if (command === "run") await runAgents()
 else if (command === "score") await score()
-else console.log("skill-eval: prepare | run | score <stamp>")
+else if (command === "browse") await browseAgain()
+else console.log("skill-eval: prepare | run | score <stamp> | browse <stamp>")
+// Done: a handle something left open (a browser's, a server's) kept the process alive after its results.
+process.exit(0)

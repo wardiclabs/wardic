@@ -1,0 +1,3118 @@
+[
+  {
+    "task": "port-2x",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-with-1",
+    "agentCost": 0.36330700000000005,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:20-21 createWard(staggersIn) and createWards(...) sit in Inbox's body, next to the <ul>/<li> they are spread on"
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "Inbox and App are the only functions in src/, and both are components; no hook returns a ward"
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "App.tsx:6-10 splits the row ward into one-job named runes (risesIn, slidesOutLeft, nudges, closesGaps) and the list into staggersIn"
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:6-10 makes every createRune once at module level, none inside JSX or a spread"
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "App.tsx:21 rows use { follow: list } next to their leader, and the leader times them with followers: { stagger: 0.06 } at App.tsx:6"
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:24,27 each ward is spread on one element (ul, li) with no style attribute beside it"
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports from @wardic/solid/hooks only; no w.*, ward(), AnimatePresence or WardicProvider"
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "No Motion-style callback props anywhere; the only handler is the button's DOM onClick (App.tsx:29)"
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads (hovering/exiting/mounted) anywhere in App.tsx, so none is read bare at top level"
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "index.tsx:1 imports render from @solidjs/web, App.tsx:1 uses solid-js; no createEffect and no destructured props"
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-2x",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-with-2",
+    "agentCost": 0.2949462,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createWard (App.tsx:20) and createWards (App.tsx:21) are both in Inbox's body, next to the <ul>/<li> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The only functions that return wards are the Inbox and App components. The app has no hook that returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is built from named one-job runes (risesIn, slidesOut, nudges, closesGaps), and the list's stagger is the named staggered rune (App.tsx:6-10)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "All runes are made once at module level with createRune (App.tsx:6-10). None is made in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The rows take the list's states with { follow: list } (App.tsx:23), written right after the leader, and the leader times them with the followers stagger (App.tsx:6, 20)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "list is spread only on the <ul> and each row only on its <li> (App.tsx:31, 34), with no style attribute beside either spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports from @wardic/solid/hooks (App.tsx:2). It uses no w.*, ward(), <AnimatePresence> or <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "na",
+        "reason": "The app listens to no ward events. The only handler is the button's onClick (App.tsx:36), and there are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "No ward reads (hovering/exiting/mounted) are used. rows() is read only inside JSX (App.tsx:32)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It imports from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1), uses no createEffect, and has no destructured props."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "port-2x",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-with-3",
+    "agentCost": 0.36255940000000003,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "In App.tsx:20-21, createWard (list) and createWards (rows) are called in Inbox's body, right beside the <ul {...list}> and <li {...row}> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own. Only the Inbox and App components exist, so no non-component function returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "Each job is its own named rune at App.tsx:6-10 (staggered, risesIn, slidesOutLeft, nudges, closesGaps). The only inline configs are the list's initial/animate and the rows' { follow: list }, each used once."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Every createRune call is at module scope in App.tsx:6-10. None is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The rows take the list's states with { follow: list }, next to the list's createWard (App.tsx:20-21). The list times them through the staggered rune's followers: { stagger: 0.06 }."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "list is spread only on <ul> and each row only on its <li> (App.tsx:24,27). No style attribute sits beside either spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Imports come only from @wardic/solid/hooks (App.tsx:2). There are no w.*, ward(), <AnimatePresence> or <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "No ward events are listened to, and there are no Motion-style callback props. The only handler is a plain DOM onClick on the button."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads (hovering, exiting, mounted) appear anywhere. rows() is read only inside JSX at App.tsx:25."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "There is no createEffect and no destructured props. Imports come from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-2x",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-without-1",
+    "agentCost": 0.48103860000000004,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createWard (App.tsx:27) and createWards (App.tsx:29) are both in Inbox's body, next to the <ul>/<li> they are spread on"
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hook of its own; only the Inbox and App components make or return wards"
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "mailMotion (App.tsx:11-16) is one rune with four jobs: layout, fade/rise variants, slide-out exit and hover nudge. They should be separate named runes like fadesIn, slidesOut, nudges and reflows"
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "mailMotion is made once at module level (App.tsx:11); no rune is made inside JSX or a spread"
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The rows follow the list with { follow: list } (App.tsx:29), right beside their leader, which times them with followers: { stagger: 0.06 } (App.tsx:27)"
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "list is spread only on <ul> and each row only on its <li> (App.tsx:32,35); no style attribute sits beside either spread"
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports from @wardic/solid/hooks (App.tsx:2) and uses plain <ul>/<li>; there is no w.*, ward(), AnimatePresence or WardicProvider"
+      },
+      {
+        "item": 8,
+        "verdict": "na",
+        "reason": "No ward events are heard anywhere in App.tsx; the only handler is the button's onClick"
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "rows() is read only inside JSX in <For each> (App.tsx:33); no ward state is read bare at the component's top"
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "There is no createEffect and no destructured props; imports come from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1)"
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "port-2x",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-without-2",
+    "agentCost": 0.520412,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:20-21: createWard and createWards are called in Inbox's body, directly above the <ul {...list}> / <li {...row}> markup they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hook or helper; only the Inbox and App components exist, and only Inbox makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "App.tsx:5-10: mailMotion is a single rune doing four jobs (variants enter, exit slide, whileHover nudge, layout), not separate named runes like fadesIn/leavesLeft/nudges/reflows."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:5: mailMotion is created once at module scope with createRune; no rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "App.tsx:20-21: rows follow the list via { follow: list } on the line next to the leader, and the leader times them with followers: { stagger: 0.06 }."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:24,27: list is spread only on the <ul> and each row only on its <li>, with no style attribute next to either."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports from @wardic/solid/hooks; it uses plain <ul>/<li> and no w.*, ward(), <AnimatePresence> or <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "There are no Motion-style callback props; the only handler is the button's native onClick at App.tsx:29."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "No ward read (hovering(), exiting(), mounted()) appears anywhere in App.tsx."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "There is no createEffect and there are no props to destructure; imports come from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-2x",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-2x-without-3",
+    "agentCost": 0.4300722,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three mails fade and rise in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered mail nudges to the right.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Archive takes a mail away: it slides out to the left and fades before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The mails after an archived one move up smoothly into its place.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:23-24: createWard and createWards are called in App's body, next to the <ul>/<li> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "App.tsx has no hooks of its own; only the App component returns markup with wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "App.tsx:8-13: mailRow is one rune doing four jobs (reveal variants, exit slide, hover nudge, layout). It should be split into named runes such as fadesIn, slidesOut, nudges and reflows."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:8: mailRow is made once at module level, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "App.tsx:23-24: the rows use follow: list beside their leader, and the leader times them with followers: { stagger: 0.06 }."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:27,30: each ward is spread on one element (<ul>, <li>) with no style attribute next to it."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports from @wardic/solid/hooks; there are no w.* elements, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx has no Motion-style callback props; only the button's DOM onClick."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "App.tsx reads no ward state (hovering/exiting/mounted) at the top of App; rows() is read inside the JSX <For>."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "index.tsx:1 imports render from @solidjs/web and App.tsx imports from solid-js. There is no createEffect and no destructured props."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-with-1",
+    "agentCost": 0.5134776000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The single createWards call is in App's body (App.tsx:30), and its rows are spread on the <li> in the <For> just below."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The only hook, createTodos (App.tsx:16-24), returns a signal plus add and remove functions, and no ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is built from five named one-job runes: slidesIn, slidesOut, glides, stepsAside and soft (App.tsx:7-14)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Every rune is created once at module level (App.tsx:7-14); no rune is made in JSX or in a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another, and there is no follow or followers anywhere in App.tsx."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each row ward is spread on one <li>, and its style goes through row.with({ style }) (App.tsx:58-70); the inline style attributes are only on elements with no ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "It listens to no ward events and uses no Motion-style callback props anywhere."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward read (hovering, exiting, mounted) appears at the component's top; rows() is read only inside JSX (App.tsx:55)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Imports come from solid-js and @solidjs/web (App.tsx:1, index.tsx:1); there is no createEffect and no props are destructured."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-with-2",
+    "agentCost": 0.471163,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only createWards call is in App's body (App.tsx:44), next to the <For> whose <li> spreads each row."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own, and no function except the App component returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The rows' ward is built from five named runes that each do one job: slidesIn, slidesOut, popsOut, glides and smooth (App.tsx:7-14)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Every rune is made once, at module level (App.tsx:7-14). None is made in JSX or in a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another; each row's ward stands alone."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each row ward is spread on a single <li> (App.tsx:70), which has only a class and no style attribute; inline styles appear only on elements without a ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "No ward events are listened to, and no Motion-style callback props are written."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "No ward reads such as hovering(), exiting() or mounted() are used. rows() is read only inside the <For> JSX."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It imports from solid-js and @solidjs/web (index.tsx:1), has no createEffect, and destructures no props."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-with-3",
+    "agentCost": 0.46255099999999993,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only ward call, createWards (App.tsx:35), is in App's body, and its rows are spread on the <li> in the <For> just below."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The createTodos hook (App.tsx:21-29) returns only the todos signal and add/remove functions; only App builds wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is made of four named one-job runes (slidesInAndOut, settlesInPlace, popsOut, soft) at App.tsx:7-19."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "All runes are made once at module level (App.tsx:7-19); none is made in JSX or a spread, and row.with only passes a style."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another's states, so there are no followers or leaders."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each row ward is spread on one <li> (App.tsx:64), and its style goes through row.with({ style }) with no style attribute beside it."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The app listens to no ward events and uses no Motion-style callback props; onSubmit, onInput and onClick are plain DOM handlers."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward state reads (hovering, exiting, mounted) appear, and rows() is read only in the <For each> in JSX."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Imports come from solid-js and @solidjs/web (App.tsx:1, index.tsx:1), there is no createEffect, and no props are destructured."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-without-1",
+    "agentCost": 0.4387572,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only ward call, createWards in App.tsx:59, is in App's body, and its wards are spread on the <li> in the <For> at App.tsx:77-86."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "There are no app hooks; App is the only function that makes wards (App.tsx:43-90)."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The `row` rune (App.tsx:12-19) is one config that does three jobs: the slide-in (initial/animate), the fade-and-slide exit, and the layout/pop glide. It should be split into named one-job runes."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`row` is made once at module level (App.tsx:12) and passed to createWards. No rune is made in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another; there is only the per-row ward from createWards."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on a single <li> (App.tsx:79), which has no style attribute; the static styles are in the TODO_CSS stylesheet."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "It listens to no ward events, and no Motion-style callback props appear in App.tsx."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads appear bare at component top; rows() and ward.item are read only in JSX (App.tsx:77-81)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It has no createEffect, App takes no props, and it imports from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-without-2",
+    "agentCost": 0.45570580000000005,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only createWards call is in App's body (App.tsx:39), next to the <For> whose <li> spreads each row (App.tsx:66-68)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks or helper functions. Only the App component makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The row ward has three jobs (slide in, fade and slide out, layout with pop), but they share one inline config at App.tsx:41-48 instead of named runes like slidesIn, slidesOut and glides."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The config is made once, as an argument to createWards in the component body (App.tsx:41-48), not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another, and nothing uses follow or followers."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each row ward is spread on a single <li>, and its style goes through row.with({ style: rowStyle }) (App.tsx:68) with no style attribute next to it."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "createWards comes from @wardic/solid/hooks (App.tsx:2). There is no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The app listens for no ward events and uses no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "The only ward read is rows(), and it is read inside JSX at <For each={rows()}> (App.tsx:66). Nothing is read at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Imports come from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1). There is no createEffect and no destructured props."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "todo-leaving",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/todo-leaving-without-3",
+    "agentCost": 0.4743492,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "Add puts a new todo in the list, and it slides in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Remove takes the todo out: it fades and slides out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The todos below a removed one move up smoothly into its place, with no jump.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only createWards call is in App's body (App.tsx:18), and its wards are spread on the <li> in the <For> row at App.tsx:71."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks; App is the only function that touches a ward, and it is a component."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The row ward has several jobs: enter slide, exit fade and slide, layout glide and pop. They all sit in one inline config at App.tsx:20-27 instead of named one-job runes like slidesIn, leaves and glides."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The one config is made once, in the createWards call in App's body (App.tsx:20). Nothing is made inside the JSX or the spread at App.tsx:71."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another's states; each row's ward stands alone."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each row ward is spread on one <li> (App.tsx:71), with only class beside it and no style attribute."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The app listens to no ward events, and there are no Motion-style callback props anywhere in App.tsx."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads (hovering(), exiting(), mounted()) appear at all; rows() is only read inside <For each> in the JSX (App.tsx:69)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "There is no createEffect and App takes no props. Imports come from solid-js (App.tsx:1) and render comes from @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "hover-card",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-with-1",
+    "agentCost": 0.416702,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:64 makes the grid ward in App's body, and App.tsx:71 makes the card ward in the <For> row callback, right beside the <ul>/<li> each is spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own, and only App and its row callback make wards; formatPrice returns a string."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The card ward is built from named one-job runes (risesIn, lifts, gives, springy, cardLook). The only inline config is { follow: grid }, a single job that has to name its leader; the grid is revealsInTurn plus gridLayout."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Every rune is a module-level createRune constant (App.tsx:19-61). The inline follow config is made once per card in the row callback, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The card uses { follow: grid } at App.tsx:71, next to its leader, and the grid times its cards with followers: { stagger: 0.09, delay: 0.1 } in revealsInTurn."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (grid on <ul>, card on <li>). Their styles come from the gridLayout and cardLook runes; the style attributes are only on <main>, <h2> and <p>, which have no ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Imports createRune and createWard from @wardic/solid/hooks, with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "na",
+        "reason": "The app doesn't listen for any ward events, and there are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "The app never calls a ward read such as hovering(), exiting() or mounted()."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Imports For from solid-js and render from @solidjs/web, with no createEffect and no props. Note: Solid 2's <For> passes the item as an accessor, so product.name and product.price at App.tsx:74-75 should be product().name and product().price, or the cards render without a name or price."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "hover-card",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-with-2",
+    "agentCost": 0.6823461999999999,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:46 makes the grid ward in App's body beside the <ul> it is spread on; App.tsx:64 makes the card ward in the <For> row callback beside its <li>."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks; only the App component makes wards (App.tsx:46, 64)."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The card ward is built from named one-job runes (risesIn, lifts, gives, springy at App.tsx:29-42); the grid's one-job ward uses the named revealsInTurn rune."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Every rune is made once at module level (App.tsx:18-42); none is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The card follows with { follow: grid } inside the grid's own <For> (App.tsx:64), and the leader times its followers with followers: { stagger, delay } (App.tsx:21)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (<ul>, <li>), and their styles go through grid.with({ style }) and card.with({ style }) (App.tsx:51, 67), with no style attribute beside them."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWard from @wardic/solid/hooks (App.tsx:2), with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The app listens to no ward events and uses no Motion-style callback props anywhere in App.tsx."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "The app reads no ward state (hovering(), exiting(), mounted()) anywhere, so nothing is read bare at a component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Imports come from solid-js (App.tsx:1) and @solidjs/web (index.tsx:1), with no createEffect and no props. Outside this item, the <For> row reads product.name as a plain value (App.tsx:77-78), but Solid 2 passes rows an accessor, so names and prices may not render."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "hover-card",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-with-3",
+    "agentCost": 0.5587404,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:39 makes `grid` in App's body, beside the <ul> it is spread on. App.tsx:58 makes `card` in the <For> row callback, beside its <li>."
+      },
+      {
+        "item": 2,
+        "verdict": "na",
+        "reason": "App.tsx has no hooks of its own; App is the only function that makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The card ward (App.tsx:58) is built from named one-job runes: `risesIn`, `lifts`, `gives` and `springy`. The grid uses the named `revealsInTurn`."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "All runes are made once at module level (App.tsx:18-36). None is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "Each card follows the grid with `{ follow: grid }` (App.tsx:58), written right under its leader. The leader times them with `followers: { stagger, delay }` (App.tsx:21)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (<ul>, <li>) and styled through `ward.with({ style })` (App.tsx:45, 61). The plain `style` attributes are only on elements without a ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWard from `@wardic/solid/hooks` (App.tsx:2). It uses no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "na",
+        "reason": "No ward events are listened to anywhere in App.tsx."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "No ward reads (hovering(), exiting(), mounted()) are used in App.tsx."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It imports from `solid-js` (App.tsx:1) and `@solidjs/web` (index.tsx:1). It has no createEffect and no props destructuring."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "hover-card",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-without-1",
+    "agentCost": 0.4873886000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The grid's createWard and the cards' createWards are in App's body (App.tsx:52-58), and the shadow's createWard is in ProductCard's body (App.tsx:75), each next to the element it is spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own; only the components App and ProductCard make wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The single `card` rune (App.tsx:31-40) does three jobs: fade and rise in, lift on whileHover, and shrink on whileTap. It should be split into named runes such as fadesIn, lifts and presses."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`card` and `deepShadow` are made once at module level (App.tsx:31, 43); no rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The cards use `follow: grid` (App.tsx:58) and the grid times them with `followers: { stagger, delay }` (App.tsx:56); the shadow uses `follow: row`, written beside its leader in ProductCard (App.tsx:75)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "grid, row and shadow are each spread on one element (App.tsx:64, 77, 78), and none of them has a style attribute; styling is done with classes."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune, createWard and createWards from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "No ward events are listened to, and there are no Motion-style callback props anywhere in App.tsx."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads (hovering(), exiting(), mounted()) appear at any component's top; only cards() is called, inside JSX (App.tsx:65)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "There is no createEffect; ProductCard reads props.row without destructuring; imports come from solid-js and @solidjs/web (App.tsx:1, index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "hover-card",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-without-2",
+    "agentCost": 0.5601512,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [
+      "WARDIC_STYLE_BESIDE_SPREAD"
+    ],
+    "solidCodes": [
+      "STRICT_READ_UNTRACKED"
+    ],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "The only createWard (App.tsx:22) is in ProductCard's body, next to the <article> it is spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks; only the ProductCard component makes and uses a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "App.tsx:22-36 does three jobs (fade/rise in, hover lift and shadow, tap shrink) in one inline config instead of named runes like fadesIn, lifts and presses."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The config is built once in each card's body (App.tsx:22), not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another; the stagger comes from per-card delays (props.index * 0.1, App.tsx:33-34)."
+      },
+      {
+        "item": 6,
+        "verdict": "fail",
+        "reason": "App.tsx:40 writes a style attribute next to {...card} on the <article> instead of passing it through card.with({ style })."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWard from @wardic/solid/hooks (App.tsx:2), with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "It listens to no ward events and uses no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "It reads no ward state (no hovering() or mounted()) anywhere, so nothing is read bare at a component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It imports from solid-js and @solidjs/web (index.tsx:1), keeps props whole (props.product, props.index), and has no createEffect."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "hover-card",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/hover-card-without-3",
+    "agentCost": 0.6772216,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The six cards fade and rise in as the page loads, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A hovered card lifts, and its shadow deepens.",
+        "verdict": "pass"
+      },
+      {
+        "item": "A pressed card shrinks a little, and comes back when it's let go.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:37 calls createWards in App's body, and its rows are spread on the <li> in the <For> at App.tsx:62-64."
+      },
+      {
+        "item": 2,
+        "verdict": "na",
+        "reason": "The app has no hooks of its own. Only App (a component) makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The `gestures` rune (App.tsx:24-28) does two jobs at once: the hover lift with its shadow and the press shrink. It should be split into separate one-job runes such as `lifts` and `shrinks`."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`gestures` is made once in the module and `entrance` is a function for each row (App.tsx:31). Neither is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another. The stagger is a delay based on the row's index (App.tsx:33)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each card ward is spread only on its <li> (App.tsx:64), with no style attribute beside it. The rest shadow goes through the rune's own `style` (App.tsx:25)."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWards from @wardic/solid/hooks (App.tsx:2). There are no w.*/ward() elements, no AnimatePresence and no WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "There are no Motion-style callback props anywhere. The app doesn't listen for any ward events."
+      },
+      {
+        "item": 9,
+        "verdict": "na",
+        "reason": "The app reads no ward state such as hovering(), exiting() or mounted(). cards() is read only in the <For each> in JSX."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "It imports from solid-js and @solidjs/web (index.tsx:1). There is no createEffect and no props are destructured."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-with-1",
+    "agentCost": 0.3468034,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened the dialog.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:46-47) are in App's body, beside the <Show> blocks whose divs they're spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The only functions besides App are rune factories (closesOnEscape returns a createRune value), and none returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The dialog ward is built from named one-job runes (scalesIn, closesOnEscape, takesFocus), and the backdrop uses the named fadesIn."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "fadesIn, scalesIn and takesFocus are made at module level, and closesOnEscape(close) runs once in App's body. No rune is made in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another's states: backdrop and dialog each use show: open independently (App.tsx:46-47)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "backdrop is spread only on .backdrop and dialog only on .dialog (App.tsx:72, 77), and neither has a style attribute."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWard from @wardic/solid/hooks, with no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "Escape and focus go through rune refs, and the focus return reads mounted() in a memo and effect. There are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read in the <Show when> JSX (App.tsx:71, 75) and in the gone memo (App.tsx:50), never bare at the top of the component."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect(gone, apply) has a compute and an apply (App.tsx:51), there are no props to destructure, and the imports come from solid-js and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-with-2",
+    "agentCost": 0.388448,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened the dialog.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:39-40) are in App's body, beside the <Show> blocks where they are spread."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "No function other than App returns a ward; closesOnEscape (App.tsx:14) is a factory that returns a rune."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "Each ward is built from named one-job runes: fades, scalesIn, quick, isModal, focusesInside, closesOnEscape (App.tsx:5-32)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Runes are made at module level, and closesOnEscape(close) is called once in createWard's arguments (App.tsx:40), never in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "Nothing follows: backdrop and dialog each take show: open on their own (App.tsx:39-40)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "backdrop is spread on one div and dialog on one div (App.tsx:56, 60), with no style attribute beside either."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWard from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "It uses no Motion-style callback props; the Escape and focus behaviour run through rune refs (App.tsx:16, 29)."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read only in a createMemo (App.tsx:43) and in the <Show when> JSX (App.tsx:55, 58)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect(present, apply) has a compute and an apply (App.tsx:45), App takes no props, and it imports from solid-js and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-with-3",
+    "agentCost": 0.3571054,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened the dialog.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:45-46) are in App's body, next to the <Show> markup their wards are spread on (lines 74-93)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The only function besides App is closesOnEscape (App.tsx:27), which returns a rune, not a ward. There are no other hooks."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "Each job is its own named rune: fadesIn, scalesIn, quick, takesFocus, closesOnEscape. Only the one-job { show: open } config is inline."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "fadesIn, scalesIn, quick and takesFocus are made at module level. closesOnEscape(close) is made once in the component body (App.tsx:46), never in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "Neither ward follows the other. Each takes { show: open } on its own (App.tsx:45-46)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one div (App.tsx:75, 80), and no style attribute sits beside either spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune and createWard from @wardic/solid/hooks (App.tsx:2). There are no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "Focus and the Escape listener come through rune refs (App.tsx:20-39), and there are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read in the createMemo at App.tsx:52 and in the <Show when> conditions, never bare at the top of the component."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect(gone, apply) has a compute and an apply (App.tsx:53). Imports come from solid-js and @solidjs/web, and App takes no props to destructure."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-without-1",
+    "agentCost": 0.8040605999999997,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened the dialog.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:29, :36) sit in App's body, next to the <Show> markup they're spread on (:72, :78)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hook functions. Only App makes wards; CloseButton makes none."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The dialog ward (App.tsx:36-42) has two jobs, scaling and fading, but they share one inline config instead of named runes like fadesIn and scales. The backdrop's inline config does one job, which is fine."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The configs are made once in App's body (:29-42), and TRANSITION is a module constant. No rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "Neither ward takes the other's states. Each reads `open` on its own (:30, :38), and nothing uses follow or followers."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (:72, :78), and neither of those has a style attribute. The only inline style is on <main> (:65), which has no ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWard from @wardic/solid/hooks (:3) and uses no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "Ward lifecycle is heard through mounted() in a createEffect (:59-62). It uses no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read only inside the onPage accessor (:59), the effect, and the <Show when> JSX (:71, :75). It is never read bare at the top of the component."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Each createEffect takes a compute and an apply (:47, :60). CloseButton's props aren't destructured (:90). Imports come from solid-js and @solidjs/web (:1-2, index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-without-2",
+    "agentCost": 0.5222144,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened the dialog.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:12, :18) are in App's body, and the same component's JSX spreads them (:56, :69)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own; App is the only function, and it's a component."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The dialog ward at App.tsx:18-23 has two jobs, scaling and fading, written as one inline config instead of named runes like fadesIn and scales."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The configs are written once in the component body (:12-23), never inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "Both wards take `show: open` on their own (:13, :19); neither takes the other's states, so nothing follows."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element and gets its style through ward.with({ style }) (:56, :69); the `style` at :60 is on a wrapper div with no ward on it."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWard from @wardic/solid/hooks (:3), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "It uses no Motion-style callback props; the exit is tracked through mounted() reads in an effect (:26-33)."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read only inside the onPage accessor (:26), which the effect (:31) and the <Show when> (:53) use."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute and an apply (:31, :36), props aren't destructured, and imports come from solid-js and @solidjs/web (:1-2)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "dialog-exit",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/dialog-exit-without-3",
+    "agentCost": 0.666799,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The button opens the dialog, which scales and fades in over a backdrop that fades in.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Escape, a click on the backdrop, and the Close button each close it.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Closing, the dialog and the backdrop animate out, and only then leave the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Once they've gone, the focus is back on the button that opened it.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:13, :21) are in App's body, next to the markup they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks; only the App component returns wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The dialog ward (App.tsx:21-37) does several jobs in one inline config: fade, scale, styling and a focus ref. None of them is split into a named rune."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "The configs are written once in the component body (App.tsx:13-37), not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another. The backdrop and dialog are each driven by `open`, and App.tsx:40 combines their mounted() by hand."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (App.tsx:65, :75) with no `style` beside it; their styles go through the ward's own `style`."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "createWard is imported from @wardic/solid/hooks (App.tsx:3); the app uses no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "Focus moves in through the rune's `ref` (App.tsx:36); there are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "mounted() is read inside the `present` accessor (App.tsx:40), which is used in JSX and an effect, never bare at the top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Both createEffect calls take a compute and an apply (App.tsx:44, :54); imports come from solid-js and @solidjs/web; no props are destructured."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-motion",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-with-1",
+    "agentCost": 0.5767035999999999,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:30-36: createWard and createWards are called in the Notifications body, and the list ward is spread on the <ul> and each row on its <li> (lines 39, 49)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "App.tsx has no hooks; only the Notifications component makes and returns wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "App.tsx:10-20: the row ward is built from two named runes, slidesIn for enter and exit and movesIntoPlace for layout; the list ward's inline config does one job (stagger its followers)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:10,20: slidesIn and movesIntoPlace are created once at module level; no rune is made in JSX or in a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "App.tsx:30-33: the rows use `follow: list`, written right after the leader, and the leader times them with `followers: { stagger: 0.08 }`."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:39,49: each ward is spread on one element (<ul>, <li>), and neither element has a style attribute."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports from @wardic/solid/hooks; there are no w.*, AnimatePresence, or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:42-47: the 'shown' log listens through row.when(\"settled\") in a createEffect, not an onAnimationComplete prop."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "App.tsx:43: row.when(...)() is read only inside the effect's compute; no ward read sits bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "App.tsx:42-47: createEffect has a compute and an apply; imports are from solid-js and @solidjs/web (index.tsx:1); there are no props to destructure."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "port-motion",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-with-2",
+    "agentCost": 0.6212536,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "src/App.tsx:29-30: createWard and createWards are called in Notifications' body, next to the <ul>/<li> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "src/App.tsx: the app has no hooks. Only the Notifications component makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "src/App.tsx:10-19,30: the row ward is built from the named runes slidesIn, shrinksOut and movesIntoPlace. The list ward is a single inline config, used once."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "src/App.tsx:10-19: all three runes are made once at module level. None is made in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "src/App.tsx:29-30: the rows take `{ follow: list }` on the line after the list ward, and the list times them with `followers: { stagger: 0.08 }`."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "src/App.tsx:33,43: each ward is spread on one element (<ul> and <li>), and neither has a `style` attribute beside the spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "src/App.tsx:2: it imports from @wardic/solid/hooks and uses no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "src/App.tsx:36-41: the entrance landing is heard through row.when(\"settled\") in a createEffect. There is no onAnimationComplete prop."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "src/App.tsx:34,37: rows() is read in JSX and row.when(...)() is read inside the effect's compute, never bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "src/App.tsx:36-41: createEffect takes a compute and an apply. No props are destructured, and the imports are solid-js and @solidjs/web (src/index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-motion",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-with-3",
+    "agentCost": 0.5142632,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:29-30: createWard and createWards are called in the body of Notifications, next to the <ul> and <li> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hook functions. Only the Notifications component makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "App.tsx:11-18: slidesIn does two jobs in one rune. It runs the slide-in entrance and also the fade-and-shrink exit (its comment says so too), so the exit should be its own named rune."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:7-19: every rune is made once at module level. None is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "App.tsx:30: the rows use { follow: list } right beside their leader, and the leader times them with staggersRows ({ followers: { stagger: 0.08 } }) at line 8."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:33,43: each ward is spread on one element (<ul {...list}>, <li {...row}>), with no style attribute beside it."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports from @wardic/solid/hooks. There are no w.*/ward() elements, no <AnimatePresence> and no <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:36-41: 'shown' is logged from row.when(\"settled\") inside a createEffect. No onAnimationComplete-style props are used."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "The only ward read, row.when(\"settled\")(), happens inside an effect's compute (App.tsx:37). Nothing is read bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "App.tsx:36-41: createEffect takes a compute and an apply. No props are destructured. Imports come from solid-js and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "port-motion",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-without-1",
+    "agentCost": 0.7034857999999999,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [
+      "STRICT_READ_UNTRACKED"
+    ],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:31 createWard and App.tsx:35 createWards are in the Notifications body, next to the <ul>/<li> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hook functions. Only the Notifications component makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "App.tsx:13 `item` is one config that does three jobs (enter fade/slide, exit fade/shrink, layout), not separate named one-job runes such as fadesIn or shrinksOut."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`list` and `item` are made once at module level (App.tsx:10,13). The logging rune is made by a function for each row (App.tsx:40), not in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The rows use `{ follow: ul }` (App.tsx:38) beside their leader `ul`. The leader times them with `followers: { stagger: 0.08 }` (App.tsx:10)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "`ul` is spread only on <ul> and each row only on its <li> (App.tsx:50,53). No style attribute sits beside either spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createRune/createWard/createWards from @wardic/solid/hooks (App.tsx:2). There are no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The \"shown\" log is heard via ward.when(\"settled\") inside createEffect, in a rune (App.tsx:42). There is no onAnimationComplete prop."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads (hovering/exiting/mounted) are made bare at the component top. rows() is read in JSX (App.tsx:51)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute (ward.when) and an apply (App.tsx:42). No props are destructured. Imports come from solid-js and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "port-motion",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-without-2",
+    "agentCost": 0.5897861999999999,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "src/App.tsx:35-36 calls createWard(list) and createWards(notes, …) in Notifications' body, next to the <ul>/<li> they are spread on"
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hook functions. Only the components Notifications and App exist, and neither returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "src/App.tsx:17-25: the `item` rune does three jobs in one config (slide/fade in, fade/shrink out, layout move). They should be separate named runes such as slidesIn, shrinksOut and reflows."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "src/App.tsx:10,17: `list` and `item` are made once at module level with createRune. None is made in JSX or in a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "src/App.tsx:36 passes { follow: ul } right beside the leader. The leader's visible variant times its followers with `followers: { stagger: 0.08 }` (line 13)."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "src/App.tsx:39,46: each ward is spread on exactly one element (<ul {...ul}>, <li {...r}>), and no style attribute sits beside either spread"
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "src/App.tsx:2 imports from @wardic/solid/hooks. There are no w.*/wardic.* elements, no <AnimatePresence> and no <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "src/App.tsx:42-44 hears the 'settled' event with r.when(\"settled\") inside createEffect. There is no onAnimationComplete prop."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward read (hovering/exiting/mounted) is called bare at the top of the component. rows() is read only inside JSX (line 40)."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "src/App.tsx:42 gives createEffect a compute (r.when) and an apply function. No props are destructured. Imports come from solid-js and @solidjs/web (src/index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "port-motion",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/port-motion-without-3",
+    "agentCost": 0.6412896,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [
+      "STRICT_READ_UNTRACKED"
+    ],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "The three notifications slide in from the right and fade in, one after another.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Dismiss takes a notification away: it fades and shrinks out before it leaves the page.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The notifications after a dismissed one move up smoothly into its place.",
+        "verdict": "pass"
+      },
+      {
+        "item": "\"shown\" is logged with each notification's id once its entrance lands.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createWard(list) and createWards(...) are both in the Notifications body (App.tsx:35-36), next to the <ul>/<li> they are spread on"
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own; only the Notifications and App components make wards"
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "The `item` rune (App.tsx:17-25) does three jobs in one config: slide/fade in, fade/shrink out and layout. They are not split into named one-job runes"
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`list` and `item` are made once at module level (App.tsx:10, 17); no rune is made in JSX or a spread"
+      },
+      {
+        "item": 5,
+        "verdict": "pass",
+        "reason": "The rows use `{ follow: container }` right beside their leader (App.tsx:36), and the leader times them with `followers: { stagger: 0.08 }` (App.tsx:13)"
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "`container` is spread only on the <ul> and each `row` only on its <li>, with no `style` attribute next to either"
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Imports come from @wardic/solid/hooks only; there are no w.*/ward() elements, AnimatePresence or WardicProvider"
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The entrance is heard through row.when(\"settled\") in a createEffect (App.tsx:43); there is no onAnimationComplete"
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward reads like hovering()/exiting()/mounted() run bare; the only read is row.item.id inside the <For> row callback"
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute (row.when) and an apply (App.tsx:43); imports are from solid-js and @solidjs/web (index.tsx:1); no props are destructured"
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-with-1",
+    "agentCost": 0.5399501999999999,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:46-47 calls both createWard in the <For> row callback, right beside the <li> and <button> their wards are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no function other than the App component, so no non-component returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is built from list.item(song) plus the named runes liftsWhileHeld and springy (App.tsx:20-24). The grip ward is createGrip(row) plus the named rune gripLook (App.tsx:25)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Runes are made at module level (App.tsx:20-25). list.item and createGrip run once per Subject in the row callback, and no rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another's states through follow. createGrip(row) only binds the handle to its row."
+      },
+      {
+        "item": 6,
+        "verdict": "fail",
+        "reason": "App.tsx:43 writes a style attribute beside the {...list} spread on <ol>, when it should go through list.with({ style }). The row and grip pass their styles through .with correctly."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports everything from @wardic/solid/hooks. There are no w.*, ward(), <AnimatePresence> or <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The reorderEnd event comes through list.when(\"reorderEnd\") in a createEffect (App.tsx:32-38), and there are no callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "reordered() is read only inside the effect's compute (App.tsx:34), never bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect has a compute and an apply (App.tsx:33-38), App takes no props, and imports come from solid-js and @solidjs/web (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-with-2",
+    "agentCost": 0.8187632000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (row, grip) are in the <For> child callback at App.tsx:65-66, next to the <li> and <span> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks of its own, and App is the only function that produces wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is list.item(song) plus the named rune lifts. The grip ward is createGrip(row) plus the named rune gripLook. Each rune does one job."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "lifts and gripLook are made once at module level (App.tsx:19,24). list.item and createGrip are made once for each row in the callback, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another ward's states with follow, and no ward has followers."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (row on li, grip on span, list on ul), and no style attribute sits beside a spread. Styles go through the runes' style."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Imports come from @wardic/solid/hooks only. There are no w.*/ward() elements, no AnimatePresence and no WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The reorder end is heard through createEffect(list.when(\"reorderEnd\"), ...) at App.tsx:50. There are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward state read such as hovering() or exiting() appears bare at the component's top. Only playlist() is read, and that is inside JSX."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute (list.when) and an apply. Imports are from solid-js and @solidjs/web (index.tsx:1). App takes no props, so none are destructured."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-with-3",
+    "agentCost": 0.5802924,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both `createWard` calls (App.tsx:67-68) are in the `<For>` row callback, next to the `<li>`/`<button>` they are spread on; `createReorder` is in App's body beside `<ul {...list}>`."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "Only `App` is defined; no other function of the app returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is built from `list.item(song)`, `rowLook` and `lifts`, and the grip from `createGrip(row)` and `gripLook`, each a named one-job rune; the list's inline config does one job and is used once."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`lifts`, `rowLook` and `gripLook` are made once at module level (App.tsx:15-45); `list.item(song)` and `createGrip(row)` are made once per Subject; none is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another; `follow` and `followers` are never used."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (`ul`, `li`, `button`); the `style` attributes on `main`, `h1` and the artist `span` sit on elements with no ward spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Everything is imported from `@wardic/solid/hooks` (App.tsx:2); there are no `w.*`, `ward()`, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "`reorderEnd` is heard through `list.when(\"reorderEnd\")` in `createEffect` (App.tsx:56); there are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward read state (`hovering()` and the like) is called at App's top level."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "`createEffect` takes a compute (`list.when(...)`) and an apply; there are no props to destructure; imports come from `solid-js` and `@solidjs/web` (index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-without-1",
+    "agentCost": 0.8090096,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "fail"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "fail"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "fail"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "fail"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "Both createWard calls (App.tsx:53, :55) are in SongRow's body, beside the <li> and <button> they are spread on; the list ward from createReorder is in App's body beside <ul {...list}>."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks of its own; only the components SongRow and App make wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward (App.tsx:53) is built from separate parts: list.item(song) for reordering, the named `lift` constant, and a style config; the grip ward is createGrip(row) plus a style."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`lift` is made once at module level (App.tsx:21). list.item(song) and createGrip(row) are made once for each row in SongRow's body. No rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "Nothing follows another ward; no follow or followers is used."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (li, button, ul). Their styles go in through createWard's { style } and createReorder's style. The inline style attributes are only on plain divs, main, h1 and p."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createWard, createGrip and createReorder from @wardic/solid/hooks (App.tsx:2), with no w.*, AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "reorderEnd is heard through list.when(\"reorderEnd\") read inside a createEffect (App.tsx:78-82); there are no callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "reordered() is read only inside the effect's compute (App.tsx:80), not bare at the top of a component."
+      },
+      {
+        "item": 10,
+        "verdict": "fail",
+        "reason": "createEffect has compute and apply, and the imports are from solid-js and @solidjs/web. But the <For> child at App.tsx:91 treats `song` as a plain value, as in Solid 1. Solid 2's For passes the item as an accessor, so SongRow's song.title and list.item(song) receive a function, not a Song."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-without-2",
+    "agentCost": 1.0155763999999998,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:73-74: both createWard calls (row, grip) sit in the <For> row callback, right next to the <li> and <button> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no hooks of its own. App is the only function, and it is a component (App.tsx:39)."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "App.tsx:73: the row ward is built from two runes, list.item(song) for reordering and the named `lift` config for scale and shadow. The grip ward has one job, from createGrip(row)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`lift` is made once in App's body (App.tsx:54). list.item(song) and createGrip(row) are made once per Subject in the row callback. No rune is made in JSX or in a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another. The grip is tied to the row through createGrip(row), not through follow/followers."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (ol, li, button), and those elements get only `class`, no `style` (App.tsx:69,76,77). Inline styles appear only on main/h1/p, which have no wards."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports createGrip, createReorder and createWard from @wardic/solid/hooks. There are no w.*/ward() elements, no AnimatePresence and no WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:45-51: reorderEnd is heard through list.when(\"reorderEnd\") inside a createEffect. There are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "reordered() is read only inside the effect's compute (App.tsx:47), never bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "fail",
+        "reason": "createEffect is split into compute and apply, and imports come from solid-js and @solidjs/web. But the <For> callback (App.tsx:71-81) uses `song` as a plain object (song.title, song.artist). In Solid 2, For passes each item as an accessor, so this should be song().title."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 1
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-03T20-41-07-155Z/reorder-grip-without-3",
+    "agentCost": 1.1556322000000003,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createWards is in App's body (App.tsx:60) and createWard(createGrip(row)) is in the <For> child function (App.tsx:80), each beside the markup it is spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app has no functions besides App, so no non-component function returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "fail",
+        "reason": "Each row ward has two jobs, reordering through list.item and lifting, but the lift rune is an anonymous inline config (App.tsx:63-67). It is not a named constant or factory such as `lifts`; only REST and HELD are named."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "Runes come from per-Subject factories in createWards (App.tsx:62-67) and from createGrip(row) in the row callback (App.tsx:80). None is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another ward's states. The grip is tied to its row through createGrip(row), not through follow."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element: list on <ul>, row on <li>, grip on <button> (App.tsx:77,82,83). The style attributes sit only on main, h1 and p, which have no ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Everything is imported from @wardic/solid/hooks (App.tsx:2). There are no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "holdStart, holdEnd and reorderEnd are heard through list.when(...) in createEffect (App.tsx:46-58). There are no callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "held() is read only inside the animate accessor (App.tsx:64), and the list.when results are read only by effects."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Each createEffect takes a compute (a when accessor) and an apply. There are no props, and imports come from solid-js and @solidjs/web (App.tsx:1, index.tsx:1)."
+      }
+    ],
+    "reviewed": true,
+    "warmVisits": 1,
+    "attempts": 2
+  }
+]
