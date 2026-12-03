@@ -1,0 +1,11 @@
+--- html
+<!--[/Consumer--><div><button id="rerender">rerender</button><button id="swap-key">swap key</button><button id="swap-tag">swap tag</button><button id="detach">detach</button><button id="reattach">reattach</button><button id="remove">remove</button><div id="subject-k0">div 0</div></div><!--]/Consumer-->
+--- log
+{"at":78.8,"ev":"server-start"}
+{"at":80.9,"ev":"tilt-build","id":"tilt-1"}
+{"at":81.1,"ev":"registry-build","id":"registry-1"}
+{"at":82,"ev":"ward-init","label":"w1","token":"t1"}
+{"at":85,"ev":"registry-release","id":"registry-1"}
+{"at":85,"ev":"tilt-release","id":"tilt-1"}
+{"at":85.6,"ev":"render-returned"}
+{"at":486.4,"ev":"after-400ms"}

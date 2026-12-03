@@ -1,0 +1,52 @@
+# PROTOTYPE, throwaway: Effect UI probes for Wardic's binding (#1038, slice 0)
+
+Pinned to `Effect-TS/ui@9a74c82` (pkg.pr.new snapshot; its `src/` matches the commit's apart
+from the publish step's formatting), `effect@4.1.6`. What was read from the source, with
+citations: `source-facts.md`. To read the source, clone `Effect-TS/ui` at `9a74c82`. After
+`npm install`, the snapshot's `src/` is also under `node_modules/@effect/ui/src/`.
+Effect UI's own guide: `node_modules/@effect/ui/AGENTS.md`, examples in `node_modules/@effect/ui/ai-docs/src/10_ui/`.
+
+## Running
+
+- **A browser probe** is a directory with `page.ts` (and optionally `drive.mjs`, exporting
+  `async drive(page)` for Playwright interactions). `node run.mjs <dir> [--production] [--timeout ms]`
+  bundles it with `bun build`, opens it in Chromium, waits for `window.__done === true`, prints
+  each entry of `window.__log`, and writes `<dir>/result.json`.
+- **A Node probe** is a `main.ts` run with `bun <dir>/main.ts`.
+- **Types:** `/home/bench/dev/wardic/node_modules/.bin/tsc -p <dir>/tsconfig.json`, where the
+  probe's tsconfig extends `../tsconfig.json` (strict, `exactOptionalPropertyTypes`) with its own
+  `include`.
+
+## Verdicts (2026-12-03): each probe's `FINDINGS.md` has the evidence
+
+| probe | question | verdict |
+|---|---|---|
+| P1a | does a Model change (from a click, a Command or a Subscription) reach the mount's `changes` before the next rAF, with the DOM already patched? | yes |
+| P1b | does a change made in `onAnimationFrame` reach a rAF loop registered *before* Effect UI's in the same frame? | no: one frame later (a loop registered after it sees the change in the same frame) |
+| P1c | does a mount start before the first paint? | yes. Read `changes` in the mount's body: a forked reader gets its first value after the first frame |
+| P2a | do two headless parts' mounts on one element both run? | yes: innermost first, on the same node, and ended in the same order |
+| P2b | does a ward part run beside the consumer's own `onMount`? | yes, with the consumer's starting first |
+| P2c | does a ward part work with ui-kit Dialog's popup, in both orders, with `holdExit`? | yes. The popup is held while `holdExit` is on, and released when it's off |
+| P2d | what happens to `style` when two writers set it? | the last writer replaces the whole attribute, unless a part merges through `forward`. A mount's inline writes win per property until the mount removes them |
+| P2e | can a ward's `subject` take a part that returns `undefined`? | only through `View.wrapPart` taking `undefined`, or a guard in the consumer. A plain `undefined` is a type error and throws |
+| P3 | where can a ward measure, without the consumer's help, before the DOM patch? | partly. Its `parts` for a reorder or an insert, and the removed row's finalizer. Not a keyed Subscription, not `beforeCommit`. A consumer's Command and `$.viewTransition` both need the consumer. There's no public hook before the flush |
+| P4a | is the starting style in the server HTML? | yes, and no mount runs there |
+| P4b | can `head` carry a `<style>`? | no. A `<link>` to a stylesheet and `h.el("style")` in the body both work |
+| P4c | can one Model field stay out of the encoded state? | a codec that encodes to `null` does it. `Schema.declare` and `Redacted` drop the whole ward and everything under it |
+| P4d | does hydration adopt the server's node, keeping the starting style? | yes |
+| P5 | must a consumer's `Scene` acknowledge ward mounts? | no, and it can't assert on them. A `Play` sees them |
+| P6 | does a Subscription carry a behaviour's `R`, live as long as the ward, and stay off the server? | yes, yes and yes. A headless ward can't take `Component.provide` |
+| P7 | what does a ward cost at 1,000 rows? | 1.9 KB a row for single wards and 1.5 KB for a list, against Effect UI's mount alone at 1.1 KB. About 15 ms to mount 1,000. A list makes a consumer re-render about 30% cheaper |
+
+## P0 (smoke): done
+
+A headless `Ward` whose part carries a stream mount, on the consumer's own `h.div`.
+`node run.mjs p0-smoke`:
+
+- The mount starts in the first commit, node connected, args `a`.
+- **A click's Model change reaches the mount before the next frame, in the click's task:**
+  click 318.4 → consumer `update` 318.5 → ward `parts` 319.0 → mount `changes` gets `b` 319.3 →
+  MutationObserver sees `b` 319.4 → next rAF 330.5.
+- On removal, the mount's Scope closes with its node still connected (550.8), then the node goes.
+- **Types:** a part for any element (`p.part((b) => …)`) types its node as `unknown`, so a mount
+  annotated `(node: HTMLElement)` is refused (TS2769); `(node: unknown)` narrowed at run time passes.

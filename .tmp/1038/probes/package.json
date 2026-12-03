@@ -1,0 +1,11 @@
+{
+  "name": "effect-ui-probes-1038",
+  "private": true,
+  "type": "module",
+  "description": "PROTOTYPE, throwaway: slice 0 probes of Effect UI for Wardic's binding (#1038). Pinned to Effect-TS/ui@9a74c82.",
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82",
+    "effect": "4.1.6"
+  }
+}

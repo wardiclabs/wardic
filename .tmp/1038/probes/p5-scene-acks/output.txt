@@ -1,0 +1,64 @@
+
+### S1 Scene(Consumer): make -> click next (message step) -> end; no acknowledgement
+PASS
+
+### S2 Scene(Consumer): expectMount(Track({ label: 'a' })) on the ward's part
+FAIL
+Error: Scene.expectMount: no rendered mount matches Track({"label":"a"}); mounts: nothing
+
+### S3 Scene(Consumer): mounted(TrackRow) on the list ward's rows
+FAIL
+Error: Scene.mounted: no rendered mount matches TrackRow; mounts: nothing
+
+### S4 Scene(Consumer): click remove (drops both wards, their part mounts never acknowledged) -> end
+PASS
+
+### S5 Scene(ConsumerOwn): make -> click next; own OwnMount not acknowledged
+FAIL
+Error: Scene.click: earlier work isn't settled or acknowledged:
+  - the mount OwnMount({}) on <section> started: end it with mounted, or acknowledge it running with expectMount
+
+### S6 Scene(ConsumerOwn): make -> end; own OwnMount not acknowledged, no message step
+FAIL
+Error: Scene.make: the test ends with work not settled or acknowledged:
+  - the mount OwnMount({}) on <section> started: end it with mounted, or acknowledge it running with expectMount
+
+
+### S7 Scene(ConsumerOwn): expectMount(OwnMount()) -> click next -> click remove -> end; ward mounts never named
+PASS
+
+### S8 Scene(Ward) itself, a view stand-in: make -> end; Track not acknowledged
+FAIL
+Error: Scene.make: the test ends with work not settled or acknowledged:
+  - the mount Track({"label":"a"}) on <div> started: end it with mounted, or acknowledge it running with expectMount
+
+
+### S9 Scene(Ward) itself: expectMount(Track({ label: 'a' })) -> end
+PASS
+
+### S10 HtmlScene(ConsumerOwn): expectMount(OwnMount()) -> click next -> end; ward mounts never named (HtmlScene, same rule?)
+PASS
+
+### S11 HtmlScene(ConsumerOwn): expectMount(TrackRow({ id: 'r1' }))
+FAIL
+Error: HtmlScene.expectMount: no rendered mount matches TrackRow({"id":"r1"}); mounts: OwnMount({})
+
+### P1 Play(ConsumerOwn): click next -> click remove -> end; nothing answered
+PASS
+
+### P2 Play(ConsumerOwn): expectMount(Track({ label: 'a' })), click next, expectMount(Track({ label: 'b' }))
+PASS
+
+### P3 Play(ConsumerOwn): expectMount(TrackRow({ id: 'r2' }))
+PASS
+
+### P4 Play(ConsumerOwn): mounted(TrackRow) with 3 rows live (expect: several match, listed)
+FAIL
+Error: HtmlPlay.mounted: 3 live mounts match TrackRow; mounts: Track({"label":"a"}) at /ConsumerOwn/Ward[] on <div>, TrackRow({"id":"r1"}) at /ConsumerOwn/ListWard[] on <li>, TrackRow({"id":"r2"}) at /ConsumerOwn/ListWard[] on <li>, TrackRow({"id":"r3"}) at /ConsumerOwn/ListWard[] on <li>, OwnMount({}) at /ConsumerOwn on <section>
+
+### P5 Play(ConsumerOwn): mounted(Locator.text('r2'), TrackRow); mounted(Track); mounted(OwnMount)
+PASS
+
+### P6 Play(ConsumerOwn): expectMount(Track({ label: 'zzz' })) (wrong args: lists the live mounts)
+FAIL
+Error: HtmlPlay.expectMount: no live mount matches Track({"label":"zzz"}); mounts: Track({"label":"a"}) at /ConsumerOwn/Ward[] on <div>, TrackRow({"id":"r1"}) at /ConsumerOwn/ListWard[] on <li>, TrackRow({"id":"r2"}) at /ConsumerOwn/ListWard[] on <li>, TrackRow({"id":"r3"}) at /ConsumerOwn/ListWard[] on <li>, OwnMount({}) at /ConsumerOwn on <section>

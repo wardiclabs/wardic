@@ -1,0 +1,1148 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p4-server-render",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 56,
+      "ev": "server-ids",
+      "where": "client",
+      "ids": [
+        "list",
+        "_1b_App_1b_Ward_2j_a_2l_-subject",
+        "_1b_App_1b_Ward_2j_b_2l_-subject",
+        "reveal",
+        "list-declare",
+        "_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+        "list-redacted",
+        "_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+        "list-transient",
+        "_1b_AppTransient_1b_TransWard_2j_a_2l_-subject"
+      ],
+      "stateKeys": {
+        "App": [
+          "/App",
+          "/App/Ward[a]",
+          "/App/Ward[a]/Leaf[]",
+          "/App/Ward[b]",
+          "/App/Ward[b]/Leaf[]",
+          "~deferred",
+          "~query"
+        ],
+        "AppDeclare": [
+          "/AppDeclare",
+          "~deferred",
+          "~query"
+        ],
+        "AppRedacted": [
+          "/AppRedacted",
+          "~deferred",
+          "~query"
+        ],
+        "AppTransient": [
+          "/AppTransient",
+          "/AppTransient/TransWard[a]",
+          "~deferred",
+          "~query"
+        ]
+      }
+    },
+    {
+      "at": 56.1,
+      "ev": "snap",
+      "where": "client",
+      "phase": "before-hydrate",
+      "root": "App",
+      "elements": [
+        {
+          "el": "div",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "ul#list",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_b_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "button#reveal",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 14,
+      "serverNodes": 14,
+      "serverNodesGone": []
+    },
+    {
+      "at": 56.1,
+      "ev": "snap",
+      "where": "client",
+      "phase": "before-hydrate",
+      "root": "AppDeclare",
+      "elements": [
+        {
+          "el": "ul#list-declare",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 7,
+      "serverNodes": 7,
+      "serverNodesGone": []
+    },
+    {
+      "at": 56.1,
+      "ev": "snap",
+      "where": "client",
+      "phase": "before-hydrate",
+      "root": "AppRedacted",
+      "elements": [
+        {
+          "el": "ul#list-redacted",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        }
+      ],
+      "serverNodesStillConnected": 11,
+      "serverNodes": 11,
+      "serverNodesGone": []
+    },
+    {
+      "at": 56.1,
+      "ev": "snap",
+      "where": "client",
+      "phase": "before-hydrate",
+      "root": "AppTransient",
+      "elements": [
+        {
+          "el": "ul#list-transient",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 5,
+      "serverNodes": 5,
+      "serverNodesGone": []
+    },
+    {
+      "at": 56.5,
+      "ev": "hydrate",
+      "where": "client",
+      "root": "App"
+    },
+    {
+      "at": 61.2,
+      "ev": "init",
+      "where": "client",
+      "component": "Ward"
+    },
+    {
+      "at": 61.3,
+      "ev": "parts",
+      "where": "client",
+      "component": "Ward",
+      "label": "a",
+      "id": "_1b_App_1b_Ward_2j_a_2l_-subject",
+      "createdOn": "server"
+    },
+    {
+      "at": 61.9,
+      "ev": "init",
+      "where": "client",
+      "component": "Leaf"
+    },
+    {
+      "at": 62.1,
+      "ev": "init",
+      "where": "client",
+      "component": "Ward"
+    },
+    {
+      "at": 62.2,
+      "ev": "parts",
+      "where": "client",
+      "component": "Ward",
+      "label": "b",
+      "id": "_1b_App_1b_Ward_2j_b_2l_-subject",
+      "createdOn": "server"
+    },
+    {
+      "at": 62.2,
+      "ev": "init",
+      "where": "client",
+      "component": "Leaf"
+    },
+    {
+      "at": 64.2,
+      "ev": "mount-start",
+      "where": "client",
+      "label": "a",
+      "id": "_1b_App_1b_Ward_2j_a_2l_-subject",
+      "connected": true,
+      "sameNodeAsServerHtml": true,
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 64.3,
+      "ev": "mount-start",
+      "where": "client",
+      "label": "b",
+      "id": "_1b_App_1b_Ward_2j_b_2l_-subject",
+      "connected": true,
+      "sameNodeAsServerHtml": true,
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 64.6,
+      "ev": "hydrate",
+      "where": "client",
+      "root": "AppDeclare"
+    },
+    {
+      "at": 64.8,
+      "ev": "init",
+      "where": "client",
+      "component": "DeclWard"
+    },
+    {
+      "at": 64.9,
+      "ev": "parts",
+      "where": "client",
+      "component": "DeclWard",
+      "label": "decl-a",
+      "id": "_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+      "createdOn": "client"
+    },
+    {
+      "at": 65.1,
+      "ev": "mount-start",
+      "where": "client",
+      "label": "decl-a",
+      "id": "_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+      "connected": true,
+      "sameNodeAsServerHtml": true,
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 65.1,
+      "ev": "hydrate",
+      "where": "client",
+      "root": "AppRedacted"
+    },
+    {
+      "at": 65.3,
+      "ev": "init",
+      "where": "client",
+      "component": "RedWard"
+    },
+    {
+      "at": 65.3,
+      "ev": "parts",
+      "where": "client",
+      "component": "RedWard",
+      "label": "red-a",
+      "id": "_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+      "createdOn": "client"
+    },
+    {
+      "at": 65.4,
+      "ev": "init",
+      "where": "client",
+      "component": "Leaf"
+    },
+    {
+      "at": 65.5,
+      "ev": "mount-start",
+      "where": "client",
+      "label": "red-a",
+      "id": "_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+      "connected": true,
+      "sameNodeAsServerHtml": true,
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 65.5,
+      "ev": "hydrate",
+      "where": "client",
+      "root": "AppTransient"
+    },
+    {
+      "at": 66.4,
+      "ev": "init",
+      "where": "client",
+      "component": "TransWard"
+    },
+    {
+      "at": 66.4,
+      "ev": "parts",
+      "where": "client",
+      "component": "TransWard",
+      "label": "trans-a",
+      "id": "_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+      "createdOn": "server",
+      "leavingA": 0,
+      "leavingB": 0
+    },
+    {
+      "at": 66.6,
+      "ev": "mount-start",
+      "where": "client",
+      "label": "trans-a",
+      "id": "_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+      "connected": true,
+      "sameNodeAsServerHtml": true,
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 66.7,
+      "ev": "adopted",
+      "where": "client"
+    },
+    {
+      "at": 66.8,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "hydration",
+      "root": "App",
+      "count": 2,
+      "records": [
+        {
+          "type": "childList",
+          "target": "div#root-App",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/App-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-App",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/App-->"
+          ]
+        }
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "hydration",
+      "root": "AppDeclare",
+      "count": 5,
+      "records": [
+        {
+          "type": "attributes",
+          "target": "li#_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+          "attribute": "data-created-on",
+          "oldValue": "server",
+          "newValue": "client",
+          "added": [],
+          "removed": []
+        },
+        {
+          "type": "childList",
+          "target": "ul#list-declare",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppDeclare/DeclWard[a]-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-AppDeclare",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppDeclare-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-AppDeclare",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppDeclare-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "ul#list-declare",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppDeclare/DeclWard[a]-->"
+          ]
+        }
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "hydration",
+      "root": "AppRedacted",
+      "count": 10,
+      "records": [
+        {
+          "type": "attributes",
+          "target": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "attribute": "data-created-on",
+          "oldValue": "server",
+          "newValue": "client",
+          "added": [],
+          "removed": []
+        },
+        {
+          "type": "attributes",
+          "target": "span",
+          "attribute": "data-leaf-created-on",
+          "oldValue": "server",
+          "newValue": "client",
+          "added": [],
+          "removed": []
+        },
+        {
+          "type": "childList",
+          "target": "span",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "#text \" leaf(server)\""
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "span",
+          "attribute": null,
+          "oldValue": null,
+          "added": [
+            "#text \" leaf(client)\""
+          ],
+          "removed": []
+        },
+        {
+          "type": "childList",
+          "target": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppRedacted/RedWard[a]/Leaf[]-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "ul#list-redacted",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppRedacted/RedWard[a]-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-AppRedacted",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppRedacted-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-AppRedacted",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppRedacted-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "ul#list-redacted",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppRedacted/RedWard[a]-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppRedacted/RedWard[a]/Leaf[]-->"
+          ]
+        }
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "hydration",
+      "root": "AppTransient",
+      "count": 2,
+      "records": [
+        {
+          "type": "childList",
+          "target": "div#root-AppTransient",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--[/AppTransient-->"
+          ]
+        },
+        {
+          "type": "childList",
+          "target": "div#root-AppTransient",
+          "attribute": null,
+          "oldValue": null,
+          "added": [],
+          "removed": [
+            "<!--]/AppTransient-->"
+          ]
+        }
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "snap",
+      "where": "client",
+      "phase": "adopted",
+      "root": "App",
+      "elements": [
+        {
+          "el": "div",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "ul#list",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_b_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "button#reveal",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 12,
+      "serverNodes": 14,
+      "serverNodesGone": [
+        "<!--[/App-->",
+        "<!--]/App-->"
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "snap",
+      "where": "client",
+      "phase": "adopted",
+      "root": "AppDeclare",
+      "elements": [
+        {
+          "el": "ul#list-declare",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 7,
+      "serverNodesGone": [
+        "<!--[/AppDeclare-->",
+        "<!--[/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare-->"
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "snap",
+      "where": "client",
+      "phase": "adopted",
+      "root": "AppRedacted",
+      "elements": [
+        {
+          "el": "ul#list-redacted",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        }
+      ],
+      "serverNodesStillConnected": 4,
+      "serverNodes": 11,
+      "serverNodesGone": [
+        "<!--[/AppRedacted-->",
+        "<!--[/AppRedacted/RedWard[a]-->",
+        "<!--[/AppRedacted/RedWard[a]/Leaf[]-->",
+        "#text \" leaf(server)\"",
+        "<!--]/AppRedacted/RedWard[a]/Leaf[]-->",
+        "<!--]/AppRedacted/RedWard[a]-->",
+        "<!--]/AppRedacted-->"
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "snap",
+      "where": "client",
+      "phase": "adopted",
+      "root": "AppTransient",
+      "elements": [
+        {
+          "el": "ul#list-transient",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 5,
+      "serverNodesGone": [
+        "<!--[/AppTransient-->",
+        "<!--]/AppTransient-->"
+      ]
+    },
+    {
+      "at": 66.9,
+      "ev": "head-after-adopted",
+      "where": "client",
+      "head": "<meta charset=\"utf-8\"><title>Ward title</title><title data-eui=\"\">Ward title</title><meta name=\"ward\" content=\"from-ward\" data-eui=\"\"><link rel=\"stylesheet\" href=\"data:text/css,.ward%7Bcolor:red%7D\" data-eui=\"\">",
+      "htmlAttrs": "<html data-ward-root=\"yes\" data-eui=\"data-ward-root\"><head><meta charset=\"utf-8\"><title>Ward title</title><title data-eu"
+    },
+    {
+      "at": 367.6,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "App",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 367.6,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppDeclare",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 367.6,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppRedacted",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 367.6,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppTransient",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 367.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "App",
+      "elements": [
+        {
+          "el": "div",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "ul#list",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_b_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "button#reveal",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 12,
+      "serverNodes": 14,
+      "serverNodesGone": [
+        "<!--[/App-->",
+        "<!--]/App-->"
+      ]
+    },
+    {
+      "at": 367.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppDeclare",
+      "elements": [
+        {
+          "el": "ul#list-declare",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 7,
+      "serverNodesGone": [
+        "<!--[/AppDeclare-->",
+        "<!--[/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare-->"
+      ]
+    },
+    {
+      "at": 367.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppRedacted",
+      "elements": [
+        {
+          "el": "ul#list-redacted",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        }
+      ],
+      "serverNodesStillConnected": 4,
+      "serverNodes": 11,
+      "serverNodesGone": [
+        "<!--[/AppRedacted-->",
+        "<!--[/AppRedacted/RedWard[a]-->",
+        "<!--[/AppRedacted/RedWard[a]/Leaf[]-->",
+        "#text \" leaf(server)\"",
+        "<!--]/AppRedacted/RedWard[a]/Leaf[]-->",
+        "<!--]/AppRedacted/RedWard[a]-->",
+        "<!--]/AppRedacted-->"
+      ]
+    },
+    {
+      "at": 367.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "300ms after adoption",
+      "root": "AppTransient",
+      "elements": [
+        {
+          "el": "ul#list-transient",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 5,
+      "serverNodesGone": [
+        "<!--[/AppTransient-->",
+        "<!--]/AppTransient-->"
+      ]
+    },
+    {
+      "at": 367.7,
+      "ev": "send",
+      "where": "client",
+      "msg": "Reveal"
+    },
+    {
+      "at": 368.6,
+      "ev": "parts",
+      "where": "client",
+      "component": "Ward",
+      "label": "a",
+      "id": "_1b_App_1b_Ward_2j_a_2l_-subject",
+      "createdOn": "server"
+    },
+    {
+      "at": 368.8,
+      "ev": "parts",
+      "where": "client",
+      "component": "Ward",
+      "label": "b",
+      "id": "_1b_App_1b_Ward_2j_b_2l_-subject",
+      "createdOn": "server"
+    },
+    {
+      "at": 468.7,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "App",
+      "count": 2,
+      "records": [
+        {
+          "type": "attributes",
+          "target": "li#_1b_App_1b_Ward_2j_a_2l_-subject",
+          "attribute": "style",
+          "oldValue": "opacity:0;transform:translateY(12px)",
+          "newValue": "opacity:1;transform:translateY(12px)",
+          "added": [],
+          "removed": []
+        },
+        {
+          "type": "attributes",
+          "target": "li#_1b_App_1b_Ward_2j_b_2l_-subject",
+          "attribute": "style",
+          "oldValue": "opacity:0;transform:translateY(12px)",
+          "newValue": "opacity:1;transform:translateY(12px)",
+          "added": [],
+          "removed": []
+        }
+      ]
+    },
+    {
+      "at": 468.7,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppDeclare",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 468.7,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppRedacted",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 468.7,
+      "ev": "mutations",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppTransient",
+      "count": 0,
+      "records": []
+    },
+    {
+      "at": 468.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "App",
+      "elements": [
+        {
+          "el": "div",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "ul#list",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_a_2l_-subject",
+          "style": "opacity:1;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "li#_1b_App_1b_Ward_2j_b_2l_-subject",
+          "style": "opacity:1;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        },
+        {
+          "el": "button#reveal",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 12,
+      "serverNodes": 14,
+      "serverNodesGone": [
+        "<!--[/App-->",
+        "<!--]/App-->"
+      ]
+    },
+    {
+      "at": 468.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppDeclare",
+      "elements": [
+        {
+          "el": "ul#list-declare",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 7,
+      "serverNodesGone": [
+        "<!--[/AppDeclare-->",
+        "<!--[/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare/DeclWard[a]-->",
+        "<!--]/AppDeclare-->"
+      ]
+    },
+    {
+      "at": 468.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppRedacted",
+      "elements": [
+        {
+          "el": "ul#list-redacted",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "client",
+          "serverNode": true
+        },
+        {
+          "el": "span",
+          "style": null,
+          "createdOn": null
+        }
+      ],
+      "serverNodesStillConnected": 4,
+      "serverNodes": 11,
+      "serverNodesGone": [
+        "<!--[/AppRedacted-->",
+        "<!--[/AppRedacted/RedWard[a]-->",
+        "<!--[/AppRedacted/RedWard[a]/Leaf[]-->",
+        "#text \" leaf(server)\"",
+        "<!--]/AppRedacted/RedWard[a]/Leaf[]-->",
+        "<!--]/AppRedacted/RedWard[a]-->",
+        "<!--]/AppRedacted-->"
+      ]
+    },
+    {
+      "at": 468.7,
+      "ev": "snap",
+      "where": "client",
+      "phase": "after Reveal",
+      "root": "AppTransient",
+      "elements": [
+        {
+          "el": "ul#list-transient",
+          "style": null,
+          "createdOn": null,
+          "serverNode": true
+        },
+        {
+          "el": "li#_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+          "style": "opacity:0;transform:translateY(12px)",
+          "createdOn": "server",
+          "serverNode": true
+        }
+      ],
+      "serverNodesStillConnected": 3,
+      "serverNodes": 5,
+      "serverNodesGone": [
+        "<!--[/AppTransient-->",
+        "<!--]/AppTransient-->"
+      ]
+    }
+  ],
+  "console": [
+    "warning: Head: an unmarked <title> comes before the marked one, so the browser shows the shell's"
+  ],
+  "pageErrors": []
+}

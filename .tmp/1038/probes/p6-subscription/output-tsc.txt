@@ -1,0 +1,13 @@
+p6-subscription/types.ts(37,14): error TS2322: Type 'string' is not assignable to type 'Tilt'.
+p6-subscription/types.ts(46,14): error TS2322: Type 'string' is not assignable to type 'Tilt'.
+p6-subscription/types.ts(51,86): error TS2345: Argument of type '<A, E>(effect: Effect<A, E, never>, options?: RunOptions | undefined) => Fiber<A, E>' is not assignable to parameter of type '(_: Effect<never, never, Tilt>) => Fiber<never, never>'.
+  Types of parameters 'effect' and '_' are incompatible.
+    Type 'Effect<never, never, Tilt>' is not assignable to type 'Effect<never, never, never>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+      Type 'Tilt' is not assignable to type 'never'.
+p6-subscription/types.ts(63,47): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'Headless<{}, never, { subject: Part<string, [], never>; }, Tilt, never, never, never, never, never>' is not assignable to parameter of type 'Any'.
+      Type 'Headless<{}, never, { subject: Part<string, [], never>; }, Tilt, never, never, never, never, never>' is missing the following properties from type 'Mountable<any, any, any, never>': view, layer, layerKeys, layerFailure, and 3 more.
+p6-subscription/types.ts(84,14): error TS2322: Type 'string' is not assignable to type 'Gauge'.
+p6-subscription/types.ts(90,14): error TS2322: Type 'string' is not assignable to type 'Gauge'.
+p6-subscription/types.ts(102,60): error TS2339: Property 'id' does not exist on type 'Current<{}, {}, QueryResults<QueryEntries<{}, {}>>>'.

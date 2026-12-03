@@ -1,0 +1,4002 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 77.6,
+      "ev": "mount-start",
+      "kind": "OtherMount",
+      "label": "a1",
+      "node": {
+        "tag": "div",
+        "id": "a1",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 77.9,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "a1",
+      "node": {
+        "tag": "div",
+        "id": "a1",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 77.9,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "a2",
+      "node": {
+        "tag": "div",
+        "id": "a2",
+        "connected": true,
+        "style": "color:red"
+      }
+    },
+    {
+      "at": 77.9,
+      "ev": "mount-start",
+      "kind": "OtherMount",
+      "label": "a2",
+      "node": {
+        "tag": "div",
+        "id": "a2",
+        "connected": true,
+        "style": "color:red"
+      }
+    },
+    {
+      "at": 78.3,
+      "ev": "mount-args",
+      "kind": "OtherMount",
+      "label": "a1",
+      "writes": {}
+    },
+    {
+      "at": 78.3,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "a1",
+      "writes": {}
+    },
+    {
+      "at": 78.4,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "a2",
+      "writes": {}
+    },
+    {
+      "at": 78.4,
+      "ev": "mount-args",
+      "kind": "OtherMount",
+      "label": "a2",
+      "writes": {}
+    },
+    {
+      "at": 281.5,
+      "ev": "snap",
+      "tag": "a:mounted",
+      "els": [
+        {
+          "tag": "div",
+          "id": "a1",
+          "role": null,
+          "ward": "a1",
+          "other": "a1",
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "OtherMount:a1",
+            "WardMount:a1"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "a2",
+          "role": null,
+          "ward": "a2",
+          "other": "a2",
+          "style": "color:red",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:a2",
+            "OtherMount:a2"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": true
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": true
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": true
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 283.70000076293945,
+      "ev": "driver",
+      "step": "a:remove"
+    },
+    {
+      "at": 285.6,
+      "ev": "mount-end",
+      "kind": "OtherMount",
+      "label": "a1",
+      "connected": true
+    },
+    {
+      "at": 285.6,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "a1",
+      "connected": true
+    },
+    {
+      "at": 285.6,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "a2",
+      "connected": true
+    },
+    {
+      "at": 285.7,
+      "ev": "mount-end",
+      "kind": "OtherMount",
+      "label": "a2",
+      "connected": true
+    },
+    {
+      "at": 488.6,
+      "ev": "b3-second-onMount",
+      "threw": true,
+      "message": "onMount(ConsumerMount): this element already has the mount ConsumerMount, and an element takes one"
+    },
+    {
+      "at": 488.7,
+      "ev": "mount-start",
+      "kind": "ConsumerMount",
+      "label": "b1",
+      "node": {
+        "tag": "div",
+        "id": "b1",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 488.8,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "b1",
+      "node": {
+        "tag": "div",
+        "id": "b1",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 488.8,
+      "ev": "mount-start",
+      "kind": "ConsumerMount",
+      "label": "b2",
+      "node": {
+        "tag": "div",
+        "id": "b2",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 488.8,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "b2",
+      "node": {
+        "tag": "div",
+        "id": "b2",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 488.8,
+      "ev": "mount-start",
+      "kind": "ConsumerMount",
+      "label": "b3",
+      "node": {
+        "tag": "div",
+        "id": "b3",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 488.8,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "b3",
+      "node": {
+        "tag": "div",
+        "id": "b3",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 489.4,
+      "ev": "mount-args",
+      "kind": "ConsumerMount",
+      "label": "b1",
+      "writes": {}
+    },
+    {
+      "at": 489.4,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "b1",
+      "writes": {}
+    },
+    {
+      "at": 489.5,
+      "ev": "mount-args",
+      "kind": "ConsumerMount",
+      "label": "b2",
+      "writes": {}
+    },
+    {
+      "at": 489.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "b2",
+      "writes": {}
+    },
+    {
+      "at": 489.5,
+      "ev": "mount-args",
+      "kind": "ConsumerMount",
+      "label": "b3",
+      "writes": {}
+    },
+    {
+      "at": 489.6,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "b3",
+      "writes": {}
+    },
+    {
+      "at": 691.7,
+      "ev": "snap",
+      "tag": "b:mounted",
+      "els": [
+        {
+          "tag": "div",
+          "id": "b1",
+          "role": null,
+          "ward": "b1",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "ConsumerMount:b1",
+            "WardMount:b1"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "b2",
+          "role": null,
+          "ward": "b2",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "ConsumerMount:b2",
+            "WardMount:b2"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "b3",
+          "role": null,
+          "ward": "b3",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "ConsumerMount:b3",
+            "WardMount:b3"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": true
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": true
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": true
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": true
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": true
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 692.8000001907349,
+      "ev": "driver",
+      "step": "b:remove"
+    },
+    {
+      "at": 693.9,
+      "ev": "mount-end",
+      "kind": "ConsumerMount",
+      "label": "b1",
+      "connected": true
+    },
+    {
+      "at": 694,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "b1",
+      "connected": true
+    },
+    {
+      "at": 694,
+      "ev": "mount-end",
+      "kind": "ConsumerMount",
+      "label": "b2",
+      "connected": true
+    },
+    {
+      "at": 694.2,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "b2",
+      "connected": true
+    },
+    {
+      "at": 694.3,
+      "ev": "mount-end",
+      "kind": "ConsumerMount",
+      "label": "b3",
+      "connected": true
+    },
+    {
+      "at": 694.5,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "b3",
+      "connected": true
+    },
+    {
+      "at": 897.5,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d1",
+      "node": {
+        "tag": "div",
+        "id": "d1",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.5,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d2",
+      "node": {
+        "tag": "div",
+        "id": "d2",
+        "connected": true,
+        "style": "color:green"
+      }
+    },
+    {
+      "at": 897.5,
+      "ev": "mount-start",
+      "kind": "OtherMount",
+      "label": "d3",
+      "node": {
+        "tag": "div",
+        "id": "d3",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.5,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d3",
+      "node": {
+        "tag": "div",
+        "id": "d3",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d4",
+      "node": {
+        "tag": "div",
+        "id": "d4",
+        "connected": true,
+        "style": "color:red"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "OtherMount",
+      "label": "d4",
+      "node": {
+        "tag": "div",
+        "id": "d4",
+        "connected": true,
+        "style": "color:red"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d6",
+      "node": {
+        "tag": "div",
+        "id": "d6",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-wrote",
+      "kind": "WardMount",
+      "label": "d6",
+      "style": "opacity: 0.5; transform: translateX(5px); --wardic-x: 7;"
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d7",
+      "node": {
+        "tag": "div",
+        "id": "d7",
+        "connected": true,
+        "style": "color:green"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-wrote",
+      "kind": "WardMount",
+      "label": "d7",
+      "style": "color: green; opacity: 0.5; transform: translateX(5px); --wardic-x: 7;"
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d8",
+      "node": {
+        "tag": "div",
+        "id": "d8",
+        "connected": true,
+        "style": "color:green"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-wrote",
+      "kind": "WardMount",
+      "label": "d8",
+      "style": "color: green; opacity: 0.5; transform: translateX(5px); --wardic-x: 7;"
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d9",
+      "node": {
+        "tag": "div",
+        "id": "d9",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.6,
+      "ev": "mount-wrote",
+      "kind": "WardMount",
+      "label": "d9",
+      "style": "opacity:0;transform:translateY(12px)"
+    },
+    {
+      "at": 897.7,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d10",
+      "node": {
+        "tag": "div",
+        "id": "d10",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.7,
+      "ev": "mount-wrote",
+      "kind": "WardMount",
+      "label": "d10",
+      "style": "opacity: 0.5; transform: translateY(12px);"
+    },
+    {
+      "at": 897.8,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d5a",
+      "node": {
+        "tag": "div",
+        "id": "d5a",
+        "connected": true,
+        "style": "color:green;opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 897.9,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "d5b",
+      "node": {
+        "tag": "div",
+        "id": "d5b",
+        "connected": true,
+        "style": "color:green;opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d1",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d2",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "OtherMount",
+      "label": "d3",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d3",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d4",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "OtherMount",
+      "label": "d4",
+      "writes": {}
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d6",
+      "writes": {
+        "opacity": "0.5",
+        "transform": "translateX(5px)",
+        "--wardic-x": "7"
+      }
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d7",
+      "writes": {
+        "opacity": "0.5",
+        "transform": "translateX(5px)",
+        "--wardic-x": "7"
+      }
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d8",
+      "writes": {
+        "opacity": "0.5",
+        "transform": "translateX(5px)",
+        "--wardic-x": "7"
+      }
+    },
+    {
+      "at": 898.5,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d9",
+      "writes": {
+        "opacity": "0"
+      }
+    },
+    {
+      "at": 898.7,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d10",
+      "writes": {
+        "opacity": "0.5",
+        "release:opacity": "100"
+      }
+    },
+    {
+      "at": 898.7,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d5a",
+      "writes": {}
+    },
+    {
+      "at": 898.7,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "d5b",
+      "writes": {}
+    },
+    {
+      "at": 999.6,
+      "ev": "mount-released",
+      "kind": "WardMount",
+      "label": "d10",
+      "property": "opacity",
+      "style": "transform: translateY(12px);"
+    },
+    {
+      "at": 1100.3,
+      "ev": "snap",
+      "tag": "d:mounted",
+      "els": [
+        {
+          "tag": "div",
+          "id": "d1",
+          "role": null,
+          "ward": "d1",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d1"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d2",
+          "role": null,
+          "ward": "d2",
+          "other": null,
+          "style": "color:green",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d2"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d3",
+          "role": null,
+          "ward": "d3",
+          "other": "d3",
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "OtherMount:d3",
+            "WardMount:d3"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d4",
+          "role": null,
+          "ward": "d4",
+          "other": "d4",
+          "style": "color:red",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d4",
+            "OtherMount:d4"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d6",
+          "role": null,
+          "ward": "d6",
+          "other": null,
+          "style": "opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d6"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d7",
+          "role": null,
+          "ward": "d7",
+          "other": null,
+          "style": "color: green; opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d7"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d8",
+          "role": null,
+          "ward": "d8",
+          "other": null,
+          "style": "color: green; opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d8"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d9",
+          "role": null,
+          "ward": "d9",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d9"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d10",
+          "role": null,
+          "ward": "d10",
+          "other": null,
+          "style": "transform: translateY(12px);",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d10"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d5a",
+          "role": null,
+          "ward": "d5a",
+          "other": null,
+          "style": "color:green;opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d5a"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d5b",
+          "role": null,
+          "ward": "d5b",
+          "other": null,
+          "style": "color:green;opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d5b"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": true
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": true
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 1101.5,
+      "ev": "driver",
+      "step": "d:setD opacity 0.3, color blue, styleOn false"
+    },
+    {
+      "at": 1306.1,
+      "ev": "snap",
+      "tag": "d:after-view-patch",
+      "els": [
+        {
+          "tag": "div",
+          "id": "d1",
+          "role": null,
+          "ward": "d1",
+          "other": null,
+          "style": "opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d1"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d2",
+          "role": null,
+          "ward": "d2",
+          "other": null,
+          "style": "color:blue",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d2"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d3",
+          "role": null,
+          "ward": "d3",
+          "other": "d3",
+          "style": "opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "OtherMount:d3",
+            "WardMount:d3"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d4",
+          "role": null,
+          "ward": "d4",
+          "other": "d4",
+          "style": "color:red",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d4",
+            "OtherMount:d4"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d6",
+          "role": null,
+          "ward": "d6",
+          "other": null,
+          "style": "opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d6"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d7",
+          "role": null,
+          "ward": "d7",
+          "other": null,
+          "style": "color: blue; opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d7"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d8",
+          "role": null,
+          "ward": "d8",
+          "other": null,
+          "style": "opacity: 0.5; transform: translateX(5px); --wardic-x: 7;",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d8"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d9",
+          "role": null,
+          "ward": "d9",
+          "other": null,
+          "style": "opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d9"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d10",
+          "role": null,
+          "ward": "d10",
+          "other": null,
+          "style": "opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d10"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d5a",
+          "role": null,
+          "ward": "d5a",
+          "other": null,
+          "style": "color:blue;opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d5a"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "d5b",
+          "role": null,
+          "ward": "d5b",
+          "other": null,
+          "style": "color:blue;opacity:0.3;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:d5b"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": true
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": true
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": true
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 1307,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d1",
+      "connected": true
+    },
+    {
+      "at": 1307,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d2",
+      "connected": true
+    },
+    {
+      "at": 1307,
+      "ev": "mount-end",
+      "kind": "OtherMount",
+      "label": "d3",
+      "connected": true
+    },
+    {
+      "at": 1307,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d3",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d4",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "OtherMount",
+      "label": "d4",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d6",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d7",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d8",
+      "connected": true
+    },
+    {
+      "at": 1307.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d9",
+      "connected": true
+    },
+    {
+      "at": 1307.2,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d10",
+      "connected": true
+    },
+    {
+      "at": 1307.2,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d5a",
+      "connected": true
+    },
+    {
+      "at": 1307.2,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "d5b",
+      "connected": true
+    },
+    {
+      "at": 1662.3,
+      "ev": "update",
+      "msg": "SetHold",
+      "hold": true
+    },
+    {
+      "at": 1715.2000007629395,
+      "ev": "driver",
+      "step": "c1:click trigger"
+    },
+    {
+      "at": 1733.9,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": true
+    },
+    {
+      "at": 1736.6,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "c1",
+      "node": {
+        "tag": "div",
+        "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-popup",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0"
+      }
+    },
+    {
+      "at": 1747.9,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "c1",
+      "writes": {}
+    },
+    {
+      "at": 1798.4,
+      "ev": "dialog-settled",
+      "open": true
+    },
+    {
+      "at": 2040.7,
+      "ev": "snap",
+      "tag": "c1:open",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": true
+        },
+        {
+          "tag": "div",
+          "id": "c-portal",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-popup",
+          "role": "dialog",
+          "ward": "c1",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:c1"
+          ],
+          "dataOpen": true,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "c-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-close",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 2041.8000001907349,
+      "ev": "driver",
+      "step": "c1:Escape (holdExit true)"
+    },
+    {
+      "at": 2044,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": false
+    },
+    {
+      "at": 2347.2,
+      "ev": "snap",
+      "tag": "c1:closed+held 300ms",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "c-portal",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-popup",
+          "role": "dialog",
+          "ward": "c1",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:c1"
+          ],
+          "dataOpen": false,
+          "dataClosed": true,
+          "dataEnding": true,
+          "inert": true
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "c-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 2850.1,
+      "ev": "snap",
+      "tag": "c1:closed+held 800ms",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "c-portal",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-popup",
+          "role": "dialog",
+          "ward": "c1",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:c1"
+          ],
+          "dataOpen": false,
+          "dataClosed": true,
+          "dataEnding": true,
+          "inert": true
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_c1_2l__1b_Dialog_2j_c1_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "c-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 2851,
+      "ev": "driver",
+      "step": "c1:holdExit false"
+    },
+    {
+      "at": 2851.8,
+      "ev": "update",
+      "msg": "SetHold",
+      "hold": false
+    },
+    {
+      "at": 2852.8,
+      "ev": "dialog-settled",
+      "open": false
+    },
+    {
+      "at": 2854.4,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "c1",
+      "connected": true
+    },
+    {
+      "at": 3254.3,
+      "ev": "snap",
+      "tag": "c1:released",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 3610,
+      "ev": "driver",
+      "step": "c2:click trigger"
+    },
+    {
+      "at": 3615.3,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": true
+    },
+    {
+      "at": 3616.2,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "c2",
+      "node": {
+        "tag": "div",
+        "id": "_1b_App_1b_Ward_2j_c2_2l__1b_Dialog_2j_c2_2l_-popup",
+        "connected": true,
+        "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0"
+      }
+    },
+    {
+      "at": 3631,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "c2",
+      "writes": {}
+    },
+    {
+      "at": 3681.3,
+      "ev": "dialog-settled",
+      "open": true
+    },
+    {
+      "at": 3918,
+      "ev": "snap",
+      "tag": "c2:open",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": true
+        },
+        {
+          "tag": "div",
+          "id": "c-portal",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_c2_2l__1b_Dialog_2j_c2_2l_-popup",
+          "role": "dialog",
+          "ward": "c2",
+          "other": null,
+          "style": "opacity:0;transform:translateY(12px);--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:c2"
+          ],
+          "dataOpen": true,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_c2_2l__1b_Dialog_2j_c2_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "c-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-close",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 3918.7000007629395,
+      "ev": "driver",
+      "step": "c2:click close"
+    },
+    {
+      "at": 3932.2,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": false
+    },
+    {
+      "at": 3947.9,
+      "ev": "dialog-settled",
+      "open": false
+    },
+    {
+      "at": 3948.2,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "c2",
+      "connected": true
+    },
+    {
+      "at": 4335.1,
+      "ev": "snap",
+      "tag": "c2:closed",
+      "els": [
+        {
+          "tag": "button",
+          "id": "c-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "c-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 4691.3,
+      "ev": "snap",
+      "tag": "e1:closed",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": "",
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 4692.200000762939,
+      "ev": "driver",
+      "step": "e1:click trigger"
+    },
+    {
+      "at": 4698.3,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": true
+    },
+    {
+      "at": 4699,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "e1",
+      "node": {
+        "tag": "div",
+        "id": "e-portal",
+        "connected": true,
+        "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit;opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 4714.2,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "e1",
+      "writes": {}
+    },
+    {
+      "at": 4764.8,
+      "ev": "dialog-settled",
+      "open": true
+    },
+    {
+      "at": 5001.2,
+      "ev": "snap",
+      "tag": "e1:open",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "e-portal",
+          "role": null,
+          "ward": "e1",
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit;opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:e1"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_e1_2l__1b_Dialog_2j_e1_2l_-popup",
+          "role": "dialog",
+          "ward": null,
+          "other": null,
+          "style": "--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": true,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_e1_2l__1b_Dialog_2j_e1_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "e-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "e-close",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 5002.10000038147,
+      "ev": "driver",
+      "step": "e1:click close"
+    },
+    {
+      "at": 5015.3,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": false
+    },
+    {
+      "at": 5031,
+      "ev": "dialog-settled",
+      "open": false
+    },
+    {
+      "at": 5031.3,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "e1",
+      "connected": true
+    },
+    {
+      "at": 5418.7,
+      "ev": "snap",
+      "tag": "e1:closed again",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "e-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 5774.1,
+      "ev": "snap",
+      "tag": "e2:closed",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": "",
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 5774.900000572205,
+      "ev": "driver",
+      "step": "e2:click trigger"
+    },
+    {
+      "at": 5781.7,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": true
+    },
+    {
+      "at": 5782.4,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "label": "e2",
+      "node": {
+        "tag": "div",
+        "id": "e-portal",
+        "connected": true,
+        "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit;opacity:0;transform:translateY(12px)"
+      }
+    },
+    {
+      "at": 5798.3,
+      "ev": "mount-args",
+      "kind": "WardMount",
+      "label": "e2",
+      "writes": {}
+    },
+    {
+      "at": 5848.2,
+      "ev": "dialog-settled",
+      "open": true
+    },
+    {
+      "at": 6085.1,
+      "ev": "snap",
+      "tag": "e2:open",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "e-portal",
+          "role": null,
+          "ward": "e2",
+          "other": null,
+          "style": "position:fixed;inset:0;width:auto;height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit;opacity:0;transform:translateY(12px)",
+          "connected": true,
+          "mountedAs": [
+            "WardMount:e2"
+          ],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "div",
+          "id": "_1b_App_1b_Ward_2j_e2_2l__1b_Dialog_2j_e2_2l_-popup",
+          "role": "dialog",
+          "ward": null,
+          "other": null,
+          "style": "--nested-dialogs:0",
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": true,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "h2",
+          "id": "_1b_App_1b_Ward_2j_e2_2l__1b_Dialog_2j_e2_2l_-title",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        },
+        {
+          "tag": "button",
+          "id": "e-close",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "e-close",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e2",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "at": 6086,
+      "ev": "driver",
+      "step": "e2:click close"
+    },
+    {
+      "at": 6098.5,
+      "ev": "update",
+      "msg": "SetOpen",
+      "open": false
+    },
+    {
+      "at": 6114.8,
+      "ev": "dialog-settled",
+      "open": false
+    },
+    {
+      "at": 6115.1,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "label": "e2",
+      "connected": true
+    },
+    {
+      "at": 6501.1,
+      "ev": "snap",
+      "tag": "e2:closed again",
+      "els": [
+        {
+          "tag": "button",
+          "id": "e-trigger",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "button",
+        "id": "e-trigger",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": null,
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e2",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 6704,
+      "ev": "driver",
+      "step": "eThrow:show"
+    },
+    {
+      "at": 7010,
+      "ev": "snap",
+      "tag": "eThrow:after show",
+      "els": [],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": "",
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e2",
+          "connected": false
+        }
+      ]
+    },
+    {
+      "at": 7011,
+      "ev": "driver",
+      "step": "eThrow:show none"
+    },
+    {
+      "at": 7214.4,
+      "ev": "snap",
+      "tag": "eThrow:after show none",
+      "els": [
+        {
+          "tag": "div",
+          "id": "none",
+          "role": null,
+          "ward": null,
+          "other": null,
+          "style": null,
+          "connected": true,
+          "mountedAs": [],
+          "dataOpen": false,
+          "dataClosed": false,
+          "dataEnding": false,
+          "inert": false
+        }
+      ],
+      "active": {
+        "tag": "body",
+        "id": "",
+        "role": null,
+        "ward": null,
+        "other": null,
+        "style": "",
+        "connected": true,
+        "mountedAs": [],
+        "dataOpen": false,
+        "dataClosed": false,
+        "dataEnding": false,
+        "inert": false
+      },
+      "mountedNodes": [
+        {
+          "key": "OtherMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:a2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:a2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b1",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b2",
+          "connected": false
+        },
+        {
+          "key": "ConsumerMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:b3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d2",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d3",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d4",
+          "connected": false
+        },
+        {
+          "key": "OtherMount:d4",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d6",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d7",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d8",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d9",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d10",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5a",
+          "connected": false
+        },
+        {
+          "key": "WardMount:d5b",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:c2",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e1",
+          "connected": false
+        },
+        {
+          "key": "WardMount:e2",
+          "connected": false
+        }
+      ]
+    }
+  ],
+  "console": [
+    "log: [03:38:52.868] ERROR (#162): /App/Ward[eThrow]/Dialog[eThrow] failed in view Error: /App/Ward[eThrow]: a part takes an element builder, such as h.button\n    at Object.subject (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:31087:13)\n    at view (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:40301:44)\n    at expand (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:29713:14)\n    at ~content (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:34504:21)\n    at draw (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32093:21)\n    at viewOf (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32099:20)\n    at start (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32146:20)\n    at mountChild (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32355:14)\n    at create (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32496:9)\n    at start (file:///home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p2-parts-one-element/dist/page.js:32152:21)"
+  ],
+  "pageErrors": []
+}

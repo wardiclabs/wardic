@@ -1,0 +1,2071 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p1-frame-order",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 57.1,
+      "ev": "script-start",
+      "frame": 0,
+      "inside": "-"
+    },
+    {
+      "at": 65.2,
+      "ev": "parts",
+      "frame": 0,
+      "inside": "-",
+      "label": "a"
+    },
+    {
+      "at": 65.7,
+      "ev": "parts",
+      "frame": 0,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 66.1,
+      "ev": "mount-start",
+      "frame": 0,
+      "inside": "-",
+      "label": "a",
+      "id": "subject",
+      "connected": true
+    },
+    {
+      "at": 66.4,
+      "ev": "mount-start",
+      "frame": 0,
+      "inside": "-",
+      "label": "third",
+      "id": "subject3",
+      "connected": true,
+      "direct": true
+    },
+    {
+      "at": 66.6,
+      "ev": "changes",
+      "frame": 0,
+      "inside": "-",
+      "label": "third",
+      "id": "subject3",
+      "domText": "third",
+      "connected": true,
+      "direct": true
+    },
+    {
+      "at": 66.8,
+      "ev": "script-end",
+      "frame": 0,
+      "inside": "-"
+    },
+    {
+      "at": 66.9,
+      "ev": "mutation",
+      "frame": 0,
+      "inside": "-",
+      "text": "a",
+      "records": 1
+    },
+    {
+      "at": 66.9,
+      "ev": "script-microtask",
+      "frame": 0,
+      "inside": "-"
+    },
+    {
+      "at": 67,
+      "ev": "raf",
+      "frame": 1,
+      "inside": "mine",
+      "time": 62.1,
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 69,
+      "ev": "changes",
+      "frame": 1,
+      "inside": "-",
+      "label": "a",
+      "id": "subject",
+      "domText": "a",
+      "domAttr": "a",
+      "connected": true
+    },
+    {
+      "at": 69,
+      "ev": "script-timeout",
+      "frame": 1,
+      "inside": "-"
+    },
+    {
+      "at": 78.9,
+      "ev": "raf",
+      "frame": 2,
+      "inside": "mine",
+      "time": 78.8,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 79.2,
+      "ev": "paint",
+      "frame": 2,
+      "inside": "-",
+      "name": "first-paint",
+      "startTime": 72
+    },
+    {
+      "at": 79.2,
+      "ev": "paint",
+      "frame": 2,
+      "inside": "-",
+      "name": "first-contentful-paint",
+      "startTime": 72
+    },
+    {
+      "at": 95.5,
+      "ev": "raf",
+      "frame": 3,
+      "inside": "mine",
+      "time": 95.4,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 112.5,
+      "ev": "raf",
+      "frame": 4,
+      "inside": "mine",
+      "time": 112.1,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 129.6,
+      "ev": "raf",
+      "frame": 5,
+      "inside": "mine",
+      "time": 128.7,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 146.1,
+      "ev": "raf",
+      "frame": 6,
+      "inside": "mine",
+      "time": 145.4,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 162.6,
+      "ev": "raf",
+      "frame": 7,
+      "inside": "mine",
+      "time": 162.1,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 179.2,
+      "ev": "raf",
+      "frame": 8,
+      "inside": "mine",
+      "time": 178.7,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 196.2,
+      "ev": "raf",
+      "frame": 9,
+      "inside": "mine",
+      "time": 195.4,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 212.6,
+      "ev": "raf",
+      "frame": 10,
+      "inside": "mine",
+      "time": 212.1,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 229.5,
+      "ev": "raf",
+      "frame": 11,
+      "inside": "mine",
+      "time": 228.8,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 237,
+      "ev": "=== a: click"
+    },
+    {
+      "at": 245.6,
+      "ev": "raf",
+      "frame": 12,
+      "inside": "mine",
+      "time": 245.4,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 262.8,
+      "ev": "raf",
+      "frame": 13,
+      "inside": "mine",
+      "time": 262,
+      "seen": "a",
+      "subjects": {
+        "subject": "a|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 266.9,
+      "ev": "click",
+      "frame": 13,
+      "inside": "-",
+      "target": "next"
+    },
+    {
+      "at": 267.2,
+      "ev": "update",
+      "frame": 13,
+      "inside": "-",
+      "msg": "ClickedNext"
+    },
+    {
+      "at": 267.7,
+      "ev": "parts",
+      "frame": 13,
+      "inside": "-",
+      "label": "b"
+    },
+    {
+      "at": 267.9,
+      "ev": "changes",
+      "frame": 13,
+      "inside": "-",
+      "label": "b",
+      "id": "subject",
+      "domText": "b",
+      "domAttr": "b",
+      "connected": true
+    },
+    {
+      "at": 267.9,
+      "ev": "parts",
+      "frame": 13,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 268,
+      "ev": "mutation",
+      "frame": 13,
+      "inside": "-",
+      "text": "b",
+      "records": 2
+    },
+    {
+      "at": 278.9,
+      "ev": "raf",
+      "frame": 14,
+      "inside": "mine",
+      "time": 278.7,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 295.6,
+      "ev": "raf",
+      "frame": 15,
+      "inside": "mine",
+      "time": 295.4,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 312.4,
+      "ev": "raf",
+      "frame": 16,
+      "inside": "mine",
+      "time": 312,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 329.4,
+      "ev": "raf",
+      "frame": 17,
+      "inside": "mine",
+      "time": 328.8,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 346,
+      "ev": "raf",
+      "frame": 18,
+      "inside": "mine",
+      "time": 345.4,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 362.7,
+      "ev": "raf",
+      "frame": 19,
+      "inside": "mine",
+      "time": 362,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 379.3,
+      "ev": "raf",
+      "frame": 20,
+      "inside": "mine",
+      "time": 378.7,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 395.8,
+      "ev": "raf",
+      "frame": 21,
+      "inside": "mine",
+      "time": 395.4,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 412.5,
+      "ev": "raf",
+      "frame": 22,
+      "inside": "mine",
+      "time": 412.1,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 420.79999923706055,
+      "ev": "=== a(i): Command"
+    },
+    {
+      "at": 429,
+      "ev": "raf",
+      "frame": 23,
+      "inside": "mine",
+      "time": 428.8,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 445.8,
+      "ev": "raf",
+      "frame": 24,
+      "inside": "mine",
+      "time": 445.4,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 448.1,
+      "ev": "click",
+      "frame": 24,
+      "inside": "-",
+      "target": "cmd"
+    },
+    {
+      "at": 448.2,
+      "ev": "update",
+      "frame": 24,
+      "inside": "-",
+      "msg": "ClickedCmd"
+    },
+    {
+      "at": 449,
+      "ev": "cmd-start",
+      "frame": 24,
+      "inside": "-"
+    },
+    {
+      "at": 449.3,
+      "ev": "parts",
+      "frame": 24,
+      "inside": "-",
+      "label": "b"
+    },
+    {
+      "at": 449.3,
+      "ev": "parts",
+      "frame": 24,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 462.2,
+      "ev": "raf",
+      "frame": 25,
+      "inside": "mine",
+      "time": 462,
+      "seen": "b",
+      "subjects": {
+        "subject": "b|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 479.4,
+      "ev": "cmd-end",
+      "frame": 25,
+      "inside": "-"
+    },
+    {
+      "at": 479.8,
+      "ev": "update",
+      "frame": 25,
+      "inside": "-",
+      "msg": "CompletedDelay"
+    },
+    {
+      "at": 480,
+      "ev": "parts",
+      "frame": 25,
+      "inside": "-",
+      "label": "c"
+    },
+    {
+      "at": 480.1,
+      "ev": "changes",
+      "frame": 25,
+      "inside": "-",
+      "label": "c",
+      "id": "subject",
+      "domText": "c",
+      "domAttr": "c",
+      "connected": true
+    },
+    {
+      "at": 480.1,
+      "ev": "parts",
+      "frame": 25,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 480.2,
+      "ev": "mutation",
+      "frame": 25,
+      "inside": "-",
+      "text": "c",
+      "records": 2
+    },
+    {
+      "at": 480.2,
+      "ev": "raf",
+      "frame": 26,
+      "inside": "mine",
+      "time": 478.7,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 496.2,
+      "ev": "raf",
+      "frame": 27,
+      "inside": "mine",
+      "time": 495.4,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 512.2,
+      "ev": "raf",
+      "frame": 28,
+      "inside": "mine",
+      "time": 512.1,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 528.8,
+      "ev": "raf",
+      "frame": 29,
+      "inside": "mine",
+      "time": 528.8,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 545.9,
+      "ev": "raf",
+      "frame": 30,
+      "inside": "mine",
+      "time": 545.4,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 562.8,
+      "ev": "raf",
+      "frame": 31,
+      "inside": "mine",
+      "time": 562,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 579.3,
+      "ev": "raf",
+      "frame": 32,
+      "inside": "mine",
+      "time": 578.7,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 596.2,
+      "ev": "raf",
+      "frame": 33,
+      "inside": "mine",
+      "time": 595.3,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 612.7,
+      "ev": "raf",
+      "frame": 34,
+      "inside": "mine",
+      "time": 612.1,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 629.4,
+      "ev": "raf",
+      "frame": 35,
+      "inside": "mine",
+      "time": 628.7,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 646,
+      "ev": "raf",
+      "frame": 36,
+      "inside": "mine",
+      "time": 645.3,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 652.3999996185303,
+      "ev": "=== a(ii): Subscription"
+    },
+    {
+      "at": 662.3,
+      "ev": "raf",
+      "frame": 37,
+      "inside": "mine",
+      "time": 662,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 679.5,
+      "ev": "raf",
+      "frame": 38,
+      "inside": "mine",
+      "time": 678.7,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 683.1,
+      "ev": "click",
+      "frame": 38,
+      "inside": "-",
+      "target": "sub"
+    },
+    {
+      "at": 683.2,
+      "ev": "update",
+      "frame": 38,
+      "inside": "-",
+      "msg": "ClickedSub"
+    },
+    {
+      "at": 684,
+      "ev": "parts",
+      "frame": 38,
+      "inside": "-",
+      "label": "c"
+    },
+    {
+      "at": 684.1,
+      "ev": "parts",
+      "frame": 38,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 695.6,
+      "ev": "raf",
+      "frame": 39,
+      "inside": "mine",
+      "time": 695.4,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 712.7,
+      "ev": "raf",
+      "frame": 40,
+      "inside": "mine",
+      "time": 712,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 729.3,
+      "ev": "raf",
+      "frame": 41,
+      "inside": "mine",
+      "time": 728.7,
+      "seen": "c",
+      "subjects": {
+        "subject": "c|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 736.4,
+      "ev": "sub-emit",
+      "frame": 41,
+      "inside": "-"
+    },
+    {
+      "at": 736.5,
+      "ev": "update",
+      "frame": 41,
+      "inside": "-",
+      "msg": "Ticked",
+      "ticks": 1
+    },
+    {
+      "at": 736.9,
+      "ev": "parts",
+      "frame": 41,
+      "inside": "-",
+      "label": "t1"
+    },
+    {
+      "at": 737,
+      "ev": "changes",
+      "frame": 41,
+      "inside": "-",
+      "label": "t1",
+      "id": "subject",
+      "domText": "t1",
+      "domAttr": "t1",
+      "connected": true
+    },
+    {
+      "at": 737.1,
+      "ev": "parts",
+      "frame": 41,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 737.1,
+      "ev": "mutation",
+      "frame": 41,
+      "inside": "-",
+      "text": "t1",
+      "records": 2
+    },
+    {
+      "at": 746,
+      "ev": "raf",
+      "frame": 42,
+      "inside": "mine",
+      "time": 745.4,
+      "seen": "t1",
+      "subjects": {
+        "subject": "t1|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 762.7,
+      "ev": "raf",
+      "frame": 43,
+      "inside": "mine",
+      "time": 762.1,
+      "seen": "t1",
+      "subjects": {
+        "subject": "t1|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 777.2,
+      "ev": "sub-emit",
+      "frame": 43,
+      "inside": "-"
+    },
+    {
+      "at": 777.3,
+      "ev": "update",
+      "frame": 43,
+      "inside": "-",
+      "msg": "Ticked",
+      "ticks": 2
+    },
+    {
+      "at": 777.5,
+      "ev": "parts",
+      "frame": 43,
+      "inside": "-",
+      "label": "t2"
+    },
+    {
+      "at": 777.7,
+      "ev": "changes",
+      "frame": 43,
+      "inside": "-",
+      "label": "t2",
+      "id": "subject",
+      "domText": "t2",
+      "domAttr": "t2",
+      "connected": true
+    },
+    {
+      "at": 777.7,
+      "ev": "parts",
+      "frame": 43,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 777.8,
+      "ev": "mutation",
+      "frame": 43,
+      "inside": "-",
+      "text": "t2",
+      "records": 2
+    },
+    {
+      "at": 779.3,
+      "ev": "raf",
+      "frame": 44,
+      "inside": "mine",
+      "time": 778.7,
+      "seen": "t2",
+      "subjects": {
+        "subject": "t2|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 796.2,
+      "ev": "raf",
+      "frame": 45,
+      "inside": "mine",
+      "time": 795.3,
+      "seen": "t2",
+      "subjects": {
+        "subject": "t2|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 812.7,
+      "ev": "raf",
+      "frame": 46,
+      "inside": "mine",
+      "time": 812,
+      "seen": "t2",
+      "subjects": {
+        "subject": "t2|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 817.9,
+      "ev": "sub-emit",
+      "frame": 46,
+      "inside": "-"
+    },
+    {
+      "at": 818,
+      "ev": "update",
+      "frame": 46,
+      "inside": "-",
+      "msg": "Ticked",
+      "ticks": 3
+    },
+    {
+      "at": 818.5,
+      "ev": "parts",
+      "frame": 46,
+      "inside": "-",
+      "label": "t3"
+    },
+    {
+      "at": 818.5,
+      "ev": "changes",
+      "frame": 46,
+      "inside": "-",
+      "label": "t3",
+      "id": "subject",
+      "domText": "t3",
+      "domAttr": "t3",
+      "connected": true
+    },
+    {
+      "at": 818.5,
+      "ev": "parts",
+      "frame": 46,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 818.6,
+      "ev": "mutation",
+      "frame": 46,
+      "inside": "-",
+      "text": "t3",
+      "records": 2
+    },
+    {
+      "at": 829.3,
+      "ev": "raf",
+      "frame": 47,
+      "inside": "mine",
+      "time": 828.7,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 846.1,
+      "ev": "raf",
+      "frame": 48,
+      "inside": "mine",
+      "time": 845.4,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 862.9,
+      "ev": "raf",
+      "frame": 49,
+      "inside": "mine",
+      "time": 862,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 879.1,
+      "ev": "raf",
+      "frame": 50,
+      "inside": "mine",
+      "time": 878.7,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 896.1,
+      "ev": "raf",
+      "frame": 51,
+      "inside": "mine",
+      "time": 895.3,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 912.7,
+      "ev": "raf",
+      "frame": 52,
+      "inside": "mine",
+      "time": 912,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 929.4,
+      "ev": "raf",
+      "frame": 53,
+      "inside": "mine",
+      "time": 928.7,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 946.1,
+      "ev": "raf",
+      "frame": 54,
+      "inside": "mine",
+      "time": 945.4,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 962.7,
+      "ev": "raf",
+      "frame": 55,
+      "inside": "mine",
+      "time": 962,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 979.4,
+      "ev": "raf",
+      "frame": 56,
+      "inside": "mine",
+      "time": 978.6,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 987.5999994277954,
+      "ev": "=== b: onAnimationFrame"
+    },
+    {
+      "at": 995.6,
+      "ev": "raf",
+      "frame": 57,
+      "inside": "mine",
+      "time": 995.4,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1012.5,
+      "ev": "raf",
+      "frame": 58,
+      "inside": "mine",
+      "time": 1012,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1014.6,
+      "ev": "click",
+      "frame": 58,
+      "inside": "-",
+      "target": "anim"
+    },
+    {
+      "at": 1014.6,
+      "ev": "update",
+      "frame": 58,
+      "inside": "-",
+      "msg": "ClickedAnim"
+    },
+    {
+      "at": 1014.9,
+      "ev": "parts",
+      "frame": 58,
+      "inside": "-",
+      "label": "t3"
+    },
+    {
+      "at": 1014.9,
+      "ev": "parts",
+      "frame": 58,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 1028.9,
+      "ev": "raf",
+      "frame": 59,
+      "inside": "mine",
+      "time": 1028.7,
+      "seen": "t3",
+      "subjects": {
+        "subject": "t3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1028.9,
+      "ev": "eui-raf-start",
+      "frame": 59,
+      "inside": "eui",
+      "time": 1028.7
+    },
+    {
+      "at": 1029,
+      "ev": "update",
+      "frame": 59,
+      "inside": "eui",
+      "msg": "Framed",
+      "frames": 1,
+      "delta": 14
+    },
+    {
+      "at": 1029,
+      "ev": "eui-raf-end",
+      "frame": 59,
+      "inside": "eui"
+    },
+    {
+      "at": 1029.1,
+      "ev": "parts",
+      "frame": 59,
+      "inside": "-",
+      "label": "f1"
+    },
+    {
+      "at": 1029.2,
+      "ev": "changes",
+      "frame": 59,
+      "inside": "-",
+      "label": "f1",
+      "id": "subject",
+      "domText": "f1",
+      "domAttr": "f1",
+      "connected": true
+    },
+    {
+      "at": 1029.3,
+      "ev": "parts",
+      "frame": 59,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 1029.3,
+      "ev": "eui-raf-microtasks-after",
+      "frame": 59,
+      "inside": "-"
+    },
+    {
+      "at": 1029.3,
+      "ev": "mutation",
+      "frame": 59,
+      "inside": "-",
+      "text": "f1",
+      "records": 2
+    },
+    {
+      "at": 1029.3,
+      "ev": "raf-late",
+      "frame": 59,
+      "inside": "late",
+      "time": 1028.7,
+      "seen": "f1",
+      "text": "f1"
+    },
+    {
+      "at": 1046.1,
+      "ev": "raf",
+      "frame": 60,
+      "inside": "mine",
+      "time": 1045.4,
+      "seen": "f1",
+      "subjects": {
+        "subject": "f1|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1046.1,
+      "ev": "eui-raf-start",
+      "frame": 60,
+      "inside": "eui",
+      "time": 1045.4
+    },
+    {
+      "at": 1046.1,
+      "ev": "update",
+      "frame": 60,
+      "inside": "eui",
+      "msg": "Framed",
+      "frames": 2,
+      "delta": 16.7
+    },
+    {
+      "at": 1046.2,
+      "ev": "eui-raf-end",
+      "frame": 60,
+      "inside": "eui"
+    },
+    {
+      "at": 1046.4,
+      "ev": "parts",
+      "frame": 60,
+      "inside": "-",
+      "label": "f2"
+    },
+    {
+      "at": 1046.4,
+      "ev": "changes",
+      "frame": 60,
+      "inside": "-",
+      "label": "f2",
+      "id": "subject",
+      "domText": "f2",
+      "domAttr": "f2",
+      "connected": true
+    },
+    {
+      "at": 1046.4,
+      "ev": "parts",
+      "frame": 60,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 1046.4,
+      "ev": "eui-raf-microtasks-after",
+      "frame": 60,
+      "inside": "-"
+    },
+    {
+      "at": 1046.4,
+      "ev": "mutation",
+      "frame": 60,
+      "inside": "-",
+      "text": "f2",
+      "records": 2
+    },
+    {
+      "at": 1046.4,
+      "ev": "raf-late",
+      "frame": 60,
+      "inside": "late",
+      "time": 1045.4,
+      "seen": "f2",
+      "text": "f2"
+    },
+    {
+      "at": 1062.7,
+      "ev": "raf",
+      "frame": 61,
+      "inside": "mine",
+      "time": 1062,
+      "seen": "f2",
+      "subjects": {
+        "subject": "f2|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1062.7,
+      "ev": "eui-raf-start",
+      "frame": 61,
+      "inside": "eui",
+      "time": 1062
+    },
+    {
+      "at": 1062.8,
+      "ev": "update",
+      "frame": 61,
+      "inside": "eui",
+      "msg": "Framed",
+      "frames": 3,
+      "delta": 16.6
+    },
+    {
+      "at": 1062.9,
+      "ev": "eui-raf-end",
+      "frame": 61,
+      "inside": "eui"
+    },
+    {
+      "at": 1063,
+      "ev": "parts",
+      "frame": 61,
+      "inside": "-",
+      "label": "f3"
+    },
+    {
+      "at": 1063.1,
+      "ev": "changes",
+      "frame": 61,
+      "inside": "-",
+      "label": "f3",
+      "id": "subject",
+      "domText": "f3",
+      "domAttr": "f3",
+      "connected": true
+    },
+    {
+      "at": 1063.1,
+      "ev": "parts",
+      "frame": 61,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 1063.1,
+      "ev": "eui-raf-microtasks-after",
+      "frame": 61,
+      "inside": "-"
+    },
+    {
+      "at": 1063.2,
+      "ev": "mutation",
+      "frame": 61,
+      "inside": "-",
+      "text": "f3",
+      "records": 2
+    },
+    {
+      "at": 1063.2,
+      "ev": "raf-late",
+      "frame": 61,
+      "inside": "late",
+      "time": 1062,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1079.4,
+      "ev": "raf",
+      "frame": 62,
+      "inside": "mine",
+      "time": 1078.6,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1079.4,
+      "ev": "raf-late",
+      "frame": 62,
+      "inside": "late",
+      "time": 1078.6,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1096.1,
+      "ev": "raf",
+      "frame": 63,
+      "inside": "mine",
+      "time": 1095.4,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1096.1,
+      "ev": "raf-late",
+      "frame": 63,
+      "inside": "late",
+      "time": 1095.4,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1112.6,
+      "ev": "raf",
+      "frame": 64,
+      "inside": "mine",
+      "time": 1112,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1112.7,
+      "ev": "raf-late",
+      "frame": 64,
+      "inside": "late",
+      "time": 1112,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1129.3,
+      "ev": "raf",
+      "frame": 65,
+      "inside": "mine",
+      "time": 1128.7,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1129.4,
+      "ev": "raf-late",
+      "frame": 65,
+      "inside": "late",
+      "time": 1128.7,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1146,
+      "ev": "raf",
+      "frame": 66,
+      "inside": "mine",
+      "time": 1145.4,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1146,
+      "ev": "raf-late",
+      "frame": 66,
+      "inside": "late",
+      "time": 1145.4,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1162.7,
+      "ev": "raf",
+      "frame": 67,
+      "inside": "mine",
+      "time": 1162,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1162.7,
+      "ev": "raf-late",
+      "frame": 67,
+      "inside": "late",
+      "time": 1162,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1179.1,
+      "ev": "raf",
+      "frame": 68,
+      "inside": "mine",
+      "time": 1178.6,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1179.2,
+      "ev": "raf-late",
+      "frame": 68,
+      "inside": "late",
+      "time": 1178.6,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1196.1,
+      "ev": "raf",
+      "frame": 69,
+      "inside": "mine",
+      "time": 1195.4,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1196.1,
+      "ev": "raf-late",
+      "frame": 69,
+      "inside": "late",
+      "time": 1195.4,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1212.4,
+      "ev": "raf",
+      "frame": 70,
+      "inside": "mine",
+      "time": 1212,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1212.4,
+      "ev": "raf-late",
+      "frame": 70,
+      "inside": "late",
+      "time": 1212,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1217.3999996185303,
+      "ev": "=== c2: a later mount"
+    },
+    {
+      "at": 1228.9,
+      "ev": "raf",
+      "frame": 71,
+      "inside": "mine",
+      "time": 1228.7,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1228.9,
+      "ev": "raf-late",
+      "frame": 71,
+      "inside": "late",
+      "time": 1228.7,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1245.8,
+      "ev": "raf",
+      "frame": 72,
+      "inside": "mine",
+      "time": 1245.4,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "-",
+        "subject4": "-"
+      }
+    },
+    {
+      "at": 1245.8,
+      "ev": "raf-late",
+      "frame": 72,
+      "inside": "late",
+      "time": 1245.4,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1248.2,
+      "ev": "click",
+      "frame": 72,
+      "inside": "-",
+      "target": "add"
+    },
+    {
+      "at": 1248.2,
+      "ev": "update",
+      "frame": 72,
+      "inside": "-",
+      "msg": "ClickedAdd"
+    },
+    {
+      "at": 1248.3,
+      "ev": "parts",
+      "frame": 72,
+      "inside": "-",
+      "label": "f3"
+    },
+    {
+      "at": 1248.3,
+      "ev": "parts",
+      "frame": 72,
+      "inside": "-",
+      "label": "third"
+    },
+    {
+      "at": 1248.3,
+      "ev": "parts",
+      "frame": 72,
+      "inside": "-",
+      "label": "second"
+    },
+    {
+      "at": 1248.5,
+      "ev": "parts",
+      "frame": 72,
+      "inside": "-",
+      "label": "fourth"
+    },
+    {
+      "at": 1248.5,
+      "ev": "mount-start",
+      "frame": 72,
+      "inside": "-",
+      "label": "second",
+      "id": "subject2",
+      "connected": true
+    },
+    {
+      "at": 1248.6,
+      "ev": "mount-start",
+      "frame": 72,
+      "inside": "-",
+      "label": "fourth",
+      "id": "subject4",
+      "connected": true,
+      "direct": true
+    },
+    {
+      "at": 1248.6,
+      "ev": "changes",
+      "frame": 72,
+      "inside": "-",
+      "label": "fourth",
+      "id": "subject4",
+      "domText": "fourth",
+      "connected": true,
+      "direct": true
+    },
+    {
+      "at": 1248.6,
+      "ev": "mutation",
+      "frame": 72,
+      "inside": "-",
+      "text": "f3",
+      "records": 2
+    },
+    {
+      "at": 1262.2,
+      "ev": "raf",
+      "frame": 73,
+      "inside": "mine",
+      "time": 1262,
+      "seen": "f3",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1262.2,
+      "ev": "raf-late",
+      "frame": 73,
+      "inside": "late",
+      "time": 1262,
+      "seen": "f3",
+      "text": "f3"
+    },
+    {
+      "at": 1262.6,
+      "ev": "changes",
+      "frame": 73,
+      "inside": "-",
+      "label": "second",
+      "id": "subject2",
+      "domText": "second",
+      "domAttr": null,
+      "connected": true
+    },
+    {
+      "at": 1279.4,
+      "ev": "raf",
+      "frame": 74,
+      "inside": "mine",
+      "time": 1278.6,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1279.4,
+      "ev": "raf-late",
+      "frame": 74,
+      "inside": "late",
+      "time": 1278.6,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1296,
+      "ev": "raf",
+      "frame": 75,
+      "inside": "mine",
+      "time": 1295.4,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1296,
+      "ev": "raf-late",
+      "frame": 75,
+      "inside": "late",
+      "time": 1295.4,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1312.4,
+      "ev": "raf",
+      "frame": 76,
+      "inside": "mine",
+      "time": 1312,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1312.4,
+      "ev": "raf-late",
+      "frame": 76,
+      "inside": "late",
+      "time": 1312,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1329.4,
+      "ev": "raf",
+      "frame": 77,
+      "inside": "mine",
+      "time": 1328.6,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1329.4,
+      "ev": "raf-late",
+      "frame": 77,
+      "inside": "late",
+      "time": 1328.6,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1346.1,
+      "ev": "raf",
+      "frame": 78,
+      "inside": "mine",
+      "time": 1345.3,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1346.1,
+      "ev": "raf-late",
+      "frame": 78,
+      "inside": "late",
+      "time": 1345.3,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1362.5,
+      "ev": "raf",
+      "frame": 79,
+      "inside": "mine",
+      "time": 1362,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1362.5,
+      "ev": "raf-late",
+      "frame": 79,
+      "inside": "late",
+      "time": 1362,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1379.4,
+      "ev": "raf",
+      "frame": 80,
+      "inside": "mine",
+      "time": 1378.7,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1379.5,
+      "ev": "raf-late",
+      "frame": 80,
+      "inside": "late",
+      "time": 1378.7,
+      "seen": "second",
+      "text": "f3"
+    },
+    {
+      "at": 1396,
+      "ev": "raf",
+      "frame": 81,
+      "inside": "mine",
+      "time": 1395.3,
+      "seen": "second",
+      "subjects": {
+        "subject": "f3|0.25",
+        "subject3": "third|0.25",
+        "subject2": "second|0.25",
+        "subject4": "fourth|0.25"
+      }
+    },
+    {
+      "at": 1396,
+      "ev": "raf-late",
+      "frame": 81,
+      "inside": "late",
+      "time": 1395.3,
+      "seen": "second",
+      "text": "f3"
+    }
+  ],
+  "console": [],
+  "pageErrors": []
+}

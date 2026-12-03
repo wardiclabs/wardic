@@ -1,0 +1,331 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p6-subscription",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 58,
+      "ev": "page-start"
+    },
+    {
+      "at": 64.6,
+      "ev": "tilt-build",
+      "id": "tilt-1"
+    },
+    {
+      "at": 64.7,
+      "ev": "registry-build",
+      "id": "registry-1"
+    },
+    {
+      "at": 65.8,
+      "ev": "ward-init",
+      "label": "w1",
+      "token": "t1"
+    },
+    {
+      "at": 66.6,
+      "ev": "ward-subscriptions-fn",
+      "label": "w1",
+      "token": "t1"
+    },
+    {
+      "at": 67.1,
+      "ev": "mount-start",
+      "label": "w1",
+      "node": "div#subject-k0 connected=true",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1",
+      "registry": "registry-1",
+      "tilt": "tilt-1"
+    },
+    {
+      "at": 69.6,
+      "ev": "sub-start",
+      "label": "w1",
+      "token": "t1",
+      "tilt": "tilt-1",
+      "registry": "registry-1",
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 69.8,
+      "ev": "args",
+      "label": "w1",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1"
+    },
+    {
+      "at": 170.6,
+      "ev": "sub-tick",
+      "n": 1,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 271.3,
+      "ev": "sub-tick",
+      "n": 2,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 372.2,
+      "ev": "sub-tick",
+      "n": 3,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 438.2,
+      "ev": "driver",
+      "what": "click #rerender"
+    },
+    {
+      "at": 456,
+      "ev": "consumer-update",
+      "msg": "ClickedRerender"
+    },
+    {
+      "at": 472.4,
+      "ev": "sub-tick",
+      "n": 4,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 573.1,
+      "ev": "sub-tick",
+      "n": 5,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 673.4,
+      "ev": "sub-tick",
+      "n": 6,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 773.7,
+      "ev": "sub-tick",
+      "n": 7,
+      "element": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 809.3,
+      "ev": "driver",
+      "what": "click #swap-key"
+    },
+    {
+      "at": 821,
+      "ev": "consumer-update",
+      "msg": "ClickedSwapKey"
+    },
+    {
+      "at": 821.7,
+      "ev": "mount-end",
+      "node": "div#subject-k0 connected=true"
+    },
+    {
+      "at": 821.8,
+      "ev": "mount-start",
+      "label": "w1",
+      "node": "div#subject-k1 connected=true",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1",
+      "registry": "registry-1",
+      "tilt": "tilt-1"
+    },
+    {
+      "at": 837.2,
+      "ev": "args",
+      "label": "w1",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1"
+    },
+    {
+      "at": 874.2,
+      "ev": "sub-tick",
+      "n": 8,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 974.7,
+      "ev": "sub-tick",
+      "n": 9,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 1075.4,
+      "ev": "sub-tick",
+      "n": 10,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 1174.5,
+      "ev": "driver",
+      "what": "click #swap-tag"
+    },
+    {
+      "at": 1175.7,
+      "ev": "sub-tick",
+      "n": 11,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 1187.8,
+      "ev": "consumer-update",
+      "msg": "ClickedSwapTag"
+    },
+    {
+      "at": 1188,
+      "ev": "mount-end",
+      "node": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 1188.1,
+      "ev": "mount-start",
+      "label": "w1",
+      "node": "section#subject-section connected=true",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1",
+      "registry": "registry-1",
+      "tilt": "tilt-1"
+    },
+    {
+      "at": 1203.8,
+      "ev": "args",
+      "label": "w1",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1"
+    },
+    {
+      "at": 1276.3,
+      "ev": "sub-tick",
+      "n": 12,
+      "element": "section#subject-section connected=true"
+    },
+    {
+      "at": 1376.9,
+      "ev": "sub-tick",
+      "n": 13,
+      "element": "section#subject-section connected=true"
+    },
+    {
+      "at": 1477.4,
+      "ev": "sub-tick",
+      "n": 14,
+      "element": "section#subject-section connected=true"
+    },
+    {
+      "at": 1540.9,
+      "ev": "driver",
+      "what": "click #detach"
+    },
+    {
+      "at": 1554.2,
+      "ev": "consumer-update",
+      "msg": "ClickedDetach"
+    },
+    {
+      "at": 1554.6,
+      "ev": "mount-end",
+      "node": "section#subject-section connected=true"
+    },
+    {
+      "at": 1577.7,
+      "ev": "sub-tick",
+      "n": 15,
+      "element": null
+    },
+    {
+      "at": 1678.2,
+      "ev": "sub-tick",
+      "n": 16,
+      "element": null
+    },
+    {
+      "at": 1778.8,
+      "ev": "sub-tick",
+      "n": 17,
+      "element": null
+    },
+    {
+      "at": 1879.4,
+      "ev": "sub-tick",
+      "n": 18,
+      "element": null
+    },
+    {
+      "at": 1907.1,
+      "ev": "driver",
+      "what": "click #reattach"
+    },
+    {
+      "at": 1921.4,
+      "ev": "consumer-update",
+      "msg": "ClickedReattach"
+    },
+    {
+      "at": 1921.6,
+      "ev": "mount-start",
+      "label": "w1",
+      "node": "div#subject-k1 connected=true",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1",
+      "registry": "registry-1",
+      "tilt": "tilt-1"
+    },
+    {
+      "at": 1936.4,
+      "ev": "args",
+      "label": "w1",
+      "pid": "_1b_Consumer_1b_Ward_2j_w1_2l_-subject",
+      "token": "t1"
+    },
+    {
+      "at": 1980,
+      "ev": "sub-tick",
+      "n": 19,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 2080.7,
+      "ev": "sub-tick",
+      "n": 20,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 2181.2,
+      "ev": "sub-tick",
+      "n": 21,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 2274,
+      "ev": "driver",
+      "what": "click #remove"
+    },
+    {
+      "at": 2281.5,
+      "ev": "sub-tick",
+      "n": 22,
+      "element": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 2287.6,
+      "ev": "consumer-update",
+      "msg": "ClickedRemove"
+    },
+    {
+      "at": 2287.9,
+      "ev": "mount-end",
+      "node": "div#subject-k1 connected=true"
+    },
+    {
+      "at": 2288,
+      "ev": "sub-end",
+      "label": "w1",
+      "token": "t1"
+    }
+  ],
+  "console": [],
+  "pageErrors": []
+}

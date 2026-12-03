@@ -1,0 +1,54 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p7-bench",
+  "production": true,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "N": 1000,
+      "RUNS": 7,
+      "summary": {
+        "plain": {
+          "mountMs": 4.800000190734863,
+          "heapKB": 536.3828125,
+          "tickMs": 0.5,
+          "registered": 0
+        },
+        "mount": {
+          "mountMs": 11.100000381469727,
+          "heapKB": 1607.88671875,
+          "tickMs": 0.6999998092651367,
+          "registered": 1000
+        },
+        "single": {
+          "mountMs": 14.800000190734863,
+          "heapKB": 2421.484375,
+          "tickMs": 2.09999942779541,
+          "registered": 1000
+        },
+        "list": {
+          "mountMs": 15.5,
+          "heapKB": 2074.07421875,
+          "tickMs": 1.5,
+          "registered": 1000
+        }
+      },
+      "overPlain": {
+        "mount": {
+          "mountMsPerRow": 0.006300000190734864,
+          "heapKBPerRow": 1.07150390625
+        },
+        "single": {
+          "mountMsPerRow": 0.01,
+          "heapKBPerRow": 1.8851015625
+        },
+        "list": {
+          "mountMsPerRow": 0.010699999809265138,
+          "heapKBPerRow": 1.53769140625
+        }
+      }
+    }
+  ],
+  "console": [],
+  "pageErrors": []
+}

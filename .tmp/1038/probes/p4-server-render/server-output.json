@@ -1,0 +1,225 @@
+{
+  "App": {
+    "name": "App",
+    "html": "<!--[/App--><div><ul id=\"list\"><li id=\"_1b_App_1b_Ward_2j_a_2l_-subject\" data-created-on=\"server\" style=\"opacity:0;transform:translateY(12px)\" data-ward=\"a\">item a<span data-leaf-created-on=\"server\"> leaf(server)</span></li><li id=\"_1b_App_1b_Ward_2j_b_2l_-subject\" data-created-on=\"server\" style=\"opacity:0;transform:translateY(12px)\" data-ward=\"b\">item b<span data-leaf-created-on=\"server\"> leaf(server)</span></li></ul><button id=\"reveal\">reveal</button></div><!--]/App-->",
+    "head": "<title data-eui>Ward title</title><meta name=\"ward\" content=\"from-ward\" data-eui><link rel=\"stylesheet\" href=\"data:text/css,.ward%7Bcolor:red%7D\" data-eui>",
+    "htmlAttributes": "data-ward-root=\"yes\" data-eui=\"data-ward-root\"",
+    "bodyAttributes": "",
+    "state": {
+      "/App": {
+        "opacity": "0",
+        "items": [
+          "a",
+          "b"
+        ]
+      },
+      "/App/Ward[a]": {
+        "createdOn": "server"
+      },
+      "/App/Ward[a]/Leaf[]": {
+        "createdOn": "server"
+      },
+      "/App/Ward[b]": {
+        "createdOn": "server"
+      },
+      "/App/Ward[b]/Leaf[]": {
+        "createdOn": "server"
+      },
+      "~deferred": [],
+      "~query": {}
+    },
+    "failures": [],
+    "ran": [
+      {
+        "at": 83.8,
+        "ev": "init",
+        "where": "server",
+        "component": "Ward"
+      },
+      {
+        "at": 83.9,
+        "ev": "parts",
+        "where": "server",
+        "component": "Ward",
+        "label": "a",
+        "id": "_1b_App_1b_Ward_2j_a_2l_-subject",
+        "createdOn": "server"
+      },
+      {
+        "at": 84.3,
+        "ev": "init",
+        "where": "server",
+        "component": "Leaf"
+      },
+      {
+        "at": 84.5,
+        "ev": "init",
+        "where": "server",
+        "component": "Ward"
+      },
+      {
+        "at": 84.5,
+        "ev": "parts",
+        "where": "server",
+        "component": "Ward",
+        "label": "b",
+        "id": "_1b_App_1b_Ward_2j_b_2l_-subject",
+        "createdOn": "server"
+      },
+      {
+        "at": 84.5,
+        "ev": "init",
+        "where": "server",
+        "component": "Leaf"
+      }
+    ],
+    "warnings": []
+  },
+  "AppDeclare": {
+    "name": "AppDeclare",
+    "html": "<!--[/AppDeclare--><ul id=\"list-declare\"><!--[/AppDeclare/DeclWard[a]--><li id=\"_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject\" data-created-on=\"server\" style=\"opacity:0;transform:translateY(12px)\" data-ward=\"decl-a\">decl a</li><!--]/AppDeclare/DeclWard[a]--></ul><!--]/AppDeclare-->",
+    "head": "",
+    "htmlAttributes": "",
+    "bodyAttributes": "",
+    "state": {
+      "/AppDeclare": {
+        "opacity": "0",
+        "items": [
+          "a",
+          "b"
+        ]
+      },
+      "~deferred": [
+        "/AppDeclare/DeclWard[a]"
+      ],
+      "~query": {}
+    },
+    "failures": [],
+    "ran": [
+      {
+        "at": 108.6,
+        "ev": "init",
+        "where": "server",
+        "component": "DeclWard"
+      },
+      {
+        "at": 108.6,
+        "ev": "parts",
+        "where": "server",
+        "component": "DeclWard",
+        "label": "decl-a",
+        "id": "_1b_AppDeclare_1b_DeclWard_2j_a_2l_-subject",
+        "createdOn": "server"
+      }
+    ],
+    "warnings": [
+      "Warn: DeclWard: its state doesn't encode as JSON, so the server sends no state for it and the client builds it and everything under it fresh, without hydration, and history doesn't restore it. Expected JSON value\n  at [\"handle\"]"
+    ]
+  },
+  "AppRedacted": {
+    "name": "AppRedacted",
+    "html": "<!--[/AppRedacted--><ul id=\"list-redacted\"><!--[/AppRedacted/RedWard[a]--><li id=\"_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject\" data-created-on=\"server\" style=\"opacity:0;transform:translateY(12px)\" data-ward=\"red-a\">red a<!--[/AppRedacted/RedWard[a]/Leaf[]--><span data-leaf-created-on=\"server\"> leaf(server)</span><!--]/AppRedacted/RedWard[a]/Leaf[]--></li><!--]/AppRedacted/RedWard[a]--></ul><!--]/AppRedacted-->",
+    "head": "",
+    "htmlAttributes": "",
+    "bodyAttributes": "",
+    "state": {
+      "/AppRedacted": {
+        "opacity": "0",
+        "items": [
+          "a",
+          "b"
+        ]
+      },
+      "~deferred": [
+        "/AppRedacted/RedWard[a]"
+      ],
+      "~query": {}
+    },
+    "failures": [],
+    "ran": [
+      {
+        "at": 131.9,
+        "ev": "init",
+        "where": "server",
+        "component": "RedWard"
+      },
+      {
+        "at": 132,
+        "ev": "parts",
+        "where": "server",
+        "component": "RedWard",
+        "label": "red-a",
+        "id": "_1b_AppRedacted_1b_RedWard_2j_a_2l_-subject",
+        "createdOn": "server"
+      },
+      {
+        "at": 132.1,
+        "ev": "init",
+        "where": "server",
+        "component": "Leaf"
+      }
+    ],
+    "warnings": [
+      "Warn: RedWard: its state holds a Schema.Redacted, so the server sends no state for it and the client builds it and everything under it fresh, without hydration. Keep the secret in a leaf component or in a service."
+    ]
+  },
+  "AppTransient": {
+    "name": "AppTransient",
+    "html": "<!--[/AppTransient--><ul id=\"list-transient\"><li id=\"_1b_AppTransient_1b_TransWard_2j_a_2l_-subject\" data-created-on=\"server\" style=\"opacity:0;transform:translateY(12px)\" data-ward=\"trans-a\">trans a</li></ul><!--]/AppTransient-->",
+    "head": "",
+    "htmlAttributes": "",
+    "bodyAttributes": "",
+    "state": {
+      "/AppTransient": {
+        "opacity": "0",
+        "items": [
+          "a",
+          "b"
+        ]
+      },
+      "/AppTransient/TransWard[a]": {
+        "createdOn": "server",
+        "leavingA": null,
+        "leavingB": null
+      },
+      "~deferred": [],
+      "~query": {}
+    },
+    "failures": [],
+    "ran": [
+      {
+        "at": 153.6,
+        "ev": "init",
+        "where": "server",
+        "component": "TransWard"
+      },
+      {
+        "at": 153.7,
+        "ev": "parts",
+        "where": "server",
+        "component": "TransWard",
+        "label": "trans-a",
+        "id": "_1b_AppTransient_1b_TransWard_2j_a_2l_-subject",
+        "createdOn": "server",
+        "leavingA": 1,
+        "leavingB": 1
+      }
+    ],
+    "warnings": []
+  },
+  "AppStyleEl": {
+    "name": "AppStyleEl",
+    "html": "<!--[/AppStyleEl--><div><style>.x{color:red}</style><p>styled</p></div><!--]/AppStyleEl-->",
+    "head": "",
+    "htmlAttributes": "",
+    "bodyAttributes": "",
+    "state": {
+      "/AppStyleEl": {},
+      "~deferred": [],
+      "~query": {}
+    },
+    "failures": [],
+    "ran": [],
+    "warnings": []
+  }
+}

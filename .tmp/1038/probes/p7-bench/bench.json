@@ -1,0 +1,222 @@
+{
+  "N": 1000,
+  "RUNS": 7,
+  "summary": {
+    "plain": {
+      "mountMs": 4.800000190734863,
+      "heapKB": 536.3828125,
+      "tickMs": 0.5,
+      "registered": 0
+    },
+    "mount": {
+      "mountMs": 11.100000381469727,
+      "heapKB": 1607.88671875,
+      "tickMs": 0.6999998092651367,
+      "registered": 1000
+    },
+    "single": {
+      "mountMs": 14.800000190734863,
+      "heapKB": 2421.484375,
+      "tickMs": 2.09999942779541,
+      "registered": 1000
+    },
+    "list": {
+      "mountMs": 15.5,
+      "heapKB": 2074.07421875,
+      "tickMs": 1.5,
+      "registered": 1000
+    }
+  },
+  "overPlain": {
+    "mount": {
+      "mountMsPerRow": 0.006300000190734864,
+      "heapKBPerRow": 1.07150390625
+    },
+    "single": {
+      "mountMsPerRow": 0.01,
+      "heapKBPerRow": 1.8851015625
+    },
+    "list": {
+      "mountMsPerRow": 0.010699999809265138,
+      "heapKBPerRow": 1.53769140625
+    }
+  },
+  "samples": {
+    "plain": [
+      {
+        "mountMs": 4.90000057220459,
+        "registered": 0,
+        "heapKB": 536.40234375,
+        "tickMs": 0.5
+      },
+      {
+        "mountMs": 4.800000190734863,
+        "registered": 0,
+        "heapKB": 536.3828125,
+        "tickMs": 0.5
+      },
+      {
+        "mountMs": 4.600000381469727,
+        "registered": 0,
+        "heapKB": 536.3828125,
+        "tickMs": 0.5
+      },
+      {
+        "mountMs": 4.800000190734863,
+        "registered": 0,
+        "heapKB": 536.40234375,
+        "tickMs": 0.5
+      },
+      {
+        "mountMs": 4.600000381469727,
+        "registered": 0,
+        "heapKB": 536.3828125,
+        "tickMs": 0.40000057220458984
+      },
+      {
+        "mountMs": 7.800000190734863,
+        "registered": 0,
+        "heapKB": 536.3828125,
+        "tickMs": 0.40000057220458984
+      },
+      {
+        "mountMs": 5.300000190734863,
+        "registered": 0,
+        "heapKB": 536.3828125,
+        "tickMs": 0.40000057220458984
+      }
+    ],
+    "mount": [
+      {
+        "mountMs": 11.399999618530273,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6999998092651367
+      },
+      {
+        "mountMs": 10.899999618530273,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6999998092651367
+      },
+      {
+        "mountMs": 11.100000381469727,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6999998092651367
+      },
+      {
+        "mountMs": 11,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6999998092651367
+      },
+      {
+        "mountMs": 11.09999942779541,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6000003814697266
+      },
+      {
+        "mountMs": 11.199999809265137,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.6999998092651367
+      },
+      {
+        "mountMs": 14.100000381469727,
+        "registered": 1000,
+        "heapKB": 1607.88671875,
+        "tickMs": 0.5999994277954102
+      }
+    ],
+    "single": [
+      {
+        "mountMs": 14.799999237060547,
+        "registered": 1000,
+        "heapKB": 2421.484375,
+        "tickMs": 2.09999942779541
+      },
+      {
+        "mountMs": 14.800000190734863,
+        "registered": 1000,
+        "heapKB": 2424.37890625,
+        "tickMs": 2.1999998092651367
+      },
+      {
+        "mountMs": 18.5,
+        "registered": 1000,
+        "heapKB": 2421.2109375,
+        "tickMs": 2.09999942779541
+      },
+      {
+        "mountMs": 14.600000381469727,
+        "registered": 1000,
+        "heapKB": 2421.484375,
+        "tickMs": 2
+      },
+      {
+        "mountMs": 17.59999942779541,
+        "registered": 1000,
+        "heapKB": 2421.484375,
+        "tickMs": 2.09999942779541
+      },
+      {
+        "mountMs": 14.699999809265137,
+        "registered": 1000,
+        "heapKB": 2421.484375,
+        "tickMs": 2.1000003814697266
+      },
+      {
+        "mountMs": 18.199999809265137,
+        "registered": 1000,
+        "heapKB": 2421.484375,
+        "tickMs": 2
+      }
+    ],
+    "list": [
+      {
+        "mountMs": 12.5,
+        "registered": 1000,
+        "heapKB": 2074.07421875,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 15.59999942779541,
+        "registered": 1000,
+        "heapKB": 2074.07421875,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 13.699999809265137,
+        "registered": 1000,
+        "heapKB": 2074.07421875,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 15.699999809265137,
+        "registered": 1000,
+        "heapKB": 2074.07421875,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 15.5,
+        "registered": 1000,
+        "heapKB": 2074.078125,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 15.699999809265137,
+        "registered": 1000,
+        "heapKB": 2074.08984375,
+        "tickMs": 1.5
+      },
+      {
+        "mountMs": 12.800000190734863,
+        "registered": 1000,
+        "heapKB": 2074.07421875,
+        "tickMs": 1.5
+      }
+    ]
+  }
+}
