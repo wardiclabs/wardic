@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { constFalse, constUndefined } from "effect/Function"
 import * as Latch from "effect/Latch"
+import * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DefaultTransition from "@wardic/core/DefaultTransition"
@@ -59,6 +60,7 @@ import {
 } from "./runtime.ts"
 import type * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import { WAITING_ENV_FIX, WAITING_ENV_LINE } from "./messages.ts"
+import { reporterLayer } from "./diagnostics.ts"
 import { warnWithoutSpans } from "./spans-check.ts"
 import { onSettledClientOnly, reactivityIn, untracked } from "./solid-reactivity.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
@@ -102,14 +104,21 @@ const waitingEnvMessage = (): string => {
 }
 
 /**
+ * `env`, with the binding's diagnostics reporter under it (solid-next): what core and dom report goes
+ * on Solid's channel, as the binding's own does, unless `env` gives a reporter of its own. Here, not in
+ * the runtime Solid 1's binding shares, which has no Solid 2 channel to report to.
+ */
+const reportingIn = (env: WardicEnv): WardicEnv => Layer.merge(reporterLayer, env)
+
+/**
  * A provider's context: a server render's, inert, or the client's. Decided by a plain `if`: a client
  * build folds `isServer` and drops the server render's code, where `Bool.match` kept it (#518: 8.4 KB
  * gzipped in every Solid 2 app). `env` and `appear` are read once, as the provider's docs say.
  */
 const contextOf = (given: ScopeProps): WardicContextValue => {
-  if (isServer) return serverContext(given.env, WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion))
+  if (isServer) return serverContext(reportingIn(given.env), WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion))
   return clientContext(
-    given.env,
+    reportingIn(given.env),
     waitingEnvMessage(),
     applyAndFlush,
     () => untrack(() => given.reducedMotion),
@@ -328,7 +337,7 @@ export const pageContextOf = (props: ScopeProps): WardicContextValue => {
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
 const pageValueOf = (props: ScopeProps): WardicContextValue => {
   // eslint-disable-next-line solid/reactivity -- a server renders once: its props read as its context is made
-  if (isServer) return serverContext(props.env, WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
+  if (isServer) return serverContext(reportingIn(props.env), WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
   return contextOf(props)
 }
 
