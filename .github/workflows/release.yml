@@ -105,8 +105,9 @@ jobs:
         with:
           version: bun run version-packages
           publish: bun run release
-          title: Version Packages (next)
-          commit: Version Packages (next)
+          # In pre mode the action adds " (next)" itself: "Version Packages (next)".
+          title: Version Packages
+          commit: Version Packages
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
