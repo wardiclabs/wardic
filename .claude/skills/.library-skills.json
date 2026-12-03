@@ -20,6 +20,14 @@
     "from": "@solidjs/diagnostics@2.0.1"
   },
   {
+    "skill": "wardic-diagnostics",
+    "from": "@wardic/solid@3.0.0-next.0"
+  },
+  {
+    "skill": "wardic-solid",
+    "from": "@wardic/solid@3.0.0-next.0"
+  },
+  {
     "skill": "effect-4",
     "from": "effect@4.1.4"
   }

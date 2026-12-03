@@ -9,6 +9,8 @@
  *   (agent loops, on its `captureArtifact`). Each is copied as it is.
  * - **Effect 4** ships no skill: its agent guide is the package's `AGENTS.md`, copied as the `effect-4`
  *   skill under front matter of our own.
+ * - **Wardic's own** (solid-next): `@wardic/solid`'s `skills/`, `wardic-solid` and `wardic-diagnostics`, from
+ *   the workspace's source; rerun after editing them.
  *
  * The skills it copied last are listed in `.claude/skills/.library-skills.json`, and only those are
  * replaced, so a skill of the repo's own beside them is left alone.
@@ -29,9 +31,9 @@ const installed = (dir: string): { readonly dir: string; readonly version: strin
   return { dir, version: JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version as string }
 }
 
-/** What each copy says about where it came from, after its front matter. */
-const provenance = (from: string): string =>
-  `<!-- Copied from ${from} by scripts/sync-agent-skills.ts: run \`bun run skills\` after a bump, and don't edit this copy. -->\n`
+/** What each copy says about where it came from, after its front matter, and when to copy it again. */
+const provenance = (from: string, when = "after a bump"): string =>
+  `<!-- Copied from ${from} by scripts/sync-agent-skills.ts: run \`bun run skills\` ${when}, and don't edit this copy. -->\n`
 
 /** `text` with `note` after its front matter. */
 const withNote = (text: string, note: string): string => {
@@ -43,8 +45,8 @@ const withNote = (text: string, note: string): string => {
 
 const copied: Array<{ readonly skill: string; readonly from: string }> = []
 
-/** Each skill in `pkg`'s `skills/`, copied whole, its SKILL.md noted. */
-const copySkills = (name: string, dir: string): void => {
+/** Each skill in `pkg`'s `skills/`, copied whole, its SKILL.md noted with when to copy it again. */
+const copySkills = (name: string, dir: string, when?: string): void => {
   const pkg = installed(dir)
   const skills = join(pkg.dir, "skills")
   for (const skill of readdirSync(skills, { withFileTypes: true })) {
@@ -53,7 +55,7 @@ const copySkills = (name: string, dir: string): void => {
     cpSync(join(skills, skill.name), to, { recursive: true })
     const from = `${name}@${pkg.version}`
     const file = join(to, "SKILL.md")
-    writeFileSync(file, withNote(readFileSync(file, "utf8"), provenance(from)))
+    writeFileSync(file, withNote(readFileSync(file, "utf8"), provenance(from, when)))
     copied.push({ skill: skill.name, from })
   }
 }
@@ -90,6 +92,9 @@ if (existsSync(MANIFEST)) {
 copySkills("solid-js", join(SOLID, "solid-js"))
 copySkills("@solidjs/web", join(SOLID, "@solidjs/web"))
 copySkills("@solidjs/diagnostics", join(SOLID, "@solidjs/diagnostics"))
+// Wardic's own (solid-next, the skill grill's Q8): what @wardic/solid ships for agents, from its source here, so
+// the repo's examples are written as an app's would be. `wardic-diagnostics` is generated (`bun run diagnostics`).
+copySkills("@wardic/solid", join(ROOT, "packages/solid"), "after editing packages/solid/skills or `bun run diagnostics`")
 copyEffect()
 writeFileSync(MANIFEST, `${JSON.stringify(copied, null, 2)}\n`)
 for (const { skill, from } of copied) console.log(`skills: ${skill} from ${from}`)

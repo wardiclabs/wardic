@@ -1,0 +1,109 @@
+# Lists, and what leaves
+
+Choose by who decides that the Subject comes and goes. API: https://next.wardic.dev/reference/solid/hooks/presence and https://next.wardic.dev/reference/solid/hooks/create-wards
+
+| What leaves | Its hook |
+| --- | --- |
+| One Subject, shown or hidden by your state | A ward's own `show` |
+| A list's items | `createWards(list, ...runes)` |
+| One value at a time, the old one gone before the new one comes | `createPresence(ward, value)` |
+| The value now beside the one it replaced | `createWards({ value }, ...runes)` |
+| Children someone else removes: a router's page, a slot | `<Presence>`, or `createPresenceScope` |
+
+Each leaves by its ward's `exit` (its `initial` with none; `exit: false` leaves at once).
+
+## One Subject: `show`
+
+```tsx solid2
+import { createSignal, Show } from "solid-js"
+import { createRune, createWard } from "@wardic/solid/hooks"
+
+const risesIn = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } })
+
+function Notice() {
+  const [open, setOpen] = createSignal(true)
+  const notice = createWard({ show: open }, risesIn)
+  return (
+    <Show when={notice.mounted()}>
+      <p {...notice} onClick={() => setOpen(false)}>
+        Saved
+      </p>
+    </Show>
+  )
+}
+```
+
+- Hidden, a `show` ward animates to its `exit`, then sets `display: none`. `mounted()` stays true until its exit has landed, for a `<Show>` that takes the Subject off the page instead.
+- **A `show` ward is never a `layout` ward too:** hidden, it measures as an empty box and travels in from the page's corner. Something that comes and goes inside a layout container leaves the page: `createPresence`, or `createWards({ value })`.
+- `pop` takes a leaving `show` ward out of the flow where it is, so what's after it moves up at once.
+
+## A list: `createWards`
+
+```tsx solid2
+import { For } from "solid-js"
+import { createRune, createWards } from "@wardic/solid/hooks"
+
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+
+function Toasts(props: { toasts: ReadonlyArray<{ id: string; text: string }> }) {
+  const rows = createWards({ each: () => props.toasts, key: (toast) => toast.id }, fades, { pop: "bottom-right" }, (row) => ({ transition: { delay: row.index() * 0.05 } }))
+  return <For each={rows()}>{(row) => <li {...row}>{row.item.text}</li>}</For>
+}
+```
+
+- **The hook makes the rows' wards,** so an item that leaves the list stays in `rows()` until its exit has landed. Render `rows()`, not the list.
+- **A function among the runes** is called for each row, with its `item` and `index()`, and gives that row's rune.
+- **`key`** matches items when the list is made again (a refetch); **`initial: false`** gives the first rows no entrance; **`wait: true`** has new items wait until the leaving ones have gone.
+- Made where the list is drawn, as a ward is.
+
+## One value at a time: `createPresence`
+
+```tsx solid2
+import { Show } from "solid-js"
+import { createPresence, createWard } from "@wardic/solid/hooks"
+
+function Tabs(props: { tab: string }) {
+  const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+  const shown = createPresence(panel, () => props.tab)
+  return <Show when={shown()} keyed>{(tab) => <div {...panel}>{tab}</div>}</Show>
+}
+```
+
+The ward is one `createWard` made, with no `show` of its own and not a list's row. `shown()` is the value on the page: the old value's Subject leaves, and only then does the new value's enter, from its `initial`. `undefined`, `null` and `false` show nothing.
+
+## What someone else removes: `<Presence>`
+
+A router's page, or children handed in, are ended by their owner, and every ward inside with them, so what keeps them on the page while they leave sits above them:
+
+```tsx solid2
+import type { JSX } from "@solidjs/web"
+import { Presence } from "@wardic/solid/hooks"
+
+function Layout(props: { children: JSX.Element }) {
+  return <Presence pop>{props.children}</Presence>
+}
+```
+
+- Each page's motion is its own: a ward on its own root, leaving by its `exit`.
+- **A ward made inside what a `<Presence>` takes away never hears its own exit:** it ends as its exit starts. The boundary tells it: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
+- `wait` (one at a time) or `pop` (out of the flow at once), not both; `enter={false}` for no entrance on the first page.
+
+## Leaving, heard
+
+- A ward that a hook shows (`show`, a row, a `createPresence`'s) hears `"exitStart"` and `"exitComplete"`; a list hears its own on what `createWards` returns.
+- `ward.hold()` keeps a leaving Subject on the page until the release it returns is called: for a save, a CSS transition, another library's exit.
+
+```tsx solid2
+import { createEffect, createSignal } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+
+function Draft() {
+  const [open, setOpen] = createSignal(true)
+  const card = createWard({ show: open, exit: { opacity: 0 } })
+  createEffect(card.when("exitStart"), () => {
+    const release = card.hold()
+    void saveDraft().then(release)
+  })
+  return <article {...card} onClick={() => setOpen(false)} />
+}
+```
