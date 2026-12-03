@@ -275,5 +275,5 @@ it.effect("KP10 (#979, row 27): a press with no onDefect whose handler throws at
       yield* Scope.close(scope, Exit.void)
     }).pipe(Effect.provide(input.layer), Effect.provide(Logger.layer([logger])))
     expect(heard, "its taps").toEqual(["tap keyboard@3", "tap keyboard@5"])
-    expect(logged.filter((message) => message === "wardic.input: a watch's handler failed"), "once for 1 (2 repeats the press), again for 4 after 3's clean tap").toHaveLength(2)
+    expect(logged.filter((message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed"), "once for 1 (2 repeats the press), again for 4 after 3's clean tap").toHaveLength(2)
   }))

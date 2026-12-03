@@ -16,4 +16,12 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order.",
     notes: ["ADR-0026 decision 4"],
   },
+  {
+    code: "WARDIC_CALLBACK_THREW",
+    group: "App callbacks",
+    summary: "A function the app gave Wardic threw: a callback (`onComplete`, `onExitComplete`, a gesture's), a function variant or delay, a Live value's mixer or dependent, an easing, or an effect run for the app.",
+    why: "Wardic catches it so the animation, and everything else, goes on. It logs it at Error with its cause and hands the cause to the app's `ErrorReporter`s. The label after the code names the function that threw; the cause under it is the app's own error. A function that throws on each call is reported once for the run of throws, and again after a call that returns.",
+    repair: "Fix the function the label names: the cause's stack points into the app's code.",
+    notes: ["ADR-0030 decision 4, ADR-0074 decision 3"],
+  },
 ]

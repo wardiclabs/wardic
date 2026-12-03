@@ -104,7 +104,7 @@ describe("Presence propagate on Solid 2 (#277)", () => {
         </Presence>
       </WardicProvider>
     ))
-    const failed = (): number => errorsNamed(logs, "wardic.stagger: a delayChildren function failed").length
+    const failed = (): number => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.stagger: a delayChildren function failed").length
     const xOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)")).m41
     for (let leave = 1; leave <= 2; leave++) {
       await frames(3)
@@ -154,7 +154,7 @@ describe("Presence propagate on Solid 2 (#277)", () => {
     setShown(false)
     flush()
     await until(() => host.querySelector('[data-k="list"]') === null, 3000, "the parent is removed")
-    expect(errorsNamed(logs, "wardic.stagger: a delayChildren function failed").length, "once for the leave").toBe(1)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.stagger: a delayChildren function failed").length, "once for the leave").toBe(1)
     expect(reports).toEqual(["its delayChildren broke"])
   })
 })

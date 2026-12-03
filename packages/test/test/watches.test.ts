@@ -126,7 +126,7 @@ it.effect("WT4 (#979, row 27): with no onDefect, nothing goes up the push: repor
       yield* Effect.yieldNow
     }).pipe(Effect.provide(input.layer), Effect.provide(Logger.layer([logger])))
     expect(edges, "the next event heard").toEqual([false])
-    expect(logged.filter((message) => message === "wardic.input: a watch's handler failed")).toHaveLength(1)
+    expect(logged.filter((message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed")).toHaveLength(1)
   }))
 
 it.effect("WT5: an event a handler causes runs nested, inside it: a press that focuses sees the focus watch first", () =>

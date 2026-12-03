@@ -181,7 +181,7 @@ describe("createScroll (#234)", () => {
     await settle()
     expect(followed, "the second reader, inside each scroll").toEqual([50, 200, 300, 450])
     expect(uncaught, "nothing thrown inside the scroll's dispatch").toEqual([])
-    expect(errorsNamed(logs, "wardic.scroll: its dependent failed"), "once for the run").toHaveLength(1)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.scroll: its dependent failed"), "once for the run").toHaveLength(1)
   })
 })
 

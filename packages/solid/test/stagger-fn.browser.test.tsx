@@ -74,7 +74,7 @@ describe("delayChildren: stagger() on Solid 2 (#436)", () => {
     ))
     for (let i = 0; i < 3; i++) await raf()
     const items = Array.from(host.querySelectorAll("li"))
-    const failed = (): number => errorsNamed(logs, "wardic.stagger: a delayChildren function failed").length
+    const failed = (): number => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.stagger: a delayChildren function failed").length
     setOn(true)
     for (let i = 0; i < 4; i++) await raf()
     expect(xOf(items[1]!), "the child it threw for starts at once").toBeGreaterThan(0)
@@ -82,7 +82,7 @@ describe("delayChildren: stagger() on Solid 2 (#436)", () => {
     for (let i = 0; i < 60; i++) await raf()
     expect(items.map(xOf), "every child landed").toEqual([100, 100, 100])
     expect(failed(), "once").toBe(1)
-    expect(errorsNamed(logs, "wardic.stagger: a delayChildren function failed")[0]!.annotations).toMatchObject({ index: 1 })
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.stagger: a delayChildren function failed")[0]!.annotations).toMatchObject({ index: 1 })
     // Still throwing at the next change: the same run.
     setOn(false)
     for (let i = 0; i < 60; i++) await raf()

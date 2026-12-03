@@ -192,7 +192,7 @@ export const transform: {
         if (failing) failing = false
       } catch (defect) {
         if (!kept) throw defect
-        if (!failing) Report.failureOn(context, MIXER_FAILED, Cause.die(defect))
+        if (!failing) appFailed(context, MIXER_FAILED, defect)
         failing = true
       }
       return last as O
@@ -415,6 +415,10 @@ const SOURCE_FAILED = "wardic.liveValue: its source failed"
 /** A transform's ranges that threw: an app's `mixer`. */
 const MIXER_FAILED = "wardic.transform: its mixer failed"
 
+/** An app's function that threw (its mixer, an Atom over or under a run), reported on `context` as an app's callback (solid-next). */
+const appFailed = (context: Context.Context<never> | undefined, message: string, defect: unknown): void =>
+  Report.failureOn(context, message, Cause.die(defect), undefined, "WARDIC_CALLBACK_THREW")
+
 const FOLLOW_SPAN: Machine.Span = { name: "wardic.follow", attributes: {} }
 
 /**
@@ -474,7 +478,7 @@ export const follow: (
         lastTarget = registry.get(source)
         if (sourceFailing) sourceFailing = false
       } catch (defect) {
-        if (!sourceFailing) Report.failureOn(context, SOURCE_FAILED, Cause.die(defect))
+        if (!sourceFailing) appFailed(context, SOURCE_FAILED, defect)
         sourceFailing = true
       }
       return lastTarget
@@ -527,7 +531,7 @@ export const follow: (
                 registry.set(out, frame.value)
                 if (failing) failing = false
               } catch (defect) {
-                if (!failing) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect))
+                if (!failing) appFailed(context, DEPENDENT_FAILED, defect)
                 failing = true
               }
               velocity = velocityOfFrame(frame)
@@ -798,7 +802,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
         previousTick = loop.tickCount()
         if (sourceFailing) sourceFailing = false
       } catch (defect) {
-        if (!sourceFailing) Report.failureOn(context, SOURCE_FAILED, Cause.die(defect))
+        if (!sourceFailing) appFailed(context, SOURCE_FAILED, defect)
         sourceFailing = true
       }
       return undefined
@@ -845,7 +849,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
         now = registry.get(source)
         if (sourceFailing) sourceFailing = false
       } catch (defect) {
-        if (!sourceFailing) Report.failureOn(context, SOURCE_FAILED, Cause.die(defect))
+        if (!sourceFailing) appFailed(context, SOURCE_FAILED, defect)
         sourceFailing = true
       }
       const v = (now - before) / step
@@ -856,7 +860,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
           registry.set(out, frame.value)
           if (failing) failing = false
         } catch (defect) {
-          if (!failing) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect))
+          if (!failing) appFailed(context, DEPENDENT_FAILED, defect)
           failing = true
         }
         if (frame.done) running = false
@@ -918,7 +922,7 @@ export const time: () => Effect.Effect<Atom.Atom<number>, never, FrameLoop.Frame
             registry.set(out, frame.value)
             if (failing) failing = false
           } catch (defect) {
-            if (!failing) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect))
+            if (!failing) appFailed(context, DEPENDENT_FAILED, defect)
             failing = true
           }
           return undefined

@@ -135,7 +135,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     await raf()
     setState("bright")
     await until(() => opacityOf(a) === 1)
-    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("its variant broke")
     expect(failed[0]!.annotations, "the variant named").toMatchObject({ variant: "bright" })
@@ -170,7 +170,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     // Before #979, the throw came out of render(). Its setup and its first resolution throw alike: one report.
     await until(() => opacityOf(b) === 1)
     expect(opacityOf(a), "a at its initial").toBe(0)
-    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed")
     expect(failed.map((line) => line.annotations["variant"]).sort()).toEqual(["gone", "shown"])
     expect(reports.sort()).toEqual(["its exit broke", "its variant broke"])
   })
@@ -208,7 +208,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     setState("open")
     await until(() => opacityOf(c) === 1)
     // Before #979's review, orchestration's throw went unreported.
-    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("its orchestration broke")
     expect(failed[0]!.annotations).toMatchObject({ variant: "open" })
@@ -235,7 +235,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     // Before #979, Solid 1's update dropped at the hover's throw left the element frozen.
     setState("shown")
     await until(() => opacityOf(a) === 1)
-    expect(errorsNamed(logs, "wardic.ward: a variant failed")).toHaveLength(1)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed")).toHaveLength(1)
     expect(reports).toEqual(["its variant broke"])
   })
 
@@ -267,7 +267,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     await until(() => !b.isConnected, 2000)
     // Told: as for a leaver with no exit beside one exiting, which tells it as each leaves (not #979's).
     await until(() => completes > 0, 2000)
-    const failed = errorsNamed(logs, "wardic.presence: an exit variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.presence: an exit variant failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("its variant broke")
     expect(failed[0]!.annotations).toMatchObject({ variant: "gone" })
@@ -296,7 +296,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     await until(() => opacityOf(container.querySelector<HTMLElement>("[data-leaving]")!) === 1)
     setShown(false)
     await until(() => reports.length > 0)
-    const failed = errorsNamed(logs, "wardic.presence: onExitComplete failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.presence: onExitComplete failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("the app's onExitComplete broke")
     expect(reports).toEqual(["the app's onExitComplete broke"])
@@ -331,7 +331,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     )
     await until(() => opacityOf(el) === 1)
     expect(opacityOf(el), "whileHover still applies").toBe(1)
-    const failed = errorsNamed(logs, "wardic.gesture: onHoverStart failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gesture: onHoverStart failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("the app's onHoverStart broke")
     expect(reports).toEqual(["the app's onHoverStart broke"])
@@ -388,14 +388,14 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     startBreaks = true
     await again()
     expect(reports).toEqual(["the app's onHoverStart broke at 1", "the app's onHoverEnd broke at 1", "the app's onHoverStart broke at 5"])
-    expect(errorsNamed(logs, "wardic.gesture: onHoverStart failed")).toHaveLength(2)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gesture: onHoverStart failed")).toHaveLength(2)
     leave()
     // Another element's onHoverStart: a run of its own, though this one's goes on.
     const enterOther = (): boolean => other.dispatchEvent(new PointerEvent("pointerenter", { pointerId: 2, pointerType: "mouse", isPrimary: true }))
     const leaveOther = (): boolean => other.dispatchEvent(new PointerEvent("pointerleave", { pointerId: 2, pointerType: "mouse", isPrimary: true }))
     await retryGesture(enterOther, leaveOther, () => reports.includes("the other's onHoverStart broke"))
     leaveOther()
-    expect(errorsNamed(logs, "wardic.gesture: onHoverStart failed")).toHaveLength(3)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gesture: onHoverStart failed")).toHaveLength(3)
   })
 
   it("onUpdate (#257 item 4): one that throws every frame is reported at its run's first; a frame it returns ends the run", async () => {
@@ -517,7 +517,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
       </WardicProvider>
     ))
     await until(() => reports.length > 0)
-    const failed = errorsNamed(logs, "wardic.runScoped: a fiber failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.runScoped: a fiber failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("fiber broke")
     expect(reports).toEqual(["fiber broke"])
@@ -558,7 +558,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     expect(failed[0]!.cause).toContain("NonFiniteFrame")
     expect(reports).toHaveLength(1)
     expect(reports[0]).toContain("a non-finite Frame")
-    expect(errorsNamed(logs, "wardic.runScoped: a fiber failed"), "the track goes on").toEqual([])
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.runScoped: a fiber failed"), "the track goes on").toEqual([])
   })
 
   it("drag's release, on a drag transition core rejects (#66): reported once a run, the element rests where dropped, and the next drag drags", async () => {
@@ -589,7 +589,7 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     await raf()
     expect(el.style.transform).toContain("translateX(80px)")
     expect(reports).toHaveLength(1)
-    expect(errorsNamed(logs, "wardic.runScoped: a fiber failed")).toEqual([])
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.runScoped: a fiber failed")).toEqual([])
   })
 })
 
@@ -641,7 +641,7 @@ describe("what isn't a failure, and what reports once", () => {
         <Twice />
       </WardicProvider>
     ))
-    await until(() => errorsNamed(logs, "wardic.runScoped: a fiber failed").length === 1)
+    await until(() => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.runScoped: a fiber failed").length === 1)
     expect(errorsNamed(logs, "test.inner: failed")).toHaveLength(1)
     expect(reports).toEqual(["reported twice"])
   })

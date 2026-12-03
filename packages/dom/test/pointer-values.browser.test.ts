@@ -117,7 +117,7 @@ layer(AtomRegistry.layer)("PointerValues (#833)", (it) => {
         })
         yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 0)))
         expect(seen, "every value set at each move").toEqual(["50 25 0.25 0.25 200 100 true", "70 25 0.35 0.25 200 100 true", "90 25 0.45 0.25 200 100 true", "110 25 0.55 0.25 200 100 true"])
-        const failed = Arr.filter(logged, ({ message }) => message === "wardic.pointer: its dependent failed")
+        const failed = Arr.filter(logged, ({ message }) => message === "[WARDIC_CALLBACK_THREW] wardic.pointer: its dependent failed")
         expect(failed, "once for 50 and 70, again for 110 after 90's clean move").toHaveLength(2)
         expect(Arr.map(failed, ({ key }) => key), "its key").toEqual(["x", "x"])
         stop()

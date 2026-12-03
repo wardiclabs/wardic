@@ -159,7 +159,7 @@ describe("delayChildren: stagger() on Solid 1 (#436)", () => {
     ))
     await frames(3)
     const items = Array.from(container.querySelectorAll("li"))
-    const failed = (): number => errorsNamed(logs, "wardic.stagger: a delayChildren function failed").length
+    const failed = (): number => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.stagger: a delayChildren function failed").length
     expect(() => setOn(true), "nothing out of the setter").not.toThrow()
     await frames(4)
     expect([xOf(items[1]!), xOf(items[2]!)].every((x) => x > 0), "the children it threw for start at once").toBe(true)

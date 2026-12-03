@@ -343,7 +343,7 @@ describe("Presence on Solid 2: twins handed back (#181)", () => {
     // The presence goes on: a child after them enters.
     flushed(setNext)(true)
     await until(() => opacityOf(host.querySelector('[data-k="c"]')) >= 0.99, 2000)
-    const failed = errorsNamed(logs, "wardic.presence: an exit variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.presence: an exit variant failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("its variant broke")
     expect(reports).toEqual(["its variant broke"])

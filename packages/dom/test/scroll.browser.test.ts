@@ -526,7 +526,7 @@ layer(TestLayer)("ScrollSource on the DOM (#234)", (it) => {
         yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 0)))
         expect(heard, "B, every scroll").toEqual([50, 200, 300, 450, 250])
         expect(held, "A's Atom holds each").toEqual([50, 200, 300, 450, 250])
-        expect(Arr.filter(logged, (message) => message === "wardic.scroll: its dependent failed"), "once for 200 and 300, again for 250 after 450's clean set").toHaveLength(2)
+        expect(Arr.filter(logged, (message) => message === "[WARDIC_CALLBACK_THREW] wardic.scroll: its dependent failed"), "once for 200 and 300, again for 250 after 450's clean set").toHaveLength(2)
         stopA()
         stopB()
         yield* Scope.close(scope, Exit.void)

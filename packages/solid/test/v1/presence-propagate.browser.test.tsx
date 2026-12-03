@@ -299,7 +299,7 @@ describe('AnimatePresence propagate on Solid 1 (#277)', () => {
     await frames(3)
     // Before #983, the held child's throw came out of the inner presence's done before its teardown.
     // Since #979's group F, its variant's throw is caught where it resolves: the release never throws.
-    const failed = errorsNamed(logs, "wardic.ward: a variant failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed")
     expect(failed).toHaveLength(1)
     expect(failed[0]!.cause).toContain("its variant broke")
     expect(errorsNamed(logs, 'wardic.presence: mode="wait"\'s release failed'), "the release goes on").toHaveLength(0)

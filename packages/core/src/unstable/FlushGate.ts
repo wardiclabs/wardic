@@ -578,7 +578,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       registry.set(output.atom, value)
       if (output.failing) output.failing = false
     } catch (defect) {
-      if (!output.failing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.gate: an output failed", Cause.die(defect)), { id, key }))
+      if (!output.failing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.gate: an output failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"), { id, key }))
       output.failing = true
     }
   }

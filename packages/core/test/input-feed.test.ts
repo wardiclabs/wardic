@@ -282,7 +282,8 @@ describe("Input feeds (#318)", () => {
     await settled()
     expect(beside, "the watch beside it hears every event").toEqual([1, 2, 3, 4, 5])
     expect(unguarded, "it goes on").toEqual([1, 4])
-    expect(Arr.filter(logged, (message) => message === "wardic.input: a watch's handler failed"), "once for 2 and 3, again for 5 after 4's clean call").toHaveLength(2)
+    // An app's callback that threw: coded (solid-next), its label after the code.
+    expect(Arr.filter(logged, (message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed"), "once for 2 and 3, again for 5 after 4's clean call").toHaveLength(2)
     Effect.runSync(Scope.close(scope, Exit.void))
   })
 

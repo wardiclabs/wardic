@@ -2208,7 +2208,7 @@ const throughOf = (begun: Begun, runes: ReadonlyArray<Rune>, anyFunction: boolea
 const landingFailed =
   (owner: Owner | null) =>
   (error: unknown): void => {
-    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
+    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error), "WARDIC_CALLBACK_THREW")))
   }
 
 /** `internal` with a rune's `wired` keys fixed over its config (`joinedOver`), over what its kind fixes already. */

@@ -177,7 +177,7 @@ it("LCS5 (#979 group I, row 29): a layout callback throwing at each flight is re
       </div>
     </WardicProvider>
   ))
-  const failed = (message: string): number => errorsNamed(logs, `wardic.projection: ${message} failed`).length
+  const failed = (message: string): number => errorsNamed(logs, `[WARDIC_CALLBACK_THREW] wardic.projection: ${message} failed`).length
   /** A move, and a's landing waited for. */
   const flight = async (): Promise<void> => {
     const count = landings
@@ -232,5 +232,5 @@ it("LCS6 (#979 group I): a config getter for onLayoutAnimationStart that throws 
   setMoved(true)
   await until(() => calls.filter((call) => call.startsWith("complete")).length === 2, 2000)
   expect(calls, "b's start told, a's not").toEqual(["start b", "complete a", "complete b"])
-  expect(errorsNamed(logs, "wardic.projection: onLayoutAnimationStart failed"), "a's, as its callback's").toHaveLength(1)
+  expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.projection: onLayoutAnimationStart failed"), "a's, as its callback's").toHaveLength(1)
 })

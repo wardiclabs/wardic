@@ -96,7 +96,7 @@ describe("createAnimationFrame (#443, Motion's useAnimationFrame)", () => {
     ))
     await until(() => calls >= 8, 3000)
     expect(reports.slice(0, 2)).toEqual(["the app's frame broke at 1", "the app's frame broke at 5"])
-    expect(errorsNamed(logs, "wardic.createAnimationFrame: the callback failed")).toHaveLength(2)
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.createAnimationFrame: the callback failed")).toHaveLength(2)
   })
 })
 

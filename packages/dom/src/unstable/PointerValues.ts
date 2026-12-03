@@ -96,7 +96,7 @@ export const pointer: (element: Element, options?: Options) => Effect.Effect<Poi
     let eventThrew = false
     /** The value `key`'s set threw: reported at a run's first throw. Its failure path alone. */
     const valueFailed = (key: string, defect: unknown): void => {
-      if (Bool.not(Bool.or(eventThrew, failing))) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect), { key })
+      if (Bool.not(Bool.or(eventThrew, failing))) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect), { key }, "WARDIC_CALLBACK_THREW")
       eventThrew = true
     }
     const place = (event: Event): void => {

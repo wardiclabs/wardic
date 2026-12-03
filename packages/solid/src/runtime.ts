@@ -422,12 +422,12 @@ export const animateLayoutOf = (value: WardicContextValue | undefined): AnimateL
   )
 
 /**
- * A fiber's effect as `runScoped` runs it: a failure logged at Error, `wardic.runScoped: a fiber
- * failed`, with its cause, and reported to the Environment's `ErrorReporter`s (ADR-0030, decision
+ * A fiber's effect as `runScoped` runs it: a failure logged at Error, `[WARDIC_CALLBACK_THREW]
+ * wardic.runScoped: a fiber failed` (the app's effect), with its cause, and reported to the Environment's `ErrorReporter`s (ADR-0030, decision
  * 4); an interruption is neither. The fiber still fails with it.
  */
 export const reported = <A, E>(effect: Effect.Effect<A, E, WardicServices>): Effect.Effect<A, E, WardicServices> =>
-  effect.pipe(Effect.tapCause((cause) => Report.failure("wardic.runScoped: a fiber failed", cause)))
+  effect.pipe(Effect.tapCause((cause) => Report.failure("wardic.runScoped: a fiber failed", cause, "WARDIC_CALLBACK_THREW")))
 
 /** A fiber that has already ended by interruption, on no Wardic runtime (1.1 µs): what a server render starts. */
 export const interrupted = <A, E>(): Fiber.Fiber<A, E> => Effect.runFork(Effect.interrupt) as unknown as Fiber.Fiber<A, E>

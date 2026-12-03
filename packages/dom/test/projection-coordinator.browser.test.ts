@@ -669,7 +669,7 @@ describe("an app's code on the step is its node's own (#979, row 5; ADR-0074)", 
     expect(offset(sk.of("a").at(-1)!), "A lands on time, on its slot").toBeLessThan(0.5)
     expect(offset(sk.of("b").at(-1)!), "B lands").toBeLessThan(0.5)
     expect(e.coordinatorRuns().map((r) => r.exit), "the coordinator never failed").not.toContain("Failure")
-    expect(e.errors().map((l) => ({ message: l.message, id: l.annotations.id }))).toEqual([{ message: "wardic.projection: a layout animation's ease failed", id: "a" }])
+    expect(e.errors().map((l) => ({ message: l.message, id: l.annotations.id }))).toEqual([{ message: "[WARDIC_CALLBACK_THREW] wardic.projection: a layout animation's ease failed", id: "a" }])
     expect(e.errors()[0]!.cause).toContain("easing failed")
     expect(e.reports(), "reported once, with the defect").toEqual(["easing failed"])
 
@@ -682,7 +682,7 @@ describe("an app's code on the step is its node's own (#979, row 5; ADR-0074)", 
     expect(e.errors(), "a clean ease reports nothing").toHaveLength(1)
     failing = true
     fireFrames(3)
-    expect(e.errors().map((l) => l.message)).toEqual(["wardic.projection: a layout animation's ease failed", "wardic.projection: a layout animation's ease failed"])
+    expect(e.errors().map((l) => l.message)).toEqual(["[WARDIC_CALLBACK_THREW] wardic.projection: a layout animation's ease failed", "[WARDIC_CALLBACK_THREW] wardic.projection: a layout animation's ease failed"])
   })
 
   it("a scale corrector that throws for a node: its other keys and every other node go on, from its seed on, reported once a run of throws", async () => {
@@ -737,7 +737,7 @@ describe("an app's code on the step is its node's own (#979, row 5; ADR-0074)", 
     }
     expect(e.coordinatorRuns().map((r) => r.exit), "the coordinator never failed").not.toContain("Failure")
     expect(e.errors().map((l) => ({ message: l.message, id: l.annotations.id, key: l.annotations.key }))).toEqual([
-      { message: "wardic.projection: a scale corrector failed", id: "a", key: "borderRadius" },
+      { message: "[WARDIC_CALLBACK_THREW] wardic.projection: a scale corrector failed", id: "a", key: "borderRadius" },
     ])
     expect(e.reports(), "reported once, with the defect").toEqual(["correct failed"])
 
@@ -753,6 +753,6 @@ describe("an app's code on the step is its node's own (#979, row 5; ADR-0074)", 
     fireFrames(3)
     failing = true
     fireFrames(3)
-    expect(e.errors().map((l) => l.message)).toEqual(["wardic.projection: a scale corrector failed", "wardic.projection: a scale corrector failed"])
+    expect(e.errors().map((l) => l.message)).toEqual(["[WARDIC_CALLBACK_THREW] wardic.projection: a scale corrector failed", "[WARDIC_CALLBACK_THREW] wardic.projection: a scale corrector failed"])
   })
 })

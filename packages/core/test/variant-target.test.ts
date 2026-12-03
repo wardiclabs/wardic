@@ -32,7 +32,7 @@ const heard = () => {
   const runtime = { runFork: <A, E>(effect: Effect.Effect<A, E>) => Effect.runFork(Effect.provide(effect, Logger.layer([logger]))) }
   return { runtime, reports, names: () => reports.map((report) => report.variant) }
 }
-const FAILED = "wardic.ward: a variant failed"
+const FAILED = "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed"
 const NONE: Spine.Active = { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 const NO_STATE = VariantTarget.NO_VARIANT_STATE
 

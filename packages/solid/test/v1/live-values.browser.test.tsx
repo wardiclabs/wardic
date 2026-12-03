@@ -569,7 +569,7 @@ describe("a ward's output's failure is its own (#979, row 42; ADR-0074)", () => 
       expect(() => setShown(false)).not.toThrow()
       await settle()
       expect(cleaned, "every cleanup ran").toEqual(["after", "before"])
-      expect(errorsNamed(logs, "wardic.gate: an output failed")).toHaveLength(1)
+      expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gate: an output failed")).toHaveLength(1)
     } finally {
       stop()
     }

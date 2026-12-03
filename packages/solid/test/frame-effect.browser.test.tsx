@@ -156,7 +156,7 @@ describe("createFrameEffect on the DOM (#884's PR 1)", () => {
         })()}
       </WardicProvider>
     ))
-    const failed = (): number => errorsNamed(logs, "wardic.createFrameEffect: an apply failed").length
+    const failed = (): number => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.createFrameEffect: an apply failed").length
     await frames(2)
     setCount(1)
     await frames(3)

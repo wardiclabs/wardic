@@ -448,7 +448,7 @@ describe("a transform's failure is its own (#979, group D; ADR-0074)", () => {
     app = held
     held.send(true)
     await until(() => held.container.querySelector("#seen")?.textContent === "0.5,0.5,1", 3000, "kept, then mapped again")
-    await until(() => errorsNamed(logs, "wardic.transform: its mixer failed").length === 1, 2000, "reported once")
+    await until(() => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.transform: its mixer failed").length === 1, 2000, "reported once")
   })
 })
 
@@ -511,6 +511,6 @@ describe("a pointer value's failure is its own (#979, group G, row 14; ADR-0074)
       pad.dispatchEvent(new PointerEvent("pointermove", { clientX: box.left + box.width * fraction, clientY: box.top + box.height / 2, pointerType: "mouse", bubbles: true }))
       return insideEl.textContent === "true"
     }, 3000, "inside drives the view, though the progress's Atom threw at each move")
-    await until(() => errorsNamed(logs, "wardic.pointer: its dependent failed").length === 1, 2000, "reported once")
+    await until(() => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.pointer: its dependent failed").length === 1, 2000, "reported once")
   })
 })

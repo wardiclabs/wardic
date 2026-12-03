@@ -26,7 +26,7 @@ export const eachFrameOf = (runtime: WardicRuntime, callback: (time: number, del
     } catch (defect) {
       if (failing) return
       failing = true
-      runtime.runFork(Report.failure("wardic.createAnimationFrame: the callback failed", Cause.die(defect)))
+      runtime.runFork(Report.failure("wardic.createAnimationFrame: the callback failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
     }
   })
 }

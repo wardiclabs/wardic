@@ -29,27 +29,40 @@ import * as LogLevel from "effect/LogLevel"
 import * as Predicate from "effect/Predicate"
 import * as References from "effect/References"
 import * as UndefinedOr from "effect/UndefinedOr"
+import * as Diagnostic from "./Diagnostic.ts"
+
+/** `message`, with `code` before it when there's one (`Diagnostic.line`). */
+const codedOrNot = (message: string, code: Diagnostic.Code | undefined): string =>
+  UndefinedOr.match(code, { onUndefined: () => message, onDefined: (given) => Diagnostic.line(given, message) })
 
 /**
  * `cause` logged at Error as `message`, with the cause, and handed to the Environment's
  * `ErrorReporter`s. An interruption is neither: it's how a run is removed, by a retarget, an unmount or a
- * dispose. Annotate the log by piping `Effect.annotateLogs` onto it.
+ * dispose. Annotate the log by piping `Effect.annotateLogs` onto it. With `code`, the message is logged
+ * after it, `[CODE] message` (solid-next): what an app's callback that threw is logged with.
  */
-export const failure = (message: string, cause: Cause.Cause<unknown>): Effect.Effect<void> =>
+export const failure = (message: string, cause: Cause.Cause<unknown>, code?: Diagnostic.Code): Effect.Effect<void> =>
   Bool.match(Cause.hasInterruptsOnly(cause), {
     onTrue: () => Effect.void,
-    onFalse: () => Effect.logError(message, cause).pipe(Effect.andThen(ErrorReporter.report(cause))),
+    onFalse: () => Effect.logError(codedOrNot(message, code), cause).pipe(Effect.andThen(ErrorReporter.report(cause))),
   })
 
 /**
  * {@link failure}, run where no fiber of a binding's is there to see it: on `context`, what the failing
  * code was built or started in, so an app's logger and reporters hear it, else on Effect's default
- * runtime. Forked, off the path that failed, with `annotations` on its log when given.
+ * runtime. Forked, off the path that failed, with `annotations` on its log when given, and its
+ * message after `code` when given, as {@link failure}'s.
  */
 // #979 (ADR-0030, *Amendment (#979, groups D and G)*): a Live value's run, a scroll's reader, a pointer's
 // value and a watch with no onDefect, each captured its context once and calls this only at a failure.
-export const failureOn = (context: Context.Context<never> | undefined, message: string, cause: Cause.Cause<unknown>, annotations?: Readonly<Record<string, unknown>>): void => {
-  const report = UndefinedOr.match(annotations, { onUndefined: () => failure(message, cause), onDefined: (given) => Effect.annotateLogs(failure(message, cause), given) })
+export const failureOn = (
+  context: Context.Context<never> | undefined,
+  message: string,
+  cause: Cause.Cause<unknown>,
+  annotations?: Readonly<Record<string, unknown>>,
+  code?: Diagnostic.Code,
+): void => {
+  const report = UndefinedOr.match(annotations, { onUndefined: () => failure(message, cause, code), onDefined: (given) => Effect.annotateLogs(failure(message, cause, code), given) })
   UndefinedOr.match(context, {
     onUndefined: () => void Effect.runFork(report),
     onDefined: (given) => void Effect.runForkWith(given)(report),

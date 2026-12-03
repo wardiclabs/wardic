@@ -147,7 +147,7 @@ describe("AnimatePresence's onExitComplete on Solid 1 (#257)", () => {
         </AnimatePresence>
       </WardicProvider>
     ))
-    const failed = (): number => errorsNamed(logs, "wardic.presence: onExitComplete failed").length
+    const failed = (): number => errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.presence: onExitComplete failed").length
     /** The child's exit, at once as a plain child's is, and its return. */
     const leaveAndBack = async (show: (shown: boolean) => void): Promise<void> => {
       await raf()

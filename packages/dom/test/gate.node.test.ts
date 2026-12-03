@@ -1132,7 +1132,7 @@ describe("the gate's live outputs, valueOf (#130, ADR-0043)", () => {
       await settle()
       expect(committed, "every write committed").toEqual([1, 2, 3, 4, 5])
       expect(opacity, "its other output set").toEqual([0.1, 0.2, 0.3, 0.4, 0.5])
-      const failed = { message: "wardic.gate: an output failed", id: "a", key: "x" }
+      const failed = { message: "[WARDIC_CALLBACK_THREW] wardic.gate: an output failed", id: "a", key: "x" }
       expect(logged).toEqual([failed, failed])
     } finally {
       await runtime.dispose()
@@ -1164,7 +1164,7 @@ describe("the gate's live outputs, valueOf (#130, ADR-0043)", () => {
       // With the app's listeners gone, nothing holds them: the gate let go of its own.
       expect(registry.getNodes().has(x), "x unmounted").toBe(false)
       expect(registry.getNodes().has(opacity), "opacity unmounted").toBe(false)
-      expect(logged).toEqual([{ message: "wardic.gate: an output failed", id: "a", key: "x" }])
+      expect(logged).toEqual([{ message: "[WARDIC_CALLBACK_THREW] wardic.gate: an output failed", id: "a", key: "x" }])
     } finally {
       await runtime.dispose()
     }
@@ -1194,7 +1194,7 @@ describe("the gate's live outputs, valueOf (#130, ADR-0043)", () => {
       await settle()
       expect(registry.getNodes().has(x), "a's unmounted").toBe(false)
       expect(registry.getNodes().has(opacity), "b's unmounted").toBe(false)
-      expect(logged).toEqual([{ message: "wardic.gate: an output failed", id: "a", key: "x" }])
+      expect(logged).toEqual([{ message: "[WARDIC_CALLBACK_THREW] wardic.gate: an output failed", id: "a", key: "x" }])
     } finally {
       await runtime.dispose()
     }

@@ -349,7 +349,7 @@ it("AC12 (#979 group I, row 25): a callback throwing at each Retarget is reporte
       />
     </WardicProvider>
   ))
-  const failed = (name: string): ReadonlyArray<Logged> => errorsNamed(logs, `wardic.spine: ${name} failed`)
+  const failed = (name: string): ReadonlyArray<Logged> => errorsNamed(logs, `[WARDIC_CALLBACK_THREW] wardic.spine: ${name} failed`)
   /** `opacity` set, and a's landing waited for. */
   const retarget = async (to: number): Promise<void> => {
     const count = landed.length

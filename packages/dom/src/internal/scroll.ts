@@ -363,7 +363,7 @@ const readerOf = (registry: AtomRegistry.AtomRegistry, containers: (element: Ele
         registry.set(atom, next)
         if (failing) failing = false
       } catch (defect) {
-        if (!failing) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect))
+        if (!failing) Report.failureOn(context, DEPENDENT_FAILED, Cause.die(defect), undefined, "WARDIC_CALLBACK_THREW")
         failing = true
       }
     }

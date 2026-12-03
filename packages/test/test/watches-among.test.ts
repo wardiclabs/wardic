@@ -314,5 +314,5 @@ it.effect("WA10 (#979, row 27): a press among targets with no onDefect whose han
       yield* Effect.yieldNow
     }).pipe(Effect.provide(input.layer), Effect.provide(Logger.layer([logger])))
     expect(heard, "its taps").toEqual(["a tap", "a tap"])
-    expect(logged.filter((message) => message === "wardic.input: a watch's handler failed"), "once a run: each start's, after a clean tap").toHaveLength(2)
+    expect(logged.filter((message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed"), "once a run: each start's, after a clean tap").toHaveLength(2)
   }))

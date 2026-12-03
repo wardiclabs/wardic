@@ -209,7 +209,7 @@ describe("WardicProvider's scaleCorrectors on Solid 2 (#443)", () => {
     expect(a.style.borderRadius, "A's radius, as it was").toBe("10px")
     expect(Number.parseFloat(b.style.borderRadius), "B's, corrected").toBeGreaterThan(20)
     await until(() => Bool.and(Math.abs(widthOf(a) - 300) < 0.5, Math.abs(widthOf(b) - 300) < 0.5), 3000, "both land")
-    const failed = errorsNamed(logs, "wardic.projection: a scale corrector failed")
+    const failed = errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.projection: a scale corrector failed")
     expect(failed, "reported once").toHaveLength(1)
     expect(failed[0]!.annotations.key).toBe("borderRadius")
     expect(failed[0]!.cause).toContain("corrector broke")

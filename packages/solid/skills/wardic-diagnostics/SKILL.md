@@ -396,6 +396,14 @@ The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no span
 
 ## App callbacks
 
+### WARDIC_CALLBACK_THREW
+
+A function the app gave Wardic threw: a callback (`onComplete`, `onExitComplete`, a gesture's), a function variant or delay, a Live value's mixer or dependent, an easing, or an effect run for the app.
+
+**Why:** Wardic catches it so the animation, and everything else, goes on. It logs it at Error with its cause and hands the cause to the app's `ErrorReporter`s. The label after the code names the function that threw; the cause under it is the app's own error. A function that throws on each call is reported once for the run of throws, and again after a call that returns.
+
+**Fix:** Fix the function the label names: the cause's stack points into the app's code.
+
 ### WARDIC_LAYOUT_CALLBACK_PROMISE
 
 The function given to `animateLayout` returned a promise.

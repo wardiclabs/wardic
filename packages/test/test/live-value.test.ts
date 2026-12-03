@@ -952,7 +952,7 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(registry.get(out)).toBe(0)
         yield* Effect.yieldNow
       }).pipe(Effect.scoped, Effect.provide(Layer.provideMerge(h.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.liveValue: its dependent failed", "wardic.liveValue: its dependent failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.liveValue: its dependent failed", "[WARDIC_CALLBACK_THREW] wardic.liveValue: its dependent failed"])
     }))
 
   it.effect("LF2: a spring over a source that throws holds its last read, reported once, and goes on once it recovers", () =>
@@ -987,7 +987,7 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(h.live(), "and rests").toBe(0)
         yield* Effect.yieldNow
       }).pipe(Effect.scoped, Effect.provide(Layer.provideMerge(h.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.liveValue: its source failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.liveValue: its source failed"])
     }))
 
   it.effect("LF3: a velocity whose source throws reads as still, reported once, and an unrelated run still lands (row 40)", () =>
@@ -1018,7 +1018,7 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(registry.get(speed), "a source it can't read is still").toBe(0)
         yield* Effect.yieldNow
       }).pipe(Effect.scoped, Effect.provide(Layer.provideMerge(h.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.liveValue: its source failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.liveValue: its source failed"])
     }))
 
   it.effect("LF4: time whose dependent throws keeps counting, reported once", () =>
@@ -1039,7 +1039,7 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(Math.round(counted.at(-1)!), "ten frames of 1/60 s").toBe(167)
         yield* Effect.yieldNow
       }).pipe(Effect.scoped, Effect.provide(Layer.provideMerge(h.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.liveValue: its dependent failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.liveValue: its dependent failed"])
     }))
 
   it.effect("LF5: transform whose mixer throws keeps its last value, reported once; its first value's throw is its reader's", () =>
@@ -1070,7 +1070,7 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(() => registry.get(fresh), "no value yet to keep").toThrow("its mixer broke")
         yield* Effect.yieldNow
       }).pipe(Effect.provide(Layer.mergeAll(InterpolatorRegistry.layer, AtomRegistry.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.transform: its mixer failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.transform: its mixer failed"])
     }))
 
   it.effect("LF6: a velocity whose dependent throws goes on and rests at 0, reported once", () =>
@@ -1098,6 +1098,6 @@ describe("a Live value's failure is its own (#979, group D; ADR-0074)", () => {
         expect(h.live(), "its run ended").toBe(0)
         yield* Effect.yieldNow
       }).pipe(Effect.scoped, Effect.provide(Layer.provideMerge(h.layer, log.layer)))
-      expect(log.reports).toEqual(["wardic.liveValue: its dependent failed"])
+      expect(log.reports).toEqual(["[WARDIC_CALLBACK_THREW] wardic.liveValue: its dependent failed"])
     }))
 })

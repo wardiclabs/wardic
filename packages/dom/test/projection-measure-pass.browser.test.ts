@@ -435,7 +435,7 @@ describe("a node's Transform template at the Measure pass is its node's own (#97
     expect(writesFor(afterLastFlush(log), "b").length, "and steps").toBe(1)
     const failed = (): ReadonlyArray<{ readonly message: string; readonly id: unknown }> =>
       logs.filter((l) => l.message.includes("failed")).map((l) => ({ message: l.message, id: l.annotations.id }))
-    expect(failed()).toEqual([{ message: "wardic.projection: a transformTemplate failed at a Measure pass", id: "a" }])
+    expect(failed()).toEqual([{ message: "[WARDIC_CALLBACK_THREW] wardic.projection: a transformTemplate failed at a Measure pass", id: "a" }])
 
     // Another pass while it still throws: nothing more is reported.
     system.notify()

@@ -36,7 +36,7 @@ export const contextFor = (onDefect: OnDefect | undefined): Effect.Effect<Contex
 export const guarded = <A>(handle: (event: A) => void, onDefect: OnDefect | undefined, context: Context.Context<never> | undefined): ((event: A) => void) => {
   const tell = UndefinedOr.match(onDefect, {
     onDefined: (defect) => (error: unknown) => defect(Cause.die(error)),
-    onUndefined: () => (error: unknown) => Report.failureOn(context, HANDLER_FAILED, Cause.die(error)),
+    onUndefined: () => (error: unknown) => Report.failureOn(context, HANDLER_FAILED, Cause.die(error), undefined, "WARDIC_CALLBACK_THREW"),
   })
   let failing = false
   return (event: A): void => {
