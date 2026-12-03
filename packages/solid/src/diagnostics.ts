@@ -24,11 +24,12 @@ const DOCS = "https://next.wardic.dev/diagnostics/"
 /** Where a code's section is in the skill the package ships, by the code in lowercase. */
 const SKILL = "node_modules/@wardic/solid/skills/wardic-diagnostics/SKILL.md#"
 
-// Module state: the codes whose first report has printed the footer, once a page, as Solid's footer is.
+// Module state (#460, Q7): the codes whose first report has printed the footer, once a page, as Solid's footer
+// is: development's alone, as `report` and `misuse` print nothing else, and a page's for its life.
 const footered = new Set<string>()
 
 /** A coded report's first line, what happened and its fix: what a thrown misuse says too. */
-export const coded = (code: Code, message: string): string => Diagnostic.line(code, message)
+const coded = (code: Code, message: string): string => Diagnostic.line(code, message)
 
 /** A code's footer, on its first report alone: its page, and its section in the skill. */
 const footerOf = (code: Code): ReadonlyArray<string> => {

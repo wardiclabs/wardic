@@ -24,7 +24,7 @@ Core's API is organised the way Effect's is: a module per data type (`@wardic/co
 
 - **Solid 2:** `solid-2.0` (the primer), `solid-2.0-cheatsheet`, `reactivity-diagnostics`, `server-components` (`@solidjs/web`'s) and `agent-loops` (`@solidjs/diagnostics`', a devDependency of packages/solid, for evidence from its `captureArtifact` in tests). Here, Solid 2 is packages/solid's own `solid-js`, and Solid 1 is installed beside it as `solid-js-1` (#566): where a skill says `node_modules/solid-js/`, read `packages/solid/node_modules/solid-js/`.
 - **Effect 4:** `effect-4`, the package's own `AGENTS.md`. Effect ships no other skill.
-- **Wardic's own:** `wardic-solid` and `wardic-diagnostics`, what `@wardic/solid` ships for agents, copied from `packages/solid/skills` (solid-next). The storefront, the site's samples and the examples are written as `wardic-solid` says. Rerun `bun run skills` after editing `packages/solid/skills` or after `bun run diagnostics`.
+- **Wardic's own:** `wardic-solid`, `wardic-migrate` and `wardic-diagnostics`, what `@wardic/solid` ships for agents, copied from `packages/solid/skills` (solid-next). The storefront, the site's samples and the examples are written as `wardic-solid` says. Rerun `bun run skills` after editing `packages/solid/skills` or after `bun run diagnostics`.
 
 ### Domain docs
 

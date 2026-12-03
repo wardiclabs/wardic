@@ -9,7 +9,7 @@
  *   (agent loops, on its `captureArtifact`). Each is copied as it is.
  * - **Effect 4** ships no skill: its agent guide is the package's `AGENTS.md`, copied as the `effect-4`
  *   skill under front matter of our own.
- * - **Wardic's own** (solid-next): `@wardic/solid`'s `skills/`, `wardic-solid` and `wardic-diagnostics`, from
+ * - **Wardic's own** (solid-next): `@wardic/solid`'s `skills/`, `wardic-solid`, `wardic-migrate` and `wardic-diagnostics`, from
  *   the workspace's source; rerun after editing them.
  *
  * The skills it copied last are listed in `.claude/skills/.library-skills.json`, and only those are

@@ -9,9 +9,9 @@ description: "A ward's `style` was replaced: by a `style` beside its spread, or 
 
 A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.
 
-**Why:** A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.
+**Why:** A ward's spread gives its Subject a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the Subject.
 
-**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.
+**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to the element it renders with `props.ref`.
 
 **Before:**
 

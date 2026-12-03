@@ -1447,7 +1447,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // a colour shows, when this had already found none on its way, and said so wrongly (AS2, CL1; seen once
   // it was coded, where it had gone to Effect's log unread).
   // eslint-disable-next-line solid/reactivity -- read inside the warning's effect, where it tracks
-  if (DEV && internal.complete !== true && Predicate.isUndefined(internal.targeted)) warnUnreadColors(useFeatureRegistry(), features, () => target().resolved)
+  if (DEV && Bool.and(internal.complete !== true, Predicate.isUndefined(internal.targeted))) warnUnreadColors(useFeatureRegistry(), features, () => target().resolved)
   // Its gesture states, for what its variant node hands down (#291): bound at setup, before its
   // children read them. Read from the gestures themselves, not the target: a gesture whose layer
   // resolves to nothing new leaves the target as it was (`sameResolution`), but is on all the same.

@@ -4,11 +4,13 @@ A ward is made of runes, each one job: a fade, a lift, a spring, a list's place.
 
 ## The rules
 
-1. **A rune says one thing, and has a name for it.** A behaviour's name is a verb (`fadesIn`, `risesIn`, `lifts`, `gives`, `travels`), a transition's an adjective (`springy`, `soft`, `slow`), a factory's what it gives (`card(index)`). No `Rune` suffix.
-2. **A rune is a value; a setting makes it a function.** A rune that depends on nothing is a constant. One that takes a setting is a function that returns a rune: `spring(stiffness)`, `dragToClose(close)`.
-3. **A rune is fixed once made.** Its keys are the ones it has as it's made, and a plain value in it (a target, a transition, its variants) can't change: the object is frozen, and setting, adding or deleting a key throws, in development a `TypeError` with no Wardic code. What changes is an accessor, a function or a getter, read where the ward reads it (`animate: () => ({ x: x() })`), or a store. To change a rune, make another, or give the key an accessor.
-4. **A behaviour is a rune:** a function rune for what reads or listens to its ward, a `ref` for what it does to its Subject. Never a ward, and never a handler prop.
-5. **Wardic's words fit any host; an Environment's words are its own.** `initial`, `animate`, `exit`, `variants`, `transition`, the `while*` targets, `show`, `follow` and `followers` say motion whatever moves. A page's rune adds the page's (`style`, `layout`, `drag`, `ref`, `props`, `subject`, `tag`, `pop`): such a rune fits a page's ward only.
+Each rule's tier says what catches it, as in SKILL.md: **type**, **code**, **runtime** (an error with no Wardic code), or **review**.
+
+1. **A rune says one thing, and has a name for it.** A behaviour's name is a verb (`fadesIn`, `risesIn`, `lifts`, `gives`, `travels`), a transition's an adjective (`springy`, `soft`, `slow`), a factory's what it gives (`card(index)`). No `Rune` suffix. Review.
+2. **A rune is a value; a setting makes it a function.** A rune that depends on nothing is a constant. One that takes a setting is a function that returns a rune: `spring(stiffness)`, `dragToClose(close)`. Review.
+3. **A rune is fixed once made.** Its keys are the ones it has as it's made, and a plain value in it (a target, a transition, its variants) is meant to stay as it is: the rune is frozen, so setting, adding or deleting a key throws, and in development the data inside it is frozen too. What changes is an accessor, a function or a getter, read where the ward reads it (`animate: () => ({ x: x() })`), or a store. To change a rune, make another, or give the key an accessor. Runtime: a `TypeError`, with no Wardic code.
+4. **A behaviour is a rune:** a function rune for what reads or listens to its ward, a `ref` for what it does to its Subject. Never a ward, and never a handler prop. Type, for a handler in a rune's `props`; review otherwise.
+5. **Wardic's words fit any host; an Environment's words are its own.** `initial`, `animate`, `exit`, `variants`, `transition`, the `while*` targets, `show`, `follow` and `followers` say motion whatever moves. A page's rune adds the page's (`style`, `layout`, `drag`, `ref`, `props`, `subject`, `tag`, `pop`): such a rune fits a page's ward only. Type: a key a ward doesn't take is an error at its `createWard`.
 
 ## Writing one
 

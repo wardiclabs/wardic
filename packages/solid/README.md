@@ -35,9 +35,10 @@ export function Card() {
 
 ## For LLMs / AI assistants
 
-This package ships two agent skills, in `node_modules/@wardic/solid/skills/`:
+This package ships three agent skills, in `node_modules/@wardic/solid/skills/`:
 
 - `wardic-solid/SKILL.md`: how to write motion with the hooks, its words, its rules and the steps of writing a ward.
+- `wardic-migrate/SKILL.md`: porting Wardic 2.x's components (`w.*`, `wardic.*`, `ward(config)`, `<AnimatePresence>`) to the hooks.
 - `wardic-diagnostics/SKILL.md`: the repair for each `[WARDIC_…]` code a development build reports.
 
 Point your agent at them, in its `AGENTS.md` or `CLAUDE.md`: "For Wardic, read `node_modules/@wardic/solid/skills/wardic-solid/SKILL.md`." Or link them into its skills folder:

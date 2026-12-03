@@ -90,9 +90,9 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
     code: "WARDIC_GRIP_OUTSIDE_ROW",
     group: "Grips and reorder",
-    summary: "A grip was rendered outside its row's element.",
-    why: "A press on a grip reaches its row's drag through the row's element. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.",
-    repair: "Render the grip inside its row's element, as one of its children.",
+    summary: "A grip was rendered outside its row's Subject.",
+    why: "A press on a grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.",
+    repair: "Render the grip inside its row's Subject, as one of its children.",
   },
   {
     code: "WARDIC_DRAG_NOT_GIVEN",
@@ -221,8 +221,8 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     code: "WARDIC_STYLE_BESIDE_SPREAD",
     group: "Refs and spread",
     summary: "A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.",
-    why: "A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.",
-    repair: "Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.",
+    why: "A ward's spread gives its Subject a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the Subject.",
+    repair: "Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to the element it renders with `props.ref`.",
     example: {
       before: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card} style={{ width: "40px" }} />\n}',
       after: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card.with({ style: { width: "40px" } })} />\n}',

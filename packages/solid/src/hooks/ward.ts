@@ -745,23 +745,24 @@ export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled" | 
  * an element by the time its owner has settled. Asked of the `ref` itself, not of the element it set: a
  * hydrated page's writes, that one's among them, land after its owners settle (DW4). Today's
  * `create(Component)` fails such a component; a hook ward spread on it would otherwise move nothing, and
- * say nothing. One whose `style` no element has read yet, a closed dialog's, isn't warned of. Nothing on a
- * server, where no `ref` is called.
+ * say nothing. One whose `style` no element has read yet, a closed dialog's, isn't warned of. And the other
+ * way round (step 2 of the skill grill's order, Q20): its `ref` handed an element whose props read none of its
+ * `style`, a `style` beside the spread having replaced it. Nothing on a server, where no `ref` is called.
  */
-const warnsUnforwarded = (ward: Ward): void => {
+const warnsOfItsSpread = (ward: Ward): void => {
   if (Predicate.isNull(getOwner())) return
   onSettledClientOnly(() => {
     const read = STYLE_READ.has(ward)
     const handed = HANDED.has(ward)
-    if (read && !handed) report("WARDIC_REF_NOT_CALLED", UNFORWARDED)
+    if (Bool.and(read, Bool.not(handed))) report("WARDIC_REF_NOT_CALLED", UNFORWARDED)
     // Its `ref` called and its `style` read by nothing: a `style` beside the spread replaced it (step 2, Q20).
-    if (handed && !read) report("WARDIC_STYLE_BESIDE_SPREAD", STYLE_BESIDE)
+    if (Bool.and(handed, Bool.not(read))) report("WARDIC_STYLE_BESIDE_SPREAD", STYLE_BESIDE)
   })
 }
 
 /** `ward`, made, with the warnings above for it in development, in a browser: every hook ward's make path ends here. */
 const checked = (ward: Ward): Ward => {
-  if (DEV && !isServer) warnsUnforwarded(ward)
+  if (DEV && !isServer) warnsOfItsSpread(ward)
   return ward
 }
 
@@ -2213,7 +2214,8 @@ const throughOf = (begun: Begun, runes: ReadonlyArray<Rune>, anyFunction: boolea
 const landingFailed =
   (owner: Owner | null) =>
   (error: unknown): void => {
-    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error), "WARDIC_CALLBACK_THREW")))
+    // Uncoded: a leg that failed is Wardic's own failure; an app's function that made it fail is coded where it ran.
+    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
   }
 
 /** `internal` with a rune's `wired` keys fixed over its config (`joinedOver`), over what its kind fixes already. */

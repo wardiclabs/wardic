@@ -143,9 +143,9 @@ A function rune used a member of its ward in the rune's body, before the ward wa
 
 A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.
 
-**Why:** A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.
+**Why:** A ward's spread gives its Subject a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the Subject.
 
-**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.
+**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to the element it renders with `props.ref`.
 
 **Before:**
 
@@ -339,11 +339,11 @@ A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
 
 ### WARDIC_GRIP_OUTSIDE_ROW
 
-A grip was rendered outside its row's element.
+A grip was rendered outside its row's Subject.
 
-**Why:** A press on a grip reaches its row's drag through the row's element. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.
+**Why:** A press on a grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.
 
-**Fix:** Render the grip inside its row's element, as one of its children.
+**Fix:** Render the grip inside its row's Subject, as one of its children.
 
 ### WARDIC_GRIP_ROW_DOESNT_DRAG
 
