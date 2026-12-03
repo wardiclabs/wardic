@@ -190,8 +190,9 @@ const AROUND = new WeakMap<WardicConfigValue.WardicConfigValue, ConfigScope>()
 
 /**
  * The config around the caller, as a scope: the nearest `within`'s, every scope around it resolved in it,
- * so one laid over it (`createConfigScope(useConfigScope(), { … })`) keeps all of it. `undefined` where
- * no scope is around; the page's own settings are under every scope, and not one.
+ * so one laid over it (`createConfigScope(around, { … })`, where `around` is what this returned) keeps all
+ * of it. `undefined` where no scope is around, which a scope laid over it leaves out; the page's own
+ * settings are under every scope, and not one.
  */
 export const useConfigScope = (): ConfigScope | undefined => {
   const value = useConfigContext()

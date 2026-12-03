@@ -12,7 +12,7 @@
  *
  * Throwaway code: the names are read here, from the config's keys, where a real one would ask from
  * inside the ward, at the five places development says a Feature is missing today (`../ward.tsx`).
- * A colour that only an accessor gives, later, isn't seen.
+ * A colour that only an accessor gives, later, is asked for when a target first shows it (`targeted`).
  *
  * @module
  */

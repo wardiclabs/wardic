@@ -60,7 +60,8 @@ export type MakeWardOptions<F> = MakeWardSettings & {
   /**
    * The Features every ward, row and element it makes brings, wherever it's made: one, or a list, a
    * load among them (`() => import("./drag.ts").then((m) => m.drag)`). Given at once, they're in the
-   * module's own bundle. Left out, each ward brings what its own config uses.
+   * module's own bundle. Always given: the hooks with nothing given are the package's own `createWard`,
+   * each ward bringing what its own config uses, so a `makeWard` never ships that loading.
    */
   readonly features: F
   /** {@link elements}, for a `w` whose elements bring the same Features. */
