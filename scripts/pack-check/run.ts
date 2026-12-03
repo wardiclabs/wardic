@@ -9,10 +9,12 @@
  *    from the registry, and builds:
  *    - `solid1-vite`: Solid 1 on Vite, client-rendered, through the `solid` condition;
  *    - `solid1-start`: SolidStart with Solid 1, rendered on the server and hydrated;
- *    - `solid2-start`: Solid 2 in `@solidjs/vite-plugin`'s start mode, the same, on the root, its drag Feature
- *      through the deprecated `/unstable/v2` alias (#566);
- *    - `solid1-compiled` and `solid2-compiled`: Vite with no Solid plugin, so `@wardic/solid/v1` and the root
- *      are their compiled browser builds (#566);
+ *    - `solid2-start`: Solid 2 in `@solidjs/vite-plugin`'s start mode, the same, on the hooks
+ *      (`@wardic/solid/hooks`, solid-next): `#enter` with nothing set up, `#drag` a `makeWard`'s whose
+ *      `drag` loads lazily, through the deprecated `/unstable/v2` alias (#566);
+ *    - `solid1-compiled` and `solid2-compiled`: Vite with no Solid plugin, so `@wardic/solid/v1` and the hooks
+ *      are their compiled browser builds (#566), Solid 2's with nothing set up: its `#drag` fetches `drag`,
+ *      a chunk of its own, at the ward's first use;
  *    - `foldkit-vite`: Foldkit on Vite, client-rendered, on `@wardic/foldkit` (#791);
  *    - `foldkit-ssr`: Foldkit rendered on a server (Node, at build time, into the client build's page)
  *      and hydrated through the Handle's `hydrate`, its Appear animation playing from first paint (#794);
@@ -24,7 +26,8 @@
  * 4. Each served by `vite preview` and opened in Chromium: no error in the console (a hydration
  *    mismatch is one), `#enter` animates to its target (from the `opacity: 0` the server rendered,
  *    where it renders), its Appear animation running at load and handed to its ward where the server
- *    sampled one, and `#drag`, under a `LazyWardic` loading `drag`, drags once it arrives.
+ *    sampled one, and `#drag`, whose `drag` loads lazily (Solid 1's under a `LazyWardic`, Solid 2's a
+ *    hook ward's), drags once it arrives.
  * 5. Node imports each binding's server build from a fixture, as a server would without a bundler:
  *    Solid's `dist/server`, Foldkit's `node` condition.
  *

@@ -50,6 +50,16 @@
       "node": "./dist/server/index.js",
       "default": "./dist/browser/index.js"
     },
+    "./hooks": {
+      "@wardic/source": "./src/hooks/index.ts",
+      "types": "./dist/solid/hooks/index.d.ts",
+      "solid": "./dist/solid/hooks/index.js",
+      "browser": "./dist/browser/hooks/index.js",
+      "worker": "./dist/server/hooks/index.js",
+      "deno": "./dist/server/hooks/index.js",
+      "node": "./dist/server/hooks/index.js",
+      "default": "./dist/browser/hooks/index.js"
+    },
     "./v1": {
       "@wardic/source": "./src/v1/index.tsx",
       "types": "./dist/solid/v1/index.d.ts",
