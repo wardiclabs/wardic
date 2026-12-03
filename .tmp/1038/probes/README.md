@@ -37,6 +37,7 @@ Effect UI's own guide: `node_modules/@effect/ui/AGENTS.md`, examples in `node_mo
 | P5 | must a consumer's `Scene` acknowledge ward mounts? | no, and it can't assert on them. A `Play` sees them |
 | P6 | does a Subscription carry a behaviour's `R`, live as long as the ward, and stay off the server? | yes, yes and yes. A headless ward can't take `Component.provide` |
 | P7 | what does a ward cost at 1,000 rows? | 1.9 KB a row for single wards and 1.5 KB for a list, against Effect UI's mount alone at 1.1 KB. About 15 ms to mount 1,000. A list makes a consumer re-render about 30% cheaper |
+| P8 | can a utility be a headless component built on a ward with `p.child` (#1038 Q31)? | yes: the ward's mount runs and ends under it; the parent's rune reaches `changes` before the next rAF; `...track` keeps the part types under strict settings, factory form included; the utility's own part composes on the ward's element; the server renders it with no mount. A ward's own message re-renders only its own row (about 0.1 ms against 1.9 ms through the consumer at 1,000 wards, indicative) |
 
 ## P0 (smoke): done
 

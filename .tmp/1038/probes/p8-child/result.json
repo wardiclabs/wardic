@@ -1,0 +1,1141 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p8-child",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 61.4,
+      "ev": "launch"
+    },
+    {
+      "at": 64,
+      "ev": "app-view",
+      "ticks": 0,
+      "shown": true
+    },
+    {
+      "at": 64.6,
+      "ev": "carousel-parts",
+      "name": "Carousel",
+      "index": 0
+    },
+    {
+      "at": 64.8,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 64.8,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 64.9,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 65.5,
+      "ev": "ward-parts",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 65.5,
+      "ev": "consumer-view",
+      "of": "Card",
+      "hovering": false
+    },
+    {
+      "at": 65.8,
+      "ev": "mount-start",
+      "kind": "CarouselKeys",
+      "name": "Carousel",
+      "id": "track",
+      "connected": true
+    },
+    {
+      "at": 66,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "id": "track",
+      "connected": true,
+      "style": "transform:translateX(0%);opacity:1"
+    },
+    {
+      "at": 66.2,
+      "ev": "changes",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "n": 0,
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "domStyle": "transform:translateX(0%);opacity:1",
+      "domIndex": "0"
+    },
+    {
+      "at": 66.2,
+      "ev": "mount-start",
+      "kind": "WardMount",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "id": "card",
+      "connected": true,
+      "style": "opacity:0.5"
+    },
+    {
+      "at": 66.3,
+      "ev": "changes",
+      "kind": "WardMount",
+      "name": "Card",
+      "n": 0,
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "domStyle": "opacity:0.5",
+      "domIndex": "0"
+    },
+    {
+      "at": 66.5,
+      "ev": "mutation",
+      "kinds": [
+        "childList"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "false"
+    },
+    {
+      "at": 286.9,
+      "ev": "snap",
+      "tag": "mounted",
+      "track": {
+        "id": "track",
+        "style": "transform:translateX(0%);opacity:1",
+        "tabindex": "0",
+        "dataWard": "Carousel",
+        "dataCarousel": "Carousel",
+        "dataHovering": "false",
+        "connected": true
+      },
+      "card": {
+        "id": "card",
+        "style": "opacity:0.5",
+        "tabindex": null,
+        "dataWard": "Card",
+        "dataCarousel": null,
+        "dataHovering": "false",
+        "connected": true
+      },
+      "index": "0",
+      "wardNodeIsTrack": true,
+      "keysNodeIsTrack": true,
+      "mountedNodes": [
+        {
+          "key": "CarouselKeys:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Card",
+          "connected": true
+        }
+      ],
+      "counts": {
+        "app-view": 1,
+        "carousel-parts:Carousel": 1,
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1,
+        "ward-parts:Card": 1,
+        "consumer-view:Card": 1
+      }
+    },
+    {
+      "at": 289.9,
+      "ev": "driver",
+      "step": "Hovered (the carousel's ward, pointerenter on #track)"
+    },
+    {
+      "at": 330.1,
+      "ev": "input",
+      "type": "pointerenter",
+      "target": "track"
+    },
+    {
+      "at": 330.5,
+      "ev": "update",
+      "component": "ward Carousel",
+      "msg": "Hovered"
+    },
+    {
+      "at": 330.8,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "hovering": true
+    },
+    {
+      "at": 330.8,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 0,
+      "hovering": true
+    },
+    {
+      "at": 330.8,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 0,
+      "hovering": true
+    },
+    {
+      "at": 331.4,
+      "ev": "mutation",
+      "kinds": [
+        "attributes:data-hovering"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "true"
+    },
+    {
+      "at": 331.7,
+      "ev": "raf",
+      "frame": 17,
+      "time": 328.9,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 346.1,
+      "ev": "raf",
+      "frame": 18,
+      "time": 345.5,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 536.1,
+      "ev": "counts",
+      "tag": "Hovered (the carousel's ward, pointerenter on #track)",
+      "delta": {
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1
+      }
+    },
+    {
+      "at": 537.9,
+      "ev": "driver",
+      "step": "Left (the carousel's ward, pointerleave)"
+    },
+    {
+      "at": 545.9,
+      "ev": "input",
+      "type": "pointerleave",
+      "target": "track"
+    },
+    {
+      "at": 545.9,
+      "ev": "update",
+      "component": "ward Carousel",
+      "msg": "Left"
+    },
+    {
+      "at": 546,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 546,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 546,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 546.1,
+      "ev": "mutation",
+      "kinds": [
+        "attributes:data-hovering"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "false"
+    },
+    {
+      "at": 546.3,
+      "ev": "raf",
+      "frame": 30,
+      "time": 545.5,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 562.8,
+      "ev": "raf",
+      "frame": 31,
+      "time": 562.2,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 748.6,
+      "ev": "counts",
+      "tag": "Left (the carousel's ward, pointerleave)",
+      "delta": {
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1
+      }
+    },
+    {
+      "at": 750.5,
+      "ev": "driver",
+      "step": "Hovered (the single Card ward, pointerenter on #card)"
+    },
+    {
+      "at": 796.3,
+      "ev": "input",
+      "type": "pointerenter",
+      "target": "card"
+    },
+    {
+      "at": 796.4,
+      "ev": "update",
+      "component": "ward Card",
+      "msg": "Hovered"
+    },
+    {
+      "at": 796.5,
+      "ev": "ward-parts",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "hovering": true
+    },
+    {
+      "at": 796.5,
+      "ev": "consumer-view",
+      "of": "Card",
+      "hovering": true
+    },
+    {
+      "at": 796.6,
+      "ev": "mutation",
+      "kinds": [
+        "attributes:data-hovering"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "false"
+    },
+    {
+      "at": 796.8,
+      "ev": "raf",
+      "frame": 45,
+      "time": 795.5,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 812.8,
+      "ev": "raf",
+      "frame": 46,
+      "time": 812.2,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 999.2,
+      "ev": "counts",
+      "tag": "Hovered (the single Card ward, pointerenter on #card)",
+      "delta": {
+        "ward-parts:Card": 1,
+        "consumer-view:Card": 1
+      }
+    },
+    {
+      "at": 1000.3,
+      "ev": "driver",
+      "step": "Left (the single Card ward)"
+    },
+    {
+      "at": 1012.9,
+      "ev": "input",
+      "type": "pointerleave",
+      "target": "card"
+    },
+    {
+      "at": 1013,
+      "ev": "update",
+      "component": "ward Card",
+      "msg": "Left"
+    },
+    {
+      "at": 1013.1,
+      "ev": "ward-parts",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1013.1,
+      "ev": "consumer-view",
+      "of": "Card",
+      "hovering": false
+    },
+    {
+      "at": 1013.2,
+      "ev": "mutation",
+      "kinds": [
+        "attributes:data-hovering"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "false"
+    },
+    {
+      "at": 1013.3,
+      "ev": "raf",
+      "frame": 58,
+      "time": 1012.2,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 1029.4,
+      "ev": "raf",
+      "frame": 59,
+      "time": 1028.8,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 1215.5,
+      "ev": "counts",
+      "tag": "Left (the single Card ward)",
+      "delta": {
+        "ward-parts:Card": 1,
+        "consumer-view:Card": 1
+      }
+    },
+    {
+      "at": 1217.1,
+      "ev": "driver",
+      "step": "ClickedTick (App)"
+    },
+    {
+      "at": 1248.9,
+      "ev": "input",
+      "type": "click",
+      "target": "tick"
+    },
+    {
+      "at": 1249,
+      "ev": "update",
+      "component": "App",
+      "msg": "ClickedTick"
+    },
+    {
+      "at": 1249.1,
+      "ev": "app-view",
+      "ticks": 1,
+      "shown": true
+    },
+    {
+      "at": 1249.4,
+      "ev": "carousel-parts",
+      "name": "Carousel",
+      "index": 0
+    },
+    {
+      "at": 1249.6,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "0%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1249.6,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 1249.6,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 0,
+      "hovering": false
+    },
+    {
+      "at": 1249.6,
+      "ev": "ward-parts",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1249.6,
+      "ev": "consumer-view",
+      "of": "Card",
+      "hovering": false
+    },
+    {
+      "at": 1249.8,
+      "ev": "mutation",
+      "kinds": [
+        "characterData"
+      ],
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0",
+      "trackHovering": "false"
+    },
+    {
+      "at": 1262.3,
+      "ev": "raf",
+      "frame": 73,
+      "time": 1262.2,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 1279.4,
+      "ev": "raf",
+      "frame": 74,
+      "time": 1278.8,
+      "trackStyle": "transform:translateX(0%);opacity:1",
+      "index": "0"
+    },
+    {
+      "at": 1451.9,
+      "ev": "counts",
+      "tag": "ClickedTick (App)",
+      "delta": {
+        "app-view": 1,
+        "carousel-parts:Carousel": 1,
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1,
+        "ward-parts:Card": 1,
+        "consumer-view:Card": 1
+      }
+    },
+    {
+      "at": 1453.5,
+      "ev": "driver",
+      "step": "Next (the carousel, click on #next)"
+    },
+    {
+      "at": 1481.7,
+      "ev": "input",
+      "type": "click",
+      "target": "next"
+    },
+    {
+      "at": 1481.7,
+      "ev": "update",
+      "component": "Carousel",
+      "msg": "Next"
+    },
+    {
+      "at": 1481.7,
+      "ev": "carousel-parts",
+      "name": "Carousel",
+      "index": 1
+    },
+    {
+      "at": 1481.8,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-100%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1481.8,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 1,
+      "hovering": false
+    },
+    {
+      "at": 1481.8,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 1,
+      "hovering": false
+    },
+    {
+      "at": 1482.1,
+      "ev": "changes",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "n": 1,
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-100%"
+        }
+      },
+      "domStyle": "transform:translateX(-100%);opacity:1",
+      "domIndex": "1"
+    },
+    {
+      "at": 1482.1,
+      "ev": "mutation",
+      "kinds": [
+        "characterData",
+        "attributes:style"
+      ],
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1",
+      "trackHovering": "false"
+    },
+    {
+      "at": 1495.7,
+      "ev": "raf",
+      "frame": 87,
+      "time": 1495.5,
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1"
+    },
+    {
+      "at": 1512.7,
+      "ev": "raf",
+      "frame": 88,
+      "time": 1512.2,
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1"
+    },
+    {
+      "at": 1684.7,
+      "ev": "counts",
+      "tag": "Next (the carousel, click on #next)",
+      "delta": {
+        "carousel-parts:Carousel": 1,
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1
+      }
+    },
+    {
+      "at": 1685.6,
+      "ev": "snap",
+      "tag": "after Next",
+      "track": {
+        "id": "track",
+        "style": "transform:translateX(-100%);opacity:1",
+        "tabindex": "0",
+        "dataWard": "Carousel",
+        "dataCarousel": "Carousel",
+        "dataHovering": "false",
+        "connected": true
+      },
+      "card": {
+        "id": "card",
+        "style": "opacity:0.5",
+        "tabindex": null,
+        "dataWard": "Card",
+        "dataCarousel": null,
+        "dataHovering": "false",
+        "connected": true
+      },
+      "index": "1",
+      "wardNodeIsTrack": true,
+      "keysNodeIsTrack": true,
+      "mountedNodes": [
+        {
+          "key": "CarouselKeys:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Card",
+          "connected": true
+        }
+      ],
+      "counts": {
+        "app-view": 2,
+        "carousel-parts:Carousel": 3,
+        "ward-parts:Carousel": 5,
+        "carousel-child-parts:Carousel": 5,
+        "consumer-view:Carousel": 5,
+        "ward-parts:Card": 4,
+        "consumer-view:Card": 4
+      }
+    },
+    {
+      "at": 1689.6,
+      "ev": "driver",
+      "step": "Next (the carousel, ArrowRight on #track)"
+    },
+    {
+      "at": 1690.2,
+      "ev": "input",
+      "type": "keydown",
+      "target": "track",
+      "key": "ArrowRight"
+    },
+    {
+      "at": 1690.3,
+      "ev": "update",
+      "component": "Carousel",
+      "msg": "Next"
+    },
+    {
+      "at": 1690.3,
+      "ev": "carousel-parts",
+      "name": "Carousel",
+      "index": 2
+    },
+    {
+      "at": 1690.4,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-200%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1690.4,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 2,
+      "hovering": false
+    },
+    {
+      "at": 1690.4,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 2,
+      "hovering": false
+    },
+    {
+      "at": 1690.5,
+      "ev": "changes",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "n": 2,
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-200%"
+        }
+      },
+      "domStyle": "transform:translateX(-200%);opacity:1",
+      "domIndex": "2"
+    },
+    {
+      "at": 1690.6,
+      "ev": "mutation",
+      "kinds": [
+        "characterData",
+        "attributes:style"
+      ],
+      "trackStyle": "transform:translateX(-200%);opacity:1",
+      "index": "2",
+      "trackHovering": "false"
+    },
+    {
+      "at": 1695.7,
+      "ev": "raf",
+      "frame": 99,
+      "time": 1695.4,
+      "trackStyle": "transform:translateX(-200%);opacity:1",
+      "index": "2"
+    },
+    {
+      "at": 1712.7,
+      "ev": "raf",
+      "frame": 100,
+      "time": 1712.2,
+      "trackStyle": "transform:translateX(-200%);opacity:1",
+      "index": "2"
+    },
+    {
+      "at": 1892.6,
+      "ev": "counts",
+      "tag": "Next (the carousel, ArrowRight on #track)",
+      "delta": {
+        "carousel-parts:Carousel": 1,
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1
+      }
+    },
+    {
+      "at": 1893.1,
+      "ev": "snap",
+      "tag": "after ArrowRight",
+      "track": {
+        "id": "track",
+        "style": "transform:translateX(-200%);opacity:1",
+        "tabindex": "0",
+        "dataWard": "Carousel",
+        "dataCarousel": "Carousel",
+        "dataHovering": "false",
+        "connected": true
+      },
+      "card": {
+        "id": "card",
+        "style": "opacity:0.5",
+        "tabindex": null,
+        "dataWard": "Card",
+        "dataCarousel": null,
+        "dataHovering": "false",
+        "connected": true
+      },
+      "index": "2",
+      "wardNodeIsTrack": true,
+      "keysNodeIsTrack": true,
+      "mountedNodes": [
+        {
+          "key": "CarouselKeys:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Carousel",
+          "connected": true
+        },
+        {
+          "key": "WardMount:Card",
+          "connected": true
+        }
+      ],
+      "counts": {
+        "app-view": 2,
+        "carousel-parts:Carousel": 4,
+        "ward-parts:Carousel": 6,
+        "carousel-child-parts:Carousel": 6,
+        "consumer-view:Carousel": 6,
+        "ward-parts:Card": 4,
+        "consumer-view:Card": 4
+      }
+    },
+    {
+      "at": 1893.8,
+      "ev": "driver",
+      "step": "Prev (the carousel, ArrowLeft on #track)"
+    },
+    {
+      "at": 1894.3,
+      "ev": "input",
+      "type": "keydown",
+      "target": "track",
+      "key": "ArrowLeft"
+    },
+    {
+      "at": 1894.4,
+      "ev": "update",
+      "component": "Carousel",
+      "msg": "Prev"
+    },
+    {
+      "at": 1894.4,
+      "ev": "carousel-parts",
+      "name": "Carousel",
+      "index": 1
+    },
+    {
+      "at": 1894.5,
+      "ev": "ward-parts",
+      "name": "Carousel",
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-100%"
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 1894.5,
+      "ev": "carousel-child-parts",
+      "name": "Carousel",
+      "index": 1,
+      "hovering": false
+    },
+    {
+      "at": 1894.5,
+      "ev": "consumer-view",
+      "of": "Carousel",
+      "index": 1,
+      "hovering": false
+    },
+    {
+      "at": 1894.7,
+      "ev": "changes",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "n": 3,
+      "rune": {
+        "animate": {
+          "opacity": 1,
+          "x": "-100%"
+        }
+      },
+      "domStyle": "transform:translateX(-100%);opacity:1",
+      "domIndex": "1"
+    },
+    {
+      "at": 1894.7,
+      "ev": "mutation",
+      "kinds": [
+        "characterData",
+        "attributes:style"
+      ],
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1",
+      "trackHovering": "false"
+    },
+    {
+      "at": 1895.7,
+      "ev": "raf",
+      "frame": 111,
+      "time": 1895.5,
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1"
+    },
+    {
+      "at": 1912.7,
+      "ev": "raf",
+      "frame": 112,
+      "time": 1912.1,
+      "trackStyle": "transform:translateX(-100%);opacity:1",
+      "index": "1"
+    },
+    {
+      "at": 2096.4,
+      "ev": "counts",
+      "tag": "Prev (the carousel, ArrowLeft on #track)",
+      "delta": {
+        "carousel-parts:Carousel": 1,
+        "ward-parts:Carousel": 1,
+        "carousel-child-parts:Carousel": 1,
+        "consumer-view:Carousel": 1
+      }
+    },
+    {
+      "at": 2097.1,
+      "ev": "driver",
+      "step": "ClickedRemove (App)"
+    },
+    {
+      "at": 2131.7,
+      "ev": "input",
+      "type": "click",
+      "target": "remove"
+    },
+    {
+      "at": 2131.8,
+      "ev": "update",
+      "component": "App",
+      "msg": "ClickedRemove"
+    },
+    {
+      "at": 2131.8,
+      "ev": "app-view",
+      "ticks": 1,
+      "shown": false
+    },
+    {
+      "at": 2132.6,
+      "ev": "mount-end",
+      "kind": "CarouselKeys",
+      "name": "Carousel",
+      "id": "track",
+      "connected": true
+    },
+    {
+      "at": 2132.8,
+      "ev": "mount-end",
+      "kind": "WardMount",
+      "name": "Carousel",
+      "id": "track",
+      "connected": true
+    },
+    {
+      "at": 2132.8,
+      "ev": "ward-parts",
+      "name": "Card",
+      "rune": {
+        "animate": {
+          "opacity": 0.5
+        }
+      },
+      "hovering": false
+    },
+    {
+      "at": 2132.8,
+      "ev": "consumer-view",
+      "of": "Card",
+      "hovering": false
+    },
+    {
+      "at": 2132.9,
+      "ev": "mutation",
+      "kinds": [
+        "childList"
+      ],
+      "trackStyle": null,
+      "index": null,
+      "trackHovering": null
+    },
+    {
+      "at": 2145.7,
+      "ev": "raf",
+      "frame": 126,
+      "time": 2145.5,
+      "trackStyle": null,
+      "index": null
+    },
+    {
+      "at": 2162.8,
+      "ev": "raf",
+      "frame": 127,
+      "time": 2162.2,
+      "trackStyle": null,
+      "index": null
+    },
+    {
+      "at": 2335.4,
+      "ev": "counts",
+      "tag": "ClickedRemove (App)",
+      "delta": {
+        "app-view": 1,
+        "ward-parts:Card": 1,
+        "consumer-view:Card": 1
+      }
+    },
+    {
+      "at": 2336.3,
+      "ev": "snap",
+      "tag": "removed",
+      "track": null,
+      "card": {
+        "id": "card",
+        "style": "opacity:0.5",
+        "tabindex": null,
+        "dataWard": "Card",
+        "dataCarousel": null,
+        "dataHovering": "false",
+        "connected": true
+      },
+      "index": null,
+      "wardNodeIsTrack": false,
+      "keysNodeIsTrack": false,
+      "mountedNodes": [
+        {
+          "key": "CarouselKeys:Carousel",
+          "connected": false
+        },
+        {
+          "key": "WardMount:Carousel",
+          "connected": false
+        },
+        {
+          "key": "WardMount:Card",
+          "connected": true
+        }
+      ],
+      "counts": {
+        "app-view": 3,
+        "carousel-parts:Carousel": 5,
+        "ward-parts:Carousel": 7,
+        "carousel-child-parts:Carousel": 7,
+        "consumer-view:Carousel": 7,
+        "ward-parts:Card": 5,
+        "consumer-view:Card": 5
+      }
+    }
+  ],
+  "console": [],
+  "pageErrors": []
+}

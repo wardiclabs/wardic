@@ -1,0 +1,15 @@
+html: <!--[/App--><div><div><button id="remove">remove</button><button id="tick">tick 0</button></div><!--[/App/Carousel[]--><section><div><button id="prev">prev</button><button id="next">next</button><span id="index">0</span></div><div id="track" tabindex="0" data-carousel="Carousel" style="transform:translateX(0%);opacity:1" data-ward="Carousel" data-hovering="false"><div class="slide">one</div><div class="slide">two</div><div class="slide">three</div></div></section><!--]/App/Carousel[]--><div id="card" style="opacity:0.5" data-ward="Card" data-hovering="false">card</div></div><!--]/App-->
+state: {"/App":{"shown":true,"ticks":0},"/App/Carousel[]":{"index":0},"/App/Carousel[]/Carousel[]":{"hovering":false},"/App/Card[]":{"hovering":false},"~deferred":[],"~query":{}}
+failures: []
+warnings: []
+ran on the server:
+   {"at":81,"ev":"app-view","ticks":0,"shown":true}
+   {"at":81.6,"ev":"carousel-parts","name":"Carousel","index":0}
+   {"at":81.7,"ev":"ward-parts","name":"Carousel","rune":{"animate":{"opacity":1,"x":"0%"}},"hovering":false}
+   {"at":81.7,"ev":"carousel-child-parts","name":"Carousel","index":0,"hovering":false}
+   {"at":81.7,"ev":"consumer-view","of":"Carousel","index":0,"hovering":false}
+   {"at":82.3,"ev":"ward-parts","name":"Card","rune":{"animate":{"opacity":0.5}},"hovering":false}
+   {"at":82.3,"ev":"consumer-view","of":"Card","hovering":false}
+counts: {"app-view":1,"carousel-parts:Carousel":1,"ward-parts:Carousel":1,"carousel-child-parts:Carousel":1,"consumer-view:Carousel":1,"ward-parts:Card":1,"consumer-view:Card":1}
+mount entries on the server: 0
+checks: {"trackStartingStyle":true,"trackDataWard":true,"trackCarouselAttrs":true,"cardStartingStyle":true}

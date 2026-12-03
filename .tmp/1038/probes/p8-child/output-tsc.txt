@@ -1,0 +1,12 @@
+p8-child/neg/types.ts(16,25): error TS2345: Argument of type 'Shorthand<Element<never, never, Events, HTMLDivElement, "div">>' is not assignable to parameter of type 'PartTarget<"button">'.
+  Types of property '"~Tag"' are incompatible.
+    Type '"div"' is not assignable to type '"button"'.
+p8-child/neg/types.ts(17,20): error TS2339: Property 'nope' does not exist on type '{ index: number; subject: (<B extends View.PartTarget<string>>(builder: B) => ReturnType<B["attr"]>) & Pick<Part<string, [], Scope>, "~R">; next: Part<"button", [], never>; prev: Part<...>; hovering: boolean; }'.
+p8-child/neg/types.ts(18,11): error TS2349: This expression is not callable.
+  Type 'Element<never, never, Events, HTMLDivElement, "div">' has no call signatures.
+p8-child/neg/types.ts(26,39): error TS2322: Type 'string' is not assignable to type 'number'.
+p8-child/neg/types.ts(40,9): error TS2375: Type '{ x: string | undefined; }' is not assignable to type '{ readonly x?: string; readonly opacity?: number; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'x' are incompatible.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+p8-child/neg/types.ts(58,7): error TS2322: Type '() => null' is not assignable to type 'never'.
