@@ -18,8 +18,9 @@ export interface SolidVersion {
 
 export const SOLID_VERSIONS: ReadonlyArray<SolidVersion> = [
   { id: "2.x", label: "2.x", note: "stable", origin: "https://wardic.dev" },
-  // The Pages project's branch address, which follows solid-next's latest deploy (docs/research/solid-next-prereleases.md).
-  { id: "next", label: "next", note: "hooks, prerelease", origin: "https://solid-next.wardic-docs.pages.dev" },
+  // A proxied CNAME to the Pages project's branch address, solid-next.wardic-docs.pages.dev, which follows
+  // solid-next's latest deploy.
+  { id: "next", label: "next", note: "hooks, prerelease", origin: "https://next.wardic.dev" },
 ]
 
 /** This site's version: solid-next's. */
