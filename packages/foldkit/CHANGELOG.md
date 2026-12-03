@@ -1,5 +1,13 @@
 # @wardic/foldkit
 
+## 1.5.0-next.0
+
+### Patch Changes
+
+- Updated dependencies [af5259e]
+  - @wardic/core@1.5.0-next.0
+  - @wardic/dom@1.5.0-next.0
+
 ## 1.4.0
 
 ### Patch Changes

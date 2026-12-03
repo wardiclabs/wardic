@@ -19,5 +19,8 @@
     "@wardic/test": "1.4.0",
     "@wardic/three": "1.4.0"
   },
-  "changesets": []
+  "changesets": [
+    "solid-next-core-dom",
+    "solid-next-hooks"
+  ]
 }
