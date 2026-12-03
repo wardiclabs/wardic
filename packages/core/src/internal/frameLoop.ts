@@ -2,7 +2,7 @@
  * The **Frame loop**'s implementation (ADR-0027), behind the `FrameLoop` module's service and
  * `layer` (ADR-0028, decision 11): one fiber per burst that steps every running
  * Primitive's machine once per tick, in one pass, and hands each its Frame. Each animation used
- * to be a fiber running its own `Stream`; at 1,000 elements that machinery was about 90% of a
+ * to be a fiber running its own `Stream`; at 1,000 Subjects that machinery was about 90% of a
  * Primitive's per-frame cost.
  *
  * - **A run** is `run(machine, sink)`: an entry added, its Frames handed to `sink` from the loop's
@@ -24,13 +24,13 @@
  *   starts while the ending burst resumes its runs (#81).
  * - **The end of a tick** calls each `afterTick` hook, with the tick's dt, after every step and sink
  *   and the continuations of the runs that settled in it, the tick that ends a burst included. The flush
- *   gate flushes there, so a value paints in the Refresh frame that computed it (ADR-0033). A run
+ *   gate flushes there, so a value is drawn in the Refresh frame that computed it (ADR-0033). A run
  *   a hook starts keeps the burst: whether it ends is counted after the hooks (#209).
  * - **The Late window** runs from a tick's first step until a microtask the tick queues at its end
  *   (ADR-0027 *Amendment (#680)*): what starts in it is drawn in that tick's Refresh frame, after the
  *   tick. A run `run` added in it, during the tick or in a microtask the tick's own code queued (Solid
  *   2's effects, a promise it resolved), takes its **Late step** in that microtask: one step at the
- *   tick's dt, and the hooks again, so the frame paints it, not its origin. A round whose steps or hooks
+ *   tick's dt, and the hooks again, so the frame draws it, not its origin. A round whose steps or hooks
  *   add more runs is followed by another, at most `MAX_LATE_ROUNDS`; the rest step at the next tick. A
  *   `runLast` run takes none: the projection's coordinator, its one caller, would step again the nodes
  *   an after-tick Measure pass already stepped. One the tick stepped steps again at dt 0 after a round
@@ -81,6 +81,7 @@ import * as Supersede from "../Supersede.ts"
 import type * as FrameLoop from "../FrameLoop.ts"
 import type * as Machine from "../Machine.ts"
 import * as Report from "../unstable/Report.ts"
+import * as FirstSteps from "./firstSteps.ts"
 import { none, SpansGiven, traced } from "./tracing.ts"
 
 // @wardic/core compiles against ES2022 alone, which does not declare `performance` (see
@@ -155,7 +156,7 @@ export interface Shape {
    * frame's tick, as a binding that renders in a frame callback of its own does (ADR-0071 decision 32).
    * Opens the **Late window** when a burst's last tick was this frame's (`Clock.frameAt`) or no burst runs
    * (no tick is coming this frame), so the runs added after it, in the rest of the callback and its
-   * microtasks, take their Late step and paint in this frame, and a queued Measure pass runs as an after-tick one. With a
+   * microtasks, take their Late step and are drawn in this frame, and a queued Measure pass runs as an after-tick one. With a
    * tick still to come in the frame, nothing: that tick is their first step. Idle, the Late step's dt is
    * the last tick's, or a nominal frame before any.
    */
@@ -188,15 +189,11 @@ interface Entry {
   /** Its span, when traced: marked `late` at its Late step (#680). */
   readonly span: Tracer.Span | undefined
   /**
-   * What a long task held of its first frames, in seconds, for it to leave out (#1026, `firstDt`): `NaN`
-   * until its first step, then what of that frame a long task held, which its second step leaves out, then
-   * 0. 0 from the start for a run on the frame timeline, and on an Environment that tells no late frame.
+   * What it owes of a long task's time (`FirstSteps`, #1026): its first step, until it's taken, then that
+   * frame's lateness, which its second step leaves out, then 0. 0 from the start for a run on
+   * the frame timeline, and on an Environment that tells no late frame.
    */
   owed: number
-  /** When it was made, on the Clock's `now()` (ms), where `owed` starts `NaN`. */
-  readonly madeAt: number
-  /** Made in the Late window of a frame a long task held: what it held, in seconds, which a first step at a later tick leaves out. */
-  readonly madeLate: number
 }
 
 /** How many Late rounds a window runs before the rest wait for the next tick: the Measure pass's cap (#680). */
@@ -213,9 +210,6 @@ const onFrameTimeline = (options: RunOptions | undefined): boolean => {
   if (Predicate.isUndefined(options)) return false
   return options.onFrameTimeline === true
 }
-
-/** `dt`, less `left` seconds left out of it: a nominal frame at least, and never more than `dt`. */
-const leavingOut = (dt: number, left: number): number => Math.min(dt, Math.max(dt - left, Clock.NOMINAL_DT))
 
 /**
  * The Frame loop's metrics: the running animations, the runs that settled and failed, and each tick's
@@ -380,23 +374,39 @@ export const make = Effect.fnUntraced(
     // is held (#81).
     let bursting = false
     // The Late window (ADR-0027 *Amendment (#680)*): open from a tick's first step until the microtask
-    // queued at its end has run. `windowQueued` keeps one microtask per window, however many ticks open
+    // queued at its end has run. `lateWindowQueued` keeps one microtask per window, however many ticks open
     // it before a checkpoint (a test firing frames back to back).
-    let windowOpen = false
-    let windowQueued = false
+    let lateWindowOpen = false
+    let lateWindowQueued = false
     // The dt of the tick that opened the window: a Late step's. A nominal frame before any tick, for a
     // window a hint opens while idle (#791).
-    let windowDt = Clock.NOMINAL_DT
+    let tickDt = Clock.NOMINAL_DT
     // The ticks run, for `tickCount` (#991): one add a tick.
     let ticked = 0
     // A late frame, as the Environment tells one (#1026, `Clock.LateFrames`): the line, in ms, `NaN` for
     // none. Telling one, each tick reads its frame's timestamp and when it ran, on the Clock's `now()`, and
-    // what a long task held of it, in seconds; a window a hint opens tells nothing.
+    // how late it is by its lag, in seconds (`tickLateByLag`); a hint's window while the loop idles tells nothing.
     const lateAfter = lateAfterOf(yield* Clock.LateFrames)
     const tellsLate = !Number.isNaN(lateAfter)
-    let windowRanAt = Number.NaN
-    let windowLate = 0
+    let tickLateByLag = 0
     let lastStamp = Number.NaN
+    // The frames' interval (`frameInterval`), once a tick, from the last five gaps between their timestamps, and
+    // how late the tick's frame is by its gap (`tickLateByGap`), in seconds (`FirstSteps.intervalOf`, `lateByGap`;
+    // #1048, #1050). The time between
+    // bursts is no frame's gap: a burst's first tick times none (`gapFrom` is `NaN` from its start), nor does a
+    // frame that repeats the one before's timestamp. A gap the loop hasn't timed is a 60 Hz frame's.
+    let gapFrom = Number.NaN
+    // The four gaps before the tick's, newest first.
+    let gapBefore1 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore2 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore3 = FirstSteps.NOMINAL_FRAME_MS
+    let gapBefore4 = FirstSteps.NOMINAL_FRAME_MS
+    let frameInterval = Clock.NOMINAL_DT
+    let tickLateByGap = 0
+    // Whether the tick is stepping its runs now (#1028): a step in its window after them is a Late step, the
+    // loop's own or one a run takes there itself (the projection's after-tick step), and a member made in the
+    // window owes it none of the window's frame, whose dt it takes.
+    let tickStepping = false
     // The `run` runs added in the window, in add order: their Late step is due. The `runLast` runs added
     // in it take none, and are marked only so the dt-0 step leaves them out: they step at the next tick.
     const lateFirst: Array<Entry> = []
@@ -436,52 +446,57 @@ export const make = Effect.fnUntraced(
     // decision 8); counted loops, statement `if`s, a `try` per entry (it costs nothing measurable).
 
     /**
-     * The tick's frame, told late or on time (#1026): late once its callback ran past the line after its
-     * timestamp, a long task holding it. A frame that repeats the one before's timestamp (Firefox's after
-     * an input), which the Clock times by `now()`, is on time. Once a tick, where late frames are told.
+     * The tick's frame, told late or on time (#1026): late by its lag once its callback ran past the line after
+     * its timestamp, a long task delaying it (`FirstSteps.lateByLag`). A frame that repeats the one before's
+     * timestamp (a runtime's second frame after an input), which the Clock times by `now()`, is on time. Its gap
+     * from the frame before, in a burst, times the frames' interval, and tells whether a long task delayed it,
+     * however it's stamped (`FirstSteps.lateByGap`). Once a tick, where late frames are told: the rule's numbers come from
+     * `FirstSteps`, and this keeps them.
      */
+    // A repeated timestamp: Firefox's frame right after an input (#18; ADR-0017, amended by #2).
     const tellLate = (): void => {
       const stamp = clock.frameAt()
-      const ranAt = clock.now()
-      let late = 0
-      if (stamp !== lastStamp && ranAt - stamp > lateAfter) late = (ranAt - stamp) / 1000
+      tickLateByLag = 0
+      if (stamp !== lastStamp) tickLateByLag = FirstSteps.lateByLag(clock.now() - stamp, lateAfter) / 1000
+      tickLateByGap = 0
+      const gap = stamp - gapFrom
+      if (gap > 0) {
+        const interval = FirstSteps.intervalOf(gap, gapBefore1, gapBefore2, gapBefore3, gapBefore4)
+        tickLateByGap = FirstSteps.lateByGap(gap, interval) / 1000
+        frameInterval = interval / 1000
+        gapBefore4 = gapBefore3
+        gapBefore3 = gapBefore2
+        gapBefore2 = gapBefore1
+        gapBefore1 = gap
+      }
+      gapFrom = stamp
       lastStamp = stamp
-      windowRanAt = ranAt
-      windowLate = late
+    }
+
+    /**
+     * The loop's ticks as the rule reads them (`FirstSteps`): its own entries' dt, and a run's that keeps the
+     * rule per member, a Batch's, carried on the service (#1028). Its reads are the loop's own fields.
+     */
+    const reader: FirstSteps.Reader = {
+      madeOwing: () => {
+        if (!tellsLate) return 0
+        if (lateWindowOpen) return FirstSteps.madeOwing(tickLateByLag)
+        return FirstSteps.madeOwing(0)
+      },
+      owingDt: (owed, dt) => FirstSteps.owingDt(owed, dt, lateWindowOpen && !tickStepping, tickLateByGap, frameInterval),
+      owedAfter: (owed) => FirstSteps.owedAfter(owed, tickLateByLag),
     }
 
     /**
      * The dt `entry` steps at (#1026): the tick's, but a run takes none of a long task's time from before it
-     * was on the page. A long task delays a frame, whose timestamp is the time it was due, from before the
-     * task, so the next frame's dt holds the task's time. A run made in that task leaves out what that
-     * frame was held of its second step; one made in that frame's Late window and first stepped at the next
-     * tick, of its first; and one that waited past the line for its first frame (Motion's
-     * `MAX_START_DELAY`, however its frame is stamped) begins there, a 60 Hz frame at most. What was
-     * running catches up, as before; a run on the frame timeline keeps the ticks' dt. Per frame: a field
-     * read, and nothing made.
+     * began (`FirstSteps`). What was running catches up, as before; a run on the frame timeline keeps the
+     * ticks' dt. Per frame: a field read, and nothing made.
      */
     const dtOf = (entry: Entry, dt: number): number => {
       const owed = entry.owed
       if (owed === 0) return dt
-      if (owed > 0) {
-        entry.owed = 0
-        return leavingOut(dt, owed)
-      }
-      return firstDt(entry, dt, entry.madeLate)
-    }
-
-    /** A run's first step (`owed` `NaN`): what of its frame a long task held, owed to its second; `before` left out. */
-    const firstDt = (entry: Entry, dt: number, before: number): number => {
-      entry.owed = windowLate
-      if (windowRanAt - entry.madeAt > lateAfter) return Math.min(dt, Clock.NOMINAL_DT)
-      if (before > 0) return leavingOut(dt, before)
-      return dt
-    }
-
-    /** A Late step's dt: its first step, in the window it was made in, with nothing of the window's left out. */
-    const lateDtOf = (entry: Entry, dt: number): number => {
-      if (entry.owed === 0) return dt
-      return firstDt(entry, dt, 0)
+      entry.owed = reader.owedAfter(owed)
+      return reader.owingDt(owed, dt)
     }
 
     /**
@@ -523,8 +538,8 @@ export const make = Effect.fnUntraced(
       // A window this tick finds open is the last frame's, its checkpoint not yet run (back-to-back
       // frames in a test): its runs are on the lanes, so this tick steps them.
       if (lateFirst.length + lateLast.length > 0) dropLate()
-      windowOpen = true
-      windowDt = dt
+      lateWindowOpen = true
+      tickDt = dt
       if (tellsLate) tellLate()
       // The tick's start, read only for the metrics' histogram (#518).
       let t0 = 0
@@ -533,6 +548,7 @@ export const make = Effect.fnUntraced(
       // Late step at the window's end, a `runLast` run waits for the next tick (#680).
       const count = entries.length
       const lastCount = lastEntries.length
+      tickStepping = true
       for (let i = 0; i < count; i++) {
         const entry = entries[i]
         if (entry.removed) continue
@@ -547,6 +563,7 @@ export const make = Effect.fnUntraced(
       }
       // The last lane, after every other run (ADR-0027, *Amendment (#137)*).
       if (lastCount > 0) stepLast(lastCount, dt)
+      tickStepping = false
       // Drop the removed entries in place, keeping order (and those added during the pass).
       let kept = 0
       for (let i = 0; i < entries.length; i++) {
@@ -577,8 +594,8 @@ export const make = Effect.fnUntraced(
         }
       }
       // The window stays open to the end of this frame's microtasks, which take the Late steps (#680).
-      if (!windowQueued) {
-        windowQueued = true
+      if (!lateWindowQueued) {
+        lateWindowQueued = true
         queueMicrotask(endLateWindow)
       }
       // The burst ends with no run left, counted after the hooks: one a hook started (the flush
@@ -603,7 +620,7 @@ export const make = Effect.fnUntraced(
 
     /**
      * One step of `entry` at `at`: its Frame to its sink, its settle, or its defect, as a tick's. A Late
-     * step's dt is its first's (`lateDtOf`); a dt-0 step leaves what it owes as it was.
+     * step's dt is its first's; a dt-0 step leaves what it owes as it was.
      */
     const stepOne = (entry: Entry, at: number): void => {
       try {
@@ -620,7 +637,7 @@ export const make = Effect.fnUntraced(
       entry.late = false
       if (entry.removed) return false
       if (Predicate.isNotUndefined(entry.span)) entry.span.attribute("late", true)
-      stepOne(entry, lateDtOf(entry, windowDt))
+      stepOne(entry, dtOf(entry, tickDt))
       return true
     }
 
@@ -647,7 +664,7 @@ export const make = Effect.fnUntraced(
       for (let i = 0; i < again.length; i++) {
         const added = again[i]
         try {
-          added.hook(windowDt)
+          added.hook(tickDt)
           if (added.failing) added.failing = false
         } catch (defect) {
           if (!added.failing) hookFailed(defect)
@@ -661,8 +678,8 @@ export const make = Effect.fnUntraced(
      * left past the cap steps at the next tick. A hook that throws ends every run, as in a tick (Q15).
      */
     const endLateWindow = (): void => {
-      windowQueued = false
-      if (!windowOpen) return
+      lateWindowQueued = false
+      if (!lateWindowOpen) return
       let rounds = 0
       try {
         while (lateFirst.length > 0 && rounds < MAX_LATE_ROUNDS) {
@@ -675,7 +692,7 @@ export const make = Effect.fnUntraced(
       }
       // Past the cap, the first lane's rest step at the next tick; the last lane's were never due.
       if (lateFirst.length + lateLast.length > 0) dropLate()
-      windowOpen = false
+      lateWindowOpen = false
     }
 
     /**
@@ -697,14 +714,17 @@ export const make = Effect.fnUntraced(
 
     /** A binding's hint (above): the window opened under the rule, closed by the microtask it queues. */
     const hint = (frameTime: number): void => {
-      if (windowOpen) return
+      if (lateWindowOpen) return
       if (bursting && clock.frameAt() !== frameTime) return
-      windowOpen = true
-      // No tick told its frame (#1026): a run made in it is told nothing late.
-      windowRanAt = Number.NaN
-      windowLate = 0
-      if (!windowQueued) {
-        windowQueued = true
+      lateWindowOpen = true
+      // Idle, no tick told its frame (#1026): a run made in it is told nothing late. While a burst runs, it's
+      // the frame the last tick told, which still stands (#1050).
+      if (!bursting) {
+        tickLateByLag = 0
+        tickLateByGap = 0
+      }
+      if (!lateWindowQueued) {
+        lateWindowQueued = true
         queueMicrotask(endLateWindow)
       }
     }
@@ -740,7 +760,7 @@ export const make = Effect.fnUntraced(
       // A burst that failed closes the window: no later call is in it (#673, TK3; #680). One that ran out
       // of runs leaves it open, so a run started after its last tick, in its frame, takes its Late step.
       if (failed) {
-        windowOpen = false
+        lateWindowOpen = false
         dropLate()
       }
       Arr.forEach(Arr.appendAll(entries.splice(0), lastEntries.splice(0)), (entry) => {
@@ -769,6 +789,8 @@ export const make = Effect.fnUntraced(
         onTrue: () => Effect.void,
         onFalse: () => {
           bursting = true
+          // The time since the last burst's last frame is no frame's gap (#1048).
+          gapFrom = Number.NaN
           // Detached and started at once, as `FiberHandle.run` forks: no scheduler hop before the
           // subscription, and no caller's fiber its parent.
           return Effect.map(Effect.forkDetach(ticking, START_NOW), hold)
@@ -842,16 +864,10 @@ export const make = Effect.fnUntraced(
       if (closed) return Effect.interrupt
       let checkedSink: FrameLoop.Sink<F> = sink
       if (check) checkedSink = checked(sink)
-      // What a long task held of its first frames (#1026), where late frames are told and it isn't on the
-      // frame timeline: when it was made, and, made in a window, what its frame was held.
+      // What it owes of its first frames' lateness (#1026), where late frames are told and it isn't on the
+      // frame timeline: its first step owed, made in a window or not.
       let owed = 0
-      let madeAt = Number.NaN
-      let madeLate = 0
-      if (tellsLate && !onFrameTimeline(options)) {
-        owed = Number.NaN
-        madeAt = clock.now()
-        if (windowOpen) madeLate = windowLate
-      }
+      if (tellsLate && !onFrameTimeline(options)) owed = reader.madeOwing()
       const entry: Entry = {
         name: machine.span.name,
         step: machine.start(),
@@ -859,11 +875,9 @@ export const make = Effect.fnUntraced(
         settles: machine.settles,
         settled: Deferred.makeUnsafe<Frame.Frame<unknown> | Supersede.Superseded>(),
         removed: false,
-        late: windowOpen,
+        late: lateWindowOpen,
         span,
         owed,
-        madeAt,
-        madeLate,
       }
       lane.push(entry)
       if (entry.late) late.push(entry)
@@ -871,9 +885,11 @@ export const make = Effect.fnUntraced(
       return Effect.as(startBurst, entry)
     }
 
-    const inLateWindow = (): boolean => windowOpen
+    const inLateWindow = (): boolean => lateWindowOpen
 
-    return { run: runIn(entries, lateFirst), runLast: runIn(lastEntries, lateLast), afterTick, inLateWindow, tickCount, hint } satisfies Shape
+    const shape = { run: runIn(entries, lateFirst), runLast: runIn(lastEntries, lateLast), afterTick, inLateWindow, tickCount, hint } satisfies Shape
+    // Its `Reader`, carried beside the stable shape (#1028): a Batch keeps the rule per member by it.
+    return FirstSteps.carrying(shape, reader)
   },
   (self) => traced(self, "wardic.frameloop.make"),
 )

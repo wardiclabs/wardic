@@ -768,7 +768,9 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
       ["the same block", () => Promise.resolve()],
       ["a microtask on", () => Promise.resolve()],
       ["a task on", () => new Promise<void>((resolve) => setTimeout(resolve, 0))],
-      ["a frame on", () => raf()],
+      ["a frame on", async () => {
+        await raf()
+      }],
     ]
     // A row that only leaves, and one that's a layout element too: its own node lives on as it goes.
     const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<Rune>]> = [

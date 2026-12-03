@@ -1,15 +1,17 @@
 /**
  * The DOM's transform keys, each with its identity: core's (`BaseValue.TRANSFORM_IDENTITY`), and the DOM's
- * own, `transformPerspective`, a depth no other Environment draws. Every DOM reader of a transform key
- * reads this table, so the DOM's own keys are transforms to each of them: the renderer, Own values, a
- * Batch's members, Appear, reduced motion and the Default transition.
+ * own, which no other Environment draws as the DOM does: `translateX`, `translateY` and `translateZ` beside
+ * `x`, `y` and `z`, the turn in the page's plane (`rotate`), the skews and the element's own depth
+ * (`transformPerspective`). Every DOM reader of a transform key reads this table, so the DOM's own keys
+ * are transforms to each of them: the renderer, Own values, a Batch's members, Appear, reduced motion and
+ * the Default transition.
  *
  * @module
  */
 // #887 (ADR-0073, *Amendment (#887)*, Q1): core names no key only the page draws. As `positional-keys.ts`
-// adds the box's keys to core's transforms, this adds the DOM's own transform keys to core's. #1002 would
-// move here, at a major, the six of core's that only the DOM draws. TK1 pins that no dom source reads
-// core's table but this module.
+// adds the box's keys to core's transforms, this adds the DOM's own transform keys to core's: the depth
+// (#887), and the six core named until #1002 (ADR-0073, *Amendment (#1002)*), Motion's names, which came
+// over with its list in #47. TK1 pins that no dom source reads core's table but this module.
 import * as BaseValue from "@wardic/core/BaseValue"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -19,10 +21,20 @@ import * as Rec from "effect/Record"
 export const PERSPECTIVE = "transformPerspective"
 
 /**
- * Each of the DOM's transform keys, with its identity: core's, and {@link PERSPECTIVE}'s 0. That 0 is no
- * perspective, not a depth: it's left out of the transform, as Motion's is.
+ * Each of the DOM's transform keys, with its identity: core's, and the DOM's own 0s, no translation, turn
+ * or skew. {@link PERSPECTIVE}'s 0 is no perspective, not a depth: it's left out of the transform, as
+ * Motion's is.
  */
-export const TRANSFORM_IDENTITY: Readonly<Record<string, number>> = Object.freeze({ ...BaseValue.TRANSFORM_IDENTITY, [PERSPECTIVE]: 0 })
+export const TRANSFORM_IDENTITY: Readonly<Record<string, number>> = Object.freeze({
+  ...BaseValue.TRANSFORM_IDENTITY,
+  translateX: 0,
+  translateY: 0,
+  translateZ: 0,
+  rotate: 0,
+  skewX: 0,
+  skewY: 0,
+  [PERSPECTIVE]: 0,
+})
 
 /** A DOM transform key's identity (see {@link TRANSFORM_IDENTITY}), or `None` for any other key, prototype names included. */
 export const transformIdentity = (key: string): Option.Option<number> => Rec.get(TRANSFORM_IDENTITY, key)

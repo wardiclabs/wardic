@@ -9,13 +9,19 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
 it("DT1: a transform's is a 500 / 25 spring; a scale's 550, critically damped toward 0, else 30; any other key a 0.3 s ease", () => {
-  for (const key of ["x", "y", "z", "rotate", "rotateY", "skewX"]) {
+  for (const key of ["x", "y", "z", "rotateX", "rotateY", "rotateZ"]) {
     expect(DefaultTransition.byKey(key, 2), key).toEqual({ type: "spring", stiffness: 500, damping: 25, restSpeed: 10 })
   }
   expect(DefaultTransition.byKey("scale", 1.2)).toEqual({ type: "spring", stiffness: 550, damping: 30, restSpeed: 10 })
   expect(DefaultTransition.byKey("scaleX", 0)).toEqual({ type: "spring", stiffness: 550, damping: 2 * Math.sqrt(550), restSpeed: 10 })
   // An object's own keys, a uniform's, a camera's: no transform's name, so the ease.
   for (const key of ["uProgress", "fov", "intensity", "value"]) {
+    expect(DefaultTransition.byKey(key, 1), key).toEqual({ type: "tween", duration: 0.3, ease: [0.25, 0.1, 0.35, 1] })
+  }
+})
+
+it("DT4: a key only the DOM draws is no transform of core's, so the ease: an Environment that draws it routes it (#1002)", () => {
+  for (const key of ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]) {
     expect(DefaultTransition.byKey(key, 1), key).toEqual({ type: "tween", duration: 0.3, ease: [0.25, 0.1, 0.35, 1] })
   }
 })

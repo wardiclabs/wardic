@@ -1,6 +1,6 @@
 /**
  * Live values: values derived from other values as they change, each an `effect/reactivity` Atom an
- * element's `style` can follow. `transform` maps one through ranges, `follow` and `spring` follow one on
+ * Subject's `style` can follow. `transform` maps one through ranges, `follow` and `spring` follow one on
  * a transition, `velocity` tracks how fast one moves, `scroll` gives a container's scroll, `time` the
  * time since it started, and `eachFrame` calls you every frame. A binding wraps them in its own
  * reactive values, as Solid's `createSpring` and `createTransform` do.
@@ -12,8 +12,8 @@
  * const x = yield* LiveValue.spring(pointerX, { stiffness: 300, damping: 30 })
  * const opacity = yield* LiveValue.transform(x, [0, 200], [1, 0])
  */
-// #130, ADR-0043: a Live value is one the user moves themselves, given in an element's `style`: the
-// key's `style` link, which the element follows while no entry of the Override stack sets it
+// #130, ADR-0043: a Live value is one the user moves themselves, given in a Subject's `style`: the
+// key's `style` link, which the Subject follows while no entry of the Override stack sets it
 // (CONTEXT.md). Its shared form is an Atom, as core's other live data is (`Probe.viewport`). Motion's
 // `useTransform` (with a `mixer`, #440), `interpolate`, `followValue` (#441), `useSpring`,
 // `MotionValue.jump` (#257 item 7), `useScroll` (#234), `useVelocity`, `useTime`, `useAnimationFrame`
@@ -33,6 +33,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
+import * as Clock from "./Clock.ts"
 import * as FrameLoop from "./FrameLoop.ts"
 import * as Easing from "./Easing.ts"
 import * as InterpolatorRegistry from "./InterpolatorRegistry.ts"
@@ -326,7 +327,8 @@ export const jump: {
   }),
 )
 
-/** Motion's spring, for the physics a follow's spring leaves out (`motion-dom`'s `springDefaults`). */
+/** Motion's spring, for the physics a follow's spring leaves out (Motion's `springDefaults`). */
+// `motion-dom`'s `springDefaults`.
 const MOTION_PHYSICS = { stiffness: 100, damping: 10, mass: 1 } as const
 
 /** Motion's follower's rest thresholds, for those a spring or an inertia leaves out (`follow()`'s). */
@@ -630,8 +632,8 @@ export interface ScrollTransform {
  * How a Live value derives from a container's scroll, in no Environment's terms: the scroll it
  * reads, as `scroll` was given it; whether it reads how far the container is scrolled (`current`) or
  * its progress; on which axis; and each `transform` it went through since, in order. An Environment
- * that can run a scroll-linked value with the scroll itself, as the DOM's native scroll timelines do (a
- * **Timeline value**), reads it to decide whether it can, and how.
+ * that can run a scroll-linked value with the scroll itself, as `@wardic/dom` can (a **Timeline value**),
+ * reads it to decide whether it can, and how.
  */
 export interface ScrollDerivation {
   /** The scroll's options, as `scroll` was given them. */
@@ -700,7 +702,7 @@ const derivationNow = (atom: Atom.Atom<unknown>): ScrollDerivation | undefined =
 /**
  * Describe `atom` as deriving from a container's scroll as `source` does: for an Atom a binding
  * keeps for a value's life and sets from `source`, made after it, as a `createScroll` does once its
- * elements are there. A `transform` made over `atom` before then derives through it too. Called again,
+ * Subjects are there. A `transform` made over `atom` before then derives through it too. Called again,
  * it derives as the new `source` does. `source` mustn't derive from `atom`.
  *
  * @example
@@ -723,8 +725,8 @@ export const derivesAs: {
  * How `atom` derives from a container's scroll, now: one of `scroll`'s values, an Atom
  * `derivesAs` one, or a `transform` over either, a `transform` over that, and so on; `None` for any
  * other, a `spring` or a `velocity` of one among them. Read again while nothing it derives from
- * changed, it's the same object. An Environment reads it to run the value on a native scroll timeline
- * where it can (a **Timeline value**).
+ * changed, it's the same object. An Environment reads it to run the value with the scroll itself where it
+ * can, as `@wardic/dom` can (a **Timeline value**).
  *
  * @example
  * const { scrollYProgress } = yield* LiveValue.scroll({ container })
@@ -755,8 +757,10 @@ const numberMachine = (name: string, settles: boolean, start: () => (dt: number)
 // tick whose Late step doesn't come (back-to-back frames, or past the Late rounds) takes its first step at
 // the next tick, and would otherwise count two frames' change over one `dt`. Its Late step, at the loop's
 // tick count it started at, reads from the source before the change that started it, since the tick's hook
-// has read past that change by then (#991, ADR-0043 *Amendment (#991)*).
-export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<number>, never, FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
+// has read past that change by then (#991, ADR-0043 *Amendment (#991)*). A change is over the time it took
+// (#1046): the tick's dt, on the frame timeline, unless the time since the read at the run's own last step,
+// a tick before, differs from it by more than half, a late frame's stamps misstating it either way (below).
+export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<number>, never, Clock.Clock | FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
   function* (source: Atom.Atom<number>) {
     const registry = yield* AtomRegistry.AtomRegistry
     // Mounted for the Scope, not kept alive: a kept-alive Atom's node never leaves the registry.
@@ -779,9 +783,19 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
     let startedAt = 0
     let firstDue = false
     const loop = yield* FrameLoop.FrameLoop
+    // When `previous` was read, on the Clock's `now()`, and at which tick; and the tick of the run's last
+    // step, `-1` before its first. A step right after the run's own last one divides its change by the time
+    // since that tick's read, which a late frame's stamps misstate (#1046): a running run keeps the loop
+    // ticking every frame, where the loop idles between runs and its tick count skips the frames it missed.
+    const clock = yield* Clock.Clock
+    let previousAt = 0
+    let previousTick = -1
+    let stepTick = -1
     yield* loop.afterTick(() => {
       try {
         previous = registry.get(source)
+        previousAt = clock.now()
+        previousTick = loop.tickCount()
         if (sourceFailing) sourceFailing = false
       } catch (defect) {
         if (!sourceFailing) Report.failureOn(context, SOURCE_FAILED, Cause.die(defect))
@@ -793,6 +807,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
     const unhear = onJump(registry, source, (value) => {
       previous = value
       seed = value
+      stepTick = -1
     })
     // One token for its lifetime, and one run program, started afresh on the change after a rest:
     // a change while a run goes costs a check, nothing built.
@@ -807,7 +822,18 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
       return previous
     }
     const program = numberMachine("wardic.velocity", true, () => (dt) => {
-      const step = Math.min(dt, Machine.MAX_DT)
+      // Over the tick's dt, unless, right after the run's own last step, the time since that tick's read
+      // differs from it by more than half: a late frame, whose stamps misstate it (#1046). An on-time frame's
+      // reads differ from its dt by their jitter, which the stamps don't have. A run's first step, its Late
+      // step among them, has no read of its own a tick before.
+      const tick = loop.tickCount()
+      let seconds = dt
+      if (stepTick === tick - 1 && previousTick === stepTick) {
+        const since = (clock.now() - previousAt) / 1000
+        if (Math.abs(since - dt) > dt / 2) seconds = since
+      }
+      stepTick = tick
+      const step = Math.min(seconds, Machine.MAX_DT)
       // A tick in no time (never from the Clock) reads as still.
       if (step === 0) return { value: 0, done: true }
       // A check on every later step: the first's alone reads the tick count (#991).
@@ -835,7 +861,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
         }
         if (frame.done) running = false
         return undefined
-      }, { supersede: token }),
+      }, { supersede: token, onFrameTimeline: true }),
     )
     const follow = (): void => {
       if (running) return
@@ -843,6 +869,7 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
       seed = previous
       startedAt = loop.tickCount()
       firstDue = true
+      stepTick = -1
       run(program, { onlyIfMissing: true })
     }
     const unsubscribe = registry.subscribe(source, follow)
@@ -864,7 +891,9 @@ export const velocity: (source: Atom.Atom<number>) => Effect.Effect<Atom.Atom<nu
  * @example
  * const rotate = yield* LiveValue.transform(yield* LiveValue.time(), [0, 4000], [0, 360], { clamp: false })
  */
-// A run on the Frame loop that never settles, adding each tick's `dt` as the Clock gives it, unclamped.
+// A run on the Frame loop that never settles, adding each tick's `dt` as the Clock gives it, unclamped. On
+// the frame timeline (#1046, ADR-0027 *Amendment (#1046)*): it reports the frames' time, so a late first frame's
+// counts whole, where an animation made in a long task leaves it out.
 export const time: () => Effect.Effect<Atom.Atom<number>, never, FrameLoop.FrameLoop | AtomRegistry.AtomRegistry | Scope.Scope> = Effect.fnUntraced(
   function* () {
     const registry = yield* AtomRegistry.AtomRegistry
@@ -893,7 +922,7 @@ export const time: () => Effect.Effect<Atom.Atom<number>, never, FrameLoop.Frame
             failing = true
           }
           return undefined
-        }, { supersede: token }),
+        }, { supersede: token, onFrameTimeline: true }),
       ),
     )
     yield* Effect.addFinalizer(() =>
@@ -922,7 +951,8 @@ const FRAME_DELTA = { minimum: 1, maximum: 40 } as const
  * yield* LiveValue.eachFrame((time) => draw(context, time))
  */
 // #443. A run's first frame after the Clock wakes is the Clock's nominal frame, 16.7 ms, as Motion's is.
-// A throw is a run's defect (ADR-0027, decision 7).
+// A throw is a run's defect (ADR-0027, decision 7). On the frame timeline (#1046): its time and delta are the
+// frames' own, as Motion's `timestamp - initialTimestamp` is, a late frame's included.
 export const eachFrame: (callback: (time: number, delta: number) => void) => Effect.Effect<void, never, FrameLoop.FrameLoop | Scope.Scope> = Effect.fnUntraced(
   function* (callback: (time: number, delta: number) => void) {
     const run = yield* FiberHandle.makeRuntime<FrameLoop.FrameLoop, never, unknown>()
@@ -939,7 +969,7 @@ export const eachFrame: (callback: (time: number, delta: number) => void) => Eff
         return { value: ms, done: false }
       }
     })
-    run(frames.pipe(Machine.run(constUndefined, { supersede: token })))
+    run(frames.pipe(Machine.run(constUndefined, { supersede: token, onFrameTimeline: true })))
     yield* Effect.addFinalizer(() => Effect.sync(() => Supersede.end(token)))
   })
 

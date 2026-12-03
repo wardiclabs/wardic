@@ -24,13 +24,14 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import { type Pipeable, pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import type { Invariant } from "effect/Types"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Easing from "./Easing.ts"
 import type * as Frame from "./Frame.ts"
-import type * as FrameLoop from "./FrameLoop.ts"
+import * as FrameLoop from "./FrameLoop.ts"
 import * as Machine from "./Machine.ts"
 import type * as Playback from "./Playback.ts"
 import * as Scalar from "./Scalar.ts"
@@ -38,6 +39,7 @@ import * as Spring from "./Spring.ts"
 import * as UnitScale from "./UnitScale.ts"
 import * as Report from "./unstable/Report.ts"
 import { dual } from "./internal/dual.ts"
+import * as FirstSteps from "./internal/firstSteps.ts"
 import { tickOf, writableOf } from "./internal/playhead.ts"
 import { resolveKeyframes } from "./internal/keyframes.ts"
 import { checked, fn, literals, nonNegative, positive, union } from "./internal/options.ts"
@@ -180,7 +182,7 @@ const COUNTED = 8
  * `elapsed` `NaN` until then. It's in `startList`, which each step's start pass reads before the loops.
  */
 const STARTS = 16
-/** The start pass drew it this step: its loop keeps it, unstepped, and clears the flag. */
+/** The start pass or the owing pass drew it this step: its loop keeps it, unstepped, and clears the flag. */
 const STARTED = 32
 /**
  * Its values changed outside a step (it entered, took a new Subject, a change started it from a given value,
@@ -228,6 +230,22 @@ interface State<S> {
   flags: Uint8Array
   /** The slots a `leave` freed, the next `enter`'s. */
   readonly free: Array<number>
+  /**
+   * What each member owes of a long task's time (`FirstSteps`): its first step (`NaN`, or less than 0 for one
+   * set off in the Late window of a frame told late by its lag), then its first frame's lateness, which its second
+   * leaves out, then 0. 0 for a member that started partway (`startAt`), which keeps the frame timeline's time, and where
+   * the Frame loop tells no late frame.
+   */
+  owed: Float64Array
+  /** How many members owe: while none does, every member steps at the tick's dt. */
+  owing: number
+  /**
+   * What the members a run starts with owe, all alike, until its first step (`FirstSteps`), 0 after: told at
+   * that step, they owe each, or, on time, nothing.
+   */
+  startOwing: number
+  /** The Frame loop's ticks as the late-frame rule reads them, from the Batch's first run on. */
+  ticks: FirstSteps.Reader | undefined
   /** Each `STARTS` member's `startAt`, by slot, read once at its first step. */
   readonly startAts: Array<((slot: number) => number) | undefined>
   /** The `STARTS` members, in the order their changes came: the next step's start pass. */
@@ -269,6 +287,8 @@ interface State<S> {
   readonly onFrame: () => void
   /** How many steps it has taken: a driven change works its tick out once in each. */
   frame: number
+  /** The step's dt, unclamped: a driven change that owes works its tick out of it. */
+  frameDt: number
   /** The run stepping it now, by its number, or 0 for none. */
   running: number
   /** How many runs it has had: the next one's number. */
@@ -466,6 +486,10 @@ export const make = <S>(options: Options<S>): Batch<S> => {
     movers: new Int32Array(capacity),
     flags: new Uint8Array(capacity),
     free: [],
+    owed: new Float64Array(capacity),
+    owing: 0,
+    startOwing: 0,
+    ticks: undefined,
     startAts: [],
     startList: [],
     plainList: new Int32Array(capacity),
@@ -488,6 +512,7 @@ export const make = <S>(options: Options<S>): Batch<S> => {
     flush: UndefinedOr.match(options.writer.flush, { onUndefined: () => noop, onDefined: identity }),
     onFrame: UndefinedOr.match(options.onFrame, { onUndefined: () => noop, onDefined: identity }),
     frame: 0,
+    frameDt: 0,
     running: 0,
     runs: 0,
     services: Context.empty(),
@@ -559,7 +584,11 @@ export const enter: {
   state.subjects[slot] = subject
   // A start a member that left never took isn't this one's.
   // Drawn at its first step, at its start, though a delay holds it there.
-  state.flags[slot] = (state.flags[slot] & ~(STARTS | STARTED)) | LIVE | DUE
+  const flag = (state.flags[slot] & ~(STARTS | STARTED)) | LIVE | DUE
+  state.flags[slot] = flag
+  // A slot the member before left while it moved is still in its list, stepped as a moving member's: the new
+  // one owes its first steps from now while the run goes on (#1028), as one set off is; a run's start counts it.
+  if ((flag & (IN_PLAIN | IN_RULED)) !== 0 && state.running !== 0) owes(state, slot, owingNow(state))
   const base = slot * state.stride
   Arr.forEach(state.keys, (key, k) => {
     const given = start[key]
@@ -596,15 +625,16 @@ export const leave: {
   if ((state.flags[slot] & LIVE) === 0) return
   state.flags[slot] = state.flags[slot] & ~LIVE
   state.subjects[slot] = undefined
+  owesNothing(state, slot)
   state.free.push(slot)
 })
 
 /**
  * The member at `slot` is drawn on `subject` from now on: its values, speed, targets and delays carry
- * on as they were. For an element its framework made again for the same member.
+ * on as they were. For a Subject its framework made again for the same member.
  *
  * @example
- * Batch.replace(grid, slot, element)
+ * Batch.replace(grid, slot, subject)
  */
 export const replace: {
   <S>(slot: number, subject: S): (self: Batch<S>) => void
@@ -651,6 +681,7 @@ const grow = <S>(state: State<S>, capacity: number): void => {
   state.pending = grown(state.pending, size)
   state.movers = grown(state.movers, capacity)
   state.flags = grown(state.flags, capacity)
+  state.owed = grown(state.owed, capacity)
   state.plainList = grown(state.plainList, capacity)
   state.ruledList = grown(state.ruledList, capacity)
 }
@@ -757,6 +788,9 @@ export const retarget: {
   const driven = state.animations.size > 0
   // Started partway (#706): each key it turns waits, `elapsed` `NaN`, for its member's first step to read where.
   const startAt = UndefinedOr.map(options, (bag) => bag.startAt)
+  // While its run goes on, a member it sets off from rest owes its first steps (#1028), read once.
+  let owing = 0
+  if (state.running !== 0) owing = owingNow(state)
   let fresh = 0
   if (Predicate.isNotUndefined(startAt)) fresh = Number.NaN
   let setOff = 0
@@ -803,7 +837,12 @@ export const retarget: {
       state.startAts[slot] = startAt
     }
     flags[slot] = flag
-    if ((flag & (IN_PLAIN | IN_RULED)) === 0) setOff++
+    if ((flag & (IN_PLAIN | IN_RULED)) === 0) {
+      setOff++
+      // Set off from rest while its run goes on: it owes its first steps (#1028), unless its first step
+      // takes an Appear animation over (`startedPartway`). A run that starts owes its members' at its start.
+      owes(state, slot, owing)
+    }
     // Into the ruled list, out of the plain one (which drops it at its next step); else into the plain
     // list, if it's in neither.
     if (ruled && (flag & IN_RULED) === 0) {
@@ -820,6 +859,97 @@ export const retarget: {
   Arr.forEach(held, (rule) => release(state, rule))
   return setOff
 })
+
+// --- A member's first steps (#1028) ------------------------------------------------
+//
+// A Batch is one run on the Frame loop, on the frame timeline, so the late-frame rule a run of its own keeps
+// (`FirstSteps`, #1026) is kept here per member: a member set off from rest takes none of a long task's time
+// from before it moved. Per member at a change and at a run's start; per frame, only while one owes.
+
+/** What a member or a Playhead set off now owes (`FirstSteps.madeOwing`): 0, nothing, before the Batch's first run. */
+const owingNow = <S>(state: State<S>): number => {
+  const ticks = state.ticks
+  if (Predicate.isUndefined(ticks)) return 0
+  return ticks.madeOwing()
+}
+
+/** The member at `slot` owes `owing` (0, nothing). */
+// Per member at a change, what they owe read once for all of them.
+const owes = <S>(state: State<S>, slot: number, owing: number): void => {
+  if (owing === 0) return
+  if (state.owed[slot] === 0) state.owing = state.owing + 1
+  state.owed[slot] = owing
+}
+
+/** The member at `slot` owes nothing: it rests, left, or keeps the frame timeline's time. */
+const owesNothing = <S>(state: State<S>, slot: number): void => {
+  if (state.owed[slot] === 0) return
+  state.owed[slot] = 0
+  state.owing = state.owing - 1
+}
+
+/** The dt now of a member or a Playhead that owes `owed`: the step's, what it owes left out, clamped. */
+// Per member or Playhead that owes, in a step: twice a play or a set-off at most.
+const owingDt = <S>(state: State<S>, owed: number): number => {
+  const ticks = state.ticks
+  let dt = state.frameDt
+  if (Predicate.isNotUndefined(ticks)) dt = ticks.owingDt(owed, dt)
+  return Math.min(dt, Machine.MAX_DT)
+}
+
+/** What a member or a Playhead that owed `owed` owes after its step now. */
+const owedAfter = <S>(state: State<S>, owed: number): number => {
+  const ticks = state.ticks
+  if (Predicate.isUndefined(ticks)) return 0
+  return ticks.owedAfter(owed)
+}
+
+/**
+ * A run's start: the members it starts with owe their first steps from now, all alike, kept once for the
+ * Batch (`startOwing`) until its first step tells whether they owe each. What one owed of a run before is
+ * forgotten.
+ */
+// Once a run: nothing per member, so a run that starts on time costs what it did.
+const runStarts = <S>(state: State<S>): void => {
+  if (state.owing > 0) {
+    state.owed.fill(0)
+    state.owing = 0
+  }
+  state.startOwing = owingNow(state)
+}
+
+/**
+ * The run's first step: whether the members it started with take the tick's dt. Where they don't, each one
+ * moving owes its first steps as they did, and each change a Playhead drives its first ticks: one taking an
+ * Appear animation over (the start pass drew it) and one set off or played since, owing its own, aside.
+ */
+// Once a run, at its first step; per member only where that step's frame came late.
+const startOwes = <S>(state: State<S>): void => {
+  const owing = state.startOwing
+  state.startOwing = 0
+  if (owingDt(state, owing) === Math.min(state.frameDt, Machine.MAX_DT) && owedAfter(state, owing) === 0) return
+  owesFromNow(state, state.plainList, state.plainCount, IN_PLAIN, owing)
+  owesFromNow(state, state.ruledList, state.ruledCount, IN_RULED, owing)
+  // And each change a Playhead drives that it started with, played before it, but one played since.
+  for (const animation of state.animations) {
+    if (animation.owed !== 0) continue
+    animation.owed = owing
+  }
+}
+
+/** Each live member of `list`'s first `count` still in it (`inList`), not drawn this step nor owing, owes as `owing`. */
+const owesFromNow = <S>(state: State<S>, list: Int32Array, count: number, inList: number, owing: number): void => {
+  const { flags, owed } = state
+  let added = 0
+  for (let a = 0; a < count; a++) {
+    const slot = list[a]
+    if ((flags[slot] & (LIVE | inList | STARTED)) !== (LIVE | inList)) continue
+    if (owed[slot] !== 0) continue
+    owed[slot] = owing
+    added++
+  }
+  state.owing = state.owing + added
+}
 
 /**
  * `defect`, a failure on the Batch's path named by `message`, logged and handed to the ErrorReporters of
@@ -887,10 +1017,14 @@ export const step = <S>(self: Batch<S>, dt: number): boolean => {
   const state = stateOf(self)
   const clamped = Math.min(dt, Machine.MAX_DT)
   state.frame = state.frame + 1
+  state.frameDt = dt
   // Whether a member's write or start throws in this step: a `draw`'s between steps isn't one (#977).
   state.writeThrewInStep = false
   state.startThrewInStep = false
   if (state.startList.length > 0) startPass(state, clamped)
+  // A member that owes its first steps steps by its own dt, out of the loops (#1028).
+  if (state.startOwing !== 0) startOwes(state)
+  if (state.owing > 0) owingPass(state, clamped)
   if (state.plainCount > 0) stepPlain(state, clamped)
   if (state.ruledCount > 0) stepRuled(state, clamped)
   // Each change's landing its own: a callback that throws leaves the others to land (#977).
@@ -925,7 +1059,7 @@ export const step = <S>(self: Batch<S>, dt: number): boolean => {
 
 /**
  * Writes every member where it is now, with no step, then flushes the writer: a change that started its
- * members from their targets (`retarget`'s `from`), drawn now, before the page paints, where the run would
+ * members from their targets (`retarget`'s `from`), committed now, before the frame is drawn, where the run would
  * draw it at its next tick.
  */
 // #712: a Batch Reorder group's first read of its element places its items at once. Once a change, over
@@ -1388,6 +1522,11 @@ interface AnimationState<S> {
   dt: number
   /** Played from partway through: its first step lands where it was played from, as a driven machine's (`Playback.drive`). */
   landing: boolean
+  /**
+   * What its Playhead owes of a long task's time (`FirstSteps`), as a member does: from its play while the
+   * run goes on, or from the run's start, its first ticks leave it out.
+   */
+  owed: number
   /** Each member it moves, by rank, its first key's index in `ats`, and one past the last's; whether each has been told it landed. */
   firsts: Int32Array
   told: Uint8Array
@@ -1433,18 +1572,25 @@ const drivenStep = <S>(animation: AnimationState<S>, clamped: number, frame: num
   if (animation.frame === frame) return animation.dt
   animation.frame = frame
   const head = animation.options.head
+  // Its tick: the frame's, less a long task's time while its Playhead owes its first ticks (#1028).
+  let tick = clamped
+  const owed = animation.owed
+  if (owed !== 0) {
+    tick = owingDt(animation.state, owed)
+    animation.owed = owedAfter(animation.state, owed)
+  }
   let by = 0
   // Played from partway through, its first step lands there, whatever the `dt`, as `Playback.drive`'s does.
   const landing = animation.landing
   animation.landing = false
-  if (!landing && !head.paused) by = tickOf(head, clamped, Machine.MAX_DT)
+  if (!landing && !head.paused) by = tickOf(head, tick, Machine.MAX_DT)
   animation.dt = by
   animation.time = Math.max(0, animation.time + by)
   writableOf(head).time = animation.time
   return by
 }
 
-/** Whether the key at `at` is held by a paused Playhead: it hands on no speed, as a held element's frames read 0 (#464). */
+/** Whether the key at `at` is held by a paused Playhead: it hands on no speed, as a held Subject's frames read 0 (#464). */
 // Per key per change, while a driven change plays.
 const heldAt = <S>(state: State<S>, at: number): boolean => {
   const driver = state.drivers[state.rules[at]]
@@ -1542,6 +1688,9 @@ const startedPartway = <S>(state: State<S>, slot: number, dt: number): boolean =
   }
   const base = slot * stride
   const started = !Number.isNaN(time)
+  // Taking its Appear animation over, it keeps the frame timeline's time, where that animation's is (#1026);
+  // from its start, `NaN`, it takes over nothing and owes its first steps as any member set off (#1028).
+  if (started) owesNothing(state, slot)
   for (let k = 0; k < stride; k++) {
     const at = base + k
     const turned = Number.isNaN(elapsed[at])
@@ -1570,10 +1719,69 @@ const startedPartway = <S>(state: State<S>, slot: number, dt: number): boolean =
 }
 
 /**
+ * Each step's owing pass, before the loops and after the start pass: each member that owes its first steps
+ * takes its step's dt (the tick's, less what it owes). One whose dt that leaves less is
+ * stepped by it here, drawn, and flagged `STARTED` so its loop keeps it unstepped; one at the tick's, by its
+ * loop. A key a Playhead drives keeps its Playhead's step.
+ */
+// #1028: once or twice a member, after a change that sets it off, so out of the loops, as the start pass is
+// (#706): with a member's own dt read in them, Bun's ruled step ran 5% slower with no member owing.
+const owingPass = <S>(state: State<S>, clamped: number): void => {
+  owingIn(state, state.plainList, state.plainCount, clamped)
+  owingIn(state, state.ruledList, state.ruledCount, clamped)
+}
+
+/** The owing pass over `list`'s first `count`: a member that left, or one drawn this step already, skipped. */
+const owingIn = <S>(state: State<S>, list: Int32Array, count: number, clamped: number): void => {
+  const { flags, owed } = state
+  for (let a = 0; a < count; a++) {
+    const slot = list[a]
+    const was = owed[slot]
+    if (was === 0) continue
+    if ((flags[slot] & (LIVE | STARTED)) !== LIVE) continue
+    const own = owingDt(state, was)
+    const after = owedAfter(state, was)
+    owed[slot] = after
+    if (after === 0) state.owing = state.owing - 1
+    // At the tick's own dt (an on-time first step), its loop steps it.
+    if (own !== clamped) stepOwing(state, slot, clamped, own)
+  }
+}
+
+/** The member at `slot` a step of `own` on, each key as the loops step it, drawn, and kept from its loop this step. */
+const stepOwing = <S>(state: State<S>, slot: number, clamped: number, own: number): void => {
+  const { stride, rules, drivers } = state
+  const base = slot * stride
+  for (let k = 0; k < stride; k++) {
+    const at = base + k
+    const rule = rules[at]
+    const driver = drivers[rule]
+    if (Predicate.isUndefined(driver)) {
+      stepKey(state, at, rule, own)
+      continue
+    }
+    // Its Playhead's step this frame, worked out once a step whichever reads it first.
+    const driven = drivenStep(driver, clamped, state.frame)
+    if (driven < 0) {
+      stepBack(state, at, rule, driven)
+      continue
+    }
+    stepKey(state, at, rule, driven)
+  }
+  state.flags[slot] = (state.flags[slot] & ~DUE) | STARTED
+  try {
+    state.write(state.subjects[slot] as S, state.positions, base)
+  } catch (defect) {
+    writeFailed(state, slot, defect)
+  }
+}
+
+/**
  * The key at `at` a step of `dt` on, as the loops step it: a tween's, keyframes', or a spring's by its
  * matrix for the part past its delay, landing by its thresholds or its duration.
  */
-// Rare: a key the loops don't reach this step, of a member started partway that another change moves.
+// Rare: a key the loops don't reach this step, of a member started partway that another change moves, or of
+// a member that owes its first steps (#1028).
 const stepKey = <S>(state: State<S>, at: number, rule: number, dt: number): void => {
   const entry = state.entries[rule]
   const time = state.elapsed[at] + dt
@@ -1830,6 +2038,7 @@ const animationFor = <S>(
     frame: 0,
     dt: 0,
     landing: false,
+    owed: 0,
     tracks: [],
     indexAt: new Int32Array(0),
     firsts: new Int32Array(0),
@@ -2113,7 +2322,7 @@ const playRules = <S>(animation: AnimationState<S>): void => {
 /**
  * Plays `animation` from its Playhead's time: from its start at 0, its change worked out then, and from
  * wherever a seek put the time, every key it moves taken again there. It returns how many members it
- * sets off from rest. One that moves nothing lands at once, as an element's call with no key does.
+ * sets off from rest. One that moves nothing lands at once, as a Subject's call with no key does.
  */
 export const play = (self: Animation): number => {
   const animation = animationOf(self)
@@ -2130,6 +2339,10 @@ export const play = (self: Animation): number => {
   animation.playing = true
   animation.time = time
   animation.landing = time > 0
+  // Played while the run goes on, its Playhead owes its first ticks from now (#1028); played at rest, from
+  // the run's start, as the run's members.
+  animation.owed = 0
+  if (state.running !== 0) animation.owed = owingNow(state)
   state.animations.add(animation)
   // Once a play, per key it moves: each key's entry, then each entry held once for it and driven by it.
   playRules(animation)
@@ -2316,6 +2529,10 @@ const machineOf = <S>(self: Batch<S>, id: number): Machine.Machine<Frame.Frame<n
   })
 }
 
+/** A Batch run's options: on the frame timeline, its members keeping the late-frame rule each. */
+// #1026, #1028.
+const ON_THE_FRAME_TIMELINE: Machine.RunOptions = { onFrameTimeline: true }
+
 /**
  * Runs `self` on the Frame loop while any member moves, from the next tick: each tick steps every
  * moving member and writes it. It succeeds once nothing moves. While one runs, another does nothing,
@@ -2326,13 +2543,10 @@ const machineOf = <S>(self: Batch<S>, id: number): Machine.Machine<Frame.Frame<n
  * Batch.retarget(grid, slots, targetOf)
  * runtime.runFork(Batch.run(grid))
  */
-/** A Batch run's options (#1026): on the frame timeline while members take their Appear animations over, or not. */
-const TAKING_OVER: Machine.RunOptions = { onFrameTimeline: true }
-const ON_ITS_OWN: Machine.RunOptions = {}
 
 // One run, not a fiber per member (ADR-0069, decision 10). Its span is `wardic.batch`.
-export const run =<S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
-  Effect.contextWith((services: Context.Context<never>) => {
+export const run = <S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
+  Effect.contextWith((services: Context.Context<FrameLoop.FrameLoop>) => {
     const state = stateOf(self)
     if (state.running !== 0) return Effect.void
     // Its failures are reported on what it runs on, the Environment's Logger and ErrorReporters, kept
@@ -2342,13 +2556,13 @@ export const run =<S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.Fram
     const id = state.runs + 1
     state.runs = id
     state.running = id
-    // A run that starts with members taking their Appear animations over keeps the frame timeline's time,
-    // where those animations' `currentTime` is (#1026); one that doesn't takes no long task's time from
-    // before it was on the page.
-    let options = ON_ITS_OWN
-    if (state.startList.length > 0) options = TAKING_OVER
+    // The run keeps the frame timeline's time, where a member taking its Appear animation over has its
+    // `currentTime` (#1026). Every other member takes no long task's time from before it moved (#1028):
+    // those moving now owe their first steps, and those set off while it runs, at their change.
+    state.ticks = Option.getOrUndefined(FirstSteps.readerOf(Context.get(services, FrameLoop.FrameLoop)))
+    runStarts(state)
     return Effect.ensuring(
-      Effect.asVoid(Machine.run(machineOf(self, id), ignore, options)),
+      Effect.asVoid(Machine.run(machineOf(self, id), ignore, ON_THE_FRAME_TIMELINE)),
       Effect.sync(() => {
         if (state.running === id) state.running = 0
       }),

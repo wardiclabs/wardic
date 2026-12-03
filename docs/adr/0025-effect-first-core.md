@@ -658,3 +658,8 @@ A `Reorder.BatchItem` (ADR-0072) mounts once per item of a list of thousands, an
 - **Solid 2's item** already rendered a static element; its instructions' id is the group's too, once for every item.
 
 **Measured** with `bench:solid --reorder-batch`, 7 paired reps, the Batch group's mount to its first paint (its task and the microtasks it queues, then its first frame) against `Reorder.Group`'s: 1,000 items 27.3 → 11.9 ms in a column and 27.8 → 13.1 ms in a grid (0.37–0.38× → 0.16–0.18×), 5,000 items 123.4 → 51.4 ms and 130.7 → 57.1 ms (0.36–0.38× → 0.15–0.17×). A frame while dragging stays 0.43–0.52× at 1,000 items and 0.25–0.46× at 5,000.
+
+
+## Amendment (#1056, 2026-12-02): the mount path's marker says Subject
+
+The mount path's measured sites (*Amendment (#540)*) are marked `// Per Subject at mount (#540): statements.`, or `a loop.`, where that amendment wrote "element". What a Ward binds is a **Subject** (ADR-0068), and core's names now say so (#1056). The marker changed with them in every package, `docs/agents/effect-first.md` and `eslint.config.js`' note, so one spelling stays greppable; a DOM element is a Subject too. The sites are the same ones.

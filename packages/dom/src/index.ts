@@ -124,7 +124,7 @@ export const DomLive: Layer.Layer<
   | Announcer.Announcer
   | AtomRegistry.AtomRegistry
 > = FrameLoop.layer.pipe(
-  // A frame a long task held, told by when its callback ran (#1026): left out of a new run's first steps.
+  // A frame a long task delayed, told by when its callback ran (#1026): its lateness left out of a new run's first steps.
   Layer.provide(LateFramesDomLive),
   Layer.provideMerge(
     Layer.mergeAll(DomClock.layer, DomRenderer.layer, DomProbe.layer, DomInterpolators.layer, DomPositionalKeys.layer, DomDefaultTransition.layer, DomAnnouncer.layer),

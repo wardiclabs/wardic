@@ -2,8 +2,8 @@
  * Input from the Environment: the `InputSource` service, which gives each target's pointer, keys and
  * focus as Input feeds, and the events they carry, in core's own terms, so no recognizer reads a
  * platform's events. An Environment provides it, mapping its platform's events onto these, as
- * `@wardic/dom` does. A target is the Environment's own, opaque to core: an element, a node in a scene
- * graph.
+ * `@wardic/dom` does. A target is the Environment's own, opaque to core: a Subject, or a part of one,
+ * such as a node in a scene graph.
  * `heldPointer` is how an Environment builds a target's pointer feed: once a pointer goes down on the
  * target, its moves and its release keep reaching it wherever they land.
  *
@@ -269,8 +269,8 @@ export class InputSource extends Context.Service<InputSource, {
   readonly focus: (target: unknown) => InputFeed.InputFeed<FocusLikeEvent>
   /**
    * Whether focus is now on `target` or inside it, from an Environment that can say. A keyboard press
-   * then holds its target's keys only while it is, as Motion's listens for keys once its element has
-   * focus, so an element at rest holds none. Absent: a keyboard press holds the keys throughout, for an
+   * then holds its target's keys only while it is, as Motion's listens for keys once its Subject has
+   * focus, so a Subject at rest holds none. Absent: a keyboard press holds the keys throughout, for an
    * Environment whose keys can reach a target without its focus.
    */
   // #460: a **Keyboard press**.
@@ -284,7 +284,7 @@ export class InputSource extends Context.Service<InputSource, {
   readonly focusNow?: ((target: unknown) => Option.Option<FocusLikeEvent>) | undefined
   /**
    * `pointer(target)` with the downs `adoptPointer` hands `target` too: for a target that can be handed
-   * one, a drag given drag controls. The plain `pointer` then subscribes to no handing, so an element
+   * one, a drag given drag controls. The plain `pointer` then subscribes to no handing, so a Subject
    * that's only hovered or pressed pays for none. Absent: `pointer` delivers the handed downs itself.
    */
   // #431, #507: **Drag controls**.

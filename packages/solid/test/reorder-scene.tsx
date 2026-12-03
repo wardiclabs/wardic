@@ -10,45 +10,17 @@ import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createSignal, flush, For } from "solid-js"
-import { commands } from "vitest/browser"
-import "./browser-commands.ts"
 import { afterPaint, raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { heldButton, mouse, type Pt, wait } from "./real-mouse.ts"
 
-export interface Pt {
-  readonly x: number
-  readonly y: number
-}
-
-export const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+// The real mouse and its points are real-mouse.ts' (#1059): one mouse, and one flag for a held button.
+export { add, centreOf, flick, glide, mouse, type Pt, wait } from "./real-mouse.ts"
 
 export const settle = async (): Promise<void> => {
   for (let i = 0; i < 4; i++) await raf()
   await afterPaint()
 }
-
-// Whether the button is held, so a test that fails mid-press still releases it.
-let held = false
-export const mouse = {
-  move: (p: Pt): Promise<void> => commands.realMouse("move", p.x, p.y),
-  down: async (p: Pt): Promise<void> => {
-    await commands.realMouse("down", p.x, p.y)
-    held = true
-  },
-  up: async (p: Pt): Promise<void> => {
-    await commands.realMouse("up", p.x, p.y)
-    held = false
-  },
-}
-
-export const glide = async (from: Pt, to: Pt, steps: number, ms = 20): Promise<void> => {
-  for (let k = 1; k <= steps; k++) {
-    await mouse.move({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps })
-    if (ms > 0) await wait(ms)
-  }
-}
-
-export const add = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy })
 
 /** Off whatever a test has on the page: where the pointer is parked, and comes from. */
 export const OFF: Pt = { x: 5, y: 5 }
@@ -79,16 +51,11 @@ let unmountScene: () => void = () => {}
 
 /** Release the mouse, park it, clear a selection, and unmount the scene. */
 export const resetScene = async (): Promise<void> => {
-  if (held) await mouse.up({ x: 5, y: 5 })
+  if (heldButton()) await mouse.up({ x: 5, y: 5 })
   await mouse.move({ x: 5, y: 5 })
   window.getSelection()?.removeAllRanges()
   unmountScene()
   window.scrollTo(0, 0)
-}
-
-export const centreOf = (el: Element): Pt => {
-  const b = el.getBoundingClientRect()
-  return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
 }
 
 /** Where `el`'s top-left corner is relative to the grab point `g`. */

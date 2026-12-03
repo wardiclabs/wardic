@@ -152,3 +152,38 @@ Behaviour is unchanged. The browser tests and the layout lab's drives read the s
 3. **`IntersectionOptions.margin` is `unknown`,** as `ScrollOptions.offset` is (#234). Core passes it on, and the Environment reads it in its own syntax: `@wardic/dom` takes the web's `rootMargin` string, as it takes `root` as an element. The bindings' `createInView` and `viewport.margin` keep Motion's string. Rejected: keeping `string`.
 
 Breaking for binding and Environment authors, who read `Probe` directly, during the 1.0.0 release candidates. Behaviour is unchanged.
+
+
+## Amendment (#1053, 2026-12-02): core's docs in core's words, "draw" for "paint", and a lint guard for them
+
+#609 (#558's docs pass) took the DOM's, CSS's and the browsers' terms out of core's docs, by review alone. #1052's review found more: the Frame loop's `window*` names, which read as the DOM's global, and about 35 doc comments naming the DOM, a browser, CSS's `cubic-bezier()` or the page, and saying "paint" for what core's frames do. A browser paints; a scene renders; a terminal Environment would do neither.
+
+**Decided** (Q1–Q13, all as recommended):
+1. **Core says "draw"** (Q1): "the frame draws it", "before the frame is drawn". It was already core's word for what an Environment does with a Subject's values ("a Subject: any object its Environment draws"). The glossary has **Draw**. Rejected: "render", which is a binding's or a server's render (and the glossary's **Project** avoids it), and "shown", which reads as visibility.
+2. **The rule, as #609 left it, written down** (Q2, Q5):
+   - A doc comment in core, exported or internal, names no DOM, CSS or browser concept. One that points at the DOM Environment names the package, `@wardic/dom`, and says what it does in core's words ("`@wardic/dom`'s are elements, the strings it looks up in the scope, and lists of them").
+   - A `//` note is the maintainer's, and keeps a platform's facts ("a browser throws Illegal invocation", Firefox's repeated timestamp, a measurement in Chromium), but says core's own ideas in core's words: "the flush gate commits what a tick writes", not "paints".
+   - Element, px, viewport, a layout node and a binding's `style` are core's own words, and stay.
+3. **JavaScript engines aren't platforms** (Q3): V8, JavaScriptCore and TurboFan run core in Node and Bun too, and internal docs may name them where they explain a form.
+4. **Motion's source in `//` notes** (Q4): a doc comment keeps Motion's name (`findSpring`, `springDefaults`); `motion-dom`'s paths, commits and versions go in a `//` note beside it.
+5. **A Late frame, not a held frame** (Q7, Q11, Q12): #1050 called a frame a long task delayed "held", which is Foldkit's **Held frame** (ADR-0071, decision 32). It's a **Late frame**, the glossary's word and `Clock.LateFrames`', told by its lag or by its gap: `FirstSteps.lateByLag` and `lateByGap` (were `lateFor` and `heldFor`), the Frame loop's `tickLateByLag` and `tickLateByGap` (were `tickLate` and `tickHeld`).
+6. **The guard** (Q8): `eslint.config.js`' `wardic/core-doc-words` reads core's `/**` comments, not its `//` notes, and rejects, as they're written, the platforms' names: `DOM` and the names it starts (`DOMRect`), HTML, CSS, `requestAnimationFrame`, `cancelAnimationFrame`, rAF, Chromium, Chrome, Blink, Firefox, Gecko, Safari and WebKit (so `@wardic/dom` and a blink animation pass); and, in any case, the words browser, page, document, selector, paint (and its forms), `cubic-bezier` and `motion-dom`. A commit's hash, which it can't tell from a word, goes in a `//` note by review. It has no exceptions: `index.ts`' "page is at" a docs link reads "reference is at". Main failed it at 39 places.
+7. **This amendment** (Q13), which the guard's message names. ADRs aren't rewritten: they say what was decided, in that day's words.
+
+Behaviour is unchanged; the renames are internal.
+
+
+## Amendment (#1056, 2026-12-02): what a Ward binds is a Subject, in core's names and docs
+
+#609 kept "element" as core's word on 2026-11-05; two days later ADR-0068 named the **Subject**, "what an Environment draws and a Ward binds", with element on its _Avoid_ list, "the DOM's kind of Subject". Core wasn't swept: `Spine.makeElementSpine`, `ElementSpine`, the Spine's `element` fields and about 420 doc lines kept the DOM's word, and #1053's lint guard left it out, carrying #609's call forward (*Amendment (#1053)*, decision 2: "Element … are core's own words, and stay"). This amendment replaces that word of it: px, viewport, a layout node and a binding's `style` stay.
+
+**Decided** (Q1–Q7, all as recommended, and three calls in the review):
+1. **Subject throughout core** (Q1): its names, its JSDoc and `//` notes, its test names, and `CONTEXT.md`'s entries for core's concepts. The DOM's and the bindings' entries keep "element", which is right for them; the **Wardic element** entry says it's the DOM's word, and core says "a Ward's Subject".
+2. **What keeps "element"** (Q2): dom's and the bindings' own names and docs; Motion's source names and the DOM's facts in core's `//` notes (`visual-element-target.ts`, `animate(elements)`, `@wardic/dom`'s renderer taking an element). An array's element is an item in core's docs: the guard has no exceptions, so `internal/options.ts`' checks keep their code names and their docs say "item".
+3. **Spine's names** (Q3, the review): `makeSubjectSpine`, `SubjectSpine` and `SubjectSpineOptions`. pipeable.md keeps an `unstable/` module's shape, its noun in its members' names (`DragControls.createDragControls`), until it leaves `unstable/`; the grill's `Spine.make` would have broken that.
+4. **The other names** (Q4, the review): the Subject's fields and parameters are `subject`, `elementRules` is `subjectRules`, `controlledElement` `controlledSubject`, Imperative's `wardicElements` `wardedSubjects`. The Ward's own or inherited transition is `wardTransition`, not the grill's `ownTransition`: `VariantTarget.transitionOfTarget`'s first parameter is already the target's `own`. AnimationControls' handles are `controlled`: a `Controlled` isn't a Subject.
+5. **The guard** (Q5): `wardic/core-doc-words` rejects "element" and "elements" in any case, with no exceptions. Main failed it at 419 places.
+6. **The mount path's marker** (Q6): `// Per Subject at mount (#540)`, everywhere (ADR-0025 *Amendment (#1056)*).
+7. **Two PRs** (Q7): the names (#1057), then the prose with the guard.
+
+The renames changed no bytes: the size gate read ±0.0% for every app, no package's minified bytes moved.

@@ -68,6 +68,7 @@ import * as ObjectBatch from "./ObjectBatch.ts"
 import * as ObjectRenderer from "./ObjectRenderer.ts"
 import * as ObjectValues from "./ObjectValues.ts"
 import * as PumpedFrames from "./PumpedFrames.ts"
+import * as TransformKeys from "./internal/transform-keys.ts"
 
 /**
  * A key of `T` Wardic animates, by name: one whose value is a number or a string. An optional one among
@@ -319,7 +320,7 @@ export interface Environment {
    * its own way. `undefined` for anything it doesn't make a Batch of.
    */
   readonly batchSource?: ((given: object) => BatchSource | undefined) | undefined
-  /** Layers of its own: its `UnitScale`, say. */
+  /** Layers of its own, which win over the services `make` gives: its `UnitScale`, say, or a Default transition. */
   readonly layers?: Layer.Layer<never> | undefined
 }
 
@@ -329,9 +330,12 @@ export const OBJECTS: Environment = {
   gate: ObjectRenderer.GATE,
   startLinksOf: ObjectValues.startLinksOf,
   ownValues: ObjectValues.ownValues,
-  positionalKeys: ReducedMotion.transformsOnly,
+  positionalKeys: TransformKeys.positionalKeys,
   batchWriter: ObjectBatch.writer,
   batchRead: ObjectBatch.read,
+  // Motion's names beside core's transforms run on a transform's spring (#1002): over core's Default transition,
+  // which an Environment of objects that draws none of them, three's, keeps.
+  layers: TransformKeys.defaultTransition,
 }
 
 /**

@@ -11,8 +11,10 @@ import * as Option from "effect/Option"
 import { expect, it } from "@effect/vitest"
 
 const SCALE_KEYS = ["scale", "scaleX", "scaleY", "scaleZ"]
-// `pathRotation`: a Path's turn (#438), added onto `rotate` where the transform is built.
-const ZERO_KEYS = ["x", "y", "z", "translateX", "translateY", "translateZ", "rotate", "pathRotation", "rotateX", "rotateY", "rotateZ", "skewX", "skewY"]
+// `pathRotation`: a Path's turn (#438), which core's path legs write.
+const ZERO_KEYS = ["x", "y", "z", "pathRotation", "rotateX", "rotateY", "rotateZ"]
+// The keys only the DOM draws (#1002): `@wardic/dom`'s table and `@wardic/object`'s keys add them.
+const DOM_ONLY_KEYS = ["translateX", "translateY", "translateZ", "rotate", "skewX", "skewY"]
 
 /** A lookup that fails the test if the chain calls it. */
 const never = (name: string) => (key: string): Option.Option<never> => {
@@ -28,11 +30,12 @@ const empty = (over: Partial<BaseValue.BaseSources> = {}): BaseValue.BaseSources
   ...over,
 })
 
-it("B1: TRANSFORM_IDENTITY holds exactly the transform keys, 1 for a scale and 0 otherwise, frozen", () => {
+it("B1: TRANSFORM_IDENTITY holds exactly the transform keys every Environment draws, 1 for a scale and 0 otherwise, frozen; none only the DOM draws", () => {
   expect(Object.keys(BaseValue.TRANSFORM_IDENTITY).sort()).toEqual([...SCALE_KEYS, ...ZERO_KEYS].sort())
   for (const key of SCALE_KEYS) expect(BaseValue.TRANSFORM_IDENTITY[key]).toBe(1)
   for (const key of ZERO_KEYS) expect(BaseValue.TRANSFORM_IDENTITY[key]).toBe(0)
   expect(Object.isFrozen(BaseValue.TRANSFORM_IDENTITY)).toBe(true)
+  for (const key of DOM_ONLY_KEYS) expect(BaseValue.transformIdentity(key), key).toEqual(Option.none())
 })
 
 it("B2: transformIdentity gives a transform key's identity", () => {
@@ -56,7 +59,7 @@ it("B5: BaseValue.of: then the key's initial value, without asking style or own"
   expect(r).toEqual(Option.some({ value: 0.5, source: "initial" }))
 })
 
-it("B6: BaseValue.of: then the element's style value, without asking own", () => {
+it("B6: BaseValue.of: then the Subject's style value, without asking own", () => {
   const r = BaseValue.of("opacity", empty({ style: (k) => Option.filter(Option.some(0.5), () => k === "opacity"), own: never("own") }))
   expect(r).toEqual(Option.some({ value: 0.5, source: "style" }))
 })
@@ -101,14 +104,14 @@ it("B12: a zero or an empty string is a value, not a miss", () => {
   )
 })
 
-it("B13: BaseValue.of: with initial={false}, the style value before the value the element started at (#134, Motion's baseTarget)", () => {
+it("B13: BaseValue.of: with initial={false}, the style value before the value the Subject started at (#134, Motion's baseTarget)", () => {
   const styled = BaseValue.of("opacity", empty({ style: (k) => Option.filter(Option.some(0.8), () => k === "opacity"), started: { opacity: 0.5 }, own: never("own") }))
   expect(Option.getOrUndefined(styled)).toEqual({ value: 0.8, source: "style" })
   const started = BaseValue.of("opacity", empty({ started: { opacity: 0.5 }, own: never("own") }))
   expect(Option.getOrUndefined(started)).toEqual({ value: 0.5, source: "started" })
 })
 
-it("B14: BaseValue.of: a key the element didn't start at falls to its own value past an empty started link", () => {
+it("B14: BaseValue.of: a key the Subject didn't start at falls to its own value past an empty started link", () => {
   const r = BaseValue.of("scale", empty({ started: { opacity: 0.5 }, own: (k) => BaseValue.transformIdentity(k) }))
   expect(Option.getOrUndefined(r)).toEqual({ value: 1, source: "own" })
 })

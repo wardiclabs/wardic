@@ -89,7 +89,7 @@ export type Transition =
  * each key's transition (a key without one runs on a 0.3 s `easeOut` tween), and where it starts.
  */
 export interface Segment<S> {
-  /** What it animates: elements, or anything a binding animates, such as a callback's value. */
+  /** What it animates: Subjects, or anything a binding animates, such as a callback's value. */
   readonly subjects: ReadonlyArray<S>
   /** Each key's value, or its stops, or a function of each subject's index and count that gives them. */
   readonly target: Readonly<Record<string, Value>>

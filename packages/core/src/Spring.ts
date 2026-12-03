@@ -178,10 +178,11 @@ const ROOT_ITERATIONS = Arr.range(1, 11)
 
 /**
  * The stiffness and damping (mass 1) of a spring that settles in `duration` seconds with `bounce`:
- * Motion's `findSpring`, ported (`motion-dom`'s `spring.ts`, at 16c6122), at velocity 0, as Motion
+ * Motion's `findSpring`, ported, at velocity 0, as Motion
  * solves it, so an inherited velocity can't throw its parameters off. Newton's method from Motion's
  * first guess, 12 iterations; one that fails (NaN) falls back to Motion's 100 / 10.
  */
+// `motion-dom`'s `spring.ts`, at 16c6122.
 const solveDuration = (duration: number, bounce: number): { readonly stiffness: number; readonly damping: number } => {
   const ratio = ratioOf(bounce)
   const seconds = within(duration, MIN_DURATION, MAX_DURATION)

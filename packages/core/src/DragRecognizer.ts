@@ -1,6 +1,6 @@
 /**
  * The pointer's drags and pans. `drag` is a Stream of `Drag.Sample`s as a pointer drags `target`, kept
- * to its axis, and refused when another element holds that axis; `pan` gives the same samples with a
+ * to its axis, and refused when another Subject holds that axis; `pan` gives the same samples with a
  * session's start at each down, moves nothing, and stops no drag. `watchDrag` and `watchPan` call you
  * with each sample inside its pointer event's dispatch while a Scope is open, with no fiber of their own:
  * a binding's drags run on these. They're apart from `Recognizer`'s gestures, so an app that never drags
@@ -743,7 +743,7 @@ export const drag = (target: unknown, options: DragOptions = {}): Stream.Stream<
  * - **It starts** once the pointer has moved `threshold` px, 3 by default, from its down.
  * - **Its axis is claimed** at its `"start"`, before `on` hears it, and counts as an active drag, so no
  *   hover or press starts elsewhere while it's on. Every watch on one target shares the claim. When
- *   another element holds an axis it needs, the gesture is refused: it tells nothing until its end, as a
+ *   another Subject holds an axis it needs, the gesture is refused: it tells nothing until its end, as a
  *   tap tells nothing, and doesn't retry. Of nested drags, the innermost claims first. With `claim: false`
  *   it only counts.
  * - **Its claim is given back** at its `"end"`, before `on` hears it, or when the Scope closes mid-drag,
@@ -910,7 +910,7 @@ const panStep = (state: DragState, event: InputSource.PointerLikeEvent): PanStep
  * A pan claims no axis, so it never stops a drag, nested or not, and no drag stops it. Once started it
  * counts as an active drag until its end, so a press it took over ends as neither a tap nor a cancel,
  * and no hover starts meanwhile: that's Wardic's, not Motion's, whose swipe let go over a tappable
- * element taps it too.
+ * Subject taps it too.
  */
 // #273, ADR-0047: no **Drag claim**; counted in the **Drag activity**. Motion's pan is invisible to its
 // drag lock.

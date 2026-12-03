@@ -239,7 +239,7 @@ const filled = new WeakMap<ValueReads, ElementValueReads>()
  * nothing.
  */
 export const valueReadsOf = (given: ValueReads): ElementValueReads => {
-  // Per element at mount (#540): statements. `DomLive` gives none: the DOM's, with no lookup.
+  // Per Subject at mount (#540): statements. `DomLive` gives none: the DOM's, with no lookup.
   if (Bool.and(Predicate.isUndefined(given.ownValues), Bool.and(Predicate.isUndefined(given.measuredPairs), Predicate.isUndefined(given.variableValues)))) return DOM_VALUE_READS
   const kept = filled.get(given)
   if (Predicate.isNotUndefined(kept)) return kept

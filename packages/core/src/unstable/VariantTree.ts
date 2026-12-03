@@ -1,19 +1,19 @@
 /**
- * The rules of an element's place in variant orchestration (ADR-0007, #50), on every binding: the
- * names an element hands its children and inherits from its parent, the values it starts from, and
+ * The rules of a Subject's place in variant orchestration (ADR-0007, #50), on every binding: the
+ * names a Subject hands its children and inherits from its parent, the values it starts from, and
  * what a server render builds. Each binding's variant node runs the orchestration over them, with its
  * own reactivity.
  *
  * Motion's rule (CONTEXT.md, **Variant child**):
- * - An element that names its own variants, a name on any variant prop (`initial`, `animate`, the
+ * - A Subject that names its own variants, a name on any variant prop (`initial`, `animate`, the
  *   `while*` gestures, `exit`; #618), hands its children its `initial` and `animate` names, and an
  *   `initial={false}` with them (#134). Any other passes its parent's through, unless it sets
  *   `inherit={false}`, which passes none.
  * - A **Variant child** (`variants`, no names of its own, `inherit` not `false`) inherits its
  *   ancestor's names and default transition, takes a stagger slot among the ancestor's variant
  *   children, and counts for the ancestor's `when`.
- * - An element with variants of its own (`variants`, or a name) is what its Variant children
- *   join: it owns their registry, their stagger and their `when`. Any other element passes its
+ * - A Subject with variants of its own (`variants`, or a name) is what its Variant children
+ *   join: it owns their registry, their stagger and their `when`. Any other Subject passes its
  *   parent's context through, so a Variant child joins its nearest such ancestor; it renders no
  *   Provider unless it sets `inherit={false}` ({@link changesContext}).
  *
@@ -22,7 +22,7 @@
  * @module
  */
 // Unstable: ADR-0071, decision 5. #672: solid's `variant-tree.ts`, moved for the spine to read an
-// element's place in variant orchestration in core.
+// Subject's place in variant orchestration in core.
 import * as Stagger from "../Stagger.ts"
 import type * as Values from "../Values.ts"
 import * as Report from "./Report.ts"
@@ -98,7 +98,7 @@ export interface WardicStaggerConfig {
  *   inherit).
  * - `initial` — the parent's `initial` NAME, or `false`, read once (#50, #134).
  *
- * Every Wardic element provides one (#50): its own if it has variants of its own, else its
+ * Every Ward's Subject provides one (#50): its own if it has variants of its own, else its
  * parent's, passed through (`variant-node.ts`).
  * - `transition` — the parent's transition, inherited as the DEFAULT for
  *   children that supply no local `transition`.
@@ -112,10 +112,10 @@ export type GestureLayer = "inView" | "focused" | "hovered" | "pressed" | "dragg
 /** The gesture layers in Motion's priority, lowest first. */
 export const GESTURE_LAYERS: ReadonlyArray<GestureLayer> = ["inView", "focused", "hovered", "pressed", "dragged"]
 
-/** The variant names an element hands its Variant children for its active gestures (#291): a name or a list each (#297). */
+/** The variant names a Subject hands its Variant children for its active gestures (#291): a name or a list each (#297). */
 export type GestureNames = Readonly<Partial<Record<GestureLayer, Config.WardicVariantLabels | undefined>>>
 
-/** No gesture on: what an element with none active hands down. */
+/** No gesture on: what a Subject with none active hands down. */
 export const NO_GESTURE_NAMES: GestureNames = {}
 
 /** Two {@link GestureNames} the same: the same names for each gesture, a list name by name (#297). */
@@ -129,7 +129,7 @@ export type GestureStates = Readonly<Record<GestureLayer, boolean>>
 export const NO_GESTURE_STATES: GestureStates = { inView: false, focused: false, hovered: false, pressed: false, dragged: false }
 
 /**
- * What an element hands its Variant children for its gestures (#291, Motion's `setActive` and variant
+ * What a Subject hands its Variant children for its gestures (#291, Motion's `setActive` and variant
  * context): whether each is on (its own, or its own provider's), and each one's label (its own
  * `while*`, if a name, else the one it took). A Variant child's gesture is on while its provider's is.
  */
@@ -138,7 +138,7 @@ export interface GestureHandDown {
   readonly names: GestureNames
 }
 
-/** Nothing on, no labels: what an element hands down with no provider and no gesture. */
+/** Nothing on, no labels: what a Subject hands down with no provider and no gesture. */
 export const NO_HAND_DOWN: GestureHandDown = { on: NO_GESTURE_STATES, names: NO_GESTURE_NAMES }
 
 /** Two hand-downs the same: each gesture on alike, with the same label. */
@@ -147,7 +147,7 @@ export const sameHandDown = (a: GestureHandDown, b: GestureHandDown): boolean =>
 
 /** What a context hands down, nothing without a context or its gestures. */
 export const handDownFrom = (context: WardicVariantContextValue | undefined): GestureHandDown => {
-  // Per Retarget, per element: guards, nothing made (most elements have no provider).
+  // Per Retarget, per Subject: guards, nothing made (most Subjects have no provider).
   if (Predicate.isUndefined(context)) return NO_HAND_DOWN
   const gestures = context.gestures
   if (Predicate.isUndefined(gestures)) return NO_HAND_DOWN
@@ -178,7 +178,7 @@ const labelOf = (own: object | Config.WardicVariantLabels | undefined, inherited
   return inherited
 }
 
-/** What an element hands down (#291), from its config, its own states, and what it takes. */
+/** What a Subject hands down (#291), from its config, its own states, and what it takes. */
 export const handDownOf = (config: GestureConfig, own: GestureStates, above: GestureHandDown): GestureHandDown => ({
   on: gesturesOn(own, above.on),
   names: {
@@ -318,7 +318,7 @@ export interface WardicVariantContextValue {
   readonly staggerFor?: (name: string | undefined) => WardicStaggerConfig
   /**
    * For a list: whether a Variant child's keys of `name` may start, that name's own
-   * `beforeChildren`: true unless it has one and this element's keys of that name haven't settled
+   * `beforeChildren`: true unless it has one and this Subject's keys of that name haven't settled
    * since its list last changed. Optional: left out, always.
    */
   readonly mayStartFor?: (name: string) => boolean
@@ -346,7 +346,7 @@ export interface WardicVariantContextValue {
   readonly appearGroup?: unknown
 }
 
-/** The part of an element's config its place in variant orchestration reads. */
+/** The part of a Subject's config its place in variant orchestration reads. */
 export interface VariantConfig extends GestureConfig {
   readonly initial?: object | Config.WardicVariantLabels | false | undefined
   readonly animate?: object | Config.WardicVariantLabels | undefined
@@ -370,7 +370,7 @@ export interface VariantConfig extends GestureConfig {
   readonly variantChild?: boolean | undefined
 }
 
-/** An `initial` an element hands its children: a variant name or list (#297), `false` (#134), or `undefined` for a values map or nothing. */
+/** An `initial` a Subject hands its children: a variant name or list (#297), `false` (#134), or `undefined` for a values map or nothing. */
 export const initialNameOf = (entry: object | Config.WardicVariantLabels | false | undefined): Config.WardicVariantLabels | false | undefined =>
   Bool.match(entry === false, { onTrue: () => false as const, onFalse: () => nameOf(entry as object | Config.WardicVariantLabels | undefined) })
 
@@ -397,21 +397,21 @@ export const namesOwnVariants = (config: VariantConfig): boolean =>
   VariantTarget.isLabels(config.whileDrag) ||
   VariantTarget.isLabels(config.exit)
 
-/** Whether an element has variants of its own, so Variant children join it (Motion's `isVariantNode`). */
+/** Whether a Subject has variants of its own, so Variant children join it (Motion's `isVariantNode`). */
 export const hasOwnVariants = (config: VariantConfig): boolean =>
   Predicate.isNotUndefined(config.variants) || namesOwnVariants(config)
 
 /**
- * Whether an element changes what its children read, so it renders its variant context's
- * Provider (#50): it has variants of its own, or it sets `inherit={false}`. Any other element hands
+ * Whether a Subject changes what its children read, so it renders its variant context's
+ * Provider (#50): it has variants of its own, or it sets `inherit={false}`. Any other Subject hands
  * its children its parent's context as it is, so it renders none. Decided once, at setup, from the
  * same props on a server and on the client, so the nesting never changes after mount.
  */
 export const changesContext = (config: VariantConfig): boolean => hasOwnVariants(config) || config.inherit === false
 
 /**
- * The **Controls change** in effect for an element (#433): its own controls', else the one the context
- * it inherits from is in, else none. Per mount, for every element (#460): guards, nothing built.
+ * The **Controls change** in effect for a Subject (#433): its own controls', else the one the context
+ * it inherits from is in, else none. Per mount, for every Subject (#460): guards, nothing built.
  */
 export const controlsChangeOf = (
   controls: Reactivity.Accessor<AnimationControls.ControlsChange | undefined> | undefined,
@@ -424,22 +424,22 @@ export const controlsChangeOf = (
   return change
 }
 
-/** Whether an element is a **Variant child** (CONTEXT.md): by Motion's rule, or by its own word ({@link VariantConfig.variantChild}). */
+/** Whether a Subject is a **Variant child** (CONTEXT.md): by Motion's rule, or by its own word ({@link VariantConfig.variantChild}). */
 export const isVariantChild = (config: VariantConfig): boolean =>
   Predicate.isNotUndefined(config.variants) && (config.variantChild === true || !namesOwnVariants(config)) && config.inherit !== false
 
-/** The context an element inherits names and its default transition from: its parent's, for a Variant child. */
+/** The context a Subject inherits names and its default transition from: its parent's, for a Variant child. */
 export const inheritedContext = (
   config: VariantConfig,
   parent: WardicVariantContextValue | undefined,
 ): WardicVariantContextValue | undefined => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (isVariantChild(config)) return parent
   return undefined
 }
 
 /**
- * The `initial` an element's Starting style resolves: its own, else the `initial` name (or `false`) of
+ * The `initial` a Subject's Starting style resolves: its own, else the `initial` name (or `false`) of
  * the context it inherits from (#50, #134). Read once, as every `initial` is.
  */
 export const initialOf = (
@@ -451,7 +451,7 @@ export const initialOf = (
     onUndefined: () => UndefinedOr.match(inherited, { onUndefined: constUndefined, onDefined: (context) => context.initial }),
   })
 
-/** The `animate` an element starts at with `initial={false}`: its own, else the name its context hands down (#134). Read once, untracked. */
+/** The `animate` a Subject starts at with `initial={false}`: its own, else the name its context hands down (#134). Read once, untracked. */
 const animateOf = (
   config: VariantConfig,
   inherited: WardicVariantContextValue | undefined,
@@ -463,7 +463,7 @@ const animateOf = (
   })
 
 /**
- * Whether an element starts at its `animate`, with nothing animating at mount (#134, Motion's
+ * Whether a Subject starts at its `animate`, with nothing animating at mount (#134, Motion's
  * `isInitialAnimationBlocked`): its `initial` (own or inherited) is `false`, or it renders with an
  * `<AnimatePresence initial={false}>`'s first render (`presenceBlocks`).
  */
@@ -474,7 +474,7 @@ export const startsAtAnimate = (
 ): boolean => presenceBlocks || initialOf(config, inherited) === false
 
 /**
- * Whether an element's mount tells nothing (#448, Motion's `animation-state.ts`): it
+ * Whether a Subject's mount tells nothing (#448, Motion's `animation-state.ts`): it
  * {@link startsAtAnimate}, or its `initial` (own, else inherited) is the same name, list or values map
  * as its `animate` (own, else inherited). Its first Retarget, landing with nothing to animate, is told
  * to no one. Read once, untracked.
@@ -492,14 +492,14 @@ export const startsQuiet = (
   return VariantTarget.sameLabels(initial as Config.WardicVariantLabels, animateOf(config, inherited, untrack) as Config.WardicVariantLabels)
 }
 
-/** What an element starts from, and the first of its variants whose resolver threw (#979). */
+/** What a Subject starts from, and the first of its variants whose resolver threw (#979). */
 export interface Starting {
   readonly values: Values.Values
   readonly failure: Option.Option<VariantTarget.VariantFailure>
 }
 
 /**
- * The values an element starts from, its Starting style's input (ADR-0003): its `initial` (own, else
+ * The values a Subject starts from, its Starting style's input (ADR-0003): its `initial` (own, else
  * inherited, #50), or, when it {@link startsAtAnimate}, its `animate` (own, else inherited), as
  * Motion's `initial={false}` (#134). Read once: an inherited name is read through `untrack`.
  */
@@ -511,8 +511,8 @@ export const startingValuesOf = (
 ): Values.Values => startingValuesFrom(config, inherited, presenceBlocks, untrack, VariantTarget.startingVariantsOf(config.variants, config.custom).variants)
 
 /**
- * {@link startingValuesOf}, with what a resolver among the element's variants threw: its entry gives no
- * values, and the element starts at the rest (#979).
+ * {@link startingValuesOf}, with what a resolver among the Subject's variants threw: its entry gives no
+ * values, and the Subject starts at the rest (#979).
  */
 export const startingOf = (
   config: VariantConfig,
@@ -526,7 +526,7 @@ export const startingOf = (
 
 /**
  * {@link startingValuesOf} from its variants already resolved to values (`VariantTarget.startingVariantsOf`):
- * what an element's start reads, which reads their failure too.
+ * what a Subject's start reads, which reads their failure too.
  */
 export const startingValuesFrom = (
   config: VariantConfig,
@@ -538,7 +538,7 @@ export const startingValuesFrom = (
   const atAnimate = startsAtAnimate(config, inherited, presenceBlocks)
   const animate = animateOf(config, inherited, untrack)
   const initial = initialOf(config, inherited)
-  // Per element at mount (#540): statements. Starting at `animate` resolves as `initial={false}`,
+  // Per Subject at mount (#540): statements. Starting at `animate` resolves as `initial={false}`,
   // and its first target is `animate`.
   let from = initial
   let first = initial
@@ -561,7 +561,7 @@ export const startingValuesFrom = (
 }
 
 /**
- * A name an element hands its children (Motion's `getCurrentTreeVariants`): `own` if it names its own
+ * A name a Subject hands its children (Motion's `getCurrentTreeVariants`): `own` if it names its own
  * variants, else `fromParent` unless it sets `inherit={false}`.
  */
 export const handedDown = <A extends Config.WardicVariantLabels | false>(config: VariantConfig, own: () => A | undefined, fromParent: () => A | undefined): A | undefined =>
@@ -570,11 +570,11 @@ export const handedDown = <A extends Config.WardicVariantLabels | false>(config:
     onFalse: () => Bool.match(config.inherit === false, { onTrue: constUndefined, onFalse: fromParent }),
   })
 
-/** An element's own transition, else the one it inherits. */
+/** A Subject's own transition, else the one it inherits. */
 export const ownOrInherited = (own: Config.WardicTransition | undefined, inherited: WardicVariantContextValue | undefined): Config.WardicTransition | undefined =>
   UndefinedOr.match(own, { onUndefined: () => UndefinedOr.map(inherited, (context) => context.transition()), onDefined: identity })
 
-/** The stagger config an element's `transition` gives its Variant children. */
+/** The stagger config a Subject's `transition` gives its Variant children. */
 export const staggerOf = (transition: Config.WardicTransition | undefined): WardicStaggerConfig =>
   UndefinedOr.match(transition, { onUndefined: () => staggerWith({}), onDefined: staggerWith })
 
@@ -600,7 +600,7 @@ export const directed = (index: number, total: number, direction: 1 | -1): numbe
 
 /**
  * Where a stagger reports a `delayChildren` function that throws: the runtime it's reported on, and whether
- * it's failing, so a run of throws is reported once. A Variant child's is its element's, for its life, its
+ * it's failing, so a run of throws is reported once. A Variant child's is its Subject's, for its life, its
  * run ended by its next clean call. A presence's exit and a server's Appear timing make one for the event,
  * `event`, whose first throw is reported whatever its other calls do.
  */
@@ -634,7 +634,7 @@ export const childDelayOf = (s: WardicStaggerConfig, index: number, total: numbe
 const DELAY_FAILED = "wardic.stagger: a delayChildren function failed"
 
 /** `delayChildren` called for a child, a throw its child's: no delay, reported once a run on `failures`. */
-// A child's run is its element's, whatever name it's staggered under: a parent's own transition staggers
+// A child's run is its Subject's, whatever name it's staggered under: a parent's own transition staggers
 // every name with one function, so a run kept by name would report it again for each. (The review's: a
 // child staggered under two names at once, one function throwing and one not, is reported at each change.)
 const calledDelayOf = (delayChildren: Config.WardicStagger, index: number, total: number, failures: DelayFailures | undefined): number => {
@@ -653,7 +653,7 @@ const calledDelayOf = (delayChildren: Config.WardicStagger, index: number, total
   }
 }
 
-/** A name's orchestration (#297): its stagger config, and its own `when`, from its own transition, else the element's. */
+/** A name's orchestration (#297): its stagger config, and its own `when`, from its own transition, else the Subject's. */
 export interface NameConfig {
   readonly stagger: WardicStaggerConfig
   readonly when: "beforeChildren" | "afterChildren" | undefined
@@ -681,7 +681,7 @@ export const staggerWith = ({ staggerChildren = 0, delayChildren = 0, from = "fi
 export const sameStagger = (a: WardicStaggerConfig, b: WardicStaggerConfig): boolean =>
   a.amount === b.amount && a.delayChildren === b.delayChildren && a.from === b.from && a.direction === b.direction
 
-/** What an element provides when it has no variants of its own: its parent's context, unless `inherit={false}`. */
+/** What a Subject provides when it has no variants of its own: its parent's context, unless `inherit={false}`. */
 export const passedThrough = (
   config: VariantConfig,
   parent: WardicVariantContextValue | undefined,
@@ -695,7 +695,7 @@ export const INERT_REGISTRATION: WardicChildRegistration = Object.freeze({
   dispose: () => {},
 })
 
-/** An element's place in variant orchestration during a server render (ADR-0021). */
+/** A Subject's place in variant orchestration during a server render (ADR-0021). */
 export interface ServerVariantNode {
   /** What its children read: the same context the client builds, with inert orchestration. */
   readonly provided: WardicVariantContextValue | undefined

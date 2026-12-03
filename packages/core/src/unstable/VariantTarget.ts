@@ -1,5 +1,5 @@
 /**
- * A target resolved (#277, ADR-0048): a values map, or a variant name against an element's
+ * A target resolved (#277, ADR-0048): a values map, or a variant name against a Subject's
  * `variants`, each a target with its own transition or a dynamic variant, a function of `custom`.
  * Motion's `resolveVariantFromProps` and `resolveTransition`. Shared by every binding's spine, its
  * variant nodes and its Starting style.
@@ -22,7 +22,7 @@ import type * as Config from "./Config.ts"
 
 /**
  * What a dynamic variant reads besides `custom` (#277, Motion's `current` and `velocity`): the
- * element's values now and their velocities, its Snapshot's. Copied only when a resolver is called.
+ * Subject's values now and their velocities, its Snapshot's. Copied only when a resolver is called.
  */
 export interface VariantState {
   readonly values: Readonly<Record<string, number | string>>
@@ -140,7 +140,7 @@ const namedOf = (definition: Definition | Failed, variants: Config.WardicVariant
 /**
  * Resolve a target (#277): a values map, or a variant name, against `variants`, Motion's
  * `resolveVariantFromProps`. A name's entry is looked up, a resolver is called with `custom` and the
- * element's `state`, and a resolver that returns a name is followed once more. Its values go through
+ * Subject's `state`, and a resolver that returns a name is followed once more. Its values go through
  * `Stops.valuesAt`, so `Override.resolve` and `Values.split` never see an `undefined` value, nor an
  * array: a key's Keyframes (#429) are split off, its value their last stop; its `transition` is split
  * off too.
@@ -163,7 +163,7 @@ export const resolveTargets = (entry: Entry, variants: Config.WardicVariants | u
 }
 
 /** An entry's name: the entry itself, when it's one. */
-// Per Retarget, per element (#460, compose once): statements.
+// Per Retarget, per Subject (#460, compose once): statements.
 const nameOfEntry = (entry: Config.WardicVariant | string | undefined): string | undefined => {
   if (Predicate.isString(entry)) return entry
   return undefined
@@ -251,16 +251,16 @@ const transitionEndOf = (given: unknown): Values.Values | undefined => {
 
 /**
  * The transition an animation to a target runs on (#277, Motion's `resolveTransition`): the target's
- * own in place of the element's, or laid over it with `inherit: true` (a shallow merge, its own keys
- * winning); the element's when it has none. An own transition with no `inherit` is handed back as it
+ * own in place of the Subject's, or laid over it with `inherit: true` (a shallow merge, its own keys
+ * winning); the Subject's when it has none. An own transition with no `inherit` is handed back as it
  * is, the same object each call, so a memo of it holds (#460: a copy per call made Solid 2's variant
  * node re-run its orchestration's readers at every gesture, `UNSTABLE_MEMO_OUTPUT`).
  */
-export const transitionOfTarget = (own: Config.WardicVariantTransition | undefined, element: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
-  if (Predicate.isUndefined(own)) return element
+export const transitionOfTarget = (own: Config.WardicVariantTransition | undefined, wardTransition: Config.WardicTransition | undefined): Config.WardicTransition | undefined => {
+  if (Predicate.isUndefined(own)) return wardTransition
   if (!("inherit" in own)) return own as Config.WardicTransition
   const { inherit, ...rest } = own
-  if (inherit === true) return { ...element, ...rest } as Config.WardicTransition
+  if (inherit === true) return { ...wardTransition, ...rest } as Config.WardicTransition
   return rest as Config.WardicTransition
 }
 
@@ -280,7 +280,7 @@ export interface StartingVariants {
   readonly failure: Option.Option<VariantFailure>
 }
 
-/** No variants: one value, as most elements have none (#979, bench:solid's mount). */
+/** No variants: one value, as most Subjects have none (#979, bench:solid's mount). */
 const NO_STARTING_VARIANTS: StartingVariants = { variants: undefined, failure: NO_FAILURE }
 
 /**
@@ -292,7 +292,7 @@ export const startingVariantsOf = (variants: object | undefined, custom: unknown
   if (Predicate.isUndefined(variants)) return NO_STARTING_VARIANTS
   const entries = variants as Config.WardicVariants
   if (Bool.not(Arr.some(Rec.values(entries), Predicate.isFunction))) return { variants, failure: NO_FAILURE }
-  // Once an element's setup (#979): each entry resolved, a throwing resolver's left with no values.
+  // Once a Subject's setup (#979): each entry resolved, a throwing resolver's left with no values.
   const targets = Rec.map(entries, (_, name) => resolveTarget(name, entries, custom, NO_VARIANT_STATE))
   return { variants: Rec.map(targets, valuesOfTarget), failure: Option.firstSomeOf(Arr.map(Rec.values(targets), failureOfTarget)) }
 }
@@ -301,7 +301,7 @@ export const startingVariantsOf = (variants: object | undefined, custom: unknown
 export type Orchestrated = (entry: Config.WardicVariantLabels, failure: Option.Option<VariantFailure>) => void
 
 /**
- * The own transition of an element's target now (#277): its `animate` map's, else the variant it
+ * The own transition of a Subject's target now (#277): its `animate` map's, else the variant it
  * names or inherits (`name`), resolved with `custom` and no values. What its orchestration reads.
  * `orchestrated` is told what a name's resolution came to: a resolver that throws gives no own
  * transition.
@@ -319,7 +319,7 @@ export const ownTransitionOf = (
   }
   if (Predicate.isUndefined(name)) return undefined
   const target = resolveTarget(name, byName, custom, NO_VARIANT_STATE)
-  // #979 (Q6): a throw here is reported through the element's own once, its resolution's apart.
+  // #979 (Q6): a throw here is reported through the Subject's own once, its resolution's apart.
   if (Predicate.isNotUndefined(orchestrated)) orchestrated(name, target.failure)
   return target.transition
 }

@@ -7,7 +7,7 @@ import * as Spans from "../src/Spans.ts"
 
 /**
  * A Stream's span, opened only where something reads it (#460, ADR-0040 *Amendment (#460)*): decided
- * once per run, the elements passed on either way. And only where the app gives Wardic's spans,
+ * once per run, the values passed on either way. And only where the app gives Wardic's spans,
  * `Spans.layer` (#746, ADR-0067 *Amendment (#746)*, decision 8):
  *
  * - SP1: with a tracer but no `Spans.layer`, a traced Stream, Effect and scoped Effect open no span.
@@ -44,7 +44,7 @@ describe("tracedStream (#460)", () => {
     }),
   )
 
-  it.effect("passes every element on under Effect's default tracer", () =>
+  it.effect("passes every value on under Effect's default tracer", () =>
     Effect.gen(function* () {
       expect(yield* Stream.runCollect(stream)).toEqual([1, 2, 3])
     }),

@@ -1,7 +1,7 @@
 /**
- * Drag activity: how many drags are active, and which element holds each axis. While a
+ * Drag activity: how many drags are active, and which Subject holds each axis. While a
  * drag is active no hover and no press starts, as Motion's; and a drag that claims an axis another
- * element holds is refused, so a nested drag on the same axis doesn't move both. A drag counts in once
+ * Subject holds is refused, so a nested drag on the same axis doesn't move both. A drag counts in once
  * it's past its threshold, and counts off at its end or when it's interrupted. `DragRecognizer`'s drags
  * keep it; a recognizer of your own reads it, or counts in and claims as a drag does.
  *
@@ -12,7 +12,7 @@
  * import * as DragActivity from "@wardic/core/DragActivity"
  *
  * const activity = yield* DragActivity.DragActivity
- * const release = activity.claim(card, "x") // None when another element holds x
+ * const release = activity.claim(card, "x") // None when another Subject holds x
  * activity.isDragActive() // true until it's released
  */
 // ADR-0019, decision 3b (Drag activity), and *Amendment (#29)* (Drag claims): Motion's `isDragging`

@@ -101,7 +101,7 @@ type ConfigKey = (typeof CONFIG_KEYS)[number]
  * it. A build allocates its config alone (#525, #540).
  */
 const configBuildOf = (motion: WardicMotionProps, keys: ReadonlyArray<ConfigKey>): Reactivity.Accessor<WardConfig.WardConfig> => () => {
-  // Per element at mount (#540): a loop.
+  // Per Subject at mount (#540): a loop.
   const config: Record<string, unknown> = {}
   for (const key of keys) {
     const value = motion[key]

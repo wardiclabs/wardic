@@ -7,8 +7,16 @@
 
 import { expect } from "vitest"
 
-/** Resolve after the next real animation frame. */
-export const raf = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
+/** Resolve after the next real animation frame, with its timestamp (ms). */
+export const raf = (): Promise<number> => new Promise((r) => requestAnimationFrame(r))
+
+/** Spin for `ms` of the task: a long task, the rest of a mount's work (#1026). */
+export const busy = (ms: number): void => {
+  const until = performance.now() + ms
+  while (performance.now() < until) {
+    // A long task.
+  }
+}
 
 export const leftOf = (el: Element): number => el.getBoundingClientRect().left
 export const topOf = (el: Element): number => el.getBoundingClientRect().top
@@ -27,13 +35,14 @@ export const opacityOf = (el: HTMLElement): number => Number(el.style.opacity ||
 export const CLEAR = { "margin-top": "120px", "margin-left": "120px", "pointer-events": "none" } as const
 
 /**
- * Resolve in a task after the next frame has painted — where a click lands. A test
- * that triggers right after `await raf()` instead runs inside that rAF callback's
- * microtask, mid-frame, so the gate's pass can land in the frame being rendered.
+ * Resolve in a task after the next frame has painted — where a click lands — with that frame's
+ * timestamp (ms). A test that triggers right after `await raf()` instead runs inside that rAF
+ * callback's microtask, mid-frame, so the gate's pass can land in the frame being rendered.
  */
-export const afterPaint = async (): Promise<void> => {
-  await raf()
+export const afterPaint = async (): Promise<number> => {
+  const stamp = await raf()
   await new Promise((resolve) => setTimeout(resolve, 0))
+  return stamp
 }
 
 /**

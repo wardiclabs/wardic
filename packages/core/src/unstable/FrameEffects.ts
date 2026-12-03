@@ -1,7 +1,7 @@
 /**
  * An Environment's **Frame effects** (CONTEXT.md): an app's own code, run at the end of each frame the
  * Environment draws, after Wardic's writes for it, in the order the effects were added. A scene runs
- * them in its Host loop before it renders; the DOM before paint. The Environment calls {@link
+ * them in its Host loop before it renders; `@wardic/dom`, before its frame is drawn. The Environment calls {@link
  * FrameEffects.run} at its frame's end, and gives `make` its way to ask for a frame, so an effect whose
  * inputs changed is run on a frame nothing else asked for.
  *
@@ -136,7 +136,7 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
 }
 
 /**
- * Frame effects for an Environment on core's Frame loop and Refresh frames, the DOM's: run at the end
+ * Frame effects for an Environment on core's Frame loop and Refresh frames, as `@wardic/dom` is: run at the end
  * of each tick, after the tick's hooks added before them (the Flush gate's flush, so after Wardic's
  * writes for the frame), and, on a frame with no tick, on a Refresh frame of their own that `request()`
  * asks for, which a tick withdraws. For as long as the Scope is open.

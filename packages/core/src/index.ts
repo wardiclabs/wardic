@@ -10,7 +10,7 @@
  * `DefaultTransition`) are each `X.X`, with the shared constructors the Environments build on
  * (`Clock.layer`, `Clock.fromRefreshFrames`, `InputSource.heldPointer`, `InputFeed.byTarget`,
  * `InterpolatorRegistry.layer`, `FrameLoop.layer`, `DefaultTransition.layerOneSpring`). Each module's
- * page is at https://wardic.dev/reference/core.
+ * reference is at https://wardic.dev/reference/core.
  */
 // A module per data type or CONTEXT.md term: ADR-0028. Primitives as machines, run as Streams or on
 // the Frame loop: ADR-0001, ADR-0027. Design decisions and the glossary: `docs/adr/` and `CONTEXT.md`.

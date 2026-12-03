@@ -1756,7 +1756,7 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
     watchedOn[i] = el
     const entry = entries[i]
     watch({
-      element: () => el,
+      subject: () => el,
       holds: true,
       leave: (custom, release) => memberLeft(i, entry, el, custom, release),
       gone: () => watchGone(i, entry, el),

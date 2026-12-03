@@ -181,6 +181,28 @@ const GATE = 1.01
  * 109, 73 and 149 B gzip (248, 170 and 378 B minified): a drag's end saying how it ended (`endedBy`), a cancel's with
  * no velocity, a release its mapping can't place kept a release, and the end info the bindings tell (ADR-0019,
  * *Amendment (#1042)*), core's and dom's. `f-slim` and `t2-stage` grew 88 and 57 B, within theirs.
+ * #1028's PR 2 raised all five, to 98.5, 121.1, 201.7, 248.3 and 256.3, by what they measured over #1042's, 98.41,
+ * 121.07, 201.62, 248.26 and 256.22: a Batch's members and its Playheads keep the late-frame rule each, an owing
+ * pass beside its start pass, and the Frame loop's reader of its ticks (ADR-0027, *Amendment (#1028)*), core's
+ * 0.2–0.4 KB of it minified in every app and 2.0–2.2 KB in the apps with a Batch, three's two among them. Every
+ * app within the 1% gate, `s1-batch` at it (84.3 → 85.1).
+ * #1048 raised all five, to 98.6, 121.2, 201.8, 248.4 and 256.4, by what they measured, 98.53, 121.19, 201.71,
+ * 248.33 and 256.31: the line a run waits past for its first frame allows for the frames' interval, which the
+ * Frame loop times once a tick (ADR-0027, *Amendment (#1048)*), core's 0.1–0.4 KB of it minified in every app.
+ * Every app within the 1% gate, at +0.0% to +0.1%.
+ * #1050 raised `s1-slim`'s and `s2-slim`'s, to 98.7 and 121.3, by what they measured, 98.63 and 121.26: a frame a
+ * long task held is told by its gap, the median of the last five (ADR-0027, *Amendment (#1050)*), core's 0.2–0.4 KB of
+ * it minified in the apps with no Batch; in those with one, `madeAt`'s removal from a Batch's members makes up for it.
+ * The other three hold, and every app is within the 1% gate, at −0.1% to +0.1%.
+ * #1046 raised `f-slim`'s, to 201.9, by what it measured, 201.80: a velocity reads a change over the time it took
+ * through a late frame (ADR-0027, *Amendment (#1046)*), core's 0.2 KB of it minified in the apps that reach
+ * `velocity` (`s1-scroll`, `s2-scroll` and `f-slim`). The other four hold, and every app is within the 1% gate, at
+ * +0.0% to +0.1%.
+ * #1002 raised `s2-slim`'s, to 121.4, by what it measured, 121.32 (59 B gzip over `main`'s 121.26): the six transform
+ * keys only the DOM draws moved from core's table to dom's (ADR-0073, *Amendment (#1002)*), 0.1 KB of core's
+ * minified code out and 0.2 KB of dom's in, its table's six and the twins they run as, in every app with a Wardic
+ * element. One twin for all of them saved 6 B and kept the same budget over. The other four hold, `s1-slim` by 4 B,
+ * and every app is within the 1% gate, at +0.0% to +0.1%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -203,8 +225,10 @@ const GATE = 1.01
  */
 // The probe's branch (behaviour-runes, 2026-12-02, the owner's word): `s1-slim`, `f-slim`, `t2-stage` and `t2-features`
 // raised to their sizes then with the same room, 0.2 to 0.3 KB over the budgets above them: what the branch's changes to
-// dom and core, which every binding ships, cost them, measured against the merge base before the scopes round.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.0, "s2-slim": 138.2, "f-slim": 202.3, "t2-stage": 248.2, "t2-features": 256.2 }
+// dom and core, which every binding ships, cost them, measured against the merge base before the scopes round. Main
+// merged in after (2026-12-02): each also carries main's own raise for its core and dom (#1028, #1048, #1050, #1046,
+// #1002), 0.4 KB on `s1-slim`, `s2-slim` and `f-slim`, 0.9 on `t2-stage` and `t2-features`.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 138.6, "f-slim": 202.7, "t2-stage": 249.1, "t2-features": 257.1 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -216,18 +240,19 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.0, "s2-slim": 
  * owner's word), to its size then with the same room: 1.2 to 1.6 KB over the sizes they were set at. About 1.0
  * is the config scope's (half on every hooks ward, half `w.<tag>`'s read of its `isValidProp`), 0.1 to 0.2 the
  * layout group's, 0.2 to 0.3 `<WardicProvider>` as a utility over `createWardicScope`, and the rest the colour
- * fix's and the page settings'.
+ * fix's and the page settings'. Main merged in after (2026-12-02): each also carries main's raise of `s2-slim`
+ * for its core and dom, 0.4 KB, as {@link BUDGETS} do; main's growth took 0.3 to 0.5 KB of every app's room.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 142.6,
-  "s2-layout": 161.1,
-  "s2-hover": 143.1,
-  "s2-drag": 149.7,
-  "s2-dom-animation": 144.8,
-  "s2-dom-max": 178.8,
-  "s2-scroll": 146.7,
-  "s2-reorder": 185.9,
-  "s2-routes": 150.4,
+  "s2-colors": 143.0,
+  "s2-layout": 161.5,
+  "s2-hover": 143.5,
+  "s2-drag": 150.1,
+  "s2-dom-animation": 145.2,
+  "s2-dom-max": 179.2,
+  "s2-scroll": 147.1,
+  "s2-reorder": 186.3,
+  "s2-routes": 150.8,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

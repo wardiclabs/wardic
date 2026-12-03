@@ -63,27 +63,27 @@ export interface Value {
   /** Its ancestors' scale, multiplied together. */
   readonly treeScale: Point.Point
   /**
-   * A twin's Crossfade, from 0 to 1: the element's own opacity is multiplied by it. The lead
+   * A twin's Crossfade, from 0 to 1: the Subject's own opacity is multiplied by it. The lead
    * fades in, the followers fade out. Absent for a plain layout node, so its own opacity shows.
    */
   // ADR-0010.
   readonly opacity?: number
   /**
-   * A handover's blended opacity, from 0 to 1: drawn as the element's opacity in place of its own and of
-   * any crossfade, from the leaving element's opacity to its own over the handover. Absent otherwise.
+   * A handover's blended opacity, from 0 to 1: drawn as the Subject's opacity in place of its own and of
+   * any crossfade, from the leaving Subject's opacity to its own over the handover. Absent otherwise.
    */
   // A Switch's (ADR-0010, *Amendment (#166)*).
   readonly blendOpacity?: number
   /**
-   * A handover's blended rotation, in degrees: drawn in place of the element's own `rotate`, from its
+   * A handover's blended rotation, in degrees: drawn in place of the Subject's own `rotate`, from its
    * twin's to its own over the handover. A follower is drawn with its lead's. Absent otherwise, so the
-   * element's own `rotate` shows.
+   * Subject's own `rotate` shows.
    */
   // ADR-0010, *Amendment (#166)*.
   readonly rotate?: number
   /**
    * A raise above its siblings: while it's set, the renderer draws the node above them, as a dragged
-   * Reorder item is while it's off its place. Absent at rest, so the element's own stacking shows.
+   * Reorder item is while it's off its place. Absent at rest, so the Subject's own stacking shows.
    */
   // ADR-0016, *Amendment (Reorder)*: Motion's Reorder item, `zIndex: 1`; `@wardic/dom` writes it as
   // `z-index`.
@@ -91,7 +91,7 @@ export interface Value {
   /**
    * Set on a follower: pointer input passes through it to what's beneath, so a follower drawn on its
    * lead's box never takes the lead's input, fading out or hidden at rest, as Motion's. How a renderer
-   * lets it through is its Environment's. Absent on a lead, so the element's own value shows.
+   * lets it through is its Environment's. Absent on a lead, so the Subject's own value shows.
    */
   // ADR-0010, *Amendment (#165)*; `@wardic/dom`'s renderer.
   readonly passesPointer?: true

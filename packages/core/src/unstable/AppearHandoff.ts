@@ -1,5 +1,5 @@
 /**
- * An element's mount animation as both sides describe it, and its **Handoff** as the spine reads it
+ * A Subject's mount animation as both sides describe it, and its **Handoff** as the spine reads it
  * (#48, ADR-0044): how far in its first legs start, from where its Appear animation has got. Its
  * binding samples a server's and finds a client's.
  *
@@ -16,15 +16,15 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Config from "./Config.ts"
 import * as RetargetLegs from "./RetargetLegs.ts"
 
-/** An element's mount animation, described the same on the server and the client. */
+/** A Subject's mount animation, described the same on the server and the client. */
 export interface MountAnimation {
-  /** The element's tag, by which its Environment routes some keys; `undefined` for an element whose tag isn't known. */
+  /** The Subject's tag, by which its Environment routes some keys; `undefined` for a Subject whose tag isn't known. */
   readonly tag: string | undefined
   /** Each animated key's start. */
   readonly from: Values.Values
   /** Each animated key's target. */
   readonly to: Values.Values
-  /** The element's own transition: its stagger isn't in it (ADR-0007). */
+  /** The Subject's own transition: its stagger isn't in it (ADR-0007). */
   readonly transition: Config.WardicTransition | undefined
   /** Whether reduced motion is on for it (ADR-0029). */
   readonly reduced: boolean
@@ -37,7 +37,7 @@ export interface MountAnimation {
   readonly stops?: RetargetLegs.StopsByKey | undefined
   /**
    * Whether it's a **Skipped animation** (#468): every key lands on its first frame, so its Appear
-   * animation takes 0 s, holding its end from first paint. Part of its key; left out when it isn't.
+   * animation takes 0 s, holding its end from the first frame drawn. Part of its key; left out when it isn't.
    */
   readonly skipped?: boolean | undefined
   /** Its **Transform template** (#443): its stops drawn through it, as the client draws them. Left out with none. */
@@ -70,7 +70,7 @@ const heldInAppear = (transition: Config.WardicTransition | undefined): number =
 /** A mount animation's `skipped` (#468): left out when it isn't, so its key is as before. */
 export const skippedField = (skipped: boolean): { readonly skipped?: true } => Bool.match(skipped, { onTrue: () => ({ skipped: true }) as const, onFalse: () => ({}) })
 
-/** An element's Appear animation, found at mount: the spine starts its first legs as far in as it has got. */
+/** A Subject's Appear animation, found at mount: the spine starts its first legs as far in as it has got. */
 export interface Handoff {
   /** How far its animation has run, in seconds (its delay included). */
   readonly elapsed: () => number

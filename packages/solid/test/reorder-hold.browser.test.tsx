@@ -13,14 +13,14 @@
 // - HD9: another item unmounting mid-drag leaves the hold be. HD10: an item unmounting after its
 //   hold ended tells nothing more. HD11: a lift outlives a re-read of the values that changes nothing.
 // - HD12 (#1042): a drag the page takes away (a `pointercancel`) keeps the order it reached and ends
-//   as a drop, its item going to its slot with no throw past it; a release on the move throws it.
+//   as a drop, its item going to its slot with no fling past it; a release on the move flings it.
 import type { ReorderGroup } from "@wardic/solid"
 import { createSignal } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import "./browser-commands.ts"
 import { raf } from "./browser-helpers.ts"
-import { add, centreOf, glide, mountReorder, mouse, type Pt, resetScene, sampleFrames, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
+import { add, centreOf, flick, glide, mountReorder, mouse, type Pt, resetScene, sampleFrames, type Scene, type SceneOptions, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
@@ -52,13 +52,24 @@ const cancelPointer = (on: Element, pointerId: number, at: Pt): void => {
   on.dispatchEvent(new PointerEvent("pointercancel", { pointerId, pointerType: "mouse", isPrimary: true, clientX: at.x, clientY: at.y, bubbles: true }))
 }
 
-/** How far (px) `el` paints past where it was at the first frame from now, down, until it settles. */
-const throwDown = async (el: Element): Promise<number> => {
+/** `el`'s top at each frame from the next, until it settles. */
+const topsTillSettled = async (el: Element): Promise<ReadonlyArray<number>> => {
   const tops = sampleFrames(() => el.getBoundingClientRect().top)
   await wait(600)
-  const frames = tops.stop()
-  return Math.max(...frames.map((frame) => frame.v)) - frames[0]!.v
+  return tops.stop().map((frame) => frame.v)
 }
+
+/** How far (px) `el` paints past where it was at the first frame from now, down, until it settles. */
+const downPastFirstFrame = async (el: Element): Promise<number> => {
+  const tops = await topsTillSettled(el)
+  return Math.max(...tops) - tops[0]!
+}
+
+/** How far (px) `el` paints past `from`, down, from the next frame until it settles. */
+const downPast = async (el: Element, from: number): Promise<number> => Math.max(...(await topsTillSettled(el))) - from
+
+/** How far HD12's flick takes the pointer down, in px: five moves, then the release. */
+const FLICK_PX = 70
 
 const SCENE = (o: SceneOptions = {}): Promise<Scene> => mountReorder({ factories: false, ...o })
 const LOG = (s: Scene): ReadonlyArray<string> => record(s.list())
@@ -226,7 +237,7 @@ describe("a Reorder group's holds on Solid 2 (#348)", () => {
     expect([...log]).toEqual(["start b 1", "reorder b 1→2", "end b 1→2 drop"])
   })
 
-  it("HD12 (#1042): a pointercancel keeps the order reached and ends as a drop, with no throw; a release on the move throws", async () => {
+  it("HD12 (#1042): a pointercancel keeps the order reached and ends as a drop, with no fling; a release on the move flings", async () => {
     const s = await SCENE()
     const log = LOG(s)
     const g = centreOf(s.item("a"))
@@ -237,21 +248,24 @@ describe("a Reorder group's holds on Solid 2 (#348)", () => {
     await glide(add(g, 0, 100), add(g, 0, 130), 3, 0)
     const reached = [...s.order()]
     expect(reached.indexOf("a"), "moved on the way").toBeGreaterThan(1)
-    // Taken away on the move: a release here would throw it on down.
-    const thrown = throwDown(s.item("a"))
+    // Taken away on the move: a release here would fling it on down.
+    const flung = downPastFirstFrame(s.item("a"))
     cancelPointer(s.item("a"), pointerId, add(g, 0, 130))
-    expect(await thrown, "no throw past where it was taken").toBeLessThanOrEqual(1)
+    expect(await flung, "no fling past where it was taken").toBeLessThanOrEqual(1)
     await settle()
     const to = reached.indexOf("a")
     expect([...s.order()], "the order it reached").toEqual(reached)
     expect([...log]).toEqual(["start a 0", `reorder a 0→${to}`, `end a 0→${to} drop`])
-    // The same drag let go on the move: a release, thrown on.
+    // The same drag let go on the move: a release, flung on. Its moves and its release are one command
+    // (#1059): a separate up followed the last move by a round trip, which a loaded runner stretched to
+    // 70 ms and more, and the release lost the moves' velocity. Measured past where the release lets it
+    // go, the grab's top and the FLICK_PX it follows the pointer: one let go there at rest goes no further.
     await mouse.up(add(g, 0, 130))
     const h = centreOf(s.item("a"))
+    const releasedAt = s.item("a").getBoundingClientRect().top + FLICK_PX
     await mouse.down(h)
-    await glide(h, add(h, 0, 70), 5, 0)
-    const flung = throwDown(s.item("a"))
-    await mouse.up(add(h, 0, 70))
-    expect(await flung, "a release on the move throws it on").toBeGreaterThan(5)
+    const released = downPast(s.item("a"), releasedAt)
+    await flick([1, 2, 3, 4, 5].map((k) => add(h, 0, (FLICK_PX * k) / 5)))
+    expect(await released, "a release on the move flings it on").toBeGreaterThan(5)
   })
 })

@@ -1902,7 +1902,7 @@ const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
     watched.waiters.dispose()
   }
   register({
-    element: () => elementOf(ward),
+    subject: () => elementOf(ward),
     holds: false,
     leave: (_custom, _release, hold) => {
       // A presence of the hooks' that took it since says when it leaves.

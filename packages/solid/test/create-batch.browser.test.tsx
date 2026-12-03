@@ -15,6 +15,9 @@
 //   The element's own `style`, given before the handle's spread, stays: the handle gives none.
 // - CV6: a list of members goes as one Batch call, its stagger counting the members that move, not one
 //   already there (Q35).
+// - CV6b (#1028): the same moves started in a task that runs on for 60 ms, its frame read late: the Batch's
+//   change, which a Playhead drives, leaves the task's time out of its first ticks, as each plain element's
+//   animation of its own does, so they still move frame for frame alike.
 // - CV7: through an element, a transform the Batch doesn't draw (or `transform` itself), and three stops
 //   for its key, are errors naming the key (Q33, Q34).
 // - CV8: a sequence of Batch Segments, a value's stops and a function of each member's index, staggered,
@@ -40,7 +43,7 @@ import type { JSX } from "@solidjs/web"
 import { createAnimate, createBatch, stagger, w, type WardicAnimate, type WardicAnimationScope, WardicConfig, WardicProvider, type WardicTransition } from "@wardic/solid"
 import { createEffect, createSignal, For, isPending } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { raf } from "./browser-helpers.ts"
+import { busy, raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
 const BOX: JSX.CSSProperties = { width: "40px", height: "40px", background: "teal" }
@@ -256,6 +259,20 @@ describe("createBatch on Solid 2 (#665)", () => {
     // Members 0 and 1 move, ranks 0 and 1 of 2: member 2 is at 80 already.
     void animate([both.members[0], both.members[2], both.plain[0], both.members[1]], { x: 80 }, { ...SPRING, delay })
     ;[1, 2].forEach((p, rank) => animate(both.plain[p], { x: 80 }, { ...SPRING, delay: delay(rank, 2) }))
+    const frames = await xsOver(40, [both.members[0], both.members[1], both.plain[1], both.plain[2]])
+    expectSame(frames[0], frames[2])
+    expectSame(frames[1], frames[3])
+  })
+
+  it("CV6b: the same moves started in a long task: the Batch's and the plain elements' move frame for frame alike (#1028)", async () => {
+    const both = mountBoth(3)
+    await raf()
+    const animate = both.animate()
+    await animate(both.grid().at(2), { x: 80 }, { duration: 0 })
+    const delay = stagger(0.05)
+    void animate([both.members[0], both.members[2], both.plain[0], both.members[1]], { x: 80 }, { ...SPRING, delay })
+    ;[1, 2].forEach((p, rank) => animate(both.plain[p], { x: 80 }, { ...SPRING, delay: delay(rank, 2) }))
+    busy(60)
     const frames = await xsOver(40, [both.members[0], both.members[1], both.plain[1], both.plain[2]])
     expectSame(frames[0], frames[2])
     expectSame(frames[1], frames[3])

@@ -170,7 +170,7 @@ export const isMachine = (u: unknown): u is Machine<Frame.Frame<unknown>> => Pre
  */
 // Every constructor clamps each step's `dt` here once (#78), in its leaves' steps and in `delay`'s hold,
 // so both drivers clamp and no stepper needs to defend itself; dom's projection pass clamps its own.
-// Inline, not a `clampDt` layer: a layer is one more call per element per frame, which V8 doesn't
+// Inline, not a `clampDt` layer: a layer is one more call per Subject per frame, which V8 doesn't
 // inline (ADR-0028, *Implementation in #94*). Why 500 ms (#23, ADR-0017 *Amendment (#23)*): a stall up
 // to it reaches each consumer whole, so a tween, a spring, decay, inertia or a layout animation lands
 // where wall time puts it, as Motion's time-based animations do; a longer one advances it 500 ms. It
@@ -766,7 +766,7 @@ export type Streamed<F> = F extends Frame.SpringValues ? Frame.MultiPhysics : F
 // with its attributes; per-frame work is unlogged. Every Frame is copied (`owned`) before it's
 // emitted, so a consumer that collects Frames never sees one rewritten (ADR-0030, decision 11; #895). A
 // Stream, not a Channel: measured 2026-11-02, Stream's own layers were ~5% of a pull of the Clock's
-// ticks, and elements never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
+// ticks, and Subjects never use `toStream`, so a Channel would gain nothing measurable (#618, M5).
 export const toStream = <F extends Frame.Frame<unknown>>(self: Machine<F>): Stream.Stream<Streamed<F>, never, Clock.Clock> =>
   Stream.unwrap(
     Effect.gen(function* () {
@@ -820,11 +820,13 @@ export const run: {
 
 /**
  * `run`'s options: the token the run joins, so `Supersede.end` ends it with the others; and whether the
- * run keeps the frame timeline's time, its start read from it (an Appear animation's `currentTime`), so
- * the Frame loop never leaves a late frame's time out of its first steps (`Clock.LateFrames`).
+ * run keeps the frame timeline's time, so the Frame loop never leaves a late frame's time out of its first
+ * steps (`Clock.LateFrames`): one whose start is read from it (an Appear animation's `currentTime`), or one
+ * that reports the frames' time rather than animating from a start (`LiveValue.time`, `eachFrame` and
+ * `velocity`).
  */
-// #200; #1026: a run on wall time (a video's `currentTime`, `performance.now()`) leaves `onFrameTimeline`
-// out, and is right that way.
+// #200; #1026: a run on a clock of its own (a video's `currentTime`, its own `performance.now()` reads) leaves
+// `onFrameTimeline` out, and is right that way: the Frame loop's dt isn't its time.
 export interface RunOptions {
   readonly supersede?: Supersede.Supersede | undefined
   readonly onFrameTimeline?: boolean | undefined
@@ -1389,7 +1391,7 @@ const resolveAnimate: (options: AnimateOptions) => ResolvedAnimate = cachedResol
  */
 // #77, #91. One leaf over one frame time, as Motion's `JSAnimation` is (#226): each step adds its `dt`
 // (clamped at `MAX_DT`) and reads the run's pass, the time into it and its direction off the total, so a
-// tick across a turn paints that tick's value, not the turn. Then `delay(options.delay)`, and its own
+// tick across a turn draws that tick's value, not the turn. Then `delay(options.delay)`, and its own
 // span, `wardic.animate`.
 export const animate = (from: number, to: number, options: AnimateOptions = NO_OPTIONS): Machine<Frame.Frame<number>> => {
   const resolved = resolveAnimate(options)
@@ -1546,7 +1548,7 @@ interface KeyLanes {
  *
  * - **A Key rule first** (ADR-0035): the Environment's rule for the key by name, when one takes the
  *   pair, gives the key's whole blend. Core holds none. `@wardic/dom`'s keep a key that hides an
- *   element at its old value until the run's last Frame (ADR-0024, decision 4), grow a value from its
+ *   Subject at its old value until the run's last Frame (ADR-0024, decision 4), grow a value from its
  *   Animatable none (ADR-0015, *Amendment (#61)*), and blend a list item by item.
  * - **Else by value**: the registry's blend. A pair it can't blend is a Discrete pair and switches
  *   at the first Frame past 0 (ADR-0024, decision 3). A pair of numbers the registry blends with
@@ -1606,7 +1608,7 @@ const resolvedPlan = (registry: Registry, a: number | string, b: number | string
 // #1031 (ADR-0030, *Amendment (#1031)*): Chromium's `Object.assign` boxed each number at each of the Blend
 // sink's three copies a frame (the Snapshot, `keepFrame`'s record, the gate's `write`), 12 B a key each. V8
 // decides a field's form from its first value: `null` keeps it one that holds anything.
-// Per element at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
+// Per Subject at mount (#540): a loop. It runs at each run's start, a mount's and a Retarget's, over the items, each
 // key read by a function made once, so a start makes its record and nothing else: an `Arr.map` of the keys and an
 // `Arr.reduce` cost each start 300 B, and bench:solid's bytes per element per round +2% (#1031).
 const seededRecordOf = <A>(items: ReadonlyArray<A>, keyOf: (item: A) => string): Record<string, number | string> => {
@@ -1625,8 +1627,9 @@ const trackKey = (track: Track): string => track.key
 /**
  * `progress`'s run with every key blended at the progress `at` reads off its Frame. On the per-frame path
  * (ADR-0025): a loop over the keys and their lanes, laid out with the leg, not `Rec.map`, which spreads the
- * record and then reassigns every key (#63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC).
+ * record and then reassigns every key.
  */
+// #63 measured `Rec.map` 1.6× this loop in Chromium, 2.3× in JSC.
 // In place (#895, ADR-0030 *Amendment (#895)*): its record and its Frame are its run's, made at `start()` and
 // rewritten each tick, as `springValues`' are (decision 11); `toStream` copies what it emits.
 const blendedBy = <F extends Frame.Frame<unknown>>(
@@ -1672,7 +1675,7 @@ const springProgressOf = (frame: Frame.SpringValues): number => frame.positions[
  * A bag of values tweened from `from` to `to`, each key blended as its Environment blends it: numbers,
  * unit strings, complex values, and its own kinds, such as `@wardic/dom`'s colours. One tween drives every
  * key, so the repeats and `delay` apply to the whole bag. A pair that can't blend switches at the first
- * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides an element.
+ * frame; the Environment can hold a key until the last, as `@wardic/dom` does a key that hides a Subject.
  * Building it needs the `InterpolatorRegistry`, once. Its Frame and its record are the run's, rewritten
  * every tick: copy one to keep it.
  *

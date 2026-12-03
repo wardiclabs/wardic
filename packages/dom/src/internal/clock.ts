@@ -48,11 +48,29 @@ export const ClockDomLive: Layer.Layer<Clock.Clock | RefreshFrameSource.RefreshF
 )
 
 /**
- * The DOM's late frames, for its Frame loop (`Clock.LateFrames`, #1026): `requestAnimationFrame`'s
- * timestamps are on `performance.now()`'s timebase, the Clock's `now()`, so a frame whose callback ran
- * more than 40 ms after its timestamp was held by a long task.
+ * The DOM's late frames, for its Frame loop (`Clock.LateFrames`): `requestAnimationFrame`'s timestamps are on
+ * `performance.now()`'s timebase, the Clock's `now()`, so a frame whose callback ran more than 25 ms after its
+ * timestamp was delayed by a long task.
  */
-// 40 ms is Motion's own line for "main thread work" (`MAX_START_DELAY`, motion-dom 14.6
-// `resolve-start-time.mjs`): a frame less late is on time, so a frame's jitter, and a privacy setting's
-// coarse timers, aren't taken for a task.
-export const LateFramesDomLive = Layer.succeed(Clock.LateFrames, { ranAfter: 40 })
+// #1026; 25 ms since #1028 (Q11), 40 before, Motion's line for "main thread work" (`MAX_START_DELAY`,
+// motion-dom 14.6 `resolve-start-time.mjs`). ADR-0027 *Amendment (#1028)* has the sources (Chromium's
+// `time_clamper.cc` and `page_animator.cc`, Firefox's `Performance.cpp` and `nsRFPService.cpp`, Brave's
+// `time_clamper.cc`, Tor Browser's base profile).
+// - On time, a frame's callback reads less than 3 ms after its timestamp in Chrome, Safari and Brave, and in
+//   Firefox at its defaults or with its fingerprinting protection. With `privacy.resistFingerprinting` (Tor
+//   Browser's), both clocks sit on a 16.7 ms grid with jitter: 16.7 ms often, 33.3 rarely (late, at 25), never
+//   50. Only a 100 ms clamp misreads past 40 (resistFingerprinting before Firefox 102, or a raised
+//   `privacy.reduceTimerPrecision.microseconds`), which 40 didn't guard against either.
+// - Why 25: past resistFingerprinting's common 16.7 ms reading, and short of two 60 Hz frames (33.3 ms) by
+//   more than a frame's jitter.
+// - What 25 catches (measured in Chromium at 60 Hz): the frame after a held one is stamped at the last vsync
+//   the held one ran past. A frame held 33.3–40 ms, past two frames, is followed by one whose dt holds a frame
+//   of the task's time, which a new row's fade took at its second frame at 40, 0.06 → 0.17 (Solid's HL3). One
+//   held 25–33 ms is followed by one stamped a frame after it, whose dt holds none. Faster displays' two frames
+//   are shorter, so there a 25–33 ms hold hitches too, and 25 catches it.
+// - What 25 costs: nothing at 60 Hz or faster, since the rule leaves a step of a 60 Hz frame or less alone.
+//   Slower, a misread trims one step of a new run to 1/60 s: no jump, it lands half a frame later. Telling a
+//   frame late is the line's one use: since #1050 a frame a long task delayed is told by its gap too (core's
+//   `FirstSteps.lateByGap`), which WebKit and Gecko need, stamping a late frame near when it ran, so that it
+//   never reads late. Before, the line also trimmed a run that waited past it for its first frame (#1048).
+export const LateFramesDomLive = Layer.succeed(Clock.LateFrames, { ranAfter: 25 })

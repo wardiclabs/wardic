@@ -93,7 +93,7 @@ const snapAfter = (delay: number): Batch.Transition => {
 }
 
 /**
- * A Default transition held by a key's own `delay`, as a Wardic element's is when its transition gives
+ * A Default transition held by a key's own `delay`, as a Ward's Subject's is when its transition gives
  * only a delay (ADR-0051): one object for each transition and delay, so the members on it share it.
  */
 // Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
@@ -115,8 +115,8 @@ export const delayedBy = (transition: Batch.Transition, delay: number): Batch.Tr
 
 /**
  * A transition without a `stagger()` delay, which a change gives each member by its place: one object
- * each. A `delay` in seconds stays, held by the keys the transition's own fields reach, as a Wardic
- * element's top-level delay is.
+ * each. A `delay` in seconds stays, held by the keys the transition's own fields reach, as a Ward's
+ * Subject's top-level delay is.
  */
 // Module state (#460, Q7): a cache held weakly by the object it's for, so it goes with it.
 const UNSTAGGERED = new WeakMap<object, Config.WardicTransition>()
@@ -152,7 +152,7 @@ export interface KeyPlan {
 }
 
 /**
- * Each key's plan for a change, by its index, as a Wardic element's keys run (#301): its entry, else
+ * Each key's plan for a change, by its index, as a Ward's Subject's keys run (#301): its entry, else
  * `default`, else the transition's own fields; reduced motion's Snap for a positional key that doesn't
  * opt out; its Default transition, held by its own `delay`, for a key whose transition isn't defined.
  */
@@ -390,7 +390,7 @@ export const isMember: Predicate.Refinement<unknown, Imperative.BatchMember> = /
 /**
  * A compiled sequence's parts (Q40): each Batch's members as one part, in the order they first appear,
  * with their animations; every other subject as it is. `restOf` gives what of a member's animation its
- * Subject takes itself (the DOM's member element's keys the Batch doesn't draw), when it takes any.
+ * Subject takes itself (`@wardic/dom`'s member's own keys the Batch doesn't draw), when it takes any.
  */
 export const sequencePartsOf = <X, S>(
   compiled: ReadonlyArray<readonly [X | Imperative.BatchMember, Sequence.Animation]>,

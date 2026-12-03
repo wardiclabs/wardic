@@ -1,5 +1,5 @@
 /**
- * Reduced motion, as Motion does it: under it, a run's positional keys, the transforms and an element's
+ * Reduced motion, as Motion does it: under it, a run's positional keys, the transforms and a Subject's
  * position and size, land where the run would end, and every other key, an opacity or a colour, animates
  * as ever. `applies` says whether it's on, `split` divides a target by its Environment's
  * `PositionalKeys`, and `snap` lands the positional ones.
@@ -35,10 +35,10 @@ export type Config = "user" | "always" | "never"
 
 /**
  * Whether reduced motion applies under `config`, given whether the user prefers reduced motion. A binding
- * reads it as each element's animation starts.
+ * reads it as each Subject's animation starts.
  */
 export const applies = (config: Config, prefersReducedMotion: boolean): boolean => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (config === "always") return true
   if (config === "never") return false
   return prefersReducedMotion
@@ -48,9 +48,9 @@ export const applies = (config: Config, prefersReducedMotion: boolean): boolean 
 export const isTransform = (key: string): boolean => Option.isSome(BaseValue.transformIdentity(key))
 
 /**
- * An Environment's Positional keys: the keys that move or resize its elements, which reduced motion lands
- * at once. Core names only the transforms (`transformsOnly`); an Environment adds its own, as `@wardic/dom`
- * adds the keys that size and place an element's box.
+ * An Environment's Positional keys: the keys that move or resize its Subjects, which reduced motion lands
+ * at once. Core names only its transforms (`transformsOnly`); an Environment adds its own, as `@wardic/dom`
+ * adds its own transform keys and the keys that size and place a Subject's box.
  */
 // CONTEXT.md; ADR-0029, ADR-0036; `@wardic/dom`'s `PositionalKeysDomLive`. A binding reads it
 // once, as it reads the Probe, and passes it to `split`.

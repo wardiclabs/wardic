@@ -61,7 +61,7 @@ export const provideBatchHolds = (): void => Spine.provideMemberHolds(BATCH_HOLD
 
 /** A Batch member's element's {@link Spine.MemberHold}. */
 const makeMemberHold = (host: Spine.HoldHost): Spine.MemberHold => {
-  const { element, gate, id, snapshot } = host
+  const { subject: element, gate, id, snapshot } = host
   // The groups it holds now, each with the Batch's keys in it; the member it took them from; and whether
   // a drag holds `x`/`y`, from its first read or write to its hand-back.
   const held = new Map<BatchMembers.BatchGroup, ReadonlyArray<string>>()

@@ -65,6 +65,7 @@ import * as Box from "@wardic/core/Box"
 import * as Clock from "@wardic/core/Clock"
 import type * as Frame from "@wardic/core/Frame"
 import * as FrameLoop from "@wardic/core/FrameLoop"
+import * as FirstSteps from "@wardic/core/unstable/FirstSteps"
 import * as Inertia from "@wardic/core/Inertia"
 import * as Microtask from "@wardic/core/Microtask"
 import type * as Arc from "@wardic/core/Arc"
@@ -173,6 +174,9 @@ export interface ProjectionRuntime {
 const COORDINATOR_RUNNING: Frame.Frame<void> = { value: undefined, done: false }
 const COORDINATOR_SETTLED: Frame.Frame<void> = { value: undefined, done: true }
 const ignoreFrame: FrameLoop.Sink<Frame.Frame<void>> = () => undefined
+
+/** The coordinator's run keeps the frame timeline's time: each flight keeps the late-frame rule itself (#1028). */
+const ON_THE_FRAME_TIMELINE: Machine.RunOptions = { onFrameTimeline: true }
 
 /** Identity tree-scale (no ancestor scaling). */
 const TREE_SCALE_IDENTITY: Point.Point = { x: 1, y: 1 }
@@ -471,6 +475,12 @@ interface Flight {
   landed: boolean
   /** Its curve along its Path (#438, ADR-0065), built at its start; `undefined` for a straight flight. */
   readonly curve: FlightCurve | undefined
+  /**
+   * What it owes of a long task's time (#1028, core's `unstable/FirstSteps`): its first step, until it's taken,
+   * then that frame's lateness, which its second step leaves out, then 0. 0 from the start where
+   * the Frame loop carries no reader of its ticks.
+   */
+  owed: number
 }
 
 /** A flight's curve along its Path (#438, ADR-0065). */
@@ -508,7 +518,17 @@ const timingOf = (transition: LayoutTransition): FlightTiming =>
 const LANDED: FlightTiming = springTiming(Spring.resolve({}))
 
 /** A flight at 1 on {@link LANDED}: it ends on its first step, the node on its new box. */
-const landedFlight = (): Flight => ({ position: 1, elapsed: 0, spring: Spring.init({ from: 1 }), timing: LANDED, started: false, landed: false, curve: undefined })
+// It owes nothing (#1028): it lands at its first step, whatever its dt.
+const landedFlight = (): Flight => ({
+  position: 1,
+  elapsed: 0,
+  spring: Spring.init({ from: 1 }),
+  timing: LANDED,
+  started: false,
+  landed: false,
+  curve: undefined,
+  owed: 0,
+})
 
 /** Motion's distance floor for a curved layout animation (#438): a shift shorter than this goes straight. */
 const MIN_CURVE_DISTANCE = 20
@@ -1730,7 +1750,7 @@ export const makeProjectionSystem = (
    * transition read now, Motion's default with none, its delay held first, and with no velocity
    * (Motion's). When reduced motion applies to `node` (ADR-0029), or its animations are skipped
    * (#468), at 1 with no delay, so the node lands on its new box at once and the flight ends on its
-   * first step.
+   * first step. Stamped with when it began and what it owes of a long task's time (#1028, `flightDt`).
    */
   const startFlight = (node: NodeState): Flight =>
     Bool.match(Bool.or(node.skipAnimations(), Bool.and(node.respectReducedMotion(), node.reducedMotion())), {
@@ -1740,7 +1760,7 @@ export const makeProjectionSystem = (
         // this one animation: reported, and the node lands, as reduced motion lands it.
         try {
           const timing = timingOf(Option.getOrElse(node.transition(), () => DEFAULT_LAYOUT_TRANSITION))
-          return { position: 0, elapsed: 0, spring: Spring.init({}), timing, started: false, landed: false, curve: curveOf(node) }
+          return { position: 0, elapsed: 0, spring: Spring.init({}), timing, started: false, landed: false, curve: curveOf(node), owed: ticks.madeOwing() }
         } catch (defect) {
           runtime.runFork(Report.failure("wardic.projection: layout transition rejected", Cause.die(defect)))
           return landedFlight()
@@ -1857,6 +1877,10 @@ export const makeProjectionSystem = (
   // The Environment's Frame loop: the coordinator runs on it, the engine's hook is on its ticks, and a
   // trigger reads whether its Late window is open (#673, #680).
   const loop = runtime.runSync(Effect.service(FrameLoop.FrameLoop))
+  // Its ticks as the late-frame rule reads them (#1028, core's `unstable/FirstSteps`): each flight keeps the
+  // rule, as a Batch's members do, the coordinator's run on the frame timeline. Read once; a loop that
+  // carries no reader (a test's own) is read as one under which nothing owes.
+  const ticks = Option.getOrElse(FirstSteps.readerOf(loop), () => FirstSteps.owingNothing)
   // Whether the coordinator's step is running: a stop from inside it settles the run.
   let inStep = false
   // The turn a turning flight's curve gives at its target just placed (#438), for `derive` to draw:
@@ -4837,15 +4861,33 @@ export const makeProjectionSystem = (
     finishSettled(settled)
   }
 
+  // A flight takes none of a long task's time from before it began (#1028, ADR-0027 *Amendment (#1028)*):
+  // #1026's rule, kept per flight, since the coordinator is one run on the Frame loop for every node. A node
+  // already moving catches up, as before.
+
+  /**
+   * The dt `flight` steps at, in a step at the tick's `dt`: that, less what it owes of a long task's time. A
+   * dt-0 step (the coordinator's again, after a Late round) leaves what it owes as it was, as the Frame loop's
+   * own does. Per frame: a field read, and nothing made.
+   */
+  const flightDt = (flight: Flight, dt: number): number => {
+    const owed = flight.owed
+    if (owed === 0) return dt
+    if (dt === 0) return dt
+    flight.owed = ticks.owedAfter(owed)
+    return ticks.owingDt(owed, dt)
+  }
+
   /**
    * Step `node`'s layout animation, if one runs; whether it is at rest (ADR-0009 *Amendment (#171)*):
    * a spring stepped toward 1 (`Spring.step` holds its delay; `Spring.stepTimed` for one that ends
-   * at its duration, #359), or a tween's eased progress by its time, held at 0 through its delay. Per
-   * frame: statement `if`s, written in place.
+   * at its duration, #359), or a tween's eased progress by its time, held at 0 through its delay. At
+   * its own dt (`flightDt`). Per frame: statement `if`s, written in place.
    */
-  const stepFlight = (node: NodeState, dt: number): boolean => {
+  const stepFlight = (node: NodeState, tickDt: number): boolean => {
     const flight = node.flight
     if (Predicate.isUndefined(flight)) return true
+    const dt = flightDt(flight, tickDt)
     flight.elapsed += dt
     const timing = flight.timing
     if (timing.kind === "spring") {
@@ -5292,7 +5334,7 @@ export const makeProjectionSystem = (
     FiberHandle.setUnsafe(
       coordinator,
       runtime.runFork(
-        FrameLoop.FrameLoop.use((loop) => loop.runLast(coordinatorMachine(), ignoreFrame)).pipe(
+        FrameLoop.FrameLoop.use((loop) => loop.runLast(coordinatorMachine(), ignoreFrame, ON_THE_FRAME_TIMELINE)).pipe(
           Effect.onExit(coordinatorEnded),
           Effect.asVoid,
         ),

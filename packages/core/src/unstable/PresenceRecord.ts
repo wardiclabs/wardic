@@ -26,8 +26,8 @@ import * as UndefinedOr from "effect/UndefinedOr"
  * the child's owner so the parent-driven exit reads them after the child leaves.
  */
 export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
-  /** The child's root Subject (the same `el` the spine wires). */
-  readonly element: E
+  /** The child's root Subject (the same `subject` the spine wires). */
+  readonly subject: E
   /** The latest emitted value-map, updated by the spine each frame. */
   readonly snapshot: { current: Values.Values }
   /**
@@ -38,13 +38,13 @@ export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
   readonly exitOf: (custom: unknown, inherited: Config.WardicVariantLabels | undefined) => PresenceExit
   /**
    * Where it sits in the variant tree, decided at setup as the tree is: whether it joins the
-   * nearest element that provides a context (a **Variant child**, which then exits on that one's
+   * nearest Subject that provides a context (a **Variant child**, which then exits on that one's
    * exit name, in its stagger), whether its own Variant children join it, and whether it's a twin
    * (a `layoutId`, whose crossfade replaces its exit). Left out: none of them.
    */
   readonly tree?: PresenceTree
   /**
-   * Where an exit key with no value in `snapshot` starts: its value as the element was given it (in
+   * Where an exit key with no value in `snapshot` starts: its value as the Subject was given it (in
    * `@wardic/dom`, its `style`), else its Own value, read from the Subject kept at the exit, in the
    * shape of `like` (the key's exit target). `undefined` starts it at its target. Optional: a record
    * without it starts such a key at its target.
@@ -67,11 +67,11 @@ export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
   readonly skipAnimations?: (() => boolean) | undefined
 }
 
-/** Where a Wardic element starts when its child takes over from a leaver (#286, ADR-0048): the values and velocities it's drawn at. */
+/** Where a Ward's Subject starts when its child takes over from a leaver (#286, ADR-0048): the values and velocities it's drawn at. */
 export interface PresenceSeed {
   readonly values: Values.Values
   readonly velocities: Readonly<Record<string, number>>
-  /** Where the element it takes over from painted, in the Root frame: a layout node moves from there. */
+  /** Where the Subject it takes over from was drawn, in the Root frame: a layout node moves from there. */
   readonly box?: Box.Box | undefined
   /** The crossfade factor a twin it takes over from had faded out to: its handover's fade goes on from there. */
   readonly fade?: number | undefined
@@ -88,7 +88,7 @@ export interface PresenceExit {
   readonly name: Config.WardicVariantLabels | undefined
   /**
    * A list's exit by name (#297): each name's keys (those it's the last to set) on its own transition,
-   * else the element's, and its orchestration for its Variant children's keys of that name. Every
+   * else the Subject's, and its orchestration for its Variant children's keys of that name. Every
    * name has one, keys or none. Left out for a single name or a values map: the whole exit is one.
    */
   readonly groups?: ReadonlyArray<ExitGroup> | undefined
@@ -121,17 +121,17 @@ export interface PresenceContextValue<E extends Subject.Subject = Subject.Subjec
    */
   readonly register: (rec: PresenceRecord<E>) => () => void
   /**
-   * Whether an element setting up now starts at its `animate`, with nothing animating at mount:
+   * Whether a Subject setting up now starts at its `animate`, with nothing animating at mount:
    * `<AnimatePresence initial={false}>`, during its first render (Motion's
    * `presenceContext.initial`). A child that enters later animates in. Optional: left out, never.
    */
   readonly blocksInitial?: () => boolean
   /**
-   * Whether an element setting up now is inside a child `mode="wait"` holds back: `undefined`
+   * Whether a Subject setting up now is inside a child `mode="wait"` holds back: `undefined`
    * when it isn't, and it starts now. Else `start` is called once the child is shown, and the
-   * call returned cancels that (the element gone first). Optional: left out, never.
+   * call returned cancels that (the Subject gone first). Optional: left out, never.
    */
-  readonly hold?: (el: E, start: () => void) => (() => void) | undefined
+  readonly hold?: (subject: E, start: () => void) => (() => void) | undefined
   /**
    * A presence hook's registration: `usePresence`'s and `useIsPresent`'s.
    * Optional: left out, nothing is watched.
@@ -140,39 +140,39 @@ export interface PresenceContextValue<E extends Subject.Subject = Subject.Subjec
   /** The presence's `custom`, reactive: `usePresenceData`'s. Left out, `undefined`. */
   readonly data?: () => unknown
   /**
-   * A Wardic element made: its `key` and whether it's a twin, told as its element is
+   * A Ward's Subject made: its `key` and whether it's a twin, told as the Subject is
    * made, before the presence decides what it shows (so `mode="wait"` doesn't hold a child
-   * back under its key), and before any of its child's wards mount (so the elements inside pair).
+   * back under its key), and before any of its child's wards mount (so the Subjects inside pair).
    * Optional: left out, no child is keyed.
    */
-  readonly made?: (el: E, key: string | number | undefined, twin: boolean) => void
+  readonly made?: (subject: E, key: string | number | undefined, twin: boolean) => void
   /**
-   * Where an element mounting now starts, when its child takes over from a leaver: asked once,
+   * Where a Subject mounting now starts, when its child takes over from a leaver: asked once,
    * before its first Retarget. `undefined`: as it would. Optional: left out, never.
    */
-  readonly takeOverOf?: (el: E) => PresenceSeed | undefined
+  readonly takeOverOf?: (subject: E) => PresenceSeed | undefined
 }
 
-/** Tell `presence` a Wardic element was made ({@link PresenceContextValue.made}): nothing without one. */
-export const presenceMade = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E, key: string | number | undefined, twin: boolean): void => {
+/** Tell `presence` a Ward's Subject was made ({@link PresenceContextValue.made}): nothing without one. */
+export const presenceMade = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E, key: string | number | undefined, twin: boolean): void => {
   if (Predicate.isUndefined(presence)) return
-  UndefinedOr.map(presence.made, (tell) => tell(el, key, twin))
+  UndefinedOr.map(presence.made, (tell) => tell(subject, key, twin))
 }
 
-/** Where `el` starts as it mounts, taking over from a leaver ({@link PresenceContextValue.takeOverOf}): `undefined` as it would. */
-export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E): PresenceSeed | undefined => {
+/** Where `subject` starts as it mounts, taking over from a leaver ({@link PresenceContextValue.takeOverOf}): `undefined` as it would. */
+export const presenceSeedOf = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E): PresenceSeed | undefined => {
   if (Predicate.isUndefined(presence)) return undefined
-  return UndefinedOr.map(presence.takeOverOf, (of) => of(el))
+  return UndefinedOr.map(presence.takeOverOf, (of) => of(subject))
 }
 
 /**
- * What a presence hook registers (#277's PR 5b, ADR-0048): its element, whose leaving child it
- * belongs to, and what it's told. Kept until that child goes, the presence goes, or its element
+ * What a presence hook registers (#277's PR 5b, ADR-0048): its Subject, whose leaving child it
+ * belongs to, and what it's told. Kept until that child goes, the presence goes, or its Subject
  * goes some other way.
  */
 export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
-  /** Its element, once it has one: the child that holds it is the one it belongs to. */
-  readonly element: () => E | undefined
+  /** Its Subject, once it has one: the child that holds it is the one it belongs to. */
+  readonly subject: () => E | undefined
   /** Whether it holds its child as it leaves, until `release` is called (`usePresence`). */
   readonly holds: boolean
   /**
@@ -195,7 +195,7 @@ export interface PresenceWatch<E extends Subject.Subject = Subject.Subject> {
   readonly ended?: () => void
 }
 
-/** Whether `presence` holds an element setting up now at its `animate` ({@link PresenceContextValue.blocksInitial}). */
+/** Whether `presence` holds a Subject setting up now at its `animate` ({@link PresenceContextValue.blocksInitial}). */
 export const presenceBlocksInitial = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined): boolean =>
   UndefinedOr.match(presence, {
     onUndefined: constFalse,
@@ -206,5 +206,5 @@ export const presenceBlocksInitial = <E extends Subject.Subject>(presence: Prese
  * Whether `el` waits for its child to be shown ({@link PresenceContextValue.hold}): the call
  * that cancels `start`, or `undefined` when it starts now.
  */
-export const presenceHold = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, el: E, start: () => void): (() => void) | undefined =>
-  UndefinedOr.map(presence, (p) => UndefinedOr.map(p.hold, (hold) => hold(el, start)))
+export const presenceHold = <E extends Subject.Subject>(presence: PresenceContextValue<E> | undefined, subject: E, start: () => void): (() => void) | undefined =>
+  UndefinedOr.map(presence, (p) => UndefinedOr.map(p.hold, (hold) => hold(subject, start)))

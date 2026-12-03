@@ -86,14 +86,14 @@ export type StyleRecord = Readonly<Record<string, unknown>>
 
 /** A style given as CSS text, parsed; a record as it is. */
 const recordOf = (input: object | string): StyleRecord => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (Predicate.isString(input)) return parseCssText(input)
   return input as StyleRecord
 }
 
 /** A style given as CSS text, parsed; a record as it is; none, an empty record. */
 const recordOfInput = (input: StyleInput): StyleRecord => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (Predicate.isUndefined(input)) return {}
   return recordOf(input)
 }
@@ -135,7 +135,7 @@ export const over: {
   (that: StyleInput): (self: StyleInput) => StyleRecord
   (self: StyleInput, that: StyleInput): StyleRecord
 } = dual(2, (self: StyleInput, that: StyleInput): StyleRecord => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (Predicate.isUndefined(that)) return recordOfInput(self)
   if (Predicate.isUndefined(self)) return recordOf(that)
   return layered(recordOf(self), recordOf(that))
@@ -143,7 +143,7 @@ export const over: {
 
 /** Whether `key`, a CSS property, is one of the gate's held patch keys: by its name, or its name dash-cased. */
 const isHeld = (held: ReadonlyArray<string>, key: string): boolean => {
-  // Per element at mount (#540): a loop.
+  // Per Subject at mount (#540): a loop.
   for (const patchKey of held) {
     if (patchKey === key || dashCase(patchKey) === key) return true
   }
@@ -163,7 +163,7 @@ export const without: {
   (held: ReadonlyArray<string>): (self: StyleInput) => StyleRecord
   (self: StyleInput, held: ReadonlyArray<string>): StyleRecord
 } = dual(2, (self: StyleInput, held: ReadonlyArray<string>): StyleRecord => {
-  // Per element at mount (#540): a loop.
+  // Per Subject at mount (#540): a loop.
   const record = recordOfInput(self)
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(record)) {

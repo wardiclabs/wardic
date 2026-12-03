@@ -1,6 +1,6 @@
 /**
  * A Retarget's legs as one pure builder (#48, ADR-0044 decision 8): which machines a Retarget
- * runs, each from where and on which transition, with nothing of the element's (its gate, its
+ * runs, each from where and on which transition, with nothing of the Subject's (its gate, its
  * Snapshot, its fibers). The spine runs each leg into its sinks; a server render samples a mount's
  * legs into an Appear animation, so the two can't drift.
  *
@@ -181,7 +181,7 @@ const isEntry = (value: unknown): boolean => Predicate.isObject(value)
 
 /**
  * A transition's entries (#301), or `undefined` for one with none: worked out once per transition
- * object, so an element whose transitions have none pays a lookup per Retarget.
+ * object, so a Subject whose transitions have none pays a lookup per Retarget.
  */
 export const entriesOf = (given: Config.WardicTransition | undefined): Entries | undefined => {
   if (Predicate.isUndefined(given)) return undefined
@@ -394,9 +394,10 @@ const TIME_FIELDS = ["duration", "bounce", "visualDuration"] as const
 
 /**
  * The fields that don't define a transition, beside the orchestration's ({@link motionOf}): Motion's
- * `isTransitionDefined` (at 16c6122) skips `delay`; Wardic's reduced-motion opt-out, `skipAnimations`
+ * `isTransitionDefined` skips `delay`; Wardic's reduced-motion opt-out, `skipAnimations`
  * (#468) and a target's `inherit` aren't a transition's either. `repeat` and its fields do define one, a tween (ADR-0051).
  */
+// `isTransitionDefined` at 16c6122.
 const NOT_DEFINING: ReadonlySet<string> = new Set(["delay", "respectReducedMotion", "skipAnimations", "inherit"])
 
 /** Motion's spring defaults (`springDefaults`): what a spring transition leaves out (ADR-0051). */
@@ -483,7 +484,7 @@ const hasKeys: Predicate.Predicate<Values.Values> = Predicate.not(Rec.isEmptyRec
 
 /**
  * A Retarget's legs, in the order the spine starts them. Positional, as the spine calls it once a
- * Retarget per element (#69's PR 2: what a Retarget allocates shows in `bench:solid`'s bytes).
+ * Retarget per Subject (#69's PR 2: what a Retarget allocates shows in `bench:solid`'s bytes).
  *
  * @param from each key's start
  * @param to each key's target
@@ -592,7 +593,7 @@ const pathOf = (
   current: Values.Values | undefined,
   rests: Values.Values | undefined,
 ): { readonly leg: Blend; readonly rest: Values.Values } | undefined => {
-  // Every element's Retarget asks, nearly always with no `path` (#460): guards, nothing built.
+  // Every Subject's Retarget asks, nearly always with no `path` (#460): guards, nothing built.
   if (Predicate.isUndefined(given)) return undefined
   const path = given.path
   if (Predicate.isUndefined(path)) return undefined
@@ -615,7 +616,7 @@ const pathOf = (
   const endY = axisOf("y", to, resting)
   if (Predicate.isUndefined(endY)) return undefined
   const at = path({ x: startX, y: startY }, { x: endX, y: endY })
-  // A path that turns the element says so at its start, as Motion's `interpolate(0).rotate`.
+  // A path that turns the Subject says so at its start, as Motion's `interpolate(0).rotate`.
   const end: Values.Values = Bool.match(Predicate.isUndefined(at(0).rotate), {
     onTrue: () => ({ x: endX, y: endY }),
     onFalse: () => ({ x: endX, y: endY, pathRotation: 0 }),
@@ -814,7 +815,7 @@ const defaultFor = (
 /**
  * A Default transition with what the transition that defines none still says: its `delay` (a
  * stagger's among it, ADR-0007), its reduced-motion opt-out and its `skipAnimations` (#468). The
- * Default transition itself when it says none, as nearly every element's (it has no transition).
+ * Default transition itself when it says none, as nearly every Subject's (it has no transition).
  */
 const carried = (runsOn: DefaultTransition.Transition | DefaultTransition.KeyframesTransition, given: Config.WardicTransition | undefined): Run => {
   if (Predicate.isUndefined(given)) return runsOn
@@ -865,7 +866,7 @@ const legsWith = (
   const following = followingKeys.length > 0
   let fixed = rest
   if (following) fixed = Rec.filter(rest, (_, key) => !Arr.contains(followingKeys, key))
-  // Built a leg at a time, once a Retarget (#69's PR 2: a Retarget is per element, so no spreads).
+  // Built a leg at a time, once a Retarget (#69's PR 2: a Retarget is per Subject, so no spreads).
   const legs: Array<Leg> = []
   // Measured pairs (#430): a leg of their own, between their ends in px, on this transition.
   const measuring = anyMeasured(fixed, measured)
@@ -958,7 +959,7 @@ export type MachineMap = <F extends Frame.Frame<unknown>>(machine: Machine.Machi
  */
 export const mapMachine = (leg: Leg, f: MachineMap): Leg => mapMachineMatch({ leg, f })
 
-/** {@link mapMachine}'s cases, built once at module load: it runs per element at hydration (#69's PR 2). */
+/** {@link mapMachine}'s cases, built once at module load: it runs per Subject at hydration (#69's PR 2). */
 const mapMachineMatch: (input: { readonly leg: Leg; readonly f: MachineMap }) => Leg = Match.type<{ readonly leg: Leg; readonly f: MachineMap }>().pipe(
   Match.when({ leg: { _tag: "Blend" } }, ({ leg, f }): Leg => ({ ...leg, machine: () => Effect.map(leg.machine(), f) })),
   Match.orElse(({ leg, f }): Leg => {

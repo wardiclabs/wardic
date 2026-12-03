@@ -125,14 +125,14 @@ const isUnpressedMove: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__
 const endsPress: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__PURE__*/ Predicate.some([ofType("up"), ofType("cancel"), isUnpressedMove])
 
 /**
- * Hover's fold, after Motion's `hover` (`motion-dom/src/gestures/hover.ts` @ `16c6122`,
- * ADR-0019): touch never hovers; an enter while a drag is active (**Drag activity**)
+ * Hover's fold, after Motion's `hover`: touch never hovers; an enter while a drag is active (**Drag activity**)
  * starts nothing; a leave while a pointer that went down on the target is held waits
  * for that pointer's release, its cancel or its first unpressed move, then ends the
  * hover unless the pointer came back in first. An enter during a drag doesn't count,
- * so a dragged element whose pointer left and came back ends its hover at the release
- * (Motion's `hover.ts:78-81, 109-112` do the same).
+ * so a dragged Subject whose pointer left and came back ends its hover at the release,
+ * as Motion's does.
  */
+// `motion-dom/src/gestures/hover.ts` @ `16c6122` (ADR-0019); the release, its `hover.ts:78-81, 109-112`.
 const hoverFold = (activity: DragActivity.Shape): Fold<HoverState, InputSource.PointerLikeEvent> => ({
   initial: noHover,
   active: (s) => Bool.or(s.inside, s.deferred),
@@ -215,7 +215,7 @@ export type { AmongHandlers } from "./internal/watch.ts"
 
 /**
  * Each target's state in a watch over many targets: held weakly by a target that's an object, so a
- * target gone mid-gesture (an element removed under the pointer, which hears no leave) keeps nothing.
+ * target gone mid-gesture (a Subject removed under the pointer, which hears no leave) keeps nothing.
  */
 interface TargetStates<S> {
   readonly get: (target: unknown) => S | undefined
@@ -491,7 +491,7 @@ const keysOnOf = (options: PressOptions | undefined): LazyArg<boolean> => flagNo
 
 /**
  * `handle` for the keys a target's `keys` lets press it now (#712, Q32): a key's down while they're off is
- * left to the page, unstepped; a key's up is always stepped, so a press its down started ends.
+ * left to the Environment, unstepped; a key's up is always stepped, so a press its down started ends.
  */
 const whileKeysOn = (keysOn: LazyArg<boolean>) => (handle: (event: InputSource.KeyboardLikeEvent) => boolean) => (event: InputSource.KeyboardLikeEvent): boolean => {
   if (event.type !== "down") return handle(event)
@@ -536,7 +536,7 @@ export const pressEvents = (target: unknown, options?: PressOptions): Stream.Str
  * `handlers.onEnd` is told once every feed it watches has run out.
  *
  * Where the Environment says where focus is, its keys are watched only while focus is within the target,
- * as Motion's press listens for keys once its element has focus: an element at rest holds only its focus
+ * as Motion's press listens for keys once its Subject has focus: a Subject at rest holds only its focus
  * feed.
  */
 // #318, ADR-0055. One fold over the target's pointer, keys and focus, each feed watched with its own

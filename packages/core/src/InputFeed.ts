@@ -8,7 +8,7 @@
  *   can still prevent the platform's default. `watchWith` is its form for a handler that can stop.
  * - **`toStream`** gives a feed's events as a Stream, still inside the dispatch.
  * - **`byTarget`** shares one target's feed among everyone who subscribes to it, so hover, press and
- *   drag on one element start one source, not three.
+ *   drag on one Subject start one source, not three.
  * - **`switched`** is a subscription its owner opens and closes, for a feed it needs only some of the
  *   time.
  *
@@ -180,7 +180,7 @@ export interface Switch {
  * A subscription to `feed` its owner opens and closes, each event handed to `handle` inside its emit, a
  * run of throws to `onDefect` at its first. With none, the run is reported then on Effect's default runtime, as
  * a subscription has no context of its own, and it goes on. For a feed a watch needs only some of the time: a keyboard
- * press holds its target's keys only while focus is within it, so an element at rest holds none. The feed
+ * press holds its target's keys only while focus is within it, so a Subject at rest holds none. The feed
  * running out ends nothing; its owner closes it when it's done.
  */
 // #460: a **Keyboard press**.

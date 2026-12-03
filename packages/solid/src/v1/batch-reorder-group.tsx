@@ -264,7 +264,7 @@ const attributeOn = (el: Element, name: string, value: string | undefined): void
 
 /** `el`'s style taken from `prev` to `next`: each key `next` drops removed, each it changes set. */
 const restyle = (el: HTMLElement, prev: Style.Style, next: Style.Style): void => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   Arr.forEach(Rec.keys(prev), (key) => {
     if (Predicate.isNullish(next[key])) el.style.removeProperty(key)
   })
@@ -468,7 +468,7 @@ const ItemElement = <V,>({ tag, local, rest, item, writes }: ItemElementProps<V>
 
 /** A new element for `tag`, or, hydrating, the server's next one: Solid's `<Dynamic>`'s. */
 const elementFor = (tag: string, hydrating: boolean): HTMLElement => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (hydrating) return getNextElement() as HTMLElement
   return document.createElement(tag)
 }
@@ -478,7 +478,7 @@ const elementFor = (tag: string, hydrating: boolean): HTMLElement => {
  * new element as one CSS text (Q47), hydrating a key at a time, and from then on the group's to write.
  */
 const itemStyleOn = <V,>(el: HTMLElement, hydrating: boolean, local: ItemLocal<V>, item: BatchReorderItem, shared: SharedStyle): void => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if ("style" in local) {
     createRenderEffect((prev: Style.Style) => {
       const next = item.style(local.style)
@@ -503,7 +503,7 @@ const attributeFor = <V,>(
   shared: SharedAttribute,
   own: (local: ItemLocal<V>, shared: SharedAttribute) => string | undefined,
 ): void => {
-  // Per element at mount (#540): statements.
+  // Per Subject at mount (#540): statements.
   if (key in local) {
     createRenderEffect(() => attributeOn(el, shared.name, own(local, shared)))
     return

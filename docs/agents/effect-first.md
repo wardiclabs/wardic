@@ -10,7 +10,7 @@ How code in this repo is written: Effect's modules over vanilla TypeScript, and 
    - **Loops:** `Arr`, `Rec` and `Iter` (`map`, `filter`, `reduce`, `findFirst`, …), and `Effect.forEach` / `Effect.all` over Effects. Not `for` or `while`.
    - **Boolean checks:** named `Predicate`s, built with `Predicate`'s combinators and `Num`, `Str` and `Bool`. Not `typeof`, and not hand-written `&&` chains. `Bool.and` and `Bool.or` take values in hand: they read both arguments, so an operand that calls something costly or effectful, or that means anything only once the first holds, goes in `Predicate.and(a, b)(x)` or a statement `if` with an early return (#460, Q8; lint holds it). `Bool.every` and `Bool.some` read every element of their array the same way (#618, H1). On the hot path, statements (below).
    - **Missing values:** `Option`. Not `??`, `!` or `=== undefined`. To read a value that is already `A | undefined` (an option bag's `?:` field, a `Map.get`), `UndefinedOr.match` / `map` is fine: it allocates no `Some`.
-   - **The rest, where they fit:** `Match` (on a path that runs per element or per key, a matcher built once with `Match.type` at module level: `Match.value(x).pipe(…)` builds it again on every call; #69's PR 2 measured 136 ns a call against 46); Services and `Scope`; `Schedule` for policies on wall time.
+   - **The rest, where they fit:** `Match` (on a path that runs per Subject or per key, a matcher built once with `Match.type` at module level: `Match.value(x).pipe(…)` builds it again on every call; #69's PR 2 measured 136 ns a call against 46); Services and `Scope`; `Schedule` for policies on wall time.
    - **Not `Schema`, in any package's `src`** (#511, ADR-0067 decision 9): it was 54 KB minified of every app. Values are decoded by hand, with Wardic's own checks: an option bag's fields through `internal/options.ts` (each a plain `(value) => true | string`, a rejected bag throwing `Machine.OptionError`, ADR-0025 *Amendment (#511)*), and an Interpolator's values through its `parse` and `format` (ADR-0026 *Amendment (#511)*). Never per frame. Tests and benches may use it where they test something else. The Clock's frames don't come from `Schedule` or `Scheduler` (ADR-0025, decision 8).
 2. **No ternary operators.** Use `Boolean.match`, `Option.match` or `Match`.
 
@@ -57,6 +57,7 @@ Code that runs **once per Clock tick, per key or per node** keeps both rules, in
 - solid's run sinks (`Machine.run((frame) => gate.write(…))`, presence's `commitFrame`, drag's `tapFrame`): one-line closures, in no listed file;
 - `Velocity.between`, and the samplers `Wave.ts` returns;
 - the Frame loop's tick (`internal/frameLoop.ts`, ADR-0027): plain calls only, in its one `Stream.map` call per tick. A run's sink is typed `(frame) => undefined`, so an Effect can't be returned from it.
+- the late-frame rule's math (`internal/firstSteps.ts`, #1028), per frame for a run or a Batch member that owes its first steps;
 - a Batch's step and its change (`Batch.ts`, #665): each a pass over every member's typed arrays, the change once a change but key by key over every member it's given (ADR-0025, *Amendment (#665)*).
 
 Input-event code (recognizers, reorder, the held pointer) runs per gesture event, not per key per frame, so it gets the full rules.
@@ -78,7 +79,7 @@ A change on the per-frame path is checked with `bun run bench:core --base main`.
 ## Once a frame, or once an input event: built once
 
 How often code runs decides its forms, not only where it is (#618, H1; ADR-0025, *Amendment (#618)*):
-- **Per element, key or node, every frame:** the per-frame path's plain forms (above).
+- **Per Subject, key or node, every frame:** the per-frame path's plain forms (above).
 - **Once a frame, or once an input event:** Effect's helpers, in forms built once. A `Match.type` matcher at module scope, never a `Match.value(x).pipe(…)` built at the call; handlers hoisted to module level; `Bool.not`, which is Effect's `self => !self` and free. An input feed's mapping of a DOM event (`kindOf`, `keyOf`) and the Frame loop's own step are here.
 - **A call that runs once for each of its callers, every frame, is per caller:** `LiveValue.eachFrame`'s step runs for every `eachFrame` there is, so it takes plain `Math.min` / `Math.max`, not `Num.clamp`.
 - **Per key per Retarget, or per leg:** the hot path (below).
@@ -87,7 +88,7 @@ Measured (Node 22 / Bun 1.3, ns a call): `Num.clamp` 30 / 26 against `Math.min`/
 
 ## The hot path: compose once
 
-Code that runs **per key or per element on every Retarget, or per leg**, as well as per frame, is the hot path (#460, Q8 re-grilled; ADR-0025, *Amendment (#460)*). It keeps Effect's utilities, written as definitions:
+Code that runs **per key or per Subject on every Retarget, or per leg**, as well as per frame, is the hot path (#460, Q8 re-grilled; ADR-0025, *Amendment (#460)*). It keeps Effect's utilities, written as definitions:
 
 - **Built once, applied per call.** A predicate, a matcher or a pipeline over values the call doesn't own is built at module scope, data-last and point-free, and applied: `const isShadowKey = isOneOf(SHADOW_KEYS)`, `const describe = UndefinedOr.match({ onUndefined, onDefined })`, `const step = flow(Arr.map(f), Arr.filter(g))`. Never `pipe(x, Arr.map(f), …)` or `isOneOf(KEYS)(key)` at the call.
 - **A step that needs a value only the call has is a statement:** `if` with an early return, `&&`, `||`, `!`, a `let` set in a guard. Not `Bool.and` / `Bool.or` / `Bool.not`, and not a `Bool.match`, `UndefinedOr.match`, `UndefinedOr.map` or `Option.match` with closures over the call's values.
@@ -99,9 +100,9 @@ Why: Effect's `dual` keeps its first argument for the data-last closure it might
 
 ## The mount path: measured sites
 
-Code that runs **once per element as it mounts** follows the hot path's rules, but at a site a profile shows with a measurable helper cost (#540; ADR-0025, *Amendment (#540)*). There, plain statements and loops take the place of Effect's helpers: an `if` with an early return, a `let` set in a guard, a `for … of`, where the site had an `UndefinedOr.match`, a `Match.type`, a `Bool.match`, an `Arr.reduce` or a `Rec.filter`.
+Code that runs **once per Subject as it mounts** follows the hot path's rules, but at a site a profile shows with a measurable helper cost (#540; ADR-0025, *Amendment (#540)*). There, plain statements and loops take the place of Effect's helpers: an `if` with an early return, a `let` set in a guard, a `for … of`, where the site had an `UndefinedOr.match`, a `Match.type`, a `Bool.match`, an `Arr.reduce` or a `Rec.filter`.
 
-- **Each site is marked** with a comment saying so: `// Per element at mount (#540): statements.`, or `a loop.`
+- **Each site is marked** with a comment saying so: `// Per Subject at mount (#540): statements.`, or `a loop.`
 - **A file whose site loops is listed** in `eslint.config.js` (`MOUNT_PATH_LOOPS`; core's in `CORE_MOUNT_PATH_LOOPS`, under core's rules otherwise), beside the per-frame files. Lint lets it keep a `for` and holds the rest; its other code follows the full rules by review.
 - **Everything else stays Effect-first.** Ternaries stay banned, and `??`, `?.`, `=== undefined` and `typeof` too: a site checks with `Predicate`.
 - **A new site needs a profile behind it,** and a mount measured before and after (`bench:solid --base main`, or #519's harness for a cold mount).
@@ -148,9 +149,12 @@ Wardic's spans are the app's to give (ADR-0067, *Amendment (#746)*): each opens 
 | a loop over Effects | `Effect.forEach`, `Effect.all` |
 | `switch`, or `if … else` on a union | `Match.type<T>().pipe(Match.discriminator("type")("down", …), Match.exhaustive)`, `Match.value(x).pipe(…)` |
 | `let x: T \| undefined` in a callback | `MutableRef.make(Option.none<T>())` |
+| `let x = a; if (c) x = b`, picking a value | one expression: `Math.min` / `Math.max`, a named helper with early returns, or `Boolean.match`. On the hot path and the mount path's sites, a `let` set in a guard stays (below), and in core, where the expression adds bytes (after the table) |
 | `Effect.fn(name)(…)`, a function that only returns `Effect.gen(…)` | `Effect.fnUntraced(function* (…) { … })`, and with a span, `Effect.fnUntraced(body, (self) => traced(self, name, options))` in core, `Effect.fnUntraced(body, Spans.withSpan(name, options))` elsewhere: the span its pipeable (#460, Q6; #746). `Effect.gen` builds its generator closure on every call; `fnUntraced` once. A gen passed as a value (`Stream.unwrap`, `runSync`, `Layer.effect`) stays one |
 | `effect.pipe(Effect.withSpan(name))` | `effect.pipe(Spans.withSpan(name, options))`, or core's `traced(effect, name, options)`, `tracedScoped` and `tracedStream`: the app's to give, with no call-site stack (#746). Effect's own `withSpan` opens under any tracer and brings `Tracer` into every app; only `internal/tracing.ts`, behind `Spans.layer`, calls it, with `captureStackTrace: false`. `Effect.fn` always captures a stack (ADR-0040, decision 2; lint's `SPANS`) |
 
+
+**In core, a rewrite that adds bytes stays out** (#1053). A pass over core's off-path code measured each of these as minified code an app ships, 0.1–0.3 KB in some app, with no time saved: a `MutableRef` of an `Option` for a `let` a callback writes, `Arr.reduce` over a cursor for a loop's running totals, a `Result`-returning `filterMap` for a list or record built in a loop, `Equivalence.Struct` for a field-by-field check, and `Function.memoize` for a module's `WeakMap` cache. Core keeps the statements there; the size budgets (`packages/solid/bench/size.ts`) hold every app to its bytes.
 ## Import aliases
 
 `import * as X from "effect/X"` hides the global `X`, its type included, for the whole file. The six modules that collide take a fixed alias, and every other module keeps its own name (`Option`, `Predicate`, `Match`, `Order`, `Equivalence`, `Struct`, `Tuple`, `UndefinedOr`, `MutableRef`, `Combiner`, …).
