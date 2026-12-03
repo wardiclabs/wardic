@@ -114,7 +114,7 @@ describe("the misuse errors reach <Errored> (#257 item 4)", () => {
     expect(whole.outside).toBe("1")
 
     const unprovided = await caught(() => <div {...ward({ animate: { opacity: 1 } })} />, { outsideProvider: true })
-    expect(unprovided.message).toBe("useWardicRuntime must be used within a <WardicProvider>")
+    expect(unprovided.message).toMatch(/^\[WARDIC_NO_PROVIDER\] useWardicRuntime must be used within a <WardicProvider>/)
     expect(unprovided.outside).toBe("1")
     expect(unhandled).toEqual([])
   })

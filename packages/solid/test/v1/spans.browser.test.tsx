@@ -2,7 +2,8 @@
 // beside the Environment opens them under the tracer installed. With a tracer and no `WardicSpans`,
 // the provider says so once, in development.
 //
-// - SPW1: a tracer in the env without `WardicSpans` warns once (`wardic.spans:`); no Wardic span opens.
+// - SPW1: a tracer in the env without `WardicSpans` warns once (`[WARDIC_TRACER_WITHOUT_SPANS]`, through
+//   core's default reporter, to the app's logger); no Wardic span opens.
 // - SPW2: with `WardicSpans`, no warning, and the element's animation opens its span under the tracer.
 // - SPW3: with no tracer, or with tracing off, no warning.
 import { render } from "@solidjs/testing-library"
@@ -14,6 +15,9 @@ import * as References from "effect/References"
 import * as Tracer from "effect/Tracer"
 import { expect, it } from "vitest"
 import { until, waitAtMost } from "../browser-helpers.ts"
+
+/** The warning's start: its code (solid-next). */
+const SPANS_LINE = "[WARDIC_TRACER_WITHOUT_SPANS] "
 
 /** DomLive with a tracer that records each span's name, and its warnings pushed to `warnings`. */
 const tracing = (names: Array<string>, warnings: Array<string>) =>
@@ -43,9 +47,9 @@ it("SPW1: a tracer in the env without WardicSpans warns once in development, and
       <w.div animate={{ opacity: 0.5 }} transition={{ duration: 0.05 }} />
     </WardicProvider>
   ))
-  await until(() => warnings.some((m) => m.startsWith("wardic.spans:")), 3000)
+  await until(() => warnings.some((m) => m.startsWith(SPANS_LINE)), 3000)
   await waitAtMost(200)
-  expect(warnings.filter((m) => m.startsWith("wardic.spans:"))).toHaveLength(1)
+  expect(warnings.filter((m) => m.startsWith(SPANS_LINE))).toHaveLength(1)
   expect(names.filter((n) => n.startsWith("wardic."))).toEqual([])
 })
 
@@ -59,7 +63,7 @@ it("SPW2: with WardicSpans, no warning, and the element's animation opens its sp
   ))
   await until(() => names.some((n) => n.startsWith("wardic.")), 3000)
   await waitAtMost(1500)
-  expect(warnings.filter((m) => m.startsWith("wardic.spans:"))).toEqual([])
+  expect(warnings.filter((m) => m.startsWith(SPANS_LINE))).toEqual([])
 })
 
 it("SPW3: with no tracer, or with tracing off, no warning", async () => {
@@ -82,6 +86,6 @@ it("SPW3: with no tracer, or with tracing off, no warning", async () => {
   ))
   // Both providers' idle builds have run by then (#535: within 250 ms).
   await waitAtMost(1000)
-  expect(warnings.filter((m) => m.startsWith("wardic.spans:"))).toEqual([])
+  expect(warnings.filter((m) => m.startsWith(SPANS_LINE))).toEqual([])
 })
 

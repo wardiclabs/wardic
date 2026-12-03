@@ -1,0 +1,16 @@
+---
+title: WARDIC_NO_PROVIDER
+description: "Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_NO_PROVIDER
+
+Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.
+
+**Why:** It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.
+
+**Fix:** Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.
+
+[Every diagnostic](/diagnostics)

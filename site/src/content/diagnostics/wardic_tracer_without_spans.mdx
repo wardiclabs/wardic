@@ -1,0 +1,16 @@
+---
+title: WARDIC_TRACER_WITHOUT_SPANS
+description: "The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no spans."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_TRACER_WITHOUT_SPANS
+
+The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no spans.
+
+**Why:** Wardic's spans are the app's to give: `WardicSpans` opens them under the tracer installed. Without it, the tracer sees none of Wardic's animations.
+
+**Fix:** Merge `WardicSpans` beside the Environment, `Layer.mergeAll(DomLive, WardicSpans, …)`, or leave the tracer out if Wardic's spans aren't wanted.
+
+[Every diagnostic](/diagnostics)

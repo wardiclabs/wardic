@@ -38,7 +38,7 @@ it("useWardicRuntime() outside a provider throws a clear, named error", () => {
         dispose()
       }
     })
-  ).toThrow("useWardicRuntime must be used within a <WardicProvider>")
+  ).toThrow(/^\[WARDIC_NO_PROVIDER\] useWardicRuntime must be used within a <WardicProvider>: render/)
 })
 
 it("disposes the runtime on unmount", async () => {
@@ -90,7 +90,7 @@ it("an env that waits as it builds fails its first element with an error naming 
     </WardicProvider>
   ))
   await until(() => host.querySelector("p") !== null)
-  expect(host.querySelector("p")?.textContent).toMatch(/env waits as it builds.*before the app renders/)
+  expect(host.querySelector("p")?.textContent).toMatch(/\[WARDIC_ENV_ASYNC\] The WardicProvider's env waits as it builds.*before the app renders/)
 })
 
 it("a Layer that waits, built before the render and given as its services, reaches the runtime", async () => {

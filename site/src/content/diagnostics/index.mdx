@@ -55,6 +55,12 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - [`WARDIC_CANT_BLEND`](/diagnostics/wardic_cant_blend): Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.
 - [`WARDIC_TRANSFORM_STRING_DROPPED`](/diagnostics/wardic_transform_string_dropped): A `transform` string in `style` was dropped, because the same `style` sets a transform key.
 
+## Runtime and page
+
+- [`WARDIC_ENV_ASYNC`](/diagnostics/wardic_env_async): The `env` given to a `<WardicProvider>` waits as it builds.
+- [`WARDIC_NO_PROVIDER`](/diagnostics/wardic_no_provider): Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.
+- [`WARDIC_TRACER_WITHOUT_SPANS`](/diagnostics/wardic_tracer_without_spans): The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no spans.
+
 ## App callbacks
 
 - [`WARDIC_LAYOUT_CALLBACK_PROMISE`](/diagnostics/wardic_layout_callback_promise): The function given to `animateLayout` returned a promise.

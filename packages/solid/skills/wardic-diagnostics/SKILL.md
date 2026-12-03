@@ -368,6 +368,32 @@ import { createWard } from "@wardic/solid/hooks"
 const box = createWard({ style: { scale: 2, x: 10 } })
 ```
 
+## Runtime and page
+
+### WARDIC_ENV_ASYNC
+
+The `env` given to a `<WardicProvider>` waits as it builds.
+
+**Why:** A provider builds its `env` at once, as its first element renders. A Layer that waits as it builds, such as `DevTools.layer()` waiting for its connection, can't be built there.
+
+**Fix:** Build the Layer that waits before the app renders, and give its services in the `env`: `Layer.succeedContext(await Effect.runPromise(Layer.buildWithScope(layer, scope)))`.
+
+### WARDIC_NO_PROVIDER
+
+Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.
+
+**Why:** It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.
+
+**Fix:** Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.
+
+### WARDIC_TRACER_WITHOUT_SPANS
+
+The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no spans.
+
+**Why:** Wardic's spans are the app's to give: `WardicSpans` opens them under the tracer installed. Without it, the tracer sees none of Wardic's animations.
+
+**Fix:** Merge `WardicSpans` beside the Environment, `Layer.mergeAll(DomLive, WardicSpans, …)`, or leave the tracer out if Wardic's spans aren't wanted.
+
 ## App callbacks
 
 ### WARDIC_LAYOUT_CALLBACK_PROMISE

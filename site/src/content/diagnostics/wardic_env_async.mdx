@@ -1,0 +1,16 @@
+---
+title: WARDIC_ENV_ASYNC
+description: "The `env` given to a `<WardicProvider>` waits as it builds."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_ENV_ASYNC
+
+The `env` given to a `<WardicProvider>` waits as it builds.
+
+**Why:** A provider builds its `env` at once, as its first element renders. A Layer that waits as it builds, such as `DevTools.layer()` waiting for its connection, can't be built there.
+
+**Fix:** Build the Layer that waits before the app renders, and give its services in the `env`: `Layer.succeedContext(await Effect.runPromise(Layer.buildWithScope(layer, scope)))`.
+
+[Every diagnostic](/diagnostics)

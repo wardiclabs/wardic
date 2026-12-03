@@ -206,4 +206,27 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     why: "An item finds its list through its group, and a grip its row through its item. Outside them there's no list to reorder in, or no row to drag.",
     repair: "Render each item among its group's children, and each grip among its item's.",
   },
+  {
+    code: "WARDIC_NO_PROVIDER",
+    group: "Runtime and page",
+    summary: "Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.",
+    why: "It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.",
+    repair: "Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.",
+  },
+  {
+    code: "WARDIC_ENV_ASYNC",
+    group: "Runtime and page",
+    summary: "The `env` given to a `<WardicProvider>` waits as it builds.",
+    why: "A provider builds its `env` at once, as its first element renders. A Layer that waits as it builds, such as `DevTools.layer()` waiting for its connection, can't be built there.",
+    repair: "Build the Layer that waits before the app renders, and give its services in the `env`: `Layer.succeedContext(await Effect.runPromise(Layer.buildWithScope(layer, scope)))`.",
+    notes: ["#746"],
+  },
+  {
+    code: "WARDIC_TRACER_WITHOUT_SPANS",
+    group: "Runtime and page",
+    summary: "The `env` installs a tracer, but gives no `WardicSpans`, so Wardic opens no spans.",
+    why: "Wardic's spans are the app's to give: `WardicSpans` opens them under the tracer installed. Without it, the tracer sees none of Wardic's animations.",
+    repair: "Merge `WardicSpans` beside the Environment, `Layer.mergeAll(DomLive, WardicSpans, …)`, or leave the tracer out if Wardic's spans aren't wanted.",
+    notes: ["#746, ADR-0067 decision 8"],
+  },
 ]

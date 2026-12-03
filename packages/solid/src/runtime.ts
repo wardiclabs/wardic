@@ -12,6 +12,7 @@ import * as Probe from "@wardic/core/Probe"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import * as Renderer from "@wardic/core/Renderer"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import * as MeasuredPairs from "@wardic/core/unstable/MeasuredPairs"
 import * as OwnValues from "@wardic/core/unstable/OwnValues"
 import * as VariableValues from "@wardic/core/unstable/VariableValues"
@@ -62,7 +63,7 @@ const builtAtOnce = (env: WardicEnv, waiting: string): WardicEnv =>
   Layer.fromBuild((memoMap, scope) => {
     const exit = Effect.runSyncExit(Layer.buildWithMemoMap(env, memoMap, scope))
     return Bool.match(Option.exists(Result.getSuccess(Exit.findDefect(exit)), Cause.isAsyncFiberError), {
-      onTrue: () => Effect.die(new Error(waiting)),
+      onTrue: () => Effect.die(new Error(Diagnostic.line("WARDIC_ENV_ASYNC", waiting))),
       onFalse: () => exit,
     })
   })
@@ -376,9 +377,16 @@ export const prepareIdle = (value: WardicContextValue, section: Feature.FeatureS
   }
 }
 
-/** Reads `pick` off a provider's context value, or throws `name`'s clear error outside one. */
+/**
+ * Reads `pick` off a provider's context value, or throws `name`'s clear error outside one: coded
+ * (solid-next), by core's line, as Solid 1's binding shares this module and has no Solid 2 channel.
+ */
 export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A): A => {
-  if (Predicate.isUndefined(value)) throw new Error(`${name} must be used within a <WardicProvider>`)
+  if (Predicate.isUndefined(value)) {
+    throw new Error(
+      Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>: render the component that calls it inside one, \`<WardicProvider env={DomLive}>\`.`),
+    )
+  }
   return pick(value)
 }
 
