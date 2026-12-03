@@ -48,6 +48,22 @@ export type DocsPage = keyof typeof DOCS_PAGES
 /** Where the docs are served. */
 export const DOCS_ORIGIN = "https://wardic.dev"
 
+/** What a pattern gains and what it costs, where it's a trade (#526 Q6). */
+export interface Tradeoffs {
+  readonly gains: ReadonlyArray<string>
+  readonly costs: ReadonlyArray<string>
+}
+
+/** An app's own words for an example, each where the shared one doesn't hold on that app. */
+export interface ExampleWords {
+  readonly title?: string | undefined
+  readonly summary?: string | undefined
+  readonly uses?: ReadonlyArray<string> | undefined
+  readonly why?: ReadonlyArray<string> | undefined
+  readonly reducedMotion?: string | undefined
+  readonly tradeoffs?: Tradeoffs | undefined
+}
+
 /** One example: a shop feature and the pattern it shows. */
 export interface Example {
   /** Its route's last segment. */
@@ -72,22 +88,18 @@ export interface Example {
    * one in Foldkit's). The note alone may name the Solid form it differs from.
    * Its code is that app's `src/examples/<id>/`.
    */
-  readonly foldkit?:
-    | {
-        readonly note: string
-        readonly title?: string | undefined
-        readonly summary?: string | undefined
-        readonly uses?: ReadonlyArray<string> | undefined
-        readonly why?: ReadonlyArray<string> | undefined
-        readonly reducedMotion?: string | undefined
-        readonly tradeoffs?: { readonly gains: ReadonlyArray<string>; readonly costs: ReadonlyArray<string> } | undefined
-      }
-    | undefined
+  readonly foldkit?: (ExampleWords & { readonly note: string }) | undefined
+  /**
+   * The Solid 2 app's words (probe: behaviour-runes), where its page differs from Solid 1's: its demos
+   * are made with the hooks (`createWard`, `makeWard`), where Solid 1's are its components and its
+   * Wardic instance. Each one given replaces the shared one on the Solid 2 app alone.
+   */
+  readonly solid2?: ExampleWords | undefined
   /**
    * What the pattern gains and what it costs, where it's a trade (#526 Q6): two short lists, shown
    * under "Why" in every app.
    */
-  readonly tradeoffs?: { readonly gains: ReadonlyArray<string>; readonly costs: ReadonlyArray<string> } | undefined
+  readonly tradeoffs?: Tradeoffs | undefined
   /**
    * The apps that have it, where not all three: a pattern only one binding shows (Solid 2's
    * `<Loading>` in a page, #479). Their galleries list it and the smoke test opens it there; the
@@ -1179,10 +1191,55 @@ export const EXAMPLES: ReadonlyArray<Example> = [
     },
     reducedMotion: "Nothing changes: once `drag` has arrived, a piece follows your pointer, and nothing moves by itself.",
     uses: ["LazyWardic", "features={() => import(…)}", "drag", "dragConstraints"],
+    // Solid 2's room is made with the hooks (probe: behaviour-runes): a ward maker of its own, where
+    // Solid 1's is a `LazyWardic`, and its other pages' wards fetch their Features by themselves.
+    solid2: {
+      why: [
+        "Most visitors look at a room plan and never move a thing, so the code that drags is weight they'd pay for nothing. This room's pieces are made by the shop's `makeWard({ features: domAnimation })` (hover, press, focus and in-view) with one Feature more, a load: `wardic.with(load)`, where `load` is `() => import(\"~/lib/drag-feature.ts\").then((m) => m.drag)`, and the first ward it makes has the page fetch `drag`. The pieces get their wards when you press Rearrange, so that's when the page fetches it. Until then they're plain markup.",
+        "The cost is the wait. Switch on \"Slow connection\" and the import is held back 1.5 s: drag a piece meanwhile and nothing happens, and once `drag` arrives, the drag you tried isn't replayed. A key whose Feature hasn't arrived does nothing; values still animate at once. The card times the load from the press to the first piece's `when(\"ready\")`, when every Feature it uses is on the page. Replay the demo and `drag` arrives at once: the browser keeps a module it has loaded, as it would after a page that drags, such as Arrange a room.",
+        "A press is one trigger of several. Load on view, making the wards as the section scrolls in, for something below the fold that most visitors reach. Load after the first paint, making them once the page has mounted, for something nearly everyone uses that needn't hold up the first frame. Load on intent, as here, for something few use. And with no Features named at all, as on the shop's other pages, a ward brings the ones its own config uses, each fetched the first time a ward on the page asks for it: Arrange a room fetches `drag` as its first piece is made. This room names its load for one reason: so the card can time it and hold it back.",
+      ],
+      tradeoffs: {
+        gains: [
+          "A smaller first load: the page ships without `drag`'s code, about 7 KB gzipped here, fetched on the press.",
+          "The cost only on intent: a visitor who never rearranges never fetches it.",
+          "The server's render is unchanged: the room is there, in place, before any script runs.",
+        ],
+        costs: [
+          "Until `drag` arrives, its keys do nothing, and nothing is replayed: a drag begun mid-load is lost.",
+          "One more request, made just as the visitor wants to drag.",
+          "A load named by hand, where a ward with nothing named fetches `drag` by itself: worth it here for the timing and the hold alone.",
+        ],
+      },
+      uses: ["wardic.with(() => import(…))", "makeWard", "when(\"ready\")", "drag", "dragConstraints"],
+    },
     interact: [".rearrange", 'drag:.room-plan[data-drag="arrived"] .room-piece[data-id="sofa"]:80:40'],
     watch: '.room-piece[data-id="sofa"]',
   },
 ]
+
+/** An example's words on an app, each the app's own where it gives one, else the shared one. */
+export interface ResolvedWords {
+  readonly title: string
+  readonly summary: string
+  readonly uses: ReadonlyArray<string>
+  readonly why: ReadonlyArray<string>
+  readonly reducedMotion: string
+  readonly tradeoffs: Tradeoffs | undefined
+}
+
+/** The words `app` shows for `example`: Foldkit's and Solid 2's own where they give them, Solid 1's the shared ones. */
+export const wordsOf = (app: AppId, example: Example): ResolvedWords => {
+  const own: ExampleWords = { solid1: undefined, solid2: example.solid2, foldkit: example.foldkit }[app] ?? {}
+  return {
+    title: own.title ?? example.title,
+    summary: own.summary ?? example.summary,
+    uses: own.uses ?? example.uses,
+    why: own.why ?? example.why,
+    reducedMotion: own.reducedMotion ?? example.reducedMotion,
+    tradeoffs: own.tradeoffs ?? example.tradeoffs,
+  }
+}
 
 /** Whether `app` has `example`: all three do, unless it names its apps. */
 export const hasExample = (app: AppId, example: Example): boolean => example.apps === undefined || example.apps.includes(app)

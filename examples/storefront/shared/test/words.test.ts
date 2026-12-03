@@ -3,7 +3,7 @@
 // nothing of the Solid apps' or Motion's. The note above the code is left out: its purpose is what
 // differs from the Solid apps', so it may name the Solid form.
 import { describe, expect, it } from "vitest"
-import { EXAMPLES, type Example, hasExample } from "../src/examples.ts"
+import { EXAMPLES, type Example, hasExample, wordsOf } from "../src/examples.ts"
 
 /** The Solid apps' and Motion's names, which a Foldkit page has no business saying. */
 const SOLID = [
@@ -48,6 +48,23 @@ describe("the Foldkit app's words (#846)", () => {
     it(`${example.id}: says nothing in the Solid apps' terms`, () => {
       const offending = foldkitWords(example).flatMap(([field, text]) => SOLID.filter((term) => term.test(text)).map((term) => `${field}: ${text.match(term)![0]}`))
       expect(offending, `the Foldkit page's words for ${example.id}`).toEqual([])
+    })
+  }
+})
+
+/**
+ * What Solid 2 no longer has (probe: behaviour-runes, deleted after the scopes round): a Wardic instance
+ * of `createWardic`'s, `makeWard`'s on Solid 2, and `<LazyWardic>`, whose load a ward maker's is.
+ */
+const NOT_ON_SOLID_2 = [/\bcreateWardic\b/, /\bLazyWardic\b/] as const
+
+describe("the Solid 2 app's words (probe: behaviour-runes)", () => {
+  for (const example of EXAMPLES.filter((e) => hasExample("solid2", e))) {
+    it(`${example.id}: names nothing Solid 2 no longer has`, () => {
+      const words = wordsOf("solid2", example)
+      const texts = [words.title, words.summary, ...words.uses, ...words.why, words.reducedMotion, ...(words.tradeoffs?.gains ?? []), ...(words.tradeoffs?.costs ?? [])]
+      const offending = texts.flatMap((text) => NOT_ON_SOLID_2.filter((term) => term.test(text)).map((term) => text.match(term)![0]))
+      expect(offending, `the Solid 2 page's words for ${example.id}`).toEqual([])
     })
   }
 })

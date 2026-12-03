@@ -15,7 +15,7 @@
  */
 import { APPS, type AppId } from "./apps.ts"
 import { PRODUCTS } from "./catalog.ts"
-import { AREAS, type Example, EXAMPLES, exampleById, hasExample, routeOf } from "./examples.ts"
+import { AREAS, type Example, EXAMPLES, exampleById, hasExample, routeOf, wordsOf } from "./examples.ts"
 
 /** A crumb of a page's breadcrumbs: its name and its path. */
 export interface Crumb {
@@ -46,12 +46,6 @@ const suffixOf = (app: AppId): string => `Wardic on ${APPS[app].label}`
 const homeDescriptionOf = (app: AppId): string =>
   `${SHOP} is a made-up ceramics shop whose every feature is a Wardic animation example on ${APPS[app].label}, with its code: entrances, layout, gestures, exits, page transitions, live values, server rendering and shipping less.`
 
-/** An example's title and summary on `app`: Foldkit's own where it has them. */
-const wordsOf = (example: Example, app: AppId): { readonly title: string; readonly summary: string } => {
-  if (app !== "foldkit" || example.foldkit === undefined) return { title: example.title, summary: example.summary }
-  return { title: example.foldkit.title ?? example.title, summary: example.foldkit.summary ?? example.summary }
-}
-
 /** The piece an example's image shows: a different one for each, in the registry's order. */
 const pieceOf = (example: Example): string => PRODUCTS[EXAMPLES.indexOf(example) % PRODUCTS.length]!.id
 
@@ -78,7 +72,7 @@ export const pageHeadOf = (app: AppId, path: string): PageHead => {
   const example = exampleById(id ?? "")
   if (example === undefined || example.area !== areaId || !hasExample(app, example) || rest.length > 0) return notFoundOf(app, path)
   const area = AREAS.find((one) => one.id === example.area)!
-  const words = wordsOf(example, app)
+  const words = wordsOf(app, example)
   const crumbs: Array<Crumb> = [
     { name: "Examples", path: "/" },
     { name: area.title, path: `/#area-${area.id}` },

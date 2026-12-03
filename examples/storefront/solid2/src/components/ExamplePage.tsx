@@ -3,7 +3,7 @@
  * worth reaching for, then its code, a server component highlighted on the server.
  */
 import { dynamic } from "@solidjs/web"
-import { AREAS, DOCS_ORIGIN, DOCS_PAGES, exampleById } from "@wardic/example-storefront-shared/examples"
+import { AREAS, DOCS_ORIGIN, DOCS_PAGES, exampleById, wordsOf } from "@wardic/example-storefront-shared/examples"
 import { codeParts } from "@wardic/example-storefront-shared/format"
 import { BACK } from "@wardic/example-storefront-shared/micro"
 import { createWard } from "@wardic/solid/hooks"
@@ -74,6 +74,8 @@ export function ExamplePage(props: { readonly id: string; readonly demo: Compone
   if (example === undefined) throw new Error(`No example "${props.id}"`)
   const area = AREAS.find((one) => one.id === example.area)
   if (area === undefined) throw new Error(`No area "${example.area}"`)
+  // Its words on Solid 2: the shared ones, or this app's own where they differ.
+  const words = wordsOf("solid2", example)
   // Replaying remounts the demo, so its entrance plays again.
   const [run, setRun] = createSignal(1)
   const Demo = dynamic(() => props.demo)
@@ -96,10 +98,10 @@ export function ExamplePage(props: { readonly id: string; readonly demo: Compone
           <p class="eyebrow">{area.title}</p>
           <span class="badge badge-binding">Solid 2</span>
         </div>
-        <h1>{example.title}</h1>
-        <p class="muted">{example.summary}</p>
+        <h1>{words.title}</h1>
+        <p class="muted">{words.summary}</p>
         <ul class="tags">
-          <For each={example.uses}>{(use) => <li>{use}</li>}</For>
+          <For each={words.uses}>{(use) => <li>{use}</li>}</For>
         </ul>
       </header>
       {/* Packages not on npm yet (#934): the code below can't be installed until their release. */}
@@ -122,18 +124,18 @@ export function ExamplePage(props: { readonly id: string; readonly demo: Compone
         </Show>
       </section>
       <p class="note">
-        <strong>Reduced motion:</strong> <Prose text={example.reducedMotion} />
+        <strong>Reduced motion:</strong> <Prose text={words.reducedMotion} />
       </p>
       <section class="why">
         <h2>Why</h2>
-        <For each={example.why}>
+        <For each={words.why}>
           {(paragraph) => (
             <p>
               <Prose text={paragraph} />
             </p>
           )}
         </For>
-        <Show when={example.tradeoffs}>{(tradeoffs) => <Tradeoffs gains={tradeoffs().gains} costs={tradeoffs().costs} />}</Show>
+        <Show when={words.tradeoffs}>{(tradeoffs) => <Tradeoffs gains={tradeoffs().gains} costs={tradeoffs().costs} />}</Show>
         {/* The docs' page on what it shows (#908). */}
         <p class="guide-link">
           In the docs: <a href={`${DOCS_ORIGIN}${example.docs}`}>{DOCS_PAGES[example.docs]}</a>

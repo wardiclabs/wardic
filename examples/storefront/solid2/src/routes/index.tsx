@@ -1,5 +1,5 @@
 /** The showcase's gallery (#296 Q3): each area, with its examples. */
-import { AREAS, examplesIn, routeOf } from "@wardic/example-storefront-shared/examples"
+import { AREAS, examplesIn, routeOf, wordsOf } from "@wardic/example-storefront-shared/examples"
 import { CARD, TAG } from "@wardic/example-storefront-shared/micro"
 import { createWard } from "@wardic/solid/hooks"
 import { For, Show } from "solid-js"
@@ -29,12 +29,14 @@ export default function Home() {
                 {(example) => {
                   // The card names a variant under the pointer, the focus or a press; each tag follows it, in turn.
                   const card = createWard({ variants: CARD, initial: "rest", animate: "rest", whileHover: "hover", whileFocus: "hover", whileTap: "press" })
+                  // Its words on Solid 2: the shared ones, or this app's own where they differ.
+                  const words = wordsOf("solid2", example)
                   return (
                     <a class="example-card" href={routeOf(example)} {...card}>
-                      <h3>{example.title}</h3>
-                      <p class="muted">{example.summary}</p>
+                      <h3>{words.title}</h3>
+                      <p class="muted">{words.summary}</p>
                       <ul class="tags">
-                        <For each={example.uses}>
+                        <For each={words.uses}>
                           {(use) => {
                             const tag = createWard({ follow: card, variants: TAG })
                             return <li {...tag}>{use}</li>

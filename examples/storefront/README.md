@@ -41,7 +41,7 @@ A made-up ceramics and glass shop whose every feature is a Wardic example: the d
 | With a component library | A size guide in Kobalte's dialog | `w.create` over Kobalte's `Dialog.Overlay` and `Dialog.Content`, `forceMount` with `<AnimatePresence>`: Kobalte keeps focus, Escape and the scroll lock |
 | With a component library | Sort the shop with Kobalte's select | `w.create(Select.Content)` growing from the edge Kobalte opens it from (`--kb-select-content-transform-origin`); `layout` cards re-sorted through `animateLayout` |
 | With a component library | A piece's details in Kobalte's tabs | a `layoutId` underline inside Kobalte's triggers; each panel a `w.create(Tabs.Content)` that fades in whenever Kobalte shows it |
-| Shipping less | Rearrange the room: drag loads when you ask | `LazyWardic` with `features={() => import(…)}`: the room's section renders on Rearrange and fetches `drag` then, and "Slow connection" holds the import back to show the cost |
+| Shipping less | Rearrange the room: drag loads when you ask | Solid 1's `LazyWardic` with `features={() => import(…)}`, Solid 2's ward maker `wardic.with(() => import(…))`: the room's pieces get their motion on Rearrange and fetch `drag` then, and "Slow connection" holds the import back to show the cost |
 
 ## Run it
 
