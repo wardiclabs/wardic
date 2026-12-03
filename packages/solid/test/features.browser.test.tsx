@@ -141,7 +141,7 @@ describe("Features and the Slim element (#511), Solid 2", () => {
         </WardicProvider>
       ))
       flush()
-      expect(host.querySelector("[data-error]")?.textContent).toMatch(/strict WardicProvider or LazyWardic.*w\.\*, w\.create, w\.ward\(\)/)
+      expect(host.querySelector("[data-error]")?.textContent).toMatch(/under a strict page, Wardic scope or WardicProvider\..*w\.\*, w\.create, w\.ward\(\)/)
     }
     const { host } = mount(() => (
       <WardicProvider env={DomLive} strict>

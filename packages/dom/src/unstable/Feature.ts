@@ -471,10 +471,11 @@ export const unreadColorIn = (values: Readonly<Record<string, unknown>>): string
 
 /**
  * Development's word on a Complete element under a `strict` section (#511, ADR-0067 decision 7,
- * Motion's), naming the binding's `complete` forms and the `slim` ones to use.
+ * Motion's), naming the binding's `complete` forms and the `slim` ones to use, and `under`, where
+ * its `strict` was given: by default Solid 1's, a provider or a `LazyWardic`.
  */
-export const strictMessage = (complete: string, slim: string): string =>
-  `wardic: a Complete element (${complete}) is rendered under a strict WardicProvider or LazyWardic. ` +
+export const strictMessage = (complete: string, slim: string, under: string = "a strict WardicProvider or LazyWardic"): string =>
+  `wardic: a Complete element (${complete}) is rendered under ${under}. ` +
   `It brings every Feature's code with it; render the Slim element (${slim}) instead.`
 
 /** What development's word on a missing `layout` Feature names (#511): the props that need it. */

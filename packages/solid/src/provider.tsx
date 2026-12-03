@@ -233,6 +233,13 @@ const sectionOf = (
   })
 
 /**
+ * Where Solid 2 gives `strict`, for development's word on a Complete element under it: the page's settings
+ * (`setupWard` or `makeWard`), a `createWardicScope`, or a `<WardicProvider strict>`. dom's own words name
+ * Solid 1's, a provider or a `LazyWardic`, which Solid 2 no longer has (probe: behaviour-runes).
+ */
+const STRICT_UNDER = "a strict page, Wardic scope or WardicProvider"
+
+/**
  * The Features an element has (#511): its section's, and those it brings, a Complete element's every
  * one (`brings`), built at once. A Complete element under a `strict` section is an error in
  * development. Internal.
@@ -241,7 +248,7 @@ export function useElementFeatures(internal: Feature.ElementFeatures): Feature.F
   const { brings, instance } = internal
   const complete = internal.complete === true
   const section = useFeatureSection()
-  if (DEV && complete && section.strict) throw new Error(Feature.strictMessage("wardic.*, wardic.create, ward()", "w.*, w.create, w.ward()"))
+  if (DEV && complete && section.strict) throw new Error(Feature.strictMessage("wardic.*, wardic.create, ward()", "w.*, w.create, w.ward()", STRICT_UNDER))
   // A Wardic instance's element (#516): its instance's Features, given at once or loaded, beside its section's;
   // and what it brings besides, a hooks Reorder row's (the Reorder round's RF3), where it brings any.
   if (Predicate.isNotUndefined(instance)) return broughtBeside(Feature.joinSections(section, useInstanceFeatures(instance)), brings)

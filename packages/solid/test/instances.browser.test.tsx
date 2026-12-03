@@ -148,7 +148,7 @@ describe("A Wardic instance (#516), Solid 2", () => {
       </WardicProvider>
     ))
     flush()
-    expect(host.querySelector("[data-error]")?.textContent).toMatch(/strict WardicProvider or LazyWardic/)
+    expect(host.querySelector("[data-error]")?.textContent).toMatch(/under a strict page, Wardic scope or WardicProvider\./)
   })
 
   it("INV4: a load starts at the first element's mount, once for two providers; its Feature takes effect as it arrives", async () => {
