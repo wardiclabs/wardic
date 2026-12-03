@@ -38,7 +38,7 @@ it("useWardicRuntime() outside a provider throws a clear, named error", () => {
         dispose()
       }
     })
-  ).toThrow(/^\[WARDIC_NO_PROVIDER\] useWardicRuntime must be used within a <WardicProvider>: render/)
+  ).toThrow(/^\[WARDIC_NO_PROVIDER\] useWardicRuntime must be used within a <WardicProvider>: render .*or set the page up for it with no provider: importing `@wardic\/solid\/hooks` does/)
 })
 
 it("disposes the runtime on unmount", async () => {

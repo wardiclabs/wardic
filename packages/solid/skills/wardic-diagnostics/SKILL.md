@@ -137,6 +137,36 @@ A function rune used a member of its ward in the rune's body, before the ward wa
 
 **Fix:** Use the member where the ward is rendered, or in an effect or a callback the rune sets up, which run once the ward is made.
 
+### WARDIC_STYLE_BESIDE_SPREAD
+
+A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.
+
+**Why:** A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.
+
+**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+  return <div {...card} style={{ width: "40px" }} />
+}
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+  return <div {...card.with({ style: { width: "40px" } })} />
+}
+```
+
 ### WARDIC_SUBJECT_NOT_ONE_ELEMENT
 
 A rune's `subject` didn't resolve to one element.
@@ -178,6 +208,35 @@ import { createWard } from "@wardic/solid/hooks"
 
 function Card() {
   const card = createWard(fadesIn)
+  return <div {...card} />
+}
+```
+
+### WARDIC_WARD_WITHOUT_OWNER
+
+`createWard` was called with no owner: outside a component or a root, at a module's top or in an event handler.
+
+**Why:** A ward lives as long as the component it's made in, and ends with it. Made with no owner, nothing would end it, and it couldn't find the provider or the page around it.
+
+**Fix:** Make the ward in the component that draws its Subject, and spread it there. A hook that holds state gives runes, which the component makes its ward of.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const card = createWard({ animate: { opacity: 1 } })
+
+export const Card = () => <div {...card} />
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ animate: { opacity: 1 } })
   return <div {...card} />
 }
 ```
@@ -380,11 +439,11 @@ The `env` given to a `<WardicProvider>` waits as it builds.
 
 ### WARDIC_NO_PROVIDER
 
-Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.
+Something that reads Wardic's runtime (`useWardicRuntime`, `useAnimateLayout`, …) was called with no `<WardicProvider>` above it and no page set up.
 
-**Why:** It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.
+**Why:** It reads what a provider makes, or the page the hooks set up: its Effect runtime, its Features, its layout system. The hooks set the page up as they're imported, so an app that never imports them, on the 2.x components alone, has neither until it renders a provider.
 
-**Fix:** Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.
+**Fix:** Set the page up with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` from it gives it your own. Or render the component inside a `<WardicProvider env={DomLive}>`; `createWardicScope({ env }).within(…)` gives part of the page its own.
 
 ### WARDIC_TRACER_WITHOUT_SPANS
 

@@ -377,16 +377,16 @@ export const prepareIdle = (value: WardicContextValue, section: Feature.FeatureS
   }
 }
 
+/** What the error outside a provider says to do, by default: Solid 1's way, a provider above. */
+const PROVIDER_FIX = "render the component that calls it inside one, `<WardicProvider env={DomLive}>`."
+
 /**
- * Reads `pick` off a provider's context value, or throws `name`'s clear error outside one: coded
- * (solid-next), by core's line, as Solid 1's binding shares this module and has no Solid 2 channel.
+ * Reads `pick` off a provider's context value, or throws `name`'s clear error outside one, ending on
+ * `fix`: coded (solid-next), by core's line, as Solid 1's binding shares this module and has no Solid 2
+ * channel. Solid 2's gives a fix of its own, the page its hooks set up.
  */
-export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A): A => {
-  if (Predicate.isUndefined(value)) {
-    throw new Error(
-      Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>: render the component that calls it inside one, \`<WardicProvider env={DomLive}>\`.`),
-    )
-  }
+export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A, fix: string = PROVIDER_FIX): A => {
+  if (Predicate.isUndefined(value)) throw new Error(Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>: ${fix}`))
   return pick(value)
 }
 
@@ -412,13 +412,14 @@ const runOnly: AnimateLayout = (fn, options = NO_OPTIONS) => {
  * just run until a section builds `layout`, as with no layout element there's nothing to animate, and
  * during a server render.
  */
-export const animateLayoutOf = (value: WardicContextValue | undefined): AnimateLayout =>
+export const animateLayoutOf = (value: WardicContextValue | undefined, fix?: string): AnimateLayout =>
   fromContext(
     value,
     "useAnimateLayout",
     (v): AnimateLayout =>
       (fn, options) =>
         UndefinedOr.match(v.projection, { onUndefined: () => runOnly(fn, options), onDefined: (projection) => projection.animateLayout(fn, options) }),
+    fix,
   )
 
 /**

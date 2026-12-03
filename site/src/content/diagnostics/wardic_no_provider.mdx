@@ -1,16 +1,16 @@
 ---
 title: WARDIC_NO_PROVIDER
-description: "Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one."
+description: "Something that reads Wardic's runtime (`useWardicRuntime`, `useAnimateLayout`, …) was called with no `<WardicProvider>` above it and no page set up."
 ---
 
 {/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
 
 # WARDIC_NO_PROVIDER
 
-Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.
+Something that reads Wardic's runtime (`useWardicRuntime`, `useAnimateLayout`, …) was called with no `<WardicProvider>` above it and no page set up.
 
-**Why:** It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.
+**Why:** It reads what a provider makes, or the page the hooks set up: its Effect runtime, its Features, its layout system. The hooks set the page up as they're imported, so an app that never imports them, on the 2.x components alone, has neither until it renders a provider.
 
-**Fix:** Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.
+**Fix:** Set the page up with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` from it gives it your own. Or render the component inside a `<WardicProvider env={DomLive}>`; `createWardicScope({ env }).within(…)` gives part of the page its own.
 
 [Every diagnostic](/diagnostics)

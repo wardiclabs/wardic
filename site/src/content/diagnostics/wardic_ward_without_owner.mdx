@@ -1,0 +1,37 @@
+---
+title: WARDIC_WARD_WITHOUT_OWNER
+description: "`createWard` was called with no owner: outside a component or a root, at a module's top or in an event handler."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_WARD_WITHOUT_OWNER
+
+`createWard` was called with no owner: outside a component or a root, at a module's top or in an event handler.
+
+**Why:** A ward lives as long as the component it's made in, and ends with it. Made with no owner, nothing would end it, and it couldn't find the provider or the page around it.
+
+**Fix:** Make the ward in the component that draws its Subject, and spread it there. A hook that holds state gives runes, which the component makes its ward of.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const card = createWard({ animate: { opacity: 1 } })
+
+export const Card = () => <div {...card} />
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ animate: { opacity: 1 } })
+  return <div {...card} />
+}
+```
+
+[Every diagnostic](/diagnostics)

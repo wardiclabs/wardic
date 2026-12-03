@@ -207,11 +207,33 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Render each item among its group's children, and each grip among its item's.",
   },
   {
+    code: "WARDIC_WARD_WITHOUT_OWNER",
+    group: "Refs and spread",
+    summary: "`createWard` was called with no owner: outside a component or a root, at a module's top or in an event handler.",
+    why: "A ward lives as long as the component it's made in, and ends with it. Made with no owner, nothing would end it, and it couldn't find the provider or the page around it.",
+    repair: "Make the ward in the component that draws its Subject, and spread it there. A hook that holds state gives runes, which the component makes its ward of.",
+    example: {
+      before: 'import { createWard } from "@wardic/solid/hooks"\n\nconst card = createWard({ animate: { opacity: 1 } })\n\nexport const Card = () => <div {...card} />',
+      after: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ animate: { opacity: 1 } })\n  return <div {...card} />\n}',
+    },
+  },
+  {
+    code: "WARDIC_STYLE_BESIDE_SPREAD",
+    group: "Refs and spread",
+    summary: "A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.",
+    why: "A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.",
+    repair: "Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.",
+    example: {
+      before: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card} style={{ width: "40px" }} />\n}',
+      after: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card.with({ style: { width: "40px" } })} />\n}',
+    },
+  },
+  {
     code: "WARDIC_NO_PROVIDER",
     group: "Runtime and page",
-    summary: "Something that reads a `<WardicProvider>` (`useWardicRuntime`, `useAnimateLayout`, …) was called outside one.",
-    why: "It reads what a provider makes: its Effect runtime, its Features, its layout system. Outside one, there's none to read.",
-    repair: "Render the component that calls it inside a `<WardicProvider env={DomLive}>`, or inside a `createWardicScope({ env }).within(…)`.",
+    summary: "Something that reads Wardic's runtime (`useWardicRuntime`, `useAnimateLayout`, …) was called with no `<WardicProvider>` above it and no page set up.",
+    why: "It reads what a provider makes, or the page the hooks set up: its Effect runtime, its Features, its layout system. The hooks set the page up as they're imported, so an app that never imports them, on the 2.x components alone, has neither until it renders a provider.",
+    repair: "Set the page up with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` from it gives it your own. Or render the component inside a `<WardicProvider env={DomLive}>`; `createWardicScope({ env }).within(…)` gives part of the page its own.",
   },
   {
     code: "WARDIC_ENV_ASYNC",

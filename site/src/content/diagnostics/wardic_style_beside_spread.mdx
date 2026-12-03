@@ -1,0 +1,38 @@
+---
+title: WARDIC_STYLE_BESIDE_SPREAD
+description: "A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_STYLE_BESIDE_SPREAD
+
+A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.
+
+**Why:** A ward's spread gives its element a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the element.
+
+**Fix:** Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to its element with `props.ref`.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+  return <div {...card} style={{ width: "40px" }} />
+}
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+export const Card = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })
+  return <div {...card.with({ style: { width: "40px" } })} />
+}
+```
+
+[Every diagnostic](/diagnostics)

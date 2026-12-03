@@ -751,17 +751,22 @@ export const HOOK_TOLD: Pick<WardInternals, "handed" | "madeUnder" | "styled" | 
 const warnsUnforwarded = (ward: Ward): void => {
   if (Predicate.isNull(getOwner())) return
   onSettledClientOnly(() => {
-    if (!STYLE_READ.has(ward)) return
-    if (HANDED.has(ward)) return
-    report("WARDIC_REF_NOT_CALLED", UNFORWARDED)
+    const read = STYLE_READ.has(ward)
+    const handed = HANDED.has(ward)
+    if (read && !handed) report("WARDIC_REF_NOT_CALLED", UNFORWARDED)
+    // Its `ref` called and its `style` read by nothing: a `style` beside the spread replaced it (step 2, Q20).
+    if (handed && !read) report("WARDIC_STYLE_BESIDE_SPREAD", STYLE_BESIDE)
   })
 }
 
-/** `ward`, made, with the warning above for it in development, in a browser: every hook ward's make path ends here. */
+/** `ward`, made, with the warnings above for it in development, in a browser: every hook ward's make path ends here. */
 const checked = (ward: Ward): Ward => {
   if (DEV && !isServer) warnsUnforwarded(ward)
   return ward
 }
+
+const STYLE_BESIDE =
+  "createWard: the ward's `style` was replaced: a `style` beside its spread (`<div {...ward} style={…}>`), or a component that doesn't pass `props.style` on. Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`."
 
 const UNFORWARDED =
   "createWard: a ward was spread on a component that never called its `ref`, so no element is its and nothing it says will move. The component must pass `props.ref` to the element it renders (`<div ref={props.ref}>`), or spread its props on that element whole."
@@ -2304,7 +2309,23 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 }
 
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
-const wardOf = (begin: () => Begun, open: boolean): WardMaker => warnsFollowingNothing(wardMakerOf(begin, open))
+const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open)))
+
+/**
+ * `make`, refusing in development a ward made with no owner, outside a component or a root (step 2 of the
+ * skill grill's order, Q20): it fails then anyway, on Solid's own error, which names neither the call nor
+ * the fix. In a production build, `make` as it is.
+ */
+const ownerChecked = (make: WardMaker): WardMaker => {
+  if (!DEV) return make
+  return ((...runes: ReadonlyArray<Rune>) => {
+    if (Predicate.isNull(getOwner())) throw misuse("WARDIC_WARD_WITHOUT_OWNER", WITHOUT_OWNER)
+    return (make as (...given: ReadonlyArray<Rune>) => HookWard)(...runes)
+  }) as WardMaker
+}
+
+const WITHOUT_OWNER =
+  "createWard: a ward was made with no owner, outside a component or a root, where nothing would end it. Make it in the component that draws its Subject."
 
 /** {@link wardOf}'s maker, without development's word on a ward following one that names nothing. */
 const wardMakerOf =

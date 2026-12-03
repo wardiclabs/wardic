@@ -92,6 +92,13 @@ const contextValue = (): WardicContextValue | undefined => {
   return pageContext()
 }
 
+/** Solid 2's fix for a read with neither a provider nor a page: the page its hooks set up needs no provider (the skill grill's Q19). */
+const PAGE_FIX =
+  "render the component that calls it inside one, or set the page up for it with no provider: importing `@wardic/solid/hooks` does, with `DomLive`, and `setupWard({ env })` gives it your own."
+
+/** `pick` off the nearest provider's value, else the page's, or the coded error naming `name`, ending on Solid 2's fix. */
+const fromScope = <A,>(name: string, pick: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, pick, PAGE_FIX)
+
 /**
  * What a client provider fails with when its `env` waits as it builds (#746, ADR-0067 *Amendment
  * (#746)*, decision 7): the fix in development, under Solid's `DEV`, and one line in a production
@@ -279,7 +286,7 @@ const broughtBeside = (section: Feature.FeatureSection, brings: ReadonlyArray<Fe
  * given built on first need, each load started the first time it's asked for, on the client. Internal.
  */
 export function useInstanceFeatures(instance: Feature.InstanceFeatures): Feature.Own {
-  return fromContext(contextValue(), "makeWard", (value) =>
+  return fromScope("makeWard", (value) =>
     instance.own(value.features, {
       reactivity: reactivityIn(getOwner()),
       server: isServer,
@@ -303,7 +310,7 @@ export function useInstanceBrought(instance: Feature.InstanceFeatures): void {
 
 /** The provider's Features (#511). Internal. */
 export function useFeatureRegistry(): Feature.FeatureRegistry {
-  return fromContext(contextValue(), "useFeatureRegistry", (value) => value.features)
+  return fromScope("useFeatureRegistry", (value) => value.features)
 }
 
 /**
@@ -391,7 +398,7 @@ export function useWardicAppear(): AppearAnimations.ServerAppear | undefined {
  */
 // ADR-0021: a server builds no runtime, and DomLive refuses with its client-only error.
 export function useWardicRuntime(): WardicRuntime {
-  return fromContext(contextValue(), "useWardicRuntime", (value) => value.runtime)
+  return fromScope("useWardicRuntime", (value) => value.runtime)
 }
 
 /** The nearest provider's runtime, or none outside one: where a transform's failure is reported (#979). */
@@ -408,17 +415,17 @@ export function useProvidedRuntime(): WardicRuntime | undefined {
  */
 // ADR-0006; inert on a server (ADR-0021, decision 9).
 export function useWardicGate(): FlushGate.Shape {
-  return fromContext(contextValue(), "useWardicGate", (value) => value.gate)
+  return fromScope("useWardicGate", (value) => value.gate)
 }
 
 /** The Environment's Renderer (ADR-0003), read once by the provider: what an element and a presence project and commit through. Internal. */
 export function useWardicRenderer(): Renderer.Renderer["Service"] {
-  return fromContext(contextValue(), "useWardicRenderer", (value) => value.renderer)
+  return fromScope("useWardicRenderer", (value) => value.renderer)
 }
 
 /** The Environment's Positional keys (ADR-0036): which keys reduced motion Snaps. Internal. */
 export function useWardicPositionalKeys(): ReducedMotion.PositionalKeys["Service"] {
-  return fromContext(contextValue(), "useWardicPositionalKeys", (value) => value.positionalKeys)
+  return fromScope("useWardicPositionalKeys", (value) => value.positionalKeys)
 }
 
 /**
@@ -427,12 +434,12 @@ export function useWardicPositionalKeys(): ReducedMotion.PositionalKeys["Service
  * DOM's). Internal.
  */
 export function useWardicValueReads(): ElementSetup.ValueReads {
-  return fromContext(contextValue(), "useWardicValueReads", (value) => value.valueReads)
+  return fromScope("useWardicValueReads", (value) => value.valueReads)
 }
 
 /** The Environment's Default transition (ADR-0051): what a key with no transition of its own runs on. Internal. */
 export function useWardicDefaultTransition(): DefaultTransition.DefaultTransition["Service"] {
-  return fromContext(contextValue(), "useWardicDefaultTransition", (value) => value.defaultTransition)
+  return fromScope("useWardicDefaultTransition", (value) => value.defaultTransition)
 }
 
 /**
@@ -443,7 +450,7 @@ export function useWardicDefaultTransition(): DefaultTransition.DefaultTransitio
 // a config's `reducedMotion={signal()}` was Solid 2's STRICT_READ_UNTRACKED.
 export function useWardicReducedMotion(own?: WardicConfigValue.WardicConfigValue): () => boolean {
   const config = configHere(own)
-  return fromContext(contextValue(), "useWardicReducedMotion", (value) => untracked(reducedMotionWith(value, config)))
+  return fromScope("useWardicReducedMotion", (value) => untracked(reducedMotionWith(value, config)))
 }
 
 /** A ward's own config settings where it gives them (probe: behaviour-runes), else the nearest `WardicConfig`'s. */
@@ -479,7 +486,7 @@ export function useWardicSkipAnimations(own?: WardicConfigValue.WardicConfigValu
  */
 // #443, as Solid 1's: an Instant change of the layout, the projection system's `instant`.
 export function createInstantLayoutTransition(): (fn?: () => void) => void {
-  return fromContext(contextValue(), "createInstantLayoutTransition", (value) => Instant.instantLayoutOf(() => value.projection))
+  return fromScope("createInstantLayoutTransition", (value) => Instant.instantLayoutOf(() => value.projection))
 }
 
 /**
@@ -495,7 +502,7 @@ export function createInstantLayoutTransition(): (fn?: () => void) => void {
  */
 // #443, as Solid 1's: an Instant change, each animation it covers a Skipped animation (#468).
 export function createInstantTransition(): Instant.InstantTransition {
-  return fromContext(contextValue(), "createInstantTransition", (value) => Instant.instantTransitionOf(() => value.projection, () => value.instant))
+  return fromScope("createInstantTransition", (value) => Instant.instantTransitionOf(() => value.projection, () => value.instant))
 }
 
 /**
@@ -514,7 +521,7 @@ export function createInstantTransition(): Instant.InstantTransition {
  */
 // #443, as Solid 1's: a Projection reset, the projection system's `reset`: leavers and Switch seeds dropped.
 export function createResetProjection(): () => void {
-  return fromContext(contextValue(), "createResetProjection", (value) => Instant.resetOf(() => value.projection))
+  return fromScope("createResetProjection", (value) => Instant.resetOf(() => value.projection))
 }
 
 /**
@@ -523,14 +530,14 @@ export function createResetProjection(): () => void {
  */
 export function useWardicReducedMotionSetting(): () => ReducedMotion.Config {
   const config = useWardicConfig()
-  return fromContext(contextValue(), "useWardicReducedMotionSetting", (value) => reducedMotionSettingWith(value, config))
+  return fromScope("useWardicReducedMotionSetting", (value) => reducedMotionSettingWith(value, config))
 }
 
 /**
  * `read` of the nearest provider's context value, named `name` in the error outside one: for a hook in
  * a module of its own (#548), such as `useWardicProjection`, which brings `layout`.
  */
-export const fromWardicContext = <A,>(name: string, read: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, read)
+export const fromWardicContext = <A,>(name: string, read: (value: WardicContextValue) => A): A => fromScope(name, read)
 
 /**
  * The provider's projection system once its `layout` Feature is built (#511), read as it's needed;
@@ -538,7 +545,7 @@ export const fromWardicContext = <A,>(name: string, read: (value: WardicContextV
  * layout elements that are there: an element registering its values, a presence. Internal.
  */
 export function useBuiltProjection(): () => ProjectionSystem.Shape | undefined {
-  return fromContext(contextValue(), "useBuiltProjection", (value) => () => value.projection)
+  return fromScope("useBuiltProjection", (value) => () => value.projection)
 }
 
 /**
@@ -565,7 +572,7 @@ export type AnimateLayout = <A>(fn: () => A) => Promise<Awaited<A>>
  */
 export function useAnimateLayout(): AnimateLayout {
   const value = contextValue()
-  const declare = animateLayoutOf(value)
+  const declare = animateLayoutOf(value, PAGE_FIX)
   const disposed = UndefinedOr.match(value, { onUndefined: constUndefined, onDefined: (v) => disposals.get(v) })
   return <A,>(fn: () => A): Promise<Awaited<A>> => {
     // A server render has nothing to animate, and never settles.
