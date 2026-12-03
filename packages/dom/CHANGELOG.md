@@ -1,5 +1,43 @@
 # @wardic/dom
 
+## 1.4.0
+
+### Patch Changes
+
+- 1e43d6d: A moving element allocates far less each frame (#1030). Its frames no longer make a style patch: the DOM's Renderer gives each element a projector, whose patch is rewritten in place. Each transform function's text is made once, and a layout animation's transform is built with no array joined. In Node, an element moving `opacity` went from 136 to 48 B per frame, one moving `opacity`, `x` and `y` from 584 to 321 B, and one under a layout animation from 900 to 538 B. What it draws is unchanged, and `DomRenderer.project` returns what it did.
+- 22549ff: Core's `BaseValue.TRANSFORM_IDENTITY` holds core's transform keys: the translations, scales and turns about each axis (`x`, `y`, `z`, the scales, `rotateX`/`Y`/`Z`), and `pathRotation`, a path's turn (#1002). The six no scene draws, `translateX`, `translateY`, `translateZ`, `rotate`, `skewX` and `skewY`, moved to `@wardic/dom`'s table, and `@wardic/object` names them among its own transform keys, so in both `rotate` runs as it did: on a transform's spring when it gives no transition, and landed at once under reduced motion. A `@wardic/three` scene draws none of them, so a number named so there, a uniform called `rotate`, is the scene's own key: it eases as `uProgress` does and animates under reduced motion, where it sprang and snapped. `@wardic/test`'s Test Environment, whose Positional keys are core's, no longer snaps them either. An Environment of your own that reads core's table, `ReducedMotion.isTransform`, `transformsOnly`, `DefaultTransition.byKey` or `layerByKey` adds the keys it draws, as `@wardic/dom` and `@wardic/object` do.
+- cf44557: A drag's end says how it ended, and a drag the page takes away no longer flings (#1042). When the browser takes the pointer (a `pointercancel`: the page scrolling under a touch), the drag ends where it is with no velocity, where it used to fling on as if let go, and a Reorder item taken away goes to its slot unthrown, keeping the order it reached.
+
+  Core's `Drag.Sample` has `endedBy` on every `"end"`, a `Drag.EndedBy`: `"release"` (let go, or drag controls' `stop()`), `"cancel"` (the platform took the pointer), `"lost"` (a stale gesture, its release never seen) or `"controls"` (drag controls' `cancel()`). `cancelled` is deprecated: `endedBy === "controls"` says the same. On Solid 2, the `dragEnd` and `panEnd` events carry `WardDragEndInfo`, and on Solid 1 `onDragEnd` and `onPanEnd` carry `WardicDragEndInfo`: the drag's info with `endedBy` beside it.
+
+  ```tsx
+  // Before: a drag the page took away ended as a release, and flung on.
+  createEffect(card.when("dragEnd"), (info) => save(info.offset));
+
+  // After: it stops where it was taken, and says so.
+  createEffect(card.when("dragEnd"), (info) => {
+    if (info.endedBy === "release") save(info.offset);
+  });
+  ```
+
+- 07efbee: An animation started while others run no longer jumps by a long task's time at its first frame when it starts near the task's end (#1050). A frame a long task delayed is now told late by its gap from the frame before, however it's timestamped: one more than one and a half intervals after the frame before is late, and a new animation's first step there leaves its lateness out, taking one interval. Before, only a frame whose timestamp came well before it ran was told late, so an animation started late in the task, or between a late frame and the next, took the whole delay at once. A first step that leaves the lateness out now takes one interval, 1/30 s on 30 Hz frames, where it took 1/60 s.
+- c1d3e24: The DOM now tells a frame held by a shorter long task as late (#1028): one whose callback ran more than 25 ms after its timestamp, where it was 40. On a 60 Hz display, an animation that starts in a task holding the next frame 33–40 ms no longer jumps by a frame of the task's time at its second frame; on a faster one, from 25 ms. At 60 Hz or faster nothing else changes. Below 40 Hz, an animation that starts early in a frame now takes a 1/60 s first step, landing half a frame later, and so does one started in a frame that Firefox's `resistFingerprinting` rarely reads as 33 ms late.
+- 667f8c0: A layout animation that starts in a long task, while other layout animations run, takes none of the task's time (#1028), as an animation of its own has since #1026: its second frame no longer jumps by the task's length. The same holds for one that starts inside the frame such a task held, after that frame's tick, and is painted in it. Layout animations already running catch up as before, and a drag's release keeps the frame's time.
+- b0bd998: An animation's Playback controls have `ended`, a promise that resolves however the animation ends, with `{ landed }` (#955). It's `landed: true` when it lands or at `complete()`, and `false` at `stop()`, at `cancel()`, or once a later animation takes one of its keys, where `finished` never resolves. It never rejects, so code after `await controls.ended`, a `finally` included, always runs. Each time it plays has its own: played again, sought or completed after it ended, it gives a new one. `finished` is unchanged. Its type is `WardicAnimationEnd`, exported beside `WardicPlaybackControls`, and Foldkit's `AnimationEnd` is now the same type.
+- 8c7f631: An animation started while others run no longer takes a 1/60 s first step on time when the frames are longer than the late-frame line, as 30 Hz frames are against a 25 ms line (#1048). A run that waited past the line for its first frame begins there, a 60 Hz frame at most. The line now allows for the frames' own interval, by what a frame is longer than a 60 Hz one, up to a 30 Hz one's. At 60 Hz or faster nothing changes. Below 30 Hz, or before the Frame loop has timed two gaps between frames, an on-time run can still take a 1/60 s first step, as before. A run whose first frame a long task held still begins at it.
+- Updated dependencies [2d918f6]
+- Updated dependencies [264139a]
+- Updated dependencies [22549ff]
+- Updated dependencies [cf44557]
+- Updated dependencies [4622767]
+- Updated dependencies [07efbee]
+- Updated dependencies [8fdbc2f]
+- Updated dependencies [b0bd998]
+- Updated dependencies [1e43d6d]
+- Updated dependencies [5debad9]
+- Updated dependencies [8c7f631]
+  - @wardic/core@1.4.0
+
 ## 1.3.2
 
 ### Patch Changes

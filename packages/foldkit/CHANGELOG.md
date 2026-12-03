@@ -1,5 +1,27 @@
 # @wardic/foldkit
 
+## 1.4.0
+
+### Patch Changes
+
+- b0bd998: An animation's Playback controls have `ended`, a promise that resolves however the animation ends, with `{ landed }` (#955). It's `landed: true` when it lands or at `complete()`, and `false` at `stop()`, at `cancel()`, or once a later animation takes one of its keys, where `finished` never resolves. It never rejects, so code after `await controls.ended`, a `finally` included, always runs. Each time it plays has its own: played again, sought or completed after it ended, it gives a new one. `finished` is unchanged. Its type is `WardicAnimationEnd`, exported beside `WardicPlaybackControls`, and Foldkit's `AnimationEnd` is now the same type.
+- Updated dependencies [2d918f6]
+- Updated dependencies [264139a]
+- Updated dependencies [1e43d6d]
+- Updated dependencies [22549ff]
+- Updated dependencies [cf44557]
+- Updated dependencies [4622767]
+- Updated dependencies [07efbee]
+- Updated dependencies [c1d3e24]
+- Updated dependencies [667f8c0]
+- Updated dependencies [8fdbc2f]
+- Updated dependencies [b0bd998]
+- Updated dependencies [1e43d6d]
+- Updated dependencies [5debad9]
+- Updated dependencies [8c7f631]
+  - @wardic/core@1.4.0
+  - @wardic/dom@1.4.0
+
 ## 1.3.2
 
 ### Patch Changes
