@@ -28,6 +28,8 @@
  *    where it renders), its Appear animation running at load and handed to its ward where the server
  *    sampled one, and `#drag`, whose `drag` loads lazily (Solid 1's under a `LazyWardic`, Solid 2's a
  *    hook ward's), drags once it arrives.
+ *    On the hooks (solid2-start and solid2-compiled, solid-next), each Feature a chunk of its own, none
+ *    in what the page loads at once, read from the client build's Vite manifest.
  * 5. Node imports each binding's server build from a fixture, as a server would without a bundler:
  *    Solid's `dist/server`, Foldkit's `node` condition.
  *
@@ -58,14 +60,36 @@ interface Fixture {
   readonly appear?: boolean | undefined
   /** Text only a package's dev build carries: its production build, under the `development` condition's other half, mustn't. */
   readonly devOnly?: string | undefined
+  /**
+   * Its client build's Vite manifest, for an app on the hooks (solid-next), whose wards fetch each Feature
+   * the first time one asks for it: each must be a chunk of its own, none in what the page loads at once.
+   */
+  readonly lazyFeatures?: string | undefined
+}
+
+/** The Features a hook ward fetches at its first use (`@wardic/solid`'s `hooks/auto.ts`). */
+const LAZY_FEATURES = ["Hover", "Press", "Focus", "InView", "Pan", "Drag", "Layout", "Colors"] as const
+
+/** A Vite manifest's chunk: its file, its name, and the chunks it imports statically. */
+interface ManifestChunk {
+  readonly file: string
+  readonly name?: string
+  readonly isEntry?: boolean
+  readonly imports?: ReadonlyArray<string>
 }
 
 const ALL: ReadonlyArray<Fixture> = [
   { name: "solid1-vite", installs: ["core", "dom", "solid"], ssr: false },
   { name: "solid1-start", installs: ["core", "dom", "solid", "test"], ssr: true, nodeImport: { spec: "@wardic/solid/v1", dist: "/dist/server/v1/" } },
-  { name: "solid2-start", installs: ["core", "dom", "solid"], ssr: true, nodeImport: { spec: "@wardic/solid", dist: "/dist/server/index.js" } },
+  {
+    name: "solid2-start",
+    installs: ["core", "dom", "solid"],
+    ssr: true,
+    nodeImport: { spec: "@wardic/solid", dist: "/dist/server/index.js" },
+    lazyFeatures: "dist/client/.vite/manifest.json",
+  },
   { name: "solid1-compiled", installs: ["core", "dom", "solid"], ssr: false },
-  { name: "solid2-compiled", installs: ["core", "dom", "solid"], ssr: false },
+  { name: "solid2-compiled", installs: ["core", "dom", "solid"], ssr: false, lazyFeatures: "dist/.vite/manifest.json" },
   // `@wardic/foldkit` on Vite, client-rendered (#791, Q12), packed and installed as the others.
   { name: "foldkit-vite", installs: ["core", "dom", "foldkit"], ssr: false, drag: false },
   // `@wardic/foldkit` server-rendered and hydrated (#794, Q12): Node's import reads the package's `node` condition.
@@ -157,6 +181,29 @@ for (const fixture of fixtures) {
       const assets = join(dir, "dist", "assets")
       const found = readdirSync(assets).filter((name) => name.endsWith(".js") && readFileSync(join(assets, name), "utf8").includes(text))
       if (found.length > 0) throw new Error(`"${text}" is in ${found.join(", ")}`)
+    })
+  }
+
+  if (fixture.lazyFeatures !== undefined) {
+    const file = fixture.lazyFeatures
+    await step(`${fixture.name}: each Feature a chunk of its own, none in the page's first load`, () => {
+      const manifest = JSON.parse(readFileSync(join(dir, file), "utf8")) as Record<string, ManifestChunk>
+      // What the page loads at once: each entry's chunk and every chunk those import statically.
+      const atOnce = new Set<string>()
+      const visit = (key: string): void => {
+        const chunk = manifest[key]!
+        if (atOnce.has(chunk.file)) return
+        atOnce.add(chunk.file)
+        for (const imported of chunk.imports ?? []) visit(imported)
+      }
+      for (const [key, chunk] of Object.entries(manifest)) if (chunk.isEntry === true) visit(key)
+      // A Feature's chunk: its module's own, or, where two lazy imports share it (solid2-start's `drag`), the
+      // shared chunk named for it. None of either is a Feature built into another chunk.
+      const bundled = LAZY_FEATURES.filter((name) => {
+        const key = Object.keys(manifest).find((source) => source.endsWith(`/unstable/features/${name}.js`) || (source.startsWith("_") && manifest[source]!.name === name))
+        return key === undefined || atOnce.has(manifest[key]!.file)
+      })
+      if (bundled.length > 0) throw new Error(`in the page's first load, or no chunk of their own: ${bundled.join(", ")}`)
     })
   }
 

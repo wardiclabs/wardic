@@ -38,6 +38,16 @@
   "publishConfig": {
     "access": "public"
   },
+  "imports": {
+    "#server-features": {
+      "@wardic/source": {
+        "browser": "./src/hooks/server-features.client.ts",
+        "default": "./src/hooks/server-features.ts"
+      },
+      "browser": "./dist/solid/hooks/server-features.client.js",
+      "default": "./dist/solid/hooks/server-features.js"
+    }
+  },
   "exports": {
     "./package.json": "./package.json",
     ".": {

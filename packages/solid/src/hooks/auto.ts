@@ -18,8 +18,9 @@
  */
 import { isServer } from "@solidjs/web"
 import * as Feature from "@wardic/dom/unstable/Feature"
-import * as All from "@wardic/dom/unstable/features/All"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
+// Every Feature in a server build, none in a browser's (`server-features.ts`), so none is in a page's first chunk.
+import { ALL } from "#server-features"
 import * as Arr from "effect/Array"
 import { constFalse, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
@@ -105,7 +106,7 @@ const setIn = (page: Page, names: ReadonlyArray<AutoFeature>, registry: Feature.
 const serverOwn = (registry: Feature.FeatureRegistry, host: Feature.InstanceHost): Feature.Own => {
   const known = SERVER.get(registry)
   if (Predicate.isNotUndefined(known)) return known
-  const own = Feature.ownOf(registry.build, All.ALL, host.report, { reactivity: host.reactivity, server: true, onCleanup: registry.onEnd })
+  const own = Feature.ownOf(registry.build, ALL, host.report, { reactivity: host.reactivity, server: true, onCleanup: registry.onEnd })
   SERVER.set(registry, own)
   return own
 }
@@ -253,7 +254,8 @@ const SERVER_ASKING: Asking = { instance: { own: serverOwn }, want: constVoid, a
  * gesture asked for later reaches a ward that's already mounted, as a lazy Feature's arrival does.
  */
 export const asking = (): Asking => {
-  // A build-time flag in a plain `if`: a client build drops the server's half, and `All` with it.
+  // A build-time flag in a plain `if`: a client build drops the server's half. Its Features are
+  // `#server-features`, none in a browser build, so a bundler that keeps a dead branch's imports keeps none.
   if (isServer) return SERVER_ASKING
   // The names are a plain list, read at each read of its services, and the signal only says they grew.
   // What a ward's config wants is told before the ward is made, so it writes nothing: a signal written

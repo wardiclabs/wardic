@@ -13,6 +13,7 @@ import type { Plugin, PluginOption } from "vite"
 import solid from "vite-plugin-solid"
 import * as Bool from "effect/Boolean"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { solid1 } from "../vite.solid1.ts"
 import { solid2 } from "../vite.solid2.ts"
@@ -186,6 +187,23 @@ export const sideResolver = (root: string, deps: string, importing: Package = "s
     if (importer === undefined || !importer.startsWith(root)) return null
     if (source.startsWith(".") || source.startsWith("/") || source.startsWith("\0")) return null
     const pkg = /\/packages\/(core|dom|solid|foldkit|object|three)\/src\//.exec(importer)?.[1] ?? importing
+    // A package's own `#` import (solid-next's `#server-features`): its source for a browser, as the
+    // `@wardic/source` condition reads it, from the side's own manifest.
+    if (source.startsWith("#")) return { id: join(root, "packages", pkg, browserSourceOf(root, pkg, source)), moduleSideEffects: sideEffectsOf(root, pkg) }
     return this.resolve(source, join(deps, "packages", pkg, "src/index.ts"), { ...options, skipSelf: true })
   },
 })
+
+/** A `#` import's `@wardic/source` entry: one path, or a browser's and every other build's. */
+type SourceTarget = string | { readonly browser?: string; readonly default: string }
+
+/** A side's package's `#` import, as a browser build under `@wardic/source` resolves it: a path from the package. */
+const browserSourceOf = (root: string, pkg: string, source: string): string => {
+  const manifest = JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")) as {
+    readonly imports?: Readonly<Record<string, { readonly "@wardic/source"?: SourceTarget }>>
+  }
+  const entry = UndefinedOr.map(manifest.imports, (imports) => UndefinedOr.map(imports[source], (conditions) => conditions["@wardic/source"]))
+  if (Predicate.isUndefined(entry)) throw new Error(`bench: packages/${pkg} has no @wardic/source entry for ${source}`)
+  if (Predicate.isString(entry)) return entry
+  return UndefinedOr.match(entry.browser, { onUndefined: () => entry.default, onDefined: (browser) => browser })
+}
