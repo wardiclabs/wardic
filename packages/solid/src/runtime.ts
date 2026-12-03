@@ -39,6 +39,7 @@ import * as Keys from "@wardic/dom/unstable/features/Keys"
 import * as Instant from "@wardic/dom/unstable/Instant"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import type * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
+import { reporterLayer } from "./diagnostics.ts"
 
 /**
  * The full Wardic environment a `WardicProvider` requires: core's service contracts but the
@@ -56,11 +57,12 @@ export type WardicEnv = CoreWardicServices.WardicEnv
 /**
  * `env`, built at once, on the runtime's memo map and Scope as it would be unwrapped. A provider
  * runs its services from a render, so a Layer that waits as it builds, such as `DevTools.layer()`
- * waiting for its connection, fails the build with `waiting`; any other failure is its own.
+ * waiting for its connection, fails the build with `waiting`; any other failure is its own. Under it,
+ * the binding's diagnostics reporter (solid-next), which an Environment that gives its own replaces.
  */
 const builtAtOnce = (env: WardicEnv, waiting: string): WardicEnv =>
   Layer.fromBuild((memoMap, scope) => {
-    const exit = Effect.runSyncExit(Layer.buildWithMemoMap(env, memoMap, scope))
+    const exit = Effect.runSyncExit(Layer.buildWithMemoMap(Layer.merge(reporterLayer, env), memoMap, scope))
     return Bool.match(Option.exists(Result.getSuccess(Exit.findDefect(exit)), Cause.isAsyncFiberError), {
       onTrue: () => Effect.die(new Error(waiting)),
       onFalse: () => exit,

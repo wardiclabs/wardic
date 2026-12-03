@@ -14,6 +14,7 @@
 // since PR 2, moved to dom for every DOM binding's elements, with the value reads its provider holds.
 import * as BaseValue from "@wardic/core/BaseValue"
 import * as Projection from "@wardic/core/Projection"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as Renderer from "@wardic/core/Renderer"
 import type * as Values from "@wardic/core/Values"
@@ -288,11 +289,15 @@ export const writeUnderStyle = (element: HTMLElement, style: Readonly<Record<str
   })
 }
 
-/** Log, once per element, that a `transform` string gave way to the transform keys in its `style` (#130). */
+/**
+ * Report, once per element, that a `transform` string gave way to the transform keys in its `style`
+ * (#130): `WARDIC_TRANSFORM_STRING_DROPPED`, on the Environment's reporter (`Diagnostic`).
+ */
 export const warnDroppedTransform = (runtime: WardicServices.Runner<WardicServices.WardicServices>, id: string): void => {
   runtime.runFork(
-    Effect.logWarning(
-      "wardic.style: a `transform` string is dropped while `style` sets a transform key (x, scale, rotate…); " +
+    Diagnostic.report(
+      "WARDIC_TRANSFORM_STRING_DROPPED",
+      "a `transform` string is dropped while `style` sets a transform key (x, scale, rotate…); " +
         "the keys win, as Motion's do. Give the transform as keys, or drop them",
     ).pipe(Effect.annotateLogs({ id })),
   )

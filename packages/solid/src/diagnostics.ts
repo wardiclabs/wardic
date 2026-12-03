@@ -9,12 +9,15 @@
  *
  * @module
  */
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { DEV, type DiagnosticCode, type DiagnosticEvent, getOwner, OBSERVE } from "solid-js"
 
-/** A Wardic diagnostic's code: `WARDIC_` and what happened. */
-export type Code = "WARDIC_GRIP_ROW_DOESNT_DRAG" | "WARDIC_WARD_ON_TWO_SUBJECTS"
+/** A Wardic diagnostic's code: `WARDIC_` and what happened, core's, dom's or the binding's own. */
+export type Code = Diagnostic.Code
 
 /** Where a code's page is, by the code in lowercase. */
 const DOCS = "https://next.wardic.dev/diagnostics/"
@@ -26,7 +29,7 @@ const SKILL = "node_modules/@wardic/solid/skills/wardic-diagnostics/SKILL.md#"
 const footered = new Set<string>()
 
 /** A coded report's first line, what happened and its fix: what a thrown misuse says too. */
-export const coded = (code: Code, message: string): string => `[${code}] ${message}`
+export const coded = (code: Code, message: string): string => Diagnostic.line(code, message)
 
 /** A code's footer, on its first report alone: its page, and its section in the skill. */
 const footerOf = (code: Code): ReadonlyArray<string> => {
@@ -64,6 +67,14 @@ export const report = (code: Code, message: string): void => {
   if (Predicate.isUndefined(event) || Predicate.isUndefined(DEV)) return
   console.warn(printedOf(code, event))
 }
+
+/**
+ * The binding's reporter, for what core and dom report on the runtime it builds (`Diagnostic.report`):
+ * on Solid's channel and printed, as the binding's own are. Under no owner: it runs from a fiber.
+ */
+export const reporterLayer: Layer.Layer<never> = Layer.succeed(Diagnostic.Reporter, {
+  report: (code, message) => Effect.sync(() => report(code, message)),
+})
 
 /**
  * A misuse that throws: on Solid's channel in development, as {@link report} puts one, and the error to

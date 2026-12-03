@@ -9,6 +9,8 @@
 // - WD2: the same finding is on Solid's channel: its code, at `warn`, with an owner path.
 // - WD3: a misuse that throws (one ward spread on two elements at once) throws with its code first, and
 //   is on the channel too.
+// - WD4: a finding from below Solid (dom's: a `transform` string dropped from a `style` that sets a
+//   transform key) reaches Solid's channel with its code, through the binding's reporter.
 import type { DiagnosticEvent } from "solid-js"
 import { Errored, OBSERVE } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
@@ -110,5 +112,18 @@ describe("Wardic's coded diagnostics on Solid 2", () => {
     expect(thrown, "its code first").toMatch(new RegExp(`^(Error: )?\\[${code}\\] `))
     expect(thrown, "what to do").toContain("make one for each element")
     expect(events, "on the channel").toHaveLength(1)
+  })
+
+  it("WD4: a finding from below Solid reaches its channel with its code, through the binding's reporter", async () => {
+    const code = "WARDIC_TRANSFORM_STRING_DROPPED"
+    allowDiagnostic(code, "WD4 makes it on purpose")
+    const events = await capturedOf(code, () => {
+      mount(() => {
+        const box = createWard({ style: { transform: "scale(2)", x: 10 } })
+        return <div {...box} />
+      })
+    })
+    expect(events, "on the channel").toHaveLength(1)
+    expect(events[0]?.message, "what to do").toContain("Give the transform as keys")
   })
 })
