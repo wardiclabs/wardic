@@ -37,6 +37,8 @@ const FILES = [
   ...PACKAGES.flatMap((name) => filesUnder(join(REPO, "packages", name, "src"), [".ts", ".tsx"])),
   ...filesUnder(join(REPO, "site/src/content"), [".mdx"], [join(REPO, "site/src/content/reference/core"), join(REPO, "site/src/content/reference/dom")]),
   ...filesUnder(join(REPO, "docs/agents"), [".md"]),
+  // The skills @wardic/solid ships for agents (solid-next, the skill grill's Q11).
+  ...filesUnder(join(REPO, "packages/solid/skills"), [".md"]),
   join(REPO, "README.md"),
   ...PACKAGES.map((name) => join(REPO, "packages", name, "README.md")),
 ]

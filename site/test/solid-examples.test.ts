@@ -69,7 +69,11 @@ const bindingsOf = (code: string, named: string | undefined): ReadonlyArray<Bind
 
 /** The tsx fences on the site's own pages: core's and dom's reference is generated from their doc comments (EX1, EX3). */
 const siteExamples = (): ReadonlyArray<Example> =>
-  filesUnder(join(SITE, "src/content"), (path) => path.endsWith(".mdx") && !path.includes("/reference/core/") && !path.includes("/reference/dom/")).flatMap(
+  [
+    ...filesUnder(join(SITE, "src/content"), (path) => path.endsWith(".mdx") && !path.includes("/reference/core/") && !path.includes("/reference/dom/")),
+    // The skill @wardic/solid ships for agents (solid-next, the skill grill's Q11): its fences, read as a page's are.
+    ...filesUnder(join(REPO, "packages/solid/skills/wardic-solid"), (path) => path.endsWith(".md")),
+  ].flatMap(
     (page) => {
       const text = readFileSync(page, "utf8")
       return [...text.matchAll(/```tsx(?: (solid1|solid2))?\n([\s\S]*?)```/g)]
@@ -290,5 +294,54 @@ describe("the Solid bindings' examples (#618)", () => {
     expect(problemsIn([{ where: "main-entry", code: right, bindings: ["solid2"] }]).length, "the same lines read as the main entry's don't typecheck").toBeGreaterThan(0)
     const misspelt = problemsIn([{ where: "hooks-misspelt", code: `const card = createWard({ animte: { opacity: 1 } })`, bindings: ["solid2"], hooks: true }])
     expect(misspelt.some((problem) => problem.includes("animte")), "and a misspelt key of a rune's fails, by its name").toBe(true)
+  })
+})
+
+/** The skill @wardic/solid ships for agents (solid-next, the skill grill's Q11). */
+const SKILL = join(REPO, "packages/solid/skills/wardic-solid")
+
+/**
+ * The names the skill gives an app to call: each `create*`, `use*`, `make*` or `setup*` in its text, less the
+ * app's own it defines in its examples, its placeholder `createX`, and the names `from-motion.md`'s map
+ * replaces, in its table's first column.
+ */
+const skillNames = (): ReadonlyArray<string> => {
+  const texts = filesUnder(SKILL, (path) => path.endsWith(".md")).map((file) => {
+    const text = readFileSync(file, "utf8")
+    if (!file.endsWith("from-motion.md")) return text
+    return text
+      .split("\n")
+      .map((line) => line.replace(/^\|[^|]*\|/, "|"))
+      .join("\n")
+  })
+  const text = texts.join("\n")
+  const defined = new Set([...text.matchAll(/\b(?:const|function)\s+(\w+)/g)].map((match) => match[1]!))
+  const named = new Set([...text.matchAll(/\b((?:create|use|make|setup)[A-Z]\w*)/g)].map((match) => match[1]!))
+  return [...named].filter((name) => !defined.has(name) && name !== "createX").sort()
+}
+
+/** What the hooks' entry, the main entry and Solid 2 export, by name, as the checker resolves them for an example. */
+const exportedNames = (): ReadonlySet<string> => {
+  const entry = join(SITE, "skill-names.tsx")
+  const code = `import * as Hooks from "@wardic/solid/hooks"\nimport * as Main from "@wardic/solid"\nimport * as Solid from "solid-js"\nexport { Hooks, Main, Solid }\n`
+  const program = programOf(optionsOf("solid2"), new Map([[entry, code]]))
+  const checker = program.getTypeChecker()
+  const source = program.getSourceFile(entry)!
+  return new Set(
+    source.statements.filter(ts.isImportDeclaration).flatMap((statement) => {
+      const module = checker.getSymbolAtLocation(statement.moduleSpecifier)
+      if (module === undefined) return [`unresolved ${statement.moduleSpecifier.getText()}`]
+      return checker.getExportsOfModule(module).map((symbol) => symbol.name)
+    }),
+  )
+}
+
+describe("the skill @wardic/solid ships (solid-next)", () => {
+  it("SK1: every name the wardic-solid skill gives an app to call is exported by the hooks, the main entry or Solid", { timeout: 120_000 }, () => {
+    const names = skillNames()
+    expect(names.length, "its names, found").toBeGreaterThan(15)
+    const exported = exportedNames()
+    expect([...exported].filter((name) => name.startsWith("unresolved")), "each entry resolved").toEqual([])
+    expect(names.filter((name) => !exported.has(name))).toEqual([])
   })
 })
