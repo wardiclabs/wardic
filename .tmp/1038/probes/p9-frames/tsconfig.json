@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@wardic/core/*": ["../../../../packages/core/src/*"],
+      "@wardic/dom/*": ["../../../../packages/dom/src/*"],
+      "effect": ["../node_modules/effect/dist/index.d.ts"],
+      "effect/*": ["../node_modules/effect/dist/*"],
+      "bezier-easing": ["/home/bench/dev/wardic/packages/core/node_modules/bezier-easing"],
+      "csstype": ["/home/bench/dev/wardic/packages/dom/node_modules/csstype"]
+    }
+  },
+  "include": ["./adapter.ts", "./app.ts", "./instruments.ts", "../../../../packages/dom/src/internal/culori.d.ts", "../../../../packages/core/bench/culori.d.ts"]
+}

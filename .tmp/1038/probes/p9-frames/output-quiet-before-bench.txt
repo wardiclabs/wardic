@@ -1,0 +1,10 @@
+busy 0.3% over 5 s (threshold 3%), load 0.06 0.14 0.11
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 831643 bench     20   0 5739852 524500 138608 S   4.0   0.8     11,59 claude
+1024285 bench     20   0 1527908  83300  55872 S   1.0   0.1   0:01.01 MainThr+
+1044799 bench     20   0   12348   5904   3732 R   1.0   0.0   0:00.01 top
+      1 root      20   0   23108  14652   9812 S   0.0   0.0   1:25.46 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.87 kthreadd
+governor performance, boost ?
+quiet
+quiet exit 0

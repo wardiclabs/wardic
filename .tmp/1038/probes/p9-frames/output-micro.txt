@@ -1,0 +1,4 @@
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+{"build":"p9 build: production, 723.2 KB","base":"http://127.0.0.1:35783/index.html"}
+{"micro":{"baseline":{"median":20.425,"min":13.525,"max":23.825},"adapter":{"median":105.275,"min":87.4,"max":107.8},"adapterFrameTime":{"median":107.85,"min":101.65,"max":111.125},"burst":{"median":86.925,"min":82.925,"max":93.275},"rafRequestAndCancel":{"median":116.75,"min":101.2,"max":132.9}},"errors":[]}
+--- 2 log entries
