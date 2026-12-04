@@ -100,13 +100,13 @@ Its other props:
 - `enter={false}` (on Solid 1, `initial={false}`) skips the children's entrance at the first render.
 - `custom` is handed to each leaving child's `exit` variants, for an exit that depends on something only known as it leaves, such as the direction a slider went.
 - `propagate` plays the exits of nested presences when their parent leaves.
-- A ward made inside what it takes away doesn't hear its own exit: the boundary does. Once every leaving child has gone, `presence.next("exitComplete")` resolves, from a [`createPresenceRef()`](/reference/solid/hooks/presence#createpresenceref) given as `<Presence ref={presence}>`; on Solid 1, `onExitComplete` is called.
+- A ward made inside what it takes away hears its own exit after Solid has ended its component, below. The boundary hears every child's: once every leaving child has gone, `presence.next("exitComplete")` resolves, from a [`createPresenceRef()`](/reference/solid/hooks/presence#createpresenceref) given as `<Presence ref={presence}>`; on Solid 1, `onExitComplete` is called.
 
 ## Your own exit
 
 A child's exit can be taken over from the code: it stays on the page until you say it can go.
 
-- **On Solid 2,** a ward a hook shows (by its `show`, a list's row, a `createPresence`) hears its own leave: `ward.exiting()` is `true` from it, `when("exitStart")` fires, and `const release = ward.hold()` keeps it on the page until `release()`. Under a `<Presence>`, a child's ward ends as its exit starts, so what it does then goes in a rune's `ref` undo or Solid's `onCleanup`, and nothing inside can hold the leave.
+- **On Solid 2,** a ward hears its own leave: `ward.exiting()` is `true` from it, `"exitStart"` is told, and `const release = ward.hold()` keeps it on the page until `release()`. A ward your state shows (its `show`, a list's row, a `createPresence`'s) keeps its component while it leaves, so an effect over `when("exitStart")` runs. Under a `<Presence>`, Solid ends a child's component as its exit starts, before the leave is told, so listen with `next("exitStart")` or `each`, which outlive it.
 - **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
 ## In the storefront

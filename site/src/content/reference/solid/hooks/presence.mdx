@@ -61,7 +61,7 @@ const page = createWard(fade)
 <ul {...page}>…</ul>
 ```
 
-A ward made inside what it takes away never hears its own exit: it ends as its exit starts. Those exits are the boundary's to tell, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
+A ward made inside what it takes away hears its own exit after Solid has ended its component: listen with its `next` or `each`, not an effect over `when` made there, and take its `hold()` in it. The boundary hears every child's exits, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
 
 | Prop | |
 | --- | --- |

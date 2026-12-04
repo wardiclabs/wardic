@@ -17,6 +17,8 @@
 //   runs, after an `await`; `next("exitComplete")` once it has gone.
 // - PW2: its `hold()`, taken after its exit has begun, keeps its page on screen past its exit until released.
 // - PW3: one that never leaves is shown, and not leaving.
+// - PW4: an effect over its `when("exitStart")`, made in its page, never runs: Solid ends the page, and
+//   the effect with it, before the boundary tells the leave. A `next("exitStart")` made beside it resolves.
 // - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
 //   development; a scope used once warns nothing.
 // - SL1: a `layout` element below a scope's leaving page slides into its space; with `affectsLayout:
@@ -239,6 +241,47 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     release()
     await until(() => !el.isConnected, 1000, "gone once released")
     pages.unmount()
+  })
+
+  it("PW4: an effect over its when(\"exitStart\"), made in its page, never runs as the page leaves; a next(\"exitStart\") made beside it resolves", async () => {
+    allowDiagnostic("WARDIC_EXIT_WHEN_UNDER_PRESENCE", "PW4 asks when on purpose, to pin why it's reported")
+    const [tab, setTab] = createSignal("a")
+    const heard: Array<string> = []
+    const nexted: Array<string> = []
+    const ListeningPage = (props: { readonly name: string }): JSX.Element => {
+      const name = untrack(() => props.name)
+      const page = createWard(fade)
+      createEffect(page.when("exitStart"), () => {
+        heard.push(name)
+      })
+      void page.next("exitStart").then(() => {
+        nexted.push(name)
+      })
+      return (
+        <p data-page={name} {...page}>
+          {name}
+        </p>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <Presence>
+          <Show when={tab()} keyed>
+            {(name) => <ListeningPage name={name} />}
+          </Show>
+        </Presence>
+      </section>
+    ))
+    const node = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-page="${name}"]`)
+    await until(() => node("a") !== null && opacityOf(node("a")!) >= 0.99, 2000, "a landed")
+    const a = node("a")!
+    setTab("b")
+    flush()
+    await until(() => nexted.includes("a"), 2000, "a's next resolved")
+    await until(() => !a.isConnected, 2000, "a gone")
+    expect(heard, "no page's effect over when ran").toEqual([])
+    expect(nexted, "a's next, alone").toEqual(["a"])
+    unmount()
   })
 
   it("SW1: a scope's within called a second time warns once in development; one used once warns nothing", () => {

@@ -13,9 +13,10 @@
  * `within(build)` builds what it's given under the scope, and keeps a child that leaves on the page
  * until the exits of the wards inside it have landed. Each ward made there, at any depth, registers
  * its exit with the scope as it mounts; once its child leaves, the scope runs that exit itself, from
- * what the ward registered, so it runs after Solid has ended the child and the ward with it. Code
- * inside a leaving child can't hear its own leave, then: the scope does, by `exiting()` and its
- * `"exitStart"` and `"exitComplete"`, as a ward hears its own.
+ * what the ward registered, so it runs after Solid has ended the child. The scope hears each leave, by
+ * `exiting()` and its `"exitStart"` and `"exitComplete"`, and so does each ward inside, by a watch of its
+ * own (`watchedUnder`, `ward.ts`): its `next` and `each`, and its `hold()`. An effect the child made over a
+ * ward's `when` has ended with the child, before the leave is told.
  *
  * The value is a presence handle, so it can be a `<Presence>`'s own, or another's `ref`. It's
  * today's presence controller as a hook: `within` is `<AnimatePresence>` round what it builds, its

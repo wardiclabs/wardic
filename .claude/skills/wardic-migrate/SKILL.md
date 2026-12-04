@@ -144,18 +144,33 @@ function Panel() {
 
 ### Presence hooks
 
-These are a ward a hook shows: its own `show`, a `createWards` row, a `createPresence`'s. Port the `<AnimatePresence>` round the component to one of those first, by the table above.
+A ward hears its own leave and can hold it. Where you listen depends on whether its component outlives the leave:
+
+- **A ward your state shows** (its own `show`, a `createWards` row, a `createPresence`'s): its component stays while it leaves, so an effect over `when("exitStart")` runs. Port the `<AnimatePresence>` round the component to one of these where you can, by the table above.
+- **A ward kept under `<Presence>`,** for what someone else removes (a router's page): Solid ends its component as its exit starts, before the leave is told, so an effect over its `when` has ended by then (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`). Listen with `next("exitStart")`, or `each` for every leave: they outlive the component.
 
 | 2.x | The hooks |
 | --- | --- |
 | `useIsPresent()` | `!ward.exiting()` |
-| `usePresence()`, its work as the leave starts | An effect over `ward.when("exitStart")`: turn the Subject inert, pause its media, move focus there |
-| `usePresence()`'s `safeToRemove` | `ward.hold()`, in that effect, for work that ends later (a save, another library's exit): the release it returns is `safeToRemove`. Work done at once needs no hold |
+| `usePresence()`, its work as the leave starts | Where the leave is heard, above: turn the Subject inert, pause its media, move focus |
+| `usePresence()`'s `safeToRemove` | `ward.hold()`, taken there, for work that ends later (a save, another library's exit): the release it returns is `safeToRemove`. Work done at once needs no hold |
 | `usePresenceData()` | A function variant's `custom` |
-| `PresenceContext`, `usePresenceContext` | Gone: a ward a hook shows hears its own exits |
+| `PresenceContext`, `usePresenceContext` | Gone: a ward hears its own exits |
 | The main entry's `createPresence()`, a handle for `<AnimatePresence ref>` | `createPresenceRef()`, for `<Presence ref>`; or a `createPresenceScope` |
 
-Kept under `<Presence>`, for what someone else removes (a router's page), a component's ward never hears its own exit: it ends as its exit starts. Its work at the leave's start goes where an ending runs, then: a rune's `ref` undo, or Solid's `onCleanup`. Nothing inside can hold the leave: the boundary waits for its wards' exits alone.
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+// A router's page, under the layout's <Presence>: told it's leaving after Solid has ended it.
+function Lesson() {
+  const page = createWard({ exit: { opacity: 0 } })
+  void page.next("exitStart").then(() => {
+    const release = page.hold()
+    void saveDraft().finally(release)
+  })
+  return <article {...page}>…</article>
+}
+```
 
 ### Features and settings: `createWardic`, `<LazyWardic>`, `<WardicProvider>`, `<WardicConfig>`
 

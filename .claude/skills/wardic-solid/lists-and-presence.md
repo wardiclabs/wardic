@@ -86,15 +86,15 @@ function Layout(props: { children: JSX.Element }) {
 ```
 
 - Each page's motion is its own: a ward on its own root, leaving by its `exit`.
-- **A ward made inside what a `<Presence>` takes away never hears its own exit:** it ends as its exit starts. The boundary tells it: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
-- **What the page does as it leaves** (inert, media paused, focus moved) goes where an ending runs, which is as its exit starts: a rune's `ref` undo, or Solid's `onCleanup`. Nothing inside can hold the leave, so `ward.hold()` is for a ward a hook shows, below.
+- **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `next("exitStart")`, or `each`, which outlive the page, and take `hold()` there; an effect over `when`, made in the page, has ended with it (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`).
+- The boundary hears every child's leave too: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
 - `wait` (one at a time) or `pop` (out of the flow at once), not both; `enter={false}` for no entrance on the first page.
 
 ## Leaving, heard
 
-- A ward that a hook shows (`show`, a row, a `createPresence`'s) hears `"exitStart"` and `"exitComplete"`; a list hears its own on what `createWards` returns.
-- What a Subject does as its leave starts (inert, media paused, focus moved) is an effect over `when("exitStart")`.
-- `ward.hold()`, in that effect, keeps a leaving Subject on the page until the release it returns is called: for a save, a CSS transition, another library's exit. Work done at once needs none.
+- A ward hears its own `"exitStart"` and `"exitComplete"`; a list hears its own on what `createWards` returns.
+- What a Subject does as its leave starts (inert, media paused, focus moved) is an effect over `when("exitStart")` where its component stays: a ward a hook shows (`show`, a row, a `createPresence`'s). Under a `<Presence>`, it's a `next("exitStart")`, above.
+- `ward.hold()`, taken there, keeps a leaving Subject on the page until the release it returns is called: for a save, a CSS transition, another library's exit. Work done at once needs none.
 
 ```tsx solid2
 import { createEffect, createSignal } from "solid-js"

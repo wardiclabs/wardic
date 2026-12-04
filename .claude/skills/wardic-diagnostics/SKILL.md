@@ -45,6 +45,45 @@ An element uses something that needs a Feature its provider wasn't given: a layo
 
 ## Presence
 
+### WARDIC_EXIT_WHEN_UNDER_PRESENCE
+
+`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.
+
+**Why:** What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when("exitStart")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.
+
+**Fix:** Listen with `next("exitStart")` or `each("exitStart")`, made in the component, and take `hold()` there for work that ends later. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.
+
+**Before:**
+
+```tsx before
+import { createEffect } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+
+export const Lesson = () => {
+  const page = createWard({ exit: { opacity: 0 } })
+  createEffect(page.when("exitStart"), () => {
+    const release = page.hold()
+    void saveDraft().finally(release)
+  })
+  return <article {...page} />
+}
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+export const Lesson = () => {
+  const page = createWard({ exit: { opacity: 0 } })
+  void page.next("exitStart").then(() => {
+    const release = page.hold()
+    void saveDraft().finally(release)
+  })
+  return <article {...page} />
+}
+```
+
 ### WARDIC_PRESENCE_SCOPE_REUSED
 
 A presence scope's `within` was used round a second boundary while the first is still on the page.

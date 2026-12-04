@@ -7,12 +7,16 @@
 // - WK2: one made in a component, or in a root, isn't.
 // - WK5: a `style` beside the spread, replacing the ward's, is WARDIC_STYLE_BESIDE_SPREAD, once.
 // - WK6: a style given through `ward.with({ style })`, or as the ward's own `style`, isn't.
+// - WK7: a ward made under a `<Presence>`, asked `when` of its exit, is WARDIC_EXIT_WHEN_UNDER_PRESENCE once
+//   an ask: an effect over it, made in the component the boundary takes away, is ended before the exit's told.
+// - WK8: its `next` and `each` of its exits aren't, nor its `when` of another event, nor the `when` of its
+//   exit asked of a `show` ward under a `<Presence>`, or of a ward with no presence around it.
 //
 // WK3 and WK4, WARDIC_WARD_NEVER_PLACED (a ward spread on nothing by its owner's settle), went back to the
 // owner: it fired on a ward spread inside a `<Show>` closed at the settle, a dialog's, made where it's drawn.
-import { createRoot, OBSERVE, type DiagnosticEvent } from "solid-js"
+import { createEffect, createRoot, OBSERVE, type DiagnosticEvent } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createWard } from "../src/hooks/index.ts"
+import { createWard, Presence } from "../src/hooks/index.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { settle } from "./reorder-scene.tsx"
@@ -93,6 +97,57 @@ describe("development's checks on a hook ward's making and placing", () => {
         <>
           <Given />
           <Own />
+        </>
+      ))
+    })
+    expect(times).toBe(0)
+  })
+
+  it("WK7: a ward under a <Presence> asked when of its exit is WARDIC_EXIT_WHEN_UNDER_PRESENCE, once an ask", async () => {
+    const code = "WARDIC_EXIT_WHEN_UNDER_PRESENCE"
+    allowDiagnostic(code, "WK7 makes it on purpose")
+    const times = await timesDuring(code, () => {
+      const Page = () => {
+        const page = createWard({ exit: { opacity: 0 } })
+        createEffect(page.when("exitStart"), () => {})
+        createEffect(page.when("exitComplete"), () => {})
+        return <article {...page} />
+      }
+      mount(() => (
+        <Presence>
+          <Page />
+        </Presence>
+      ))
+    })
+    expect(times).toBe(2)
+  })
+
+  it("WK8: its next and each, its when of another event, and the when of a show ward's or an unbounded ward's exit, aren't", async () => {
+    const times = await timesDuring("WARDIC_EXIT_WHEN_UNDER_PRESENCE", () => {
+      const Page = () => {
+        const page = createWard({ exit: { opacity: 0 } })
+        void page.next("exitStart")
+        void page.each("exitComplete")
+        createEffect(page.when("tap"), () => {})
+        return <article {...page} />
+      }
+      const Shown = () => {
+        const panel = createWard({ show: () => true, exit: { opacity: 0 } })
+        createEffect(panel.when("exitStart"), () => {})
+        return <div {...panel} />
+      }
+      const Unbounded = () => {
+        const card = createWard({ exit: { opacity: 0 } })
+        createEffect(card.when("exitStart"), () => {})
+        return <div {...card} />
+      }
+      mount(() => (
+        <>
+          <Presence>
+            <Page />
+            <Shown />
+          </Presence>
+          <Unbounded />
         </>
       ))
     })

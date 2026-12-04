@@ -76,6 +76,19 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Make a scope for each boundary, with `createPresenceScope` where each is drawn.",
   },
   {
+    code: "WARDIC_EXIT_WHEN_UNDER_PRESENCE",
+    group: "Presence",
+    summary: "`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.",
+    why: "What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when(\"exitStart\")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.",
+    repair: "Listen with `next(\"exitStart\")` or `each(\"exitStart\")`, made in the component, and take `hold()` there for work that ends later. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.",
+    example: {
+      before:
+        'import { createEffect } from "solid-js"\nimport { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  createEffect(page.when("exitStart"), () => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
+      after:
+        'import { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  void page.next("exitStart").then(() => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
+    },
+  },
+  {
     code: "WARDIC_FOLLOW_LEADER_UNNAMED",
     group: "Follow, variants and config",
     summary: "A ward follows a leader that names no states.",

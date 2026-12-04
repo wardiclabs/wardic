@@ -73,7 +73,7 @@ export type ExitEvent = PresenceEvent
 export type HookWard = Ward & WardReads & {
   /**
    * Whether it's leaving: true from the moment it starts to leave until it has gone, or is shown
-   * again. Always false for a ward no hook shows.
+   * again. Always false for a ward that never leaves: one no hook shows and no presence takes away.
    */
   readonly exiting: Accessor<boolean>
   /**
@@ -90,8 +90,10 @@ export type HookWard = Ward & WardReads & {
    * createEffect(frame.when("exitComplete"), () => trigger.focus())
    * ```
    *
-   * A ward made inside what a presence component takes away never hears its own: it ends as its exit
-   * starts. Those are the boundary's to tell. Not told on a Stage in this probe.
+   * A ward made inside what a presence component takes away hears its own too, after its component
+   * has ended (PW1): Solid ends it as its exit starts, before the leave is told. So listen with `next`
+   * or `each`, which outlive the component; an effect over `when`, made there, has ended with it (PW4),
+   * which development reports, `WARDIC_EXIT_WHEN_UNDER_PRESENCE`. Not told on a Stage in this probe.
    */
   next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
   /** Every `name` of its exits from the call on, for a `for await`. */
@@ -1534,15 +1536,30 @@ const listening = (member: "when" | "next" | "each", kept: Kept, ask: (name: Aut
 const EXIT_NAMES: ReadonlySet<string> = new Set<string>(["exitStart", "exitComplete"])
 
 /** `member` of `watched`'s exits, for one of their names. */
-const watchedExit = (member: "when" | "next" | "each", watched: Watched, event: PresenceEvent): unknown => {
+const watchedExit = (member: "when" | "next" | "each", kept: Kept, watched: Watched, event: PresenceEvent): unknown => {
   if (member === "next") return watched.waiters.wait(event)
   if (member === "each") return eachOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
+  if (DEV) warnsOfExitWhen(kept, event)
   return whenOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
 }
 
+/**
+ * In development, a warning for `when` of an exit asked of a ward made under a presence: an effect over it,
+ * made in the component the presence takes away, is ended with that component, which Solid ends as the exit
+ * starts, before the presence tells it (PW4). Its `next` and `each` outlive the component. Not for one a
+ * presence of the hooks' has taken by then: its leave is that presence's, told while the component lives.
+ */
+const warnsOfExitWhen = (kept: Kept, event: PresenceEvent): void => {
+  if (takenNow(kept)) return
+  report("WARDIC_EXIT_WHEN_UNDER_PRESENCE", exitWhen(event))
+}
+
+const exitWhen = (event: PresenceEvent): string =>
+  `createWard: \`when("${event}")\` was asked of a ward made under a \`<Presence>\`. Solid ends its component as its exit starts, before the leave is told, so an effect over it never runs. Listen with \`next("${event}")\` or \`each("${event}")\`, which outlive the component, and take \`hold()\` there.`
+
 /** `base`, its exits heard of `watched` where the ward was made under a presence. */
-const watchedListening = (member: "when" | "next" | "each", watched: Watched, base: Listening): Listening => (event) => {
-  if (EXIT_NAMES.has(event)) return watchedExit(member, watched, event as PresenceEvent)
+const watchedListening = (member: "when" | "next" | "each", kept: Kept, watched: Watched, base: Listening): Listening => (event) => {
+  if (EXIT_NAMES.has(event)) return watchedExit(member, kept, watched, event as PresenceEvent)
   return base(event)
 }
 
@@ -1564,7 +1581,7 @@ const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor =
     if (Predicate.isNotUndefined(ask) && Predicate.isNotUndefined(instance)) base = listening(member, kept, ask, instance, shared)
     const watched = kept.watched
     let own = base
-    if (Predicate.isNotUndefined(watched)) own = watchedListening(member, watched, base)
+    if (Predicate.isNotUndefined(watched)) own = watchedListening(member, kept, watched, base)
     if (own === shared) return shared
     kept[member] = own
     return own
