@@ -1,6 +1,6 @@
-import type { JSX } from "@solidjs/web"
+// src/lib/wardic.ts: the page's setup, imported by the app's entry before it renders.
 import { CheckFrames, DomLive, FrameLoopMetrics, WardicSpans } from "@wardic/dom"
-import { WardicProvider } from "@wardic/solid"
+import { setupWard } from "@wardic/solid/hooks"
 import { DevTools } from "effect/devtools"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -14,7 +14,7 @@ const reporter = ErrorReporter.make(({ error, attributes }) => console.error(err
 
 /**
  * Wardic's Environment in development: the DOM's, with Effect's own logging, reporting and tracing.
- * Made before the app renders: a provider builds its `env` at once, and `DevTools.layer()` waits for
+ * Made before the page is set up: the page builds its `env` at once, and `DevTools.layer()` waits for
  * its connection as it builds, so its services go in built.
  */
 const devEnv = async () =>
@@ -34,13 +34,8 @@ const devEnv = async () =>
     Layer.succeed(CheckFrames, true),
   )
 
-/** The Environment the app runs on: `devEnv` in development, the DOM's alone in production. */
+/** The Environment the page runs on: `devEnv` in development, the DOM's alone in production. */
 const env = import.meta.env.DEV ? await devEnv() : DomLive
 
-export default function App(props: { readonly children: JSX.Element }) {
-  return (
-    <WardicProvider env={env}>
-      {props.children}
-    </WardicProvider>
-  )
-}
+// Every ward on the page runs on it.
+setupWard({ env })

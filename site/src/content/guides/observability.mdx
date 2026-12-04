@@ -5,13 +5,13 @@ description: Wardic's logs, failure reports, traces and metrics, through Effect'
 
 # Observability
 
-Wardic is built on [Effect](https://effect.website), and speaks its observability: logs, failure reports, traces and metrics. It installs no logger or reporter of its own. The provider's `env` takes any Layer that gives Wardic's services, so an app merges Effect's own beside `DomLive`:
+Wardic is built on [Effect](https://effect.website), and speaks its observability: logs, failure reports, traces and metrics. It installs no logger or reporter of its own. The page's `env`, given to `setupWard` once before the app renders (on Solid 1, the provider's `env`), takes any Layer that gives Wardic's services, so an app merges Effect's own beside `DomLive`:
 
 <CodeTabs sample="observability" />
 
 That's a development setup, so it's given under `import.meta.env.DEV` alone: in production, the app runs on plain `DomLive`, and the devtools never load.
 
-A provider builds its `env` at once, as its first element renders, so each Layer in it must build without waiting. `DevTools.layer()` waits for its connection as it builds, for up to a second when the devtools aren't open, so the sample builds it before the app renders, with `Layer.buildWithScope`, and gives its services with `Layer.succeedContext`. Any Layer that waits as it builds goes in the same way: given as it is, it fails the first element with an error saying so.
+The page builds its `env` at once, as a provider does, so each Layer in it must build without waiting. `DevTools.layer()` waits for its connection as it builds, for up to a second when the devtools aren't open, so the sample builds it first, with `Layer.buildWithScope`, and gives its services with `Layer.succeedContext`. Any Layer that waits as it builds goes in the same way: given as it is, it fails with an error saying so, `[WARDIC_ENV_ASYNC]`.
 
 ## Logs
 
@@ -23,15 +23,15 @@ Effect's defaults are production's: Wardic's Debug logs are dropped, and its war
 
 Its warnings point at a mistake, for example:
 
-- `wardic.interpolator`: a pair of values that can't be blended, such as `10px` and `50%`, switches at the first frame.
-- In development only, `wardic.style`: a `transform` string is dropped while `style` sets a transform key, such as `x` or `scale`.
-- In development only, a prop whose [Feature](/guides/features) no provider above it gives, nor, on Solid 1, a `LazyWardic`.
+- `[WARDIC_CANT_BLEND]`: a pair of values that can't be blended, such as `10px` and `50%`, switches at the first frame.
+- In development only, `[WARDIC_TRANSFORM_STRING_DROPPED]`: a `transform` string is dropped while `style` sets a transform key, such as `x` or `scale`.
+- In development only, `[WARDIC_FEATURE_MISSING]`: a prop whose [Feature](/guides/features) no provider above it gives, nor, on Solid 1, a `LazyWardic`.
 
-A production build leaves development's notes out. Two errors an app can hit, an `env` that waits as it builds and a `wardic.create` component that doesn't forward its ref, say one line there and the whole fix in development.
+Each one a mistake of the app's causes has a code, `[WARDIC_…]`, with a page under [Diagnostics](/diagnostics) that says what it means and how to fix it; on Solid 2 it's on Solid's diagnostics channel too. A production build leaves development's notes out. Two errors an app can hit, an `env` that waits as it builds and a `wardic.create` component that doesn't forward its ref, say one line there and the whole fix in development.
 
 ## Failures
 
-Every failure Wardic stops is logged at Error, and handed to the app's `ErrorReporter`s: a failed animation (`wardic.spine: a leg failed`), a callback that threw (`wardic.gesture: onTap failed`), an exit, a drag's release, a layout pass, a lazy load of Features. An interruption, such as a new target or an unmount, is neither. A reporter made with `ErrorReporter.make` hears each failure once, even when it crosses two of Wardic's boundaries.
+Every failure Wardic stops is logged at Error, and handed to the app's `ErrorReporter`s: a failed animation (`wardic.spine: a leg failed`), a function of the app's that threw (`[WARDIC_CALLBACK_THREW]`: a callback, a mixer, an easing, a function variant), an exit, a drag's release, a layout pass, a lazy load of Features. An interruption, such as a new target or an unmount, is neither. A reporter made with `ErrorReporter.make` hears each failure once, even when it crosses two of Wardic's boundaries.
 
 ## Traces and metrics
 
