@@ -5,9 +5,9 @@ description: Every Motion for React API, its name in Wardic, and where Wardic di
 
 # Coming from Motion
 
-Wardic is Motion for React's API on Solid. The props and the components keep Motion's names, and a `w.div` takes what a `motion.div` takes, with the Features its Wardic instance gives. What changes comes from Solid:
+Wardic is Motion for React's API on Solid. The keys keep Motion's names: on Solid 2, a ward takes what a `motion.div` takes, made of runes, each one job, and spread on its element; on Solid 1, a `w.div` does, with the Features its Wardic instance gives. What changes comes from Solid:
 
-- **A component runs once.** Nothing re-renders: Wardic reads its props as they change. A value you move by hand is a signal given in `style`, not a motion value.
+- **A component runs once.** Nothing re-renders: Wardic reads its values as they change. A value you move by hand is a signal given in a ward's `style`, not a motion value.
 - **Hooks are `create*` primitives,** as Solid names them: `useScroll` is `createScroll`.
 - **On Solid 2, events come from the element's ward,** `next(name)` and `when(name)`, not from callback props.
 
@@ -19,33 +19,33 @@ The same card, in all three:
 
 | Motion | Wardic |
 | --- | --- |
-| `motion.div` | `w.div`, from a Wardic instance, `makeWard({ features, elements })` (on Solid 1, `createWardic(features)`), with the Features it was given. `wardic.div` has every Feature. |
-| `m.div` under `<LazyMotion features={domAnimation}>` | `w.div` from `makeWard({ features: domAnimation, elements })`, typed to those Features; or the binding's `w.div` under a `<WardicProvider features={[domAnimation]}>`, or on Solid 1 a `<LazyWardic>` |
-| `<LazyMotion features={() => import(…)}>` | A load in a Wardic instance's list, `makeWard({ features: [domAnimation, () => import("./features.ts").then((m) => m.drag)], elements })`, or a provider's `features={…}` for a section (on Solid 1, a `<LazyWardic>`'s too): its elements animate at once, and each Feature takes effect as it arrives. |
-| `<LazyMotion strict>` | `strict` on `WardicProvider`, or on Solid 1 `LazyWardic`: a `wardic.*` element below it throws in development. |
+| `motion.div` | On Solid 2, a ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on a plain `<div>`: it loads the Features its config uses as it's used. On Solid 1, `w.div`, from a Wardic instance, `createWardic(features)`, with the Features it was given. `wardic.div` has every Feature. |
+| `m.div` under `<LazyMotion features={domAnimation}>` | On Solid 2, `makeWard({ features: domAnimation })`'s `createWard`, its wards bringing those Features at once; given `elements`, a `w.div` typed to them. On Solid 1, `w.div` from `createWardic(domAnimation)`, or the binding's `w.div` under a `<LazyWardic>` |
+| `<LazyMotion features={() => import(…)}>` | On Solid 2, nothing: each ward loads its Features as it first uses them; or a load among `makeWard`'s, `makeWard({ features: [domAnimation, () => import("./features.ts").then((m) => m.drag)] })`. On Solid 1, a load in a Wardic instance's list, or a `<LazyWardic>`'s. Values animate at once, and each Feature takes effect as it arrives. |
+| `<LazyMotion strict>` | `strict` in the page's setup (`makeWard`, `setupWard`) or on a `WardicProvider`, or on Solid 1 `LazyWardic`: a `wardic.*` element below it throws in development. |
 | `domAnimation`, `domMax` | The same: `domAnimation` is hover, press, focus and in-view, `domMax` every Feature. |
 | (none) | A Feature per gesture, `hover`, `press`, `focus`, `inView`, `pan` and `drag`, and `layout` and `colors` (every CSS colour space beyond hex, `rgb()`, `hsl()` and the colour names). |
-| `motion.create(Component)`, with `forwardMotionProps` or `type: "svg"` | `w.create(Component)`, with the same options. |
+| `motion.create(Component)`, with `forwardMotionProps` or `type: "svg"` | On Solid 2, a ward spread on the component, which passes `props.ref` and `props.style` to its element; or `w.create(Component)`, with the same options. On Solid 1, `w.create(Component)`. |
 | `isMotionComponent`, `unwrapMotionComponent`, `isValidMotionProp` | `isWardicComponent`, `unwrapWardicComponent`, `isValidWardicProp` |
-| (none) | A ward on your own element: on Solid 2, `w.ward(config)`, spread or given to a `w.*` element as `wardRef`; on Solid 1, `w.createWard(config)` spread onto it, or the `use:w` directive. |
+| (none) | On Solid 2, a rune: one job of a ward's config, `createRune({ … })`, made once and joined with others in any ward. On Solid 1, a ward on your own element: `w.createWard(config)` spread onto it, or the `use:w` directive. |
 
-Motion's Features load for the whole page. Wardic's are a Wardic instance's, chosen in the module that makes it, or a section's, so a page ships only the Features its own elements use.
+Motion's Features load for the whole page. On Solid 2, each ward loads the ones it uses; on Solid 1, they're a Wardic instance's, chosen in the module that makes it, or a section's. Either way, a page ships only the Features its own elements use.
 
 ## Components
 
 | Motion | Wardic |
 | --- | --- |
-| `<AnimatePresence>`: `mode`, `custom`, `propagate`, `initial`, `onExitComplete`, `anchorX`, `anchorY`, `presenceAffectsLayout` | On Solid 2, `<Presence>`, from `@wardic/solid/hooks`: `wait` or `pop` for `mode`, a corner of `pop`'s (`pop="bottom-right"`) for `anchorX` and `anchorY`, `enter={false}` for `initial={false}`, `affectsLayout` for `presenceAffectsLayout`, `custom` and `propagate` the same, and for `onExitComplete`, `presence.next("exitComplete")`, from a [`createPresence`](/reference/solid/presence/create-presence) given as its `ref`. On Solid 1, `<AnimatePresence>`, the same. Around many children, each DOM node is one: a `<For>`'s items, a `<Show>`'s child. A `key` on the element lets one that comes back mid-exit start where its leaver is. |
-| `usePresence`, `useIsPresent`, `usePresenceData` | The same names on Solid 1. On Solid 2, a ward under a presence: `ward.exiting()` for `useIsPresent`, `ward.hold()` for `safeToRemove`, and a function variant's `custom` for the presence's data. |
-| `<LayoutGroup id inherit>` | The same. |
-| `<Reorder.Group>`, `<Reorder.Item>` | The same, with a keyboard reorder built in. `onReorderEnd` is told once a reorder ends with a changed order, the moment to save it. |
-| `<MotionConfig>`: `transition`, `reducedMotion`, `skipAnimations`, `transformPagePoint`, `isValidProp` | `<WardicConfig>`, with the same props. |
+| `<AnimatePresence>`: `mode`, `custom`, `propagate`, `initial`, `onExitComplete`, `anchorX`, `anchorY`, `presenceAffectsLayout` | On Solid 2, by who removes the element ([Exit animations](/guides/presence)): a ward's own `show` for what your state shows, `createWards` for a list, `createPresence` for one value at a time, and `<Presence>`, from `@wardic/solid/hooks`, round what someone else removes: `wait` or `pop` for `mode`, a corner of `pop`'s (`pop="bottom-right"`) for `anchorX` and `anchorY`, `enter={false}` for `initial={false}`, `affectsLayout` for `presenceAffectsLayout`, `custom` and `propagate` the same, and for `onExitComplete`, `presence.next("exitComplete")`, from a [`createPresenceRef`](/reference/solid/hooks/presence#createpresenceref) given as its `ref`. On Solid 1, `<AnimatePresence>`, the same: around many children, each DOM node is one, a `<For>`'s items, a `<Show>`'s child, and a `key` on the element lets one that comes back mid-exit start where its leaver is. |
+| `usePresence`, `useIsPresent`, `usePresenceData` | The same names on Solid 1. On Solid 2, a ward a hook shows hears its own leave: `ward.exiting()` for `useIsPresent`, `ward.hold()` for `safeToRemove`, and a function variant's `custom` for the presence's data. |
+| `<LayoutGroup id inherit>` | On Solid 2, `createLayoutGroup(id, { inherit })`, a rune for a ward or round what its `within` builds; `<LayoutGroup>` is the same over it. On Solid 1, the same. |
+| `<Reorder.Group>`, `<Reorder.Item>` | On Solid 2, `createReorder({ each, onReorder })`, spread on the list, and `list.item(value)`, a rune of each row's ward; on Solid 1, `<Reorder.Group>` and `<Reorder.Item>`. A keyboard reorder is built in, and a reorder's end with a changed order, the moment to save it, is told: an effect over `list.when("reorderEnd")`, or Solid 1's `onReorderEnd`. |
+| `<MotionConfig>`: `transition`, `reducedMotion`, `skipAnimations`, `transformPagePoint`, `isValidProp` | On Solid 2, `createConfigScope({ … })`, a rune for a ward or round what its `within` builds, and `setupWard` for the whole page; `<WardicConfig>` is the same over it. On Solid 1, `<WardicConfig>`, with the same props. |
 
 ## Hooks
 
 | Motion | Wardic |
 | --- | --- |
-| `useMotionValue(0)` | A signal, given in `style`. |
+| `useMotionValue(0)` | A signal, given in a ward's `style`. |
 | `useTransform(value, input, output, options)` | `createTransform(value, input, output, options)` |
 | `useSpring(value, options)`, `.jump(v)` | `createSpring(value, options)`, the same `jump(v)` |
 | `useFollowValue(value, transition)` | `createFollowValue(value, transition)` |
@@ -54,17 +54,19 @@ Motion's Features load for the whole page. Wardic's are a Wardic instance's, cho
 | `useCycle(…)` | `createCycle(…)`, its value an accessor |
 | `useInView`, `usePageInView` | `createInView`, `createPageInView` |
 | `useReducedMotion`, `useReducedMotionConfig` | `createReducedMotion`, `createReducedMotionConfig` |
-| `useWillChange()` | `createWillChange()`, given as `style={{ "will-change": willChange }}` |
+| `useWillChange()` | `createWillChange()`, given in a ward's `style` as `"will-change"` |
 | `useAnimate()` | `createAnimate()`, its scope given as `ref={scope}`. Sequences, `stagger`, and the controls (`pause`, `play`, `time`, `speed`…) are Motion's. |
 | `useAnimationControls()` | `createAnimationControls()` |
-| `useDragControls()` | `createDragControls()` |
+| `useDragControls()` | On Solid 2, a grip, `createGrip(ward)`, a rune of the grip's own ward inside the one it drags. On Solid 1, `createDragControls()`. |
 | `useInstantTransition`, `useInstantLayoutTransition`, `useResetProjection` | `createInstantTransition`, `createInstantLayoutTransition`, `createResetProjection` |
-| `addScaleCorrector(…)` | `<WardicProvider scaleCorrectors={…}>`, the same entries |
+| `addScaleCorrector(…)` | `scaleCorrectors` in the page's setup (`setupWard`), or a provider's, the same entries |
 | `stagger`, `arc`, `cubicBezier`, `easeOut`, … | The same exports. |
 
 ## Props
 
 The props keep Motion's names and meanings: `initial`, `animate`, `exit`, `variants`, `custom`, `transition` and its per-value entries (`default`, `layout`), the `while*` props, `viewport`, `layout`, `layoutId`, `layoutScroll`, `layoutRoot`, `layoutDependency`, `layoutCrossfade`, `drag` and its options, `propagate`, `transformTemplate` and `onUpdate`. Keyframes, `times`, `ease`, `transitionEnd`, `delayChildren: stagger(…)`, `path: arc(…)` and `type: "inertia"` work as Motion's do.
+
+**On Solid 2, they're a rune's keys,** `createRune({ whileHover: { y: -4 } })`, and a style value goes by its CSS name, `"box-shadow"`, not `boxShadow`. A parent's children are followers: each names its leader with `follow: list`, and the leader times them with `followers` (`stagger`, `delay` and `order` for `staggerChildren`, `delayChildren` and `when`).
 
 **Callbacks.** On Solid 2, the element's ward gives each of Motion's callbacks as an event: `await card.next("tap")`, or an effect over `card.when("hover")`. On Solid 1, an element takes the callbacks (`onHoverStart`, `onTap`, `onDrag`, `onViewportEnter`, …), each called at its event with `(event, info)`, and `info.point` in the viewport's coordinates.
 
@@ -79,11 +81,11 @@ The props keep Motion's names and meanings: `initial`, `animate`, `exit`, `varia
 - **A value you move is never written to.** It's an input the element follows; what Wardic draws comes out of the element's ward, `ward.read(key)` on Solid 2 and `ward.value(key)` on Solid 1.
 - **`reducedMotion` is followed as it changes,** where Motion reads it once, as each element mounts.
 - **An interrupted path lands back on its line.** An axis the target leaves out, `y` under `animate={{ x }}`, ends where the path in flight was taking it, where Motion's ends where the Retarget caught it, a little further off each time.
-- **A drag the page takes away doesn't fling.** When the browser takes the pointer (a `pointercancel`: the page scrolling under a touch), the drag ends where it is with no throw, and `onDragEnd`'s info says how it ended, `endedBy: "cancel"`, where Motion's flings as if it were let go.
+- **A drag the page takes away doesn't fling.** When the browser takes the pointer (a `pointercancel`: the page scrolling under a touch), the drag ends where it is with no throw, and its end says how it ended, `endedBy: "cancel"`, where Motion's flings as if it were let go.
 - **A locked drag starts at its lock.** With `dragDirectionLock`, the drag starts once its axis is decided and claims only that axis, so a card that drags sideways inside a sheet that drags down doesn't start on a vertical swipe.
 - **Space presses too,** as a button takes it, beside Motion's Enter.
 - **`skipAnimations` lands everything,** layout animations and springs included, which Motion's leaves animating.
-- **Mount animations play before hydration.** On a server-rendered page, an element's entrance plays from the first paint, from CSS Wardic writes into the page, and the client takes it over mid-flight. `appear={false}` turns it off.
+- **Mount animations play before hydration.** On a server-rendered page, an element's entrance plays from the first paint, from CSS Wardic writes into the page, and the client takes it over mid-flight. `appear: false` turns it off.
 - **A target's own `transition` counts in `animate`.** `animate(el, { x: 100, transition: { duration: 1 } }, { delay: 0.2 })` runs a 1 s tween after 0.2 s: the options' fields are laid over the target's. Motion's `animate` runs on the options alone. Its `transitionEnd` is set before the animation is told it landed, and a `cancel()` puts it back.
 - **An animation that loses a key to a later one mid-flight ends.** As in Motion, it never resolves and its `onComplete` never comes. Once the keys it still draws have landed, its `state` reads `"idle"`, as after a `stop()`, so a scope's `settled()` and a Foldkit Command stop waiting on it. Motion's reads its first value's state, and ends nothing.
 - **Many like elements run as one.** Motion's `animate(elements, …)` runs each element on its own. `createBatch` animates hundreds or thousands of them as one Batch, a change to all their targets costing about a twentieth of what it does one at a time: see [Many elements at once](/guides/batches).
