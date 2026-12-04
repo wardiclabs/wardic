@@ -246,9 +246,9 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
     code: "WARDIC_STYLE_BESIDE_SPREAD",
     group: "Refs and spread",
-    summary: "A ward's `style` was replaced: by a `style` beside its spread, or by a component that doesn't pass `props.style` on.",
-    why: "A ward's spread gives its Subject a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the Subject.",
-    repair: "Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to the element it renders with `props.ref`.",
+    summary: "A ward was handed an element that never read its `style`: a `style` beside its spread replaced it, a component didn't pass `props.style` on, or the ward was called with the element and not spread.",
+    why: "A ward's spread gives its Subject a `style` too: its initial values, and the styles it keeps. A `style` written after the spread replaces it, as any later prop does, so those never reach the Subject. A ward called with an element (`ward(el)`), as 2.x's could be, hands it the element with no spread at all; the check can't tell that from a replaced style.",
+    repair: "Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`. A component the ward is spread on passes `props.style` to the element it renders with `props.ref`. An element the app doesn't render, the page's root or a portal's host, is given with a rune's `subject`: `createWard({ subject: () => document.documentElement })`.",
     example: {
       before: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card} style={{ width: "40px" }} />\n}',
       after: 'import { createWard } from "@wardic/solid/hooks"\n\nexport const Card = () => {\n  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } })\n  return <div {...card.with({ style: { width: "40px" } })} />\n}',

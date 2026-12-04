@@ -797,7 +797,7 @@ const EXIT_FORM_MIXED =
   "createWard: the ward's `exit` and its `animate` are written in different forms, a variant name and a values map, so its exit can't be laid over its `animate`: a key the exit doesn't name falls back to its `initial` as it leaves, and its followers are handed no name. Write the exit as its `animate` is: a variant (`exit: \"gone\"`, with `gone` in its variants) under a name, or a values map under a values map."
 
 const STYLE_BESIDE =
-  "createWard: the ward's `style` was replaced: a `style` beside its spread (`<div {...ward} style={…}>`), or a component that doesn't pass `props.style` on. Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`."
+  "createWard: the ward was handed an element that never read its `style`: a `style` beside its spread (`<div {...ward} style={…}>`), a component that doesn't pass `props.style` on, or the ward called with the element (`ward(el)`) and not spread. Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`; give an element the app doesn't render, the page's root, with a rune's `subject` (`createWard({ subject: () => el })`)."
 
 const UNFORWARDED =
   "createWard: a ward was spread on a component that never called its `ref`, so no element is its and nothing it says will move. The component must pass `props.ref` to the element it renders (`<div ref={props.ref}>`), or spread its props on that element whole."

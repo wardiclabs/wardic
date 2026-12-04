@@ -11,6 +11,9 @@
 //   an ask: an effect over it, made in the component the boundary takes away, is ended before the exit's told.
 // - WK8: its `next` and `each` of its exits aren't, nor its `when` of another event, nor the `when` of its
 //   exit asked of a `show` ward under a `<Presence>`, or of a ward with no presence around it.
+// - WK9: a ward called with an element (`ward(el)`), not spread, is WARDIC_STYLE_BESIDE_SPREAD too, as the
+//   check can't tell it from a replaced style: its message names `subject`, the way to give an element the
+//   app doesn't render. A ward given one by `subject` isn't reported.
 //
 // WK3 and WK4, WARDIC_WARD_NEVER_PLACED (a ward spread on nothing by its owner's settle), went back to the
 // owner: it fired on a ward spread inside a `<Show>` closed at the settle, a dialog's, made where it's drawn.
@@ -154,4 +157,40 @@ describe("development's checks on a hook ward's making and placing", () => {
     })
     expect(times).toBe(0)
   })
+
+  it("WK9: a ward called with an element is reported naming subject; one given it by subject isn't", async () => {
+    const code = "WARDIC_STYLE_BESIDE_SPREAD"
+    allowDiagnostic(code, "WK9 calls a ward with an element on purpose")
+    const called = document.body.appendChild(document.createElement("div"))
+    const given = document.body.appendChild(document.createElement("div"))
+    try {
+      const messages = await messagesDuring(code, () => {
+        createRoot(() => {
+          const page = createWard({ animate: { opacity: 1 } })
+          page(called)
+          createWard({ subject: given, animate: { opacity: 1 } })
+        })
+      })
+      expect(messages.length, "the call reported, the subject not").toBe(1)
+      expect(messages[0], "the fix it names").toContain("`subject`")
+    } finally {
+      called.remove()
+      given.remove()
+    }
+  })
 })
+
+/** The messages Solid's channel carried for `code` while `run` ran and settled. Its prints kept off the console. */
+const messagesDuring = async (code: string, run: () => void): Promise<ReadonlyArray<string>> => {
+  const capture = OBSERVE!.diagnostics.capture()
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  let events: ReadonlyArray<DiagnosticEvent> = []
+  try {
+    run()
+    await settle()
+  } finally {
+    events = capture.stop()
+    warn.mockRestore()
+  }
+  return events.filter((event) => (event.code as string) === code).map((event) => event.message)
+}
