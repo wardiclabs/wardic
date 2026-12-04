@@ -1,5 +1,22 @@
 # @wardic/solid
 
+## 3.0.0-next.2
+
+### Patch Changes
+
+- e323e0e: A ward a hook shows leaves by its exit laid over its `animate`. A `show` ward, `createPresence`'s ward and a `createWards` row played their exit as a change of `animate`, so a key the exit didn't name went back to its `initial`: an exit naming opacity alone slid the element back to where it entered from as it faded, and under reduced motion jumped there first, and a toast whose exit shrank it slid down as it went. Now a key the exit doesn't name keeps its shown value, as under `<Presence>` and in Motion, on the page and on a Stage, and a follower of a leader that leaves by its `initial` keeps its own the same way. `animate`'s own rule is unchanged: a key a new `animate` leaves out still goes back to its base.
+
+  The rule is core's, `VariantTarget.exitOver` in `@wardic/core/unstable` (`pipe(exit, VariantTarget.exitOver(shown))`), for every binding whose ward leaves while it's alive: names over names are one list, a values map over a values map one map. A name and a values map can't be laid over each other: such a ward leaves by its exit alone, as before, and development reports `WARDIC_EXIT_FORM_MIXED`, asking for the exit in its `animate`'s form.
+
+- 53f83c9: A hover watch begun with the pointer already over its target starts at the pointer's first move. Core's hover turned on only at the pointer's coming over (`pointerenter`), so a ward given an element the pointer was already on, as a page-wide pointer's ward on the document is after hydration, heard no `hoverStart` and no `hover` until the pointer left and came back. Now a move over the target with no button pressed, while the hover is off, starts it as the coming over would, at that move's point, and is its first `hover` move too. A pressed move doesn't, as it may be a captured pointer's from elsewhere, nor a finger's, nor one while a drag is active, as no coming over would. `Recognizer.hover`, `watchHover` and `watchHoverAmong` (a Batch's members) all take it.
+- 3aa8d9a: A ward under a `<Presence>` hears its own leave, and the docs and skills now say how. Solid ends the component a `<Presence>` takes away as its exit starts, before the leave is told, so an effect made there over the ward's `when("exitStart")` has ended by then and never runs. The ward's `next` and `each` of its exits outlive the component, and its `hold()` holds the leave, so that's where a page under a router's `<Presence>` does its work at the leave's start: `page.next("exitStart").then(() => { const release = page.hold(); … }, () => {})`, the second for a page that goes without leaving, its boundary unmounted with it, when `next` rejects with an `AbortError`. In development, `when` of an exit asked of such a ward reports `WARDIC_EXIT_WHEN_UNDER_PRESENCE`, pointing to `next` and `each`. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs as before. `wardic-migrate` ports `usePresence` by which of the two a ward is, and `wardic-solid`'s `from-motion.md` and `lists-and-presence.md` say the same.
+- b5740e3: `WARDIC_STYLE_BESIDE_SPREAD` names `subject`. A ward called with an element (`ward(el)`), as 2.x's could be, is handed the element with nothing reading its `style`, which the check can't tell from a style beside its spread, so it was reported as a replaced style. Its message and its page now name that case too, and the fix for it: an element the app doesn't render, such as the page's root, is given with a rune's `subject` (`createWard({ subject: () => document.documentElement })`).
+- 425929f: The skills say where a ward on an element the app doesn't render is made: given its Subject by `subject` (the page's root, a portal's host) and only listening, it's made in the hook that holds what it hears, which gives that as state or the ward's `when` memos, not the ward. `wardic-solid`'s rules and its finish check allow it; `wardic-migrate` ports 2.x's `ward(config)` called with such an element to it.
+- Updated dependencies [e323e0e]
+- Updated dependencies [53f83c9]
+  - @wardic/core@1.5.0-next.2
+  - @wardic/dom@1.5.0-next.2
+
 ## 3.0.0-next.1
 
 ### Minor Changes
