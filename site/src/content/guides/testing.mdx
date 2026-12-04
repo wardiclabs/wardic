@@ -5,7 +5,7 @@ description: Test components that animate with your own test runner, moving time
 
 # Testing
 
-Wardic runs in a component test as it does on a page. Render under a provider with `DomLive` in jsdom or happy-dom, and fake the timers to move time yourself. These tests run with Vitest in jsdom, on both bindings, as part of Wardic's own test suite:
+Wardic runs in a component test as it does on a page. Render each test's component in a page of its own, `createWardicScope({ env: DomLive })` (on Solid 1, under a provider with `DomLive`), in jsdom or happy-dom, and fake the timers to move time yourself. These tests run with Vitest in jsdom, on both bindings, as part of Wardic's own test suite:
 
 <CodeTabs sample="testing" />
 
@@ -18,8 +18,9 @@ Wardic draws on animation frames, and fake timers fake them with the rest. After
 - `await vi.advanceTimersByTimeAsync(100)` moves time on 100 ms, frame by frame, and each element's `style` is then what the page would draw. Await it: there's work between frames that isn't timed, and `vi.advanceTimersByTime` alone moves nothing.
 - An animation starts on the frame after it's asked for, so a 0.2 s one lands a frame after 200 ms: move past the end to see it land.
 - The values are the same on every run.
+- On Solid 2's hooks, a ward fetches each Feature it uses, a gesture's or layout's, as it's made: a module's import, which fake timers don't move. Before a gesture, `await vi.dynamicImportSettled()`, as the tests above do. A ward from your own `makeWard` module has its Features at once, with nothing to wait for. Values animate with no Feature, so a fade needs no wait.
 
-If a test stubs `requestAnimationFrame` itself instead, move `performance.now()` with its frames. Wardic reads a frame that runs well after its timestamp as late, because a long task held it, and leaves that time out of the first steps of anything that starts in it. With the real clock running on past the stubbed frames, the values would change from run to run. Fake timers move both together. A test with its own stub does it like this, before it renders, since Wardic picks up `requestAnimationFrame` as its provider starts:
+If a test stubs `requestAnimationFrame` itself instead, move `performance.now()` with its frames. Wardic reads a frame that runs well after its timestamp as late, because a long task held it, and leaves that time out of the first steps of anything that starts in it. With the real clock running on past the stubbed frames, the values would change from run to run. Fake timers move both together. A test with its own stub does it like this, before it renders, since Wardic picks up `requestAnimationFrame` as its page starts, a Wardic scope as it's made or a provider:
 
 ```ts
 let now = 1000
@@ -44,7 +45,7 @@ After the test, `vi.restoreAllMocks()` and `vi.unstubAllGlobals()` put the real 
 
 ## Skipping the animations
 
-To test what a component shows rather than how it moves, wrap it in `<WardicConfig skipAnimations>`. Every animation lands on its next frame, exits and layout animations included, so after one frame each element is at its end. Put it in the test's provider once, and every test gets it.
+To test what a component shows rather than how it moves, give the test's page `skipAnimations: true`, as the last test above does (on Solid 1, wrap it in `<WardicConfig skipAnimations>`). Every animation lands on its next frame, exits and layout animations included, so after one frame each element is at its end. Put it in the page every test renders in, and every test gets it.
 
 ## Gestures
 
@@ -59,7 +60,7 @@ jsdom and happy-dom don't lay anything out: every box measures 0. jsdom has no `
 
 ## Reduced motion
 
-Give the test's provider `reducedMotion="always"`. jsdom has no `matchMedia`, so there `"user"` never reduces. In a browser test, emulate the system setting instead, as Playwright's `page.emulateMedia({ reducedMotion: "reduce" })` does.
+Give the test's page `reducedMotion: "always"` (on Solid 1, its provider `reducedMotion="always"`). jsdom has no `matchMedia`, so there `"user"` never reduces. In a browser test, emulate the system setting instead, as Playwright's `page.emulateMedia({ reducedMotion: "reduce" })` does.
 
 ## @wardic/test
 
