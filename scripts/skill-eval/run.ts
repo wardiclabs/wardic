@@ -50,22 +50,29 @@ const sh = (cmd: string, argv: ReadonlyArray<string>, cwd: string): string => {
 }
 
 /**
- * Runs `cmd` to its end without throwing: its exit code, stdout and stderr, written to `<log>.out` and
- * `<log>.err` and read back once it exits. Files, not pipes: a pipe a child's own child still held open kept
- * a run waiting long after the agent had exited.
+ * Runs `cmd` to its end without throwing: its exit code, stdout and stderr, written to `<log>.out`,
+ * `<log>.err` and `<log>.code` by a shell around it, and read back once the code is there. Files, not pipes,
+ * and the code file, not the child's events: a pipe a child's own child held open, and then a child that had
+ * exited but was never reaped (its `exit` never told), each kept a run waiting long after the agent was done.
+ * `cmd` and `argv` reach the shell as its arguments (`"$0" "$@"`), never inside its script.
  */
 const run = (cmd: string, argv: ReadonlyArray<string>, cwd: string, timeoutMs: number, log: string): Promise<{ readonly code: number | null; readonly out: string; readonly err: string }> =>
   new Promise((resolve) => {
-    const outFd = openSync(`${log}.out`, "w")
-    const errFd = openSync(`${log}.err`, "w")
-    const child = spawn(cmd, argv, { cwd, stdio: ["ignore", outFd, errFd] })
-    const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs)
-    child.on("exit", (code) => {
-      clearTimeout(timer)
-      closeSync(outFd)
-      closeSync(errFd)
-      resolve({ code, out: readFileSync(`${log}.out`, "utf8"), err: readFileSync(`${log}.err`, "utf8") })
-    })
+    const started = Date.now()
+    // A name of this run's own, so a code file an earlier run left can't answer for it.
+    const codeFile = `${log}.${started}.code`
+    const script = `"$0" "$@" > "${log}.out" 2> "${log}.err"; echo $? > "${codeFile}"`
+    // Its own process group, so the deadline stops the agent and whatever it started.
+    const child = spawn("sh", ["-c", script, cmd, ...argv], { cwd, stdio: "ignore", detached: true })
+    const poll = setInterval(() => {
+      const done = existsSync(codeFile)
+      if (!done && Date.now() - started < timeoutMs) return
+      clearInterval(poll)
+      if (!done && child.pid !== undefined) process.kill(-child.pid, "SIGTERM")
+      const read = (file: string): string => (existsSync(file) ? readFileSync(file, "utf8") : "")
+      const code = done ? Number(readFileSync(codeFile, "utf8").trim()) : null
+      resolve({ code, out: read(`${log}.out`), err: read(`${log}.err`) })
+    }, 2000)
   })
 
 /** `items`, each through `work`, `limit` at a time, in order. */
@@ -182,7 +189,10 @@ const runAgents = async (): Promise<void> => {
   await pooled(entries, Number(option("concurrency", "5")), async (entry) => {
     const prompt = TASKS[entry.task]! + instructions(entry.arm)
     const started = Date.now()
-    const result = await run("claude", agentArgs(prompt, model, ["Read", "Edit", "Write", "Glob", "Grep", "Bash(npx tsc:*)"], latest.templates[entry.arm]), entry.dir, 40 * 60_000, join(entry.dir, "agent"))
+    // `cd` beside `tsc`: an agent typechecks as `cd <its app> && npx tsc …`, which `tsc` alone was refused.
+    // Nothing that reads outside its app (`cat`, `ls`, `grep`): the arm without the skills could read them so.
+    const tools = ["Read", "Edit", "Write", "Glob", "Grep", "Bash(cd:*)", "Bash(npx tsc:*)", "Bash(npm run typecheck:*)"]
+    const result = await run("claude", agentArgs(prompt, model, tools, latest.templates[entry.arm]), entry.dir, 40 * 60_000, join(entry.dir, "agent"))
     writeFileSync(join(entry.dir, "agent.json"), result.out)
     console.log(`skill-eval: ${entry.task}-${entry.arm}-${entry.rep} ended (${result.code}) in ${Math.round((Date.now() - started) / 1000)} s`)
   })

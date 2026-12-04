@@ -32,7 +32,7 @@ Each rule's tier says what catches it: **type** (the compiler), **code** (a `[WA
 4. **A rune is made once, for what it describes:** in a module when it depends on nothing, once in a hook when it depends on the hook's state, by a function for each Subject when it depends on which Subject. Never in JSX or in a spread. Review.
 5. **A follower is written out beside its leader:** `createWard({ follow: panel }, turns)`. Review.
 6. **A ward is spread on its one Subject,** `<li {...row} />`. A style goes through the ward, `{...row.with({ style })}` or its own `style`, and a component a ward is spread on passes `props.ref` and `props.style` to its element. Code: `WARDIC_WARD_ON_TWO_SUBJECTS`, `WARDIC_STYLE_BESIDE_SPREAD`, `WARDIC_REF_NOT_CALLED`.
-7. **A ward's keys are checked where they're written:** a misspelt or foreign key is an error at the call. Type.
+7. **A ward's keys are checked where they're written:** a misspelt or foreign key is an error at the call. A style value goes by its CSS name, `"box-shadow"` and `"background-color"` as Solid's `style` takes them, not Motion's camelCase `boxShadow`, which is "isn't a value a ward on the page animates". Type.
 8. **A rune listens in its `ref`,** and a ward's reads are read where they're followed: in JSX, a memo or an effect. Type for a handler in a rune's `props`; code for a read too early, `WARDIC_RUNE_READ_TOO_EARLY`.
 9. **Nothing is set up:** importing the hooks gives the page the DOM's Environment, and each ward brings the Features its own config uses. A provider is for a test or a second Environment; the whole page's settings are `setupWard` or `makeWard`. Review.
 

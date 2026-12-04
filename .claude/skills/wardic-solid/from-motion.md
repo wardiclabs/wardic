@@ -47,6 +47,7 @@ function Card() {
 | `useDragControls`, `dragListener={false}` | `createGrip(row)`, the grip's own ward |
 | `onHoverStart`, `onTap`, `onAnimationComplete`, … | The ward's events: an effect over `ward.when("hoverStart")`, or `await ward.next("settled")`. See [events.md](events.md) |
 | Hover or press state kept by hand | `ward.hovering()`, `ward.pressing()` |
+| A style value's camelCase name, `boxShadow`, `backgroundColor` | Its CSS name, `"box-shadow"`, `"background-color"`, in a target as in `style` (`x`, `y`, `scale`, `rotate` and `opacity` keep their names) |
 | `useMotionValue`, `useTransform`, `useSpring`, `useScroll`, `useAnimate` | The main entry's `create*` (`createTransform`, `createSpring`, `createScroll`, `createAnimate`): https://next.wardic.dev/motion#hooks |
 
 ## Porting a component
