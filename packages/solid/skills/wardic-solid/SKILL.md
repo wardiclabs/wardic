@@ -25,7 +25,7 @@ Ward and rune are the language. Solve a motion problem with a ward or a rune; wh
 Each rule's tier says what catches it: **type** (the compiler), **code** (a `[WARDIC_…]` diagnostic in development), **review** (no tool does: you hold it).
 
 1. **A ward is made where its Subject is drawn:** in a component's body, or a row's callback, beside the markup it's spread on. Review; a ward made with no owner at all is code, `WARDIC_WARD_WITHOUT_OWNER`.
-2. **An app's hooks hold state and give runes:** accessors, actions, runes that close over the state, rune factories (`card(index)`), `createRuneWith` values. The ward stays in the component. Review.
+2. **An app's hooks hold state and give runes:** accessors, actions, runes that close over the state, rune factories (`card(index)`), `createRuneWith` values. The ward stays in the component. A ward on a Subject the app doesn't render (the page's root, a portal's host, given by `subject`) is made in the hook that holds what it hears; the hook gives that, as state or the ward's `when` memos, not the ward. Review.
 3. **A ward is one-job runes, each named for what it does:** `fadesIn`, `lifts`, `springy`. An inline config is fine for a one-job ward used once. Review.
 4. **A rune is made once, for what it describes:** in a module when it depends on nothing, once in a hook when it depends on the hook's state, by a function for each Subject when it depends on which Subject. Never in JSX or in a spread. Review.
 5. **A follower is written out beside its leader:** `createWard({ follow: panel }, turns)`. Review.
@@ -39,12 +39,12 @@ Each rule's tier says what catches it: **type** (the compiler), **code** (a `[WA
 1. **Name the Subjects:** what moves, and where each is drawn: a component, a list's row, an element another component renders (a rune's `subject`).
 2. **Write the runes:** one job each, named for it, made where rule 4 says. Give each key in one rune: a key several runes give is merged at every retarget.
 3. **Hold state in a hook, if there's any:** `createX()` returns the state and the runes that read it.
-4. **Make each ward where its Subject is drawn,** from the runes: `createWard`; `createWards` for a list; `createPresence(ward, value)` for one value at a time; `<Presence>` round what someone else removes. Followers beside their leaders.
+4. **Make each ward where its Subject is drawn,** from the runes: `createWard`; `createWards` for a list; `createPresence(ward, value)` for one value at a time; `<Presence>` round what someone else removes. Followers beside their leaders. A ward that only listens to a Subject nothing renders, given by `subject`, in the hook that holds what it hears.
 5. **Spread each ward on its Subject.**
 6. **Check.** The ward is done when:
    - the app typechecks;
    - a development run of the change, or its tests, reports no `[WARDIC_…]` code;
-   - every `createWard`, `createWards` and `createPresence` call is in a component's body or a row's callback;
+   - every `createWard`, `createWards` and `createPresence` call is in a component's body or a row's callback, or, for a `subject` ward that only listens, in the hook that holds what it hears;
    - no hook of the app's returns a ward.
 
 ## Where to look

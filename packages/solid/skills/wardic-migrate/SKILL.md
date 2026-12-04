@@ -66,6 +66,26 @@ A hook's ward is spread, never given to `wardRef` (`WARDIC_HOOK_WARD_IN_WARDREF`
 
 Spread the ward on the component, and have the component pass `props.ref` and `props.style` to its element. Or give the ward its Subject with a rune's `subject`, when another component renders it.
 
+### A ward on an element the app doesn't render: `ward(config)` called with it
+
+2.x's `const page = ward(config); page(document.documentElement)` becomes a ward given its Subject by `subject`. Nothing renders that Subject, so the ward is made in the hook that holds what it hears, and the hook gives that, as state or the ward's `when` memos, not the ward:
+
+```tsx solid2
+import { createEffect, createSignal } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+
+// The page's pointer: a ward on the page's root, which no component renders, that only listens.
+function createPointer() {
+  const page = createWard({ subject: () => document.documentElement })
+  const [x, setX] = createSignal(0)
+  createEffect(page.when("hover"), (info) => {
+    setX(info.point.x)
+  })
+  // What it hears, as state, and the hover's start as a memo for an effect: not the ward.
+  return { x, entered: page.when("hoverStart") }
+}
+```
+
 ### Variant children: `card.Provider`, `ward(config, { parent })`
 
 ```tsx before
