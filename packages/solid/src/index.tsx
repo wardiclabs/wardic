@@ -69,19 +69,37 @@ export type { WardicConfigProps } from "./wardic-config.tsx"
  * of the element's props, so an inline `{...ward(config)}` would make a new one each time, and throws.
  * A kept ward has `.Provider` for its Variant children, `.read(key)` and `.atom(key)` for its values.
  */
+// `ward(config)`, `wardic.*`, `w.*` and what serves them alone, the main entry's presence handle, `reorderGroup`,
+// `reorderItem`, drag controls and the four sensors go at 3.0, `@deprecated` until then, each naming what takes
+// its place (the 3.0 bar's Q10, Q11 and Q13). TypeScript reads the tag on an export specifier, so each carries its own.
 export {
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type AnyWard,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type Ward,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardChecked,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardConfig,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardOptions,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardProps,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardRead,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardStyle,
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
   type WardWithProps,
 } from "./ward.tsx"
-export { ward } from "./complete.tsx"
-export type { HeldWard } from "./ward-first.ts"
+export {
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
+  ward,
+} from "./complete.tsx"
+export type {
+  /** @deprecated `ward(config)` goes at 3.0: `createWard(...runes)` from `@wardic/solid/hooks` takes its place. */
+  HeldWard,
+} from "./ward-first.ts"
 /** A Stage (#884, ADR-0073 decisions 12 and 20): what runs a scene, found through its own Solid context. */
 export {
   type SceneObjectEvent,
@@ -131,8 +149,16 @@ export type { WardicAnimationDefinition } from "@wardic/dom/unstable/WardConfig"
 export type { AnimatedKey, WardKey, WardValueOf } from "./ward-keys.ts"
 
 /** The variant context (ADR-0007): what a ward's `.Provider` and a `wardic.*` element hand their children. */
-export { useVariantContext, WardicVariantContext } from "./variant-node.ts"
-export type { WardicVariantContextValue } from "@wardic/core/unstable/VariantTree"
+export {
+  /** @deprecated What a 2.x ward's `.Provider` and `wardic.*` hand their children, going at 3.0 with them: a hook ward's child follows it by the rune key `follow`. */
+  useVariantContext,
+  /** @deprecated What a 2.x ward's `.Provider` and `wardic.*` hand their children, going at 3.0 with them: a hook ward's child follows it by the rune key `follow`. */
+  WardicVariantContext,
+} from "./variant-node.ts"
+export type {
+  /** @deprecated What a 2.x ward's `.Provider` and `wardic.*` hand their children, going at 3.0 with them: a hook ward's child follows it by the rune key `follow`. */
+  WardicVariantContextValue,
+} from "@wardic/core/unstable/VariantTree"
 export type {
   WardicOrchestration,
   WardicReducedMotion,
@@ -161,31 +187,60 @@ export type {
  * element's own props and the motion props; a `wardic.create(Component)` component forwards its `ref`.
  */
 export {
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type GivenWard,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type Wardic,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicBeside,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicComponent,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicMotion,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicProps,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicWrappable,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardicWrapped,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardNodeKey,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   type WardRefCallback,
+  /** @deprecated `wardic.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
   wardic,
 } from "./wardic.tsx"
 /**
  * `w` (#511, ADR-0067; Motion's `m`): the **Slim element**'s forms, `w.<tag>`, `w.create` and
  * `w.ward()`, each as its Complete form but with only the Features chosen above it.
  */
-export { type W, w } from "./w.tsx"
+export {
+  /** @deprecated `w.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
+  type W,
+  /** @deprecated `w.*` goes at 3.0: a hook ward, `createWard(...runes)` from `@wardic/solid/hooks`, spread on the element. */
+  w,
+} from "./w.tsx"
 // #516: a Wardic instance, its `w` and its ward typed to its Features: what `makeWard({ features, elements })`
 // gives. `createWardic` was deleted at the owner's word (probe: behaviour-runes, after the scopes round); Solid 1's stays.
 export type { WardConfigOf, WardicInstance } from "./wardic-instance.ts"
-export type { WardicMotionPropsV2 as WardicMotionProps } from "./motion-props.ts"
+export type {
+  /** @deprecated `w.*`'s and `wardic.*`'s, going at 3.0 with them: a hook ward (`createWard` from `@wardic/solid/hooks`) takes runes, not motion props. */
+  WardicMotionPropsV2 as WardicMotionProps,
+} from "./motion-props.ts"
 // #443 (Motion's): `wardic.create`'s options; whether a component is a Wardic element's and what it
 // wraps; whether a prop is a motion prop, Solid 2's own list.
-export { isWardicComponent, unwrapWardicComponent, type WardicCreateOptions } from "./wardic-component.ts"
-export { isValidWardicPropV2 as isValidWardicProp } from "./motion-props.ts"
+export {
+  /** @deprecated `w.*`'s and `wardic.*`'s, going at 3.0 with them: a hook ward (`createWard` from `@wardic/solid/hooks`) is spread on its element, no component of its own. */
+  isWardicComponent,
+  /** @deprecated `w.*`'s and `wardic.*`'s, going at 3.0 with them: a hook ward (`createWard` from `@wardic/solid/hooks`) is spread on its element, no component of its own. */
+  unwrapWardicComponent,
+  /** @deprecated `w.*`'s and `wardic.*`'s, going at 3.0 with them: a hook ward (`createWard` from `@wardic/solid/hooks`) is spread on its element, no component of its own. */
+  type WardicCreateOptions,
+} from "./wardic-component.ts"
+export {
+  /** @deprecated `w.*`'s and `wardic.*`'s, going at 3.0 with them: a hook ward (`createWard` from `@wardic/solid/hooks`) takes runes, not motion props. */
+  isValidWardicPropV2 as isValidWardicProp,
+} from "./motion-props.ts"
 
 /**
  * A presence (ADR-0007): each child's exit before it's removed, from its ward's `exit`. `<AnimatePresence>`
@@ -193,7 +248,14 @@ export { isValidWardicPropV2 as isValidWardicProp } from "./motion-props.ts"
  * hooks' `<Presence>` and `createPresenceScope` are built on it, and take its place. Solid 1's stays. A
  * presence handle, `createPresence()`, is what a `<Presence ref>` is given.
  */
-export { createPresence, type Presence, type PresenceEvent, type PresenceEvents } from "./presence-handle.ts"
+export {
+  /** @deprecated The main entry's presence handle goes at 3.0: `createPresenceRef()` from `@wardic/solid/hooks`, for `<Presence ref>`. */
+  createPresence,
+  /** @deprecated The main entry's presence handle goes at 3.0: `createPresenceRef()` from `@wardic/solid/hooks`, for `<Presence ref>`. */
+  type Presence,
+  type PresenceEvent,
+  type PresenceEvents,
+} from "./presence-handle.ts"
 export type { PresenceMode, PresenceRecord } from "@wardic/dom/unstable/PresenceController"
 // `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext` and `usePresenceContext` were deleted at the owner's
 // word (probe: behaviour-runes, after the scopes round; the gap grill's Q52): what cares about leaving has a ward, one with
@@ -215,6 +277,7 @@ export { measureLayoutBox } from "@wardic/dom/ProjectionSystem"
  * setting over it, and `createPageInView` whether the page is shown (#443).
  */
 export {
+  /** @deprecated `createDrag` goes at 3.0: a hook ward's `dragging()` and its `drag` events (`when("drag")`), `createWard` from `@wardic/solid/hooks`. */
   type CreateDragOptions,
   createInView,
   createPageInView,
@@ -222,10 +285,22 @@ export {
   createReducedMotionConfig,
   type Sensor,
 } from "./sensors.tsx"
-export { createDrag } from "./drag-sensor.tsx"
-export { createFocus } from "./focus-sensor.tsx"
-export { createHover } from "./hover-sensor.tsx"
-export { createPress } from "./press-sensor.tsx"
+export {
+  /** @deprecated `createDrag` goes at 3.0: a hook ward's `dragging()` and its `drag` events (`when("drag")`), `createWard` from `@wardic/solid/hooks`. */
+  createDrag,
+} from "./drag-sensor.tsx"
+export {
+  /** @deprecated `createFocus` goes at 3.0: a hook ward's `focusing()`, `createWard` from `@wardic/solid/hooks`, spread on its element or handed one by a rune's `subject`. */
+  createFocus,
+} from "./focus-sensor.tsx"
+export {
+  /** @deprecated `createHover` goes at 3.0: a hook ward's `hovering()`, `createWard` from `@wardic/solid/hooks`, spread on its element or handed one by a rune's `subject`. */
+  createHover,
+} from "./hover-sensor.tsx"
+export {
+  /** @deprecated `createPress` goes at 3.0: a hook ward's `pressing()`, `createWard` from `@wardic/solid/hooks`, spread on its element or handed one by a rune's `subject`. */
+  createPress,
+} from "./press-sensor.tsx"
 // `createCycle` (#443, Motion's `useCycle`): one of a list of states at a time, stepped through.
 export { createCycle, type Cycle } from "./cycle.ts"
 
@@ -234,7 +309,14 @@ export { fromAtom, streamToSignal } from "./bridge.tsx"
 export type { WardicDragTransition, WardicLayoutBox, WardicScaleCorrector, WardicTransformPoint, WardicTransformTemplate, WardicViewport } from "@wardic/dom/unstable/WardConfig"
 export type { WardicBoundingBox, WardicDragConstraints, WardicMeasureDragConstraints } from "@wardic/dom/unstable/DragConstraints"
 // Drag controls (#431, Motion's `useDragControls`): a drag started from a handle or a track.
-export { createDragControls, type WardicDragControls, type WardicDragControlsOptions } from "@wardic/dom/unstable/DragControls"
+export {
+  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  createDragControls,
+  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  type WardicDragControls,
+  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  type WardicDragControlsOptions,
+} from "@wardic/dom/unstable/DragControls"
 // Imperative animation (#433, Motion's `useAnimate`): an Animation scope with `settled()`, its `animate` and its Playback controls.
 // `WardicAnimationScope` on both bindings, each its own (#618, P1), as `isValidWardicProp` is.
 export { createAnimate, type WardicAnimationScopeV2 as WardicAnimationScope, type WardicScopeLanding } from "./create-animate.tsx"
@@ -311,23 +393,38 @@ export type { FollowAccessor, FollowValueOptions, Live, LiveSource, SpringAccess
  * utilities over `createReorder` (probe: hooks-first, the Reorder round).
  */
 export { Reorder } from "./reorder-components.tsx"
+// `ReorderGroup`, `ReorderGroupEvents` and `ReorderElementTag` the Batch pair names too, so the Batch round decides them.
 export {
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type AnyReorderGroup,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type AnyReorderItem,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type GroupRefCallback,
   type ReorderElementTag,
   type ReorderGroup,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type ReorderGroupComponentProps,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type ReorderGroupConfig,
   type ReorderGroupEvents,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type ReorderGroupOf,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   type ReorderGroupProps,
+  /** @deprecated `reorderGroup` and `<Reorder.Group>` go at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   reorderGroup,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type ReorderItem,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type ReorderItemComponentProps,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type ReorderItemConfig,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type ReorderItemLayout,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   type ReorderItemOf,
+  /** @deprecated `reorderItem` and `<Reorder.Item>` go at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   reorderItem,
   type ReorderBatchColumnSize,
   type ReorderBatchGap,

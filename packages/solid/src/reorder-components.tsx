@@ -52,9 +52,13 @@ const Grip = (props: Record<string, unknown>): JSX.Element => elements().Grip(pr
  * @see https://wardic.dev/reference/solid/reorder/reorder
  */
 // ADR-0020; the Batch pair, ADR-0072 (#712); the grip, probe: behaviour-runes (Q29).
+// The three going at 3.0 are `@deprecated` until then (the 3.0 bar's Q10 and Q13); the Batch pair is the Batch round's.
 export const Reorder = {
+  /** @deprecated `<Reorder.Group>` goes at 3.0: `createReorder({ each, onReorder })` from `@wardic/solid/hooks`, spread on the list. */
   Group: Group as <V, Tag extends ReorderElementTag = "ul">(props: ReorderGroupComponentProps<V, Tag>) => JSX.Element,
+  /** @deprecated `<Reorder.Item>` goes at 3.0: `list.item(value)`, a rune of the row's ward (`createReorder` from `@wardic/solid/hooks`). */
   Item: Item as <V, Tag extends ReorderElementTag = "li">(props: ReorderItemComponentProps<V, Tag>) => JSX.Element,
+  /** @deprecated `<Reorder.Grip>` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
   Grip: Grip as <Tag extends ReorderElementTag = "button">(props: ReorderGripComponentProps<Tag>) => JSX.Element,
   BatchGroup,
   BatchItem,
