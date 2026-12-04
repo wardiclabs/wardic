@@ -1,0 +1,178 @@
+{
+  "timedOut": false,
+  "log": [
+    {
+      "ev": "snap",
+      "phase": "server HTML, before hydration",
+      "x": "rgb(255, 0, 0)",
+      "y": "rgb(0, 0, 0)",
+      "d": "rgb(0, 0, 0)",
+      "count": "n=0",
+      "with-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": "n0nce",
+        "nonceProp": "n0nce",
+        "text": ".x{color:rgb(255, 0, 0)}",
+        "sheet": "1 rules"
+      },
+      "without-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": null,
+        "nonceProp": "",
+        "text": ".y{color:rgb(0, 128, 0)}",
+        "sheet": "null"
+      },
+      "headLinks": [
+        "<link rel=\"stylesheet\" href=\"data:text/css,.d%7Bcolor%3Argb(0%2C%200%2C%20255)%7D\" data-eui=\"\">",
+        "<link rel=\"preload\" href=\"/fonts.css\" as=\"style\" data-eui=\"\">"
+      ],
+      "csp": [
+        {
+          "directive": "style-src-elem",
+          "blocked": "data",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "file",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "inline",
+          "sample": ""
+        }
+      ]
+    },
+    {
+      "ev": "mutations",
+      "phase": "hydration",
+      "list": [
+        "remove #comment from <div#app>",
+        "remove #comment from <div#app>"
+      ]
+    },
+    {
+      "ev": "snap",
+      "phase": "adopted",
+      "x": "rgb(255, 0, 0)",
+      "y": "rgb(0, 0, 0)",
+      "d": "rgb(0, 0, 0)",
+      "count": "n=0",
+      "with-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": "n0nce",
+        "nonceProp": "n0nce",
+        "text": ".x{color:rgb(255, 0, 0)}",
+        "sheet": "1 rules"
+      },
+      "without-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": null,
+        "nonceProp": "",
+        "text": ".y{color:rgb(0, 128, 0)}",
+        "sheet": "null"
+      },
+      "headLinks": [
+        "<link rel=\"stylesheet\" href=\"data:text/css,.d%7Bcolor%3Argb(0%2C%200%2C%20255)%7D\" data-eui=\"\">",
+        "<link rel=\"preload\" href=\"/fonts.css\" as=\"style\" data-eui=\"\">"
+      ],
+      "csp": [
+        {
+          "directive": "style-src-elem",
+          "blocked": "data",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "file",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "inline",
+          "sample": ""
+        }
+      ]
+    },
+    {
+      "ev": "mutations",
+      "phase": "after Bump",
+      "list": [
+        "text <p#count>"
+      ]
+    },
+    {
+      "ev": "snap",
+      "phase": "after Bump",
+      "x": "rgb(255, 0, 0)",
+      "y": "rgb(0, 0, 0)",
+      "d": "rgb(0, 0, 0)",
+      "count": "n=1",
+      "with-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": "n0nce",
+        "nonceProp": "n0nce",
+        "text": ".x{color:rgb(255, 0, 0)}",
+        "sheet": "1 rules"
+      },
+      "without-nonce": {
+        "sameNode": true,
+        "parent": "div",
+        "nonceAttr": null,
+        "nonceProp": "",
+        "text": ".y{color:rgb(0, 128, 0)}",
+        "sheet": "null"
+      },
+      "headLinks": [
+        "<link rel=\"stylesheet\" href=\"data:text/css,.d%7Bcolor%3Argb(0%2C%200%2C%20255)%7D\" data-eui=\"\">",
+        "<link rel=\"preload\" href=\"/fonts.css\" as=\"style\" data-eui=\"\">"
+      ],
+      "csp": [
+        {
+          "directive": "style-src-elem",
+          "blocked": "data",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "file",
+          "sample": ""
+        },
+        {
+          "directive": "style-src-elem",
+          "blocked": "inline",
+          "sample": ""
+        }
+      ]
+    }
+  ],
+  "csp": [
+    {
+      "directive": "style-src-elem",
+      "blocked": "data",
+      "sample": ""
+    },
+    {
+      "directive": "style-src-elem",
+      "blocked": "file",
+      "sample": ""
+    },
+    {
+      "directive": "style-src-elem",
+      "blocked": "inline",
+      "sample": ""
+    }
+  ],
+  "console": [
+    "error: Loading the stylesheet 'data:text/css,.d%7Bcolor%3Argb(0%2C%200%2C%20255)%7D' violates the following Content Security Policy directive: \"style-src 'nonce-n0nce'\". Note that 'style-src-elem' was not explicitly set, so 'style-src' is used as a fallback. The action has been blocked.",
+    "error: Loading the stylesheet 'file:///fonts.css' violates the following Content Security Policy directive: \"style-src 'nonce-n0nce'\". Note that 'style-src-elem' was not explicitly set, so 'style-src' is used as a fallback. The action has been blocked.",
+    "error: Applying inline style violates the following Content Security Policy directive 'style-src 'nonce-n0nce''. Either the 'unsafe-inline' keyword, a hash ('sha256-9y8MCgGeBHGoPm5BuIISeaDpV1Z0729zrMjqRFQEehU='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+  ],
+  "pageErrors": []
+}
