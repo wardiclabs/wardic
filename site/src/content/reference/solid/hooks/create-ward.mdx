@@ -147,7 +147,7 @@ createEffect(card.when("exitStart"), () => {
 })
 ```
 
-A hold is the leave's it's taken in: one taken while the ward isn't leaving holds nothing, and once it's shown again, a release from before does nothing. Releasing twice is releasing once. Under a `<Presence>`, take it in a `next("exitStart")`'s `.then`, as the component's effects have ended by then.
+A hold is the leave's it's taken in: one taken while the ward isn't leaving holds nothing, and once it's shown again, a release from before does nothing. Releasing twice is releasing once. Under a `<Presence>`, take it in a `next("exitStart")`'s `.then`, as the component's effects have ended by then, with a rejection handler beside it: `next` rejects with an `AbortError` when the ward goes without leaving.
 
 ## Features it brings
 

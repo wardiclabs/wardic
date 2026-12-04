@@ -51,7 +51,7 @@ An element uses something that needs a Feature its provider wasn't given: a layo
 
 **Why:** What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when("exitStart")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.
 
-**Fix:** Listen with `next("exitStart")` or `each("exitStart")`, made in the component, and take `hold()` there for work that ends later. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.
+**Fix:** Listen with `next("exitStart")` or `each("exitStart")`, made in the component, and take `hold()` there for work that ends later. Give `next` a rejection handler: it rejects with an `AbortError` when the ward goes without leaving, its boundary unmounted with it. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.
 
 **Before:**
 
@@ -76,10 +76,14 @@ import { createWard } from "@wardic/solid/hooks"
 
 export const Lesson = () => {
   const page = createWard({ exit: { opacity: 0 } })
-  void page.next("exitStart").then(() => {
-    const release = page.hold()
-    void saveDraft().finally(release)
-  })
+  page.next("exitStart").then(
+    () => {
+      const release = page.hold()
+      void saveDraft().finally(release)
+    },
+    // It went without leaving: nothing to hold.
+    () => {},
+  )
   return <article {...page} />
 }
 ```

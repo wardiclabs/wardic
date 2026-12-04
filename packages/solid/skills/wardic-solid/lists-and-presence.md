@@ -86,7 +86,7 @@ function Layout(props: { children: JSX.Element }) {
 ```
 
 - Each page's motion is its own: a ward on its own root, leaving by its `exit`.
-- **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `next("exitStart")`, or `each`, which outlive the page, and take `hold()` there; an effect over `when`, made in the page, has ended with it (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`).
+- **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `next("exitStart")`, or `each`, which outlive the page, and take `hold()` there; an effect over `when`, made in the page, has ended with it (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`). `next` rejects with an `AbortError` if the page goes without leaving (its boundary unmounted with it): give it a rejection handler, `page.next("exitStart").then(leave, () => {})`.
 - The boundary hears every child's leave too: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
 - `wait` (one at a time) or `pop` (out of the flow at once), not both; `enter={false}` for no entrance on the first page.
 

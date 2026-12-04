@@ -254,9 +254,13 @@ describe("createPresenceScope (probe: hooks-first)", () => {
       createEffect(page.when("exitStart"), () => {
         heard.push(name)
       })
-      void page.next("exitStart").then(() => {
-        nexted.push(name)
-      })
+      // A page that never leaves, unmounted with the boundary, rejects it: handled, as an app would.
+      page.next("exitStart").then(
+        () => {
+          nexted.push(name)
+        },
+        () => {},
+      )
       return (
         <p data-page={name} {...page}>
           {name}

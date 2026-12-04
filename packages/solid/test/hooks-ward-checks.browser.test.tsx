@@ -126,7 +126,8 @@ describe("development's checks on a hook ward's making and placing", () => {
     const times = await timesDuring("WARDIC_EXIT_WHEN_UNDER_PRESENCE", () => {
       const Page = () => {
         const page = createWard({ exit: { opacity: 0 } })
-        void page.next("exitStart")
+        // Unmounted without leaving, its next rejects: handled, as an app would.
+        page.next("exitStart").catch(() => {})
         void page.each("exitComplete")
         createEffect(page.when("tap"), () => {})
         return <article {...page} />

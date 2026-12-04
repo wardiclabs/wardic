@@ -162,13 +162,19 @@ import { createWard } from "@wardic/solid/hooks"
 // A router's page, under the layout's <Presence>: told it's leaving after Solid has ended it.
 function Lesson() {
   const page = createWard({ exit: { opacity: 0 } })
-  void page.next("exitStart").then(() => {
-    const release = page.hold()
-    void saveDraft().finally(release)
-  })
+  page.next("exitStart").then(
+    () => {
+      const release = page.hold()
+      void saveDraft().finally(release)
+    },
+    // It went without leaving, its boundary ended with it: nothing to hold.
+    () => {},
+  )
   return <article {...page}>…</article>
 }
 ```
+
+`next` rejects with an `AbortError` when the ward goes without leaving (its boundary unmounted, the app ended), so it's given a handler for that; `each` just ends.
 
 ### Features and settings: `createWardic`, `<LazyWardic>`, `<WardicProvider>`, `<WardicConfig>`
 

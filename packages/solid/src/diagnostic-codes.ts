@@ -80,12 +80,12 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     group: "Presence",
     summary: "`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.",
     why: "What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when(\"exitStart\")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.",
-    repair: "Listen with `next(\"exitStart\")` or `each(\"exitStart\")`, made in the component, and take `hold()` there for work that ends later. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.",
+    repair: "Listen with `next(\"exitStart\")` or `each(\"exitStart\")`, made in the component, and take `hold()` there for work that ends later. Give `next` a rejection handler: it rejects with an `AbortError` when the ward goes without leaving, its boundary unmounted with it. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.",
     example: {
       before:
         'import { createEffect } from "solid-js"\nimport { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  createEffect(page.when("exitStart"), () => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
       after:
-        'import { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  void page.next("exitStart").then(() => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
+        'import { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  page.next("exitStart").then(\n    () => {\n      const release = page.hold()\n      void saveDraft().finally(release)\n    },\n    // It went without leaving: nothing to hold.\n    () => {},\n  )\n  return <article {...page} />\n}',
     },
   },
   {
