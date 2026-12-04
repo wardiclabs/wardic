@@ -1,19 +1,21 @@
 import { arc } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createSignal } from "solid-js"
+
+// One arc, made once with its rune: with no `direction`, each trip keeps to the same side of the screen.
+const tossed = createRune({ transition: { path: arc({ strength: 0.6 }), duration: 0.7, ease: "easeInOut" } })
 
 /** A ball tossed across along a curve, and back. */
 export default function Arc() {
   const [across, setAcross] = createSignal(false)
-  // One arc, made once: with no `direction`, each trip keeps to the same side of the screen.
-  const toss = arc({ strength: 0.6 })
+  const ball = createWard({ animate: () => ({ x: across() ? 240 : 0 }) }, tossed)
   return (
     <div class="sample-stack">
       <button class="sample-button" onClick={() => setAcross(!across())}>
         Toss
       </button>
       <div class="sample-track">
-        <w.div class="sample-ball" animate={{ x: across() ? 240 : 0 }} transition={{ path: toss, duration: 0.7, ease: "easeInOut" }} />
+        <div class="sample-ball" {...ball} />
       </div>
     </div>
   )

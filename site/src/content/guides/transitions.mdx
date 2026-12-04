@@ -26,7 +26,7 @@ A tween runs for `duration` seconds along `ease`: one of Motion's names (`"easeO
 
 ## Keyframes
 
-A target that's a list plays through its stops: `animate={{ x: [0, 200, 160] }}`. `times` places each stop between 0 and 1, and `ease` can be a list, one per stretch. A first stop of `null` is wherever the value is now. Keyframes play at mount too, as Motion's do; with `initial={false}`, the element mounts at the last stop.
+A target that's a list plays through its stops: `animate: { x: [0, 200, 160] }`. `times` places each stop between 0 and 1, and `ease` can be a list, one per stretch. A first stop of `null` is wherever the value is now. Keyframes play at mount too, as Motion's do; with `initial: false`, the element mounts at the last stop.
 
 ## Along a curve
 
@@ -37,7 +37,7 @@ A target that's a list plays through its stops: `animate={{ x: [0, 200, 160] }}`
 <CodeTabs sample="arc" />
 
 - `strength` is how far it bows, and `peak` where along the way it's highest.
-- `direction` picks the side. Without one, an `arc()` made once (in the component, as above) keeps to the same side of the screen on every trip.
+- `direction` picks the side. Without one, an `arc()` made once (with its rune, as above) keeps to the same side of the screen on every trip.
 - `rotate` turns the element along the curve, on top of its own `rotate`.
 - Caught mid-air, it curves back to its line: an axis the target leaves out ends where the path in flight was taking it. Motion's ends where it was caught, so its tab gives `y: 0` too.
 - Under reduced motion, `x` and `y` snap to their target.
@@ -48,8 +48,11 @@ A path is any `(from, to) => (t) => ({ x, y, rotate? })`, so a curve of your own
 
 A value can have a transition of its own, under its name, with `default` for the rest:
 
-```tsx
-<w.div animate={{ x: 100, opacity: 1 }} transition={{ default: { type: "spring" }, opacity: { duration: 0.2 } }} />
+```tsx solid2
+import { createRune } from "@wardic/solid/hooks"
+
+// A spring for every value but opacity, which fades in 0.2 s.
+const quickFade = createRune({ transition: { default: { type: "spring" }, opacity: { duration: 0.2 } } })
 ```
 
 `delay` waits before it starts, and `repeat`, `repeatType` (`"loop"`, `"reverse"`, `"mirror"`) and `repeatDelay` play it again.
@@ -58,13 +61,15 @@ A value can have a transition of its own, under its name, with `default` for the
 
 `transitionEnd` sets values once the target's own have landed, such as hiding a panel after it fades:
 
-```tsx
-<w.div animate={{ opacity: 0, transitionEnd: { display: "none" } }} />
+```tsx solid2
+import { createRune } from "@wardic/solid/hooks"
+
+const fadesAway = createRune({ animate: { opacity: 0, transitionEnd: { display: "none" } } })
 ```
 
 ## With no transition
 
-Each value runs on Motion's default for it: `x`, `y` and `rotate` on a spring, `scale` on a stiffer one, and everything else, opacity and colours among them, on a 0.3 s ease. A `WardicConfig` sets one for every element below it: `<WardicConfig transition={{ type: "spring", bounce: 0.2 }}>`.
+Each value runs on Motion's default for it: `x`, `y` and `rotate` on a spring, `scale` on a stiffer one, and everything else, opacity and colours among them, on a 0.3 s ease. A config scope sets one for the wards made in it, `createConfigScope({ transition: { type: "spring", bounce: 0.2 } })`, and `setupWard({ transition })` for the whole page; on Solid 1, `<WardicConfig transition={…}>` for every element below it.
 
 ## In the storefront
 
