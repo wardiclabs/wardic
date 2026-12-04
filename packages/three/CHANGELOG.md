@@ -1,5 +1,13 @@
 # @wardic/three
 
+## 1.5.0-next.1
+
+### Patch Changes
+
+- Updated dependencies [62886c5]
+  - @wardic/core@1.5.0-next.1
+  - @wardic/object@1.5.0-next.1
+
 ## 1.5.0-next.0
 
 ### Minor Changes

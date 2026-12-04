@@ -21,6 +21,8 @@
   },
   "changesets": [
     "solid-next-core-dom",
+    "solid-next-diagnostics-core-dom",
+    "solid-next-diagnostics",
     "solid-next-hooks"
   ]
 }
