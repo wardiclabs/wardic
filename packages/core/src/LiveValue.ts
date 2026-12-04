@@ -417,7 +417,7 @@ const MIXER_FAILED = "wardic.transform: its mixer failed"
 
 /** An app's function that threw (its mixer, an Atom over or under a run), reported on `context` as an app's callback (solid-next). */
 const appFailed = (context: Context.Context<never> | undefined, message: string, defect: unknown): void =>
-  Report.failureOn(context, message, Cause.die(defect), undefined, "WARDIC_CALLBACK_THREW")
+  Report.callbackFailedOn(context, message, Cause.die(defect))
 
 const FOLLOW_SPAN: Machine.Span = { name: "wardic.follow", attributes: {} }
 

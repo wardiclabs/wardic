@@ -55,15 +55,27 @@ import type * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 export type WardicEnv = CoreWardicServices.WardicEnv
 
 /**
+ * How a binding makes the error a misuse throws, by its code and message (solid-next). By default core's
+ * coded line alone ({@link asLine}): Solid 1's binding shares this module and has no Solid 2 channel. Solid 2's
+ * gives its `misuse`, which puts the error on Solid's channel with its owner path and footer (the skill
+ * grill's Q17).
+ */
+export type Misuse = (code: Diagnostic.Code, message: string) => Error
+
+/** A misuse's error as core's coded line alone, `[CODE] message`: Solid 1's. */
+const asLine: Misuse = (code, message) => new Error(Diagnostic.line(code, message))
+
+/**
  * `env`, built at once, on the runtime's memo map and Scope as it would be unwrapped. A provider
  * runs its services from a render, so a Layer that waits as it builds, such as `DevTools.layer()`
- * waiting for its connection, fails the build with `waiting`; any other failure is its own.
+ * waiting for its connection, fails the build with `waiting`, made an error by `fail`; any other
+ * failure is its own.
  */
-const builtAtOnce = (env: WardicEnv, waiting: string): WardicEnv =>
+const builtAtOnce = (env: WardicEnv, waiting: string, fail: Misuse = asLine): WardicEnv =>
   Layer.fromBuild((memoMap, scope) => {
     const exit = Effect.runSyncExit(Layer.buildWithMemoMap(env, memoMap, scope))
     return Bool.match(Option.exists(Result.getSuccess(Exit.findDefect(exit)), Cause.isAsyncFiberError), {
-      onTrue: () => Effect.die(new Error(Diagnostic.line("WARDIC_ENV_ASYNC", waiting))),
+      onTrue: () => Effect.die(fail("WARDIC_ENV_ASYNC", waiting)),
       onFalse: () => exit,
     })
   })
@@ -195,6 +207,7 @@ export const clientContext = (
   reducedMotion: () => ReducedMotion.Config | undefined,
   reducedMotionSetting: () => ReducedMotion.Config | undefined,
   scaleCorrectors?: ProjectionSystem.Options["scaleCorrectors"],
+  fail: Misuse = asLine,
 ): WardicContextValue => {
   let built: Built | undefined
   const build = (): Built => {
@@ -230,7 +243,7 @@ export const clientContext = (
   // layout animation starts, and the app's scale correctors.
   const projectionOptions: ProjectionSystem.Options = { reducedMotion: () => build().reducedMotion(), scaleCorrectors }
   const runtime: ProviderRuntime = ManagedRuntime.make(
-    Layer.merge(FlushGate.layer({ batch }), Layer.succeed(Feature.ProjectionOptions)(projectionOptions)).pipe(Layer.provideMerge(builtAtOnce(env, waiting))),
+    Layer.merge(FlushGate.layer({ batch }), Layer.succeed(Feature.ProjectionOptions)(projectionOptions)).pipe(Layer.provideMerge(builtAtOnce(env, waiting, fail))),
   )
   const features = Feature.clientRegistry(runtime, () => disposeReported(runtime))
   // Its Instant changes (#443), timed by its Environment's Refresh frames, found at the first.
@@ -301,8 +314,14 @@ const settingOf = (setting: ReducedMotion.Config | undefined, provider: () => Re
  * working), an inert gate, no projection system, reduced motion never applying, and the render's
  * Appear animations when it has them.
  */
-export const serverContext = (env: WardicEnv, waiting: string, appear: AppearAnimations.ServerAppear | undefined, reducedMotion: () => ReducedMotion.Config | undefined): WardicContextValue => {
-  const runtime = ManagedRuntime.make(builtAtOnce(env, waiting))
+export const serverContext = (
+  env: WardicEnv,
+  waiting: string,
+  appear: AppearAnimations.ServerAppear | undefined,
+  reducedMotion: () => ReducedMotion.Config | undefined,
+  fail: Misuse = asLine,
+): WardicContextValue => {
+  const runtime = ManagedRuntime.make(builtAtOnce(env, waiting, fail))
   return {
     runtime,
     // A server render's elements take the lean path and never read it: read at each use if one does.
@@ -386,8 +405,8 @@ const PROVIDER_FIX = ": render the component that calls it inside one, `<WardicP
  * Solid 2 channel. Solid 2's gives an ending of its own: the page its hooks set up, in development, and
  * none in a production build (`"."`).
  */
-export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A, ending: string = PROVIDER_FIX): A => {
-  if (Predicate.isUndefined(value)) throw new Error(Diagnostic.line("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>${ending}`))
+export const fromContext = <A>(value: WardicContextValue | undefined, name: string, pick: (value: WardicContextValue) => A, ending: string = PROVIDER_FIX, fail: Misuse = asLine): A => {
+  if (Predicate.isUndefined(value)) throw fail("WARDIC_NO_PROVIDER", `${name} must be used within a <WardicProvider>${ending}`)
   return pick(value)
 }
 
@@ -413,7 +432,7 @@ const runOnly: AnimateLayout = (fn, options = NO_OPTIONS) => {
  * just run until a section builds `layout`, as with no layout element there's nothing to animate, and
  * during a server render.
  */
-export const animateLayoutOf = (value: WardicContextValue | undefined, ending?: string): AnimateLayout =>
+export const animateLayoutOf = (value: WardicContextValue | undefined, ending?: string, fail?: Misuse): AnimateLayout =>
   fromContext(
     value,
     "useAnimateLayout",
@@ -421,6 +440,7 @@ export const animateLayoutOf = (value: WardicContextValue | undefined, ending?: 
       (fn, options) =>
         UndefinedOr.match(v.projection, { onUndefined: () => runOnly(fn, options), onDefined: (projection) => projection.animateLayout(fn, options) }),
     ending,
+    fail,
   )
 
 /**
@@ -429,7 +449,7 @@ export const animateLayoutOf = (value: WardicContextValue | undefined, ending?: 
  * 4); an interruption is neither. The fiber still fails with it.
  */
 export const reported = <A, E>(effect: Effect.Effect<A, E, WardicServices>): Effect.Effect<A, E, WardicServices> =>
-  effect.pipe(Effect.tapCause((cause) => Report.failure("wardic.runScoped: a fiber failed", cause, "WARDIC_CALLBACK_THREW")))
+  effect.pipe(Effect.tapCause((cause) => Report.callbackFailed("wardic.runScoped: a fiber failed", cause)))
 
 /** A fiber that has already ended by interruption, on no Wardic runtime (1.1 µs): what a server render starts. */
 export const interrupted = <A, E>(): Fiber.Fiber<A, E> => Effect.runFork(Effect.interrupt) as unknown as Fiber.Fiber<A, E>

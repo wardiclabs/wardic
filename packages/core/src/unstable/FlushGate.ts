@@ -544,7 +544,8 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       } catch (defect) {
         if (entry.onCommitFailing) continue
         entry.onCommitFailing = true
-        runtime.runFork(Report.failure("wardic.gate: an onCommit failed", Cause.die(defect)))
+        // An app's own function: a binding's sink commits through the app's `onUpdate` (`Spine.withOnUpdate`).
+        runtime.runFork(Report.callbackFailed("wardic.gate: an onCommit failed", Cause.die(defect)))
       }
     }
     committedSince.clear()
@@ -578,7 +579,7 @@ export const makeFlushGate = (runtime: FlushGateRuntime, options: FlushGateOptio
       registry.set(output.atom, value)
       if (output.failing) output.failing = false
     } catch (defect) {
-      if (!output.failing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.gate: an output failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"), { id, key }))
+      if (!output.failing) runtime.runFork(Effect.annotateLogs(Report.callbackFailed("wardic.gate: an output failed", Cause.die(defect)), { id, key }))
       output.failing = true
     }
   }

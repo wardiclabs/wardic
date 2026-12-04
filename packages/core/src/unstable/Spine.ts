@@ -1441,7 +1441,7 @@ export const animationCallbacks = (runtime: WardicServices.Runner<WardicServices
       callback(definition)
       return false
     } catch (defect) {
-      if (!failing) runtime.runFork(Report.failure(`wardic.spine: ${name} failed`, Cause.die(defect), "WARDIC_CALLBACK_THREW").pipe(Effect.annotateLogs({ id })))
+      if (!failing) runtime.runFork(Report.callbackFailed(`wardic.spine: ${name} failed`, Cause.die(defect)).pipe(Effect.annotateLogs({ id })))
       return true
     }
   }
@@ -1685,7 +1685,7 @@ const failedOn =
   (message: string) =>
   (runtime: Pick<WardicServices.Runner<never>, "runFork">) =>
   (failure: VariantTarget.VariantFailure): void => {
-    runtime.runFork(Effect.annotateLogs(Report.failure(message, Cause.die(failure.defect), "WARDIC_CALLBACK_THREW"), { variant: failure.name }))
+    runtime.runFork(Effect.annotateLogs(Report.callbackFailed(message, Cause.die(failure.defect)), { variant: failure.name }))
   }
 
 /** How a Subject's variant that throws is reported, on its runtime. */

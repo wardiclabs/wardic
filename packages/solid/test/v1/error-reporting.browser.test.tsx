@@ -424,7 +424,8 @@ describe("each boundary logs a failure at Error and reports it once", () => {
     expect(calls, "told every frame").toBeGreaterThan(6)
     expect(el.style.transform, "the animation goes on").toBe("translateX(100px)")
     expect(reports).toEqual(["the app's onUpdate broke at 1", "the app's onUpdate broke at 5"])
-    expect(errorsNamed(logs, "wardic.gate: an onCommit failed")).toHaveLength(2)
+    // The app's onUpdate, as the gate's onCommit: an app's function that threw, coded (solid-next).
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gate: an onCommit failed")).toHaveLength(2)
   })
 
   it("onDrag (#257 item 4): one that throws at every move is reported at its run's first; a move it returns ends the run", async () => {

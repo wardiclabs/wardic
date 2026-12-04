@@ -103,7 +103,7 @@ const pageEnding = (): string => {
 }
 
 /** `pick` off the nearest provider's value, else the page's, or the coded error naming `name`, ending on Solid 2's ending. */
-const fromScope = <A,>(name: string, pick: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, pick, pageEnding())
+const fromScope = <A,>(name: string, pick: (value: WardicContextValue) => A): A => fromContext(contextValue(), name, pick, pageEnding(), misuse)
 
 /**
  * What a client provider fails with when its `env` waits as it builds (#746, ADR-0067 *Amendment
@@ -129,7 +129,7 @@ const reportingIn = (env: WardicEnv): WardicEnv => Layer.merge(reporterLayer, en
  * gzipped in every Solid 2 app). `env` and `appear` are read once, as the provider's docs say.
  */
 const contextOf = (given: ScopeProps): WardicContextValue => {
-  if (isServer) return serverContext(reportingIn(given.env), WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion))
+  if (isServer) return serverContext(reportingIn(given.env), WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion), misuse)
   return clientContext(
     reportingIn(given.env),
     waitingEnvMessage(),
@@ -138,6 +138,7 @@ const contextOf = (given: ScopeProps): WardicContextValue => {
     // The provider's setting, tracked too: `createReducedMotionConfig` reads it where it tracks (#584).
     () => given.reducedMotion,
     untrack(() => given.scaleCorrectors),
+    misuse,
   )
 }
 
@@ -350,7 +351,7 @@ export const pageContextOf = (props: ScopeProps): WardicContextValue => {
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
 const pageValueOf = (props: ScopeProps): WardicContextValue => {
   // eslint-disable-next-line solid/reactivity -- a server renders once: its props read as its context is made
-  if (isServer) return serverContext(reportingIn(props.env), WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion))
+  if (isServer) return serverContext(reportingIn(props.env), WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion), misuse)
   return contextOf(props)
 }
 
@@ -578,7 +579,7 @@ export type AnimateLayout = <A>(fn: () => A) => Promise<Awaited<A>>
  */
 export function useAnimateLayout(): AnimateLayout {
   const value = contextValue()
-  const declare = animateLayoutOf(value, pageEnding())
+  const declare = animateLayoutOf(value, pageEnding(), misuse)
   const disposed = UndefinedOr.match(value, { onUndefined: constUndefined, onDefined: (v) => disposals.get(v) })
   return <A,>(fn: () => A): Promise<Awaited<A>> => {
     // A server render has nothing to animate, and never settles.

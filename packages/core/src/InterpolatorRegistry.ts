@@ -174,9 +174,12 @@ const decodedBy =
 const select = (entries: ReadonlyArray<Interpolator.Entry<any, any>>, from: unknown, to: unknown): Option.Option<DecodedPair> =>
   Arr.findFirst(entries, decodedBy(from, to))
 
-/** An endpoint as the blend warning names it: a string's or a number's own text, else "an object". */
-const named = (value: unknown): string => {
-  if (Predicate.isString(value) || Predicate.isNumber(value)) return `\`${value}\``
+/** A value written as text: a string, or a number. */
+const isText: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.or(Predicate.isString, Predicate.isNumber)
+
+/** An endpoint as the blend warning writes it: a string's or a number's own text, else "an object". */
+const asWritten = (value: unknown): string => {
+  if (isText(value)) return `\`${String(value)}\``
   return "an object"
 }
 
@@ -193,7 +196,7 @@ const blendDecoded = <From, To>(decoded: DecodedPair, from: From, to: To): Effec
     onNone: () =>
       Diagnostic.report(
         "WARDIC_CANT_BLEND",
-        `can't blend ${named(from)} into ${named(to)} (the ${decoded.entry.name} interpolator): their units or shapes differ, so the value switches to the target at the first frame. Give both ends one unit and the same shape.`,
+        `can't blend ${asWritten(from)} into ${asWritten(to)} (the ${decoded.entry.name} interpolator): their units or shapes differ, so the value switches to the target at the first frame. Give both ends one unit and the same shape.`,
       ).pipe(
         Effect.annotateLogs({ interpolator: decoded.entry.name, from, to }),
         Effect.as(discreteBlend(from, to)),

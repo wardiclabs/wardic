@@ -38,7 +38,7 @@ export const gestureCallbacksOf = (runtime: WardicRuntime, id: string, config: (
     config,
     invoke: (handler, args) => (handler as Called)(...args),
     report: (name, defect) => {
-      runtime.runFork(Report.failure(`wardic.gesture: ${name} failed`, Cause.die(defect), "WARDIC_CALLBACK_THREW").pipe(Effect.annotateLogs({ id })))
+      runtime.runFork(Report.callbackFailed(`wardic.gesture: ${name} failed`, Cause.die(defect)).pipe(Effect.annotateLogs({ id })))
     },
     // `onDragEnd` and `onPanEnd` told how each ended (#1042).
     tellsEndedBy: true,

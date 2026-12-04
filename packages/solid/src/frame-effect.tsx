@@ -53,7 +53,7 @@ const slotOf = (runtime: WardicRuntime): Slot => {
   const known = SLOTS.get(runtime)
   if (Predicate.isNotUndefined(known)) return known
   const scope = OwnerScope.open(runtime)
-  const report = (defect: unknown): void => void runtime.runFork(Report.failure("wardic.createFrameEffect: an apply failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+  const report = (defect: unknown): void => void runtime.runFork(Report.callbackFailed("wardic.createFrameEffect: an apply failed", Cause.die(defect)))
   const effects = runtime.runSync(FrameEffects.onFrameLoop(report).pipe(Scope.provide(scope)))
   const made: Slot = { effects, scope, live: 0 }
   SLOTS.set(runtime, made)

@@ -2127,7 +2127,7 @@ export const makeProjectionSystem = (
     }
     if (failing.has(corrector)) return
     failing.add(corrector)
-    runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a scale corrector failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"), { id: node.id, key: corrector.key }))
+    runtime.runFork(Effect.annotateLogs(Report.callbackFailed("wardic.projection: a scale corrector failed", Cause.die(defect)), { id: node.id, key: corrector.key }))
   }
 
   /** An app's corrector's value for `node` (#443): its own for the key, a number or a string, else its base, else none. */
@@ -3841,7 +3841,7 @@ export const makeProjectionSystem = (
       hook()
       Failing.endRunOf(node, name)
     } catch (defect) {
-      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.failure(`wardic.projection: an ${name} failed`, Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.callbackFailed(`wardic.projection: an ${name} failed`, Cause.die(defect)))
     }
   }
 
@@ -3899,7 +3899,7 @@ export const makeProjectionSystem = (
           node.lastHeld = held
           if (node.heldFailing) node.heldFailing = false
         } catch (defect) {
-          if (!node.heldFailing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a transformTemplate failed at a Measure pass", Cause.die(defect), "WARDIC_CALLBACK_THREW"), { id: node.id }))
+          if (!node.heldFailing) runtime.runFork(Effect.annotateLogs(Report.callbackFailed("wardic.projection: a transformTemplate failed at a Measure pass", Cause.die(defect)), { id: node.id }))
           node.heldFailing = true
           held = node.lastHeld
         }
@@ -4536,7 +4536,7 @@ export const makeProjectionSystem = (
     try {
       callback()
     } catch (defect) {
-      runtime.runFork(Report.failure(`wardic.projection: ${name} failed`, Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+      runtime.runFork(Report.callbackFailed(`wardic.projection: ${name} failed`, Cause.die(defect)))
     }
   }
 
@@ -4554,7 +4554,7 @@ export const makeProjectionSystem = (
       callback.value()
       Failing.endRunOf(node, name)
     } catch (defect) {
-      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.failure(`wardic.projection: ${name} failed`, Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+      if (Failing.firstThrowOf(node, name)) runtime.runFork(Report.callbackFailed(`wardic.projection: ${name} failed`, Cause.die(defect)))
     }
   }
 
@@ -4918,7 +4918,7 @@ export const makeProjectionSystem = (
       flight.position = timing.ease(t)
       if (node.easeFailing) node.easeFailing = false
     } catch (defect) {
-      if (!node.easeFailing) runtime.runFork(Effect.annotateLogs(Report.failure("wardic.projection: a layout animation's ease failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"), { id: node.id }))
+      if (!node.easeFailing) runtime.runFork(Effect.annotateLogs(Report.callbackFailed("wardic.projection: a layout animation's ease failed", Cause.die(defect)), { id: node.id }))
       node.easeFailing = true
       if (t >= 1) flight.position = 1
     }

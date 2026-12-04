@@ -1014,7 +1014,7 @@ const controlsOf = (
       try {
         complete()
       } catch (defect) {
-        runtime.runFork(Report.failure("wardic.animate: an onComplete failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+        runtime.runFork(Report.callbackFailed("wardic.animate: an onComplete failed", Cause.die(defect)))
       }
     })
   }
@@ -1377,7 +1377,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
   const landed = (exit: Exit.Exit<unknown>): Effect.Effect<void> =>
     Exit.match(exit, {
       onSuccess: () => Effect.sync(() => settled(true)),
-      onFailure: (cause) => Bool.match(Cause.hasInterruptsOnly(cause), { onTrue: () => Effect.void, onFalse: () => Report.failure(SEGMENT_FAILED, cause, "WARDIC_CALLBACK_THREW") }),
+      onFailure: (cause) => Bool.match(Cause.hasInterruptsOnly(cause), { onTrue: () => Effect.void, onFalse: () => Report.callbackFailed(SEGMENT_FAILED, cause) }),
     })
   const run = (): void => {
     end()
@@ -1395,7 +1395,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
           } catch (defect) {
             if (!failing) {
               failing = true
-              env.runtime.runFork(Report.failure(SEGMENT_FAILED, Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+              env.runtime.runFork(Report.callbackFailed(SEGMENT_FAILED, Cause.die(defect)))
             }
           }
           return undefined
@@ -1414,7 +1414,7 @@ const callbackTrackOf = (env: AnimateEnv, callback: Callback, animation: Sequenc
       try {
         callback.call(first)
       } catch (defect) {
-        env.runtime.runFork(Report.failure("wardic.animate: a function Segment's cancel failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+        env.runtime.runFork(Report.callbackFailed("wardic.animate: a function Segment's cancel failed", Cause.die(defect)))
       }
     },
     duration: () => Machine.durationOf(env.runtime.runSync(machine)),

@@ -707,7 +707,7 @@ export const exitCompleteEvents = (runtime: WardicServices.Runner<WardicServices
       } catch (defect) {
         if (failing) return
         failing = true
-        runtime.runFork(Report.failure("wardic.presence: onExitComplete failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+        runtime.runFork(Report.callbackFailed("wardic.presence: onExitComplete failed", Cause.die(defect)))
       }
     },
   }
@@ -1536,7 +1536,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
       try {
         watch.leave(custom, release, () => holdLate(el, counted))
       } catch (defect) {
-        runtime.runFork(Report.failure("wardic.presence: a usePresence callback failed", Cause.die(defect), "WARDIC_CALLBACK_THREW"))
+        runtime.runFork(Report.callbackFailed("wardic.presence: a usePresence callback failed", Cause.die(defect)))
         release()
       }
     })

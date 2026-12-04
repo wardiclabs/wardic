@@ -69,6 +69,20 @@ export const failureOn = (
   })
 }
 
+/** The code of an app's function that threw (solid-next): its label is logged after it. */
+const CALLBACK_THREW: Diagnostic.Code = "WARDIC_CALLBACK_THREW"
+
+/**
+ * {@link failure} for a function the app gave Wardic that threw (a callback, a mixer, an easing, a
+ * function variant): logged as `[WARDIC_CALLBACK_THREW] message`, with its cause, and handed to the
+ * Environment's `ErrorReporter`s. Wardic's own failures are {@link failure}'s, uncoded.
+ */
+export const callbackFailed = (message: string, cause: Cause.Cause<unknown>): Effect.Effect<void> => failure(message, cause, CALLBACK_THREW)
+
+/** {@link callbackFailed}, run where no fiber of a binding's is there to see it, as {@link failureOn} is. */
+export const callbackFailedOn = (context: Context.Context<never> | undefined, message: string, cause: Cause.Cause<unknown>, annotations?: Readonly<Record<string, unknown>>): void =>
+  failureOn(context, message, cause, annotations, CALLBACK_THREW)
+
 /**
  * Whether a Debug log would be kept, as Effect's `MinimumLogLevel` says. Run it once (a runtime, a
  * build) and keep the answer, not once a log.

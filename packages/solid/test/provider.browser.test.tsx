@@ -9,9 +9,10 @@ import * as Layer from "effect/Layer"
 import type * as LogLevel from "effect/LogLevel"
 import * as References from "effect/References"
 import * as Scope from "effect/Scope"
-import { createRoot, Errored } from "solid-js"
+import { createRoot, Errored, OBSERVE } from "solid-js"
 import { expect, it, vi } from "vitest"
 import { until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 it("useWardicRuntime() inside the provider resolves a runtime wired to its env", async () => {
@@ -29,7 +30,9 @@ it("useWardicRuntime() inside the provider resolves a runtime wired to its env",
   expect(await captured!.runPromise(Effect.gen(function* () { return yield* Clock.Clock }))).toBeDefined()
 })
 
-it("useWardicRuntime() outside a provider throws a clear, named error", () => {
+it("useWardicRuntime() outside a provider throws a clear, named error, on Solid's channel too", () => {
+  allowDiagnostic("WARDIC_NO_PROVIDER", "the test makes it on purpose")
+  const capture = OBSERVE!.diagnostics.capture()
   expect(() =>
     createRoot((dispose) => {
       try {
@@ -39,6 +42,8 @@ it("useWardicRuntime() outside a provider throws a clear, named error", () => {
       }
     })
   ).toThrow(/^\[WARDIC_NO_PROVIDER\] useWardicRuntime must be used within a <WardicProvider>: render .*or set the page up for it with no provider: importing `@wardic\/solid\/hooks` does/)
+  // A thrown misuse is emitted too (the skill grill's Q17), as Solid 2's other misuses are.
+  expect(capture.stop().filter((event) => (event.code as string) === "WARDIC_NO_PROVIDER")).toHaveLength(1)
 })
 
 it("disposes the runtime on unmount", async () => {
@@ -81,7 +86,9 @@ it("interrupts a runScoped fiber when its owner is disposed", async () => {
 /** A Layer that waits as it builds, as `DevTools.layer()` waits for its connection: the Debug log level, a moment later. */
 const waits = Layer.effect(References.MinimumLogLevel, Effect.as(Effect.sleep("1 millis"), "Debug" as const))
 
-it("an env that waits as it builds fails its first element with an error naming the fix", async () => {
+it("an env that waits as it builds fails its first element with an error naming the fix, on Solid's channel too", async () => {
+  allowDiagnostic("WARDIC_ENV_ASYNC", "the test makes it on purpose")
+  const capture = OBSERVE!.diagnostics.capture()
   const { host } = mount(() => (
     <WardicProvider env={Layer.mergeAll(TestLive, waits)} features={[domAnimation]}>
       <Errored fallback={(error) => <p>{String(error())}</p>}>
@@ -91,6 +98,8 @@ it("an env that waits as it builds fails its first element with an error naming 
   ))
   await until(() => host.querySelector("p") !== null)
   expect(host.querySelector("p")?.textContent).toMatch(/\[WARDIC_ENV_ASYNC\] The WardicProvider's env waits as it builds.*before the app renders/)
+  // A thrown misuse is emitted too (the skill grill's Q17).
+  expect(capture.stop().filter((event) => (event.code as string) === "WARDIC_ENV_ASYNC").length).toBeGreaterThan(0)
 })
 
 it("a Layer that waits, built before the render and given as its services, reaches the runtime", async () => {

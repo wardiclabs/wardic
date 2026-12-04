@@ -416,7 +416,7 @@ export const clientRegistry = (runtime: FeatureRuntime, dispose: () => Promise<v
       },
     })
   const { end, ...rest } = sectionsAndWarnings(build, (message, code) => {
-    runtime.runFork(UndefinedOr.match(code, { onUndefined: () => Effect.logWarning(message), onDefined: (code) => Diagnostic.report(code, message) }))
+    runtime.runFork(UndefinedOr.match(code, { onUndefined: () => Effect.logWarning(message), onDefined: (given) => Diagnostic.report(given, message) }))
   })
   return {
     build,

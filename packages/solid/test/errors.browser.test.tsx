@@ -93,6 +93,7 @@ describe("the misuse errors reach <Errored> (#257 item 4)", () => {
     allowDiagnostic("WARDIC_REF_NOT_FORWARDED", "ER1 makes it on purpose")
     allowDiagnostic("WARDIC_REORDER_ITEM_OUTSIDE_GROUP", "ER1 makes it on purpose")
     allowDiagnostic("WARDIC_CONFIG_AS_ACCESSOR", "ER1 makes it on purpose")
+    allowDiagnostic("WARDIC_NO_PROVIDER", "ER1 makes it on purpose")
     const [n, setN] = createSignal(0)
     const remade = await caught(() => <div data-n={n()} {...ward({ animate: { opacity: 1 } })} />, { after: () => setN(1) })
     expect(remade.message).toContain("ward(config) made a new ward for an element another ward just left")
@@ -343,6 +344,7 @@ describe("a failed animation fails the ward's waits (#257 item 4)", () => {
     await raf()
     expect(calls, "told every frame").toBeGreaterThan(6)
     expect(reports).toEqual(["onUpdate broke at 1", "onUpdate broke at 5"])
-    expect(errorsNamed(logs, "wardic.gate: an onCommit failed")).toHaveLength(2)
+    // The app's onUpdate, as the gate's onCommit: an app's function that threw, coded (solid-next).
+    expect(errorsNamed(logs, "[WARDIC_CALLBACK_THREW] wardic.gate: an onCommit failed")).toHaveLength(2)
   })
 })

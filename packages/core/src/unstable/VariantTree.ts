@@ -644,10 +644,10 @@ const calledDelayOf = (delayChildren: Config.WardicStagger, index: number, total
     return delay
   } catch (defect) {
     if (Predicate.isUndefined(failures)) {
-      Report.failureOn(undefined, DELAY_FAILED, Cause.die(defect), { index }, "WARDIC_CALLBACK_THREW")
+      Report.callbackFailedOn(undefined, DELAY_FAILED, Cause.die(defect), { index })
       return 0
     }
-    if (!failures.delayFailing) failures.runtime.runFork(Report.failure(DELAY_FAILED, Cause.die(defect), "WARDIC_CALLBACK_THREW").pipe(Effect.annotateLogs({ index })))
+    if (!failures.delayFailing) failures.runtime.runFork(Report.callbackFailed(DELAY_FAILED, Cause.die(defect)).pipe(Effect.annotateLogs({ index })))
     failures.delayFailing = true
     return 0
   }

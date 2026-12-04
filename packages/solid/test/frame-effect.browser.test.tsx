@@ -16,6 +16,7 @@ import { createFrameEffect, createTime, ward, WardicProvider } from "@wardic/sol
 import { createRoot, createSignal, flush } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { envWith, errorsNamed, type Logged } from "./report-env.ts"
 
@@ -180,6 +181,7 @@ describe("createFrameEffect on the DOM (#884's PR 1)", () => {
   })
 
   it("FX8: outside a provider, it's an error naming <WardicProvider>", () => {
+    allowDiagnostic("WARDIC_NO_PROVIDER", "FX8 makes it on purpose")
     expect(() =>
       createRoot((dispose) => {
         try {
