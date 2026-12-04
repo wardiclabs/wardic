@@ -1,5 +1,5 @@
 import { createScroll } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
+import { createWard } from "@wardic/solid/hooks"
 import { For } from "solid-js"
 
 const LINES = [
@@ -17,9 +17,11 @@ export default function Story() {
   let panel!: HTMLDivElement
   // How far the panel is scrolled, from 0 to 1. Without `container`, it's the page's.
   const { scrollYProgress } = createScroll({ container: () => panel })
+  // The bar is the scroll itself: scaled across as far as the panel is scrolled.
+  const bar = createWard({ style: { scaleX: scrollYProgress } })
   return (
     <div class="sample-scroller">
-      <w.div class="sample-progress" style={{ scaleX: scrollYProgress }} />
+      <div class="sample-progress" {...bar} />
       <div class="sample-scroll" ref={panel} tabindex="0" aria-label="From the studio">
         <For each={LINES}>{(line) => <p>{line}</p>}</For>
       </div>

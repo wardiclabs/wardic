@@ -5,7 +5,7 @@ description: Values that follow a scroll, for progress bars, parallax and scroll
 
 # Scroll
 
-`createScroll()` gives how far something is scrolled, as values that change as it scrolls. Given to an element's `style`, they move it with the scroll itself, with no animation of their own.
+`createScroll()` gives how far something is scrolled, as values that change as it scrolls. Given to a ward's `style`, they move its element with the scroll itself, with no animation of their own.
 
 <Demo sample="scroll" />
 
@@ -26,12 +26,16 @@ They're set in the scroll's own event, so a value worked out from one paints in 
 
 With a `target`, the progress is the target's way through the container, between two `offset`s, in Motion's terms: each pairs an edge of the target with an edge of the container.
 
-```tsx
+```tsx solid2
+import { createScroll, createTransform } from "@wardic/solid"
+import { createWard } from "@wardic/solid/hooks"
+
 let card!: HTMLElement
 // 0 as the card's top meets the bottom of the view, 1 as its bottom leaves the top.
 const { scrollYProgress } = createScroll({ target: () => card, offset: ["start end", "end start"] })
 const y = createTransform(scrollYProgress, [0, 1], [60, -60])
-<w.figure ref={card} style={{ y }} />
+const parallax = createWard({ style: { y } })
+<figure {...parallax} ref={card} />
 ```
 
 `axis` is the axis the offsets read, `"y"` unless it's `"x"`.
@@ -48,16 +52,22 @@ A scroll value is a [live value](/guides/live-values), so every live value works
 
 Browsers scroll on a thread of their own, so the scroll's event can reach the page a frame after the scroll shows, and later still while the page is busy. Where the browser has native scroll timelines (Chrome and Edge 115+, Safari 26+, Firefox 159+), Wardic hands a scroll value to the browser instead, as a scroll-driven animation, so it moves with the scroll itself. There's nothing to turn on, and everywhere else Wardic draws the same value itself.
 
-```tsx
+```tsx solid2
+import { createScroll, createSpring, createTransform } from "@wardic/solid"
+import { createRune, createWard } from "@wardic/solid/hooks"
+
 const { scrollYProgress } = createScroll({ container: () => panel })
 
 // Drawn with the scroll: a value itself, or one createTransform of it through ranges.
-<w.div style={{ scaleX: scrollYProgress }} />
-<w.div style={{ opacity: createTransform(scrollYProgress, [0, 0.5], [0, 1]) }} />
+const grows = createRune({ style: { scaleX: scrollYProgress } })
+const fadesIn = createRune({ style: { opacity: createTransform(scrollYProgress, [0, 0.5], [0, 1]) } })
 
 // Drawn by Wardic each frame, from the scroll's event: a function, a spring, a velocity.
-<w.div style={{ opacity: createTransform(scrollYProgress, (p) => 1 - p) }} />
-<w.div style={{ scaleX: createSpring(scrollYProgress) }} />
+const fadesOut = createRune({ style: { opacity: createTransform(scrollYProgress, (p) => 1 - p) } })
+const trails = createRune({ style: { scaleX: createSpring(scrollYProgress) } })
+
+const bar = createWard(grows)
+<div {...bar} />
 ```
 
 - **The values:** `scrollXProgress` and `scrollYProgress` with no `offset`, a `target`'s progress between two stops whose container edges are `start` or `end`, as Motion's are, and `scrollX` or `scrollY` through one `createTransform`.
