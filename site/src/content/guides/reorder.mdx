@@ -5,7 +5,7 @@ description: A list put in order by dragging its items, or from the keyboard.
 
 # Reorder
 
-`<Reorder.Group>` and `<Reorder.Item>` make a list the reader puts in order by dragging. Your app owns the order: the group takes it as `values`, and `onReorder` hands each new order back, as an item crosses another.
+`createReorder` makes a list the reader puts in order by dragging, spread on the list's element, and `list.item(value)` is each row's behaviour, a rune of the row's ward. Your app owns the order: the list takes it as `each`, and `onReorder` hands each new order back, as an item crosses another. On Solid 1, it's `<Reorder.Group values onReorder>` and `<Reorder.Item value>`, which still work on Solid 2, built over the hooks.
 
 <Demo sample="reorder" />
 
@@ -13,32 +13,44 @@ description: A list put in order by dragging its items, or from the keyboard.
 
 ## From the keyboard
 
-Every group has a keyboard reorder built in, which Motion's doesn't. Each item is a tab stop. Space or Enter lifts the focused item, the arrows move it one place a press (Home and End to the ends), Space or Enter drops it, and Escape puts it back. Each step is read out to a screen reader, from one live region the page shares.
+Every list has a keyboard reorder built in, which Motion's doesn't. Each row is a tab stop. Space or Enter lifts the focused row, the arrows move it one place a press (Home and End to the ends), Space or Enter drops it, and Escape puts it back. Each step is read out to a screen reader, from one live region the page shares.
 
-The words are English by default. The group's `announcements` replaces any of them, and `instructions` the instructions read when an item takes focus. `keyboard={false}` turns it off.
+The words are English by default. The list's `announcements` replaces any of them, and `instructions` the instructions read when a row takes focus. `keyboard: false` turns it off.
 
 ## Saving the order
 
 `onReorder` is called at every step, as items cross. To save the order once, say to a server, use the moment a reorder ends with the order changed:
 
-- **On Solid 2,** the group's `reorderEnd` event, from the group a function as `groupRef` is handed.
+- **On Solid 2,** an effect over the list's `when("reorderEnd")`, handed the order as `values`:
+
+  ```tsx solid2
+  import { createReorder } from "@wardic/solid/hooks"
+
+  const list = createReorder({ each: items, onReorder: setItems })
+  createEffect(list.when("reorderEnd"), (end) => {
+    void save(end.values)
+  })
+  ```
+
 - **On Solid 1,** `onReorderEnd={(end) => save(end.values)}` on the group.
 
-`values` can be a store's array too, on either group. Set it from `onReorder` as the store takes an array: on Solid 2, which takes it in place, `setItems(() => values)` for a root store, or `setState((draft) => { draft.items.splice(0, draft.items.length, ...values) })` for a field; on Solid 1, `setItems(values)` for a root store, or `setState("items", values)` for a field. A signal holding the array is the cheaper of the two: the group reads every item at each step, and a store reads each one through its proxy.
+The list can be a store's array too. Set it from `onReorder` as the store takes an array: on Solid 2, which takes it in place, `setItems(() => values)` for a root store, or `setState((draft) => { draft.items.splice(0, draft.items.length, ...values) })` for a field; on Solid 1, `setItems(values)` for a root store, or `setState("items", values)` for a field. A signal holding the array is the cheaper of the two: the list reads every item at each step, and a store reads each one through its proxy. Where the app makes its list again, from a refetch or a store's copy, `key` says what makes two items one, so an item made again keeps its place and its drag.
 
-## Its props
+## Its options
 
-- `axis` is `"y"` (a column), `"x"` (a row) or `"xy"` (a grid that wraps). Left out, the group finds it from its items' boxes, as Motion's does; give it when you know it.
-- `as` picks the elements: the group is a `ul` and each item an `li` by default.
-- An item takes any motion prop but `drag` and `layoutId`, which it sets itself: `whileDrag` for the item in hand, say. Its `layout` is `true` or `"position"`.
+- `axis` is `"y"` (a column), `"x"` (a row) or `"xy"` (a grid that wraps). Left out, the list finds it from its items' boxes, as Motion's does; give it when you know it.
+- The markup is yours: the list is spread on its element, each row's ward on its own.
+- A row's ward takes any rune beside its `list.item`, `whileDrag` for the item in hand, say. Its own `drag` and `layout` come from `list.item`.
+- The list's own style goes in `createReorder({ style })`, not beside its spread, where it would replace the list's.
+- What a row is dragged by can be a grip inside it, `createGrip(row)`: see [Drag](/guides/drag#dragged-by-a-grip).
 
 ## The Features
 
-An item brings its own drag, layout and gestures, so a list works under any provider.
+A row loads its drag, layout and gestures itself, as any ward does, so a list works with nothing set up.
 
 ## Thousands of items: Reorder.BatchGroup
 
-`<Reorder.BatchGroup>` and `<Reorder.BatchItem>` reorder a long list as one [Batch](/guides/batches). The group gives each item the place its index gives, from its size and the sizes of the items before it, so nothing is read from the page as an item crosses another: a list of thousands mounts and drags at a Batch's cost. Switch the demo to a grid to see one whose columns come from its width, or to rows of text, each as tall as its text.
+`<Reorder.BatchGroup>` and `<Reorder.BatchItem>` reorder a long list as one [Batch](/guides/batches). They're components on both Solids: the hooks have no Batch-backed list yet. The group gives each item the place its index gives, from its size and the sizes of the items before it, so nothing is read from the page as an item crosses another: a list of thousands mounts and drags at a Batch's cost. Switch the demo to a grid to see one whose columns come from its width, or to rows of text, each as tall as its text.
 
 <Demo sample="reorder-batch" />
 
