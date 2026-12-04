@@ -235,6 +235,7 @@
         "@wardic/core": "workspace:*",
         "@wardic/dom": "workspace:*",
         "csstype": "^3.1.0",
+        "effect": "^4.1.4",
       },
       "devDependencies": {
         "@babel/core": "7.29.7",
@@ -248,13 +249,11 @@
         "@wardic/object": "workspace:*",
         "@wardic/test": "workspace:*",
         "babel-preset-solid": "1.9.12",
-        "effect": "4.1.4",
         "solid-js": "2.0.1",
         "solid-js-1": "npm:solid-js@1.9.18",
       },
       "peerDependencies": {
         "@solidjs/web": "^2.0.0",
-        "effect": "^4.1.4",
         "solid-js": "^1.9.13 || ^2.0.0",
       },
       "optionalPeers": [
@@ -277,6 +276,7 @@
       "dependencies": {
         "@wardic/core": "workspace:*",
         "@wardic/object": "workspace:*",
+        "effect": "^4.1.4",
       },
       "devDependencies": {
         "@solidjs/web": "2.0.1",
@@ -289,7 +289,6 @@
         "@solidjs/web": ">=2.0.1",
         "@types/three": ">=0.160.0",
         "@wardic/solid": "workspace:^",
-        "effect": "^4.1.4",
         "solid-js": ">=2.0.1",
         "three": ">=0.160.0",
       },

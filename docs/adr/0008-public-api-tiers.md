@@ -47,3 +47,13 @@ ADR-0028's decision 2 lands the subpaths, and with them the curation this record
 - **A Tier 3 function with a caller outside core stays public, labelled:** `Spring.init`, `Spring.resolve`, `Spring.step` and `Spring.State`, which dom's projection pass steps per node per frame. Their JSDoc says Tier 3. *Since ADR-0016's Amendment (#140), `Inertia.init`, `Inertia.resolve`, `Inertia.step`, `Inertia.State` and `Inertia.Resolved` too: dom steps a Release offset with them.*
 - **"No subpath split yet" is reversed, but not as an `/unstable` subpath:** the subpaths are per module, not per tier. Tier 1 and Tier 2 are still told apart by JSDoc, and an `/unstable` subpath stays possible, additively.
 
+## Amendment (#1066, 2026-12-04): an app's package brings its own Effect
+
+Hiding Effect (#63) reaches the install line: an app installs the package it uses, and never `effect`.
+
+- **`@wardic/solid` and `@wardic/three` take `effect` as a dependency,** in the range the peer had (`^4.1.4`). Their users write Tier 1 and never import Effect, so they shouldn't install it. Yarn installs no peers, so before this an app there had to list it.
+- **The packages whose Effect is the point keep the peer:** `@wardic/core`, `@wardic/dom`, `@wardic/object` and `@wardic/test`, for binding and Environment authors, met by the app's package's copy, and `@wardic/foldkit`, whose app is an Effect program sharing one Effect with it.
+- **#64's rule holds for the dependency:** moving its range onto a new Effect major is a breaking release.
+- **An app that uses Effect itself** shares the package's copy while its own `effect` is in that range, and otherwise gets two, each in its bundle. The Solid 2 Start page says how to check and force one. The pack check installs `@wardic/solid` alone under npm, pnpm, yarn and bun, and counts one copy where the app lists its own.
+- **On `solid-next` first** (the owner, 2026-12-04): 2.x on `main` keeps the peer for now.
+

@@ -23,6 +23,11 @@
  *      code, the shared-material warning (#883);
  *    - `three-solid`: `@wardic/three/solid` in a Solid 2 app, a Stage, a ward and a Frame effect, on the
  *      one `@wardic/solid` it takes as a peer (1.3, #564).
+ *    `solid2-start` and `three-vite` list only the `@wardic/*` package they use, as an app does, and no
+ *    `effect`: the rest reach them as that package's dependencies (#1066). `solid2-start` is installed by npm,
+ *    pnpm, yarn (which installs no peers) and bun, `three-vite` by npm and yarn. `solid2-compiled` and
+ *    `three-solid` list `effect` themselves, in Wardic's range: one copy is installed, and their bundle has one
+ *    Effect.
  * 4. Each served by `vite preview` and opened in Chromium: no error in the console (a hydration
  *    mismatch is one), `#enter` animates to its target (from the `opacity: 0` the server rendered,
  *    where it renders), its Appear animation running at load and handed to its ward where the server
@@ -46,10 +51,29 @@ const ROOT = join(import.meta.dirname, "..", "..")
 const FIXTURES = join(import.meta.dirname, "fixtures")
 const PACKAGES = ["core", "dom", "solid", "test", "foldkit", "object", "three"] as const
 
+type Package = (typeof PACKAGES)[number]
+
+/** A package manager a fixture is installed and built with (#1066). */
+type Manager = "npm" | "pnpm" | "yarn" | "bun"
+
 interface Fixture {
   readonly name: string
+  /** Its folder in `fixtures/`, where it's another's installed another way: its name by default. */
+  readonly source?: string | undefined
   /** The `@wardic/*` packages it installs. */
-  readonly installs: ReadonlyArray<(typeof PACKAGES)[number]>
+  readonly installs: ReadonlyArray<Package>
+  /**
+   * The ones the app lists itself (#1066), as an app lists the one it uses: the rest of `installs` reach it as
+   * their dependencies only, each pointed at its tarball by the manager's overrides. All of `installs` by default.
+   */
+  readonly lists?: ReadonlyArray<Package> | undefined
+  /** What installs and builds it: npm by default. */
+  readonly manager?: Manager | undefined
+  /**
+   * Whether the app lists `effect` itself, in the `@wardic/*` packages' range (#1066): one copy is installed, and
+   * one Effect is in its client bundle. Read with npm's `query`, so an npm fixture's.
+   */
+  readonly oneEffect?: boolean | undefined
   /** Whether the server renders the page. */
   readonly ssr: boolean
   /** What Node imports from it, to load a binding's server build: the specifier, and what the resolved path carries. */
@@ -78,31 +102,84 @@ interface ManifestChunk {
   readonly imports?: ReadonlyArray<string>
 }
 
+/**
+ * How each package manager is run (#1066): pnpm and yarn (4, `@yarnpkg/cli-dist`) at a pinned version through
+ * npx, so the check needs neither installed.
+ */
+const RUNS: Record<Manager, ReadonlyArray<string>> = {
+  npm: ["npm"],
+  pnpm: ["npx", "--yes", "pnpm@12.26.0"],
+  yarn: ["npx", "--yes", "-p", "@yarnpkg/cli-dist@4.19.0", "yarn"],
+  bun: ["bun"],
+}
+
+/** Each one's install. On CI, pnpm refuses to write a lockfile unless told to, and a fixture has none. */
+const INSTALLS: Record<Manager, ReadonlyArray<string>> = {
+  npm: ["install", "--no-audit", "--no-fund", "--loglevel=error"],
+  pnpm: ["install", "--no-frozen-lockfile"],
+  yarn: ["install"],
+  bun: ["install"],
+}
+
+/** Points each `@wardic/*` a fixture installs at its tarball, where the manager reads its overrides. */
+const POINT_AT: Record<Manager, (dir: string, manifest: Record<string, unknown>, local: Record<string, string>) => void> = {
+  npm: (_dir, manifest, local) => void (manifest.overrides = local),
+  bun: (_dir, manifest, local) => void (manifest.overrides = local),
+  pnpm: (dir, _manifest, local) => {
+    const entries = Object.entries(local).map(([name, spec]) => `  ${JSON.stringify(name)}: ${JSON.stringify(spec)}`)
+    writeFileSync(join(dir, "pnpm-workspace.yaml"), `overrides:\n${entries.join("\n")}\n`)
+  },
+  yarn: (dir, manifest, local) => {
+    manifest.resolutions = local
+    // Its own node_modules, as npm's (the check serves `node_modules/.bin/vite`), and on CI a lockfile it may write.
+    writeFileSync(join(dir, ".yarnrc.yml"), "nodeLinker: node-modules\nenableImmutableInstalls: false\nenableTelemetry: false\n")
+  },
+}
+
+/** Runs `manager` with `args` in `dir`. */
+const runWith = (manager: Manager, args: ReadonlyArray<string>, dir: string): string => {
+  const [command, ...rest] = RUNS[manager]
+  return sh(command!, [...rest, ...args], dir)
+}
+
+/** A key Effect's core defines once (`effect/internal/core`): its count in a bundle is the Effects in it. */
+const EFFECT_CORE = "effect/Effect/Yield"
+
+const SOLID2_START: Fixture = {
+  name: "solid2-start",
+  installs: ["core", "dom", "solid"],
+  lists: ["solid"],
+  ssr: true,
+  nodeImport: { spec: "@wardic/solid", dist: "/dist/server/index.js" },
+  lazyFeatures: "dist/client/.vite/manifest.json",
+  // A coded diagnostic's footer (solid-next): development's alone.
+  devOnly: "next.wardic.dev/diagnostics",
+}
+
+// `@wardic/three` on Vite (#883): a mesh's shared material faded, drawn onto `#enter`; its dev warning out of the production build.
+const THREE_VITE: Fixture = { name: "three-vite", installs: ["core", "object", "three"], lists: ["three"], ssr: false, drag: false, devOnly: "other meshes share" }
+
 const ALL: ReadonlyArray<Fixture> = [
   { name: "solid1-vite", installs: ["core", "dom", "solid"], ssr: false },
   { name: "solid1-start", installs: ["core", "dom", "solid", "test"], ssr: true, nodeImport: { spec: "@wardic/solid/v1", dist: "/dist/server/v1/" } },
-  {
-    name: "solid2-start",
-    installs: ["core", "dom", "solid"],
-    ssr: true,
-    nodeImport: { spec: "@wardic/solid", dist: "/dist/server/index.js" },
-    lazyFeatures: "dist/client/.vite/manifest.json",
-    // A coded diagnostic's footer (solid-next): development's alone.
-    devOnly: "next.wardic.dev/diagnostics",
-  },
+  SOLID2_START,
+  // The same app installed by the others (#1066): yarn installs no peers, so it gets `effect` only as `@wardic/solid`'s.
+  ...(["pnpm", "yarn", "bun"] as const).map((manager): Fixture => ({ ...SOLID2_START, name: `solid2-start-${manager}`, source: SOLID2_START.name, manager })),
   { name: "solid1-compiled", installs: ["core", "dom", "solid"], ssr: false },
-  { name: "solid2-compiled", installs: ["core", "dom", "solid"], ssr: false, lazyFeatures: "dist/.vite/manifest.json", devOnly: "next.wardic.dev/diagnostics" },
+  // An app that uses Effect itself (#1066): its `effect` and `@wardic/solid`'s are one copy.
+  { name: "solid2-compiled", installs: ["core", "dom", "solid"], lists: ["solid"], oneEffect: true, ssr: false, lazyFeatures: "dist/.vite/manifest.json", devOnly: "next.wardic.dev/diagnostics" },
   // `@wardic/foldkit` on Vite, client-rendered (#791, Q12), packed and installed as the others.
   { name: "foldkit-vite", installs: ["core", "dom", "foldkit"], ssr: false, drag: false },
   // `@wardic/foldkit` server-rendered and hydrated (#794, Q12): Node's import reads the package's `node` condition.
   { name: "foldkit-ssr", installs: ["core", "dom", "foldkit"], ssr: true, nodeImport: { spec: "@wardic/foldkit/internal/server", dist: "/dist/internal/server.node.js" }, drag: false, appear: true },
   // `@wardic/object` on Vite (#882): a plain object on frames the page pumps, drawn onto `#enter` after each frame's writes.
   { name: "object-vite", installs: ["core", "object"], ssr: false, drag: false },
-  // `@wardic/three` on Vite (#883): a mesh's shared material faded, drawn onto `#enter`; its dev warning out of the production build.
-  { name: "three-vite", installs: ["core", "object", "three"], ssr: false, drag: false, devOnly: "other meshes share" },
+  THREE_VITE,
+  { ...THREE_VITE, name: "three-vite-yarn", source: THREE_VITE.name, manager: "yarn" },
   // `@wardic/three/solid` in a Solid 2 app on Vite (1.3, #564): a ward on a mesh, under a Stage on a stand-in renderer, faded
-  // onto `#enter` by a Frame effect; `@wardic/solid` the app's own, through `@wardic/three`'s peer.
-  { name: "three-solid", installs: ["core", "dom", "solid", "object", "three"], ssr: false, drag: false, devOnly: "other meshes share" },
+  // onto `#enter` by a Frame effect; `@wardic/solid` the app's own, through `@wardic/three`'s peer. Its `effect` too, one
+  // copy with both packages' (#1066).
+  { name: "three-solid", installs: ["core", "dom", "solid", "object", "three"], lists: ["solid", "three"], oneEffect: true, ssr: false, drag: false, devOnly: "other meshes share" },
 ]
 
 const asked = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))
@@ -127,6 +204,9 @@ const step = async (name: string, run: () => Promise<void> | void): Promise<bool
 
 const sh = (command: string, args: ReadonlyArray<string>, cwd: string): string =>
   execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NODE_ENV: "" } })
+
+/** A built app's client assets: a client-rendered one's, or a server-rendered one's client half (SolidStart's `dist/client`). */
+const clientAssets = (dir: string): string => [join(dir, "dist", "assets"), join(dir, "dist", "client", "assets")].find((path) => existsSync(path))!
 
 const work = mkdtempSync(join(tmpdir(), "wardic-pack-check-"))
 const tarballs = join(work, "tarballs")
@@ -164,26 +244,40 @@ const browser = await chromium.launch()
 let port = 4141
 for (const fixture of fixtures) {
   const dir = join(work, fixture.name)
+  const manager = fixture.manager ?? "npm"
   const ready = await step(`${fixture.name}: install and build`, () => {
-    cpSync(join(FIXTURES, fixture.name), dir, { recursive: true })
+    cpSync(join(FIXTURES, fixture.source ?? fixture.name), dir, { recursive: true })
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
-    // The tarballs, for the fixture and for each package that depends on another.
+    // The tarballs: the app lists its own, and the overrides point each package's dependencies at theirs.
     const local = Object.fromEntries(fixture.installs.map((pkg) => [`@wardic/${pkg}`, `file:${tarballOf[pkg]}`]))
-    manifest.dependencies = { ...manifest.dependencies, ...local }
-    manifest.overrides = local
+    const listed = (fixture.lists ?? fixture.installs).map((pkg) => [`@wardic/${pkg}`, local[`@wardic/${pkg}`]!])
+    manifest.dependencies = { ...manifest.dependencies, ...Object.fromEntries(listed) }
+    POINT_AT[manager](dir, manifest, local)
     writeFileSync(join(dir, "package.json"), JSON.stringify(manifest, null, 2))
-    sh("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], dir)
-    sh("npm", ["run", "build"], dir)
+    runWith(manager, INSTALLS[manager], dir)
+    runWith(manager, ["run", "build"], dir)
   })
   if (!ready) continue
 
   if (fixture.devOnly !== undefined) {
     const text = fixture.devOnly
     await step(`${fixture.name}: its production build carries no dev-only code`, () => {
-      // A client-rendered app's assets, or a server-rendered one's client half (SolidStart's `dist/client`).
-      const assets = [join(dir, "dist", "assets"), join(dir, "dist", "client", "assets")].find((path) => existsSync(path))!
+      const assets = clientAssets(dir)
       const found = readdirSync(assets).filter((name) => name.endsWith(".js") && readFileSync(join(assets, name), "utf8").includes(text))
       if (found.length > 0) throw new Error(`"${text}" is in ${found.join(", ")}`)
+    })
+  }
+
+  if (fixture.oneEffect === true) {
+    await step(`${fixture.name}: one copy of effect installed, and one Effect in its bundle`, () => {
+      // Every `effect` npm placed, a deduped one once.
+      const copies = (JSON.parse(sh("npm", ["query", "#effect"], dir)) as ReadonlyArray<{ readonly location: string; readonly version: string }>).map((node) => `${node.location} (${node.version})`)
+      if (copies.length !== 1) throw new Error(`${copies.length} copies of effect: ${copies.join(", ")}`)
+      const assets = clientAssets(dir)
+      const effects = readdirSync(assets)
+        .filter((name) => name.endsWith(".js"))
+        .reduce((count, name) => count + readFileSync(join(assets, name), "utf8").split(EFFECT_CORE).length - 1, 0)
+      if (effects !== 1) throw new Error(`Effect's core is in the client bundle ${effects} times`)
     })
   }
 

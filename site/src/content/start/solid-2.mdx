@@ -13,11 +13,34 @@ On Solid 1, see [Start on Solid 1](/start/solid-1): its binding is `@wardic/soli
 
 ## Install
 
-<InstallTabs packages="@wardic/solid@next @wardic/dom@next effect solid-js @solidjs/web" />
+<InstallTabs packages="@wardic/solid@next solid-js @solidjs/web" />
 
-`effect`, `solid-js` and `@solidjs/web` are peers: Wardic uses the copies your app has. `@wardic/dom` at `@next` too, so it's the one `@wardic/solid@next` was built with.
+`solid-js` and `@solidjs/web` are peers: Wardic uses the copies your app has. Wardic is built on [Effect](https://effect.website), which comes with `@wardic/solid`: you don't install it, import it or meet it in the types you write.
 
 Writing with a coding agent? `@wardic/solid` ships a skill for the hooks, `node_modules/@wardic/solid/skills/wardic-solid/SKILL.md`: point your agent at it, or link it into its skills with `npx skills sync`. Its [diagnostics](/diagnostics) are a skill too.
+
+### If your app uses Effect too
+
+`@wardic/solid` takes `effect` in a range, `^4.1.4`. Your app's own `effect` in that range is the same copy; one outside it is a second copy, and a second Effect in your bundle.
+
+1. **Check:** `npm ls effect`, `pnpm why effect` or `yarn why effect`.
+2. **Two copies, both in Wardic's range:** `npm dedupe`, `pnpm dedupe` or `yarn dedupe`. A lockfile can keep two patch versions that both fit.
+3. **Otherwise, force one version** for the whole app:
+
+```jsonc
+// package.json, for npm and bun
+{ "overrides": { "effect": "4.2.0" } }
+// package.json, for yarn (bun reads this too)
+{ "resolutions": { "effect": "4.2.0" } }
+```
+
+```yaml
+# pnpm-workspace.yaml, for pnpm
+overrides:
+  effect: 4.2.0
+```
+
+A version in Wardic's range is safe. Outside it (an older 4.0, a future 5.x), Wardic runs on an Effect it wasn't tested against.
 
 ## Your first ward
 
@@ -83,7 +106,7 @@ Its `createWard` brings those Features, and `wardic.with(...)` the same with mor
 
 ## From 2.x
 
-`<AnimatePresence>` is `<Presence>`. `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`. `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`. `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks. The guides' samples are written with the hooks, but for [3D](/guides/3d)'s scenes and `Reorder.BatchGroup`, which have no hooks yet. A coding agent ports 2.x code with the `wardic-migrate` skill the package ships, in `node_modules/@wardic/solid/skills/`.
+`@wardic/solid` installs alone: `effect` is its dependency now, no longer a peer, and `@wardic/dom` already was. `<AnimatePresence>` is `<Presence>`. `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`. `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`. `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks. The guides' samples are written with the hooks, but for [3D](/guides/3d)'s scenes and `Reorder.BatchGroup`, which have no hooks yet. A coding agent ports 2.x code with the `wardic-migrate` skill the package ships, in `node_modules/@wardic/solid/skills/`.
 
 ## Rendered on the server
 

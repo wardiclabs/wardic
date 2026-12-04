@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": { "build": "vite build", "preview": "vite preview" },
   "dependencies": {
-    "effect": "4.1.4",
     "three": "0.187.0"
   },
   "devDependencies": {
