@@ -106,7 +106,7 @@ Its other props:
 
 A child's exit can be taken over from the code: it stays on the page until you say it can go.
 
-- **On Solid 2,** a ward a hook shows (by its `show`, a list's row, a `createPresence`) hears its own leave: `ward.exiting()` is `true` from it, `when("exitStart")` fires, and `const release = ward.hold()` keeps it on the page until `release()`.
+- **On Solid 2,** a ward a hook shows (by its `show`, a list's row, a `createPresence`) hears its own leave: `ward.exiting()` is `true` from it, `when("exitStart")` fires, and `const release = ward.hold()` keeps it on the page until `release()`. Under a `<Presence>`, a child's ward ends as its exit starts, so what it does then goes in a rune's `ref` undo or Solid's `onCleanup`, and nothing inside can hold the leave.
 - **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
 ## In the storefront

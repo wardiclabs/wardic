@@ -3,7 +3,7 @@ name: wardic-migrate
 description: Port Wardic 2.x code on Solid 2 to the hooks (`@wardic/solid/hooks`). Use when code names `w.div` or another `w.*`, `wardic.*`, `ward(config)`, `wardRef`, `<AnimatePresence>`, `createWardic`, `<LazyWardic>`, `usePresence`, `useIsPresent`, `usePresenceData`, `reorderGroup`, `<Reorder.Group>`, `createDragControls`, or the main entry's `createPresence()`.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.0 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.1 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 # Porting Wardic 2.x to the hooks
 
@@ -144,13 +144,18 @@ function Panel() {
 
 ### Presence hooks
 
+These are a ward a hook shows: its own `show`, a `createWards` row, a `createPresence`'s. Port the `<AnimatePresence>` round the component to one of those first, by the table above.
+
 | 2.x | The hooks |
 | --- | --- |
 | `useIsPresent()` | `!ward.exiting()` |
-| `usePresence()`'s `safeToRemove` | `ward.hold()`, called as the exit starts: the release it returns is `safeToRemove` |
+| `usePresence()`, its work as the leave starts | An effect over `ward.when("exitStart")`: turn the Subject inert, pause its media, move focus there |
+| `usePresence()`'s `safeToRemove` | `ward.hold()`, in that effect, for work that ends later (a save, another library's exit): the release it returns is `safeToRemove`. Work done at once needs no hold |
 | `usePresenceData()` | A function variant's `custom` |
-| `PresenceContext`, `usePresenceContext` | Gone: a ward hears its own exits |
+| `PresenceContext`, `usePresenceContext` | Gone: a ward a hook shows hears its own exits |
 | The main entry's `createPresence()`, a handle for `<AnimatePresence ref>` | `createPresenceRef()`, for `<Presence ref>`; or a `createPresenceScope` |
+
+Kept under `<Presence>`, for what someone else removes (a router's page), a component's ward never hears its own exit: it ends as its exit starts. Its work at the leave's start goes where an ending runs, then: a rune's `ref` undo, or Solid's `onCleanup`. Nothing inside can hold the leave: the boundary waits for its wards' exits alone.
 
 ### Features and settings: `createWardic`, `<LazyWardic>`, `<WardicProvider>`, `<WardicConfig>`
 
