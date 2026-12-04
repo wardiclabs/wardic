@@ -295,7 +295,8 @@ describe("when(name) (#355)", () => {
     expect(heard, "the start, then each move").toEqual([5, 10, 20, 30].map((dx) => Math.round(box.left + dx)))
     expect(on.every((element) => element === el), "each with the element the given ward drives, no ref needed").toBe(true)
     pointer(el, "pointerleave", box.left - 20, y)
-    pointer(el, "pointermove", box.left + 40, y)
+    // It moves on elsewhere: a move on the card itself would mean the pointer is back over it.
+    pointer(document.body, "pointermove", box.left - 40, y)
     await frames(3)
     expect(heard.length, "nothing after the leave").toBe(4)
   })

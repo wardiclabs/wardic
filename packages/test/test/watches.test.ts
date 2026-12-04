@@ -25,6 +25,12 @@
 // - WT14: touch moves nothing, even while a mouse hovers the target.
 // - WT15: a held pointer that leaves: its moves off the target tell nothing while its leave waits
 //   for the release.
+// - WT17: a watch begun with the pointer already over its target, its enter missed (a ward given to a
+//   page the pointer was on as it loaded), starts at the pointer's first move over it: the start at that
+//   move's point, and that move its first.
+// - WT18: no move starts one where an enter wouldn't, nor one that may be a captured pointer's: a held
+//   pointer's move off the target, a pressed move onto it, a finger's, or one while a drag is active; the
+//   next free move over it with none of those does.
 import * as DragActivity from "@wardic/core/DragActivity"
 import * as InputSource from "@wardic/core/InputSource"
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
@@ -281,13 +287,14 @@ it.effect("WT13: watchHover's onMove hears each move over the target while the h
     const heard: Array<string> = []
     yield* Effect.gen(function* () {
       yield* opened(Recognizer.watchHover("el", { on: (t) => heard.push(`hover ${t.active}`), onMove: (e) => heard.push(`move ${e.x}`) }))
-      yield* input.push(hovering("move", 1))
+      // Off the target: a move onto it would come over, its enter missed (WT17).
+      yield* input.push(hovering("move", 1, { onTarget: false }))
       yield* input.push(hovering("enter", 2))
       yield* input.push(hovering("move", 3))
       expect(heard, "heard inside the push").toEqual(["hover true", "move 3"])
       yield* input.push(hovering("move", 4))
       yield* input.push(hovering("leave", 5))
-      yield* input.push(hovering("move", 6))
+      yield* input.push(hovering("move", 6, { onTarget: false }))
       expect(heard, "none before the enter or after the leave").toEqual(["hover true", "move 3", "move 4", "hover false"])
     }).pipe(Effect.provide(input.layer))
   }))
@@ -305,6 +312,40 @@ it.effect("WT14: touch moves nothing, even while a mouse hovers", () =>
       yield* input.push(hovering("move", 4, { kind: "touch", pointerId: 2 }))
       yield* input.push(hovering("move", 5))
       expect(moves, "only the mouse's move").toEqual([5])
+    }).pipe(Effect.provide(input.layer))
+  }))
+
+it.effect("WT17: a watch begun with the pointer already over its target starts at its first move over it", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      yield* opened(Recognizer.watchHover("el", { on: (t) => heard.push(`hover ${t.active} at ${t.event.x}`), onMove: (e) => heard.push(`move ${e.x}`) }))
+      // Its enter came before the watch began: the first move over the target starts the hover, at that move's point.
+      yield* input.push(hovering("move", 1))
+      yield* input.push(hovering("move", 2))
+      yield* input.push(hovering("leave", 3))
+      expect(heard).toEqual(["hover true at 1", "move 1", "move 2", "hover false at 3"])
+    }).pipe(Effect.provide(input.layer))
+  }))
+
+it.effect("WT18: no move starts one where an enter wouldn't: a held pointer's off the target, a finger's, or one while a drag is active", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const heard: Array<boolean> = []
+    yield* Effect.gen(function* () {
+      const activity = yield* DragActivity.DragActivity
+      yield* opened(Recognizer.watchHover("el", { on: (t) => heard.push(t.active) }))
+      yield* input.push(hovering("move", 1, { pressed: true, onTarget: false }))
+      // A pressed pointer's move that lands on the target may be a captured pointer's, wherever it is.
+      yield* input.push(hovering("move", 1, { pressed: true }))
+      yield* input.push(hovering("move", 2, { kind: "touch", pointerId: 2 }))
+      const dragging = activity.claim("other", "x")
+      yield* input.push(hovering("move", 3))
+      Option.map(dragging, (release) => release())
+      expect(heard, "none of them started it").toEqual([])
+      yield* input.push(hovering("move", 4))
+      expect(heard, "the next move over it, with no drag, does").toEqual([true])
     }).pipe(Effect.provide(input.layer))
   }))
 

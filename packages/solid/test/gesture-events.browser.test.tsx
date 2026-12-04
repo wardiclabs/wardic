@@ -549,7 +549,8 @@ describe("a ward's in-view and focus layers on Solid 2 (#273)", () => {
     expect(await moved, "a move over it").toEqual({ point: { x: 150, y: 145 }, element: el })
     pointer(el, "pointerleave", 300, 310)
     const after = card.next("hover")
-    pointer(el, "pointermove", 160, 150)
+    // It moves on elsewhere: a move on the card itself would mean the pointer is back over it.
+    pointer(document.body, "pointermove", 300, 320)
     expect(await settledWithin(after, 10), "nothing once it left").toBe(false)
   })
 
