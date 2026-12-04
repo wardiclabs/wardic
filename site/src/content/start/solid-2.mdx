@@ -83,7 +83,7 @@ Its `createWard` brings those Features, and `wardic.with(...)` the same with mor
 
 ## From 2.x
 
-`<AnimatePresence>` is `<Presence>`. `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`. `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`. `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks. Many of the guides' samples still show 2.x's `w.*` elements: they run here, and the hooks' form is in the reference.
+`<AnimatePresence>` is `<Presence>`. `createWardic` is `makeWard`, which also takes a lazy load of Features in place of `<LazyWardic>`. `usePresence`, `useIsPresent` and `usePresenceData` are a ward's own `exiting()` and `hold()`. `PresenceContext` and `usePresenceContext` are gone. `wardic.*` still works, deprecated. `<WardicProvider>`, `<WardicConfig>`, `<LayoutGroup>`, `<Reorder.Group>`, `<Reorder.Item>` and `w.<tag>` stay, built on the hooks. The guides' samples are written with the hooks, but for [3D](/guides/3d)'s scenes and `Reorder.BatchGroup`, which have no hooks yet. A coding agent ports 2.x code with the `wardic-migrate` skill the package ships, in `node_modules/@wardic/solid/skills/`.
 
 ## Rendered on the server
 

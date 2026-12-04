@@ -28,11 +28,11 @@ For hundreds or thousands of like elements, a [Batch](/guides/batches) goes furt
 
 ## Motion's API, the Solid way
 
-A `w.div`, with the Features its Wardic instance gives, takes what a `motion.div` takes: `initial`, `animate`, `exit` and `transition`, variants that pass down the tree, hover, press, focus, drag and pan, layout and shared-element animations, presence, and values that follow the scroll or the pointer. What changes is Solid's:
+A ward takes what a `motion.div` takes: `initial`, `animate`, `exit` and `transition`, variants its followers follow, hover, press, focus, drag and pan, layout and shared-element animations, presence, and values that follow the scroll or the pointer. What changes is Solid's:
 
-- **A component runs once,** so Wardic reads its props as they change, and nothing re-renders.
+- **A component runs once,** so Wardic reads its values as they change, and nothing re-renders.
 - **Hooks are `create*` primitives,** as Solid names them.
-- **On Solid 2, an element's events come from its ward.**
+- **On Solid 2, motion is a ward made of runes,** each one job, composed where its element is drawn and spread on it, and an element's events come from its ward. On Solid 1, a `w.div` takes Motion's props.
 
 Its values are typed: a bare number is taken only where it means something, and on a length it's drawn in `px`. [Coming from Motion](/motion) maps every API.
 
@@ -42,7 +42,7 @@ On a server-rendered page, an element's mount animation, when the server knows a
 
 ## Built on Effect: replace any part
 
-Wardic's engine asks for what it needs as Effect services: a clock, a renderer, its input, the page's measurements, the kinds of value it blends, the default transitions. `@wardic/dom` provides them for the browser, most of them as `DomLive`, and the provider's `env` takes any Layer that gives them. So you can replace parts of it:
+Wardic's engine asks for what it needs as Effect services: a clock, a renderer, its input, the page's measurements, the kinds of value it blends, the default transitions. `@wardic/dom` provides them for the browser, most of them as `DomLive`, and the page's `env` (`setupWard`'s on Solid 2, a provider's on Solid 1) takes any Layer that gives them. So you can replace parts of it:
 
 - **the default transitions,** which keys spring and which tween;
 - **the kinds of value,** so colours blend in OKLCH;
@@ -56,14 +56,14 @@ A Layer merged after `DomLive` replaces its service:
 
 The services are `@wardic/core`'s, so replacing one means installing `@wardic/core` too, at the version your `@wardic/dom` uses. A replaced default transition runs every animation on the client; a server-rendered Appear animation still plays on the DOM's own, since the server builds no Environment.
 
-The same engine runs on any Environment that provides its services, the clock and the Frame loop included: a headless one tests Wardic today, three.js scenes run on one from 1.3 ([3D scenes](/guides/3d)), and the terminal comes next, in [1.6](/roadmap#16-beyond-the-dom). Otherwise Effect stays out of your way: an app hands its provider `DomLive` and writes Solid.
+The same engine runs on any Environment that provides its services, the clock and the Frame loop included: a headless one tests Wardic today, three.js scenes run on one from 1.3 ([3D scenes](/guides/3d)), and the terminal comes next, in [1.6](/roadmap#16-beyond-the-dom). Otherwise Effect stays out of your way: on Solid 2 the hooks run on `DomLive` with nothing set up, and an app writes Solid.
 
 ## Observability, built in
 
-Every animation runs in its own span when you give your provider `WardicSpans`, the Frame loop keeps metrics when you give it `FrameLoopMetrics`, and Wardic logs what it does at Debug. Hand your provider Effect's tracing, logging or failure reporting once, beside `DomLive`, and every animation reports through it. In development, you can turn on a frame check that fails an animation whose frame holds a NaN, and names the key. See [observability](/guides/observability).
+Every animation runs in its own span when you give your page's `env` `WardicSpans`, the Frame loop keeps metrics when you give it `FrameLoopMetrics`, and Wardic logs what it does at Debug. Give it Effect's tracing, logging or failure reporting once, beside `DomLive`, and every animation reports through it. In development, you can turn on a frame check that fails an animation whose frame holds a NaN, and names the key. See [observability](/guides/observability).
 
 ## What it costs
 
-- **Size.** One Wardic element is 115 KB gzipped on Solid 2 and 94 KB on Solid 1, for the whole app, Solid included. On Solid 1, a little over a third of the minified code is Effect's runtime, half is Wardic's engine and binding, and the rest is Solid's and the colour library's. Gestures, layout, the wider colour spaces and a scroll are Features, shipped only where a provider, a `LazyWardic` or a hook gives them.
+- **Size.** One Wardic element is 115 KB gzipped on Solid 2 and 94 KB on Solid 1, for the whole app, Solid included. On Solid 1, a little over a third of the minified code is Effect's runtime, half is Wardic's engine and binding, and the rest is Solid's and the colour library's. Gestures, layout, the wider colour spaces and a scroll are Features, shipped only where a ward uses one, or a `makeWard`, a provider or a `LazyWardic` gives them.
 - **Mounting.** A mount takes about as long as Motion's, but a page's first mount takes longer, while the engine sets up and its code first runs.
 - **Effect.** `effect` is a dependency you install beside Wardic.

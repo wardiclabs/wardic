@@ -10,33 +10,28 @@ Wardic is an animation library with the API of [Motion](https://motion.dev) for 
 On a server-rendered page, mount animations play before the JavaScript has loaded, and the client takes them over mid-flight. And each page ships only the animation code it uses.
 
 - **Fast where motion happens:** retargets, unmounts and each running frame in about half of Motion's time or less.
-- **Motion's API, the Solid way:** a `w.div` takes what a `motion.div` takes, with the Features its Wardic instance gives.
+- **Motion's API, the Solid way:** a ward takes what a `motion.div` takes, made of small runes and spread on its element, with nothing to set up and only the Features it uses.
 - **Built on Effect:** replace parts of its engine, with Environments beyond the DOM planned, [three.js scenes](/roadmap#13-3d) first.
 
 [Why Wardic](/why) has the numbers, and what it costs.
 
 <InstallTabs packages="@wardic/solid @wardic/dom effect" />
 
-```tsx
-import { DomLive } from "@wardic/dom"
-import { domAnimation, WardicProvider } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+```tsx solid2
+import { createRune, createWard } from "@wardic/solid/hooks"
 
-// An app's Wardic instance, in a module of its own (src/lib/wardic.ts): hover, press, focus and in-view.
-const { w } = makeWard({ features: domAnimation, elements })
+// One job each, made once.
+const risesIn = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } })
+const growsOnHover = createRune({ whileHover: { scale: 1.05 } })
 
-export function App() {
-  return (
-    <WardicProvider env={DomLive}>
-      <w.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} whileHover={{ scale: 1.05 }}>
-        Hello
-      </w.div>
-    </WardicProvider>
-  )
+export function Card() {
+  // The card's motion, spread on the element it moves: no provider, nothing to set up.
+  const card = createWard(risesIn, growsOnHover)
+  return <div {...card}>Hello</div>
 }
 ```
 
 ## Where next
 
-- [Start](/start/solid-2): install, the provider, your first element. On Solid 1, [Start on Solid 1](/start/solid-1); on Foldkit, [Start on Foldkit](/start/foldkit).
+- [Start](/start/solid-2): install, and your first ward. On Solid 1, [Start on Solid 1](/start/solid-1); on Foldkit, [Start on Foldkit](/start/foldkit).
 - [Examples](/examples): Wardic Northlight, a shop whose every feature is an example, live and with its code, on [Solid 2](https://solid2.wardic.dev) and [Foldkit](https://foldkit.wardic.dev).

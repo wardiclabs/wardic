@@ -1,8 +1,8 @@
-import type { JSX } from "@solidjs/web"
+// src/lib/wardic.ts: the page's setup, imported by the app's entry before it renders.
 import * as DefaultTransition from "@wardic/core/DefaultTransition"
 import { DomLive } from "@wardic/dom"
 import * as DomDefaultTransition from "@wardic/dom/DomDefaultTransition"
-import { WardicProvider } from "@wardic/solid"
+import { setupWard } from "@wardic/solid/hooks"
 import * as Layer from "effect/Layer"
 
 /** One spring for every key: the same object each time, so the keys on it run together. */
@@ -20,10 +20,5 @@ const layerOneSpring = Layer.succeed(DefaultTransition.DefaultTransition, {
 /** The DOM's Environment, its default transitions replaced: the later Layer wins. */
 export const env = Layer.mergeAll(DomLive, layerOneSpring)
 
-export default function App(props: { readonly children: JSX.Element }) {
-  return (
-    <WardicProvider env={env}>
-      {props.children}
-    </WardicProvider>
-  )
-}
+// Every ward on the page runs on it.
+setupWard({ env })
