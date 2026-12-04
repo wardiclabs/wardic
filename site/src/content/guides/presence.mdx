@@ -1,67 +1,112 @@
 ---
 title: Exit animations
-description: Keeping an element on the page while it animates out, with Presence, or Solid 1's AnimatePresence.
+description: Keeping an element on the page while it animates out, by its ward's show, a list's rows, one value at a time, or a Presence round what someone else removes.
 ---
 
 # Exit animations
 
-An element that Solid removes is gone at once. Inside a `<Presence>`, from `@wardic/solid/hooks` (on Solid 1, `<AnimatePresence>`), one with an `exit` stays on the page until that animation has played, then goes.
+An element that Solid removes is gone at once. A ward with an `exit` keeps its element on the page until that animation has played, then lets it go. Which hook does it depends on who removes the element:
+
+| What leaves | On Solid 2's hooks |
+| --- | --- |
+| One element your state shows and hides | Its ward's own `show` |
+| A list's items | `createWards(list, ...runes)`, a ward for each |
+| One value at a time, the old one gone before the new one comes | `createPresence(ward, value)` |
+| The value now, beside the one it replaced | `createWards({ value }, ...runes)` |
+| Children someone else removes: a router's page, a slot | `<Presence>` round them |
+
+On Solid 1, each is `<AnimatePresence>` round the elements that leave.
 
 <Demo sample="presence" />
 
 <CodeTabs sample="presence" />
 
-## What counts as a child
+## One element: `show`
 
-Each element directly inside is a child of its own: a `<Show>`'s element, or each of a `<For>`'s, an SVG one as much as an HTML one. For one element that swaps for another, a `<Show keyed>` makes each value a new child, so the last one leaves as the next one enters:
+Given `show`, a ward plays its `exit` when it's hidden, then sets `display: none`. `mounted()` stays `true` until the exit has landed, for a `<Show>` that takes the element off the page instead:
 
 ```tsx solid2
-// Solid 1: <AnimatePresence mode="wait">, its own entry's.
-import { Presence } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 
-<Presence wait>
-  <Show when={tab()} keyed>
-    {(name) => <w.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{name}</w.div>}
-  </Show>
-</Presence>
+const risesIn = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } })
+
+const [open, setOpen] = createSignal(true)
+const notice = createWard({ show: open }, risesIn)
+<Show when={notice.mounted()}>
+  <p {...notice} onClick={() => setOpen(false)}>Saved</p>
+</Show>
 ```
 
-A `key` on the element, as in Motion, lets one that comes back while it's still leaving pick up from where its leaver is, rather than enter again.
+## A list: `createWards`
+
+`createWards` makes a ward for each item, as the chips above do, so an item that leaves the list stays among the rows it returns until its exit has played: render its rows, not the list. An item that comes back while it's still leaving carries on from where it is, and `key` matches items when the list is made again, as from a refetch. See [`createWards`](/reference/solid/hooks/create-wards).
+
+## One value at a time: `createPresence`
+
+For one element that swaps for another, `createPresence` gives the value on the page: the last one leaves, and only then does the next one enter, from its `initial`.
+
+```tsx solid2
+// Solid 1: <AnimatePresence mode="wait"> round a <Show keyed>.
+import { createPresence, createRune, createWard } from "@wardic/solid/hooks"
+
+const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+
+const panel = createWard(fades)
+const shown = createPresence(panel, tab)
+<Show when={shown()} keyed>
+  {(name) => <div {...panel}>{name}</div>}
+</Show>
+```
 
 ## Inside an `<svg>`
 
-A `<Presence>` can sit inside an `<svg>`, with SVG elements for children: each point here grows in on its radius, and shrinks out before it goes.
+A row can be an SVG element as much as an HTML one: each point here is a row on a `<circle>`, which grows in on its radius and shrinks out before it goes. A rune that animates an SVG element's attributes names its tag, `tag: "circle"`, so its keys are the circle's.
 
 <Demo sample="presence-svg" />
 
 <CodeTabs sample="presence-svg" />
 
-## Modes
+## Out of the flow: `pop`
 
-How a child enters while another leaves, by `<Presence>`'s props (on Solid 1, `<AnimatePresence>`'s `mode`, in brackets):
+`pop` in a ward's runes takes it out of the layout as it starts to leave, so what's after it moves into its place as it goes, with `layout` on what moves. It keeps its top left corner while it's popped, or the one it's given, `pop: "bottom-right"`. An icon's `<svg>` is popped too, where Motion pops only an HTML element; the SVG elements inside an `<svg>` leave where they are. On Solid 1, it's `<AnimatePresence mode="popLayout">`, with `anchorX` and `anchorY` for its edges.
 
-- **Neither**, the default (`"sync"`): the leaving and the entering children animate at once.
-- **`wait`** (`"wait"`): the entering child waits until the leaving one has gone.
-- **`pop`** (`"popLayout"`): a leaving child is taken out of the layout as it starts to leave, so the others move into its place as it goes, with `layout` on them. It keeps its top left corner while it's popped, or the one it's given, `pop="bottom-right"` (on Solid 1, `anchorX` and `anchorY` say which edges). An icon's `<svg>` is popped too, where Motion pops only an HTML element; the SVG elements inside an `<svg>` leave where they are.
-
-Here a play button's icon swaps for a pause one. The leaving `<svg>` is popped, so it turns out over the new icon rather than beside it, and the button keeps its size. Motion's tab wraps each icon in an `m.span` to pop it.
+Here a play button's icon swaps for a pause one: `createWards({ value })`, over the icon's name, gives the icon now and, while it leaves, the one it replaced. A value of `false`, `null` or `undefined` shows nothing, so the value is a name, not whether it's playing. The leaving `<svg>` is popped, so it turns out over the new icon rather than beside it, and the button keeps its size. Motion's tab wraps each icon in an `m.span` to pop it.
 
 <Demo sample="presence-icon" />
 
 <CodeTabs sample="presence-icon" />
 
-## Its other props
+## What someone else removes: `<Presence>`
+
+A router's page, or children handed in, are ended by their owner, and every ward inside them with it. What keeps them on the page while they leave sits above them: `<Presence>`, from `@wardic/solid/hooks`. Each element directly inside it is a child of its own, a `<Show>`'s or each of a `<For>`'s, and leaves by its own ward's `exit`.
+
+```tsx solid2
+import type { JSX } from "@solidjs/web"
+import { Presence } from "@wardic/solid/hooks"
+
+function Layout(props: { children: JSX.Element }) {
+  return <Presence pop>{props.children}</Presence>
+}
+```
+
+How a child enters while another leaves (on Solid 1, `<AnimatePresence>`'s `mode`, in brackets):
+
+- **Neither**, the default (`"sync"`): the leaving and the entering children animate at once.
+- **`wait`** (`"wait"`): the entering child waits until the leaving one has gone.
+- **`pop`** (`"popLayout"`): a leaving child is taken out of the flow, as above.
+
+Its other props:
 
 - `enter={false}` (on Solid 1, `initial={false}`) skips the children's entrance at the first render.
 - `custom` is handed to each leaving child's `exit` variants, for an exit that depends on something only known as it leaves, such as the direction a slider went.
-- Once every leaving child has gone: **on Solid 2,** `presence.next("exitComplete")` resolves, from a [`createPresence()`](/reference/solid/presence/create-presence) given as `<Presence ref={presence}>`; **on Solid 1,** `onExitComplete` is called.
 - `propagate` plays the exits of nested presences when their parent leaves.
+- A ward made inside what it takes away doesn't hear its own exit: the boundary does. Once every leaving child has gone, `presence.next("exitComplete")` resolves, from a [`createPresenceRef()`](/reference/solid/hooks/presence#createpresenceref) given as `<Presence ref={presence}>`; on Solid 1, `onExitComplete` is called.
 
 ## Your own exit
 
 A child's exit can be taken over from the code: it stays on the page until you say it can go.
 
-- **On Solid 2,** a ward does it, one with no motion if it needs none: under a presence it hears its own leave, `ward.exiting()` is `true` from it, and `const release = ward.hold()` keeps it on the page until `release()`.
+- **On Solid 2,** a ward a hook shows (by its `show`, a list's row, a `createPresence`) hears its own leave: `ward.exiting()` is `true` from it, `when("exitStart")` fires, and `const release = ward.hold()` keeps it on the page until `release()`.
 - **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
 ## In the storefront
