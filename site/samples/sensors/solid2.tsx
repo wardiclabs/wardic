@@ -1,14 +1,14 @@
-import { createDrag, createHover, domAnimation, drag } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+import { createDrag } from "@wardic/solid"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { Show } from "solid-js"
 
-// This page drags: its own Wardic instance brings `drag`, so pages that don't never load it.
-const { w } = makeWard({ features: [domAnimation, drag], elements })
+const growsOnHover = createRune({ whileHover: { scale: 1.04 } })
+// Dragged sideways, and back home when it's let go.
+const slides = createRune({ drag: "x", dragSnapToOrigin: true, dragElastic: 0.3 })
 
-/** A card's hover and drag, read as state: the sensors hear the card's own gestures, through its ward. */
+/** A card's hover and drag, read as state: its ward's own hover, and a sensor's samples of its drag. */
 export default function Sensors() {
-  const card = w.ward({ whileHover: { scale: 1.04 }, drag: "x", dragSnapToOrigin: true, dragElastic: 0.3 })
-  const hovered = createHover(card)
+  const card = createWard(growsOnHover, slides)
   const dragged = createDrag(card)
   return (
     <div class="sample-stack">
@@ -16,7 +16,7 @@ export default function Sensors() {
         Drag me
       </div>
       <p class="sample-note">
-        <Show when={hovered()} fallback="Away">
+        <Show when={card.hovering()} fallback="Away">
           Over
         </Show>
         , dragged {Math.round(dragged()?.offset.x ?? 0)}px

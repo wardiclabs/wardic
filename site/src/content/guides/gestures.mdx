@@ -15,7 +15,7 @@ Each gesture has a target that applies while it's on: `whileHover`, `whileTap`, 
 
 `whileTap` applies while the pointer is down on the element, and a tap is a press released over it. The keyboard presses too: Enter, and Space as a button takes it. An element that can't take focus gets `tabIndex = 0`, so a keyboard can reach it.
 
-A press inside a pressable element presses both, as in Motion. `propagate={{ tap: false }}` keeps an element's press from reaching its ancestors.
+A press inside a pressable element presses both, as in Motion. `propagate: { tap: false }` keeps an element's press from reaching its ancestors.
 
 ## Focus
 
@@ -25,15 +25,22 @@ A press inside a pressable element presses both, as in Motion. `propagate={{ tap
 
 `whileInView` applies while the element is in the viewport. `viewport` tunes it: `once` keeps it on after the first time, `margin` grows or shrinks the area, `amount` is how much of the element must show, and `root` watches a scrolling element in place of the page.
 
-```tsx
-<w.section initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, amount: 0.4 }} />
+```tsx solid2
+import { createRune, createWard } from "@wardic/solid/hooks"
+
+const fadesInOnView = createRune({ initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true, amount: 0.4 } })
+
+const section = createWard(fadesInOnView)
+<section {...section} />
 ```
 
 ## Gestures as state
 
-A sensor reads a gesture as a signal, for what isn't an animation: text that says what's under the pointer, or a value a drag sets. `createHover`, `createPress`, `createFocus` and `createDrag` each take what they read first:
+A ward reads its own gestures as state, for what isn't an animation, such as text that says what's under the pointer: `hovering()`, `pressing()`, `focusing()`, `viewing()` and `dragging()`, each `true` while its gesture is on. A read asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`.
 
-- **A ward:** `createHover(card)` reads the ward's own hover, so nothing listens to its element twice. `createDrag(card)` gives each sample of the ward's own drag, `null` before the first.
+A sensor reads a gesture as a signal too, and more than whether it's on: a value a drag sets, or an element with no ward. `createHover`, `createPress`, `createFocus` and `createDrag` each take what they read first:
+
+- **A ward:** `createDrag(card)` gives each sample of the ward's own drag, `null` before the first. `createHover(card)` reads the ward's own hover, as `card.hovering()` does, so nothing listens to its element twice.
 - **An element:** `createHover(el)` reads that element.
 - **Nothing:** `createHover()` is a sensor to give to an element's `ref`, and its reading: `<div ref={hovered} />`, then `hovered()`.
 
@@ -45,7 +52,7 @@ On Solid 1, a sensor takes the element itself, so it's made where the element ex
 
 ## One element, several refs
 
-Solid 2's `ref` takes a list, so one element goes to a ward and to sensors at once: `ref={[card, hovered, pressed]}`. Each is given the element, in order. A ward spread on the element with `{...card}` gives its own `ref`, which a `ref` after the spread replaces, so the ward goes in the list too.
+Solid 2's `ref` takes a list, so one element goes to several sensors at once: `ref={[hovered, pressed]}`. Each is given the element, in order. A ward spread on the same element with `{...card}` gives its own `ref`, which runs beside the element's, so the ward stays out of the list.
 
 <Demo sample="ref-arrays" />
 
@@ -53,12 +60,12 @@ Solid 2's `ref` takes a list, so one element goes to a ward and to sensors at on
 
 ## Hearing a gesture
 
-- **On Solid 2,** the element's ward gives them: make one with `w.ward()`, give it to the element as `wardRef`, then `await button.next("tap")`, or run an effect over `button.when("tap")`.
+- **On Solid 2,** the element's ward gives them: `await button.next("tap")`, or an effect over `button.when("tap")`, as the button above counts its taps.
 - **On Solid 1,** an element takes Motion's callbacks: `onHoverStart`, `onHoverEnd`, `onTapStart`, `onTap`, `onTapCancel`, `onViewportEnter`, `onViewportLeave` and the drag and pan ones, each `(event, info)`, with `info.point` in the viewport's coordinates.
 
 ## The Features they need
 
-Hover, press, focus and in-view are `domAnimation`'s, which an app's Wardic instance usually has. Each is also a Feature of its own (`hover`, `press`, `focus`, `inView`), for a page that needs only one.
+Each gesture is a Feature of its own (`hover`, `press`, `focus`, `inView`). On Solid 2's hooks, a ward loads each one its config uses the first time it needs it, with nothing to set up. `domAnimation` has all four, for an app that gives its Features at once (`makeWard`) or a Solid 1 app's Wardic instance.
 
 ## In the storefront
 

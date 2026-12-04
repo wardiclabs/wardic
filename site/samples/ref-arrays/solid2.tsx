@@ -1,14 +1,17 @@
 import { createHover, createPress } from "@wardic/solid"
-import { w } from "~/lib/wardic.ts"
+import { createRune, createWard } from "@wardic/solid/hooks"
 
-/** One button given to a ward and to two sensors at once, through a list of refs. */
+const growsOnHover = createRune({ whileHover: { scale: 1.05 } })
+const pressesIn = createRune({ whileTap: { scale: 0.95 } })
+
+/** One button with a ward spread on it and two sensors given to it at once, through a list of refs. */
 export default function RefArrays() {
-  const card = w.ward({ whileHover: { scale: 1.05 }, whileTap: { scale: 0.95 } })
+  const card = createWard(growsOnHover, pressesIn)
   const hovered = createHover()
   const pressed = createPress()
   return (
     <div class="sample-stack">
-      <button class="sample-button" type="button" {...card} ref={[card, hovered, pressed]}>
+      <button class="sample-button" type="button" {...card} ref={[hovered, pressed]}>
         Press me
       </button>
       <p class="sample-flags">
