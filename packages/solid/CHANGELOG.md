@@ -1,5 +1,16 @@
 # @wardic/solid
 
+## 3.0.0-next.3
+
+### Minor Changes
+
+- 6dba4e3: `@wardic/solid` and `@wardic/three` install alone (#1066): `npm install @wardic/solid@next` is the whole install, and `@wardic/three three` a three app's. `effect` is their dependency now, in the range the peer had (`^4.1.4`), so an app never installs Effect, imports it or meets it in the types it writes; `@wardic/dom` already was `@wardic/solid`'s. An app that installs `effect` itself keeps working: its copy is the packages' while its version is in that range. One outside it is a second copy, and a second Effect in the bundle: the Solid 2 Start page says how to check (`npm ls effect`), dedupe, and force one version (`overrides`, `resolutions`). `@wardic/core`, `@wardic/dom`, `@wardic/object` and `@wardic/test` keep `effect` as a peer, for binding and Environment authors.
+
+### Patch Changes
+
+- @wardic/core@1.5.0-next.3
+- @wardic/dom@1.5.0-next.3
+
 ## 3.0.0-next.2
 
 ### Patch Changes
