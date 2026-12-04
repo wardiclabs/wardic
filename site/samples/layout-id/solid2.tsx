@@ -1,13 +1,17 @@
-import { domAnimation, layout } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 import { createSignal, For, Show } from "solid-js"
-
-// This page lays out: its own Wardic instance brings `layout`, so pages that don't never load it.
-const { w } = makeWard({ features: [domAnimation, layout], elements })
 
 const TABS = ["Bowls", "Plates", "Cups"]
 
-/** Tabs with one underline: each tab's has the same `layoutId`, so it flies to the tab that's picked. */
+// Every tab's underline has the same `layoutId`, so the one that's drawn flies from where the last one was.
+const flies = createRune({ layoutId: "underline" })
+
+function Underline() {
+  const underline = createWard(flies)
+  return <span class="sample-underline" {...underline} />
+}
+
+/** Tabs with one underline, which flies to the tab that's picked. */
 export default function Tabs() {
   const [picked, setPicked] = createSignal("Bowls")
   return (
@@ -17,7 +21,7 @@ export default function Tabs() {
           <button class="sample-tab" role="tab" aria-selected={picked() === name ? "true" : "false"} onClick={() => setPicked(name)}>
             {name}
             <Show when={picked() === name}>
-              <w.span class="sample-underline" layoutId="underline" />
+              <Underline />
             </Show>
           </button>
         )}
