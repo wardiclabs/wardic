@@ -1,15 +1,18 @@
 ---
 title: Live values
-description: Signals, springs, transforms, velocity and time, given to an element's style as values that change every frame.
+description: Signals, springs, transforms, velocity and time, given to a ward's style as values that change every frame.
 ---
 
 # Live values
 
-A value that changes as the page is used, a pointer's place or a slider's, goes straight into an element's `style`. Where Motion needs a motion value, Wardic takes a signal: the element follows it, and nothing re-renders.
+A value that changes as the page is used, a pointer's place or a slider's, goes straight into a ward's `style`. Where Motion needs a motion value, Wardic takes a signal: the element follows it, and nothing re-renders.
 
-```tsx
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
 const [x, setX] = createSignal(0)
-<w.div style={{ x }} />
+const dot = createWard({ style: { x } })
+<div {...dot} />
 ```
 
 The `create*` primitives make values from values, each an accessor that `style` takes too. Here, two springs follow the pointer's place:
@@ -42,17 +45,16 @@ A value you give is never written to: it's what the element follows. What Wardic
 - **On Solid 2,** `card.read("x")`, from `const card = createWard({ drag: "x" })` spread onto the element.
 - **On Solid 1,** `card.value("x")`, from `const card = w.createWard({ drag: "x" })` spread onto the element.
 
-```tsx
-import { createTransform, domAnimation, drag } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
-
-// This page drags: its own Wardic instance has `drag` beside `domAnimation`.
-const { createWard, w } = makeWard({ features: [domAnimation, drag], elements })
+```tsx solid2
+import { createTransform } from "@wardic/solid"
+import { createWard } from "@wardic/solid/hooks"
 
 const card = createWard({ drag: "x" })
+// The hint fades as the card is dragged away either way.
 const opacity = createTransform(card.read("x"), [-150, 0, 150], [0, 1, 0])
+const hint = createWard({ style: { opacity } })
 <div {...card} />
-<w.p style={{ opacity }}>Swipe to dismiss</w.p>
+<p {...hint}>Swipe to dismiss</p>
 ```
 
 ## In Wardic's frame
