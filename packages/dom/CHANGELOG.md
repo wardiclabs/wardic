@@ -1,5 +1,13 @@
 # @wardic/dom
 
+## 1.5.0-next.2
+
+### Patch Changes
+
+- Updated dependencies [e323e0e]
+- Updated dependencies [53f83c9]
+  - @wardic/core@1.5.0-next.2
+
 ## 1.5.0-next.1
 
 ### Minor Changes

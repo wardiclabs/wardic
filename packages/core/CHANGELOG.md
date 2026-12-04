@@ -1,5 +1,15 @@
 # @wardic/core
 
+## 1.5.0-next.2
+
+### Patch Changes
+
+- e323e0e: A ward a hook shows leaves by its exit laid over its `animate`. A `show` ward, `createPresence`'s ward and a `createWards` row played their exit as a change of `animate`, so a key the exit didn't name went back to its `initial`: an exit naming opacity alone slid the element back to where it entered from as it faded, and under reduced motion jumped there first, and a toast whose exit shrank it slid down as it went. Now a key the exit doesn't name keeps its shown value, as under `<Presence>` and in Motion, on the page and on a Stage, and a follower of a leader that leaves by its `initial` keeps its own the same way. `animate`'s own rule is unchanged: a key a new `animate` leaves out still goes back to its base.
+
+  The rule is core's, `VariantTarget.exitOver` in `@wardic/core/unstable` (`pipe(exit, VariantTarget.exitOver(shown))`), for every binding whose ward leaves while it's alive: names over names are one list, a values map over a values map one map. A name and a values map can't be laid over each other: such a ward leaves by its exit alone, as before, and development reports `WARDIC_EXIT_FORM_MIXED`, asking for the exit in its `animate`'s form.
+
+- 53f83c9: A hover watch begun with the pointer already over its target starts at the pointer's first move. Core's hover turned on only at the pointer's coming over (`pointerenter`), so a ward given an element the pointer was already on, as a page-wide pointer's ward on the document is after hydration, heard no `hoverStart` and no `hover` until the pointer left and came back. Now a move over the target with no button pressed, while the hover is off, starts it as the coming over would, at that move's point, and is its first `hover` move too. A pressed move doesn't, as it may be a captured pointer's from elsewhere, nor a finger's, nor one while a drag is active, as no coming over would. `Recognizer.hover`, `watchHover` and `watchHoverAmong` (a Batch's members) all take it.
+
 ## 1.5.0-next.1
 
 ### Minor Changes
