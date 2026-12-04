@@ -1,16 +1,21 @@
-import { domAnimation, drag } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
+import { createRune, createWard } from "@wardic/solid/hooks"
 
-// This page drags: its own Wardic instance brings `drag`, so pages that don't never load it.
-const { w } = makeWard({ features: [domAnimation, drag], elements })
+// Grows while it's dragged.
+const liftsWhileDragged = createRune({ whileDrag: { scale: 1.15 } })
+// Dragged sideways, and back home when it's let go.
+const slidesHome = createRune({ drag: "x", dragSnapToOrigin: true })
 
 /** A ball held inside its arena, and one that drags across and springs back. */
 export default function Drag() {
   let arena!: HTMLDivElement
+  // Dragged anywhere inside the arena, and a little past its edges.
+  const heldIn = createRune({ drag: true, dragConstraints: () => arena, dragElastic: 0.2 })
+  const ball = createWard(heldIn, liftsWhileDragged)
+  const slider = createWard(slidesHome, liftsWhileDragged)
   return (
     <div class="sample-arena" ref={arena}>
-      <w.div class="sample-ball" drag dragConstraints={() => arena} dragElastic={0.2} whileDrag={{ scale: 1.15 }} />
-      <w.div class="sample-ball sample-ball-alt" drag="x" dragSnapToOrigin whileDrag={{ scale: 1.15 }} />
+      <div class="sample-ball" {...ball} />
+      <div class="sample-ball sample-ball-alt" {...slider} />
     </div>
   )
 }

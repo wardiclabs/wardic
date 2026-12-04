@@ -5,7 +5,7 @@ description: Dragging on one axis or both, inside constraints, with a Fling as i
 
 # Drag
 
-`drag` makes an element follow the pointer. `drag="x"` or `drag="y"` keeps it to one axis. On release it carries on at the speed it was let go, a Fling, and slows to a stop.
+`drag: true` makes an element follow the pointer. `drag: "x"` or `drag: "y"` keeps it to one axis. On release it carries on at the speed it was let go, a Fling, and slows to a stop.
 
 <Demo sample="drag" />
 
@@ -13,7 +13,7 @@ description: Dragging on one axis or both, inside constraints, with a Fling as i
 
 ## The Feature
 
-Dragging is the `drag` Feature. A page that drags makes a Wardic instance with it, `makeWard({ features: [domAnimation, drag], elements })` (on Solid 1, `createWardic([domAnimation, drag])`), as the demo above does, so the pages that don't never load its code.
+Dragging is the `drag` Feature. On Solid 2's hooks, a ward loads it the first time it drags, as the demo above does, so the pages that don't never load its code. An app that gives its Features at once has it in `makeWard({ features: [domAnimation, drag] })`; on Solid 1, a Wardic instance has it, `createWardic([domAnimation, drag])`.
 
 ## Constraints
 
@@ -21,8 +21,8 @@ Dragging is the `drag` Feature. A page that drags makes a Wardic instance with i
 
 ## Release
 
-- `dragMomentum={false}` stops it where it's released.
-- `dragSnapToOrigin` springs it back to where it started.
+- `dragMomentum: false` stops it where it's released.
+- `dragSnapToOrigin: true` springs it back to where it started.
 - `dragTransition` tunes the glide (`power`, `timeConstant`, `bounceStiffness`, `bounceDamping`).
 
 ## While dragging
@@ -37,19 +37,28 @@ Dragging is the `drag` Feature. A page that drags makes a Wardic instance with i
 
 A drag claims its axes as it starts, so a draggable inside a draggable drags on its own, and its ancestor stays put for that gesture. `dragPropagation` claims nothing, so the ancestor drags with it.
 
-## Starting from somewhere else
+## Dragged by a grip
 
-`createDragControls()` starts a drag from another element, such as a handle:
+`createGrip(card)` is a rune for an element inside the card that the card is dragged by, such as a handle. A press on the grip starts the card's drag, and while one of its grips is on the page, the card drags from its grips alone. The grip has a ward of its own:
 
-```tsx
-const controls = createDragControls()
-<div class="handle" onPointerDown={(event) => controls.start(event)} />
-<w.div drag="y" dragControls={controls} dragListener={false} />
+```tsx solid2
+import { createGrip, createRune, createWard } from "@wardic/solid/hooks"
+
+const pulledDown = createRune({ drag: "y" })
+
+const sheet = createWard(pulledDown)
+const handle = createWard(createGrip(sheet))
+<div {...sheet}>
+  <div class="handle" {...handle} />
+  …
+</div>
 ```
+
+On Solid 1, `createDragControls()` starts a drag from another element: `controls.start(event)` in its `onPointerDown`, with `dragControls={controls}` and `dragListener={false}` on the dragged one.
 
 ## Inside a zoomed parent
 
-An element inside a scaled or rotated parent moves in the parent's pixels, so it runs ahead of the pointer or lags behind it. `<WardicConfig transformPagePoint={correctParentTransform(() => plan)}>` maps the pointer through the parent's transform, so it stays under the pointer at any zoom. [Arrange a room](https://solid2.wardic.dev/gestures/arrange-room) shows it.
+An element inside a scaled or rotated parent moves in the parent's pixels, so it runs ahead of the pointer or lags behind it. `transformPagePoint: correctParentTransform(() => plan)` maps the pointer through the parent's transform, so it stays under the pointer at any zoom: a ward's own, or a config scope's for every ward made in it (on Solid 1, `<WardicConfig>`'s). [Arrange a room](https://solid2.wardic.dev/gestures/arrange-room) shows it.
 
 ## In the storefront
 
