@@ -1,21 +1,15 @@
-import { DomLive } from "@wardic/dom"
-import { w, WardicProvider } from "@wardic/solid"
-import { createSignal, Show } from "solid-js"
+import { createRune, createWard } from "@wardic/solid/hooks"
+import { createEffect, createSignal, Show } from "solid-js"
 
-/** A ball that drags once you ask: the page fetches `drag` on the press, not with itself. */
+const liftsWhileDragged = createRune({ whileDrag: { scale: 1.15 } })
+
+/** A ball that drags once you ask: its ward is made on the press, and fetches `drag` then, not with the page. */
 export default function Shipping() {
   const [wanted, setWanted] = createSignal(false)
   // How long `drag` took to arrive, from the press: absent until it has.
   const [arrivedIn, setArrivedIn] = createSignal<number>()
   let arena!: HTMLDivElement
   let pressedAt = 0
-
-  // The provider's Features, as a function: it runs as the provider renders, so on the press.
-  const loadDrag = async () => {
-    const { drag } = await import("./drag-feature.ts")
-    setArrivedIn(Math.round(performance.now() - pressedAt))
-    return drag
-  }
 
   const load = () => {
     pressedAt = performance.now()
@@ -29,9 +23,7 @@ export default function Shipping() {
       </button>
       <div class="sample-arena" ref={arena}>
         <Show when={wanted()} fallback={<div class="sample-ball" />}>
-          <WardicProvider env={DomLive} features={loadDrag}>
-            <w.div class="sample-ball" drag dragConstraints={() => arena} whileDrag={{ scale: 1.15 }} />
-          </WardicProvider>
+          <Ball arena={() => arena} onReady={() => setArrivedIn(Math.round(performance.now() - pressedAt))} />
         </Show>
       </div>
       <p class="sample-note" aria-live="polite">
@@ -43,4 +35,15 @@ export default function Shipping() {
       </p>
     </div>
   )
+}
+
+/** The ball that drags: the first ward on the page to use `drag`, so its ward asks for it. */
+function Ball(props: { readonly arena: () => HTMLElement; readonly onReady: () => void }) {
+  const heldIn = createRune({ drag: true, dragConstraints: props.arena })
+  const ball = createWard(heldIn, liftsWhileDragged)
+  // Told once every Feature its config uses is on the page.
+  createEffect(ball.when("ready"), () => {
+    props.onReady()
+  })
+  return <div class="sample-ball" {...ball} />
 }

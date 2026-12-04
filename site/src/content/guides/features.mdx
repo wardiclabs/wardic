@@ -1,92 +1,90 @@
 ---
 title: Shipping less
-description: Features, the code an element has only when a page asks for it; a Wardic instance, which chooses them for a module (makeWard, or createWardic on Solid 1), and a provider's, for a section (on Solid 1, LazyWardic's too).
+description: Features, the code a ward has only when it uses one, loaded by each ward as it's used or put in the page's bundle with makeWard (on Solid 1, a Wardic instance and LazyWardic).
 ---
 
 # Shipping less
 
-A `w.*` element animates its values with nothing else: `initial`, `animate`, `exit`, variants and transitions. Each thing it does beyond that, a gesture, layout or a colour space, is a **Feature**: code a page ships only if it asks for it.
+A ward animates its values with nothing else: `initial`, `animate`, `exit`, variants and transitions. Each thing it does beyond that, a gesture, layout or a colour space, is a **Feature**: code a page ships only if it uses it.
 
 ## The Features
 
 | Feature | What it brings |
 | --- | --- |
-| `hover` | `whileHover`, `onHoverStart` and `onHoverEnd` |
-| `press` | `whileTap`, `onTap`, `onTapStart` and `onTapCancel`, from the pointer and the keyboard |
-| `focus` | `whileFocus` |
-| `inView` | `whileInView`, `viewport`, `onViewportEnter` and `onViewportLeave` |
-| `pan` | `onPan`, `onPanStart`, `onPanSessionStart` and `onPanEnd` |
-| `drag` | `drag`, its constraints, the glide on release, and `dragControls` |
+| `hover` | `whileHover`, `hovering()` and the hover events |
+| `press` | `whileTap`, `pressing()` and the press events, from the pointer and the keyboard |
+| `focus` | `whileFocus` and `focusing()` |
+| `inView` | `whileInView`, `viewport`, `viewing()` and the viewport events |
+| `pan` | the pan events |
+| `drag` | `drag`, its constraints, the glide on release, a grip, and `dragging()` |
 | `layout` | `layout`, `layoutId`, `layoutScroll` and `layoutRoot` |
 | `colors` | `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()` and `color()`. Hex, `rgb()`, `hsl()` and colour names need nothing. |
 | `scroll` | a container's scroll, for `createScroll`, which brings it itself |
 
-On Solid 2, the gesture Features bring the ward's events too, such as `"hover"` and `"tap"`. Motion's two sets are here under the same names: `domAnimation` is `hover`, `press`, `focus` and `inView`, and `domMax` is every Feature an element's props use, all but `scroll`. Each is a list, so `[domAnimation, layout]` works wherever Features go.
+On Solid 1, each brings its props' callbacks too, such as `onHoverStart` and `onTap`. Motion's two sets are here under the same names: `domAnimation` is `hover`, `press`, `focus` and `inView`, and `domMax` is every Feature a ward's keys use, all but `scroll`. Each is a list, so `[domAnimation, layout]` works wherever Features go.
 
-## A Wardic instance
+## Loaded as it's used
 
-Choose an app's Features once, in a module of its own, and import its `w` wherever you'd import the binding's:
-
-```tsx
-// src/lib/wardic.ts
-import { domAnimation } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
-
-export const { w } = makeWard({ features: domAnimation, elements })
-```
-
-`makeWard` makes a [Wardic instance](/reference/solid/elements/wardic-instance) (on Solid 1, `createWardic(domAnimation)`): a `w` whose elements bring those Features wherever they render, and take their props alone. On this one, `<w.div drag />` is a type error, `Type 'boolean' is not assignable to type 'NeedsFeature<"drag">'`, where the binding's `w` would take the prop and do nothing.
-
-A page that drags or lays out makes an instance of its own:
-
-```tsx
-// src/lib/wardic-drag.ts: for the pages that drag
-import { domAnimation, drag } from "@wardic/solid"
-import { elements, makeWard } from "@wardic/solid/hooks"
-
-export const { w } = makeWard({ features: [domAnimation, drag], elements })
-```
-
-The module that makes an instance ships its Features to every page that imports it, so give a page's Features a module only its pages import: the pages that don't drag never load `drag`. An instance with `layout` returns the layout hooks too, `useAnimateLayout`, `createInstantLayoutTransition` and `createResetProjection`, which bring it.
-
-## Loaded later
-
-An entry in the list can be a load:
-
-```tsx
-// drag-feature.ts holds `export { drag } from "@wardic/solid"`, so the import is a chunk of its own.
-export const { w } = makeWard({ features: [domAnimation, () => import("./drag-feature.ts").then((m) => m.drag)], elements })
-```
-
-It starts in the browser the first time one of the instance's elements or wards is made, or one of its hooks is called, and once for the instance, however many pages use it. While it loads:
-
-- Values animate at once, and each Feature takes effect as it arrives. A drag tried before `drag` has arrived does nothing, and isn't replayed.
-- An element with a layout prop starts laying out when `layout` arrives: it animates its next layout change.
-- The server loads nothing: it renders each element at its starting style, as it always does.
-
-## For a section
-
-An instance's Features are named where its module is written. A section gives Features in the three cases that can't be: `<WardicProvider features>` to everything under it, and, on Solid 1, `<LazyWardic features>` to a part of the tree. On Solid 2 a part of the tree gets its own with a `WardicProvider` of its own, a page of its own inside the page, and a hook ward brings each Feature the first time it uses it. The binding's own `w`, imported from `@wardic/solid` or `@wardic/solid/v1`, has those of its section, its provider's and, on Solid 1, every `LazyWardic`'s between them; it takes every prop, and a prop whose Feature isn't there does nothing. An instance's elements have them too, beside their own.
-
-- **A subtree you don't make:** a component library's elements are its own `w.*`, or the binding's; a `LazyWardic` around them (Solid 1), or a `WardicProvider` of their own (Solid 2), gives them what they use.
-- **Features handed over at runtime:** a page that has a Feature can hand it to a part of the shell that doesn't, as a cart's fly-in given the `layout` of the page a piece came from: on Solid 1, a `LazyWardic` given it, so the shell, on every page, never imports `layout` itself. On Solid 2 the fly-in is a hook ward, which brings `layout` when it's used.
-- **A load at each render:** a section whose `features` is a function loads as it renders, every time it renders. Rendered on a press, it loads on that press, as below; an instance's load runs once.
+On Solid 2's hooks, a ward loads each Feature its config uses the first time it needs one, a chunk of its own, once for the page. There's nothing to set up: a page that never drags never loads `drag`, and a ward that reads `hovering()` asks for `hover` as it reads. Here the ball's ward is made on the press, and fetches `drag` then:
 
 <Demo sample="shipping" />
 
 <CodeTabs sample="shipping" />
 
-**Components and hooks that need a Feature bring it:** `Reorder.Item` brings `drag`, `layout` and the gestures, `Reorder.Group` brings `layout`, and `createScroll` brings `scroll`. `LayoutGroup` brings `layout` for its own `layoutDependency` only: a layout element under it still needs `layout` from its instance or its section.
+While a Feature loads:
+
+- Values animate at once, and each Feature takes effect as it arrives. A drag tried before `drag` has arrived does nothing, and isn't replayed.
+- A ward with `layout` starts laying out when `layout` arrives: it animates its next layout change.
+- The server loads nothing: it renders each element at its starting style, as it always does.
+
+A ward's `"ready"` is told once every Feature its config uses is on the page, as the ball's is. A hook that needs a Feature brings it the same way: `createScroll` brings `scroll`, and `useAnimateLayout` brings `layout`.
+
+## In the page's bundle: `makeWard`
+
+To ship Features with the page, and load nothing later, choose them once, in a module of its own, and import its hooks wherever you'd import `@wardic/solid/hooks`'s:
+
+```tsx solid2
+// src/lib/wardic.ts
+import { domAnimation } from "@wardic/solid"
+import { makeWard } from "@wardic/solid/hooks"
+
+export const wardic = makeWard({ features: domAnimation })
+export const { createWard, createWards } = wardic
+```
+
+Its wards and rows bring those Features, wherever they're made. The module ships them to every page that imports it, so give a page's Features a module only its pages import: `wardic.with(drag)`, in a module only the pages that drag import, gives the same hooks with `drag` beside them, and the pages that don't drag never load it.
+
+```tsx solid2
+// src/lib/wardic-drag.ts: for the pages that drag
+import { drag } from "@wardic/solid"
+import { wardic } from "./wardic.ts"
+
+export const { createWard, createWards } = wardic.with(drag)
+```
+
+An entry in the list can be a load, `() => import("./drag-feature.ts").then((m) => m.drag)`, where `drag-feature.ts` holds `export { drag } from "@wardic/solid"`, so the import is a chunk of its own. It starts in the browser the first time one of its wards is made, once for all of them.
+
+Given `elements`, `makeWard` gives a `w` too, `makeWard({ features: domAnimation, elements })`: a [Wardic instance](/reference/solid/elements/wardic-instance) whose elements bring those Features wherever they render, and take their props alone. On this one, `<w.div drag />` is a type error, `Type 'boolean' is not assignable to type 'NeedsFeature<"drag">'`. On Solid 1, `createWardic(domAnimation)` makes one.
+
+## On Solid 1: a section's Features
+
+An instance's Features are named where its module is written. On Solid 1, a section gives Features where they can't be: `<WardicProvider features>` to everything under it, and `<LazyWardic features>` to a part of the tree. The binding's own `w`, imported from `@wardic/solid/v1`, has those of its section, its provider's and every `LazyWardic`'s between them; it takes every prop, and a prop whose Feature isn't there does nothing.
+
+- **A subtree you don't make:** a component library's elements are its own `w.*`, or the binding's; a `LazyWardic` around them gives them what they use.
+- **Features handed over at runtime:** a page that has a Feature can hand it to a part of the shell that doesn't, as a cart's fly-in given the `layout` of the page a piece came from: a `LazyWardic` given it, so the shell, on every page, never imports `layout` itself.
+- **A load at each render:** a section whose `features` is a function loads as it renders, every time it renders: rendered on a press, it loads on that press.
+
+**Components that need a Feature bring it:** `Reorder.Item` brings `drag`, `layout` and the gestures, `Reorder.Group` brings `layout`, and `createScroll` brings `scroll`. `LayoutGroup` brings `layout` for its own `layoutDependency` only.
 
 ## A Feature left out
 
-On an instance's element, a prop of a Feature the instance hasn't got is a type error that names the Feature, and so, on Solid 2, is listening for its event on the instance's ward.
+On an instance's element, a prop of a Feature the instance hasn't got is a type error that names the Feature, and so is listening for its event on the instance's ward.
 
-On the binding's `w`, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour. In development, Wardic warns once for each Feature, naming it and where to add it.
+On Solid 1's `w`, or Solid 2's under a provider that chose its Features, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour. In development, Wardic warns once for each Feature, `[WARDIC_FEATURE_MISSING]`, naming it and where to add it.
 
 ## Every Feature at once
 
-`wardic.*` is the element with every Feature, whatever its section has, and so are `wardic.create` and the ward that isn't `w`'s: `ward()` on Solid 2, `createWard` on Solid 1. It's handy for trying something out, and heavy for a page. `strict` on a `WardicProvider`, or on Solid 1 a `LazyWardic`, makes one throw in development, so none reaches a page by accident.
+`wardic.*` is the element with every Feature, whatever its section has, and so are `wardic.create` and Solid 1's `createWard`. It's handy for trying something out, and heavy for a page. `strict` on the page's setup (`makeWard`, `setupWard`) or a `WardicProvider`, or on Solid 1 a `LazyWardic`, makes one throw in development, so none reaches a page by accident. On Solid 2, `wardic.*` is deprecated: a hook ward loads only what it uses.
 
 ## What it saves
 
