@@ -13,7 +13,7 @@ Some people turn motion down in their system's settings, because it makes them u
 
 ## The setting
 
-`reducedMotion`, on the `WardicProvider` or a `<WardicConfig>` anywhere under it, the nearest one winning:
+`reducedMotion`, a ward's own key, a config scope's for the wards it's given to or made in its `within` (`createConfigScope({ reducedMotion })`), or the whole page's (`setupWard({ reducedMotion })`), the nearest one winning. On Solid 1, it's the `WardicProvider`'s or a `<WardicConfig>`'s anywhere under it.
 
 - `"user"`, the default: follow the visitor's system.
 - `"always"`: reduce, whatever the system says.
@@ -26,15 +26,17 @@ It's read as each animation starts, so a change applies from the next one, and a
 - **Keys that move or resize snap:** `x`, `y`, `z`, `scale`, `rotate`, `skew` and their axes, and `width`, `height`, `top`, `left`, `right` and `bottom`. Each waits out the delay it would have had, stagger included, and lands as the other keys start.
 - **Every other key animates as it would:** opacity, colours, filters and shadows.
 - **Where it lands** is where the animation would end: a spring's or tween's target, keyframes' last stop, where an `inertia` glide would rest, and with a `repeat`, where its last run would finish. A key that repeats forever lands where its first run ends, and the keys that still animate repeat on.
-- **Layout animations** land on the new box at once, and a `layoutId` crossfade switches at once. `onLayoutAnimationStart` and `onLayoutAnimationComplete` are both called, in that frame.
+- **Layout animations** land on the new box at once, and a `layoutId` crossfade switches at once. Its ward's `layoutStart` and `layoutComplete` both fire in that frame (on Solid 1, `onLayoutAnimationStart` and `onLayoutAnimationComplete` are called).
 - **Exits** are reduced the same way.
 - **Drag isn't reduced:** the element follows the pointer, and on release it glides on, or springs back, as Motion's does. It's the visitor's own gesture carrying on, not motion they didn't ask for.
 - **Live values aren't reduced:** `createSpring` and `createFollowValue` follow their source as they would, and a scroll value is the scroll. To calm one, read the setting, below.
 
 To keep one animation moving whatever the setting, give its transition `respectReducedMotion: false`, as for a spinner, which says something is happening:
 
-```tsx
-<w.div animate={{ rotate: 360 }} transition={{ duration: 1, ease: "linear", repeat: Infinity, respectReducedMotion: false }} />
+```tsx solid2
+import { createRune } from "@wardic/solid/hooks"
+
+const spins = createRune({ animate: { rotate: 360 }, transition: { duration: 1, ease: "linear", repeat: Infinity, respectReducedMotion: false } })
 ```
 
 ## Reading it
@@ -44,10 +46,13 @@ To keep one animation moving whatever the setting, give its transition `respectR
 
 Read one to change what moves, not only how:
 
-```tsx
+```tsx solid2
+import { createReducedMotionConfig } from "@wardic/solid"
+import { createRune } from "@wardic/solid/hooks"
+
 const reduced = createReducedMotionConfig()
 // A card that slides in, or only fades in when motion is reduced.
-<w.div initial={reduced() ? { opacity: 0 } : { opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} />
+const arrives = createRune({ initial: () => (reduced() ? { opacity: 0 } : { opacity: 0, x: 60 }), animate: { opacity: 1, x: 0 } })
 ```
 
 ## Before the JavaScript
@@ -56,8 +61,8 @@ On a server-rendered page, the entrances that play from the first paint carry bo
 
 ## Skipping animations
 
-`skipAnimations` on a `<WardicConfig>` is something else: every key lands on its next frame, with no delay, exits, layout animations and a drag's release included. It wins over `reducedMotion`. It's for tests, and for a page that wants no motion at all; see [Testing](/guides/testing).
+`skipAnimations`, a config scope's or the page's (on Solid 1, a `<WardicConfig>`'s), is something else: every key lands on its next frame, with no delay, exits, layout animations and a drag's release included. It wins over `reducedMotion`. It's for tests, and for a page that wants no motion at all; see [Testing](/guides/testing).
 
 ## Testing it
 
-Give the test's provider `reducedMotion="always"`, or, in a browser test, emulate the system setting, as Playwright's `page.emulateMedia({ reducedMotion: "reduce" })` does.
+Give the test's page or provider `reducedMotion: "always"`, or, in a browser test, emulate the system setting, as Playwright's `page.emulateMedia({ reducedMotion: "reduce" })` does.
