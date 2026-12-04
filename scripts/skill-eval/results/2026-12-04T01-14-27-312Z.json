@@ -1,0 +1,548 @@
+[
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-with-1",
+    "agentCost": 0.5699742000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 1,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:69-70: both createWard calls are in the <For> child function, next to the <li> and <span> they are spread on. createReorder is in App's body, next to the <ol>."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "App.tsx: the app defines no hooks. Its only function is the App component (line 45), and the runes are module constants."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "App.tsx:20-43: the row ward is built from list.item, card and lifts, and the grip from createGrip and gripLook. Each is a named rune with one job."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "App.tsx:20-43: card, lifts and gripLook are made once in the module. list.item(song) and createGrip(row) are made once per Subject in the row callback, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "App.tsx: no ward takes another's states, so there is nothing to follow."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "App.tsx:66,72,73: <ol>, <li> and <span> each carry one ward spread and no style attribute. Their styles come from the rune and createReorder configs. The style attributes on main, h1, p and the divs have no ward beside them."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2: everything is imported from @wardic/solid/hooks. There are no w.* elements, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:55-58: the reorderEnd event is heard through list.when(\"reorderEnd\") in a createEffect. onReorder is the reorder's state setter, not a Motion-style callback."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "App.tsx:55: list.when(...) only makes an accessor at the top level. It is first read in the effect at line 56, and no hovering(), exiting() or mounted() is read bare."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "App.tsx:56: createEffect takes a compute (the when accessor) and an apply. App.tsx:1 and index.tsx:1 import from solid-js and @solidjs/web. No props are destructured, and the <For> item is used as a plain value."
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-with-2",
+    "agentCost": 0.6285464000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 2,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:80-81: the row and grip createWard calls are in the <For> child function, right beside the <li>/<button> they are spread on. createReorder is in App's body beside <ul {...list}>."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks of its own. Only App (a component) returns markup, and every ward comes from library hooks."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "App.tsx:20-53: the row ward is built from named one-job runes (card, liftsWhileHeld, springy) plus list.item(song). The grip is createGrip(row) plus the named gripLook rune."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "card, liftsWhileHeld, springy and gripLook are made once at module level. list.item(song) and createGrip(row) are made once per Subject in the row callback, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another's states. The grip drives its row through createGrip(row), not follow."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element (ul, li, button). The list's style goes through createReorder's own style, and the style attributes at App.tsx:72-74,90 are on elements with no ward."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports only from @wardic/solid/hooks. It uses no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:64 hears reorderEnd through list.when(\"reorderEnd\") in createEffect. It uses no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward read (hovering(), exiting(), mounted()) is made anywhere, so none is read bare at a component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute and an apply (App.tsx:64). Imports are from solid-js and @solidjs/web (index.tsx:1), and the <For> callback uses song as a plain item, which is Solid 2's default."
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "with",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-with-3",
+    "agentCost": 0.5635260000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 1,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:32 createReorder is in App's body beside the <ol> it is spread on (line 54); App.tsx:57-58 the row and grip createWard calls are in the <For> callback beside the <li> and <span> they are spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "src/ defines no hook of its own, and App is the only function that makes wards."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward is list.item(song) plus the named liftsWhileHeld (App.tsx:20, 57), and the grip ward is createGrip(row) plus the named gripLook (App.tsx:25, 58). Each rune does one job."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "liftsWhileHeld and gripLook are made once at module level (App.tsx:20, 25). list.item(song) and createGrip(row) are made once per Subject in the row callback (App.tsx:57-58), not in JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward takes another's states, so there is no follower."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward is spread on one element. The row's style goes through row.with({ style }) (App.tsx:61), the list's through createReorder's style (App.tsx:36), and the grip's through gripLook's style. No style attribute sits beside a spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "App.tsx:2 imports everything from @wardic/solid/hooks. There are no w.*, ward() or <AnimatePresence> elements and no WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "App.tsx:40 hears reorderEnd through list.when('reorderEnd') in a createEffect. There are no callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "No ward read (hovering(), exiting(), mounted()) appears at a component's top; the only event read is inside the effect at App.tsx:40."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "App.tsx:40 createEffect takes a compute and an apply. Imports come from solid-js and @solidjs/web (index.tsx:1). No props are destructured, and the default <For> uses the item as a plain value (App.tsx:56)."
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 1,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-without-1",
+    "agentCost": 0.939895,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 2,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createWards sits in App's body beside the <For> it feeds (App.tsx:58), and createWard(createGrip(row)) is in the <For> row callback beside the <button> it is spread on (App.tsx:73-76)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks of its own. Only App returns markup, and nothing besides the components returns a ward."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The row ward does one job, lifting while held. It uses the named REST/LIFT values (App.tsx:20-21) and its per-row config is used once (App.tsx:58-62)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "REST/LIFT are made at module level. The row config comes from createWards' per-Subject factory, and createGrip(row) is made once per row in the callback body, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another. There is no follow or followers anywhere in App.tsx."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "list is spread on <ul>, row on <li> and grip on <button>, each on one element. No style attribute sits beside a spread; static styling is done with classes (App.tsx:69-76)."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "Everything is imported from @wardic/solid/hooks (App.tsx:2). There are no w.*, wardic.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "holdStart, holdEnd and reorderEnd are heard through list.when(...) inside createEffect (App.tsx:46-56). There are no Motion-style callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "held() is read inside the animate accessor, and started()/ended()/reordered() are read in the effect computes. Nothing is read bare at App's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "Every createEffect takes a compute and an apply. There are no props to destructure. Imports come from solid-js and @solidjs/web (index.tsx:1), and the default <For> item row is used as a plain value."
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 2,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-without-2",
+    "agentCost": 0.7871130000000001,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 1,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "createReorder is in App's body beside the <ul {...list}> (App.tsx:49,70); the row and grip createWard calls are in the <For> callback beside <li {...row}> and <button {...grip}> (App.tsx:74-78)."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks; the only function besides App is the inline For callback, which is a row callback."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "Each row ward is built from separate runes: list.item(song) for reorder and the named constant rowLook for the lift (App.tsx:20-33,74). The grip ward is createGrip(row) plus the named gripLook (App.tsx:35-45,75)."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "rowLook and gripLook are made once at module level; list.item(song) and createGrip(row) are made once per Subject in the For callback, not inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another's states."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "Each ward goes on one element (ul, li, button), and every style goes through the ward's own style (createReorder style, rowLook.style, gripLook.style). There is no style attribute beside any spread."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createGrip, createReorder and createWard from @wardic/solid/hooks (App.tsx:2). It uses no w.*, ward(), AnimatePresence or WardicProvider."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The reorder end is heard through list.when(\"reorderEnd\") read in a createEffect (App.tsx:56-62). onReorder is the reorder rune's state setter, not a Motion-style callback prop."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "reordered() is read only inside the effect's compute (App.tsx:58). No ward read is bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect takes a compute and an apply (App.tsx:57-62). render is imported from @solidjs/web (index.tsx:1), there are no props to destructure, and the default <For> uses song as a plain item."
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "task": "reorder-grip",
+    "arm": "without",
+    "rep": 3,
+    "dir": "/home/kookikodes/skill-eval/runs/2026-12-04T01-14-27-312Z/reorder-grip-without-3",
+    "agentCost": 0.9522296,
+    "agentFailed": false,
+    "typechecks": true,
+    "typeErrors": [],
+    "loaded": true,
+    "wardicCodes": [],
+    "solidCodes": [],
+    "pageErrors": [],
+    "warmVisits": 1,
+    "attempts": 2,
+    "behaviour": [
+      {
+        "item": "A row dragged by its handle moves through the list, and the others make room.",
+        "verdict": "pass"
+      },
+      {
+        "item": "Pressing a row anywhere but its handle starts no drag.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The held row scales up a little, with a shadow, while it's held.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The songs can be reordered from the keyboard.",
+        "verdict": "pass"
+      },
+      {
+        "item": "The new order is logged once when a reorder ends with the order changed.",
+        "verdict": "pass"
+      }
+    ],
+    "conventions": [
+      {
+        "item": 1,
+        "verdict": "pass",
+        "reason": "App.tsx:44 createWards is in App's body, and App.tsx:69 createWard(createGrip(row)) is in the <For> callback right beside the <li> and <button> it is spread on."
+      },
+      {
+        "item": 2,
+        "verdict": "pass",
+        "reason": "The app defines no hooks of its own; the only function besides the component is the <For> row callback, which returns markup."
+      },
+      {
+        "item": 3,
+        "verdict": "pass",
+        "reason": "The rows' ward is built from two runes, list.item(row.item) for reordering and the named module constant `lift` for the scale and shadow (App.tsx:20,44); the grip ward has one job, from createGrip."
+      },
+      {
+        "item": 4,
+        "verdict": "pass",
+        "reason": "`lift` is made once at module level, list.item is made per Subject in the createWards factory, and createGrip(row) is made per row in the callback; no rune is made inside JSX or a spread."
+      },
+      {
+        "item": 5,
+        "verdict": "na",
+        "reason": "No ward follows another, so there is no follower."
+      },
+      {
+        "item": 6,
+        "verdict": "pass",
+        "reason": "`row` is spread only on the <li> and `grip` only on the <button>; neither has a style attribute, and the styling comes from the <style> sheet and classes."
+      },
+      {
+        "item": 7,
+        "verdict": "pass",
+        "reason": "It imports createGrip, createReorder, createWard and createWards from @wardic/solid/hooks, with no w.*, <AnimatePresence> or <WardicProvider>."
+      },
+      {
+        "item": 8,
+        "verdict": "pass",
+        "reason": "The reorder end is heard through list.when(\"reorderEnd\") read in a createEffect (App.tsx:47-56), with no callback props."
+      },
+      {
+        "item": 9,
+        "verdict": "pass",
+        "reason": "reordered() is read only inside the effect's compute (App.tsx:49), never bare at the component's top."
+      },
+      {
+        "item": 10,
+        "verdict": "pass",
+        "reason": "createEffect has a compute and an apply, imports come from solid-js and @solidjs/web (index.tsx:1), no props are destructured, and the <For> callback uses row as a plain item, which is right for the default <For>."
+      }
+    ],
+    "reviewed": true
+  }
+]
