@@ -10,7 +10,9 @@
  */
 // Unstable: ADR-0071, decision 5. #672: solid's `variant-target.ts`, moved for the spine and the
 // variant tree to resolve targets in core.
+import { dual } from "../internal/dual.ts"
 import type * as Values from "../Values.ts"
+import * as AnimationControls from "./AnimationControls.ts"
 import * as Stops from "./Stops.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
@@ -66,6 +68,45 @@ export type Entry = Config.WardicVariant | Config.WardicVariantLabels | undefine
  * object too, so a check for a string alone would take it for one.
  */
 export const isLabels = (entry: unknown): entry is Config.WardicVariantLabels => Bool.or(Predicate.isString(entry), Arr.isArray(entry))
+
+/** What a ward leaves by: its `exit`, or what its binding has it leave by where it gives none (its `initial`). */
+export type Leave = Config.WardicVariant | Config.WardicVariantLabels
+
+/** The target a ward was shown at, its `animate`, which a leave is laid over: a binding with none leaves by its exit as it is. */
+export type Shown = Config.WardicVariant | Config.WardicVariantLabels | Config.WardicAnimationControls
+
+/**
+ * A ward's exit laid over the target it was shown at, for a ward that leaves while it's still alive (the
+ * hook-exit grill's Q1 and Q8): a key the exit doesn't name keeps that target, as Motion's exit, the last of
+ * its priority order, leaves it. A binding plays it as the ward's `animate` while the ward leaves; a
+ * presence's child, played from its snapshot after its ward has ended, leaves by its exit alone.
+ *
+ * - **Names over names** are one list, the shown names first, so a later name wins a key both set, as a
+ *   list's does, each key on the transition of the name that sets it, and each name reaches the ward's
+ *   followers, which lay their own variants the same way.
+ * - **A values map over a values map** is one map, the exit's keys winning. The shown target's
+ *   `transition` and `transitionEnd` are its arrival's, left out; the exit's are kept.
+ * - **A target its binding's controls drive:** the exit as it is.
+ * - **A name and a values map,** either way round, can't be laid over each other without resolving the
+ *   name: none, and the binding leaves by the exit alone.
+ *
+ * @example
+ * pipe("faded", VariantTarget.exitOver("shown")) // Option.some(["shown", "faded"])
+ */
+// `dual`, the exit first, the top layer (pipeable.md's pure helpers). Once a leave, per ward: statements.
+export const exitOver: {
+  (shown: Shown): (self: Leave) => Option.Option<Leave>
+  (self: Leave, shown: Shown): Option.Option<Leave>
+} = dual(2, (self: Leave, shown: Shown): Option.Option<Leave> => {
+  if (AnimationControls.isAnimationControls(shown)) return Option.some(self)
+  if (isLabels(shown)) {
+    if (isLabels(self)) return Option.some(Arr.appendAll(Arr.ensure(shown), Arr.ensure(self)))
+    return Option.none()
+  }
+  if (isLabels(self)) return Option.none()
+  const arrival = Rec.remove(Rec.remove(shown as Readonly<Record<string, unknown>>, "transition"), "transitionEnd")
+  return Option.some({ ...arrival, ...self } as Config.WardicVariant)
+})
 
 /** An entry's names, in order (#297): one for a name, a list's own, none for a values map or nothing. */
 export const labelsOf = (entry: unknown): ReadonlyArray<string> => {

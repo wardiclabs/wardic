@@ -21,6 +21,24 @@ On Solid 1, each is `<AnimatePresence>` round the elements that leave.
 
 <CodeTabs sample="presence" />
 
+## What an exit moves
+
+An exit is laid over `animate`: a key the exit doesn't name keeps its shown value, as in Motion. So an exit that only fades fades the element where it stands, wherever it entered from:
+
+```tsx solid2
+import { createRune } from "@wardic/solid/hooks"
+
+// Rises in from 16px down, and leaves by fading where it stands: "faded" names opacity alone.
+const risesIn = createRune({
+  variants: { hidden: { opacity: 0, y: 16 }, shown: { opacity: 1, y: 0 }, faded: { opacity: 0 } },
+  initial: "hidden",
+  animate: "shown",
+  exit: "faded",
+})
+```
+
+Under reduced motion it fades the same way, with nothing jumping. Write the exit in its `animate`'s form: a name under a name, as here, or a values map under a values map. A name and a values map can't be laid over each other, and development says so (`WARDIC_EXIT_FORM_MIXED`). Under `<Presence>`, a key the exit doesn't name stays where it stood: the same, but for an element that leaves mid-entrance, which keeps rising under the hooks and stops under `<Presence>`.
+
 ## One element: `show`
 
 Given `show`, a ward plays its `exit` when it's hidden, then sets `display: none`. `mounted()` stays `true` until the exit has landed, for a `<Show>` that takes the element off the page instead:

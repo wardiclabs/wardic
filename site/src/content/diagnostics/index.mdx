@@ -16,6 +16,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 
 ## Presence
 
+- [`WARDIC_EXIT_FORM_MIXED`](/diagnostics/wardic_exit_form_mixed): A ward a hook shows has an `exit` and an `animate` in different forms, a variant name and a values map, so its exit can't be laid over its `animate` as it leaves.
 - [`WARDIC_EXIT_WHEN_UNDER_PRESENCE`](/diagnostics/wardic_exit_when_under_presence): `when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.
 - [`WARDIC_PRESENCE_SCOPE_REUSED`](/diagnostics/wardic_presence_scope_reused): A presence scope's `within` was used round a second boundary while the first is still on the page.
 - [`WARDIC_PRESENCE_WARD_HAS_SHOW`](/diagnostics/wardic_presence_ward_has_show): `createPresence(ward, value)` was given a ward that has a `show` of its own, or is a list's row.

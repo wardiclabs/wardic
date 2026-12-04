@@ -76,6 +76,19 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Make a scope for each boundary, with `createPresenceScope` where each is drawn.",
   },
   {
+    code: "WARDIC_EXIT_FORM_MIXED",
+    group: "Presence",
+    summary: "A ward a hook shows has an `exit` and an `animate` in different forms, a variant name and a values map, so its exit can't be laid over its `animate` as it leaves.",
+    why: "A ward a hook shows (its `show`, a `createWards` row, a `createPresence`'s) leaves by its exit laid over the target it was shown at, so a key the exit doesn't name keeps that target. Names lay over names, and a values map over a values map, but a name and a values map can't be laid over each other without resolving the name. Such a ward leaves by its exit alone: a key the exit doesn't name falls back to its `initial`, and its followers, which follow names, are handed none.",
+    repair: "Write the exit in its `animate`'s form: a variant name under a name (`exit: \"gone\"`, with `gone: { opacity: 0 }` among its variants), or a values map under a values map.",
+    example: {
+      before:
+        'import { createRune, createWards } from "@wardic/solid/hooks"\n\nconst comesIn = createRune({\n  variants: { away: { opacity: 0, x: -12 }, here: { opacity: 1, x: 0 } },\n  initial: "away",\n  animate: "here",\n  exit: { opacity: 0 },\n})\n\nconst rows = createWards(items, comesIn)',
+      after:
+        'import { createRune, createWards } from "@wardic/solid/hooks"\n\nconst comesIn = createRune({\n  variants: { away: { opacity: 0, x: -12 }, here: { opacity: 1, x: 0 }, gone: { opacity: 0 } },\n  initial: "away",\n  animate: "here",\n  exit: "gone",\n})\n\nconst rows = createWards(items, comesIn)',
+    },
+  },
+  {
     code: "WARDIC_EXIT_WHEN_UNDER_PRESENCE",
     group: "Presence",
     summary: "`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.",

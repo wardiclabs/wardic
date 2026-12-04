@@ -26,8 +26,8 @@ const resizes = createRune({ layout: true })
 const closesUp = createRune({ transition: { layout: { type: "spring", visualDuration: 0.4, bounce: 0.15 } } })
 // Leaving, it steps out of the list at once, held where it was: the gap closes while it goes.
 const stepsOut = createRune({ pop: true })
-// And it fades as it goes, moved or removed.
-const fadesOut = createRune({ exit: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } })
+// And it fades as it goes, moved or removed: a name, as its `animate` is, so the exit is laid over "here".
+const fadesOut = createRune({ variants: { gone: { opacity: 0, transition: { type: "tween", duration: 0.22, ease: "easeOut" } } }, exit: "gone" })
 
 // A row's words and its buttons follow it in. They name no state themselves: the row does, and this
 // says what each means for them.

@@ -140,6 +140,8 @@ function Panel() {
 }
 ```
 
+A ward leaves by its `exit` laid over its `animate`, so a key the exit doesn't name keeps its shown value. Port an exit in its `animate`'s form: 2.x's and Motion's common `animate="visible"` with `exit={{ opacity: 0 }}` is a name with a values map, which can't be laid (`WARDIC_EXIT_FORM_MIXED`); give the exit a variant, `exit: "gone"` with `gone: { opacity: 0 }` among the variants.
+
 ### Presence hooks
 
 A ward hears its own leave and can hold it. Where you listen depends on whether its component outlives the leave:

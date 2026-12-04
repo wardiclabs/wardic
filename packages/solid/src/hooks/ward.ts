@@ -50,6 +50,7 @@ import { eachOf, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import { misuse, report } from "../diagnostics.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
@@ -617,6 +618,30 @@ export const showing =
       state.counted(finish)
     }
     state.released = finish
+    // The change of `show` a mixed exit was last reported in: once a leave.
+    let mixedIn = -1
+    /**
+     * Where it goes as it leaves: its exit laid over the target it was shown at (the hook-exit grill), so a
+     * key its exit doesn't name keeps that target, as under `<Presence>` and in Motion. A name under a
+     * values map, or the other way round, can't be laid: it leaves by the exit alone, as it did, and in
+     * development its own exit is reported, once a leave. One leaving by its `initial` isn't.
+     */
+    const laidOver = (shown: unknown, leaving: unknown): unknown => {
+      // With no `animate`, a key the exit doesn't name was never moved from its base: the exit as it is.
+      if (Predicate.isUndefined(shown)) return leaving
+      return Option.getOrElse(VariantTarget.exitOver(leaving as VariantTarget.Leave, shown as VariantTarget.Shown), () => {
+        if (DEV) warnsOfMixedExit()
+        return leaving
+      })
+    }
+    /** In development, a mixed exit of its own, once a leave: one leaving by its `initial` isn't reported. */
+    const warnsOfMixedExit = (): void => {
+      const now = turnsNow()
+      if (mixedIn === now) return
+      mixedIn = now
+      if (Predicate.isUndefined(runes.value("exit"))) return
+      report("WARDIC_EXIT_FORM_MIXED", EXIT_FORM_MIXED)
+    }
     return {
       animate: (shown) => {
         if (show()) return shown
@@ -624,8 +649,8 @@ export const showing =
         if (Predicate.isUndefined(leaving)) return shown
         // A ward that ends as it goes has nowhere to rest: it stays where it left to, and whether
         // it's mounted isn't read for it, so nothing is worked out again as it goes.
-        if (state.ends()) return leaving
-        if (mounted()) return leaving
+        if (state.ends()) return laidOver(shown, leaving)
+        if (mounted()) return laidOver(shown, leaving)
         return rest(leaving)
       },
       style: (style) => {
@@ -767,6 +792,9 @@ const checked = (ward: Ward): Ward => {
   if (DEV && !isServer) warnsOfItsSpread(ward)
   return ward
 }
+
+const EXIT_FORM_MIXED =
+  "createWard: the ward's `exit` and its `animate` are written in different forms, a variant name and a values map, so its exit can't be laid over its `animate`: a key the exit doesn't name falls back to its `initial` as it leaves, and its followers are handed no name. Write the exit as its `animate` is: a variant (`exit: \"gone\"`, with `gone` in its variants) under a name, or a values map under a values map."
 
 const STYLE_BESIDE =
   "createWard: the ward's `style` was replaced: a `style` beside its spread (`<div {...ward} style={…}>`), or a component that doesn't pass `props.style` on. Give the style through the ward, `{...ward.with({ style })}`, or as its own `style`."

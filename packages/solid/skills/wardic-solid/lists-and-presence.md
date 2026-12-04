@@ -10,7 +10,7 @@ Choose by who decides that the Subject comes and goes. API: https://next.wardic.
 | The value now beside the one it replaced | `createWards({ value }, ...runes)` |
 | Children someone else removes: a router's page, a slot | `<Presence>`, or `createPresenceScope` |
 
-Each leaves by its ward's `exit` (its `initial` with none; `exit: false` leaves at once).
+Each leaves by its ward's `exit` (its `initial` with none; `exit: false` leaves at once), laid over its `animate`: a key the exit doesn't name keeps its shown value, so `exit: "faded"`, naming opacity alone, fades the Subject where it stands, under reduced motion too. Write the exit in its `animate`'s form, a name under a name or a values map under a values map: one of each can't be laid, and is `WARDIC_EXIT_FORM_MIXED`. Under `<Presence>`, a key the exit doesn't name stays where it stood: the same, but for a Subject leaving mid-entrance, which keeps rising here and stops there.
 
 ## One Subject: `show`
 
@@ -33,7 +33,7 @@ function Notice() {
 }
 ```
 
-- Hidden, a `show` ward animates to its `exit`, then sets `display: none`. `mounted()` stays true until its exit has landed, for a `<Show>` that takes the Subject off the page instead.
+- Hidden, a `show` ward leaves by its `exit`, laid over its `animate`, then sets `display: none`. `mounted()` stays true until its exit has landed, for a `<Show>` that takes the Subject off the page instead.
 - **A `show` ward is never a `layout` ward too:** hidden, it measures as an empty box and travels in from the page's corner. Something that comes and goes inside a layout container leaves the page: `createPresence`, or `createWards({ value })`.
 - `pop` takes a leaving `show` ward out of the flow where it is, so what's after it moves up at once.
 

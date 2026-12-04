@@ -87,7 +87,7 @@ Each gesture's read is what that gesture's sensor reads given the ward (`createH
 
 ## Shown and leaving
 
-A rune's `show`, an accessor, shows and hides the ward. Shown, it animates to `animate` from `initial`. Not shown, it animates to its `exit` (its `initial`, with none; `exit: false` leaves at once), then sets `display: none`. `mounted()` stays true until that exit has landed, and its followers', for a `<Show>` that removes the Subject instead:
+A rune's `show`, an accessor, shows and hides the ward. Shown, it animates to `animate` from `initial`. Not shown, it leaves by its `exit` (its `initial`, with none; `exit: false` leaves at once), laid over its `animate`, so a key the exit doesn't name keeps its shown value, and then sets `display: none`. A `"faded"` exit naming opacity alone fades it where it stands. The exit is written in its `animate`'s form, a name under a name or a values map under a values map; one of each can't be laid, and development reports it, `WARDIC_EXIT_FORM_MIXED`. `mounted()` stays true until that exit has landed, and its followers', for a `<Show>` that removes the Subject instead:
 
 ```tsx solid2
 import { createSignal, Show } from "solid-js"

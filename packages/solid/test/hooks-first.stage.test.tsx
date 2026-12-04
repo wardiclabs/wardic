@@ -19,6 +19,8 @@
 //   the last one's undone and the next one's run.
 // - HS9 (the rune-with grill's Q14): a Stage's `createRuneWith`, a rune carrying an API: the ward of it
 //   moves its Subject as the API says, its getter read live, and a spread of it is its rune's keys alone.
+// - HS10 (the hook-exit grill): a ward not shown leaves by its exit laid over its `animate`, as on the
+//   page: a key its exit doesn't name keeps its shown value, not taken back to its `initial`.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { type Stage, stageWard } from "@wardic/solid"
@@ -36,6 +38,7 @@ interface Box {
   readonly isBox: true
   readonly name: string
   x: number
+  y: number
 }
 
 // The test Stage's Subjects, as an Environment adds its own: a scene's hooks take a Subject by its type.
@@ -45,7 +48,7 @@ declare module "@wardic/solid" {
   }
 }
 
-const box = (name: string, x = 0): Box => ({ isBox: true, name, x })
+const box = (name: string, x = 0): Box => ({ isBox: true, name, x, y: 0 })
 
 const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
 
@@ -117,6 +120,23 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     expect(crate.x, "its `initial`, from the first rune").toBeLessThan(50)
     await frames(12)
     expect(crate.x, "its `animate`, from the second").toBe(100)
+  })
+
+  it("HS10: a ward not shown leaves by its exit laid over its animate: a key its exit doesn't name keeps its shown value", async () => {
+    const { hooks, frames } = makeStage()
+    const crate = box("crate")
+    const [shown, setShown] = createSignal(true)
+    const Crate = () => {
+      hooks.createWard(crate, { show: shown, initial: { x: 0, y: 0 }, animate: { x: 100, y: 50 }, exit: { x: 0 }, transition: LINEAR })
+      return undefined
+    }
+    mountTree(() => <Crate />)
+    await frames(12)
+    expect([crate.x, crate.y]).toEqual([100, 50])
+    setShown(false)
+    await frames(3)
+    expect(crate.x, "x on its way out").toBeLessThan(100)
+    expect(crate.y, "y kept at its shown 50, not taken back to its initial").toBe(50)
   })
 
   it("HS2: a ward not shown leaves to its initial, and isn't mounted once it has landed", async () => {
