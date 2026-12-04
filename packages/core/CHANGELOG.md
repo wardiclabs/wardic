@@ -1,5 +1,7 @@
 # @wardic/core
 
+## 1.5.0-next.3
+
 ## 1.5.0-next.2
 
 ### Patch Changes
