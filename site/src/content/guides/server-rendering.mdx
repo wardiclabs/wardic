@@ -5,31 +5,34 @@ description: Elements arrive at their starting style, and their entrances play f
 
 # Server rendering
 
-Wardic renders on the server with nothing to set up. Both bindings ship a server build, which SolidStart picks on its own, and the provider takes `DomLive` there as in the browser: a server render builds no runtime, and runs no animation.
+Wardic renders on the server with nothing to set up. Both bindings ship a server build, which SolidStart picks on its own. On Solid 2, importing the hooks sets the page up there as in the browser; on Solid 1, the provider takes `DomLive` there as in the browser. A server render builds no runtime, and runs no animation.
 
 ## Where an element starts
 
 The server gives each element its **starting style**, its `initial`, over its own `style`. The page hydrates with the same values, so the element never flashes at its target first, and the client switches to its own style in the commit that mounts it, with no paint in between.
 
-- With `initial={false}`, it starts at `animate`.
-- A variant child starts at its own `initial`, or at its parent's `initial` name in its own `variants`.
+- With `initial: false`, it starts at `animate`.
+- A follower starts at its own `initial`, or at its leader's `initial` name in its own `variants`.
 - A key that `animate` sets and `initial` doesn't starts from the element's own value, which only the browser can read: give it an `initial` to render it.
 
-Every element form renders on the server: `w.*`, `w.create`, and a ward spread on an element. Two attach in the browser only, so their element can flash: a ward given as `ref` on Solid 2, and the `use:w` directive on Solid 1.
+A ward spread on its element renders on the server, and so do `w.*` and `w.create`. Two attach in the browser only, so their element can flash: a ward given its Subject by a rune's `subject`, with no markup of its own to spread into, and the `use:w` directive on Solid 1.
 
 ## Entrances before the JavaScript
 
 An element whose whole entrance the server knows plays it from the first paint. The server samples it from the same springs and tweens the browser runs, writes it into the page's head as a CSS animation, and the element plays it before any JavaScript has loaded. As the page hydrates, the client takes it over where the CSS has got to, velocity included. With the JavaScript off, it plays to its end and stays there.
 
-```tsx
-<WardicProvider env={DomLive}>
-  {/* Plays from the first paint, and the client takes it over. */}
-  <w.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-    Hello
-  </w.h1>
-  {/* Waits for the JavaScript, as on a page rendered in the browser. */}
-  <w.div appear={false} initial={{ scale: 0.9 }} animate={{ scale: 1 }} />
-</WardicProvider>
+```tsx solid2
+import { createRune, createWard } from "@wardic/solid/hooks"
+
+// Plays from the first paint, and the client takes it over.
+const risesIn = createRune({ initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 } })
+// Waits for the JavaScript, as on a page rendered in the browser.
+const growsAfterLoad = createRune({ appear: false, initial: { scale: 0.9 }, animate: { scale: 1 } })
+
+const title = createWard(risesIn)
+const panel = createWard(growsAfterLoad)
+<h1 {...title}>Hello</h1>
+<div {...panel} />
 ```
 
 [A banner that arrives before the JavaScript](https://solid2.wardic.dev/server/before-hydration) shows it, with links to hold the JavaScript back or turn it off.
@@ -38,13 +41,13 @@ An element whose whole entrance the server knows plays it from the first paint. 
 
 - Every key it animates starts from `initial`, and CSS can blend its start and target: not `auto`, not a `var()`, and not two units, such as `10px` to `50%`.
 - Springs, tweens with a named ease (Motion's names, `cubicBezier`, `steps`), keyframes and `arc()` paths, a `repeat`, and a tween's `repeat: Infinity`.
-- Variants, with their `staggerChildren`, `delayChildren` and `when`: the whole group plays, or none of it.
+- Variants, with their followers' `stagger`, `delay` and `order` (Solid 1's `staggerChildren`, `delayChildren` and `when`): the whole group plays, or none of it.
 - Layout elements, drawn where the client would draw them.
 - On SVG, the attributes that are CSS properties too: `opacity`, `fill`, `stroke` and its width and dashes (so a line drawing itself with `pathLength`), and the stop and flood colours. `cx`, `cy`, `r`, `rx` and `ry` play where the browser draws them from CSS; `d`, `width` and `height` wait.
 
-The rest waits for the JavaScript: an ease given as a function, an element whose own `style` sets `animation`, and anything over 60 s. `appear={false}` turns it off for one element, and on the `WardicProvider` for the whole app. A `transitionEnd` is set when the client takes the animation over, so not at all with the JavaScript off.
+The rest waits for the JavaScript: an ease given as a function, an element whose own `style` sets `animation`, and anything over 60 s. `appear: false` turns it off for one ward, and in the page's setup (`setupWard({ appear: false })`; on Solid 1, the `WardicProvider`'s) for the whole app. A `transitionEnd` is set when the client takes the animation over, so not at all with the JavaScript off.
 
-To see why an element waits, give the provider `appear="explain"`. Each element still plays as before, and the server logs a warning for each one that waits, naming its tag, the keys it animates and the reason:
+To see why an element waits, give the page's setup `appear: "explain"`. Each element still plays as before, and the server logs a warning for each one that waits, naming its tag, the keys it animates and the reason:
 
 ```
 wardic.appear: <div> (width) waits for the JavaScript: width's start and target don't take one shape
@@ -52,7 +55,7 @@ wardic.appear: <div> (width) waits for the JavaScript: width's start and target 
 
 ### Reduced motion and skipped animations
 
-Under the default `reducedMotion="user"`, the page carries both plays, the reduced one under `@media (prefers-reduced-motion: reduce)`, so the browser picks one before any script has run. `"always"` and `"never"` pick one on the server. Under `<WardicConfig skipAnimations>`, each element is drawn at its end from the first paint.
+Under the default `reducedMotion: "user"`, the page carries both plays, the reduced one under `@media (prefers-reduced-motion: reduce)`, so the browser picks one before any script has run. `"always"` and `"never"` pick one on the server. Under `skipAnimations`, a config scope's or the page's, each element is drawn at its end from the first paint.
 
 ### Into the page's head
 
@@ -66,7 +69,7 @@ Content streamed after the page's shell, under a `Suspense` (`Loading` on Solid 
 A Batch's entrance plays from the first paint when it asks, with `appear: true` on `createBatch` or on a `Reorder.BatchGroup`; without it, it plays once the JavaScript has run. One CSS animation serves every member on the same transitions, and each member carries its own values and delay on its element. The client takes each member over where its CSS has got to, as it does an element.
 
 - **What plays:** springs and tweens with a named ease, as for an element. A member whose own `style` sets an `animation` keeps it, and waits.
-- **Off, and why:** the provider's `appear={false}` turns a Batch's entrance off with the rest, and `appear="explain"` logs why one that asked waits.
+- **Off, and why:** the page's `appear: false` turns a Batch's entrance off with the rest, and `appear: "explain"` logs why one that asked waits.
 - **Streamed content:** a Batch under a streamed `Suspense` (`Loading` on Solid 2) plays when a Wardic element in the same chunk does, which brings that chunk's CSS. With none, its members wait for the JavaScript.
 - **On SVG,** a member that turns or scales needs `transform-box: fill-box; transform-origin: center` in its own `style` to turn about its own centre from the first paint.
 
