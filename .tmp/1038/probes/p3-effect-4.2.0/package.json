@@ -1,0 +1,7 @@
+{
+  "name": "effect-ui-p3-4-2-0",
+  "private": true,
+  "type": "module",
+  "description": "PROTOTYPE, throwaway: P3 (#1038) on the published effect@4.2.0, whose effect/ui is Effect UI after its move into the monorepo.",
+  "dependencies": { "effect": "4.2.0" }
+}

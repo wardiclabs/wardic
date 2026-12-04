@@ -1,0 +1,2336 @@
+{
+  "probe": "/home/bench/dev/wardic/.claude/worktrees/1038-effect-ui/.tmp/1038/probes/p3-effect-4.2.0",
+  "production": false,
+  "browser": "chromium",
+  "timedOut": false,
+  "log": [
+    {
+      "at": 67.6,
+      "ev": "slow-view",
+      "frame": 0,
+      "component": "List",
+      "dom": "(no list)"
+    },
+    {
+      "at": 68.2,
+      "ev": "parts",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "own": "none",
+      "dom": "(no list)"
+    },
+    {
+      "at": 68.4,
+      "ev": "slow-view",
+      "frame": 0,
+      "component": "Card",
+      "dom": "(no list)"
+    },
+    {
+      "at": 68.7,
+      "ev": "subs-fn",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "dom": "(no list)"
+    },
+    {
+      "at": 68.8,
+      "ev": "log-SubscriptionStarted",
+      "frame": 0,
+      "path": "/List/Card[a]",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.1,
+      "ev": "parts",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "own": "none",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.3,
+      "ev": "subs-fn",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.3,
+      "ev": "log-SubscriptionStarted",
+      "frame": 0,
+      "path": "/List/Card[b]",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.3,
+      "ev": "parts",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "own": "none",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "subs-fn",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 0,
+      "path": "/List/Card[c]",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "parts",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "own": "none",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "subs-fn",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 0,
+      "path": "/List/Card[d]",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.4,
+      "ev": "parts",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "own": "none",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.5,
+      "ev": "slow-view",
+      "frame": 0,
+      "component": "Card",
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.5,
+      "ev": "subs-fn",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "dom": "(no list)"
+    },
+    {
+      "at": 69.5,
+      "ev": "log-SubscriptionStarted",
+      "frame": 0,
+      "path": "/List/Card[e]",
+      "dom": "(no list)"
+    },
+    {
+      "at": 71.4,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[a]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.5,
+      "ev": "early-start",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "connected": true,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.8,
+      "ev": "early-changes",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.8,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[b]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.8,
+      "ev": "early-start",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "connected": true,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.8,
+      "ev": "early-changes",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.9,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[c]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 71.9,
+      "ev": "early-start",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "connected": true,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "early-changes",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[d]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "early-start",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "connected": true,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "early-changes",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[e]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "early-start",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "connected": true,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72,
+      "ev": "early-changes",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.1,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[a]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.2,
+      "ev": "track-start",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "connected": true,
+      "own": "0",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.2,
+      "ev": "track-changes",
+      "frame": 0,
+      "id": "a",
+      "index": 0,
+      "own": "0",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.2,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[b]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "track-start",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "connected": true,
+      "own": "40",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "track-changes",
+      "frame": 0,
+      "id": "b",
+      "index": 1,
+      "own": "40",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[c]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "track-start",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "connected": true,
+      "own": "80",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "track-changes",
+      "frame": 0,
+      "id": "c",
+      "index": 2,
+      "own": "80",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.3,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[d]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "track-start",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "connected": true,
+      "own": "120",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "track-changes",
+      "frame": 0,
+      "id": "d",
+      "index": 3,
+      "own": "120",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "log-MountStarted",
+      "frame": 0,
+      "path": "/List/Card[e]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "track-start",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "connected": true,
+      "own": "160",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "track-changes",
+      "frame": 0,
+      "id": "e",
+      "index": 4,
+      "own": "160",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 72.4,
+      "ev": "slow-flush",
+      "frame": 0,
+      "component": "-",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 73.2,
+      "ev": "sub-build",
+      "frame": 1,
+      "id": "a",
+      "index": 0,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 73.3,
+      "ev": "sub-build",
+      "frame": 1,
+      "id": "b",
+      "index": 1,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 73.3,
+      "ev": "sub-build",
+      "frame": 1,
+      "id": "c",
+      "index": 2,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 73.3,
+      "ev": "sub-build",
+      "frame": 1,
+      "id": "d",
+      "index": 3,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 73.3,
+      "ev": "sub-build",
+      "frame": 1,
+      "id": "e",
+      "index": 4,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 240.5,
+      "ev": "=== rotate (click): a b c d e -> e a b c d"
+    },
+    {
+      "at": 278.2,
+      "ev": "cap-pointerdown",
+      "frame": 14,
+      "target": "rotate",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 278.5,
+      "ev": "cap-click",
+      "frame": 14,
+      "target": "rotate",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 278.7,
+      "ev": "update",
+      "frame": 14,
+      "msg": "ClickedRotate",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 279.2,
+      "ev": "slow-update",
+      "frame": 14,
+      "component": "List",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 279.2,
+      "ev": "log-Update",
+      "frame": 14,
+      "path": "/List",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 279.9,
+      "ev": "cmd-start",
+      "frame": 14,
+      "why": "rotate",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.3,
+      "ev": "slow-view",
+      "frame": 14,
+      "component": "List",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.6,
+      "ev": "log-PropsChanged",
+      "frame": 14,
+      "path": "/List/Card[e]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.6,
+      "ev": "subs-fn",
+      "frame": 14,
+      "id": "e",
+      "index": 0,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.6,
+      "ev": "log-SubscriptionStopped",
+      "frame": 14,
+      "path": "/List/Card[e]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.7,
+      "ev": "log-SubscriptionStarted",
+      "frame": 14,
+      "path": "/List/Card[e]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.8,
+      "ev": "parts",
+      "frame": 14,
+      "id": "e",
+      "index": 0,
+      "own": "160",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.9,
+      "ev": "log-PropsChanged",
+      "frame": 14,
+      "path": "/List/Card[a]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 280.9,
+      "ev": "subs-fn",
+      "frame": 14,
+      "id": "a",
+      "index": 1,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281,
+      "ev": "log-SubscriptionStopped",
+      "frame": 14,
+      "path": "/List/Card[a]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281,
+      "ev": "log-SubscriptionStarted",
+      "frame": 14,
+      "path": "/List/Card[a]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281,
+      "ev": "parts",
+      "frame": 14,
+      "id": "a",
+      "index": 1,
+      "own": "0",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281,
+      "ev": "log-PropsChanged",
+      "frame": 14,
+      "path": "/List/Card[b]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.1,
+      "ev": "subs-fn",
+      "frame": 14,
+      "id": "b",
+      "index": 2,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.1,
+      "ev": "log-SubscriptionStopped",
+      "frame": 14,
+      "path": "/List/Card[b]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.1,
+      "ev": "log-SubscriptionStarted",
+      "frame": 14,
+      "path": "/List/Card[b]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "parts",
+      "frame": 14,
+      "id": "b",
+      "index": 2,
+      "own": "40",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "slow-view",
+      "frame": 14,
+      "component": "Card",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-PropsChanged",
+      "frame": 14,
+      "path": "/List/Card[c]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "subs-fn",
+      "frame": 14,
+      "id": "c",
+      "index": 3,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-SubscriptionStopped",
+      "frame": 14,
+      "path": "/List/Card[c]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-SubscriptionStarted",
+      "frame": 14,
+      "path": "/List/Card[c]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "parts",
+      "frame": 14,
+      "id": "c",
+      "index": 3,
+      "own": "80",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-PropsChanged",
+      "frame": 14,
+      "path": "/List/Card[d]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "subs-fn",
+      "frame": 14,
+      "id": "d",
+      "index": 4,
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-SubscriptionStopped",
+      "frame": 14,
+      "path": "/List/Card[d]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "log-SubscriptionStarted",
+      "frame": 14,
+      "path": "/List/Card[d]",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.2,
+      "ev": "parts",
+      "frame": 14,
+      "id": "d",
+      "index": 4,
+      "own": "120",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.3,
+      "ev": "slow-view",
+      "frame": 14,
+      "component": "Card",
+      "dom": "a@0 b@40 c@80 d@120 e@160"
+    },
+    {
+      "at": 281.5,
+      "ev": "early-changes",
+      "frame": 14,
+      "id": "e",
+      "index": 0,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.5,
+      "ev": "early-changes",
+      "frame": 14,
+      "id": "a",
+      "index": 1,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.5,
+      "ev": "early-changes",
+      "frame": 14,
+      "id": "b",
+      "index": 2,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.6,
+      "ev": "early-changes",
+      "frame": 14,
+      "id": "c",
+      "index": 3,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.6,
+      "ev": "early-changes",
+      "frame": 14,
+      "id": "d",
+      "index": 4,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "track-changes",
+      "frame": 14,
+      "id": "e",
+      "index": 0,
+      "own": "0",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "track-changes",
+      "frame": 14,
+      "id": "a",
+      "index": 1,
+      "own": "40",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "track-changes",
+      "frame": 14,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "track-changes",
+      "frame": 14,
+      "id": "c",
+      "index": 3,
+      "own": "120",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "track-changes",
+      "frame": 14,
+      "id": "d",
+      "index": 4,
+      "own": "160",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 281.7,
+      "ev": "slow-flush",
+      "frame": 14,
+      "component": "-",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 290.7,
+      "ev": "raf",
+      "frame": 15,
+      "time": 290.6,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 290.9,
+      "ev": "cmd-after-yield",
+      "frame": 15,
+      "why": "rotate",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 291.4,
+      "ev": "sub-final",
+      "frame": 15,
+      "id": "e",
+      "index": 4,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 291.5,
+      "ev": "sub-final",
+      "frame": 15,
+      "id": "a",
+      "index": 0,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 291.6,
+      "ev": "sub-final",
+      "frame": 15,
+      "id": "b",
+      "index": 1,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 291.6,
+      "ev": "sub-final",
+      "frame": 15,
+      "id": "c",
+      "index": 2,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 291.6,
+      "ev": "sub-final",
+      "frame": 15,
+      "id": "d",
+      "index": 3,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.1,
+      "ev": "slow-view",
+      "frame": 15,
+      "component": "List",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.1,
+      "ev": "parts",
+      "frame": 15,
+      "id": "e",
+      "index": 0,
+      "own": "0",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.1,
+      "ev": "parts",
+      "frame": 15,
+      "id": "a",
+      "index": 1,
+      "own": "40",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.1,
+      "ev": "parts",
+      "frame": 15,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.2,
+      "ev": "parts",
+      "frame": 15,
+      "id": "c",
+      "index": 3,
+      "own": "120",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.2,
+      "ev": "slow-view",
+      "frame": 15,
+      "component": "Card",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.2,
+      "ev": "parts",
+      "frame": 15,
+      "id": "d",
+      "index": 4,
+      "own": "160",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.2,
+      "ev": "slow-flush",
+      "frame": 15,
+      "component": "-",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.2,
+      "ev": "sub-build",
+      "frame": 15,
+      "id": "e",
+      "index": 0,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.3,
+      "ev": "sub-build",
+      "frame": 15,
+      "id": "a",
+      "index": 1,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.3,
+      "ev": "sub-build",
+      "frame": 15,
+      "id": "b",
+      "index": 2,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.3,
+      "ev": "sub-build",
+      "frame": 15,
+      "id": "c",
+      "index": 3,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 292.3,
+      "ev": "sub-build",
+      "frame": 15,
+      "id": "d",
+      "index": 4,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 307.4,
+      "ev": "raf",
+      "frame": 16,
+      "time": 307.3,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 435.1000003814697,
+      "ev": "=== reverse (keydown): e a b c d -> d c b a e"
+    },
+    {
+      "at": 440.2,
+      "ev": "cap-keydown",
+      "frame": 23,
+      "target": "keys",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 440.4,
+      "ev": "update",
+      "frame": 23,
+      "msg": "PressedReverse",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 440.8,
+      "ev": "slow-update",
+      "frame": 23,
+      "component": "List",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 440.8,
+      "ev": "log-Update",
+      "frame": 23,
+      "path": "/List",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 440.8,
+      "ev": "cmd-start",
+      "frame": 23,
+      "why": "reverse",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.2,
+      "ev": "slow-view",
+      "frame": 23,
+      "component": "List",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.2,
+      "ev": "log-PropsChanged",
+      "frame": 23,
+      "path": "/List/Card[d]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.2,
+      "ev": "subs-fn",
+      "frame": 23,
+      "id": "d",
+      "index": 0,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.2,
+      "ev": "log-SubscriptionStopped",
+      "frame": 23,
+      "path": "/List/Card[d]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.2,
+      "ev": "log-SubscriptionStarted",
+      "frame": 23,
+      "path": "/List/Card[d]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.3,
+      "ev": "parts",
+      "frame": 23,
+      "id": "d",
+      "index": 0,
+      "own": "160",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.3,
+      "ev": "slow-view",
+      "frame": 23,
+      "component": "Card",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.3,
+      "ev": "log-PropsChanged",
+      "frame": 23,
+      "path": "/List/Card[c]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.3,
+      "ev": "subs-fn",
+      "frame": 23,
+      "id": "c",
+      "index": 1,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 23,
+      "path": "/List/Card[c]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 23,
+      "path": "/List/Card[c]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "parts",
+      "frame": 23,
+      "id": "c",
+      "index": 1,
+      "own": "120",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "parts",
+      "frame": 23,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-PropsChanged",
+      "frame": 23,
+      "path": "/List/Card[a]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "subs-fn",
+      "frame": 23,
+      "id": "a",
+      "index": 3,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 23,
+      "path": "/List/Card[a]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 23,
+      "path": "/List/Card[a]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "parts",
+      "frame": 23,
+      "id": "a",
+      "index": 3,
+      "own": "40",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-PropsChanged",
+      "frame": 23,
+      "path": "/List/Card[e]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "subs-fn",
+      "frame": 23,
+      "id": "e",
+      "index": 4,
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 23,
+      "path": "/List/Card[e]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 23,
+      "path": "/List/Card[e]",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.5,
+      "ev": "parts",
+      "frame": 23,
+      "id": "e",
+      "index": 4,
+      "own": "0",
+      "dom": "e@0 a@40 b@80 c@120 d@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "early-changes",
+      "frame": 23,
+      "id": "d",
+      "index": 0,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "early-changes",
+      "frame": 23,
+      "id": "c",
+      "index": 1,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "early-changes",
+      "frame": 23,
+      "id": "a",
+      "index": 3,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "early-changes",
+      "frame": 23,
+      "id": "e",
+      "index": 4,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "track-changes",
+      "frame": 23,
+      "id": "d",
+      "index": 0,
+      "own": "0",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "track-changes",
+      "frame": 23,
+      "id": "c",
+      "index": 1,
+      "own": "40",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "track-changes",
+      "frame": 23,
+      "id": "a",
+      "index": 3,
+      "own": "120",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "track-changes",
+      "frame": 23,
+      "id": "e",
+      "index": 4,
+      "own": "160",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 441.7,
+      "ev": "slow-flush",
+      "frame": 23,
+      "component": "-",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 442,
+      "ev": "raf",
+      "frame": 24,
+      "time": 440.5,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.4,
+      "ev": "raf",
+      "frame": 25,
+      "time": 457.2,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.4,
+      "ev": "cmd-after-yield",
+      "frame": 25,
+      "why": "reverse",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.5,
+      "ev": "sub-final",
+      "frame": 25,
+      "id": "d",
+      "index": 4,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.5,
+      "ev": "sub-final",
+      "frame": 25,
+      "id": "c",
+      "index": 3,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.6,
+      "ev": "sub-final",
+      "frame": 25,
+      "id": "a",
+      "index": 1,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 457.6,
+      "ev": "sub-final",
+      "frame": 25,
+      "id": "e",
+      "index": 0,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.1,
+      "ev": "slow-view",
+      "frame": 25,
+      "component": "List",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "parts",
+      "frame": 25,
+      "id": "d",
+      "index": 0,
+      "own": "0",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "slow-view",
+      "frame": 25,
+      "component": "Card",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "parts",
+      "frame": 25,
+      "id": "c",
+      "index": 1,
+      "own": "40",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "parts",
+      "frame": 25,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "parts",
+      "frame": 25,
+      "id": "a",
+      "index": 3,
+      "own": "120",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.2,
+      "ev": "parts",
+      "frame": 25,
+      "id": "e",
+      "index": 4,
+      "own": "160",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.3,
+      "ev": "slow-flush",
+      "frame": 25,
+      "component": "-",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.4,
+      "ev": "sub-build",
+      "frame": 25,
+      "id": "d",
+      "index": 0,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.4,
+      "ev": "sub-build",
+      "frame": 25,
+      "id": "c",
+      "index": 1,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.4,
+      "ev": "sub-build",
+      "frame": 25,
+      "id": "a",
+      "index": 3,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 461.4,
+      "ev": "sub-build",
+      "frame": 25,
+      "id": "e",
+      "index": 4,
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 594,
+      "ev": "=== remove c (click): d c b a e -> d b a e"
+    },
+    {
+      "at": 626.6,
+      "ev": "cap-pointerdown",
+      "frame": 35,
+      "target": "remove",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 626.7,
+      "ev": "cap-click",
+      "frame": 35,
+      "target": "remove",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 626.7,
+      "ev": "update",
+      "frame": 35,
+      "msg": "ClickedRemove",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 627.1,
+      "ev": "slow-update",
+      "frame": 35,
+      "component": "List",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 627.1,
+      "ev": "log-Update",
+      "frame": 35,
+      "path": "/List",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 627.2,
+      "ev": "cmd-start",
+      "frame": 35,
+      "why": "remove",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 627.6,
+      "ev": "slow-view",
+      "frame": 35,
+      "component": "List",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 627.6,
+      "ev": "parts",
+      "frame": 35,
+      "id": "d",
+      "index": 0,
+      "own": "0",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 628,
+      "ev": "log-MountEnded",
+      "frame": 35,
+      "path": "/List/Card[c]",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 628.2,
+      "ev": "track-end",
+      "frame": 35,
+      "id": "c",
+      "connected": true,
+      "own": "40",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 628.2,
+      "ev": "early-end",
+      "frame": 35,
+      "id": "c",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 628.2,
+      "ev": "log-MountEnded",
+      "frame": 35,
+      "path": "/List/Card[c]",
+      "dom": "d@0 c@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 628.3,
+      "ev": "log-PropsChanged",
+      "frame": 35,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.3,
+      "ev": "subs-fn",
+      "frame": 35,
+      "id": "b",
+      "index": 1,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.3,
+      "ev": "log-SubscriptionStopped",
+      "frame": 35,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.3,
+      "ev": "log-SubscriptionStarted",
+      "frame": 35,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.3,
+      "ev": "parts",
+      "frame": 35,
+      "id": "b",
+      "index": 1,
+      "own": "40",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "slow-view",
+      "frame": 35,
+      "component": "Card",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-PropsChanged",
+      "frame": 35,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "subs-fn",
+      "frame": 35,
+      "id": "a",
+      "index": 2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 35,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 35,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "parts",
+      "frame": 35,
+      "id": "a",
+      "index": 2,
+      "own": "80",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-PropsChanged",
+      "frame": 35,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "subs-fn",
+      "frame": 35,
+      "id": "e",
+      "index": 3,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 35,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 35,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.4,
+      "ev": "parts",
+      "frame": 35,
+      "id": "e",
+      "index": 3,
+      "own": "120",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.5,
+      "ev": "slow-view",
+      "frame": 35,
+      "component": "Card",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "early-changes",
+      "frame": 35,
+      "id": "b",
+      "index": 1,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "early-changes",
+      "frame": 35,
+      "id": "a",
+      "index": 2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "early-changes",
+      "frame": 35,
+      "id": "e",
+      "index": 3,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "track-changes",
+      "frame": 35,
+      "id": "b",
+      "index": 1,
+      "own": "40",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "track-changes",
+      "frame": 35,
+      "id": "a",
+      "index": 2,
+      "own": "80",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "track-changes",
+      "frame": 35,
+      "id": "e",
+      "index": 3,
+      "own": "120",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 628.6,
+      "ev": "slow-flush",
+      "frame": 35,
+      "component": "-",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 640.7,
+      "ev": "raf",
+      "frame": 36,
+      "time": 640.6,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 640.9,
+      "ev": "cmd-after-yield",
+      "frame": 36,
+      "why": "remove",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641,
+      "ev": "sub-final",
+      "frame": 36,
+      "id": "c",
+      "index": 1,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641,
+      "ev": "sub-final",
+      "frame": 36,
+      "id": "b",
+      "index": 2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641,
+      "ev": "sub-final",
+      "frame": 36,
+      "id": "a",
+      "index": 3,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641,
+      "ev": "sub-final",
+      "frame": 36,
+      "id": "e",
+      "index": 4,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.4,
+      "ev": "slow-view",
+      "frame": 36,
+      "component": "List",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.4,
+      "ev": "parts",
+      "frame": 36,
+      "id": "d",
+      "index": 0,
+      "own": "0",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.4,
+      "ev": "parts",
+      "frame": 36,
+      "id": "b",
+      "index": 1,
+      "own": "40",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.5,
+      "ev": "slow-view",
+      "frame": 36,
+      "component": "Card",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.5,
+      "ev": "parts",
+      "frame": 36,
+      "id": "a",
+      "index": 2,
+      "own": "80",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.5,
+      "ev": "parts",
+      "frame": 36,
+      "id": "e",
+      "index": 3,
+      "own": "120",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.5,
+      "ev": "slow-flush",
+      "frame": 36,
+      "component": "-",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.6,
+      "ev": "sub-build",
+      "frame": 36,
+      "id": "b",
+      "index": 1,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.6,
+      "ev": "sub-build",
+      "frame": 36,
+      "id": "a",
+      "index": 2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 641.6,
+      "ev": "sub-build",
+      "frame": 36,
+      "id": "e",
+      "index": 3,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 657.9,
+      "ev": "raf",
+      "frame": 37,
+      "time": 657.2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 780.7000007629395,
+      "ev": "=== insert z (click): d b a e -> z d b a e"
+    },
+    {
+      "at": 810.2,
+      "ev": "cap-pointerdown",
+      "frame": 46,
+      "target": "insert",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 810.2,
+      "ev": "cap-click",
+      "frame": 46,
+      "target": "insert",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 810.3,
+      "ev": "update",
+      "frame": 46,
+      "msg": "ClickedInsert",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 810.6,
+      "ev": "slow-update",
+      "frame": 46,
+      "component": "List",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 810.6,
+      "ev": "log-Update",
+      "frame": 46,
+      "path": "/List",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 810.7,
+      "ev": "cmd-start",
+      "frame": 46,
+      "why": "insert",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.1,
+      "ev": "slow-view",
+      "frame": 46,
+      "component": "List",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.2,
+      "ev": "parts",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "own": "none",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.2,
+      "ev": "subs-fn",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-SubscriptionStarted",
+      "frame": 46,
+      "path": "/List/Card[z]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-PropsChanged",
+      "frame": 46,
+      "path": "/List/Card[d]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "subs-fn",
+      "frame": 46,
+      "id": "d",
+      "index": 1,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-SubscriptionStopped",
+      "frame": 46,
+      "path": "/List/Card[d]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-SubscriptionStarted",
+      "frame": 46,
+      "path": "/List/Card[d]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "parts",
+      "frame": 46,
+      "id": "d",
+      "index": 1,
+      "own": "0",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-PropsChanged",
+      "frame": 46,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "subs-fn",
+      "frame": 46,
+      "id": "b",
+      "index": 2,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-SubscriptionStopped",
+      "frame": 46,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "log-SubscriptionStarted",
+      "frame": 46,
+      "path": "/List/Card[b]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.3,
+      "ev": "parts",
+      "frame": 46,
+      "id": "b",
+      "index": 2,
+      "own": "40",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-PropsChanged",
+      "frame": 46,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "subs-fn",
+      "frame": 46,
+      "id": "a",
+      "index": 3,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 46,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 46,
+      "path": "/List/Card[a]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "parts",
+      "frame": 46,
+      "id": "a",
+      "index": 3,
+      "own": "80",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-PropsChanged",
+      "frame": 46,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "subs-fn",
+      "frame": 46,
+      "id": "e",
+      "index": 4,
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-SubscriptionStopped",
+      "frame": 46,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "log-SubscriptionStarted",
+      "frame": 46,
+      "path": "/List/Card[e]",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.4,
+      "ev": "parts",
+      "frame": 46,
+      "id": "e",
+      "index": 4,
+      "own": "120",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.5,
+      "ev": "slow-view",
+      "frame": 46,
+      "component": "Card",
+      "dom": "d@0 b@40 a@80 e@120"
+    },
+    {
+      "at": 811.6,
+      "ev": "log-MountStarted",
+      "frame": 46,
+      "path": "/List/Card[z]",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.6,
+      "ev": "early-start",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "connected": true,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.6,
+      "ev": "early-changes",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.6,
+      "ev": "early-changes",
+      "frame": 46,
+      "id": "d",
+      "index": 1,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.6,
+      "ev": "early-changes",
+      "frame": 46,
+      "id": "b",
+      "index": 2,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.6,
+      "ev": "early-changes",
+      "frame": 46,
+      "id": "a",
+      "index": 3,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.7,
+      "ev": "early-changes",
+      "frame": 46,
+      "id": "e",
+      "index": 4,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.7,
+      "ev": "log-MountStarted",
+      "frame": 46,
+      "path": "/List/Card[z]",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.7,
+      "ev": "track-start",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "connected": true,
+      "own": "0",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.7,
+      "ev": "track-changes",
+      "frame": 46,
+      "id": "z",
+      "index": 0,
+      "own": "0",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.8,
+      "ev": "track-changes",
+      "frame": 46,
+      "id": "d",
+      "index": 1,
+      "own": "40",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.8,
+      "ev": "track-changes",
+      "frame": 46,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.8,
+      "ev": "track-changes",
+      "frame": 46,
+      "id": "a",
+      "index": 3,
+      "own": "120",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.8,
+      "ev": "track-changes",
+      "frame": 46,
+      "id": "e",
+      "index": 4,
+      "own": "160",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 811.8,
+      "ev": "slow-flush",
+      "frame": 46,
+      "component": "-",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824,
+      "ev": "raf",
+      "frame": 47,
+      "time": 823.9,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.3,
+      "ev": "cmd-after-yield",
+      "frame": 47,
+      "why": "insert",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.4,
+      "ev": "sub-final",
+      "frame": 47,
+      "id": "d",
+      "index": 0,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.4,
+      "ev": "sub-final",
+      "frame": 47,
+      "id": "b",
+      "index": 1,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.4,
+      "ev": "sub-final",
+      "frame": 47,
+      "id": "a",
+      "index": 2,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.4,
+      "ev": "sub-final",
+      "frame": 47,
+      "id": "e",
+      "index": 3,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.7,
+      "ev": "slow-view",
+      "frame": 47,
+      "component": "List",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.7,
+      "ev": "parts",
+      "frame": 47,
+      "id": "z",
+      "index": 0,
+      "own": "0",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "slow-view",
+      "frame": 47,
+      "component": "Card",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "parts",
+      "frame": 47,
+      "id": "d",
+      "index": 1,
+      "own": "40",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "parts",
+      "frame": 47,
+      "id": "b",
+      "index": 2,
+      "own": "80",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "parts",
+      "frame": 47,
+      "id": "a",
+      "index": 3,
+      "own": "120",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "parts",
+      "frame": 47,
+      "id": "e",
+      "index": 4,
+      "own": "160",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.8,
+      "ev": "slow-flush",
+      "frame": 47,
+      "component": "-",
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 824.9,
+      "ev": "sub-build",
+      "frame": 47,
+      "id": "z",
+      "index": 0,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 825,
+      "ev": "sub-build",
+      "frame": 47,
+      "id": "d",
+      "index": 1,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 825,
+      "ev": "sub-build",
+      "frame": 47,
+      "id": "b",
+      "index": 2,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 825,
+      "ev": "sub-build",
+      "frame": 47,
+      "id": "a",
+      "index": 3,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 825,
+      "ev": "sub-build",
+      "frame": 47,
+      "id": "e",
+      "index": 4,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    },
+    {
+      "at": 841.2,
+      "ev": "raf",
+      "frame": 48,
+      "time": 840.6,
+      "dom": "z@0 d@40 b@80 a@120 e@160"
+    }
+  ],
+  "console": [],
+  "pageErrors": []
+}
