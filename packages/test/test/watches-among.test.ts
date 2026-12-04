@@ -19,6 +19,8 @@
 // - WA10 (#979, row 27; ADR-0074): a press among targets with no onDefect whose handler throws at each
 //   start: nothing goes up a focused target's key dispatch, each run of throws reported once on the watch's
 //   context, and its taps heard.
+// - WA11: a target whose enter came before the watch began starts its hover at the pointer's first free
+//   move over it, as `watchHover`'s does; a pressed move onto another, maybe a captured pointer's, doesn't.
 import * as DragActivity from "@wardic/core/DragActivity"
 import * as InputSource from "@wardic/core/InputSource"
 import * as PressClaims from "@wardic/core/PressClaims"
@@ -121,6 +123,22 @@ it.effect("WA1: each target's hover edges are watchHover's on its events alone",
     expect(heard.get("a")).toEqual([true, false])
     expect(heard.get("b")).toEqual([true, false])
     expect(heard.get("c")).toEqual([true])
+  }))
+
+it.effect("WA11: a target whose enter was missed starts its hover at the first free move over it", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const heard: Array<readonly [unknown, boolean]> = []
+    yield* Effect.gen(function* () {
+      yield* opened(Recognizer.watchHoverAmong(memberOf, { on: (target, edge) => heard.push([target, edge.active]) }))
+      yield* input.pushTo("b", ev("move"))
+      yield* input.pushTo("a", ev("move", { pressed: false }))
+      yield* input.pushTo("a", ev("leave"))
+    }).pipe(Effect.provide(input.layer))
+    expect(heard).toEqual([
+      ["a", true],
+      ["a", false],
+    ])
   }))
 
 it.effect("WA2: no hover starts while a drag is active, on any target", () =>

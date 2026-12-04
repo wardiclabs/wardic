@@ -125,44 +125,77 @@ const isUnpressedMove: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__
 const endsPress: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__PURE__*/ Predicate.some([ofType("up"), ofType("cancel"), isUnpressedMove])
 
 /**
+ * A move with no button pressed that lands on the target: the pointer is over it. A held pointer's moves from
+ * elsewhere don't land on it, and a pressed one's may land there while it's elsewhere, its pointer captured.
+ */
+const isFreeMoveOnTarget: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__PURE__*/ Predicate.and(
+  ofType("move"),
+  (event) => Bool.and(event.onTarget, Bool.not(event.pressed)),
+)
+
+/**
+ * Whether `event` brings the pointer over a target `state` doesn't have it inside: a free move onto it, its
+ * enter missed because the watch began after it (a ward given to a Subject the pointer was already over).
+ */
+// Per pointer event: statements.
+const arrivesUnannounced = (state: HoverState, event: InputSource.PointerLikeEvent): boolean => {
+  if (state.inside) return false
+  return isFreeMoveOnTarget(event)
+}
+
+/** `state` once `event` ends its held pointer's press, if it does: nothing held, and no leave waiting on it. */
+// Per pointer event: statements.
+const released = (state: HoverState, event: InputSource.PointerLikeEvent): HoverState => {
+  if (event.pointerId !== state.held) return state
+  if (Bool.not(endsPress(event))) return state
+  return { ...state, held: null, deferred: false }
+}
+
+/**
  * Hover's fold, after Motion's `hover`: touch never hovers; an enter while a drag is active (**Drag activity**)
  * starts nothing; a leave while a pointer that went down on the target is held waits
  * for that pointer's release, its cancel or its first unpressed move, then ends the
  * hover unless the pointer came back in first. An enter during a drag doesn't count,
  * so a dragged Subject whose pointer left and came back ends its hover at the release,
- * as Motion's does.
+ * as Motion's does. A move onto the target while the pointer isn't inside comes over as
+ * its enter would: the watch began after that enter, so the first move is the hover's start.
  */
-// `motion-dom/src/gestures/hover.ts` @ `16c6122` (ADR-0019); the release, its `hover.ts:78-81, 109-112`.
-const hoverFold = (activity: DragActivity.Shape): Fold<HoverState, InputSource.PointerLikeEvent> => ({
-  initial: noHover,
-  active: (s) => Bool.or(s.inside, s.deferred),
-  step: (s, e) =>
-    Match.value(e).pipe(
-      Match.when({ kind: "touch" }, () => s),
-      Match.when({ type: "enter" }, () =>
-        Bool.match(activity.isDragActive(), { onTrue: () => s, onFalse: () => ({ ...s, inside: true, deferred: false }) }),
+// `motion-dom/src/gestures/hover.ts` @ `16c6122` (ADR-0019); the release, its `hover.ts:78-81, 109-112`. The
+// unannounced arrival is Wardic's own: Motion's listener is there before the pointer, a hook's ward may not be.
+const hoverFold = (activity: DragActivity.Shape): Fold<HoverState, InputSource.PointerLikeEvent> => {
+  /** `state` with the pointer come over the target, as an enter or an unannounced move brings it: nothing while a drag is active. */
+  const comesOver = (state: HoverState): HoverState =>
+    Bool.match(activity.isDragActive(), { onTrue: () => state, onFalse: () => ({ ...state, inside: true, deferred: false }) })
+  return {
+    initial: noHover,
+    active: (s) => Bool.or(s.inside, s.deferred),
+    step: (s, e) =>
+      Match.value(e).pipe(
+        Match.when({ kind: "touch" }, () => s),
+        Match.when({ type: "enter" }, () => comesOver(s)),
+        Match.when({ type: "leave" }, () =>
+          Bool.match(s.inside, { onTrue: () => ({ ...s, inside: false, deferred: Predicate.isNotNull(s.held) }), onFalse: () => s }),
+        ),
+        // Its enter came before the watch began: this move comes over in its place, and still ends a press it ends.
+        Match.when(
+          (move) => arrivesUnannounced(s, move),
+          (move) => released(comesOver(s), move),
+        ),
+        // An adopted down's pointer went down elsewhere (#431): it holds nothing here.
+        Match.when({ adopted: true }, () => s),
+        Match.when({ type: "down" }, (down) =>
+          Option.match(Option.fromNullOr(s.held), { onNone: () => ({ ...s, held: down.pointerId }), onSome: () => s }),
+        ),
+        Match.orElse((other) => released(s, other)),
       ),
-      Match.when({ type: "leave" }, () =>
-        Bool.match(s.inside, { onTrue: () => ({ ...s, inside: false, deferred: Predicate.isNotNull(s.held) }), onFalse: () => s }),
-      ),
-      // An adopted down's pointer went down elsewhere (#431): it holds nothing here.
-      Match.when({ adopted: true }, () => s),
-      Match.when({ type: "down" }, (down) =>
-        Option.match(Option.fromNullOr(s.held), { onNone: () => ({ ...s, held: down.pointerId }), onSome: () => s }),
-      ),
-      Match.orElse((other) =>
-        Bool.match(Bool.and(other.pointerId === s.held, endsPress(other)), {
-          onTrue: () => ({ ...s, held: null, deferred: false }),
-          onFalse: () => s,
-        }),
-      ),
-    ),
-})
+  }
+}
 
 /**
  * Whether the pointer is over `target`: `true` once it comes over, `false` once it leaves, each change
  * once. A leave while a pointer that pressed `target` is still held waits for its release. A touch never
- * hovers, and no hover starts while a drag is active.
+ * hovers, and no hover starts while a drag is active. A pointer already over `target` as the stream
+ * begins, its coming over missed, comes over at its first move there with no button pressed.
  */
 // After Motion's `hover` (ADR-0019).
 export const hover = (target: unknown): Stream.Stream<boolean, never, InputSource.InputSource> =>
@@ -179,7 +212,7 @@ export interface HoverHandlers extends InputFeed.Handlers<Edge> {
   /**
    * Each move of the pointer over the target while the hover is on, which Motion's hover doesn't have. A
    * touch never hovers, and a held pointer whose leave waits for its release isn't over the target, so
-   * neither moves it.
+   * neither moves it. A move that starts the hover, the pointer's coming over missed, is told after the start.
    */
   // #397: Wardic's own.
   readonly onMove?: ((event: InputSource.PointerLikeEvent) => void) | undefined
@@ -307,10 +340,8 @@ const hoverHandleOf =
       const next = fold.step(was, event)
       MutableRef.set(state, next)
       const active = fold.active(next)
-      if (active !== fold.active(was)) {
-        on({ active, event })
-        return true
-      }
+      if (active !== fold.active(was)) on({ active, event })
+      // After its edge: a move that started the hover, its enter missed, is its first move over the target too.
       if (movesOver(next, event)) onMove(event)
       return true
     }
