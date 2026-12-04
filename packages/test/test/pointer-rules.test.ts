@@ -22,6 +22,7 @@ interface EventOptions {
   readonly button?: InputSource.PointerButton
   readonly primary?: boolean
   readonly pressed?: boolean
+  readonly onTarget?: boolean
 }
 
 /** A primary mouse by default (`makePointerLikeEvent`): pressed on a down or move, released otherwise. */
@@ -258,7 +259,8 @@ it.effect("N13: a deferred hover end resolves at a cancel and at an unpressed mo
     yield* b.push(ev("down", 0, 0, 10))
     yield* b.push(ev("leave", 200, 0, 20, { pressed: true }))
     expect(yield* b.seen).toEqual([true])
-    yield* b.push(ev("move", 250, 0, 30, { pressed: false }))
+    // Off the target, as a held pointer's moves from elsewhere say: one onto it would come back over.
+    yield* b.push(ev("move", 250, 0, 30, { pressed: false, onTarget: false }))
     expect(yield* b.seen).toEqual([true, false])
 
     // (c) no pointer pressed on the target: the leave ends hover at once
