@@ -660,6 +660,20 @@ _Avoid_: instance (bare: three's word, a **Batch member**'s), kit, typed `w`, ha
 A **Wardic element** put on by any form but `w`'s (`wardic.*`, `wardic.create()`, `createWard`, `use:wardic`, `ward()`; Motion's `motion`): it has every **Feature** built in. An app with one ships every Feature's code.
 _Avoid_: full element, motion component.
 
+### Diagnostics
+
+**Coded diagnostic**:
+A rule an app broke, reported with a code that names it (`WARDIC_` and what happened: `WARDIC_FEATURE_MISSING`), its message saying what happened and how to fix it. Each package keeps its own codes, and each code has a page under next.wardic.dev/diagnostics and a section in the `wardic-diagnostics` skill, both written from its entry. On Solid 2, a development build reports one on Solid's diagnostics channel too, with its owner path, and a code's first report ends with a footer naming its page and its section. An app's own function that threw is one code for all (`WARDIC_CALLBACK_THREW`), logged as an error and kept off Solid's channel. A failure of Wardic's own is none: it's reported plain.
+_Avoid_: warning (a **Misuse** throws), error code, lint (a check run on the source, not the app).
+
+**Misuse**:
+A **Coded diagnostic** that throws, for a use that can't go on: a hook called with no owner, one **Ward** on two **Subjects**, a hook with no `<WardicProvider>` where it needs one. Its error's message is its code's line, and on Solid 2 it's reported on Solid's channel as it throws. Every other coded diagnostic is a warning, and the app goes on.
+_Avoid_: invariant, crash, error (bare).
+
+**Reporter**:
+Where a **Coded diagnostic** goes: core's, read from the runtime a report runs on, which a binding provides with its **Environment** so a finding in core or the DOM reaches its framework's channel. Solid 2's forwards it to Solid's. With none provided, a report is a warning in the log, its code first.
+_Avoid_: logger (Effect's), channel (Solid's), sink.
+
 ## Relationships
 
 - A **Primitive** produces **Frames**; a **Physics primitive** produces **Physics frames**.

@@ -144,6 +144,14 @@ const prepare = (): void => {
     if (arm === "with") cpSync(join(ROOT, "packages/solid/skills"), shipped, { recursive: true })
     // A package that ships its skills keeps none in the arm without: moved out of it, never deleted.
     if (arm === "without" && existsSync(shipped)) renameSync(shipped, join(base, "skills-kept-out"))
+    // Nor its README's pointer to them: the section cut, up to the next heading or the end.
+    const readme = join(dir, "node_modules/@wardic/solid/README.md")
+    if (arm === "without" && existsSync(readme)) {
+      const text = readFileSync(readme, "utf8")
+      const start = text.indexOf("## For LLMs / AI assistants")
+      const next = text.indexOf("\n## ", start + 1)
+      if (start >= 0) writeFileSync(readme, text.slice(0, start).trimEnd() + "\n" + (next >= 0 ? "\n" + text.slice(next + 1) : ""))
+    }
     templates[arm] = dir
   }
   writeFileSync(LATEST, JSON.stringify({ stamp, templates, tarballs: tarballOf }, null, 2))
