@@ -38,12 +38,48 @@ const QUOTED_STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/
 const COLOR_NAME = new RegExp(String.raw`\b(?:${Arr.join([...Rec.keys(colorsNamed), "transparent"], "|")})(?![\w(-])`)
 
 /**
- * CSS's units (Values and Units 4): lengths, `%`, angles, `ms`, frequencies, resolutions and `fr`. A
- * zero written with no unit, `0 0 #0000` or `inset(0)`, blending from a number in one of them is
- * written in it, so every frame is a value the browser draws (#1086). Not `s` or `Q`, which an SVG
- * path writes as commands straight after a number, and for which a zero with no unit isn't a value.
+ * CSS's units (Values and Units 4) by the type they measure, each type's written together in a
+ * `calc()` (#1086): lengths with `%`, which a length's place takes beside them; angles; times;
+ * frequencies; resolutions. Not `s` or `Q`, which an SVG path writes as commands straight after a
+ * number.
  */
-const CSS_UNITS = /%|px|cm|mm|in|pt|pc|r?em|r?ex|r?cap|r?ch|r?ic|r?lh|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|deg|g?rad|turn|ms|k?hz|dp(?:i|cm|px)|x|fr/
+const UNIT_TYPES: ReadonlyArray<RegExp> = [
+  /%|px|cm|mm|in|pt|pc|r?em|r?ex|r?cap|r?ch|r?ic|r?lh|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)/,
+  /deg|g?rad|turn/,
+  /ms/,
+  /k?hz/,
+  /dp(?:i|cm|px)|x/,
+]
+
+/** Each unit type matched whole, in any case. */
+const WHOLE_UNIT_TYPES: ReadonlyArray<RegExp> = Arr.map(UNIT_TYPES, (type) => new RegExp(`^(?:${type.source})$`, "i"))
+
+/**
+ * CSS's units: each type's, and `fr`, which a `calc()` can't take. A zero written with no unit, `0 0
+ * #0000` or `inset(0)`, blending from a number in one of them is written in it, so every frame is a
+ * value the browser draws (#1086).
+ */
+const CSS_UNITS = new RegExp(Arr.join([...Arr.map(UNIT_TYPES, (type) => type.source), "fr"], "|"))
+
+/** Which of the unit types a unit is, by its place among them; `None` for one that's none of them. */
+const unitTypeOf = (unit: string): Option.Option<number> => Arr.findFirstIndex(WHOLE_UNIT_TYPES, (type) => type.test(unit))
+
+/**
+ * Two numbers in two CSS units of one type, at progress `t`, as a `calc()` the browser resolves
+ * (#1086): `blur(1em)` → `blur(4px)` passes `blur(calc(0.5em + 2px))`, which the browser draws as
+ * `blur(10px)`, where it blends the pair itself. Each end alone at 0 and 1. On the per-frame path
+ * (ADR-0025): statements.
+ */
+const calcOf = (from: number, fromUnit: string, to: number, toUnit: string) => (t: number): string => {
+  if (t === 0) return `${from}${fromUnit}`
+  if (t === 1) return `${to}${toUnit}`
+  return `calc(${from * (1 - t)}${fromUnit} + ${to * t}${toUnit})`
+}
+
+/** Two CSS units written together: as a `calc()` when they're of one type; `None` for two types, or a unit CSS doesn't have. */
+const mixCssUnits = (from: number, fromUnit: string, to: number, toUnit: string): Option.Option<(t: number) => string> =>
+  Option.flatMap(Option.all([unitTypeOf(fromUnit), unitTypeOf(toUnit)]), ([fromType, toType]) =>
+    Option.liftPredicate(calcOf(from, fromUnit, to, toUnit), () => fromType === toType))
 
 /** A colour's name read, in any case: culori reads the names in any case, but `transparent` in lower case alone. */
 const parseColorName = (value: unknown): Option.Option<Color> => {
@@ -62,7 +98,9 @@ const cssColorName: Interpolator.Entry<Color, string> = { ...cssColor, parse: pa
  *   fades: a hex, an `rgb()` or `hsl()`, or a name (#1086). Two blend only with the same count of
  *   colours, the n-th with the n-th, and a lone colour is `cssColor`'s, not a complex value;
  * - a zero written with no unit takes the start's CSS unit (#1086): `0 1px 3px` → `0 0` passes
- *   `0 0.5px`, not `0 0.5`.
+ *   `0 0.5px`, not `0 0.5`;
+ * - two CSS units of one type blend as a `calc()` (#1086), the browser resolving it: `blur(1em)` →
+ *   `blur(4px)` passes `blur(calc(0.5em + 2px))`. Two types can't blend.
  */
 export const cssComplex: Interpolator.Entry<Interpolator.Complex, string> = Interpolator.complexWith({
   text: [VARIABLE_REFERENCE, URL_REFERENCE, QUOTED_STRING],
@@ -71,4 +109,5 @@ export const cssComplex: Interpolator.Entry<Interpolator.Complex, string> = Inte
     { pattern: COLOR_NAME, entry: cssColorName },
   ],
   units: CSS_UNITS,
+  mixUnits: mixCssUnits,
 })

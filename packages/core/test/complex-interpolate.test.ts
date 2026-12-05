@@ -127,6 +127,23 @@ it("UN5: a zero written with no unit takes the start's unit when the Environment
   expect(at("4u 4u 8u", "0 0 0", 0.5)).toBe("2 2 4")
 })
 
+it("UN6: two units that differ blend as the Environment writes them together, in the target's text, and can't where it writes them as none", () => {
+  // A made-up Environment writing `a` and `b` together as `mix(…)`, and no other two.
+  const mixUnits = (from: number, fromUnit: string, to: number, toUnit: string) =>
+    Option.liftPredicate((t: number) => `mix(${from * (1 - t)}${fromUnit} ${to * t}${toUnit})`, () => fromUnit === "a" && toUnit === "b")
+  const entry = Interpolator.complexWith({ mixUnits })
+  const decodeWith = (value: string) => Option.getOrThrow(entry.parse(value))
+  const blendWith = (from: string, to: string) => entry.blend(decodeWith(from), decodeWith(to))
+  const atWith = (from: string, to: string, t: number) => Option.getOrThrow(blendWith(from, to))(t)
+  expect(atWith("go(4a, 1) 2", "go(8b, 3) 4", 0.5)).toBe("go(mix(2a 4b), 2) 3")
+  expect(atWith("go(4a, 1) 2", "go(8b, 3) 4", 0.25)).toBe("go(mix(3a 2b), 1.5) 2.5")
+  // A pair it writes as none can't blend, as before; nor two that differ when it writes none at all.
+  expect(blendWith("go(4b, 1)", "go(8a, 3)")).toEqual(Option.none())
+  expect(blendOf("go(4a, 1)", "go(8b, 3)")).toEqual(Option.none())
+  // A pair it could write together but that pairs as written, or with a zero, doesn't ask it.
+  expect(atWith("go(4a) 0a", "go(8a) 2b", 0.5)).toBe("go(6a) 1b")
+})
+
 // Registry-backed: resolution order — `complex` only catches what the specific
 // interpolators don't.
 layer(InterpolatorRegistry.layer)("complex interpolator routing", (it) => {
