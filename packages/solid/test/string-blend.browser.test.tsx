@@ -1,5 +1,5 @@
 // The shared string blend on the page (#1086; core's complex tier with `@wardic/dom`'s tokens), on
-// Solid 2. Every other pair is pinned by core's UN1–UN5 and DP16 and dom's CL22–CL24 and CU1.
+// Solid 2. Every other pair is pinned by core's UN1–UN5 and DP16 and dom's CL22–CL24, CU1 and AN16.
 //
 // - SN1: a shadow whose colour is written by name, red → blue, fades through the colours between.
 //   Before #1086 a name was text, so the lengths blended and the colour was blue from the first frame.
@@ -7,8 +7,10 @@
 //   blended as one, written in the target's unit: `blur(1px)` to `blur(4px)`, never the start's 16px.
 // - SN3: a shadow going to Tailwind's `shadow-none`, `0 0 #0000`, moves to it. Before #1086 the frames
 //   wrote its bare zeros' numbers with no unit (`0 0.5 rgba(…)`), which the browser drops, so the
-//   shadow held its start until the last frame. (Its blur, a length the target doesn't write, goes
-//   at the first frame, as a start's numbers past the target's do.)
+//   shadow held its start until the last frame.
+// - SN4: the same shadow's blur, a length `0 0 #0000` doesn't write, blends to 0 with it, as the
+//   browser blends it. Before #1086 the target's missing lengths weren't 0, as a start's were, so
+//   the blur went at the first frame.
 import { DomLive } from "@wardic/dom"
 import { wardic, WardicProvider, type WardicTransition, type WardicValues } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
@@ -27,10 +29,19 @@ const RAISED = { boxShadow: "0 1px 3px rgba(0, 0, 0, 0.5)" } as WardicValues
 const SHADOW_NONE = { boxShadow: "0 0 #0000" } as WardicValues
 
 const OFFSET_Y_RE = /\)\s+\S+\s+([\d.]+)px/
+const BLUR_RE = /\)\s+\S+\s+\S+\s+([\d.]+)px/
 
-/** A computed shadow's vertical offset (`rgba(…) x y blur spread`), or NaN for none. */
-const offsetYOf = (shadow: string): number =>
-  Option.match(Option.fromNullishOr(OFFSET_Y_RE.exec(shadow)), { onNone: () => Number.NaN, onSome: ([, y]) => Number(y) })
+/** The length a regex captures from a computed shadow (`rgba(…) x y blur spread`), or NaN for none. */
+const lengthOf =
+  (re: RegExp) =>
+  (shadow: string): number =>
+    Option.match(Option.fromNullishOr(re.exec(shadow)), { onNone: () => Number.NaN, onSome: ([, n]) => Number(n) })
+
+/** A computed shadow's vertical offset. */
+const offsetYOf = lengthOf(OFFSET_Y_RE)
+
+/** A computed shadow's blur. */
+const blurOf = lengthOf(BLUR_RE)
 
 const RGB_RE = /rgb\((\d+), (\d+), (\d+)\)/
 
@@ -135,5 +146,37 @@ describe("the shared string blend on the page (#1086)", () => {
     const offsets = seen.map(offsetYOf).filter((y) => y > 0 && y < 1)
     expect(offsets.length, `frames: ${seen.join(" | ")}`).toBeGreaterThan(10)
     expect(offsets).toEqual([...offsets].sort((a, b) => b - a))
+  })
+
+  it("SN4: its blur, a length shadow-none doesn't write, blends to 0 with it: 0 1px 3px rgba(0, 0, 0, 0.5) → 0 0 #0000", async () => {
+    let el!: HTMLDivElement
+    const [on, setOn] = createSignal(false)
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <wardic.div
+          ref={(n: HTMLDivElement) => (el = n)}
+          style={{ width: "40px", height: "40px" }}
+          initial={RAISED}
+          animate={Bool.match(on(), { onTrue: () => SHADOW_NONE, onFalse: () => RAISED })}
+          transition={LINEAR}
+        />
+      </WardicProvider>
+    ))
+    await raf()
+    await raf()
+    expect(blurOf(getComputedStyle(el).boxShadow)).toBe(3)
+
+    setOn(true)
+    flush()
+    const seen: Array<string> = []
+    await until(() => {
+      seen.push(getComputedStyle(el).boxShadow)
+      return offsetYOf(getComputedStyle(el).boxShadow) === 0
+    }, 3000)
+
+    // The frames on the way draw a blur between the two, falling.
+    const blurs = seen.map(blurOf).filter((blur) => blur > 0 && blur < 3)
+    expect(blurs.length, `frames: ${seen.join(" | ")}`).toBeGreaterThan(10)
+    expect(blurs).toEqual([...blurs].sort((a, b) => b - a))
   })
 })

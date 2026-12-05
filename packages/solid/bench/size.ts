@@ -217,6 +217,10 @@ const GATE = 1.01
  * unit where the Environment names it (ADR-0026, *Amendment (#1086)*, decision 4), core's 0.3 KB more of it
  * minified in every app with a Wardic element and dom's 0.2 in those with the DOM's. Every app is within the 1%
  * gate, at +0.1% to +0.6%.
+ * Its third raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.2, 122.8 and 203.4, by what they measured,
+ * 100.13, 122.72 and 203.30 (351–732 B gzip over #1085's): a target short of a shadow's lengths takes 0px for them
+ * (ADR-0026, *Amendment (#1086)*), dom's 0.25 KB more of it minified in every app with the DOM's Key rules.
+ * `t2-stage` and `t2-features`, which carry none, hold. Every app is within the 1% gate, at +0.1% to +0.7%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -237,7 +241,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.1, "s2-slim": 122.7, "f-slim": 203.2, "t2-stage": 248.8, "t2-features": 256.8 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.2, "s2-slim": 122.8, "f-slim": 203.4, "t2-stage": 248.8, "t2-features": 256.8 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

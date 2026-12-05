@@ -7,12 +7,15 @@
 //   theirs is a Discrete pair and switches at the leg's first frame (decision 3). By key, not by
 //   value: `overflow: hidden` and `pointer-events: none` switch at the first frame. Motion's
 //   `mixVisibility` (motion-dom utils/mix/visibility.ts:1-14 at 16c61222c4166bbef5ff6ab0051192faa79fa8c8).
-// - AN1–AN15, `animatableNone` (#61, ADR-0015 *Amendment (#61)*; CONTEXT.md): an empty end (`"none"`,
+// - AN1–AN16, `animatableNone` (#61, ADR-0015 *Amendment (#61)*; CONTEXT.md): an empty end (`"none"`,
 //   `0`, `"0"`, `"0px"`) facing a complex value or a colour stands for that value at zero, and the
 //   leg's last frame writes the target as given; a shadow list blends shadow by shadow. Before #61
 //   each was a Discrete pair: all of AN1–AN14 but the guards (AN8, AN14) failed before it. AN15 (a
 //   `var()` in the template) failed before #160. Motion's runtime for the same pairs:
-//   `.tmp/vel/none-drive.ts` (framer-motion 13.4.0).
+//   `.tmp/vel/none-drive.ts` (framer-motion 13.4.0). AN16, a target short of a shadow's lengths,
+//   failed before #1086: its blur and spread went at the first frame. Its values are the browser's
+//   (Chromium, through Web Animations); AN9's and AN10's spread, 0 at both ends, is written on the
+//   way since.
 // - FL1–FL10, `filterLists` (#1085; CSS Filter Effects 1, "Interpolation of Filters"): two filter
 //   lists blend function by function, a list whose names start the other's taking the other's
 //   functions at their identity, each function in one spelling first; lists whose names differ
@@ -251,7 +254,8 @@ it.effect("AN9: a shadow from a stylesheet, read colour first with its spread, b
   Effect.gen(function* () {
     const sheet = "rgba(0, 0, 0, 0.2) 0px 1px 2px 0px"
     const hover = "0px 8px 24px rgba(0, 0, 0, 0.3)"
-    expect((yield* frames({ boxShadow: sheet }, { boxShadow: hover }))[1]).toBe("0px 4.5px 13px rgba(0, 0, 0, 0.25)")
+    // On: the target has no spread, so it counts as 0 too, written on the way (#1086).
+    expect((yield* frames({ boxShadow: sheet }, { boxShadow: hover }))[1]).toBe("0px 4.5px 13px 0px rgba(0, 0, 0, 0.25)")
     expect((yield* frames({ "box-shadow": hover }, { "box-shadow": sheet }))[1]).toBe("rgba(0, 0, 0, 0.25) 0px 4.5px 13px 0px")
     // Back: the start has no spread, so it counts as 0 (Motion switches this way at once).
     expect(yield* frames({ boxShadow: hover }, { boxShadow: sheet })).toEqual([
@@ -267,8 +271,9 @@ it.effect("AN10: stacked shadows line up shadow by shadow, a computed list again
   Effect.gen(function* () {
     const computed = "rgba(0, 0, 0, 0.2) 0px 1px 2px 0px, rgba(0, 0, 0, 0.1) 0px 4px 8px 0px"
     const authored = "0px 2px 4px rgba(0, 0, 0, 0.4), 0px 8px 16px rgba(0, 0, 0, 0.2)"
+    // The authored shadows have no spread: 0, written on the way (#1086).
     expect((yield* frames({ boxShadow: computed }, { boxShadow: authored }))[1]).toBe(
-      "0px 1.5px 3px rgba(0, 0, 0, 0.3), 0px 6px 12px rgba(0, 0, 0, 0.15)",
+      "0px 1.5px 3px 0px rgba(0, 0, 0, 0.3), 0px 6px 12px 0px rgba(0, 0, 0, 0.15)",
     )
   }),
 )
@@ -334,6 +339,32 @@ it.effect("AN15: a shadow holding a var() keeps the variable as written on its w
       "0px 0px 6.5px rgb(255, 0, 0), 0px 0px 1px var(--gray-500)",
       "0px 0px 8px red",
     ])
+  }),
+)
+
+it.effect("AN16: a target short of a shadow's lengths takes 0px for them, as the browser does, so its blur and spread blend away (#1086)", () =>
+  Effect.gen(function* () {
+    // Tailwind's shadow-none. Before, the blur went at the first frame: `0 10.5px rgba(…)`.
+    expect(yield* frames({ boxShadow: "0 14px 24px rgba(0, 0, 0, 0.6)" }, { boxShadow: "0 0 #0000" })).toEqual([
+      "0 10.5px 18px rgba(0, 0, 0, 0.45)",
+      "0 7px 12px rgba(0, 0, 0, 0.3)",
+      "0 3.5px 6px rgba(0, 0, 0, 0.15)",
+      "0 0 #0000",
+    ])
+    // A spread too, and an inset shadow: the zeros go after the last length, before the colour.
+    expect(yield* frames({ boxShadow: "4px 4px 8px 2px red" }, { boxShadow: "1px 1px blue" })).toEqual([
+      "3.25px 3.25px 6px 1.5px rgb(191, 0, 64)",
+      "2.5px 2.5px 4px 1px rgb(128, 0, 128)",
+      "1.75px 1.75px 2px 0.5px rgb(64, 0, 191)",
+      "1px 1px blue",
+    ])
+    expect((yield* frames({ boxShadow: "inset 0 2px 4px 1px red" }, { boxShadow: "inset 0 0 blue" }))[1]).toBe("inset 0 1px 2px 0.5px rgb(128, 0, 128)")
+    expect((yield* frames({ textShadow: "1px 1px 4px black" }, { textShadow: "2px 2px black" }))[1]).toBe("1.5px 1.5px 2px rgb(0, 0, 0)")
+    // Shadow by shadow in a list, the shadow the target lacks going to its transparent zero.
+    expect((yield* frames(
+      { boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)" },
+      { boxShadow: "0 0 #0000" },
+    ))[1]).toBe("0 0.5px 1.5px 0px rgba(0, 0, 0, 0.05), 0 0.5px 1px -0.5px rgba(0, 0, 0, 0.05)")
   }),
 )
 
