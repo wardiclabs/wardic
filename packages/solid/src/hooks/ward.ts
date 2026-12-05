@@ -1125,6 +1125,9 @@ const popping = (ward: Ward, made: Joined, state: ShowState, exits: ((now: Seen)
   })
   state.letGo = () => popped().letGo()
   let wasShown: boolean | undefined
+  // A ward taken late, by a row or a presence value already leaving (Q20, Q12), was on the page and
+  // shown as it was taken: its first run, which reads it hidden already, is its leave, not its mount.
+  if (takingLate) wasShown = true
   const shownIs = (shown: boolean): void => {
     const before = wasShown
     wasShown = shown
@@ -1306,9 +1309,13 @@ const poppedOf = (
     if (Predicate.isUndefined(sensed)) return undefined
     return untrack(() => sensed.element())
   }
-  // What it has taken to leave with it, held for at each of its leaves until their exits land: the
-  // wards inside a row's or a presence value's element (Q20), and its followers with an exit of their own (Q12).
-  const swept: Array<ShowState> = []
+  // What it has taken to leave with it, held for at each of its leaves until their exits land. The
+  // wards inside a row's or a presence value's element (Q20), of the element they were taken from: a
+  // presence's ward is on a new element for every value, and what was inside the old one went with
+  // it. Its followers with an exit of their own (Q12), each taken once, as they're followers still.
+  const inside: Array<ShowState> = []
+  let insideOf: HTMLElement | undefined
+  const tookFollowers = new WeakMap<Ward, ShowState>()
   /**
    * Its leave, for what leaves with it. A row's or a presence value's element: the wards inside it,
    * still alive as it stays to leave (Q20). Any leader's followers with an `exit` of their own, which
@@ -1318,8 +1325,15 @@ const poppedOf = (
   const leaveWithIt = (el: HTMLElement): void => {
     queueMicrotask(() => {
       if (untrack(state.shown)) return
-      if (state.sweeps) sweepInside(el, ward, state.shown, swept)
-      followersLeaving(ward, state.shown, swept)
+      // On the element it left from before, a leave turned round and begun again: what it took inside
+      // it is taken already, and holds this leave as it held that one.
+      if (insideOf !== el) {
+        inside.length = 0
+        insideOf = el
+      }
+      if (state.sweeps) sweepInside(el, ward, state.shown, inside)
+      const swept = [...inside]
+      followersLeaving(ward, state.shown, tookFollowers, swept)
       Arr.forEach(swept, (inner) => {
         if (!untrack(inner.leaves)) return
         inner.gone = holdOn(state)()
@@ -1876,16 +1890,27 @@ const takenLate = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState
   return take.state
 }
 
-/** `leader`'s followers with an `exit` of their own, each taken by it as it first leaves (Q12), each one's leaving state added to `into`. */
-const followersLeaving = (leader: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void => {
+/**
+ * `leader`'s followers with an `exit` of their own, each taken by it as it first leaves (Q12) and kept
+ * in `took`, each one's leaving state added to `into`. Its followers now: one whose owner has ended
+ * is one no more ({@link followsOf}), so a presence value's follower holds that value's leave alone.
+ */
+const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<Ward, ShowState>, into: Array<ShowState>): void => {
   const all = FOLLOWERS.get(leader)
   if (Predicate.isUndefined(all)) return
   Iter.forEach(all, (follower) => {
     if (!follower.exits) return
+    const before = took.get(follower.ward)
+    if (Predicate.isNotUndefined(before)) {
+      into.push(before)
+      return
+    }
     const kept = keptFor(follower.ward)
     if (Predicate.isUndefined(kept)) return
     const taken = takenLate(follower.ward, kept, shown)
-    if (Predicate.isNotUndefined(taken)) into.push(taken)
+    if (Predicate.isUndefined(taken)) return
+    took.set(follower.ward, taken)
+    into.push(taken)
   })
 }
 

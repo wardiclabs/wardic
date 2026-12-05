@@ -1252,6 +1252,198 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     unmount()
   })
 
+  /** A presence's ward that fades, over a value swapped by `swap`, with `Inner` inside each value's element. */
+  const mountSwap = (Inner: () => JSX.Element) => {
+    const [value, setValue] = createSignal("a")
+    const App = (): JSX.Element => {
+      const shell = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(shell, value)
+      return (
+        <Show when={shown()} keyed>
+          {(now) => (
+            <div data-value={now} {...shell}>
+              <Inner />
+            </div>
+          )}
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => <App />)
+    const swap = async (to: string): Promise<void> => {
+      setValue(to)
+      flush()
+      await until(() => host.querySelector(`[data-value="${to}"]`) !== null && host.querySelectorAll("[data-value]").length === 1, 2000, `${to} alone on the page`)
+    }
+    return { host, swap, unmount }
+  }
+
+  it("HP62: a ward inside a leaving value, with no exit of its own and a ward inside it, lets the value go: each next value comes", async () => {
+    const Nested = (): JSX.Element => {
+      const outer = createWard({ initial: false, animate: { opacity: 1 } })
+      const inner = createWard({ initial: false, animate: { opacity: 1 } })
+      return (
+        <div data-outer {...outer}>
+          <span {...inner} />
+        </div>
+      )
+    }
+    const { host, swap, unmount } = mountSwap(Nested)
+    await until(() => host.querySelector('[data-value="a"] [data-outer]') !== null, 2000, "a on the page")
+    await swap("b")
+    await swap("a")
+    await swap("b")
+    unmount()
+  })
+
+  it("HP63: a ward inside each leaving value, with an exit of its own, holds only its own value's leave: each next value comes", async () => {
+    const WithExit = (): JSX.Element => {
+      const own = createWard({ initial: false, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
+      return <i data-own {...own} />
+    }
+    const { host, swap, unmount } = mountSwap(WithExit)
+    await until(() => host.querySelector('[data-value="a"] [data-own]') !== null, 2000, "a on the page")
+    await swap("b")
+    await swap("a")
+    await swap("b")
+    unmount()
+  })
+
+  it("HP65: a follower inside each value, with an exit of its own, holds only its own value's leave: each next value comes", async () => {
+    const [tab, setTab] = createSignal("a")
+    let frame!: HookWard
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ follow: frame, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const View = (): JSX.Element => {
+      frame = createWard({ initial: "closed", animate: "open", exit: "closed", variants: { open: { x: 0 }, closed: { x: 10 } }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(frame, tab)
+      return (
+        <Show when={shown()} keyed>
+          {(name) => (
+            <p data-tab={name} {...frame}>
+              <Badge />
+            </p>
+          )}
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const swap = async (to: string): Promise<void> => {
+      setTab(to)
+      flush()
+      await until(() => host.querySelector(`[data-tab="${to}"]`) !== null && host.querySelectorAll("[data-tab]").length === 1, 2000, `${to} alone on the page`)
+    }
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    await swap("b")
+    await swap("a")
+    await swap("b")
+    unmount()
+  })
+
+  it("HP66 (guard): a value that comes back mid-leave and leaves again is held by the ward inside it the second time too", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const Tabs = (): JSX.Element => {
+      const panel = createWard({ exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(panel, tab)
+      return (
+        <Show when={shown()} keyed>
+          {(name) => (
+            <p data-tab={name} {...panel}>
+              <Badge />
+            </p>
+          )}
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    const value = host.querySelector<HTMLElement>('[data-tab="a"]')!
+    const badge = value.querySelector<HTMLElement>("[data-badge]")!
+    setTab(undefined)
+    flush()
+    await until(() => opacityOf(badge) < 0.8, 2000, "the badge part way out")
+    setTab("a")
+    flush()
+    await until(() => opacityOf(badge) > 0.95, 2000, "the badge back")
+    expect(host.querySelector('[data-tab="a"]'), "the same element, turned round").toBe(value)
+    setTab(undefined)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        if (value.isConnected && opacityOf(badge) > 0.05 && opacityOf(badge) < 0.95) faded = true
+        return !value.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "the badge ran its exit again, the value staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  it("HP64 (guard): a follower outside the value, with an exit of its own, holds every leave of its leader, the second too", async () => {
+    const [tab, setTab] = createSignal("a")
+    let frame!: HookWard
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ follow: frame, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const View = (): JSX.Element => {
+      frame = createWard({ initial: "closed", animate: "open", exit: "closed", variants: { open: { x: 0 }, closed: { x: 10 } }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(frame, tab)
+      return (
+        <section>
+          <Badge />
+          <Show when={shown()} keyed>
+            {(name) => <p data-tab={name} {...frame} />}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    await until(() => host.querySelector('[data-tab="a"]') !== null, 2000, "a on the page")
+    const badge = host.querySelector<HTMLElement>("[data-badge]")!
+    /** Whether the value leaving stays on the page while the badge fades. */
+    const heldFor = async (from: string, to: string): Promise<boolean> => {
+      const leaving = host.querySelector<HTMLElement>(`[data-tab="${from}"]`)!
+      setTab(to)
+      flush()
+      let held = false
+      await until(
+        () => {
+          const opacity = Number(getComputedStyle(badge).opacity)
+          if (leaving.isConnected && opacity > 0.05 && opacity < 0.95) held = true
+          return !leaving.isConnected
+        },
+        3000,
+        `${from} off the page`,
+      )
+      await until(() => host.querySelector(`[data-tab="${to}"]`) !== null, 2000, `${to} on the page`)
+      await until(() => Number(getComputedStyle(badge).opacity) > 0.95, 2000, "the badge back")
+      return held
+    }
+    expect(await heldFor("a", "b"), "the first leave waits for the badge's exit").toBe(true)
+    expect(await heldFor("b", "a"), "the second leave waits for it too").toBe(true)
+    unmount()
+  })
+
   it("HP43: a list inside a leaving row is a presence of its own: its rows go with the row as they are", async () => {
     const [outer, setOuter] = createSignal<ReadonlyArray<string>>(["a", "b"])
     const Inner = (): JSX.Element => {
