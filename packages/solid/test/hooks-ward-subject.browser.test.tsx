@@ -20,6 +20,8 @@
 // - WS8: a run on a ward that's gone, its element taken off the page by the app, starts nothing and
 //   resolves at once (Q5), its old element unmoved, and is WARDIC_RUN_WITHOUT_SUBJECT, as a ward not
 //   rendered yet is (Q8).
+// - WS9: `createScroll`'s ward target taken off the page holds the progress where it was, however the
+//   container scrolls, until its Subject is back (#1081, main's fix merged in); it then follows it.
 import { createAnimate, createScroll, type WardicPlaybackControls } from "@wardic/solid"
 import { type Accessor, createSignal, type DiagnosticEvent, flush, For, OBSERVE, Show } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -296,5 +298,46 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     expect(took, "resolved at once").toBeLessThan(50)
     expect(card.style.transform, "its old element unmoved").toBe("")
     expect(reported, "reported, as a ward not rendered yet is").toBe(1)
+  })
+
+  it("WS9: createScroll's ward target taken off the page holds the progress, however the container scrolls, until it's back", async () => {
+    const [on, setOn] = createSignal(true)
+    let progress!: Accessor<number>
+    let box!: HTMLDivElement
+    mount(() => {
+      const card = createWard()
+      const { scrollYProgress } = createScroll({ container: () => box, target: card, offset: ["start end", "end start"] })
+      progress = scrollYProgress
+      return (
+        <div ref={box} style={{ height: "200px", overflow: "auto" }}>
+          <div style={{ height: "300px" }} />
+          <Show when={on()}>
+            <p {...card.with({ style: { height: "80px", margin: "0" } })}>card</p>
+          </Show>
+          <div style={{ height: "900px" }} />
+        </div>
+      )
+    })
+    // The card's top at 300px and its foot at 380px: it enters at a scroll of 100, and leaves at 380.
+    const scrollTo = async (top: number) => {
+      box.scrollTop = top
+      await wait(150)
+    }
+    await wait(100)
+    await scrollTo(240)
+    expect(progress(), "halfway through").toBeCloseTo(0.5, 1)
+    setOn(false)
+    flush()
+    await wait(150)
+    expect(progress(), "held as it leaves").toBeCloseTo(0.5, 1)
+    await scrollTo(0)
+    expect(progress(), "held, scrolled up").toBeCloseTo(0.5, 1)
+    await scrollTo(600)
+    expect(progress(), "held, scrolled down").toBeCloseTo(0.5, 1)
+    await scrollTo(170)
+    setOn(true)
+    flush()
+    await wait(150)
+    expect(progress(), "its Subject back, followed: a quarter through").toBeCloseTo(0.25, 1)
   })
 })
