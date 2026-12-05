@@ -46,6 +46,14 @@
   - @wardic/core@1.5.0-next.0
   - @wardic/object@1.5.0-next.0
 
+## 1.4.1
+
+### Patch Changes
+
+- Updated dependencies [e452d96]
+  - @wardic/core@1.4.1
+  - @wardic/object@1.4.1
+
 ## 1.4.0
 
 ### Patch Changes

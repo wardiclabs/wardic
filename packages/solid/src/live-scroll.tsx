@@ -91,8 +91,9 @@ const elementOf = (source: ElementSource | HookWard | undefined): Option.Option<
  * and `scrollYProgress`, from 0 to 1 through its range. The page's, or a `container`'s. With a
  * `target`, the progress is the target's way through, between two `offset`s, on `axis`. Each is set in
  * the scroll's own event, so a value derived from one paints in the frame that shows the scroll. A
- * `container` or `target` given as an accessor of a ref reads 0s until the ref is there. 0s on a
- * server. Motion's `useScroll`.
+ * `container` or `target` given as an accessor of a ref reads 0s until the ref is there, and a target
+ * taken off the page holds the values where they were until one is back. 0s on a server. Motion's
+ * `useScroll`.
  *
  * Where the browser has native scroll timelines, an element's `opacity`, `filter`, `clipPath` or
  * transform key given one of these, or a `createTransform` of one through ranges, is drawn by the

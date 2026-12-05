@@ -1,5 +1,7 @@
 # `@wardic/foldkit`: a binding for Foldkit, on its public API, with the spine lifted into core
 
+*Frozen with Foldkit 0.x (2026-12-03, #1038).* Foldkit's frontend moved into Effect as Effect UI. `@wardic/foldkit` gets critical fixes only, for as long as Foldkit 0.x does, and is deprecated on npm once `@wardic/effect-ui` ships. Effect UI's binding is ADR-0076's, built on ADR-0075's wards and runes.
+
 [Foldkit](https://www.npmjs.com/package/foldkit) is an Effect-native UI framework built on the Elm architecture: a Model, Messages, `update`, a view of `h` builders over a snabbdom fork, Commands, Mounts and Subscriptions. 1.2's milestone is a Wardic binding for it (#561).
 
 **The grill read three things:**
