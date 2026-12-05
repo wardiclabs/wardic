@@ -12,9 +12,10 @@
  *   and colours transparent (Motion's `getAnimatableNone`). A filter puts each function at its
  *   identity and a mask keeps its colours opaque. A plain length isn't a template: `none` isn't 0
  *   for `max-height`. A shadow list (`box-shadow`, `text-shadow`) blends shadow by shadow: a length
- *   missing from the start's shadow counts as 0, and a missing shadow grows from its zero. Either
- *   way the run's last Frame writes the target as given, so a shadow, filter or fill animated to
- *   `none` rests at `none`, with no stacking context, containing block or painted fill left.
+ *   missing from either end's shadow counts as 0 (the target's since #1086), and a missing shadow
+ *   grows from its zero. Either way the run's last Frame writes the target as given, so a shadow,
+ *   filter or fill animated to `none` rests at `none`, with no stacking context, containing block or
+ *   painted fill left.
  * - **`filterLists`** (#1085; CSS Filter Effects 1, "Interpolation of Filters"): two filter lists
  *   blend function by function, each function in the browser's computed spelling first (`110%` as
  *   `1.1`, `0.5turn` as `180deg`, a drop-shadow's colour first and its omitted blur `0px`), a list
@@ -216,17 +217,49 @@ const toNone = (key: string, from: Value, to: Value): Option.Option<Prepared> =>
   )
 
 
+/** A number's unit, at the start of the text after it: its letters or `%`, perhaps none. */
+const UNIT_RE = /^[a-z%]*/i
+
 /**
- * One shadow's pair: a shadow missing from one end is the other's Animatable none, and a start
- * with fewer numbers than its target takes 0s for the missing lengths, appended (CSS's default
- * for an omitted blur or spread). Matching is kind by kind in order, so where they go in the text
- * doesn't matter.
+ * A shadow with `missing` lengths more, each `0px`, straight after its last length and its unit
+ * (#1086), where CSS writes a blur and a spread: a colour between two lengths isn't a shadow, so the
+ * frames, written from the target's text, would be dropped. As given with none missing, or no length.
+ */
+const withZeroLengths = (shadow: string, missing: number): string => {
+  if (missing === 0) return shadow
+  // `$&` writes the unit back before the zeros.
+  const zeros = Str.replace(UNIT_RE, "$&" + Str.repeat(missing)(" 0px"))
+  return Option.match(decodeComplex(shadow), {
+    onNone: () => shadow,
+    onSome: (complex) => {
+      // The part after the last number; 0, the text before the first token, with none.
+      const after = Arr.reduce(complex.tokens, 0, (at, token, i) => {
+        if (Predicate.isNumber(token)) return i + 1
+        return at
+      })
+      if (after === 0) return shadow
+      return encodeComplex({
+        parts: Arr.map(complex.parts, (part, i) => {
+          if (i === after) return zeros(part)
+          return part
+        }),
+        tokens: complex.tokens,
+      })
+    },
+  })
+}
+
+/**
+ * One shadow's pair: a shadow missing from one end is the other's Animatable none, and an end with
+ * fewer numbers than the other takes 0s for the missing lengths (CSS's default for an omitted blur
+ * or spread). The start's are appended: matching is kind by kind in order, so where they go in its
+ * text doesn't matter. The target's go after its last length (#1086), its text being the frames'.
  */
 const shadowPair = (from: Option.Option<string>, to: Option.Option<string>): Pair => {
   const a = Option.getOrElse(from, () => Option.getOrElse(Option.flatMap(to, (t) => zeroOf(t, transparent)), () => "none"))
   const b = Option.getOrElse(to, () => Option.getOrElse(Option.flatMap(from, (f) => zeroOf(f, transparent)), () => "none"))
-  const missing = Math.max(0, numberCountOf(b) - numberCountOf(a))
-  return [a + Str.repeat(missing)(" 0px"), b]
+  const missing = numberCountOf(b) - numberCountOf(a)
+  return [a + Str.repeat(Math.max(0, missing))(" 0px"), withZeroLengths(b, Math.max(0, -missing))]
 }
 
 /** One pair, `from` → `to` as given: matching shadow by shadow changed nothing. */

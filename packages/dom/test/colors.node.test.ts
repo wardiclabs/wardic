@@ -146,6 +146,15 @@ layer(DomInterpolators.layer)("the DOM's colours through its registry", (it) => 
       expect((yield* resolved("0px 0px 10px #f00", "0px 0px 20px #00f")).half).toBe("0px 0px 15px rgb(128, 0, 128)")
     }),
   )
+
+  it.effect("CL22: a shadow's named colour blends as a colour, and transparent grows into one (#1086)", () =>
+    Effect.gen(function* () {
+      expect((yield* resolved("4px 4px 0px red", "8px 8px 8px blue")).half).toBe("6px 6px 4px rgb(128, 0, 128)")
+      expect((yield* resolved("drop-shadow(0px 0px 0px transparent)", "drop-shadow(0px 4px 8px rgb(0 0 0 / 0.2))")).half).toBe(
+        "drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.1))",
+      )
+    }),
+  )
 })
 
 describe("colour tokens in the DOM's complex values (#61)", () => {
@@ -183,8 +192,34 @@ describe("colour tokens in the DOM's complex values (#61)", () => {
     expect(blendOf("0px 8px 24px rgba(0, 0, 0, 0.3)", "rgba(0, 0, 0, 0.2) 0px 1px 2px 0px")).toEqual(Option.none())
     // A different count of colours can't blend.
     expect(blendOf("0px 0px 10px rgb(255, 0, 0)", "0px 0px 10px rgb(255, 0, 0), 0px 0px 4px rgb(0, 0, 0)")).toEqual(Option.none())
-    // A named colour isn't a token: it's text, and the target's text is written.
-    expect(blendAt("0px 0px 10px red", "0px 0px 20px blue", 0.5)).toBe("0px 0px 15px blue")
+  })
+
+  it("CL23: a colour's name, in any case, is a colour token, transparent as rgb(0 0 0 / 0), and pairs with any colour (#1086)", () => {
+    expect(decodeComplex("4px 4px 0px red")).toEqual(
+      Option.some({ parts: ["", "px ", "px ", "px ", ""], tokens: [4, 4, 0, { kind: "color(rgb)", value: { mode: "rgb", r: 1, g: 0, b: 0 } }] }),
+    )
+    expect(blendAt("0px 0px 10px Red", "0px 0px 20px BLUE", 0.5)).toBe("0px 0px 15px rgb(128, 0, 128)")
+    expect(blendAt("0px 0px 0px Transparent", "0px 0px 10px rgb(255, 0, 0)", 0.5)).toBe("0px 0px 5px rgba(128, 0, 0, 0.5)")
+    expect(blendAt("0px 0px 10px red", "0px 0px 20px rgb(0, 0, 255)", 0.5)).toBe("0px 0px 15px rgb(128, 0, 128)")
+    expect(blendAt("linear-gradient(to right, red 0%, blue 100%)", "linear-gradient(to right, blue 0%, red 100%)", 0.5)).toBe(
+      "linear-gradient(to right, rgb(128, 0, 128) 0%, rgb(128, 0, 128) 100%)",
+    )
+    // A lone name is the colour tier's, as a lone hex is.
+    rejectsAll(decodeComplex, ["red", " transparent "])
+  })
+
+  it("CL24: a word that isn't a name, a name in a longer word or a function's, currentcolor, and what's in url(), quotes or var() stay text (#1086)", () => {
+    /** A value's numbers and colours, decoded: none of its words. */
+    const tokensOf = (value: string) => Option.map(decodeComplex(value), (complex) => complex.tokens)
+    expect(tokensOf("inset 0px 0px 4px solid")).toEqual(Option.some([0, 0, 4]))
+    expect(tokensOf("reddish 0px 4px")).toEqual(Option.some([0, 4]))
+    expect(tokensOf("tan(0.5) 2px")).toEqual(Option.some([0.5, 2]))
+    expect(tokensOf("0px 0px 4px currentcolor")).toEqual(Option.some([0, 0, 4]))
+    expect(tokensOf("url(red.svg) 0px 4px")).toEqual(Option.some([0, 4]))
+    expect(tokensOf(`"red" 0px 4px`)).toEqual(Option.some([0, 4]))
+    expect(tokensOf("var(--red, red) 0px 4px")).toEqual(Option.some([0, 4]))
+    // A url()'s digits are text too, written as the target's.
+    expect(blendAt("url(img1.png) 0px 0px", "url(img2.png) 10px 10px", 0.5)).toBe("url(img2.png) 5px 5px")
   })
 })
 

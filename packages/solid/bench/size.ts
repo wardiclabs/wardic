@@ -208,6 +208,20 @@ const GATE = 1.01
  * blends them (ADR-0035, *Amendment (#1085)*), dom's 2.0–2.1 KB of it minified in every app with the DOM's Key
  * rules, which all three were at the budget of. `t2-stage` and `t2-features`, which carry none, hold, and every app
  * is within the 1% gate, at +0.0% to +0.9%.
+ * #1086 raised all five, to 99.9, 122.5, 203.1, 248.6 and 256.7, by what they measured, 99.82, 122.46, 203.04,
+ * 248.60 and 256.60 (218–364 B gzip over #1085's): a string value's numbers blend in their own units, and the DOM
+ * reads a colour's name inside one (ADR-0026, *Amendment (#1086)*), core's 0.4 KB of it minified in every app with
+ * a Wardic element and dom's 0.2 in those with the DOM's. culori's bytes don't change: the names were in already.
+ * Every app is within the 1% gate, at +0.1% to +0.3%.
+ * #1086's second commit raised all five, to 100.1, 122.7, 203.2, 248.8 and 256.8, by what they measured, 100.02,
+ * 122.63, 203.19, 248.72 and 256.72 (351–637 B gzip over #1085's): a zero written with no unit takes the start's
+ * unit where the Environment names it (ADR-0026, *Amendment (#1086)*, decision 4), core's 0.3 KB more of it
+ * minified in every app with a Wardic element and dom's 0.2 in those with the DOM's. Every app is within the 1%
+ * gate, at +0.1% to +0.6%.
+ * Its third raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.2, 122.8 and 203.4, by what they measured,
+ * 100.13, 122.72 and 203.30 (351–732 B gzip over #1085's): a target short of a shadow's lengths takes 0px for them
+ * (ADR-0026, *Amendment (#1086)*), dom's 0.25 KB more of it minified in every app with the DOM's Key rules.
+ * `t2-stage` and `t2-features`, which carry none, hold. Every app is within the 1% gate, at +0.1% to +0.7%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -237,8 +251,11 @@ const GATE = 1.01
 // Main merged in again (2026-12-05), a PR at a time so each push to the branch stays within the 1% gate, each raising
 // these by what they grew, to the nearest 0.1 KB, so each keeps its room: #1085's filter lists `s1-slim`, `s2-slim`
 // and `f-slim` by 0.8, 0.9 and 0.9 (main's own raise 0.8), their warning a coded diagnostic 47 B gzip more than
-// main's plain one on `s1-batch`, at +0.98% the nearest app to the gate.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.2, "s2-slim": 140.1, "f-slim": 203.6, "t2-stage": 249.1, "t2-features": 257.1 }
+// main's plain one on `s1-batch`, at +0.98% the nearest app to the gate. #1086's three commits (#1088), a string
+// value's numbers in their own units, a bare zero and a shadow's missing lengths, all five by 0.6, 0.6, 0.6, 0.3 and
+// 0.4, `t2-features`' rounded up past what it measured, which its 2 B of room left it under (main's own 0.7, 0.6,
+// 0.7, 0.4 and 0.4), `s1-batch` the nearest app to the gate at +0.70%.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.8, "s2-slim": 140.7, "f-slim": 204.2, "t2-stage": 249.4, "t2-features": 257.5 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -259,18 +276,18 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.2, "s2-slim":
  * dom's messages carry, which have no `DEV` to drop them. The provider's page fix was moved under Solid's `DEV`
  * first, as `messages.ts`'s are: 0.16 KB minified.
  * Main merged in again (2026-12-05), a PR at a time, each raising these by what they grew, to the nearest 0.1 KB,
- * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB.
+ * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB, #1086's three commits (#1088) 0.6 to 0.7.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 144.4,
-  "s2-layout": 163.2,
-  "s2-hover": 144.9,
-  "s2-drag": 151.6,
-  "s2-dom-animation": 146.7,
-  "s2-dom-max": 180.8,
-  "s2-scroll": 148.6,
-  "s2-reorder": 188.1,
-  "s2-routes": 152.3,
+  "s2-colors": 145.0,
+  "s2-layout": 163.8,
+  "s2-hover": 145.5,
+  "s2-drag": 152.2,
+  "s2-dom-animation": 147.3,
+  "s2-dom-max": 181.4,
+  "s2-scroll": 149.2,
+  "s2-reorder": 188.7,
+  "s2-routes": 153.0,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
