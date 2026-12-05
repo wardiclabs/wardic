@@ -30,7 +30,7 @@ They're set in the scroll's own event, so a value derived from one paints in the
 | Option | |
 | --- | --- |
 | `container` | The scrolling element, as an accessor of its ref: `() => box`. The page's scroll when left out. |
-| `target` | An element whose way through the container the progress reads, as an accessor of its ref. |
+| `target` | An element whose way through the container the progress reads, as an accessor of its ref, or, with Solid 2's hooks, a ward: its Subject, followed to another element as the ward moves. |
 | `offset` | Where the progress runs: stops, each pairing an edge of the target with an edge of the container. With a target, `["start start", "end end"]` by default. |
 | `axis` | The axis `target` and `offset` read: `"y"` (the default) or `"x"`. |
 

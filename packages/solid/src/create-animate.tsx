@@ -8,11 +8,52 @@
  */
 import { isServer } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
-import { onCleanup } from "solid-js"
+import { constFalse } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as UndefinedOr from "effect/UndefinedOr"
+import { onCleanup, untrack } from "solid-js"
 import * as Imperative from "@wardic/dom/unstable/Imperative"
 import { useWardicDefaultTransition, useWardicGate, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
+import { report } from "./diagnostics.ts"
 import { flightsOf } from "./flights.ts"
+import type { HookWard } from "./hooks/ward.ts"
+import { type Sensed, sensedOf } from "./ward.tsx"
+
+/**
+ * What `animate` animates on Solid 2: an element, a selector looked up inside the scope, a list of
+ * elements, or a ward, a `createWards` row included, its Subject as the run starts (the 3.0 bar's Q4).
+ * Motion's `ElementOrSelector`.
+ */
+export type WardicAnimationSubject = Imperative.WardicAnimationSubject | HookWard
+
+/** A Segment of elements on Solid 2, `[subject, target, options?]`: its subject a {@link WardicAnimationSubject}, a ward too. Motion's. */
+export type WardicElementSegment = Imperative.WardicElementSegment<HookWard>
+
+/** One step of a sequence on Solid 2: a label, a Segment of elements (a ward's too), a function Segment, or a Segment of a Batch. */
+export type WardicSegment = Imperative.WardicSegment<HookWard>
+
+/**
+ * A sequence on Solid 2: Segments played one after another, unless an `at` says where one starts, and
+ * labels to start them at, a ward a Segment's subject too. `animate(sequence, options)` plays it.
+ * Motion's `AnimationSequence`.
+ *
+ * @example
+ * animate([
+ *   [title, { opacity: 1 }],
+ *   ["li", { x: [-20, 0] }, { delay: stagger(0.05), at: "-0.1" }],
+ * ])
+ * @see https://wardic.dev/reference/solid/animation/sequences
+ */
+export type WardicAnimationSequence = Imperative.WardicAnimationSequence<HookWard>
+
+/**
+ * A scope's `animate` on Solid 2: `animate(subject, target, options?)` animates the subject's elements,
+ * a ward's Subject among them, to `target`, and `animate(sequence, options?)` plays a sequence. Either
+ * returns its playback controls. Motion's `animate`, as `useAnimate` gives it.
+ */
+export type WardicAnimate = Imperative.WardicAnimate<HookWard>
 
 /** A scope's landing: the animation that landed last, as `scope.settled()` gives it. */
 // #433's Q8: held in an object, as the controls are awaitable, which an async value would wait on
@@ -42,13 +83,57 @@ const settledOf = (): { readonly watch: Imperative.AnimationWatch; readonly read
   return { watch, read: flights.read }
 }
 
+const RUN_WITHOUT_SUBJECT =
+  "animate: the ward has no Subject to animate: it isn't rendered yet, its `show` hides it, or it's gone, so the run starts nothing and resolves at once. Start the run once its Subject is on the page: from an event on it, in `onSettled`, or from an effect over what shows it."
+
+/** The wards a run was given with no Subject, reported once each (the 3.0 bar's Q8). */
+// Module state (#460, Q7): each ward reported, held weakly, so one report a ward however many scopes run it.
+const REPORTED = new WeakSet<object>()
+
+/** A run given `ward` with no Subject (Q8): reported once for it, in development. */
+const reportRunWithoutSubject = (ward: object): void => {
+  if (REPORTED.has(ward)) return
+  REPORTED.add(ward)
+  report("WARDIC_RUN_WITHOUT_SUBJECT", RUN_WITHOUT_SUBJECT)
+}
+
+/** Whether `ward` is leaving now: a hook ward's `exiting()`. A ward no hook shows never leaves. */
+const leaving = (ward: object): boolean =>
+  Bool.match(Predicate.hasProperty(ward, "exiting"), { onFalse: constFalse, onTrue: () => untrack((ward as HookWard).exiting) })
+
+/**
+ * The element a ward is on, while it's on the page: none before it's rendered, while its `show` hides it,
+ * or once it's gone, though a ward keeps the last element it was given.
+ */
+const onThePage = (sensed: Sensed): Option.Option<HTMLElement> => Option.filter(Option.fromUndefinedOr(untrack(sensed.element)), (element) => element.isConnected)
+
+/**
+ * The element a ward is on as a run starts (the 3.0 bar's Q4): what `animate` takes a ward for. None while
+ * it's leaving (Q5), or while it has none on the page (Q5, Q8: reported); `undefined` for anything that
+ * isn't a ward, which `animate` then reads as it reads any subject.
+ */
+const wardSubjectsOf = (given: unknown): ReadonlyArray<Element> | undefined =>
+  UndefinedOr.map(sensedOf(given), (sensed): ReadonlyArray<Element> =>
+    Bool.match(leaving(given as object), {
+      onTrue: () => [],
+      onFalse: () =>
+        Option.match(onThePage(sensed), {
+          onNone: () => {
+            reportRunWithoutSubject(given as object)
+            return []
+          },
+          onSome: (element) => [element],
+        }),
+    }),
+  )
+
 /**
  * Animates elements from code, Wardic's and plain ones alike: returns a scope, given to an element's
- * `ref`, and `animate`. `animate(subject, target, options?)` animates an element, the elements a
- * selector finds inside the scope, or a list; `animate(sequence)` plays a sequence. Each returns its
- * playback controls, which can be awaited. `scope.settled()` is pending while its animations are in
- * flight. Call it in a component under a `WardicProvider`; the component's cleanup stops its
- * animations. Motion's `useAnimate`.
+ * `ref`, and `animate`. `animate(subject, target, options?)` animates an element, a ward's Subject, the
+ * elements a selector finds inside the scope, or a list; `animate(sequence)` plays a sequence. Each
+ * returns its playback controls, which can be awaited. `scope.settled()` is pending while its animations
+ * are in flight. Call it in a component: it takes a `WardicProvider`'s settings above it, else the
+ * page's, and the component's cleanup stops its animations. Motion's `useAnimate`.
  *
  * @example
  * const [scope, animate] = createAnimate()
@@ -58,7 +143,7 @@ const settledOf = (): { readonly watch: Imperative.AnimationWatch; readonly read
  * @see https://wardic.dev/reference/solid/animation/create-animate
  */
 // #433, as Solid 1's; `settled()` is #433's Q8, as a ward's (ADR-0046).
-export function createAnimate<T extends Element = HTMLElement>(): readonly [WardicAnimationScopeV2<T>, Imperative.WardicAnimate] {
+export function createAnimate<T extends Element = HTMLElement>(): readonly [WardicAnimationScopeV2<T>, WardicAnimate] {
   const settled = settledOf()
   const made = Imperative.scopeOf<T>(settled.watch)
   const scope = Object.defineProperty(made.scope, "settled", { value: settled.read }) as WardicAnimationScopeV2<T>
@@ -74,5 +159,5 @@ export function createAnimate<T extends Element = HTMLElement>(): readonly [Ward
     ...ElementSetup.valueReadsOf(useWardicValueReads()),
   }
   onCleanup(made.stopAll)
-  return [scope, Imperative.scopedAnimate(env, () => scope.current, made.watch)] as const
+  return [scope, Imperative.scopedAnimate<HookWard>(env, () => scope.current, made.watch, wardSubjectsOf)] as const
 }

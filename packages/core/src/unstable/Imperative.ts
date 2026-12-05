@@ -102,6 +102,12 @@ export interface AnimateEnv {
  * its objects.
  */
 export interface Subjects<S extends object> {
+  /**
+   * The Subjects one of the binding's own values stands for as a run starts, a ward (the 3.0 bar's Q4): none
+   * while it has none, `undefined` for anything that isn't one. Asked before `resolve`, and before a sequence
+   * reads a function as a function Segment, since a ward is a function.
+   */
+  readonly ownSubjectsOf: (given: unknown) => ReadonlyArray<S> | undefined
   /** The Subjects `given` names, inside `scope` (a binding's scope, or `undefined`): none when it names none. */
   readonly resolve: (given: unknown, scope: unknown) => ReadonlyArray<S>
   /** A plain Subject's Base-value links (ADR-0022): its Own values, and `@wardic/dom`'s Starting style. */
@@ -1163,7 +1169,7 @@ export const make = <S extends object>(env: AnimateEnv, ports: Ports<S>, scope: 
         batchTrackOf(env, batch.binding, second as Readonly<Record<string, unknown>>, members, third, head, settled),
       ])
     }
-    const subjects = ports.subjects.resolve(first, scope())
+    const subjects = UndefinedOr.match(ports.subjects.ownSubjectsOf(first), { onDefined: identity, onUndefined: () => ports.subjects.resolve(first, scope()) })
     const target = second as Config.WardicVariant
     const onComplete = UndefinedOr.map(third, (given) => given.onComplete)
     // No member's Subject among them: each Subject's track, building no parts (bench:solid --batch's
@@ -1318,7 +1324,9 @@ const stepsOf = <S extends object>(ports: Ports<S>, sequence: ReadonlyArray<unkn
       const { subjects, values } = batch.binding.segmentOf(batch.binding.namedOf(batch), parts[1] as Readonly<Record<string, unknown>>)
       return { subjects, target: values, transitions: segmentTransitionsOf(values, options, defaults), at: atOf(options) }
     }
-    if (Predicate.isFunction(parts[0])) {
+    // The binding's own value, a ward (the 3.0 bar's Q4): its Subjects as the sequence starts, though it's a function.
+    const owned = ports.subjects.ownSubjectsOf(parts[0])
+    if (Bool.and(Predicate.isUndefined(owned), Predicate.isFunction(parts[0]))) {
       const call = parts[0] as (value: number | string) => void
       // #975 (ADR-0061, *Amendment (#975)*): two parts are a value and no options when the second is one,
       // as Motion's `[value, keyframes]`; read as options, a number was dropped, and an array's `at` threw.
@@ -1331,7 +1339,8 @@ const stepsOf = <S extends object>(ports: Ports<S>, sequence: ReadonlyArray<unkn
     }
     const [subject, values, options] = segment as readonly [unknown, WardicSegmentTarget, WardicSegmentOptions | undefined]
     const target = segmentValuesOf(values)
-    return { subjects: subjectsIn(ports.batches, subjectsOf(subject), target), target, transitions: segmentTransitionsOf(target, options, defaults), at: atOf(options) }
+    const subjects = UndefinedOr.match(owned, { onDefined: identity, onUndefined: () => subjectsOf(subject) })
+    return { subjects: subjectsIn(ports.batches, subjects, target), target, transitions: segmentTransitionsOf(target, options, defaults), at: atOf(options) }
   })
 }
 
@@ -1345,6 +1354,9 @@ export const segmentAnimates = <S extends object>(ports: Ports<S>, segment: unkn
   if (Bool.not(Arr.isArray(segment))) return false
   const parts = segment as ReadonlyArray<unknown>
   if (Predicate.isNotUndefined(ports.batches.entryOf(parts[0]))) return true
+  // The binding's own value, a ward (the 3.0 bar's Q4), though it's a function: when it has a Subject.
+  const owned = ports.subjects.ownSubjectsOf(parts[0])
+  if (Predicate.isNotUndefined(owned)) return owned.length > 0
   if (Predicate.isFunction(parts[0])) return true
   return ports.subjects.resolve(parts[0], scope).length > 0
 }

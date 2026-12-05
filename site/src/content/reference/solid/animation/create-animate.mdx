@@ -16,19 +16,20 @@ const reveal = () => animate("li", { opacity: [0, 1], y: [8, 0] }, { delay: stag
 <ul ref={scope}>…</ul>
 ```
 
-Call it in a component under a `WardicProvider`: the component's cleanup stops its animations. On a server it animates nothing.
+Call it in a component: the component's cleanup stops its animations. On Solid 2 it takes the settings of a `WardicProvider` above it, else the page's; on Solid 1 it needs one above it. On a server it animates nothing.
 
 ## animate
 
 `animate(subject, target, options?)` animates the subject's elements to `target`:
 
 - **The subject** is an element (`scope.current`), a selector, looked up inside the scope's element (the page, before it's mounted), or a list of elements. A [Batch](/reference/solid/animation/create-batch#animating-it-from-code), or one member's handle, moves its members as one; a member's element moves its member, and the keys the Batch doesn't have as any element's.
+- **A ward** (Solid 2's hooks), a `createWards` row included, is a subject too: the run moves its Subject, the element it's on when `animate` is called. A ward that's leaving starts nothing, and its controls resolve at once. So does one with no Subject on the page, not rendered yet, its `show` false, or gone, which development reports, [`WARDIC_RUN_WITHOUT_SUBJECT`](/diagnostics/wardic_run_without_subject), once for the ward.
 - **The target** is values, each a value or a list of keyframes, as an `animate` prop's: `{ x: 100 }`, `{ opacity: [0, 1] }`.
 - **The options** are a transition (`type`, `duration`, `ease`, a spring's fields…), its `delay` a number or a function of each element's index and their count, such as `stagger(0.05)`, and `onComplete`, called as it lands.
 
 `animate(sequence, options?)` plays a [sequence](/reference/solid/animation/sequences).
 
-On a Wardic element, the keys it animates stay where it leaves them until the element's own target for them changes. A plain element starts from where it is and keeps its values for the next call, its speed included. Reduced motion and `skipAnimations` apply as on any animation.
+On a Wardic element, the keys it animates stay where it leaves them until the element's own target for them changes; on a ward's Subject, until the ward's own target for them does. A gesture plays over the run: a ward's `whileHover` on a key the run moves takes that key, the run ending without landing, and the hover's end goes to the ward's own target. A plain element starts from where it is and keeps its values for the next call, its speed included. Reduced motion and `skipAnimations` apply as on any animation.
 
 ## Playback controls
 

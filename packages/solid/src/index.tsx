@@ -319,7 +319,16 @@ export {
 } from "@wardic/dom/unstable/DragControls"
 // Imperative animation (#433, Motion's `useAnimate`): an Animation scope with `settled()`, its `animate` and its Playback controls.
 // `WardicAnimationScope` on both bindings, each its own (#618, P1), as `isValidWardicProp` is.
-export { createAnimate, type WardicAnimationScopeV2 as WardicAnimationScope, type WardicScopeLanding } from "./create-animate.tsx"
+export {
+  createAnimate,
+  type WardicAnimate,
+  type WardicAnimationScopeV2 as WardicAnimationScope,
+  type WardicAnimationSequence,
+  type WardicAnimationSubject,
+  type WardicElementSegment,
+  type WardicScopeLanding,
+  type WardicSegment,
+} from "./create-animate.tsx"
 export {
   createBatch,
   type WardicBatch,
@@ -346,17 +355,12 @@ export type {
   WardicBatchValues,
 } from "@wardic/dom/unstable/BatchMembers"
 export type {
-  WardicAnimate,
   WardicAnimateOptions,
   WardicAnimationEnd,
-  WardicAnimationSequence,
-  WardicAnimationSubject,
   WardicBatchSegment,
-  WardicElementSegment,
   WardicFunctionSegment,
   WardicPlaybackControls,
   WardicPlayState,
-  WardicSegment,
   WardicSegmentOptions,
   WardicSegmentTarget,
   WardicSequenceLabel,

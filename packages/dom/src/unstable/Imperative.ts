@@ -32,6 +32,7 @@ import * as ElementSetup from "./ElementSetup.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
+import { constUndefined } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -66,10 +67,13 @@ const subjectsOf = (subject: unknown, scope: unknown): ReadonlyArray<Element> =>
   return Arr.filter(Arr.makeBy(list.length, (i) => list[i] as Element), Predicate.isNotNullish)
 }
 
-/** A Segment of elements, `[subject, target, options?]`: an element, a selector inside the scope, or a list. Motion's. */
-export type WardicElementSegment =
-  | readonly [subject: WardicAnimationSubject, target: Imperative.WardicSegmentTarget]
-  | readonly [subject: WardicAnimationSubject, target: Imperative.WardicSegmentTarget, options: Imperative.WardicSegmentOptions]
+/**
+ * A Segment of elements, `[subject, target, options?]`: an element, a selector inside the scope, or a list. Motion's.
+ * `Own`: the binding's own values that stand for elements, a ward on Solid 2's hooks (the 3.0 bar's Q4); none by default.
+ */
+export type WardicElementSegment<Own = never> =
+  | readonly [subject: WardicAnimationSubject | Own, target: Imperative.WardicSegmentTarget]
+  | readonly [subject: WardicAnimationSubject | Own, target: Imperative.WardicSegmentTarget, options: Imperative.WardicSegmentOptions]
 
 /**
  * A Segment of a Batch, `[batch, target, options?]`: a Batch, every member whose element has arrived, in
@@ -81,8 +85,8 @@ export type WardicBatchSegment =
   | readonly [batch: BatchMembers.WardicBatchSubject, target: BatchMembers.WardicBatchSegmentTarget]
   | readonly [batch: BatchMembers.WardicBatchSubject, target: BatchMembers.WardicBatchSegmentTarget, options: Imperative.WardicSegmentOptions]
 
-/** One step of a sequence: a label, a Segment of elements, a function Segment, or a Segment of a Batch. */
-export type WardicSegment = Imperative.WardicSequenceLabel | WardicElementSegment | Imperative.WardicFunctionSegment | WardicBatchSegment
+/** One step of a sequence: a label, a Segment of elements, a function Segment, or a Segment of a Batch. `Own`, as {@link WardicElementSegment}'s. */
+export type WardicSegment<Own = never> = Imperative.WardicSequenceLabel | WardicElementSegment<Own> | Imperative.WardicFunctionSegment | WardicBatchSegment
 
 /**
  * A sequence: Segments played one after another, unless an `at` says where one starts, and labels to
@@ -95,20 +99,21 @@ export type WardicSegment = Imperative.WardicSequenceLabel | WardicElementSegmen
  * ])
  * @see https://wardic.dev/reference/solid/animation/sequences
  */
-// #433's PR 2.
-export type WardicAnimationSequence = ReadonlyArray<WardicSegment>
+// #433's PR 2; `Own`, the 3.0 bar's Q4, as {@link WardicElementSegment}'s.
+export type WardicAnimationSequence<Own = never> = ReadonlyArray<WardicSegment<Own>>
 
 /**
  * A scope's `animate`: `animate(subject, target, options?)` animates the subject's elements to
  * `target`, and `animate(sequence, options?)` plays a sequence. Either returns its playback controls.
  * Motion's `animate`, as `useAnimate` gives it. A target's own `transition` runs, the options' fields
- * laid over it, and its `transitionEnd` is set on each element once that element lands.
+ * laid over it, and its `transitionEnd` is set on each element once that element lands. `Own`: the
+ * binding's own values that stand for elements, as a subject and in a Segment, as {@link WardicElementSegment}'s.
  */
-// #433: through one Playhead.
-export interface WardicAnimate {
-  (subject: WardicAnimationSubject, target: WardConfig.WardicVariant, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
+// #433: through one Playhead; `Own`, the 3.0 bar's Q4.
+export interface WardicAnimate<Own = never> {
+  (subject: WardicAnimationSubject | Own, target: WardConfig.WardicVariant, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
   (batch: BatchMembers.WardicBatchSubject, target: BatchMembers.WardicBatchTarget, options?: Imperative.WardicAnimateOptions): Imperative.WardicPlaybackControls
-  (sequence: WardicAnimationSequence, options?: Imperative.WardicSequenceOptions): Imperative.WardicPlaybackControls
+  (sequence: WardicAnimationSequence<Own>, options?: Imperative.WardicSequenceOptions): Imperative.WardicPlaybackControls
 }
 
 /**
@@ -131,6 +136,7 @@ const segmentSubjectsOf = (elements: ReadonlyArray<Element>, target: Readonly<Re
 /** The DOM's ports into the track: its elements and selectors, their start links, and its Batches' members. */
 const DOM: Imperative.Ports<Element> = {
   subjects: {
+    ownSubjectsOf: constUndefined,
     resolve: subjectsOf,
     startLinksOf: (element) => ElementSetup.startLinksOf(element as HTMLElement, undefined, undefined),
   },
@@ -147,13 +153,27 @@ const DOM: Imperative.Ports<Element> = {
 /**
  * An **Animation scope**'s `animate` (#433): selectors looked up inside `scope()`, each animation
  * told to `watch` as it starts and ends. Every element's legs start in the call, on the loop by
- * the end of its task.
+ * the end of its task. `ownSubjectsOf`, the binding's: the elements one of its own values, `Own`,
+ * stands for as a run starts, a ward (the 3.0 bar's Q4), `undefined` for anything else.
  */
-export const scopedAnimate = (env: Imperative.AnimateEnv, scope: () => Element | undefined, watch: Imperative.AnimationWatch): WardicAnimate =>
-  Imperative.make(env, DOM, scope, watch) as WardicAnimate
+export const scopedAnimate = <Own = never>(
+  env: Imperative.AnimateEnv,
+  scope: () => Element | undefined,
+  watch: Imperative.AnimationWatch,
+  ownSubjectsOf?: (given: unknown) => ReadonlyArray<Element> | undefined,
+): WardicAnimate<Own> =>
+  Imperative.make(
+    env,
+    UndefinedOr.match(ownSubjectsOf, {
+      onUndefined: () => DOM,
+      onDefined: (own): Imperative.Ports<Element> => ({ ...DOM, subjects: { ...DOM.subjects, ownSubjectsOf: own } }),
+    }),
+    scope,
+    watch,
+  ) as WardicAnimate<Own>
 
-/** A server's `animate`: nothing to animate. */
-export const serverAnimate: WardicAnimate = () => Imperative.finishedControls()
+/** A server's `animate`: nothing to animate, so it takes any binding's own values. */
+export const serverAnimate: WardicAnimate<unknown> = () => Imperative.finishedControls()
 
 /** Whether `given` is a sequence rather than a subject (#433, Motion's `isSequence`): a list with a Segment, itself a list, in it; a list of elements has none. A binding whose `animate` is its own tells the forms apart by it (#798). */
 export const isSequence: (given: unknown) => given is WardicAnimationSequence = Imperative.isSequence as (given: unknown) => given is WardicAnimationSequence

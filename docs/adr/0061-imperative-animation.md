@@ -691,3 +691,24 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 - `ended` before `finished` (WO38).
 
 **Size:** the apps that bundle the imperative `animate` grew 106–137 B gzip: `f-slim` 137, `t2-stage` 137 and `t2-features` 106. `s1-slim` and `s2-slim` don't bundle it, and were 0: `endOf`, a `Bool.match` built at module level, is marked pure, or it would ride into them (+36 B). The user chose to raise the three budgets to what they measured: 201.5, 247.9 and 255.7.
+
+## Amendment (the 3.0 bar's Q4, Q5 and Q8, 2026-12-04): a ward is a subject
+
+**What happened.** On Solid 2's hooks, a ward stands for its Subject wherever a 2.x element was handed over: a Motion port wrote `animate(ref.current, …)` as `animate(card, …)`. But a ward is a function, so `animate(card, …)` read it as a list with no members and moved nothing, and in a sequence `[card, …]` was a function Segment (*Amendment (#975)*), calling the ward with numbers.
+
+**Decided** (the 3.0 bar's grill, the owner's answers):
+1. **A ward is a subject** (Q4) for `animate(ward, …)`, a sequence's `[ward, …]` and `createScroll({ target: ward })`, through core's seam: the ward gains no member and a rune no key.
+   - **Core's seam:** `Subjects` (ADR-0073, *Amendment (#882)*) has a third member, `ownSubjectsOf(given)`: the Subjects one of the binding's own values stands for, or `undefined` for anything that isn't one.
+   - **Asked first:** before `resolve`, and before a sequence reads a function as a function Segment, so a ward is never one. dom's and `@wardic/object`'s ports have no such values.
+   - **When it's read:** when `animate` is called. A sequence's ward is read as the sequence starts, and a Segment whose ward has no Subject takes no time, as a selector that finds nothing doesn't.
+2. **The run holds its keys** (Q5) until the ward's own target for them changes, as an element's does, and gestures play over it.
+   - **A gesture on a key the run moves** takes that key: the run ends without landing (*Amendment (#951)*), and the gesture's end goes to the ward's own target, as Motion's does (the owner's, 2026-12-04). Rejected: the end going back to where the run left the key.
+3. **Nothing to animate** (Q5, Q8): a ward that's leaving starts nothing, unreported. So does one with no Subject on the page (not rendered yet, its `show` false, or gone, though a ward keeps the last element it was given), its controls resolving at once, and development reports `WARDIC_RUN_WITHOUT_SUBJECT` once for the ward.
+4. **Types:** dom's `WardicAnimate`, `WardicAnimationSequence`, `WardicSegment` and `WardicElementSegment` take the binding's own values as a parameter, none by default; Solid 2's name `HookWard`. Before, the TypeScript 7 compiler accepted a ward as an `ArrayLike<Element>` by accident, and TypeScript 5 refused it, as the site's EX7 found. A 2.x `ward(config)` is taken at runtime too, though the types refuse it, and goes with `ward(config)` at the 3.0 cut (the owner's, 2026-12-04): a run on one moves its element where it moved nothing before. It has no `exiting()`, so a run on one leaving under `<AnimatePresence>` moves the leaving element, as a run on a plain element does.
+
+**Tests:**
+- **WS1–WS8** (`hooks-ward-subject.browser.test.tsx`): a run, the hold and a hover on another key, a sequence with a ward and a row, a scroll target followed to another element, no Subject yet, a leaving ward, a hover on the run's key, and a gone ward.
+- **The types:** `hooks-ward-subject-types.ts` (a ward and a `show` ward, at the call, in a step and as a scroll `target`; not as a `container`; a misspelt key at the call and in a step), and EX7 over the diagnostic page's example.
+- **Mutation:** with the gone check taken out, WS8 fails, the run taking its 0.3 s on the detached element.
+
+**Size:** no Solid app bundles `createAnimate`. `f-slim` grew under 0.1 KB gzip (202.6 → 202.7), at its budget.

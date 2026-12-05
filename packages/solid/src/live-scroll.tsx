@@ -22,6 +22,8 @@ import * as Scroll from "@wardic/dom/unstable/features/Scroll"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import { followScroll, letGoScroll, scrollAtomsOf } from "./scroll-values.ts"
+import type { HookWard } from "./hooks/ward.ts"
+import { sensedOf } from "./ward.tsx"
 import * as Timelines from "@wardic/core/unstable/Timelines"
 import { followAtom } from "./bridge.tsx"
 import { CLOSE_FAILED, SERVER_ZERO } from "./live-value.tsx"
@@ -38,8 +40,11 @@ export type ElementSource = Element | Accessor<Element | undefined>
 export interface ScrollOptions {
   /** The scrolling element, as an accessor of its ref: `() => box`. The page's scroll when left out. */
   readonly container?: ElementSource
-  /** An element whose way through the container the progress reads, between the `offset`s. */
-  readonly target?: ElementSource
+  /**
+   * An element whose way through the container the progress reads, between the `offset`s, or a ward, its
+   * Subject's, followed to another element as the ward moves (the 3.0 bar's Q4).
+   */
+  readonly target?: ElementSource | HookWard
   /**
    * Where the progress runs, as Motion's: each stop pairs an edge of the target with an edge of the
    * container, `["start end", "end start"]`, 0 at the first and 1 at the last. An edge is `start`,
@@ -67,11 +72,18 @@ export interface ScrollValues {
 const NOT_YET = { container: Option.none(), target: Option.none() } as const
 const SERVER_SCROLL: ScrollValues = { scrollX: SERVER_ZERO, scrollY: SERVER_ZERO, scrollXProgress: SERVER_ZERO, scrollYProgress: SERVER_ZERO }
 
-/** An element source read now: `None` for an accessor whose ref hasn't arrived. */
-const elementOf = (source: ElementSource | undefined): Option.Option<Element | undefined> =>
-  Bool.match(Predicate.isFunction(source), {
-    onTrue: () => Option.fromUndefinedOr((source as Accessor<Element | undefined>)()),
-    onFalse: () => Option.some(source as Element | undefined),
+/**
+ * An element source read now: `None` for an accessor whose ref hasn't arrived, or a ward with no Subject.
+ * A ward's is followed (the 3.0 bar's Q4), so the scroll moves with it to another element.
+ */
+const elementOf = (source: ElementSource | HookWard | undefined): Option.Option<Element | undefined> =>
+  UndefinedOr.match(sensedOf(source), {
+    onDefined: (sensed) => Option.fromUndefinedOr(sensed.element()),
+    onUndefined: () =>
+      Bool.match(Predicate.isFunction(source), {
+        onTrue: () => Option.fromUndefinedOr((source as Accessor<Element | undefined>)()),
+        onFalse: () => Option.some(source as Element | undefined),
+      }),
   })
 
 /**

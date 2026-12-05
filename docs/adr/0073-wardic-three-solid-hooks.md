@@ -427,7 +427,7 @@ What the owner decided:
 #882's build grill (Q1–Q8) settled how `@wardic/object` is built.
 
 1. **The Imperative track moves into core** (Q1), as `@wardic/core/unstable/Imperative`. It's generic in its Subject, with two ports for what an Environment knows:
-   - **`Subjects`:** `resolve`, what `animate`'s first argument names inside a scope, and `startLinksOf`, a plain Subject's Base-value links;
+   - **`Subjects`:** `resolve`, what `animate`'s first argument names inside a scope, and `startLinksOf`, a plain Subject's Base-value links. *Amended by* ADR-0061's *Amendment (the 3.0 bar's Q4, Q5 and Q8)*: a third, `ownSubjectsOf`, the Subjects a ward stands for;
    - **`Batches`:** a Batch's handles, members among the Subjects, and a sequence's Batch parts.
 
    dom's `unstable/Imperative` fills them with its elements, selectors, `ElementSetup`'s start links and `BatchMembers`, and keeps every export it had. The track itself is unchanged.

@@ -1,0 +1,5 @@
+---
+"@wardic/solid": minor
+---
+
+A ward is a subject wherever Wardic takes an element to animate: `createAnimate`'s `animate(ward, target, options?)`, a sequence's `[ward, target, options?]` (a `createWards` row too, though a ward is a function, which a Segment's first part otherwise makes a function Segment), and `createScroll({ target: ward })`, which follows the ward to another element. The run moves the ward's Subject, the element it's on when `animate` is called; the keys it moves stay where it leaves them until the ward's own target for them changes, and a gesture plays over it, a hover on one of its keys taking that key. A ward that's leaving starts nothing, its controls resolving at once, and so does one with no Subject on the page (not rendered yet, its `show` false, or gone), which development reports, `WARDIC_RUN_WITHOUT_SUBJECT`, once for the ward. Solid 2's `WardicAnimate`, `WardicAnimationSequence`, `WardicSegment`, `WardicElementSegment` and `WardicAnimationSubject` name the ward. The ward gains no member and a rune no key.

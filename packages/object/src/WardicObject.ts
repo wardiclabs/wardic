@@ -413,7 +413,7 @@ const BATCHES: Imperative.Batches<object> = {
 
 /** An Environment's ports into core's track: its Subjects any object, each starting where the Environment reads it. */
 const portsOf = (environment: Environment): Imperative.Ports<object> => ({
-  subjects: { resolve, startLinksOf: environment.startLinksOf },
+  subjects: { ownSubjectsOf: constUndefined, resolve, startLinksOf: environment.startLinksOf },
   batches: BATCHES,
 })
 

@@ -255,6 +255,19 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     },
   },
   {
+    code: "WARDIC_RUN_WITHOUT_SUBJECT",
+    group: "Animating from code",
+    summary: "A run from code (`animate(ward, …)`, a sequence's `[ward, …]`) was given a ward with no Subject: not rendered yet, hidden by its `show`, or gone.",
+    why: "A ward stands for its Subject as a run starts. With none on the page there's nothing to animate, so the run starts nothing and its controls resolve at once. A run is a moment, and doesn't wait for its Subject to arrive: a ward its `show` hides may never show.",
+    repair: "Start the run once the ward's Subject is on the page: from an event on it, in `onSettled` for one its component renders, or from an effect over what shows it. A run started in a component's body comes before its Subject is rendered.",
+    example: {
+      before:
+        'import { createAnimate } from "@wardic/solid"\nimport { createWard } from "@wardic/solid/hooks"\n\nfunction Card() {\n  const card = createWard()\n  const [, animate] = createAnimate()\n  animate(card, { x: [0, 8, -8, 0] })\n  return <div {...card}>Saved</div>\n}',
+      after:
+        'import { createAnimate } from "@wardic/solid"\nimport { createWard } from "@wardic/solid/hooks"\nimport { onSettled } from "solid-js"\n\nfunction Card() {\n  const card = createWard()\n  const [, animate] = createAnimate()\n  onSettled(() => {\n    animate(card, { x: [0, 8, -8, 0] })\n  })\n  return <div {...card}>Saved</div>\n}',
+    },
+  },
+  {
     code: "WARDIC_NO_PROVIDER",
     group: "Runtime and page",
     summary: "Something that reads Wardic's runtime (`useWardicRuntime`, `useAnimateLayout`, …) was called with no `<WardicProvider>` above it and no page set up.",

@@ -54,6 +54,10 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - [`WARDIC_REORDER_ITEM_REMOUNTED`](/diagnostics/wardic_reorder_item_remounted): A Reorder item was unmounted and mounted again with the same value in one task.
 - [`WARDIC_REORDER_REF_NOT_FUNCTION`](/diagnostics/wardic_reorder_ref_not_function): `<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.
 
+## Animating from code
+
+- [`WARDIC_RUN_WITHOUT_SUBJECT`](/diagnostics/wardic_run_without_subject): A run from code (`animate(ward, …)`, a sequence's `[ward, …]`) was given a ward with no Subject: not rendered yet, hidden by its `show`, or gone.
+
 ## Style
 
 - [`WARDIC_CANT_BLEND`](/diagnostics/wardic_cant_blend): Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.

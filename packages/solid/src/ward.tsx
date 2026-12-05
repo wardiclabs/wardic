@@ -387,10 +387,10 @@ export const heldOf = (ward: AnyWard, subject?: Accessor<unknown>): JSX.Element 
   }) as unknown as JSX.Element
 }
 
-/** A client ward's {@link Sensed}: `undefined` for a server's, which has none. */
-export const sensedOf = (ward: AnyWard): Sensed | undefined => {
+/** A client ward's {@link Sensed}: `undefined` for a server's, which has none, and for anything that isn't a ward. */
+export const sensedOf = (ward: unknown): Sensed | undefined => {
   if (Bool.not(Predicate.hasProperty(ward, WARD_STATE))) return undefined
-  const state = stateOf(ward)
+  const state = stateOf(ward as object)
   return { lifecycle: state.lifecycle, element: state.element }
 }
 

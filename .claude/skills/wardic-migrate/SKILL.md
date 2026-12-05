@@ -3,7 +3,7 @@ name: wardic-migrate
 description: Port Wardic 2.x code on Solid 2 to the hooks (`@wardic/solid/hooks`). Use when code names `w.div` or another `w.*`, `wardic.*`, `ward(config)`, `wardRef`, `<AnimatePresence>`, `createWardic`, `<LazyWardic>`, `usePresence`, `useIsPresent`, `usePresenceData`, `reorderGroup`, `<Reorder.Group>`, `createDragControls`, or the main entry's `createPresence()`.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.1 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.3 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 # Porting Wardic 2.x to the hooks
 

@@ -3,7 +3,7 @@ name: wardic-diagnostics
 description: Map a Wardic diagnostic code to its repair. Use when a console warning, a thrown error, a test failure or a captured Solid artifact names a `[WARDIC_…]` code.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.1 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.3 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 <!-- Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. -->
 
@@ -475,6 +475,47 @@ A Reorder item was unmounted and mounted again with the same value in one task.
 **Why:** These take a function the component calls with the group or ward it makes. A group or ward made beforehand isn't one the component can drive.
 
 **Fix:** Give the config as the component's props, and a function to `groupRef` or `wardRef` to be handed what it makes: `wardRef={(row) => …}`.
+
+## Animating from code
+
+### WARDIC_RUN_WITHOUT_SUBJECT
+
+A run from code (`animate(ward, …)`, a sequence's `[ward, …]`) was given a ward with no Subject: not rendered yet, hidden by its `show`, or gone.
+
+**Why:** A ward stands for its Subject as a run starts. With none on the page there's nothing to animate, so the run starts nothing and its controls resolve at once. A run is a moment, and doesn't wait for its Subject to arrive: a ward its `show` hides may never show.
+
+**Fix:** Start the run once the ward's Subject is on the page: from an event on it, in `onSettled` for one its component renders, or from an effect over what shows it. A run started in a component's body comes before its Subject is rendered.
+
+**Before:**
+
+```tsx before
+import { createAnimate } from "@wardic/solid"
+import { createWard } from "@wardic/solid/hooks"
+
+function Card() {
+  const card = createWard()
+  const [, animate] = createAnimate()
+  animate(card, { x: [0, 8, -8, 0] })
+  return <div {...card}>Saved</div>
+}
+```
+
+**After:**
+
+```tsx solid2
+import { createAnimate } from "@wardic/solid"
+import { createWard } from "@wardic/solid/hooks"
+import { onSettled } from "solid-js"
+
+function Card() {
+  const card = createWard()
+  const [, animate] = createAnimate()
+  onSettled(() => {
+    animate(card, { x: [0, 8, -8, 0] })
+  })
+  return <div {...card}>Saved</div>
+}
+```
 
 ## Style
 

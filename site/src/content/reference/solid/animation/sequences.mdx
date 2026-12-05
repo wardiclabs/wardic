@@ -23,7 +23,7 @@ const open = () =>
 
 ## Segments
 
-- **`[subject, target, options?]`** animates elements, as `animate(subject, target, options)` does: an element, a selector inside the scope, or a list.
+- **`[subject, target, options?]`** animates elements, as `animate(subject, target, options)` does: an element, a selector inside the scope, a list, or, with Solid 2's hooks, a ward or a `createWards` row, its Subject as the sequence starts. A ward is a function, but a Segment that starts with one animates it: it isn't a function Segment.
 - **`[batch, target, options?]`** animates a [Batch](/reference/solid/animation/create-batch)'s members, each through its own stops in the Batch: every member whose element has arrived, in member order, or one, `grid.at(i)`. A value can be a function of a member's index and the Batch's count, `(i, n) => …`, as in `animate(grid, …)`.
 - **`[callback, value?, options?]`** is a function Segment: its callback is given a value each frame, from 0 to 1, or through the stops you give, for what isn't an element's style, such as a counter or a canvas.
 - **A label**, a string, names the time where the Segment before ends, for a later `at`. `{ name, at }` names a time of its own.

@@ -49,6 +49,7 @@ function Card() {
 | Hover or press state kept by hand | `ward.hovering()`, `ward.pressing()` |
 | A style value's camelCase name, `boxShadow`, `backgroundColor` | Its CSS name, `"box-shadow"`, `"background-color"`, in a target as in `style` (`x`, `y`, `scale`, `rotate` and `opacity` keep their names) |
 | `useMotionValue`, `useTransform`, `useSpring`, `useScroll`, `useAnimate` | The main entry's `create*` (`createTransform`, `createSpring`, `createScroll`, `createAnimate`): https://next.wardic.dev/motion#hooks |
+| `animate(ref.current, …)`, a sequence step's `ref.current`, `useScroll({ target: ref })` | The ward itself: `animate(card, { x: 100 })`, `[card, { x: 100 }]`, `createScroll({ target: card })`. Start a run once its Subject is on the page (from an event, `onSettled`, or an effect over what shows it), as a ward with none starts nothing |
 
 ## Porting a component
 

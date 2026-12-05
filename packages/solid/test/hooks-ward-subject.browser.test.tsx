@@ -1,0 +1,300 @@
+// A ward as a subject (the 3.0 bar's Q4, Q5 and Q8, the owner's), in a real browser: wherever Wardic takes
+// an element to animate, `createAnimate`'s `animate`, a sequence's step and `createScroll`'s `target`, it
+// takes a hook ward too, and finds the ward's Subject as the run starts. The ward gains no member and the
+// rune no key.
+//
+// - WS1: `animate(ward, target)` moves the ward's Subject, and awaiting it resolves as it lands.
+// - WS2: a key a run moves stays where the run leaves it until the ward's own target for it changes (Q5),
+//   and a hover that starts during the run plays over it.
+// - WS3: a sequence's step takes a ward, and a `createWards` row, though a ward is a function, which a
+//   step's first part otherwise makes a function Segment.
+// - WS4: `createScroll`'s `target` takes a ward, its progress the ward's Subject's way through, and follows
+//   the ward to another element.
+// - WS5: a run on a ward with no Subject yet, its `show` false, starts nothing and resolves at once (Q8), and
+//   development reports WARDIC_RUN_WITHOUT_SUBJECT, once for the ward.
+// - WS6: a run on a ward that's leaving starts nothing and resolves at once (Q5), unreported, and its exit
+//   plays on as before.
+// - WS7: a hover on the key a run moves takes the key from the run (Q5's "gestures run over it"), the run
+//   ending without landing, and the hover's end goes to the ward's own target, as Motion's does, not back
+//   to where the run left it.
+// - WS8: a run on a ward that's gone, its element taken off the page by the app, starts nothing and
+//   resolves at once (Q5), its old element unmoved, and is WARDIC_RUN_WITHOUT_SUBJECT, as a ward not
+//   rendered yet is (Q8).
+import { createAnimate, createScroll, type WardicPlaybackControls } from "@wardic/solid"
+import { type Accessor, createSignal, type DiagnosticEvent, flush, For, OBSERVE, Show } from "solid-js"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { commands } from "vitest/browser"
+import { createRune, createWard, createWards } from "../src/hooks/index.ts"
+import "./browser-commands.ts"
+import { opacityOf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
+import { mount } from "./mount.tsx"
+
+/** How many times `code` was reported on Solid's channel while `run` ran. */
+const codesDuring = async (code: string, run: () => Promise<void>): Promise<number> => {
+  const capture = OBSERVE!.diagnostics.capture()
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  let events: ReadonlyArray<DiagnosticEvent> = []
+  try {
+    await run()
+  } finally {
+    events = capture.stop()
+    warn.mockRestore()
+  }
+  return events.filter((event) => (event.code as string) === code).length
+}
+
+/** The element's translate along x and its scale, as drawn now. */
+const matrixOf = (el: Element): DOMMatrix => new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)"))
+const xOf = (el: Element): number => matrixOf(el).m41
+const scaleOf = (el: Element): number => matrixOf(el).m11
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+const LINEAR = { type: "tween", duration: 0.3, ease: "linear" } as const
+
+afterEach(async () => {
+  await commands.realMouse("move", 1, 1)
+})
+
+describe("a ward as a subject (the 3.0 bar's Q4)", () => {
+  it("WS1: animate(ward, target) moves the ward's Subject, and awaiting it resolves as it lands", async () => {
+    let run!: () => PromiseLike<unknown>
+    const { host } = mount(() => {
+      const card = createWard()
+      const [, animate] = createAnimate()
+      run = () => animate(card, { x: 100 }, LINEAR)
+      return <div {...card}>card</div>
+    })
+    const card = host.querySelector("div")!
+    const started = performance.now()
+    const playing = run()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    const midway = xOf(card)
+    await playing
+    expect(midway, "midway").toBeGreaterThan(10)
+    expect(midway, "midway").toBeLessThan(90)
+    expect(xOf(card), "landed").toBeCloseTo(100, 0)
+    expect(performance.now() - started, "resolved as it landed").toBeGreaterThanOrEqual(250)
+  })
+
+  it("WS2: a key a run moves stays until the ward's own target for it changes, and a hover during the run plays over it", async () => {
+    const [to, setTo] = createSignal(0)
+    let run!: () => PromiseLike<unknown>
+    await commands.realMouse("move", 1, 1)
+    const { host } = mount(() => {
+      const card = createWard({ animate: () => ({ x: to() }), whileHover: { scale: 1.2 }, transition: LINEAR })
+      const [, animate] = createAnimate()
+      run = () => animate(card, { x: 100 }, LINEAR)
+      // Wide enough that the pointer stays over it as the run moves it 100px along; sized by its parent,
+      // since a `style` beside the spread is the ward's to write.
+      return (
+        <div style={{ width: "300px", padding: "40px" }}>
+          <p {...card}>card</p>
+        </div>
+      )
+    })
+    const card = host.querySelector("p")!
+    const box = card.getBoundingClientRect()
+    const playing = run()
+    await wait(100)
+    await commands.realMouse("move", box.left + 200, box.top + box.height / 2)
+    await playing
+    expect(xOf(card), "the run landed").toBeCloseTo(100, 0)
+    await wait(400)
+    expect(scaleOf(card), "the hover played over the run").toBeCloseTo(1.2, 2)
+    expect(xOf(card), "held where the run left it").toBeCloseTo(100, 0)
+    setTo(50)
+    flush()
+    await wait(450)
+    expect(xOf(card), "the ward's own target, once it changes").toBeCloseTo(50, 0)
+  })
+
+  it("WS3: a sequence's step takes a ward, and a createWards row, one step after the other", async () => {
+    let play!: () => PromiseLike<unknown>
+    const { host } = mount(() => {
+      const title = createWard()
+      const rows = createWards(() => ["a", "b"])
+      const [, animate] = createAnimate()
+      play = () => animate([[title, { x: 50 }, LINEAR], [rows()[1]!, { x: 80 }, LINEAR]])
+      return (
+        <div>
+          <h2 {...title}>Title</h2>
+          <ul>
+            <For each={rows()}>{(row) => <li {...row}>{row.item}</li>}</For>
+          </ul>
+        </div>
+      )
+    })
+    const title = host.querySelector("h2")!
+    const [a, b] = Array.from(host.querySelectorAll("li"))
+    const playing = play()
+    await wait(150)
+    const titleMidway = xOf(title)
+    const bMidway = xOf(b!)
+    await playing
+    expect(titleMidway, "the title's step, first").toBeGreaterThan(10)
+    expect(bMidway, "the row's step waits for it").toBe(0)
+    expect(xOf(title), "the title landed").toBeCloseTo(50, 0)
+    expect(xOf(b!), "the row landed").toBeCloseTo(80, 0)
+    expect(xOf(a!), "the other row, unmoved").toBe(0)
+  })
+
+  it("WS4: createScroll's target takes a ward, and follows it to another element", async () => {
+    const [first, setFirst] = createSignal(true)
+    let progress!: Accessor<number>
+    let box!: HTMLDivElement
+    mount(() => {
+      const card = createWard()
+      const { scrollYProgress } = createScroll({ container: () => box, target: card, offset: ["start end", "end start"] })
+      progress = scrollYProgress
+      return (
+        <div ref={box} style={{ height: "200px", overflow: "auto" }}>
+          <div style={{ height: "300px" }} />
+          <Show when={first()}>
+            <p {...card}>first</p>
+          </Show>
+          <div style={{ height: "600px" }} />
+          <Show when={!first()}>
+            <p {...card}>second</p>
+          </Show>
+          <div style={{ height: "300px" }} />
+        </div>
+      )
+    })
+    // Scrolls `el`'s middle to the container's: halfway between entering at its foot and leaving at its head.
+    const centre = async (el: Element) => {
+      const at = el.getBoundingClientRect()
+      const frame = box.getBoundingClientRect()
+      box.scrollTop += at.top + at.height / 2 - (frame.top + frame.height / 2)
+      await wait(150)
+    }
+    await wait(100)
+    await centre(box.querySelector("p")!)
+    expect(progress(), "the first element, halfway through").toBeCloseTo(0.5, 1)
+    setFirst(false)
+    flush()
+    await wait(150)
+    expect(progress(), "the second, still below the container").toBe(0)
+    await centre(box.querySelector("p")!)
+    expect(progress(), "the second, halfway through").toBeCloseTo(0.5, 1)
+  })
+
+  it("WS5: a run on a ward with no Subject yet starts nothing, resolves at once, and is WARDIC_RUN_WITHOUT_SUBJECT, once for the ward", async () => {
+    const code = "WARDIC_RUN_WITHOUT_SUBJECT"
+    allowDiagnostic(code, "WS5 makes it on purpose")
+    let run!: () => PromiseLike<unknown>
+    let took = Number.POSITIVE_INFINITY
+    const reported = await codesDuring(code, async () => {
+      mount(() => {
+        const card = createWard({ show: () => false })
+        const [, animate] = createAnimate()
+        run = () => animate(card, { x: 100 }, LINEAR)
+        return (
+          <Show when={card.mounted()}>
+            <p {...card}>card</p>
+          </Show>
+        )
+      })
+      const started = performance.now()
+      await run()
+      took = performance.now() - started
+      await run()
+    })
+    expect(took, "resolved at once").toBeLessThan(50)
+    expect(reported, "once for the ward").toBe(1)
+  })
+
+  it("WS6: a run on a leaving ward starts nothing and resolves at once, unreported, and its exit plays on", async () => {
+    const fades = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+    const [open, setOpen] = createSignal(true)
+    let run!: () => PromiseLike<unknown>
+    let card!: HTMLElement
+    let took = Number.POSITIVE_INFINITY
+    const reported = await codesDuring("WARDIC_RUN_WITHOUT_SUBJECT", async () => {
+      const { host } = mount(() => {
+        const ward = createWard({ show: open }, fades)
+        const [, animate] = createAnimate()
+        run = () => animate(ward, { x: 100 }, LINEAR)
+        return (
+          <Show when={ward.mounted()}>
+            <p {...ward}>card</p>
+          </Show>
+        )
+      })
+      card = host.querySelector("p")!
+      await until(() => opacityOf(card) >= 0.99, 2000, "the entrance landed")
+      setOpen(false)
+      flush()
+      await wait(100)
+      const started = performance.now()
+      await run()
+      took = performance.now() - started
+      await wait(100)
+    })
+    expect(took, "resolved at once").toBeLessThan(50)
+    expect(xOf(card), "nothing moved").toBe(0)
+    expect(opacityOf(card), "the exit plays on").toBeGreaterThan(0.2)
+    expect(opacityOf(card), "the exit plays on").toBeLessThan(0.8)
+    expect(reported, "a leaving ward isn't reported").toBe(0)
+  })
+
+  it("WS7: a hover on the run's own key takes it from the run, and its end goes to the ward's own target", async () => {
+    let run!: () => WardicPlaybackControls
+    await commands.realMouse("move", 1, 1)
+    const { host } = mount(() => {
+      const card = createWard({ whileHover: { scale: 1.2 }, transition: { type: "tween", duration: 0.2, ease: "linear" } })
+      const [, animate] = createAnimate()
+      run = () => animate(card, { scale: 1.5 }, { type: "tween", duration: 1, ease: "linear" })
+      return (
+        <div style={{ width: "300px", padding: "40px" }}>
+          <p {...card}>card</p>
+        </div>
+      )
+    })
+    const card = host.querySelector("p")!
+    const box = card.getBoundingClientRect()
+    const playing = run()
+    await wait(100)
+    await commands.realMouse("move", box.left + box.width / 2, box.top + box.height / 2)
+    await wait(350)
+    // The run alone would be at about 1.225 by now, and rising.
+    expect(scaleOf(card), "the hover's, during the run").toBeCloseTo(1.2, 2)
+    expect(await playing.ended, "the hover took the run's key: it ends without landing").toEqual({ landed: false })
+    await commands.realMouse("move", 1, 1)
+    await wait(350)
+    expect(scaleOf(card), "the hover's end goes to the ward's own target, as Motion's").toBeCloseTo(1, 2)
+  })
+
+  it("WS8: a run on a gone ward starts nothing, resolves at once, and is WARDIC_RUN_WITHOUT_SUBJECT", async () => {
+    const code = "WARDIC_RUN_WITHOUT_SUBJECT"
+    allowDiagnostic(code, "WS8 makes it on purpose")
+    const [on, setOn] = createSignal(true)
+    let run!: () => PromiseLike<unknown>
+    let card!: HTMLElement
+    let took = Number.POSITIVE_INFINITY
+    const reported = await codesDuring(code, async () => {
+      const { host } = mount(() => {
+        const ward = createWard()
+        const [, animate] = createAnimate()
+        run = () => animate(ward, { x: 100 }, LINEAR)
+        return (
+          <Show when={on()}>
+            <p {...ward}>card</p>
+          </Show>
+        )
+      })
+      card = host.querySelector("p")!
+      setOn(false)
+      flush()
+      const started = performance.now()
+      await run()
+      took = performance.now() - started
+      await wait(100)
+    })
+    expect(card.isConnected, "the app took it off the page").toBe(false)
+    expect(took, "resolved at once").toBeLessThan(50)
+    expect(card.style.transform, "its old element unmoved").toBe("")
+    expect(reported, "reported, as a ward not rendered yet is").toBe(1)
+  })
+})
