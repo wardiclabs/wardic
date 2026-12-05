@@ -34,6 +34,8 @@
 // - LV21: so as what the function reads of Solid changes while it throws: no throw out of Solid's effect.
 // - LV22 (#979, row 42): a ward whose owner is disposed while an Atom over its `atom("x")` throws on
 //   `undefined`: nothing comes out of the app's `flush()`, and the rest of the disposal runs.
+// - LV23 (#1081): a target taken off the page holds the progress where it was, however the container
+//   scrolls, until a target is back. It went to 1 and stayed there.
 import * as LiveValue from "@wardic/core/LiveValue"
 import * as ScrollSource from "@wardic/core/ScrollSource"
 import { DomLive } from "@wardic/dom"
@@ -366,6 +368,51 @@ describe("createScroll, createVelocity and createTime on Solid 2", () => {
     await settle()
     flush()
     expect(y(), "the old container is let go").toBe(30)
+  })
+
+  it("LV23: a target taken off the page holds the progress where it was, however the container scrolls, until a target is back (#1081)", async () => {
+    const [on, setOn] = createSignal(true)
+    const [target, setTarget] = createSignal<HTMLDivElement | undefined>(undefined)
+    let box!: HTMLDivElement
+    let through!: Accessor<number>
+    const Scene = () => {
+      through = createScroll({ container: () => box, target, offset: ["start end", "end start"] }).scrollYProgress
+      return (
+        <div ref={box} style={{ position: "relative", width: "200px", height: "100px", overflow: "auto" }}>
+          <div style={{ position: "relative", height: "1000px" }}>
+            <Show when={on()}>
+              <div ref={setTarget} style={{ position: "absolute", top: "400px", width: "50px", height: "80px" }} />
+            </Show>
+          </div>
+        </div>
+      )
+    }
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <Scene />
+      </WardicProvider>
+    ))
+    await settle()
+    // "start end" → "end start": 300 → 480.
+    scrollTo(box, 390)
+    flush()
+    expect(through()).toBeCloseTo(0.5, 9)
+    setOn(false)
+    flush()
+    await settle()
+    flush()
+    expect(through(), "held as it leaves").toBeCloseTo(0.5, 9)
+    scrollTo(box, 200)
+    await settle()
+    flush()
+    expect(through(), "held, scrolled up").toBeCloseTo(0.5, 9)
+    scrollTo(box, 345)
+    await settle()
+    flush()
+    expect(through(), "held, scrolled down").toBeCloseTo(0.5, 9)
+    setOn(true)
+    await until(() => (flush(), through() !== 0.5))
+    expect(through(), "the new target, at 345").toBeCloseTo(0.25, 9)
   })
 
   it("LV17: createScroll brings the scroll Feature, the Environment's own ScrollSource when it gives one", async () => {

@@ -44,7 +44,7 @@ const y = createTransform(scrollYProgress, [0, 1], [60, -60])
 <w.figure ref={card} style={{ y }} />
 ```
 
-A `container` or `target` given as an accessor is read once it's there: until then every value reads 0, as Motion's do, and a change of either follows the new one. Make it where you'd make a signal, in a component's body: it lives as long as its owner. On a server, every value is 0.
+A `container` or `target` given as an accessor is read once it's there: until then every value reads 0, as Motion's do, and a change of either follows the new one. A target taken off the page, by a `<Show>` say, holds the values where they were until one is back. Make it where you'd make a signal, in a component's body: it lives as long as its owner. On a server, every value is 0.
 
 ## Coming from Motion
 
