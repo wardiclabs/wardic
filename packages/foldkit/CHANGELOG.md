@@ -1,5 +1,16 @@
 # @wardic/foldkit
 
+## 1.4.2
+
+### Patch Changes
+
+- Updated dependencies [4b98c6e]
+- Updated dependencies [f020c7e]
+- Updated dependencies [32a2db8]
+- Updated dependencies [a129066]
+  - @wardic/dom@1.4.2
+  - @wardic/core@1.4.2
+
 ## 1.4.1
 
 ### Patch Changes
