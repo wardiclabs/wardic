@@ -346,6 +346,7 @@ const readerOf = (registry: AtomRegistry.AtomRegistry, containers: (element: Ele
     const element = UndefinedOr.match(options.container as Element | undefined, { onUndefined: pageOf, onDefined: (given) => given })
     const container = yield* containers(element)
     const measure = measureOf(element, options)
+    const target = options.target as Element | undefined
     let last = measure()
     // Mounted while read, not kept alive: a kept-alive Atom's node never leaves the registry.
     const atom = Atom.make(last)
@@ -356,6 +357,9 @@ const readerOf = (registry: AtomRegistry.AtomRegistry, containers: (element: Ele
     // run of throws, its flag cleared only when it's set.
     let failing = false
     const read = (): void => {
+      // A target off the page isn't measured (#1081): a detached element read as 1, so its values hold
+      // where they were until it's back, or a new one is given. Its removal fires its `ResizeObserver`.
+      if (Predicate.isNotUndefined(target) && !target.isConnected) return
       const next = measure()
       if (sameScroll(last, next)) return
       last = next
@@ -376,7 +380,7 @@ const readerOf = (registry: AtomRegistry.AtomRegistry, containers: (element: Ele
         }),
     )
     // A target's own size moves its offsets (#239): watched while this reader reads.
-    yield* Option.match(Option.fromUndefinedOr(options.target as Element | undefined), {
+    yield* Option.match(Option.fromUndefinedOr(target), {
       onNone: () => Effect.void,
       onSome: (target) => Effect.acquireRelease(Effect.sync(() => container.watch(target)), (unwatch) => Effect.sync(unwatch)),
     })
