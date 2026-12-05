@@ -17,7 +17,7 @@
  *
  * @deprecated Solid 1's binding, deprecated and frozen: it goes at Wardic's next major. Solid 2's is `@wardic/solid` (#566).
  */
-export const VERSION = "3.0.0-next.3"
+export const VERSION = "3.0.0-next.4"
 
 /**
  * `WardicProvider` (one Effect runtime + `AtomRegistry` per ADR-0006), the

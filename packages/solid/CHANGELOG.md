@@ -1,5 +1,25 @@
 # @wardic/solid
 
+## 3.0.0-next.4
+
+### Minor Changes
+
+- 19aea02: A ward is a subject wherever Wardic takes an element to animate: `createAnimate`'s `animate(ward, target, options?)`, a sequence's `[ward, target, options?]` (a `createWards` row too, though a ward is a function, which a Segment's first part otherwise makes a function Segment), and `createScroll({ target: ward })`, which follows the ward to another element. The run moves the ward's Subject, the element it's on when `animate` is called; the keys it moves stay where it leaves them until the ward's own target for them changes, and a gesture plays over it, a hover on one of its keys taking that key. A ward that's leaving starts nothing, its controls resolving at once, and so does one with no Subject on the page (not rendered yet, its `show` false, or gone), which development reports, `WARDIC_RUN_WITHOUT_SUBJECT`, once for the ward. Solid 2's `WardicAnimate`, `WardicAnimationSequence`, `WardicSegment`, `WardicElementSegment` and `WardicAnimationSubject` name the ward. The ward gains no member and a rune no key.
+
+### Patch Changes
+
+- f020c7e: `createScroll`'s values hold where they were while its `target` is off the page (#1081). A target taken off by a `<Show>`, say, sent the progress to 1, where it stayed however the container scrolled: the DOM's `ScrollSource` went on measuring the detached element. It no longer measures a target that isn't on the page, so the values hold until it's back, and a `target` given as an accessor follows the next one, as before.
+- 778297c: Deprecated on Solid 2's main entry, going at 3.0, each naming what takes its place in `@wardic/solid/hooks`: `ward(config)`, `w.*` and `wardic.*` (`createWard`), with the types and helpers that serve them alone (`useVariantContext`, `WardicVariantContext`, `isWardicComponent`, `unwrapWardicComponent`, `isValidWardicProp`, `WardicMotionProps`); the main entry's `createPresence()` (`createPresenceRef()`); `reorderGroup`, `reorderItem`, `<Reorder.Group>`, `<Reorder.Item>` and `<Reorder.Grip>` (`createReorder`, `list.item(value)`, `createGrip(row)`); `createDragControls` (`createGrip`); and `createHover`, `createPress`, `createFocus` and `createDrag` (a ward's `hovering()`, `pressing()`, `focusing()` and `dragging()`). They work as before until then; an editor strikes them through. `<Reorder.BatchGroup>` and `<Reorder.BatchItem>` are unchanged.
+- e39a742: A `createPresence` over a changing value no longer gets stuck when the value's element holds wards (#1090). The value on the page left and the next one never came. A ward inside the value with no exit of its own, taken along to leave with it, read its first run as its mount and never landed, so the value's leave held for it from then on. And what one value's leave took along, the wards inside its element and the followers with an exit of their own, was kept for every value after it, so a ward gone with an old value held each later leave. A ward a leave takes along now starts as shown, its first run its leave; the wards inside are kept for the element they were taken from, and a follower holds its leader's leaves while it follows.
+- Updated dependencies [4b98c6e]
+- Updated dependencies [f020c7e]
+- Updated dependencies
+- Updated dependencies [19aea02]
+- Updated dependencies [32a2db8]
+- Updated dependencies [a129066]
+  - @wardic/dom@1.5.0-next.4
+  - @wardic/core@1.5.0-next.4
+
 ## 3.0.0-next.3
 
 ### Minor Changes
