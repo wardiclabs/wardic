@@ -138,6 +138,8 @@ A string carrying one or more numbers among other text: an SVG `d` or `points`, 
 Two complex values blend when they hold the same count of colours and the start holds at least as many numbers as the target. The first colour blends with the first colour and the first number with the first number, and so on, written in the target's structure, so `rgba(0, 0, 0, 0.2) 0px 1px 2px 0px` blends with `0px 8px 24px rgba(0, 0, 0, 0.3)`. Any other two are a **Discrete pair**.
 
 A shadow (`boxShadow`, `textShadow`) is a list of shadows, matched one by one. A length missing from a shadow counts as 0, CSS's own default, and a shadow missing from one end grows from its **Animatable none**.
+
+A filter (`filter`, `backdropFilter`) is a list of functions, matched by name, each spelt one way first (`110%` is `1.1`, `0.5turn` is `180deg`). A list whose names are the other's first ones grows the functions it lacks from their identity, as its **Animatable none** does. Two lists whose names differ, or that hold a `url()`, are a **Discrete pair** (#1085, CSS's rule).
 _Avoid_: path (a path is one kind of complex value).
 
 **Easing**:

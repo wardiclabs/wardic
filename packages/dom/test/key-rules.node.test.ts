@@ -13,6 +13,13 @@
 //   each was a Discrete pair: all of AN1–AN14 but the guards (AN8, AN14) failed before it. AN15 (a
 //   `var()` in the template) failed before #160. Motion's runtime for the same pairs:
 //   `.tmp/vel/none-drive.ts` (framer-motion 13.4.0).
+// - FL1–FL10, `filterLists` (#1085; CSS Filter Effects 1, "Interpolation of Filters"): two filter
+//   lists blend function by function, a list whose names start the other's taking the other's
+//   functions at their identity, each function in one spelling first; lists whose names differ
+//   switch at the first frame with a warning. The expected values are the browser's (Chromium,
+//   each pair through Web Animations), but for the switch, which the browser makes at 50%. Before
+//   #1085 every one but the guard (FL10) failed: a list that grew switched, one that shrank or
+//   changed its functions blended number by number, whatever the functions were called.
 //
 // Moved from `@wardic/test` (DV1–DV7, `spring-blend` SB5 as DV8, AN1–AN14) when the rules moved out of
 // core: the Test Environment stays CSS-free.
@@ -25,6 +32,7 @@ import { TestClock, testLayer } from "@wardic/test"
 import { expect, it } from "@effect/vitest"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
+import * as Logger from "effect/Logger"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 
@@ -334,5 +342,164 @@ it.effect("AN14 (guard): pairs with no empty end and no shadow list blend as bef
     expect((yield* frames({ color: "#000000" }, { color: "#ffffff" })).at(-1)).toBe("rgb(255, 255, 255)")
     expect((yield* frames({ width: "0px" }, { width: "100px" }))[1]).toBe("50px")
     expect((yield* frames({ boxShadow: "0px 0px 10px" }, { boxShadow: "0px 0px 20px" }))[1]).toBe("0px 0px 15px")
+  }),
+)
+
+/** A warning an effect logged: its message and annotations. */
+interface Warning {
+  readonly message: unknown
+  readonly annotations: Record<string, unknown>
+}
+
+/** `effect`'s result, with the warnings it logged. */
+const withWarnings = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.suspend(() => {
+    const warnings: Array<Warning> = []
+    const capture = Logger.map(Logger.formatStructured, (structured) => {
+      if (structured.level === "WARN") warnings.push({ message: structured.message, annotations: structured.annotations })
+    })
+    return Effect.map(Effect.provide(effect, Logger.layer([capture])), (result) => ({ result, warnings }))
+  })
+
+/** Each number in a written value to 6 places: core's lerp writes a float's noise (`1.0750000000000002`) where the browser writes `1.075`. */
+const rounded = (values: ReadonlyArray<unknown>) =>
+  values.map((value) => String(value).replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/g, (n) => String(Number(Number(n).toFixed(6)))))
+
+/** One key's values over each 1 s linear tween in turn, all on one registry. */
+const legsOnOneRegistry = (legs: ReadonlyArray<readonly [Values.Values, Values.Values]>) =>
+  Effect.forEach(legs, ([from, to]) =>
+    Effect.map(
+      Stream.runCollect(Machine.animateValues(from, to, { duration: 1, ease: Easing.linear }).pipe(Effect.map(Machine.toStream), Stream.unwrap)),
+      (fs) => Array.from(fs, (f) => f.value[keyOf(to)]),
+    )).pipe(Effect.provide(DomInterpolators.layer), Effect.provide(testLayer(legs.flatMap(() => quarter))))
+
+it.effect("FL1: a filter that gains a function grows it from its identity, the rest blending function by function", () =>
+  Effect.gen(function* () {
+    expect(rounded(yield* frames({ filter: "grayscale(1)" }, { filter: "grayscale(0) brightness(1.1)" }))).toEqual([
+      "grayscale(0.75) brightness(1.025)",
+      "grayscale(0.5) brightness(1.05)",
+      "grayscale(0.25) brightness(1.075)",
+      "grayscale(0) brightness(1.1)",
+    ])
+  }),
+)
+
+it.effect("FL2: a filter that loses a function takes it back to its identity, and lands as given", () =>
+  Effect.gen(function* () {
+    expect(rounded(yield* frames({ filter: "grayscale(0) brightness(1.1)" }, { filter: "grayscale(1)" }))).toEqual([
+      "grayscale(0.25) brightness(1.075)",
+      "grayscale(0.5) brightness(1.05)",
+      "grayscale(0.75) brightness(1.025)",
+      "grayscale(1)",
+    ])
+  }),
+)
+
+it.effect("FL3: a start read from a stylesheet (Tailwind's brightness-0) grows the function it lacks: brightness(0) → brightness(0) invert(1)", () =>
+  Effect.gen(function* () {
+    expect(yield* frames({ filter: "brightness(0)" }, { filter: "brightness(0) invert(1)" })).toEqual([
+      "brightness(0) invert(0.25)",
+      "brightness(0) invert(0.5)",
+      "brightness(0) invert(0.75)",
+      "brightness(0) invert(1)",
+    ])
+  }),
+)
+
+it.effect("FL4: a function spelt two ways blends as one: % and numbers, an angle's units, empty brackets", () =>
+  Effect.gen(function* () {
+    expect(yield* frames({ filter: "brightness(110%)" }, { filter: "brightness(1.2)" })).toEqual([
+      "brightness(1.125)",
+      "brightness(1.15)",
+      "brightness(1.175)",
+      "brightness(1.2)",
+    ])
+    // The last frame writes the target as given.
+    expect(yield* frames({ filter: "brightness(1.2)" }, { filter: "brightness(110%)" })).toEqual([
+      "brightness(1.175)",
+      "brightness(1.15)",
+      "brightness(1.125)",
+      "brightness(110%)",
+    ])
+    expect((yield* frames({ filter: "grayscale(100%)" }, { filter: "grayscale(0)" }))[1]).toBe("grayscale(0.5)")
+    expect((yield* frames({ filter: "hue-rotate(0.5turn)" }, { filter: "hue-rotate(90deg)" }))[1]).toBe("hue-rotate(135deg)")
+    expect((yield* frames({ filter: "hue-rotate(100grad)" }, { filter: "hue-rotate(0deg)" }))[1]).toBe("hue-rotate(45deg)")
+    expect((yield* frames({ filter: "hue-rotate(0)" }, { filter: "hue-rotate(90deg)" }))[1]).toBe("hue-rotate(45deg)")
+    expect((yield* frames({ filter: "grayscale()" }, { filter: "grayscale(0)" }))[1]).toBe("grayscale(0.5)")
+    expect((yield* frames({ filter: "blur(4px)" }, { filter: "blur()" }))[1]).toBe("blur(2px)")
+    expect((yield* frames({ filter: "blur(4px)" }, { filter: "blur(0)" }))[1]).toBe("blur(2px)")
+  }),
+)
+
+it.effect("FL5: a drop-shadow short of a blur takes 0px, either way, its colour first as the browser writes it", () =>
+  Effect.gen(function* () {
+    const three = "drop-shadow(8px 8px 8px rgb(0, 0, 255))"
+    const two = "drop-shadow(4px 4px rgb(255, 0, 0))"
+    expect((yield* frames({ filter: three }, { filter: two }))[1]).toBe("drop-shadow(rgb(128, 0, 128) 6px 6px 4px)")
+    expect((yield* frames({ filter: three }, { filter: two })).at(-1)).toBe(two)
+    expect((yield* frames({ filter: two }, { filter: three }))[1]).toBe("drop-shadow(rgb(128, 0, 128) 6px 6px 4px)")
+    // A shadow gained grows from the other end's own colour at alpha 0, with its lengths.
+    expect((yield* frames({ filter: "blur(0px)" }, { filter: "blur(0px) drop-shadow(rgb(0, 0, 0) 0px 4px 8px)" }))[1]).toBe(
+      "blur(0px) drop-shadow(rgba(0, 0, 0, 0.5) 0px 2px 4px)",
+    )
+  }),
+)
+
+it.effect("FL6: an interrupted run, starting partway through a gained function, blends back from where it was", () =>
+  Effect.gen(function* () {
+    expect((yield* frames({ filter: "grayscale(0.5) brightness(1.05)" }, { filter: "grayscale(1)" }))[1]).toBe("grayscale(0.75) brightness(1.025)")
+  }),
+)
+
+it.effect("FL7: backdropFilter and the prefixed keys take the rule, by either name", () =>
+  Effect.gen(function* () {
+    const from = "grayscale(1)"
+    const to = "grayscale(0) brightness(1.1)"
+    expect((yield* frames({ backdropFilter: from }, { backdropFilter: to }))[1]).toBe("grayscale(0.5) brightness(1.05)")
+    expect((yield* frames({ "backdrop-filter": from }, { "backdrop-filter": to }))[1]).toBe("grayscale(0.5) brightness(1.05)")
+    expect((yield* frames({ "-webkit-backdrop-filter": from }, { "-webkit-backdrop-filter": to }))[1]).toBe("grayscale(0.5) brightness(1.05)")
+    expect((yield* frames({ WebkitFilter: from }, { WebkitFilter: to }))[1]).toBe("grayscale(0.5) brightness(1.05)")
+  }),
+)
+
+it.effect("FL8: lists whose functions differ, or that hold a url(), switch at the first frame, with a warning naming both", () =>
+  Effect.gen(function* () {
+    const swapped = yield* withWarnings(frames({ filter: "blur(0px)" }, { filter: "saturate(1.5)" }))
+    expect(swapped.result).toEqual(["saturate(1.5)", "saturate(1.5)", "saturate(1.5)", "saturate(1.5)"])
+    expect(swapped.warnings).toHaveLength(1)
+    expect(swapped.warnings[0]?.annotations).toMatchObject({ key: "filter", from: "blur(0px)", to: "saturate(1.5)" })
+    expect(yield* frames({ filter: "saturate(1.5)" }, { filter: "blur(0px)" })).toEqual(["blur(0px)", "blur(0px)", "blur(0px)", "blur(0px)"])
+    // Out of order: the same functions, swapped.
+    expect((yield* frames({ filter: "blur(4px) grayscale(1)" }, { filter: "grayscale(0) blur(0px)" }))[0]).toBe("grayscale(0) blur(0px)")
+    const url = yield* withWarnings(frames({ filter: "url(#a)" }, { filter: "url(#a) blur(4px)" }))
+    expect(url.result).toEqual(["url(#a) blur(4px)", "url(#a) blur(4px)", "url(#a) blur(4px)", "url(#a) blur(4px)"])
+    expect(url.warnings).toHaveLength(1)
+  }),
+)
+
+it.effect("FL9: a pair that can't blend warns once per registry, however many runs it starts", () =>
+  Effect.gen(function* () {
+    const { result, warnings } = yield* withWarnings(
+      legsOnOneRegistry([
+        [{ filter: "blur(0px)" }, { filter: "saturate(1.5)" }],
+        [{ filter: "saturate(1.5)" }, { filter: "blur(0px)" }],
+        [{ filter: "blur(0px)" }, { filter: "saturate(1.5)" }],
+      ]),
+    )
+    expect(result.map((values) => values.at(-1))).toEqual(["saturate(1.5)", "blur(0px)", "saturate(1.5)"])
+    expect(warnings.map((w) => [w.annotations.from, w.annotations.to])).toEqual([
+      ["blur(0px)", "saturate(1.5)"],
+      ["saturate(1.5)", "blur(0px)"],
+    ])
+  }),
+)
+
+it.effect("FL10 (guard): lists with the same functions spelt alike blend as before, a url() among them too", () =>
+  Effect.gen(function* () {
+    expect((yield* frames({ filter: "brightness(110%)" }, { filter: "brightness(150%)" }))[1]).toBe("brightness(130%)")
+    expect((yield* frames({ filter: "blur(2px) grayscale(0)" }, { filter: "blur(4px) grayscale(1)" }))[1]).toBe("blur(3px) grayscale(0.5)")
+    expect((yield* frames({ filter: "url(#a) blur(0px)" }, { filter: "url(#a) blur(4px)" }))[1]).toBe("url(#a) blur(2px)")
+    const sheet = "drop-shadow(rgb(0, 0, 0) 0px 2px 4px)"
+    expect((yield* frames({ filter: sheet }, { filter: "drop-shadow(rgb(0, 0, 0) 0px 6px 12px)" }))[1]).toBe("drop-shadow(rgb(0, 0, 0) 0px 4px 8px)")
   }),
 )
