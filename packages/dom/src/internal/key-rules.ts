@@ -15,6 +15,13 @@
  *   missing from the start's shadow counts as 0, and a missing shadow grows from its zero. Either
  *   way the run's last Frame writes the target as given, so a shadow, filter or fill animated to
  *   `none` rests at `none`, with no stacking context, containing block or painted fill left.
+ * - **`filterLists`** (#1085; CSS Filter Effects 1, "Interpolation of Filters"): two filter lists
+ *   blend function by function, each function in the browser's computed spelling first (`110%` as
+ *   `1.1`, `0.5turn` as `180deg`, a drop-shadow's colour first and its omitted blur `0px`), a list
+ *   whose names start the other's taking the other's functions at their identity, as `none` does.
+ *   The run's last Frame writes the target as given. Lists whose names differ, or that hold a
+ *   `url()`, switch at the first frame with a warning, as a pair core can't blend does, not at 50%
+ *   as the browser does. Lists of the same functions spelt alike are left to core, as before.
  *
  * Each rule declines synchronously, allocating nothing, for a key it can't take: the registry asks
  * every rule for every key of every leg it builds. The blends they hand back are on the per-frame
@@ -24,6 +31,7 @@
  */
 import * as Interpolator from "@wardic/core/Interpolator"
 import * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
+import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
@@ -276,6 +284,158 @@ const prepare = (key: string, from: Value, to: Value): Option.Option<Prepared> =
   )
 }
 
+// --- Two filter lists (#1085) --------------------------------------------------------------------
+
+/** The filter functions taking an amount: a percentage reads as a number, and empty brackets as 1 (CSS's computed form). */
+const AMOUNT_FUNCTIONS: ReadonlySet<string> = new Set(["brightness", "contrast", "grayscale", "invert", "opacity", "saturate", "sepia"])
+
+/** Degrees in one of each angle unit, a bare number for a 0. */
+const DEGREES: ReadonlyMap<string, number> = new Map([["", 1], ["deg", 1], ["grad", 0.9], ["rad", 180 / Math.PI], ["turn", 360]])
+
+/** A number and its unit, the whole of an argument: `110%`, `0.5turn`, `4px`, `0`. Not `calc(…)`. */
+const QUANTITY_RE = /^(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)([a-z%]*)$/i
+
+/** Every number in a function, for its shape. */
+const NUMBERS_RE = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi
+
+/** Whitespace outside brackets: where a drop-shadow's colour and lengths part. */
+const TOP_LEVEL_SPACE_RE = /\s+(?![^(]*\))/
+
+/** A `var()`: `variableValues` resolves a Subject's own first, and core blends one as text, so the rule leaves a list holding one alone. */
+const hasVariable: Predicate.Predicate<string> = Str.includes("var(")
+
+/** A number and its unit alone: a drop-shadow's length, not its colour. */
+const isQuantity: Predicate.Predicate<string> = (part) => QUANTITY_RE.test(part)
+
+/** A filter function's name, in lower case. */
+const nameOf = (fn: string): string => Str.toLowerCase(Str.trim(fn.slice(0, Math.max(0, fn.indexOf("(")))))
+
+/** What a filter function's brackets hold, trimmed. */
+const argsOf = (fn: string): string => Str.trim(fn.slice(fn.indexOf("(") + 1, fn.lastIndexOf(")")))
+
+/** A `url()`, which no filter list blends through (CSS Filter Effects 1). */
+const isUrl = (fn: string): boolean => nameOf(fn) === "url"
+
+/** A filter's functions: `None` unless it's functions alone, none of them a `var()`. */
+const functionListOf = (value: string): Option.Option<ReadonlyArray<string>> => {
+  if (hasVariable(value)) return Option.none()
+  if (Str.isNonEmpty(Str.trim(value.replace(FILTER_FUNCTION_RE, "")))) return Option.none()
+  return Option.liftPredicate(filterFunctionsOf(value), Arr.isReadonlyArrayNonEmpty)
+}
+
+/** A filter with its numbers taken out: two of one shape are the same functions spelt alike, which blend number by number as written. */
+const shapeOf = (value: string): string => Str.toLowerCase(value).replace(NUMBERS_RE, "#")
+
+/** One list's names the other's first ones, with no `url()` in either: lists CSS blends. */
+const namesAgree = (froms: ReadonlyArray<string>, tos: ReadonlyArray<string>): boolean => {
+  if (Arr.some(froms, isUrl) || Arr.some(tos, isUrl)) return false
+  return Arr.every(Arr.zip(froms, tos), ([a, b]) => nameOf(a) === nameOf(b))
+}
+
+/** An amount as a number: `110%` is `1.1`, and empty brackets `1`. */
+const amountOf = (args: string): string => {
+  if (Str.isEmpty(args)) return "1"
+  if (Str.endsWith("%")(args)) return String(Number.parseFloat(args) / 100)
+  return args
+}
+
+/** An angle in degrees: `0.5turn` is `180deg`, and empty brackets or a bare 0 `0deg`. One it can't read, a `calc()`, as written. */
+const angleOf = (args: string): string => {
+  if (Str.isEmpty(args)) return "0deg"
+  const quantity = QUANTITY_RE.exec(args)
+  if (Predicate.isNull(quantity)) return args
+  const per = DEGREES.get(Str.toLowerCase(quantity[2]))
+  if (Predicate.isUndefined(per)) return args
+  return `${Number(quantity[1]) * per}deg`
+}
+
+/** A length, empty brackets or a bare 0 as `0px`. */
+const lengthOf = (arg: string): string => {
+  if (Str.isEmpty(arg) || arg === "0") return "0px"
+  return arg
+}
+
+/** A drop-shadow's arguments with its colour first, as the browser writes them, a bare 0 as `0px`. */
+const shadowArgsOf = (args: string): string => {
+  const parts = Arr.filter(args.split(TOP_LEVEL_SPACE_RE), Str.isNonEmpty)
+  return Arr.join(Arr.appendAll(Arr.filter(parts, Predicate.not(isQuantity)), Arr.map(Arr.filter(parts, isQuantity), lengthOf)), " ")
+}
+
+/**
+ * One function in the browser's computed spelling (CSS Filter Effects 1), so two spellings of one
+ * value blend as one: amounts as numbers, angles in degrees, empty brackets at their defaults, a
+ * drop-shadow's colour first. Any other function (`url()`) as written.
+ */
+const spellingOf = (fn: string): string => {
+  const name = nameOf(fn)
+  const args = argsOf(fn)
+  if (AMOUNT_FUNCTIONS.has(name)) return `${name}(${amountOf(args)})`
+  if (name === "hue-rotate") return `${name}(${angleOf(args)})`
+  if (name === "blur") return `${name}(${lengthOf(args)})`
+  if (name === "drop-shadow") return `${name}(${shadowArgsOf(args)})`
+  return fn
+}
+
+/** A drop-shadow with `missing` lengths more, each `0px`, after its own (its lengths come last once spelt). */
+const withLengths = (fn: string, missing: number): string => `${fn.slice(0, -1)}${Str.repeat(Math.max(0, missing))(" 0px")})`
+
+/** One function's pair: a drop-shadow short of a length takes `0px`, CSS's omitted blur. */
+const functionPair = (a: string, b: string): readonly [string, string] => {
+  if (nameOf(a) !== "drop-shadow") return [a, b]
+  const missing = numberCountOf(b) - numberCountOf(a)
+  return [withLengths(a, missing), withLengths(b, -missing)]
+}
+
+/** Two lists that can't blend: their names differ, or one holds a `url()`. */
+const CANT_BLEND = "can't blend"
+
+/** What two filter lists come to: a pair to blend by value, or `CANT_BLEND`. */
+type ListPair = Pair | typeof CANT_BLEND
+
+/**
+ * Two filter lists' pair (#1085; CSS Filter Effects 1, "Interpolation of Filters"): each function
+ * in one spelling, a drop-shadow short of a length taking `0px`, and the shorter list taking the
+ * longer's other functions at their identity, so the pair blends function by function. `CANT_BLEND`
+ * when one list's names aren't the other's first ones, or a list holds a `url()`. `None` when a
+ * list isn't functions alone: the rule declines. (Lists of the same functions spelt alike never
+ * reach it: `mayBlendLists` declines them.)
+ */
+const listPairOf = (from: string, to: string): Option.Option<ListPair> =>
+  Option.flatMap(Option.all([functionListOf(from), functionListOf(to)]), ([froms, tos]): Option.Option<ListPair> => {
+    if (!namesAgree(froms, tos)) return Option.some(CANT_BLEND)
+    const as = Arr.map(froms, spellingOf)
+    const bs = Arr.map(tos, spellingOf)
+    const pairs = Arr.makeBy(Math.max(as.length, bs.length), (i) =>
+      functionPair(
+        Option.getOrElse(Arr.get(as, i), () => filterFunctionAtIdentity(bs[i])),
+        Option.getOrElse(Arr.get(bs, i), () => filterFunctionAtIdentity(as[i])),
+      ))
+    return Option.some([Arr.join(Arr.map(pairs, ([a]) => a), " "), Arr.join(Arr.map(pairs, ([, b]) => b), " ")])
+  })
+
+/**
+ * Whether the filter-list rule may apply: two strings of a filter key, neither an empty end, not the
+ * same functions spelt alike. Allocation-free until the key's a filter's (#460).
+ */
+const mayBlendLists = (key: string, from: string, to: string): boolean =>
+  from !== to && isFilterKey(key) && !isEmptyWord(from) && !isEmptyWord(to) && shapeOf(from) !== shapeOf(to)
+
+/** How many pairs a registry keeps having warned of before it starts over, as its cache does (ADR-0026, decision 9). */
+const WARNED_CAPACITY = 1024
+
+/** The pairs each registry has warned can't blend, by its `resolve`: one warning per pair and registry, as core's own (ADR-0026, decision 9). */
+// Module state (#460, Q7): a cache keyed by what it caches: each registry's warned pairs, held weakly by its `resolve`, bounded.
+const warnedBy = new WeakMap<InterpolatorRegistry.ResolveByValue, Set<string>>()
+
+/** The pairs `resolve`'s registry has warned of. */
+const warnedOf = (resolve: InterpolatorRegistry.ResolveByValue): Set<string> => {
+  const warned = warnedBy.get(resolve)
+  if (Predicate.isNotUndefined(warned)) return warned
+  const made = new Set<string>()
+  warnedBy.set(resolve, made)
+  return made
+}
+
 // --- The blends the rules hand back: on the per-frame path ---------------------------------------
 
 /** One pair's blend, by value. */
@@ -286,6 +446,14 @@ const holdUntilDone =
   (from: Value, to: Value): InterpolatorRegistry.KeyBlend =>
   (_t, done) => {
     if (done) return to
+    return from
+  }
+
+/** A pair that can't blend: its start at 0, then its target from the first frame past it (ADR-0024, decision 3). Per frame: a statement `if`. */
+const switchAtStart =
+  (from: Value, to: Value): InterpolatorRegistry.KeyBlend =>
+  (t, done) => {
+    if (done || t > 0) return to
     return from
   }
 
@@ -353,5 +521,42 @@ export const animatableNone: InterpolatorRegistry.KeyRule = {
       )),
 }
 
+/**
+ * Two filter lists that can't blend switch at the first frame, warning once per pair and registry, as
+ * a pair core can't blend does (ADR-0024, decision 3; ADR-0026, decisions 4 and 9). The warning is
+ * core's coded diagnostic (solid-next), naming both lists in its line as well as its annotations.
+ */
+const cantBlend = (key: string, from: string, to: string, resolve: InterpolatorRegistry.ResolveByValue): Effect.Effect<InterpolatorRegistry.KeyBlend> =>
+  Effect.suspend(() => {
+    const blend = switchAtStart(from, to)
+    const warned = warnedOf(resolve)
+    const pair = `${from}\n${to}`
+    if (warned.has(pair)) return Effect.succeed(blend)
+    if (warned.size >= WARNED_CAPACITY) warned.clear()
+    warned.add(pair)
+    return Diagnostic.report(
+      "WARDIC_CANT_BLEND",
+      `can't blend \`${from}\` into \`${to}\`: their functions differ, so it switches at the first frame. Give both the same functions, in order.`,
+    ).pipe(Effect.annotateLogs({ key, from, to }), Effect.as(blend))
+  })
+
+/**
+ * Two filter lists blend as CSS blends them (#1085): function by function, each in one spelling, a
+ * list whose names start the other's taking the other's functions at their identity; the run's last
+ * Frame writes the target as given. Lists whose names differ, or that hold a `url()`, switch at the
+ * first frame with a warning. Asked after `animatableNone`, which takes an empty end.
+ */
+export const filterLists: InterpolatorRegistry.KeyRule = {
+  name: "filter lists",
+  blend: (key, from, to, resolve) => {
+    if (!Predicate.isString(from) || !Predicate.isString(to)) return Option.none()
+    if (!mayBlendLists(key, from, to)) return Option.none()
+    return Option.map(listPairOf(from, to), (pair) => {
+      if (pair === CANT_BLEND) return cantBlend(key, from, to, resolve)
+      return Effect.map(resolve(pair[0], pair[1]), (blend) => landOn(blend, to))
+    })
+  },
+}
+
 /** The DOM's Key rules, in the order they're asked. */
-export const keyRules: ReadonlyArray<InterpolatorRegistry.KeyRule> = [visibility, animatableNone]
+export const keyRules: ReadonlyArray<InterpolatorRegistry.KeyRule> = [visibility, animatableNone, filterLists]

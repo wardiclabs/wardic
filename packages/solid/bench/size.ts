@@ -203,6 +203,11 @@ const GATE = 1.01
  * minified code out and 0.2 KB of dom's in, its table's six and the twins they run as, in every app with a Wardic
  * element. One twin for all of them saved 6 B and kept the same budget over. The other four hold, `s1-slim` by 4 B,
  * and every app is within the 1% gate, at +0.0% to +0.1%.
+ * #1085 raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 99.5, 122.2 and 202.7, by what they measured, 99.50,
+ * 122.14 and 202.67 (823, 837 and 845 B gzip over `main`'s): two filter lists blend function by function, as CSS
+ * blends them (ADR-0035, *Amendment (#1085)*), dom's 2.0–2.1 KB of it minified in every app with the DOM's Key
+ * rules, which all three were at the budget of. `t2-stage` and `t2-features`, which carry none, hold, and every app
+ * is within the 1% gate, at +0.0% to +0.9%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -229,7 +234,11 @@ const GATE = 1.01
 // merged in after (2026-12-02): each also carries main's own raise for its core and dom (#1028, #1048, #1050, #1046,
 // #1002), 0.4 KB on `s1-slim`, `s2-slim` and `f-slim`, 0.9 on `t2-stage` and `t2-features`. `s2-slim` raised again
 // with the `w.<tag>` apps for the coded diagnostics (solid-next, 2026-12-03, the owner's word): see W_TAG_BUDGETS.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 139.2, "f-slim": 202.7, "t2-stage": 249.1, "t2-features": 257.1 }
+// Main merged in again (2026-12-05), a PR at a time so each push to the branch stays within the 1% gate, each raising
+// these by what they grew, to the nearest 0.1 KB, so each keeps its room: #1085's filter lists `s1-slim`, `s2-slim`
+// and `f-slim` by 0.8, 0.9 and 0.9 (main's own raise 0.8), their warning a coded diagnostic 47 B gzip more than
+// main's plain one on `s1-batch`, at +0.98% the nearest app to the gate.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.2, "s2-slim": 140.1, "f-slim": 203.6, "t2-stage": 249.1, "t2-features": 257.1 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -249,17 +258,19 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.4, "s2-slim": 
  * `Diagnostic` and `Report`, Solid's `diagnostics.ts`), the rest the codes at their sites and the fixes core's and
  * dom's messages carry, which have no `DEV` to drop them. The provider's page fix was moved under Solid's `DEV`
  * first, as `messages.ts`'s are: 0.16 KB minified.
+ * Main merged in again (2026-12-05), a PR at a time, each raising these by what they grew, to the nearest 0.1 KB,
+ * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 143.5,
-  "s2-layout": 162.3,
-  "s2-hover": 144.1,
-  "s2-drag": 150.8,
-  "s2-dom-animation": 145.8,
-  "s2-dom-max": 179.9,
-  "s2-scroll": 147.8,
-  "s2-reorder": 187.2,
-  "s2-routes": 151.3,
+  "s2-colors": 144.4,
+  "s2-layout": 163.2,
+  "s2-hover": 144.9,
+  "s2-drag": 151.6,
+  "s2-dom-animation": 146.7,
+  "s2-dom-max": 180.8,
+  "s2-scroll": 148.6,
+  "s2-reorder": 188.1,
+  "s2-routes": 152.3,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

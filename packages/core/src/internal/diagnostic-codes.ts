@@ -12,9 +12,9 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     code: "WARDIC_CANT_BLEND",
     group: "Style",
     summary: "Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.",
-    why: "An animation moves through the values between its two ends. `10px` and `2em`, or two lists of different lengths, are read by the same interpolator but have no values between them, so Wardic switches at the first frame, as Motion does for values too different to mix.",
-    repair: "Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order.",
-    notes: ["ADR-0026 decision 4"],
+    why: "An animation moves through the values between its two ends. `10px` and `2em`, two lists of different lengths, or two filters whose functions differ (`blur(4px)` and `saturate(1.5)`), are read by the same interpolator but have no values between them, so Wardic switches at the first frame, as Motion does for values too different to mix. A filter whose functions start the other's is the exception: the shorter list takes the rest at their identity, as CSS blends them.",
+    repair: "Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order. For a filter, the same functions in the same order, or one list the other's first functions, with no `url()` in either.",
+    notes: ["ADR-0026 decision 4, ADR-0035 Amendment (#1085)"],
   },
   {
     code: "WARDIC_CALLBACK_THREW",

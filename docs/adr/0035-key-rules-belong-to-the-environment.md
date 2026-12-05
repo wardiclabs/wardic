@@ -143,3 +143,18 @@ Grilled 2026-10-13 (Q1 split #158 out, fixed first in PR #159):
   - no depth limit;
   - no bracket balance;
   - each of the three leg builders unwrapped.
+
+## Amendment (#1085, 2026-12-04): two filter lists, a third DOM rule
+
+Two filter lists blended through core's complex tier number by number, whatever their functions were called. A list that grew (`grayscale(1)` → `grayscale(0) brightness(1.1)`) switched at the first frame, its start short of numbers. One that shrank, or changed a function, blended silently and wrong: `grayscale(0) brightness(1.1)` → `grayscale(1)` dropped the brightness at once, and `blur(0px)` → `saturate(1.5)` painted `saturate(0.375)` at 25%. Two spellings of one value blended as one number: `brightness(110%)` → `brightness(1.2)` painted `brightness(55.6)` at 50%. CSS Filter Effects 1's "Interpolation of Filters" blends the same functions pairwise, pads a list that is the start of the other with identity values, and is discrete otherwise. The browser, through Web Animations, does that (Chromium). So does Motion by default, since it hands `filter` to Web Animations; its own blend, which an `onUpdate` forces, gives core's numbers (motion 13.5.0).
+
+The DOM gains a third Key rule, **`filterLists`** (`@wardic/dom/DomKeyRules`, in `all` after `animatableNone`, which keeps the empty end), for the four filter keys:
+1. **One spelling first,** the browser's computed one: an amount's `%` as a number, an angle in degrees, empty brackets at their defaults, a drop-shadow's colour first and a bare 0 length as `0px`.
+2. **A drop-shadow short of a length takes `0px`,** at either end: CSS's omitted blur.
+3. **A list whose names are the other's first ones** takes the other's further functions at their identity, as the Animatable none does: a drop-shadow at the other end's own colour at alpha 0, with its lengths. The pair then blends by value, and the run's last Frame writes the target as given.
+4. **Lists whose names differ, or that hold a `url()`, switch at the first frame,** with a warning, once per pair and registry, as a pair core can't blend does (ADR-0024, decision 3; ADR-0026, decisions 4 and 9). Rejected: the browser's switch at 50%, which no other pair Wardic can't blend makes.
+5. **Lists of the same functions spelt alike are left to core,** as before, a `url()` among them too: they blend number by number as written. So does a list holding a `var()`, which `variableValues` resolves first when it's the Subject's own.
+
+Left out, for #1086 and the element-bound follow-up it names: a length's unit (`blur(1em)` → `blur(4px)` still blends as one number), a colour name inside a drop-shadow, and `currentcolor`.
+
+**Pinned by:** `@wardic/dom` FL1–FL10 (`key-rules.node.test.ts`; FL10 a guard, the rest failing before), the values the browser's; solid FB1 (`filter-lists.browser.test.tsx`, Chromium), a start read from Tailwind's `brightness-0` growing an invert, which switched before.
