@@ -438,14 +438,66 @@ const slotsOf = (kinds: Readonly<Record<string, Kind>>, from: Complex, to: Compl
     )))
 }
 
+/** A number's unit in a complex value: the letters, or `%`, written straight after it. */
+// #1086.
+const UNIT_AFTER_RE = /^[a-z%]*/i
+
+/** The unit the text after a number starts with: `"px"` for `"px 4px"`, `""` for none. */
+const unitAfter = (part: string): string => pipe(part, Str.match(UNIT_AFTER_RE), Option.map(([unit]) => unit), Option.getOrElse(() => ""))
+
+/** A decoded value's numbers' units, each in the order it's written: `""` for a number with none. */
+const unitsOf = (complex: Complex): ReadonlyArray<string> =>
+  Arr.flatMap(complex.tokens, (token, i): ReadonlyArray<string> => {
+    if (Predicate.isNumber(token)) return [unitAfter(complex.parts[i + 1])]
+    return []
+  })
+
+/** Two units that pair as they are: the same in any case, or one of them absent. */
+const pairAsWritten = (fromUnit: string, toUnit: string): boolean =>
+  Str.isEmpty(fromUnit) || Str.isEmpty(toUnit) || Str.toLowerCase(fromUnit) === Str.toLowerCase(toUnit)
+
+/**
+ * The unit the target's number is written in, against the start's number it blends from (#1086): its
+ * own, when the two units pair as written or the start's number is a zero; the start's, when the
+ * target's number is the zero, to the end, since a zero is a zero in either unit; `None` for two other
+ * units, which can't blend.
+ */
+const unitFor = (from: number, fromUnit: string, to: number, toUnit: string): Option.Option<string> => {
+  if (pairAsWritten(fromUnit, toUnit) || from === 0) return Option.some(toUnit)
+  if (to === 0) return Option.some(fromUnit)
+  return Option.none()
+}
+
+/**
+ * The parts a blend writes: the target's, each number's unit checked against the start's number it
+ * blends from (`unitFor`). `None` when a pair of numbers can't blend. In range by construction:
+ * `matches` held first. Built when a stream is built: one pass, counting the numbers as it goes.
+ */
+// #1086.
+const partsOf = (from: Complex, to: Complex): Option.Option<ReadonlyArray<string>> => {
+  const fromNumbers = numbersOf(from)
+  const fromUnits = unitsOf(from)
+  const read = { numbers: 0 }
+  const after = Option.all(Arr.map(to.tokens, (token, i): Option.Option<string> => {
+    const part = to.parts[i + 1]
+    if (!Predicate.isNumber(token)) return Option.some(part)
+    const n = read.numbers++
+    const toUnit = unitAfter(part)
+    return Option.map(unitFor(fromNumbers[n], fromUnits[n], token, toUnit), (unit) => unit + Str.slice(toUnit.length)(part))
+  }))
+  return Option.map(after, (parts) => Arr.prepend(parts, to.parts[0]))
+}
+
 /**
  * The complex value kind, for an Environment's text spans and kinds of token: a string with numbers or
  * tokens among other text, as a path's, a shadow's or a gradient's, blended token by token, as Motion's
  * `mixComplex`. Two blend when they hold the same count of each kind and the
  * start has at least as many numbers as the target: the n-th number with the n-th, and the n-th token
  * of a kind with the n-th of it, written in the target's text: a shadow with a colour and three
- * lengths blends into another with a colour and three lengths, wherever each writes its colour. Any
- * other two can't: a Discrete pair, switched to the target at the first frame, with a warning.
+ * lengths blends into another with a colour and three lengths, wherever each writes its colour. Two
+ * paired numbers' units, the letters or `%` written straight after each, must be the same, or one
+ * absent, or one number a zero, which takes the other's (#1086): `"2 1em"` and `"2 4px"` can't blend.
+ * Any other two can't: a Discrete pair, switched to the target at the first frame, with a warning.
  *
  * Two paths with the same commands morph; paths with different commands don't. Register it last, so
  * the specific kinds win: `"10px"` is a unit, and a lone colour `@wardic/dom`'s colour kind. As Motion's,
@@ -474,7 +526,7 @@ export const complexWith = (options: ComplexOptions): Entry<Complex, string> => 
     format: formatComplexWith(kinds),
     blend: (from, to) =>
       Bool.match(matches(from, to), {
-        onTrue: () => Option.map(slotsOf(byName, from, to), (slots) => blendSlots(to.parts, slots)),
+        onTrue: () => Option.flatMap(partsOf(from, to), (parts) => Option.map(slotsOf(byName, from, to), (slots) => blendSlots(parts, slots))),
         onFalse: () => Option.none(),
       }),
   }

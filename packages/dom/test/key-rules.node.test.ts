@@ -327,10 +327,11 @@ it.effect("AN15: a shadow holding a var() keeps the variable as written on its w
       "0px 0px 1px var(--gray-500)",
       "none",
     ])
+    // A name is a colour since #1086, written as one on the way, as a hex is; the last frame writes the target as given.
     expect(yield* frames({ "box-shadow": "0px 0px 2px red, 0px 0px 4px var(--gray-500)" }, { "box-shadow": "0px 0px 8px red" })).toEqual([
-      "0px 0px 3.5px red, 0px 0px 3px var(--gray-500)",
-      "0px 0px 5px red, 0px 0px 2px var(--gray-500)",
-      "0px 0px 6.5px red, 0px 0px 1px var(--gray-500)",
+      "0px 0px 3.5px rgb(255, 0, 0), 0px 0px 3px var(--gray-500)",
+      "0px 0px 5px rgb(255, 0, 0), 0px 0px 2px var(--gray-500)",
+      "0px 0px 6.5px rgb(255, 0, 0), 0px 0px 1px var(--gray-500)",
       "0px 0px 8px red",
     ])
   }),

@@ -1,0 +1,6 @@
+---
+"@wardic/core": patch
+"@wardic/dom": patch
+---
+
+A string value's numbers blend in their own units, and a colour's name blends as a colour (#1086). Two ends in different units blended as one number before: `blur(1em)` → `blur(4px)` started at `blur(1px)`, not the 16px it was. Such a pair now switches at the first frame, with a warning: give both ends in one unit. A zero takes the other end's unit, so `inset(10%)` → `inset(0px)` passes `inset(5%)`. In a shadow, a gradient or a drop-shadow, a colour's name, `red` or `transparent`, now fades into the other end's colour, where the colour switched at the first frame and the lengths blended alone. A name or a digit inside a `url()` or a quoted string stays as written.

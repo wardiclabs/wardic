@@ -155,6 +155,6 @@ The DOM gains a third Key rule, **`filterLists`** (`@wardic/dom/DomKeyRules`, in
 4. **Lists whose names differ, or that hold a `url()`, switch at the first frame,** with a warning, once per pair and registry, as a pair core can't blend does (ADR-0024, decision 3; ADR-0026, decisions 4 and 9). Rejected: the browser's switch at 50%, which no other pair Wardic can't blend makes.
 5. **Lists of the same functions spelt alike are left to core,** as before, a `url()` among them too: they blend number by number as written. So does a list holding a `var()`, which `variableValues` resolves first when it's the Subject's own.
 
-Left out, for #1086 and the element-bound follow-up it names: a length's unit (`blur(1em)` → `blur(4px)` still blends as one number), a colour name inside a drop-shadow, and `currentcolor`.
+Left out, for #1086 and the element-bound follow-up it names: a length's unit (`blur(1em)` → `blur(4px)` still blends as one number), a colour name inside a drop-shadow, and `currentcolor`. #1086 took the first two (ADR-0026, *Amendment (#1086)*): `blur(1em)` → `blur(4px)` switches at the first frame, with a warning, and a drop-shadow's name blends as a colour.
 
 **Pinned by:** `@wardic/dom` FL1–FL10 (`key-rules.node.test.ts`; FL10 a guard, the rest failing before), the values the browser's; solid FB1 (`filter-lists.browser.test.tsx`, Chromium), a start read from Tailwind's `brightness-0` growing an invert, which switched before.

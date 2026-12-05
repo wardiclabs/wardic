@@ -81,6 +81,38 @@ it("blends around an Environment's text spans; the target's spans are written (#
   expect(blendWith("0px 4px @a", "0px 8px")).toEqual(Option.none())
 })
 
+// Units (#1086): a number's unit is the letters, or `%`, written straight after it. Two paired
+// numbers blend when their units are the same, in any case, or one has none; a zero takes the other
+// end's unit; two other units can't blend.
+
+it("UN1: two numbers in different units, neither zero, can't blend", () => {
+  expect(blendOf("blur(1em)", "blur(4px)")).toEqual(Option.none())
+  expect(blendOf("0px 10px 1em", "0px 20px 4px")).toEqual(Option.none())
+  expect(blendOf("rotate(90deg) 0px", "rotate(0.5turn) 0px")).toEqual(Option.none())
+})
+
+it("UN2: a zero takes the other end's unit, the start's written to the end when the target's is the zero", () => {
+  expect(at("inset(0px 10px)", "inset(10% 20px)", 0.5)).toBe("inset(5% 15px)")
+  expect(at("inset(10% 20px)", "inset(0px 40px)", 0.5)).toBe("inset(5% 30px)")
+  expect(at("inset(10% 20px)", "inset(0px 40px)", 1)).toBe("inset(0% 40px)")
+  expect(at("0em 0px", "0px 4px", 0.5)).toBe("0px 2px")
+})
+
+it("UN3: units that are the same in any case blend, and a number with none pairs with any unit", () => {
+  expect(at("10PX 1em", "20px 2EM", 0.5)).toBe("15px 1.5EM")
+  expect(at("0 0 0", "4px 4px 8px", 0.5)).toBe("2px 2px 4px")
+  expect(at("4px 4px 8px", "0 0 0", 0.5)).toBe("2 2 4")
+  expect(at("1e3px 0px", "2e3px 0px", 0.5)).toBe("1500px 0px")
+})
+
+it("UN4: a path's command written against a number is compared as a unit is", () => {
+  expect(at("M0 0L10 10", "M0 0L20 20", 0.5)).toBe("M0 0L15 15")
+  expect(at("M0 0l10 10", "M0 0L20 20", 0.5)).toBe("M0 0L15 15")
+  expect(at("M5 5L10 10", "M5 5 L20 20", 0.5)).toBe("M5 5 L15 15")
+  // Two different commands against a number that isn't zero can't blend, as two paths with different commands can't.
+  expect(blendOf("M5 5L10 10", "M5 5T20 20")).toEqual(Option.none())
+})
+
 // Registry-backed: resolution order — `complex` only catches what the specific
 // interpolators don't.
 layer(InterpolatorRegistry.layer)("complex interpolator routing", (it) => {

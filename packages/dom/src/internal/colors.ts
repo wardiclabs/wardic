@@ -248,7 +248,8 @@ export const color = (mode = "rgb"): Interpolator.Entry<Color, string> => ({
 
 /**
  * A colour inside a longer value: a hex, or an `rgb()`, `rgba()`, `hsl()` or `hsla()`, as Motion's colour
- * token is. A named colour, `red`, isn't one: it stays part of the text around the tokens.
+ * token is. A named colour, `red`, isn't one, though the DOM's own complex values read names as colours
+ * too, by a pattern of their own (#1086).
  */
 // Motion's motion-dom value/types/utils/color-regex.ts at 16c6122; #61.
 export const COLOR_TOKEN = /#[\da-f]{3,8}|(?:rgb|hsl)a?\((?:-?[\d.]+%?[,\s]+){2}-?[\d.]+%?\s*(?:[,/]\s*)?(?:\b\d+(?:\.\d+)?|\.\d+)?%?\)/
