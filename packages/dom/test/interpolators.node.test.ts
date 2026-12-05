@@ -56,6 +56,25 @@ layer(DomInterpolators.layer)("the DOM's Interpolators (#158)", (it) => {
     }),
   )
 
+  it.effect("CU2: two CSS units of one type blend as a calc(), which the browser resolves as it blends them itself (#1086)", () =>
+    Effect.gen(function* () {
+      // The browser, through Web Animations: blur(16px), blur(13px), blur(10px) … blur(4px).
+      expect(yield* resolved("blur(1em)", "blur(4px)")).toEqual({
+        start: "blur(1em)",
+        first: "blur(calc(0.99em + 0.04px))",
+        half: "blur(calc(0.5em + 2px))",
+        end: "blur(4px)",
+      })
+      expect((yield* resolved("rotate(90deg) scale(2)", "rotate(0.5turn) scale(1)")).half).toBe("rotate(calc(45deg + 0.25turn)) scale(1.5)")
+      expect((yield* resolved("inset(10% 20px)", "inset(20px 10%)")).half).toBe("inset(calc(5% + 10px) calc(10px + 5%))")
+      expect((yield* resolved("0 1em 2em red", "0 4px 8px blue")).half).toBe("0 calc(0.5em + 2px) calc(1em + 4px) rgb(128, 0, 128)")
+      // Two types, a path's commands, and a unit it names against one it doesn't can't blend: the target at the first frame.
+      expect((yield* resolved("rotate(90deg) 0px", "rotate(4px) 0px")).first).toBe("rotate(4px) 0px")
+      expect((yield* resolved("M5 5L10 10", "M5 5T20 20")).first).toBe("M5 5T20 20")
+      expect((yield* resolved("go(100ms) 1", "go(2s) 2")).first).toBe("go(2s) 2")
+    }),
+  )
+
   it.effect("CV3 (guard): the other tiers are core's, in core's order, with the DOM's colours before unit (#160)", () =>
     Effect.gen(function* () {
       expect(Arr.map(Interpolator.defaults, (entry) => entry.name)).toEqual(["number", "array", "unit", "complex"])

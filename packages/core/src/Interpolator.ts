@@ -363,6 +363,15 @@ export interface ComplexOptions {
    */
   // #1086, ADR-0026 *Amendment (#1086)*.
   readonly units?: RegExp
+  /**
+   * How the Environment writes two numbers in units that differ together, as one expression its
+   * values read: given each end's number and unit, the expression at progress `t`, writing the
+   * start's number and unit alone at 0 and the target's alone at 1, or `None` for two units it can't
+   * write together. Asked once per pair, when a stream is built. None by default: two units that
+   * differ can't blend, a Discrete pair.
+   */
+  // #1086, ADR-0026 *Amendment (#1086)*.
+  readonly mixUnits?: (from: number, fromUnit: string, to: number, toUnit: string) => Option.Option<(t: number) => string>
 }
 
 /** The options' text spans, or none. */
@@ -374,6 +383,11 @@ const namedUnitsOf = (options: ComplexOptions): Predicate.Predicate<string> => {
   const whole = wholeOf(options.units.source)
   return (unit) => whole.test(unit)
 }
+
+/** How the options write two units together; with none given, no two. */
+type MixUnits = NonNullable<ComplexOptions["mixUnits"]>
+
+const mixUnitsOf = (options: ComplexOptions): MixUnits => Option.getOrElse(Option.fromUndefinedOr(options.mixUnits), () => Option.none)
 
 /** The options' kinds of token, ready to use, or none. */
 const kindsOf = (options: ComplexOptions): ReadonlyArray<Kind> =>
@@ -482,45 +496,77 @@ const writtenAlike = (from: Complex, to: Complex): boolean =>
 const pairAsWritten = (fromUnit: string, toUnit: string): boolean =>
   Str.isEmpty(fromUnit) || Str.isEmpty(toUnit) || Str.toLowerCase(fromUnit) === Str.toLowerCase(toUnit)
 
+/** A blend of two numbers in units that differ, as the Environment writes them together. */
+type Mix = (t: number) => string
+
+/** How the target's number is written against the start's: after it, a unit; or, in its place, the two ends' `Mix`, with no unit after it. */
+type Written = readonly [unit: string, mix: Mix | undefined]
+
+const inUnit = (unit: string): Written => [unit, undefined]
+
 /**
- * The unit the target's number is written in, against the start's number it blends from (#1086): the
- * start's, when the target's number is a zero written with no unit and the start's unit is one the
- * Environment names (`named`); its own, when the two units pair as written or the start's number is
- * a zero; the start's, when the target's number is the zero, to the end, since a zero is a zero in
- * either unit; `None` for two other units, which can't blend.
+ * How the target's number is written, against the start's number it blends from (#1086): in the
+ * start's unit, when the target's number is a zero written with no unit and the start's unit is one
+ * the Environment names (`named`); in its own, when the two units pair as written or the start's
+ * number is a zero; in the start's, when the target's number is the zero, to the end, since a zero is
+ * a zero in either unit; for two other units, as the Environment writes them together (`mix`), or
+ * `None` where it can't, and they can't blend.
  */
-const unitFor =
-  (named: Predicate.Predicate<string>) =>
-  (from: number, fromUnit: string, to: number, toUnit: string): Option.Option<string> => {
-    if (to === 0 && Str.isEmpty(toUnit) && named(fromUnit)) return Option.some(fromUnit)
-    if (pairAsWritten(fromUnit, toUnit) || from === 0) return Option.some(toUnit)
-    if (to === 0) return Option.some(fromUnit)
-    return Option.none()
+const writtenFor =
+  (named: Predicate.Predicate<string>, mix: MixUnits) =>
+  (from: number, fromUnit: string, to: number, toUnit: string): Option.Option<Written> => {
+    if (to === 0 && Str.isEmpty(toUnit) && named(fromUnit)) return Option.some(inUnit(fromUnit))
+    if (pairAsWritten(fromUnit, toUnit) || from === 0) return Option.some(inUnit(toUnit))
+    if (to === 0) return Option.some(inUnit(fromUnit))
+    return Option.map(mix(from, fromUnit, to, toUnit), (blend): Written => ["", blend])
   }
 
 /**
- * The parts a blend writes, given the units the Environment names: the target's, each number's unit
- * checked against the start's number it blends from (`unitFor`), or as they are when the two are
- * written alike. `None` when a pair of numbers can't blend. In range by construction: `matches` held
- * first. Built when a stream is built: one pass, counting the numbers as it goes.
+ * What a blend writes around its tokens: the target's parts, and, by the target's token, the `Mix` a
+ * pair of numbers is written by in its place, if any.
+ */
+interface Layout {
+  readonly parts: ReadonlyArray<string>
+  readonly mixes: ReadonlyArray<Mix | undefined>
+}
+
+/**
+ * The layout a blend writes, given the units the Environment names and how it writes two together:
+ * the target's parts, each number's unit checked against the start's number it blends from
+ * (`writtenFor`), or as they are, with no mixes, when the two are written alike. `None` when a pair
+ * of numbers can't blend. In range by construction: `matches` held first. Built when a stream is
+ * built: one pass, counting the numbers as it goes.
  */
 // #1086.
-const partsWith = (named: Predicate.Predicate<string>) => {
-  const unitOfPair = unitFor(named)
-  return (from: Complex, to: Complex): Option.Option<ReadonlyArray<string>> => {
-    if (writtenAlike(from, to)) return Option.some(to.parts)
+const layoutWith = (named: Predicate.Predicate<string>, mix: MixUnits) => {
+  const writtenOf = writtenFor(named, mix)
+  return (from: Complex, to: Complex): Option.Option<Layout> => {
+    if (writtenAlike(from, to)) return Option.some({ parts: to.parts, mixes: [] })
     const fromNumbers = numbersOf(from)
     const fromUnits = unitsOf(from)
     const read = { numbers: 0 }
-    const after = Option.all(Arr.map(to.tokens, (token, i): Option.Option<string> => {
+    const after = Option.all(Arr.map(to.tokens, (token, i): Option.Option<readonly [part: string, mix: Mix | undefined]> => {
       const part = to.parts[i + 1]
-      if (!Predicate.isNumber(token)) return Option.some(part)
+      if (!Predicate.isNumber(token)) return Option.some([part, undefined])
       const n = read.numbers++
       const toUnit = unitAfter(part)
-      return Option.map(unitOfPair(fromNumbers[n], fromUnits[n], token, toUnit), (unit) => unit + part.slice(toUnit.length))
+      return Option.map(writtenOf(fromNumbers[n], fromUnits[n], token, toUnit), ([unit, blend]) => [unit + part.slice(toUnit.length), blend] as const)
     }))
-    return Option.map(after, (parts) => Arr.prepend(parts, to.parts[0]))
+    return Option.map(after, (written): Layout => ({
+      parts: Arr.prepend(Arr.map(written, ([part]) => part), to.parts[0]),
+      mixes: Arr.map(written, ([, blend]) => blend),
+    }))
   }
+}
+
+/** The target's slots, each pair of numbers the layout mixes written by its `Mix`. As they are when it mixes none. */
+const withMixes = (slots: ReadonlyArray<Slot>, mixes: ReadonlyArray<Mix | undefined>): ReadonlyArray<Slot> => {
+  if (!Arr.some(mixes, Predicate.isNotUndefined)) return slots
+  return Arr.map(slots, (slot, i): Slot => {
+    const blend = mixes[i]
+    if (Predicate.isUndefined(blend)) return slot
+    return { from: 0, to: 0, blend }
+  })
 }
 
 /**
@@ -533,7 +579,8 @@ const partsWith = (named: Predicate.Predicate<string>) => {
  * paired numbers' units, the letters or `%` written straight after each, must be the same, or one
  * absent, or one number a zero, which takes the other's (#1086): `"2 1em"` and `"2 4px"` can't blend.
  * A zero written with no unit takes the start's when the Environment names it (`units`). Any other
- * two can't: a Discrete pair, switched to the target at the first frame, with a warning.
+ * two blend as the Environment writes them together (`mixUnits`), or, where it can't, not at all: a
+ * Discrete pair, switched to the target at the first frame, with a warning.
  *
  * Two paths with the same commands morph; paths with different commands don't. Register it last, so
  * the specific kinds win: `"10px"` is a unit, and a lone colour `@wardic/dom`'s colour kind. As Motion's,
@@ -556,14 +603,16 @@ export const complexWith = (options: ComplexOptions): Entry<Complex, string> => 
   const byName: Readonly<Record<string, Kind>> = Rec.fromEntries(Arr.map(kinds, (kind) => [kind.name, kind] as const))
   const tokenizer = tokenizerFor(options)
   const matches = matchesWith(Arr.map(kinds, (kind) => kind.name), tokenizer.textCountOf)
-  const partsOf = partsWith(namedUnitsOf(options))
+  const layoutOf = layoutWith(namedUnitsOf(options), mixUnitsOf(options))
   return {
     name: "complex",
     parse: parseComplexWith(tokenizer, kinds),
     format: formatComplexWith(kinds),
     blend: (from, to) =>
       Bool.match(matches(from, to), {
-        onTrue: () => Option.flatMap(partsOf(from, to), (parts) => Option.map(slotsOf(byName, from, to), (slots) => blendSlots(parts, slots))),
+        onTrue: () =>
+          Option.flatMap(layoutOf(from, to), (layout) =>
+            Option.map(slotsOf(byName, from, to), (slots) => blendSlots(layout.parts, withMixes(slots, layout.mixes)))),
         onFalse: () => Option.none(),
       }),
   }
