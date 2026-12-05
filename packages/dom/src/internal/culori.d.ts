@@ -40,6 +40,8 @@ declare module "culori/fn" {
   export function getMode(mode: string): Mode | undefined
   /** Register a colour space (its parsers, its conversions): a converter to it. */
   export function useMode(mode: Mode): (color: Color) => Color
+  /** CSS's named colours, by lower-case name, each as a hex number: the table `rgb`'s name parser reads. */
+  export const colorsNamed: Readonly<Record<string, number>>
 
   export const modeA98: Mode
   export const modeHsl: Mode

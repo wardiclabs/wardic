@@ -29,7 +29,7 @@ import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Tokenizer, tokenizerOf } from "./internal/complexTokens.ts"
+import { type Tokenizer, tokenizerOf, wholeOf } from "./internal/complexTokens.ts"
 import * as Scalar from "./Scalar.ts"
 
 /**
@@ -355,10 +355,25 @@ export interface ComplexOptions {
    */
   // #160, ADR-0036.
   readonly tokens?: ReadonlyArray<TokenKind>
+  /**
+   * The units the Environment names, matched whole, case-insensitively: a zero written with no unit,
+   * blending from a number in one of them, is written in it, so every frame carries a unit. None by
+   * default: a letter written straight after a number may be a path's command, not a unit, and a
+   * zero written with no unit keeps none.
+   */
+  // #1086, ADR-0026 *Amendment (#1086)*.
+  readonly units?: RegExp
 }
 
 /** The options' text spans, or none. */
 const textOf = (options: ComplexOptions): ReadonlyArray<RegExp> => Option.getOrElse(Option.fromUndefinedOr(options.text), () => [])
+
+/** Whether a unit is one the options name; with none named, no unit is. */
+const namedUnitsOf = (options: ComplexOptions): Predicate.Predicate<string> => {
+  if (Predicate.isUndefined(options.units)) return () => false
+  const whole = wholeOf(options.units.source)
+  return (unit) => whole.test(unit)
+}
 
 /** The options' kinds of token, ready to use, or none. */
 const kindsOf = (options: ComplexOptions): ReadonlyArray<Kind> =>
@@ -438,14 +453,87 @@ const slotsOf = (kinds: Readonly<Record<string, Kind>>, from: Complex, to: Compl
     )))
 }
 
+/** Where a number's unit ends: at anything but a letter or `%`. A unit is what's written straight after a number before it. */
+// #1086.
+const UNIT_END_RE = /[^a-z%]/i
+
+/**
+ * The unit the text after a number starts with: `"px"` for `"px 4px"`, `""` for none. Per pair, each
+ * leg (#460): statements.
+ */
+const unitAfter = (part: string): string => {
+  const end = part.search(UNIT_END_RE)
+  if (end === -1) return part
+  return part.slice(0, end)
+}
+
+/** A decoded value's numbers' units, each in the order it's written: `""` for a number with none. */
+const unitsOf = (complex: Complex): ReadonlyArray<string> =>
+  Arr.reduce(complex.tokens, [] as Array<string>, (units, token, i) => {
+    if (Predicate.isNumber(token)) units.push(unitAfter(complex.parts[i + 1]))
+    return units
+  })
+
+/** Two values written alike around their tokens, so each pair of numbers has one unit: the target's parts are written as they are. */
+const writtenAlike = (from: Complex, to: Complex): boolean =>
+  from.parts.length === to.parts.length && Arr.every(from.parts, (part, i) => part === to.parts[i])
+
+/** Two units that pair as they are: the same in any case, or one of them absent. */
+const pairAsWritten = (fromUnit: string, toUnit: string): boolean =>
+  Str.isEmpty(fromUnit) || Str.isEmpty(toUnit) || Str.toLowerCase(fromUnit) === Str.toLowerCase(toUnit)
+
+/**
+ * The unit the target's number is written in, against the start's number it blends from (#1086): the
+ * start's, when the target's number is a zero written with no unit and the start's unit is one the
+ * Environment names (`named`); its own, when the two units pair as written or the start's number is
+ * a zero; the start's, when the target's number is the zero, to the end, since a zero is a zero in
+ * either unit; `None` for two other units, which can't blend.
+ */
+const unitFor =
+  (named: Predicate.Predicate<string>) =>
+  (from: number, fromUnit: string, to: number, toUnit: string): Option.Option<string> => {
+    if (to === 0 && Str.isEmpty(toUnit) && named(fromUnit)) return Option.some(fromUnit)
+    if (pairAsWritten(fromUnit, toUnit) || from === 0) return Option.some(toUnit)
+    if (to === 0) return Option.some(fromUnit)
+    return Option.none()
+  }
+
+/**
+ * The parts a blend writes, given the units the Environment names: the target's, each number's unit
+ * checked against the start's number it blends from (`unitFor`), or as they are when the two are
+ * written alike. `None` when a pair of numbers can't blend. In range by construction: `matches` held
+ * first. Built when a stream is built: one pass, counting the numbers as it goes.
+ */
+// #1086.
+const partsWith = (named: Predicate.Predicate<string>) => {
+  const unitOfPair = unitFor(named)
+  return (from: Complex, to: Complex): Option.Option<ReadonlyArray<string>> => {
+    if (writtenAlike(from, to)) return Option.some(to.parts)
+    const fromNumbers = numbersOf(from)
+    const fromUnits = unitsOf(from)
+    const read = { numbers: 0 }
+    const after = Option.all(Arr.map(to.tokens, (token, i): Option.Option<string> => {
+      const part = to.parts[i + 1]
+      if (!Predicate.isNumber(token)) return Option.some(part)
+      const n = read.numbers++
+      const toUnit = unitAfter(part)
+      return Option.map(unitOfPair(fromNumbers[n], fromUnits[n], token, toUnit), (unit) => unit + part.slice(toUnit.length))
+    }))
+    return Option.map(after, (parts) => Arr.prepend(parts, to.parts[0]))
+  }
+}
+
 /**
  * The complex value kind, for an Environment's text spans and kinds of token: a string with numbers or
  * tokens among other text, as a path's, a shadow's or a gradient's, blended token by token, as Motion's
  * `mixComplex`. Two blend when they hold the same count of each kind and the
  * start has at least as many numbers as the target: the n-th number with the n-th, and the n-th token
  * of a kind with the n-th of it, written in the target's text: a shadow with a colour and three
- * lengths blends into another with a colour and three lengths, wherever each writes its colour. Any
- * other two can't: a Discrete pair, switched to the target at the first frame, with a warning.
+ * lengths blends into another with a colour and three lengths, wherever each writes its colour. Two
+ * paired numbers' units, the letters or `%` written straight after each, must be the same, or one
+ * absent, or one number a zero, which takes the other's (#1086): `"2 1em"` and `"2 4px"` can't blend.
+ * A zero written with no unit takes the start's when the Environment names it (`units`). Any other
+ * two can't: a Discrete pair, switched to the target at the first frame, with a warning.
  *
  * Two paths with the same commands morph; paths with different commands don't. Register it last, so
  * the specific kinds win: `"10px"` is a unit, and a lone colour `@wardic/dom`'s colour kind. As Motion's,
@@ -468,13 +556,14 @@ export const complexWith = (options: ComplexOptions): Entry<Complex, string> => 
   const byName: Readonly<Record<string, Kind>> = Rec.fromEntries(Arr.map(kinds, (kind) => [kind.name, kind] as const))
   const tokenizer = tokenizerFor(options)
   const matches = matchesWith(Arr.map(kinds, (kind) => kind.name), tokenizer.textCountOf)
+  const partsOf = partsWith(namedUnitsOf(options))
   return {
     name: "complex",
     parse: parseComplexWith(tokenizer, kinds),
     format: formatComplexWith(kinds),
     blend: (from, to) =>
       Bool.match(matches(from, to), {
-        onTrue: () => Option.map(slotsOf(byName, from, to), (slots) => blendSlots(to.parts, slots)),
+        onTrue: () => Option.flatMap(partsOf(from, to), (parts) => Option.map(slotsOf(byName, from, to), (slots) => blendSlots(parts, slots))),
         onFalse: () => Option.none(),
       }),
   }

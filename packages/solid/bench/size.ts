@@ -207,6 +207,20 @@ const GATE = 1.01
  * blends them (ADR-0035, *Amendment (#1085)*), dom's 2.0–2.1 KB of it minified in every app with the DOM's Key
  * rules, which all three were at the budget of. `t2-stage` and `t2-features`, which carry none, hold, and every app
  * is within the 1% gate, at +0.0% to +0.9%.
+ * #1086 raised all five, to 99.9, 122.5, 203.1, 248.6 and 256.7, by what they measured, 99.82, 122.46, 203.04,
+ * 248.60 and 256.60 (218–364 B gzip over #1085's): a string value's numbers blend in their own units, and the DOM
+ * reads a colour's name inside one (ADR-0026, *Amendment (#1086)*), core's 0.4 KB of it minified in every app with
+ * a Wardic element and dom's 0.2 in those with the DOM's. culori's bytes don't change: the names were in already.
+ * Every app is within the 1% gate, at +0.1% to +0.3%.
+ * #1086's second commit raised all five, to 100.1, 122.7, 203.2, 248.8 and 256.8, by what they measured, 100.02,
+ * 122.63, 203.19, 248.72 and 256.72 (351–637 B gzip over #1085's): a zero written with no unit takes the start's
+ * unit where the Environment names it (ADR-0026, *Amendment (#1086)*, decision 4), core's 0.3 KB more of it
+ * minified in every app with a Wardic element and dom's 0.2 in those with the DOM's. Every app is within the 1%
+ * gate, at +0.1% to +0.6%.
+ * Its third raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.2, 122.8 and 203.4, by what they measured,
+ * 100.13, 122.72 and 203.30 (351–732 B gzip over #1085's): a target short of a shadow's lengths takes 0px for them
+ * (ADR-0026, *Amendment (#1086)*), dom's 0.25 KB more of it minified in every app with the DOM's Key rules.
+ * `t2-stage` and `t2-features`, which carry none, hold. Every app is within the 1% gate, at +0.1% to +0.7%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -227,7 +241,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 99.5, "s2-slim": 122.2, "f-slim": 202.7, "t2-stage": 248.4, "t2-features": 256.4 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.2, "s2-slim": 122.8, "f-slim": 203.4, "t2-stage": 248.8, "t2-features": 256.8 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

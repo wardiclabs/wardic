@@ -141,4 +141,11 @@ layer(InterpolatorRegistry.layer)("the registry's Discrete pairs", (it) => {
       // A colour into a filter, where culori's parse threw (#154), is the DOM's: `colors.node.test.ts`.
     }),
   )
+
+  it.effect("DP16: two complex values with a number in different units switch at the first frame, with a warning (#1086)", () =>
+    Effect.gen(function* () {
+      expect(yield* resolved("blur(1em)", "blur(4px)")).toEqual({ start: "blur(1em)", first: "blur(4px)", half: "blur(4px)", end: "blur(4px)" })
+      expect(yield* warningsOf("blur(1em)", "blur(4px)")).toEqual([{ interpolator: "complex", from: "blur(1em)", to: "blur(4px)" }])
+    }),
+  )
 })
