@@ -20,15 +20,24 @@
     "@wardic/three": "1.4.0"
   },
   "changesets": [
+    "filter-lists",
+    "scroll-target-off-page",
     "solid-next-core-dom",
+    "solid-next-deprecations",
     "solid-next-diagnostics-core-dom",
     "solid-next-diagnostics",
     "solid-next-exit-laid-over",
+    "solid-next-filter-lists-coded",
     "solid-next-hooks",
     "solid-next-hover-unannounced",
     "solid-next-install-alone",
     "solid-next-presence-skill",
+    "solid-next-presence-stuck",
     "solid-next-style-check-subject",
-    "solid-next-subject-ward-skill"
+    "solid-next-subject-ward-skill",
+    "solid-next-ward-subject-core",
+    "solid-next-ward-subject",
+    "string-blend-calc",
+    "string-blend"
   ]
 }

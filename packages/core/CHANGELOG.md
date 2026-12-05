@@ -1,5 +1,16 @@
 # @wardic/core
 
+## 1.5.0-next.4
+
+### Minor Changes
+
+- 19aea02: What a binding needs to animate one of its own values from code, a ward (solid-next, a prerelease to try): `@wardic/core/unstable/Imperative`'s `Subjects` port has `ownSubjectsOf(given)`, the Subjects such a value stands for as a run starts, or `undefined` for anything that isn't one. It's asked before `resolve`, and before a sequence reads a function as a function Segment, since a ward is a function; a Segment whose value has no Subjects animates nothing. `@wardic/dom/unstable/Imperative`'s `scopedAnimate` takes one as an optional fourth argument, and its `WardicAnimate`, `WardicAnimationSequence`, `WardicSegment` and `WardicElementSegment` take the values it stands for as a type parameter, none by default; `serverAnimate` takes any. The DOM's own ports, and `@wardic/object`'s, have none.
+
+### Patch Changes
+
+- 32a2db8: Two numbers in a string value in different CSS units of one type blend as the browser blends them (#1086), written as a `calc()` the browser resolves: `blur(1em)` → `blur(4px)` passes `blur(calc(0.5em + 2px))` halfway, drawn as `blur(10px)`, where it switched at the first frame. Two units of different types, an angle and a length, still switch at the first frame with a warning, as does any pair of units that differ in core alone, which writes no `calc()`. An Environment writes two units together through the complex tier's new `mixUnits` option.
+- a129066: A string value's numbers blend in their own units, and a colour's name blends as a colour (#1086). Two ends in different units blended as one number before: `blur(1em)` → `blur(4px)` started at `blur(1px)`, not the 16px it was. Such a pair now switches at the first frame, with a warning: give both ends in one unit. A zero takes the other end's unit, so `inset(10%)` → `inset(0px)` passes `inset(5%)`, and on the DOM so does a zero written with no unit: `inset(0)`, or Tailwind's `shadow-none` (`0 0 #0000`), animated to from a value in a CSS unit, moves on every frame, where the browser dropped the frames on the way and the value held until the end. In a shadow, a gradient or a drop-shadow, a colour's name, `red` or `transparent`, now fades into the other end's colour, where the colour switched at the first frame and the lengths blended alone. A name or a digit inside a `url()` or a quoted string stays as written. A shadow animated to one with fewer lengths, `0 0 #0000` from `0 1px 3px …`, now blends its blur and spread to 0, as the browser does, where they went at the first frame.
+
 ## 1.5.0-next.3
 
 ## 1.5.0-next.2
