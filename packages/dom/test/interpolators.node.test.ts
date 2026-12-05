@@ -44,6 +44,18 @@ layer(DomInterpolators.layer)("the DOM's Interpolators (#158)", (it) => {
     }),
   )
 
+  it.effect("CU1: a zero written with no unit takes the start's CSS unit, so every frame is a value the browser draws (#1086)", () =>
+    Effect.gen(function* () {
+      // Tailwind's `shadow-none`: `0 0.5 rgba(…)` on the way before, which the browser drops.
+      expect((yield* resolved("0 1px 3px rgba(0, 0, 0, 0.1)", "0 0 #0000")).half).toBe("0 0.5px rgba(0, 0, 0, 0.05)")
+      expect(yield* resolved("inset(10%)", "inset(0)")).toEqual({ start: "inset(10%)", first: "inset(9.9%)", half: "inset(5%)", end: "inset(0%)" })
+      expect((yield* resolved("4px 4px 8px red", "0 0 0 transparent")).half).toBe("2px 2px 4px rgba(128, 0, 0, 0.5)")
+      expect((yield* resolved("rotate(90deg) scale(2)", "rotate(0) scale(1)")).half).toBe("rotate(45deg) scale(1.5)")
+      // A path's command isn't a CSS unit: the target's text, as before.
+      expect((yield* resolved("M10 10L20 20", "M0 0 L20 20")).half).toBe("M5 5 L20 20")
+    }),
+  )
+
   it.effect("CV3 (guard): the other tiers are core's, in core's order, with the DOM's colours before unit (#160)", () =>
     Effect.gen(function* () {
       expect(Arr.map(Interpolator.defaults, (entry) => entry.name)).toEqual(["number", "array", "unit", "complex"])

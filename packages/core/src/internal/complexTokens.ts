@@ -24,8 +24,8 @@ export interface Tokenizer {
   readonly textCountOf: (input: string) => number
 }
 
-/** A pattern that matches a token whole, case-insensitively. */
-const wholeOf = (source: string): RegExp => new RegExp(`^(?:${source})$`, "i")
+/** A pattern that matches a token, or a unit (#1086), whole, case-insensitively. */
+export const wholeOf = (source: string): RegExp => new RegExp(`^(?:${source})$`, "i")
 
 /**
  * A tokenizer for `text`, the spans an Environment names as only text, and `kinds`, the patterns

@@ -113,6 +113,20 @@ it("UN4: a path's command written against a number is compared as a unit is", ()
   expect(blendOf("M5 5L10 10", "M5 5T20 20")).toEqual(Option.none())
 })
 
+it("UN5: a zero written with no unit takes the start's unit when the Environment names it, and keeps none when it doesn't", () => {
+  // A made-up Environment naming two units: core's own names none, so a path's command is never one.
+  const entry = Interpolator.complexWith({ units: /u|cm/ })
+  const decodeWith = (value: string) => Option.getOrThrow(entry.parse(value))
+  const atWith = (from: string, to: string, t: number) => Option.getOrThrow(entry.blend(decodeWith(from), decodeWith(to)))(t)
+  expect(atWith("4u 4u 8U", "0 0 0", 0.5)).toBe("2u 2u 4U")
+  expect(atWith("4u 4u 8U", "0 0 0", 1)).toBe("0u 0u 0U")
+  expect(atWith("move(10cm 2)", "move(0 0)", 0.5)).toBe("move(5cm 1)")
+  // A letter it doesn't name is a path's command: the target's text is written, as before.
+  expect(atWith("M10 10L20 20", "M0 0 L20 20", 0.5)).toBe("M5 5 L20 20")
+  // Core's own names none: the target's text, as before.
+  expect(at("4u 4u 8u", "0 0 0", 0.5)).toBe("2 2 4")
+})
+
 // Registry-backed: resolution order — `complex` only catches what the specific
 // interpolators don't.
 layer(InterpolatorRegistry.layer)("complex interpolator routing", (it) => {
