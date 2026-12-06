@@ -20,8 +20,6 @@
     "@wardic/three": "1.4.0"
   },
   "changesets": [
-    "filter-lists",
-    "scroll-target-off-page",
     "solid-next-core-dom",
     "solid-next-deprecations",
     "solid-next-diagnostics-core-dom",
@@ -37,7 +35,6 @@
     "solid-next-subject-ward-skill",
     "solid-next-ward-subject-core",
     "solid-next-ward-subject",
-    "string-blend-calc",
-    "string-blend"
+    "solid-next-wide-colour-var"
   ]
 }
