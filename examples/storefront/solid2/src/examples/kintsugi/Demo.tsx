@@ -1,4 +1,4 @@
-import { createBatch, createStage, stageBatches, ward, WardicStage } from "@wardic/three/solid"
+import { createBatch, createRune, createStage, stageBatches, WardicStage } from "@wardic/three/solid"
 import { type Accessor, createEffect, createSignal } from "solid-js"
 import * as THREE from "three"
 import { contactShadow, lightStudio } from "~/lib/pottery.ts"
@@ -19,6 +19,9 @@ const SEAMS = {
   broken: { opacity: 0, transition: { type: "tween", duration: 0.15 } },
   mended: { color: "#d8a943", metalness: 1, roughness: 0.3, opacity: 1, transition: { type: "tween", delay: 1.1, duration: 0.9 } },
 } as const
+
+/** The cracks' layer, crackled to start with. */
+const cracked = createRune({ variants: SEAMS, initial: "whole" })
 
 const SAID: Readonly<Record<Phase, string>> = {
   whole: "A crackled celadon bowl, whole",
@@ -60,6 +63,10 @@ function Scene(props: { readonly phase: Accessor<Phase>; readonly poses: () => R
     features: [stageBatches],
   })
 
+  // What shows through the cracks follows the bowl's phase: a ward the Stage hands out.
+  stage.createWard(seams, cracked, { animate: () => props.phase() })
+
+  // A scene's Batch is still its Stage's own half, under <WardicStage>, until Batches have their round.
   const Bowl = () => {
     // Every shard, one Batch: a break or a mend is one change of what `animate` reads, each shard
     // leaving or coming home after a delay its distance from the strike sets.
@@ -75,7 +82,6 @@ function Scene(props: { readonly phase: Accessor<Phase>; readonly poses: () => R
       const at = SHARDS.home[tap.i]!
       props.strike(new THREE.Vector3(at.x, at.y, at.z))
     })
-    ward(seams, { variants: SEAMS, initial: "whole", animate: props.phase })
     return null
   }
 

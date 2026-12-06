@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { stagger } from "@wardic/solid"
 import { createRune, createWard } from "@wardic/solid/hooks"
-import { createBatch, createStage, stageBatches, ward, WardicStage } from "@wardic/three/solid"
+import { createBatch, createRune as createStageRune, createStage, stageBatches, WardicStage } from "@wardic/three/solid"
 import { type Accessor, createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
 import { wordOf } from "~/lib/words.ts"
 import * as THREE from "three"
@@ -26,6 +26,15 @@ const SHOWN = 1.5
 const angleOf = (i: number, n: number): number => (i * 360) / Math.max(n, 1)
 
 const SPRING = { type: "spring", bounce: 0.25, visualDuration: 0.7 } as const
+
+/** The display: as it stands while browsing, or turned so the piece at `custom`'s angle faces you. */
+const turnsToFocus = createStageRune({ variants: { browsing: { rotateY: 0 }, focused: (angle: number) => ({ rotateY: -angle }) }, transition: SPRING })
+
+/** The camera: back for the whole display, or drawn in to one piece, its lens narrowed. */
+const drawsIn = createStageRune({
+  variants: { browsing: { y: 4.4, z: 9.4, rotateX: -22, fov: 40 }, focused: { y: 2.3, z: 7.8, rotateX: -18, fov: 30 } },
+  transition: { type: "spring", bounce: 0.1, visualDuration: 0.9 },
+})
 
 /**
  * A piece on its arm: the arm turns about the display's middle, and the piece stands at its end, sized to
@@ -87,6 +96,12 @@ function Scene(props: { readonly shown: Accessor<ReadonlyArray<Product>>; readon
     return angleOf(props.shown().findIndex((product) => product.id === focused?.id), props.shown().length)
   })
 
+  // The display turns the piece looked at to the front, and the camera draws in to it: each a ward the
+  // Stage hands out, between its variants.
+  stage.createWard(display, turnsToFocus, { custom: focusedAngle, animate: mode })
+  stage.createWard(camera, drawsIn, { animate: mode })
+
+  // A scene's Batch is still its Stage's own half, under <WardicStage>, until Batches have their round.
   const Shelf = () => {
     // The pieces, one Batch keyed by product: a change of category is one change of what `each` gives.
     // Those that go sink through the display, the rest slide round to close the gaps, and newcomers drop in.
@@ -111,18 +126,6 @@ function Scene(props: { readonly shown: Accessor<ReadonlyArray<Product>>; readon
     // A block, not an expression: Solid keeps what an apply returns as its cleanup, and a setter returns its value.
     createEffect(shelf.when("tap"), (tap) => {
       props.focus(tap.item as Product)
-    })
-    // The display turns the piece looked at to the front, and the camera draws in to it: each a ward's variants.
-    ward(display, {
-      variants: { browsing: { rotateY: 0 }, focused: (angle: number) => ({ rotateY: -angle }) },
-      custom: focusedAngle,
-      animate: mode,
-      transition: SPRING,
-    })
-    ward(camera, {
-      variants: { browsing: { y: 4.4, z: 9.4, rotateX: -22, fov: 40 }, focused: { y: 2.3, z: 7.8, rotateX: -18, fov: 30 } },
-      animate: mode,
-      transition: { type: "spring", bounce: 0.1, visualDuration: 0.9 },
     })
     return null
   }

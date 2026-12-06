@@ -1,5 +1,5 @@
 import { createRune, createWard } from "@wardic/solid/hooks"
-import { createFrameEffect, createStage, ward, WardicStage } from "@wardic/three/solid"
+import { createRune as createStageRune, createStage } from "@wardic/three/solid"
 import { type Accessor, action, createOptimistic, createSignal, onSettled, Show } from "solid-js"
 import * as THREE from "three"
 import { pieceOf } from "~/lib/pieces.ts"
@@ -35,6 +35,9 @@ const VIEWS = {
   shut: { x: 0.35, y: 3.1, z: 7.2, rotateX: -14 },
 } as const
 const VIEW_OF: Readonly<Record<Step, keyof typeof VIEWS>> = { idle: "open", coating: "open", closing: "shut", heating: "shut", soaking: "shut", cooling: "shut", opening: "open" }
+
+/** The camera's views, sprung between with no overshoot: a camera that bounces makes the room sway. */
+const viewed = createStageRune({ variants: VIEWS, transition: { type: "spring", bounce: 0, visualDuration: 1.2 } })
 
 /** How far behind the kiln's walls its pieces are, in °C: thick ware takes the heat in later. */
 const LAG = 70
@@ -91,56 +94,49 @@ function Scene(props: { readonly step: Accessor<Step>; readonly gauge: () => HTM
     frameloop: "demand",
   })
 
-  const Kiln = () => {
-    // The kiln's heat, read each frame it moves: one number, written as the glow of everything in the
-    // kiln, the room's light, the controller's figures and the page's, in the frame it moved in.
-    const heat = ward(kiln, {})
-    createFrameEffect(heat.read("heat"), (now) => {
-      glowAt(now, glow)
-      glowAt(now + 160, elements)
-      glowAt(now - LAG, ware)
-      const dim = 1 - 0.94 * THREE.MathUtils.smoothstep(now, 380, 950)
-      scene.environmentIntensity = ROOM_LIGHT.environment * dim
-      if (key !== undefined) key.intensity = ROOM_LIGHT.key * dim
-      show(now)
-      const gauge = props.gauge()
-      if (gauge !== undefined) gauge.textContent = `${Math.round(now).toLocaleString("en")} °C`
-    })
+  // The kiln's heat, read each frame it moves through its ward, one the Stage hands out: one number,
+  // written as the glow of everything in the kiln, the room's light, the controller's figures and the
+  // page's, in the frame it moved in.
+  const heat = stage.createWard(kiln)
+  stage.createFrameEffect(heat.read("heat"), (now) => {
+    glowAt(now, glow)
+    glowAt(now + 160, elements)
+    glowAt(now - LAG, ware)
+    const dim = 1 - 0.94 * THREE.MathUtils.smoothstep(now, 380, 950)
+    scene.environmentIntensity = ROOM_LIGHT.environment * dim
+    if (key !== undefined) key.intensity = ROOM_LIGHT.key * dim
+    show(now)
+    const gauge = props.gauge()
+    if (gauge !== undefined) gauge.textContent = `${Math.round(now).toLocaleString("en")} °C`
+  })
 
-    // The camera draws in once the lid is shut, and back as it opens: the step the action says it's on.
-    ward(camera, { variants: VIEWS, animate: () => VIEW_OF[props.step()], transition: { type: "spring", bounce: 0, visualDuration: 1.2 } })
+  // The camera draws in once the lid is shut, and back as it opens: the step the action says it's on.
+  stage.createWard(camera, viewed, { animate: () => VIEW_OF[props.step()] })
 
-    // The firing, each step an animation on the scene, which the action waits for.
-    const firing: Firing = function* (say) {
-      // Fired before: a fresh coat of raw glaze first.
-      if (raw.opacity < RAW) {
-        say("coating")
-        yield stage.animate(raw, { opacity: RAW }, { duration: 0.6 })
-      }
-      say("closing")
-      yield stage.animate(lid, { rotateX: SHUT }, LID)
-      say("heating")
-      yield stage.animate(kiln, { heat: PEAK }, { duration: 5, ease: "easeInOut" })
-      // At the top the glaze melts: the chalky coat clears to the glaze under it, though the glow hides it.
-      say("soaking")
-      yield stage.animate(raw, { opacity: 0 }, { duration: 1.4, ease: "easeInOut" })
-      say("cooling")
-      yield stage.animate(kiln, { heat: ROOM }, { duration: 4.5, ease: "easeOut" })
-      say("opening")
-      yield stage.animate(lid, { rotateX: OPEN }, LID)
+  // The firing, each step an animation on the scene, which the action waits for.
+  const firing: Firing = function* (say) {
+    // Fired before: a fresh coat of raw glaze first.
+    if (raw.opacity < RAW) {
+      say("coating")
+      yield stage.animate(raw, { opacity: RAW }, { duration: 0.6 })
     }
-    onSettled(() => {
-      props.onReady(firing)
-    })
-    return heat.held
+    say("closing")
+    yield stage.animate(lid, { rotateX: SHUT }, LID)
+    say("heating")
+    yield stage.animate(kiln, { heat: PEAK }, { duration: 5, ease: "easeInOut" })
+    // At the top the glaze melts: the chalky coat clears to the glaze under it, though the glow hides it.
+    say("soaking")
+    yield stage.animate(raw, { opacity: 0 }, { duration: 1.4, ease: "easeInOut" })
+    say("cooling")
+    yield stage.animate(kiln, { heat: ROOM }, { duration: 4.5, ease: "easeOut" })
+    say("opening")
+    yield stage.animate(lid, { rotateX: OPEN }, LID)
   }
+  onSettled(() => {
+    props.onReady(firing)
+  })
 
-  return (
-    <WardicStage value={stage}>
-      <div class="scene-stage" ref={stage} />
-      <Kiln />
-    </WardicStage>
-  )
+  return <div class="scene-stage" ref={stage} />
 }
 
 /** What the readout says: the step under way, or, between firings, what the pieces are. */

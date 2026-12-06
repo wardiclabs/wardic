@@ -1,6 +1,6 @@
 import { FAMILIES, familyName, GLAZES, type Glaze } from "@wardic/example-storefront-shared/glazes"
 import { createReducedMotion } from "@wardic/solid"
-import { createDrag, createFrameEffect, createStage, ward, WardicStage } from "@wardic/three/solid"
+import { createRune, createStage } from "@wardic/three/solid"
 import { type Accessor, createSignal, For, untrack } from "solid-js"
 import { wordOf } from "~/lib/words.ts"
 import * as THREE from "three"
@@ -19,7 +19,6 @@ const CHOICES: ReadonlyArray<Glaze> = [
 
 /** Degrees the vase turns a pixel the pointer moves. */
 const TURN = 0.5
-const LIFT = { type: "spring", bounce: 0.35, visualDuration: 0.4 } as const
 const LEAN = { type: "spring", bounce: 0.2, visualDuration: 0.6 } as const
 
 /** Where the pointer is over the view, from -1 to 1 on each axis: the vase leans toward it. */
@@ -27,6 +26,19 @@ interface Lean {
   readonly x: number
   readonly y: number
 }
+
+/** Lifted under the pointer, on a lively spring. */
+const lifts = createRune({ whileHover: { y: 0.12 }, transition: { type: "spring", bounce: 0.35, visualDuration: 0.4 } })
+
+/** Glazed with what `glaze` gives, flowing over it in linear light. */
+const glazedWith = (glaze: Accessor<Glaze>) =>
+  createRune({
+    animate: () => ({ color: hexOf(glaze()), ...FINISH[glaze().finish] }),
+    transition: { type: "tween", duration: 0.7, ease: "easeInOut" },
+  })
+
+/** Leaning toward where `lean` says the pointer is. */
+const leaningTo = (lean: Accessor<Lean>) => createRune({ animate: () => ({ rotateX: lean().y * 6, rotateZ: -lean().x * 6 }), transition: LEAN })
 
 /** The scene: the vase on a turntable, which leans toward the pointer; drawn once this browser can. */
 function Scene(props: { readonly glaze: Accessor<Glaze>; readonly lean: Accessor<Lean>; readonly onDrawn: () => void }) {
@@ -56,47 +68,40 @@ function Scene(props: { readonly glaze: Accessor<Glaze>; readonly lean: Accessor
     frameloop: "demand",
   })
 
-  const Vase = () => {
-    // Lifted under the pointer; its glaze, the one picked, in linear light.
-    const vase = ward(piece, { whileHover: { y: 0.12 }, transition: LIFT })
-    ward(body, {
-      animate: () => ({ color: hexOf(props.glaze()), ...FINISH[props.glaze().finish] }),
-      transition: { type: "tween", duration: 0.7, ease: "easeInOut" },
-    })
-    ward(lean, { animate: () => ({ rotateX: props.lean().y * 6, rotateZ: -props.lean().x * 6 }), transition: LEAN })
-    // The shadow under it, in the frame the vase lifts in: smaller and fainter the higher it is.
-    createFrameEffect(vase.read("y"), (y) => {
-      shadow.scale.setScalar(1 - y * 0.9)
-      shadow.material.opacity = 1 - y * 3
-    })
+  // The Stage hands out its hooks: the vase lifts under the pointer, its body takes the glaze picked, and
+  // the two lean toward the pointer.
+  const vase = stage.createWard(piece, lifts)
+  stage.createWard(body, glazedWith(() => props.glaze()))
+  stage.createWard(lean, leaningTo(() => props.lean()))
+  // The shadow under it, in the frame the vase lifts in: smaller and fainter the higher it is.
+  stage.createFrameEffect(vase.read("y"), (y) => {
+    shadow.scale.setScalar(1 - y * 0.9)
+    shadow.material.opacity = 1 - y * 3
+  })
 
-    // Until the visitor first takes it, the vase turns slowly on its own.
-    const still = createReducedMotion()
-    if (!untrack(still)) void stage.animate(turntable, { rotateY: [0, 360] }, { duration: 40, ease: "linear", repeat: Infinity })
+  // Until the visitor first takes it, the vase turns slowly on its own.
+  const still = createReducedMotion()
+  if (!untrack(still)) void stage.animate(turntable, { rotateY: [0, 360] }, { duration: 40, ease: "linear", repeat: Infinity })
 
-    // The visitor's turn: each sample turns it by how far the pointer has gone since the press, and the
-    // release glides on at the pointer's speed.
-    const drag = createDrag(piece)
-    let from = 0
-    createFrameEffect(drag, (sample) => {
-      if (sample === null) return
-      if (sample.phase === "start") from = THREE.MathUtils.radToDeg(turntable.rotation.y)
-      const rotateY = from + sample.offset.x * TURN
-      if (sample.phase === "end") {
-        void stage.animate(turntable, { rotateY }, { type: "inertia", velocity: sample.velocity.x * TURN, power: 0.5, timeConstant: 700 })
-        return
-      }
-      void stage.animate(turntable, { rotateY }, { duration: 0 })
-    })
-    return vase.held
+  // The visitor's turn: the vase's ward hears a pan on it, which moves nothing itself. Each move turns it
+  // by how far the pointer has gone since the pan began, and the release glides on at the pointer's
+  // speed. Both in the Stage's frame, the end after the last move, so a quick flick lands in order.
+  let from: number | undefined
+  /** Where `offset` pixels of the pan turn the turntable to, from where it was as the pan began. */
+  const turnedBy = (offset: number): number => {
+    if (from === undefined) from = THREE.MathUtils.radToDeg(turntable.rotation.y)
+    return from + offset * TURN
   }
+  stage.createFrameEffect(vase.when("pan"), (pan) => {
+    void stage.animate(turntable, { rotateY: turnedBy(pan.offset.x) }, { duration: 0 })
+  })
+  stage.createFrameEffect(vase.when("panEnd"), (end) => {
+    const rotateY = turnedBy(end.offset.x)
+    from = undefined
+    void stage.animate(turntable, { rotateY }, { type: "inertia", velocity: end.velocity.x * TURN, power: 0.5, timeConstant: 700 })
+  })
 
-  return (
-    <WardicStage value={stage}>
-      <div class="scene-stage" ref={stage} />
-      <Vase />
-    </WardicStage>
-  )
+  return <div class="scene-stage" ref={stage} />
 }
 
 /** The Moon Vase in 3D: drag it round, and pick a glaze. */
