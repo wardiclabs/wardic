@@ -34,7 +34,7 @@ import * as Predicate from "effect/Predicate"
 import { isServer } from "@solidjs/web"
 import { type Accessor, createSignal, getOwner, onCleanup } from "solid-js"
 import type * as PresenceController from "@wardic/dom/unstable/PresenceController"
-import { eachOf, serverWhen, Waiters, whenOf } from "./waiters.ts"
+import { eachOf, NO_ON, onOf, serverWhen, Waiters, whenOf } from "./waiters.ts"
 
 /** What a presence handle's `next(name)` waits for. */
 export interface PresenceEvents {
@@ -65,6 +65,12 @@ export interface Presence {
    * one, on any page. `createEffect(presence.when("exitComplete"), () => trigger.focus())`.
    */
   readonly when: <E extends PresenceEvent>(name: E) => Accessor<PresenceEvents[E]>
+  /**
+   * Every `name` from the call on, to `fn` as it's told, until the stop it returns or the handle's owner
+   * ends. Each call runs under an owner Wardic keeps for it, ended as the next call begins.
+   * `presence.on("exitComplete", () => trigger.focus())`.
+   */
+  readonly on: <E extends PresenceEvent>(name: E, fn: (value: PresenceEvents[E]) => void) => () => void
 }
 
 /** A handle's own hearing: what another handle given its source calls. Internal. */
@@ -115,6 +121,7 @@ export const makePresenceHandle = (): { readonly handle: Presence; readonly even
     next: { value: <E extends PresenceEvent>(name: E) => waiters.wait(name) },
     each: { value: <E extends PresenceEvent>(name: E) => eachOf<PresenceEvents, E>(waiters, name) },
     when: { value: <E extends PresenceEvent>(name: E) => whenOf<PresenceEvents, E>(waiters, name) },
+    on: { value: <E extends PresenceEvent>(name: E, fn: (value: PresenceEvents[E]) => void) => onOf<PresenceEvents, E>(waiters, name, fn) },
     [HEAR]: {
       value: (hearer: PresenceController.PresenceEvents): void => {
         hearers.add(hearer)
@@ -156,6 +163,7 @@ const serverHandle = (): Presence =>
     next: { value: (): Promise<never> => new Promise<never>(constUndefined) },
     each: { value: () => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: undefined, done: true as const }) }) }) },
     when: { value: serverWhen },
+    on: { value: NO_ON },
     [HEAR]: { value: () => {} },
   })
 

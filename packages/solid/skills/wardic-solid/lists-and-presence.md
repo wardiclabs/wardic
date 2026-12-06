@@ -86,7 +86,7 @@ function Layout(props: { children: JSX.Element }) {
 ```
 
 - Each page's motion is its own: a ward on its own root, leaving by its `exit`.
-- **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `next("exitStart")`, or `each`, which outlive the page, and take `hold()` there; an effect over `when`, made in the page, has ended with it (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`). `next` rejects with an `AbortError` if the page goes without leaving (its boundary unmounted with it): give it a rejection handler, `page.next("exitStart").then(leave, () => {})`.
+- **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `page.on("exitStart", fn)`, told wherever the ward is, and take `hold()` there. `next` and `each` hear it too; `next` rejects with an `AbortError` if the page goes without leaving (its boundary unmounted with it).
 - The boundary hears every child's leave too: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
 - `wait` (one at a time) or `pop` (out of the flow at once), not both; `enter={false}` for no entrance on the first page.
 
@@ -94,17 +94,18 @@ function Layout(props: { children: JSX.Element }) {
 
 - A ward hears its own `"exitStart"` and `"exitComplete"`; a list hears its own on what `createWards` returns.
 - A ward inside a leaving row or presence value, or a follower with an `exit` of its own, hears `"exitStart"` as that starts to leave and `"exitComplete"` as its own exit lands, its element staying until the row or value goes. One with neither an `animate` nor an `exit` hears both at once.
-- What a Subject does as its leave starts (inert, media paused, focus moved) is an effect over `when("exitStart")` where its component stays: a ward a hook shows (`show`, a row, a `createPresence`'s). Under a `<Presence>`, it's a `next("exitStart")`, above.
+- A listener `on` adds ends with its ward, not with the component that added it: a component the ward outlives (one it was handed to) stops its own in `onCleanup(stop)`.
+- What a Subject does as its leave starts (inert, media paused, focus moved) is a `ward.on("exitStart", fn)`, wherever the ward is: shown by a hook, inside a leaving row or value, or under a `<Presence>`. A ward's `when` takes no exits (`WARDIC_EXIT_WHEN`): an effect over one ends with its component, which a leave often outlasts. A list's and a presence's own `when("exitComplete")` stay.
 - `ward.hold()`, taken there, keeps a leaving Subject on the page until the release it returns is called: for a save, a CSS transition, another library's exit. Work done at once needs none.
 
 ```tsx solid2
-import { createEffect, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 import { createWard } from "@wardic/solid/hooks"
 
 function Draft() {
   const [open, setOpen] = createSignal(true)
   const card = createWard({ show: open, exit: { opacity: 0 } })
-  createEffect(card.when("exitStart"), () => {
+  card.on("exitStart", () => {
     const release = card.hold()
     void saveDraft().then(release)
   })

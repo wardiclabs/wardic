@@ -60,7 +60,9 @@ A ward `createWard` makes is a `HookWard`: a ward, with its reads, whether it's 
 | `mounted()` | Whether its Subject belongs on the page: true while it's shown, and until its exit has landed. Always true for a ward with no `show`. |
 | `exiting()` | Whether it's leaving: true from the moment it starts to leave until it has gone, or is shown again. Always false for a ward no hook shows. |
 | `hold()` | Holds the leave under way until the release it hands back is called. See [Holding a leave](#holding-a-leave). |
-| `next(name)`, `each(name)`, `when(name)` | Its events: a ward's own ([Ward events](/reference/solid/elements/ward-events)), its exits, and `"ready"`. |
+| `on(name, fn)` | Its events and its exits, each to `fn` as it's told, wherever the ward is, until the stop it returns: see [Exits](#exits). |
+| `next(name)`, `each(name)` | Its events: a ward's own ([Ward events](/reference/solid/elements/ward-events)), its exits, and `"ready"` (`next`'s alone). |
+| `when(name)` | Its events and `"ready"`, as a memo for an effect. Not its exits: see [Exits](#exits). |
 | `read(key)`, `atom(key)`, `with(props)`, `settled()`, `tapped()` | A ward's own: see [Wards](/reference/solid/elements/ward). |
 
 ## Reads
@@ -112,42 +114,44 @@ A presence takes a ward itself: [`createPresence(ward, value)`](/reference/solid
 
 ### Exits
 
-A ward a hook shows (by `show`, as a list's row, or a `createPresence`'s) hears its own exits, beside its other events. It's made where its Subject's owner is, and outlives the Subject.
+A ward hears its own exits, beside its other events: one a hook shows (by `show`, as a list's row, or a `createPresence`'s), one a leaving row or presence value takes with it, and one a `<Presence>` takes away.
 
 - `"exitStart"`: it started to leave.
 - `"exitComplete"`: it has gone, its followers landed and the `layoutId` twins inside it flown home. An exit it turned round from doesn't complete; one with nowhere to leave to starts and completes at once.
 
+Hear them with `on`: Wardic calls the function as each one is told, wherever the ward is, its component ended or not, until the stop it returns or the ward has gone. Each call runs under an owner Wardic keeps for it, so an effect or an `onCleanup` made in it is ended as the next call begins, and once the listener ends. A listener ends with its ward, not with the component that added it: where that component may end before the ward does (one the ward was handed to), stop it in that component's `onCleanup`.
+
 ```tsx solid2
-import { createEffect, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 import { createPresence, createWard } from "@wardic/solid/hooks"
 
 const [open, setOpen] = createSignal(false)
 const frame = createWard({ initial: "closed", animate: "open" })
 const showing = createPresence(frame, open)
-createEffect(frame.when("exitComplete"), () => {
+frame.on("exitComplete", () => {
   trigger.focus()
 })
 ```
 
-A ward made inside what a presence component takes away hears its own too, after its component has ended: Solid ends that component as its exit starts, before the leave is told. Listen with `next` or `each`, which outlive the component; an effect over `when`, made there, has ended with it, which development reports, `WARDIC_EXIT_WHEN_UNDER_PRESENCE`. A Stage's ward isn't told them in this prerelease.
+`next` and `each` hear them too. A ward's `when` doesn't take them, and asked for one, it throws (`WARDIC_EXIT_WHEN`): an effect over it runs only while its component lives, and a leave often outlasts that component. Under a `<Presence>`, Solid ends the component as its exit starts, before the leave is told; the last ward to land in a leaving row or value ends with it. A list's and a presence's own `when` of their exits stay, as their effects live above what leaves.
 
 ### Holding a leave
 
 `hold()` keeps the ward on the page, its exit landed or not, until the release it hands back is called; then it goes, and its `exitComplete` is told. It's for what isn't Wardic's to run: a save, a CSS transition, another library's exit (Motion's `usePresence`'s `safeToRemove`).
 
 ```tsx solid2
-import { createEffect, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 import { createWard } from "@wardic/solid/hooks"
 
 const [open, setOpen] = createSignal(true)
 const card = createWard({ show: open, exit: { opacity: 0 } })
-createEffect(card.when("exitStart"), () => {
+card.on("exitStart", () => {
   const release = card.hold()
   saveDraft().then(release)
 })
 ```
 
-A hold is the leave's it's taken in: one taken while the ward isn't leaving holds nothing, and once it's shown again, a release from before does nothing. Releasing twice is releasing once. Under a `<Presence>`, take it in a `next("exitStart")`'s `.then`, as the component's effects have ended by then, with a rejection handler beside it: `next` rejects with an `AbortError` when the ward goes without leaving.
+A hold is the leave's it's taken in: one taken while the ward isn't leaving holds nothing, and once it's shown again, a release from before does nothing. Releasing twice is releasing once. Taken in an `on("exitStart")`, it holds under a `<Presence>` too, the component ended by then.
 
 ## Features it brings
 

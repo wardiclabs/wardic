@@ -7,10 +7,10 @@
 // - WK2: one made in a component, or in a root, isn't.
 // - WK5: a `style` beside the spread, replacing the ward's, is WARDIC_STYLE_BESIDE_SPREAD, once.
 // - WK6: a style given through `ward.with({ style })`, or as the ward's own `style`, isn't.
-// - WK7: a ward made under a `<Presence>`, asked `when` of its exit, is WARDIC_EXIT_WHEN_UNDER_PRESENCE once
-//   an ask: an effect over it, made in the component the boundary takes away, is ended before the exit's told.
-// - WK8: its `next` and `each` of its exits aren't, nor its `when` of another event, nor the `when` of its
-//   exit asked of a `show` ward under a `<Presence>`, or of a ward with no presence around it.
+// - WK7: a ward asked `when` of its exit throws WARDIC_EXIT_WHEN, once an ask, wherever it is: under a
+//   `<Presence>`, shown by its own `show`, or with no presence around it. A ward's `when` takes no exits.
+// - WK8: its `next`, `each` and `on` of its exits aren't, nor its `when` of another event, nor a list's or a
+//   presence's own `when` of its exits.
 // - WK9: a ward called with an element (`ward(el)`), not spread, is WARDIC_STYLE_BESIDE_SPREAD too, as the
 //   check can't tell it from a replaced style: its message names `subject`, the way to give an element the
 //   app doesn't render. A ward given one by `subject` isn't reported.
@@ -19,7 +19,7 @@
 // owner: it fired on a ward spread inside a `<Show>` closed at the settle, a dialog's, made where it's drawn.
 import { createEffect, createRoot, OBSERVE, type DiagnosticEvent } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createWard, Presence } from "../src/hooks/index.ts"
+import { createPresence, createWard, createWards, Presence } from "../src/hooks/index.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { settle } from "./reorder-scene.tsx"
@@ -106,52 +106,73 @@ describe("development's checks on a hook ward's making and placing", () => {
     expect(times).toBe(0)
   })
 
-  it("WK7: a ward under a <Presence> asked when of its exit is WARDIC_EXIT_WHEN_UNDER_PRESENCE, once an ask", async () => {
-    const code = "WARDIC_EXIT_WHEN_UNDER_PRESENCE"
+  it("WK7: a ward asked when of its exit throws WARDIC_EXIT_WHEN, once an ask, wherever it is", async () => {
+    const code = "WARDIC_EXIT_WHEN"
     allowDiagnostic(code, "WK7 makes it on purpose")
+    let thrown = 0
+    /** Asks `ward` for `when` of `name`, as plain JavaScript can: the types refuse it. */
+    const ask = (ward: object, name: string): void => {
+      try {
+        ;(ward as { readonly when: (name: string) => unknown }).when(name)
+      } catch {
+        thrown += 1
+      }
+    }
     const times = await timesDuring(code, () => {
       const Page = () => {
         const page = createWard({ exit: { opacity: 0 } })
-        createEffect(page.when("exitStart"), () => {})
-        createEffect(page.when("exitComplete"), () => {})
-        return <article {...page} />
-      }
-      mount(() => (
-        <Presence>
-          <Page />
-        </Presence>
-      ))
-    })
-    expect(times).toBe(2)
-  })
-
-  it("WK8: its next and each, its when of another event, and the when of a show ward's or an unbounded ward's exit, aren't", async () => {
-    const times = await timesDuring("WARDIC_EXIT_WHEN_UNDER_PRESENCE", () => {
-      const Page = () => {
-        const page = createWard({ exit: { opacity: 0 } })
-        // Unmounted without leaving, its next rejects: handled, as an app would.
-        page.next("exitStart").catch(() => {})
-        void page.each("exitComplete")
-        createEffect(page.when("tap"), () => {})
+        ask(page, "exitStart")
+        ask(page, "exitComplete")
         return <article {...page} />
       }
       const Shown = () => {
         const panel = createWard({ show: () => true, exit: { opacity: 0 } })
-        createEffect(panel.when("exitStart"), () => {})
+        ask(panel, "exitStart")
         return <div {...panel} />
       }
       const Unbounded = () => {
         const card = createWard({ exit: { opacity: 0 } })
-        createEffect(card.when("exitStart"), () => {})
+        ask(card, "exitComplete")
         return <div {...card} />
       }
       mount(() => (
         <>
           <Presence>
             <Page />
-            <Shown />
           </Presence>
+          <Shown />
           <Unbounded />
+        </>
+      ))
+    })
+    expect([times, thrown], "said and thrown, once an ask").toEqual([4, 4])
+  })
+
+  it("WK8: its next, each and on of its exits, its when of another event, and a list's and a presence's when of their exits, aren't", async () => {
+    const times = await timesDuring("WARDIC_EXIT_WHEN", () => {
+      const Page = () => {
+        const page = createWard({ exit: { opacity: 0 } })
+        // Unmounted without leaving, its next rejects: handled, as an app would.
+        page.next("exitStart").catch(() => {})
+        void page.each("exitComplete")
+        page.on("exitStart", () => {})
+        createEffect(page.when("tap"), () => {})
+        return <article {...page} />
+      }
+      const Listed = () => {
+        const rows = createWards(() => ["a"])
+        const panel = createWard({ exit: { opacity: 0 } })
+        const shown = createPresence(panel, () => "a")
+        createEffect(rows.when("exitComplete"), () => {})
+        createEffect(shown.when("exitStart"), () => {})
+        return <div {...panel} />
+      }
+      mount(() => (
+        <>
+          <Presence>
+            <Page />
+          </Presence>
+          <Listed />
         </>
       ))
     })

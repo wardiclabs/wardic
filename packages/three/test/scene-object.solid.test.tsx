@@ -20,6 +20,8 @@
 // - SO15 (#981): so, as its exit lands by itself. SO16: so, as the Stage's end lands it.
 // - SO17 (#981): `dispose: true`, its `removed` listener and a geometry's `dispose` listener throwing: every
 //   part is disposed, the first throw reported.
+// - SO18 (the callback-form grill): its owner ends, and `on` hears its `exitStart` and `exitComplete`, which
+//   outlive that owner; its `when` takes no exits (`WARDIC_EXIT_WHEN`).
 import { ward, WardicStage } from "@wardic/solid"
 import { createSceneObject, type SceneObject, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
@@ -194,6 +196,32 @@ describe("createSceneObject (#885's PR 2)", () => {
     expect(mesh.position.x).toBeCloseTo(0, 5)
     expect(mesh.parent).toBeNull()
     expect(heard).toEqual(["start true", "complete true true"])
+  })
+
+  it("SO18: its owner ends: on hears its exitStart and exitComplete, which outlive that owner; its when takes no exits", async () => {
+    const { stage, frames } = stageOf()
+    const mesh = meshOf()
+    const heard: Array<string> = []
+    let refused = ""
+    const Card = () => {
+      const card = createSceneObject(mesh, { initial: { x: 0 }, animate: { x: 2 }, exit: { x: 0 }, transition: LINEAR })
+      card.on("exitStart", (info) => void heard.push(`start ${info.element === mesh}`))
+      card.on("exitComplete", () => void heard.push(`complete ${mesh.parent === null}`))
+      try {
+        ;(card as unknown as { readonly when: (name: string) => unknown }).when("exitStart")
+      } catch (error) {
+        refused = (error as Error).message
+      }
+      return card.held
+    }
+    const [shown, setShown] = createSignal(true)
+    mountTree(() => <WardicStage value={stage}>{shown() && <Card />}</WardicStage>)
+    await frames(6)
+    setShown(false)
+    flush()
+    await frames(20)
+    expect(heard, "both, its owner ended before either").toEqual(["start true", "complete true"])
+    expect(refused, "a ward's `when` takes no exits").toMatch(/WARDIC_EXIT_WHEN/)
   })
 
   it("SO5: with no exit, it leaves as its owner ends", async () => {

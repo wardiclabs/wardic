@@ -70,7 +70,7 @@ const dragToClose = (close: () => void) =>
 
 A hook that reads or listens to its own ward gives a function rune, as `dragToClose` does, rather than making the ward itself.
 
-The ward it's handed is a `RuneWard`: the ward, by its type too, whose reads and events are the finished ward's own, the two sharing one lifecycle. Its gestures and its motion (`ward.hovering()`); whether it's shown, on the page and leaving (`ward.shown()`, `ward.mounted()`, `ward.exiting()`); and its exits and its readiness (`ward.when("exitComplete")`, `ward.next("ready")`). See [`createWard`'s members](/reference/solid/hooks/create-ward#members).
+The ward it's handed is a `RuneWard`: the ward, by its type too, whose reads and events are the finished ward's own, the two sharing one lifecycle. Its gestures and its motion (`ward.hovering()`); whether it's shown, on the page and leaving (`ward.shown()`, `ward.mounted()`, `ward.exiting()`); and its exits and its readiness (`ward.on("exitComplete", fn)`, `ward.next("ready")`), heard wherever the ward is, from the rune's body or its `ref`, under a `<Presence>` too. See [`createWard`'s members](/reference/solid/hooks/create-ward#members).
 
 - **Read where it's followed:** in a value (a `props`', a target's accessor), a memo, an effect. One made in the rune's own body runs at once, before the ward is finished, and is still right: from its first read where the ward's `show` is a plain rune's, and once the page has settled where a presence takes the ward later, or its `show` is a function rune's. On a server nothing settles: there, a value read as it's rendered is right.
 - **Read bare in the body,** it's read once, and Solid says so, as it does of a signal read at the top of a component's body.

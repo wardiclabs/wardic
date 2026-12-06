@@ -287,15 +287,19 @@ const GATE = 1.01
 // ward's `next`, `each` and `hold`, taken in its rune's body, hearing the ward it's part of, which every hooks ward
 // carries. `h2-ward` the nearest app to the gate at +0.2%. #1099 (the owner's word in its grill), each by what it grew
 // over #1098's fix, to the nearest 0.1 KB: `s2-slim` by 0.1, 0.13 to two places, a ward taken late telling its own
-// exits; the four Stage apps hold, at 0.01 each.
+// exits; the four Stage apps hold, at 0.01 each. `ward.on` (the callback-form grill, the owner's word, Q26), each by what
+// it grew over #1099's fix, to the nearest 0.1 KB: `s2-slim` by 0.6, the four Stage apps by 0.6 to 0.7, 0.58 and 0.62 to
+// 0.74 to two places: `on` on every ward, a Stage's and a Scene object's, a list's and a presence's, each call under an
+// owner Wardic keeps, never ended while it runs, its failures reported; and a ward's `when` refusing its exits, a
+// server's too, the misuse's line in every build.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 101.3,
-  "s2-slim": 141.7,
+  "s2-slim": 142.3,
   "f-slim": 204.7,
-  "t2-stage": 258.4,
-  "t2-features": 264.9,
-  "t2-members": 258.2,
-  "t2-members-features": 262.5,
+  "t2-stage": 259.1,
+  "t2-features": 265.5,
+  "t2-members": 258.9,
+  "t2-members-features": 263.2,
 }
 
 /**
@@ -328,18 +332,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * 0.11 to 0.23 to two places, `s2-colors`' and `s2-scroll`'s 0.15 rounded up, a function rune's ward's members
  * taken in its rune's body hearing its finished ward. #1099 (the owner's word in its grill), each by what it grew
  * over #1098's fix, to the nearest 0.1 KB: 0.1 for all nine, 0.08 to 0.14 to two places, a ward taken late
- * telling its own exits.
+ * telling its own exits. `ward.on` (the callback-form grill, the owner's word), each by what it grew over #1099's
+ * fix, to the nearest 0.1 KB: 0.6 to 0.7, 0.58 to 0.68 to two places.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 146.1,
-  "s2-layout": 164.8,
-  "s2-hover": 146.6,
-  "s2-drag": 153.3,
-  "s2-dom-animation": 148.3,
-  "s2-dom-max": 182.6,
-  "s2-scroll": 150.3,
-  "s2-reorder": 189.7,
-  "s2-routes": 154.3,
+  "s2-colors": 146.8,
+  "s2-layout": 165.4,
+  "s2-hover": 147.2,
+  "s2-drag": 153.9,
+  "s2-dom-animation": 148.9,
+  "s2-dom-max": 183.2,
+  "s2-scroll": 150.9,
+  "s2-reorder": 190.4,
+  "s2-routes": 154.9,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

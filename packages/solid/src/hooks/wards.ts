@@ -53,7 +53,8 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
-import { sensedOf } from "../ward.tsx"
+import { lifecycleOf, sensedOf } from "../ward.tsx"
+import { serverWhen, type Waitable, whenOf } from "../waiters.ts"
 import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
@@ -197,6 +198,8 @@ export interface Leaving {
   next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
   /** Every `name`, as a memo for an effect: pending until the first. */
   when<E extends ExitEvent>(name: E): Accessor<ExitEvents[E]>
+  /** Every `name` from the call on, to `fn` as it's told, until the stop it returns: as a ward's `on`. */
+  on<E extends ExitEvent>(name: E, fn: (value: ExitEvents[E]) => void): () => void
 }
 
 const VERSION_SIGNAL = { equals: false } as const
@@ -377,8 +380,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           if (!already) landed = true
           // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
           // function rune is among its runes, the root ends once this flush is done, not in it: what
-          // the rune made of its own, an effect over `ward.mounted()` or `ward.when("exitComplete")`,
-          // is under this root too, and ended here it never ran for the end it was made to hear.
+          // the rune made of its own, an effect over `ward.mounted()`, is under this root too, and ended
+          // here it never ran for the end it was made to hear.
           exitsNow(made)
           Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
           if (!already) drop(1)
@@ -517,7 +520,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   })
   const list = createMemo<ReadonlyArray<RowWard<T>>>(() => rows().map((entry) => entry.ward))
   // eslint-disable-next-line solid/reactivity -- the accessor itself handed back, read where the app reads it
-  return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving
+  return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when }, on: { value: handle.on } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 }
 
 /** How a source's items are matched: by its `key`, or each by itself. */
@@ -689,6 +692,20 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   // eslint-disable-next-line solid/reactivity -- the accessor itself handed back, read where the app reads it
   return Object.defineProperties(onThePage, {
     next: { value: <E extends ExitEvent>(name: E) => given.next(name) },
-    when: { value: <E extends ExitEvent>(name: E) => given.when(name) },
+    when: { value: exitsWhenOf(given) },
+    on: { value: <E extends ExitEvent>(name: E, fn: (value: ExitEvents[E]) => void) => given.on(name, fn) },
   }) as unknown as Accessor<NonNullable<T> | undefined> & Leaving
 }
+
+/**
+ * A presence's `when` of its ward's exits: told to that ward's lifecycle as its values leave, read there,
+ * since the ward's own `when` takes no exits. Its effect is the presence's, made where the presence is,
+ * whose component the leaving value doesn't end. Pending on a server, where nothing leaves.
+ */
+const exitsWhenOf =
+  (given: HookWard) =>
+  <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> => {
+    const lifecycle = lifecycleOf(given)
+    if (Predicate.isUndefined(lifecycle)) return serverWhen<ExitEvents[E]>()
+    return whenOf<ExitEvents, E>(lifecycle as unknown as Waitable<ExitEvents>, name)
+  }

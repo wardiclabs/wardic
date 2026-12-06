@@ -101,16 +101,16 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     },
   },
   {
-    code: "WARDIC_EXIT_WHEN_UNDER_PRESENCE",
+    code: "WARDIC_EXIT_WHEN",
     group: "Presence",
-    summary: "`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.",
-    why: "What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when(\"exitStart\")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.",
-    repair: "Listen with `next(\"exitStart\")` or `each(\"exitStart\")`, made in the component, and take `hold()` there for work that ends later. Give `next` a rejection handler: it rejects with an `AbortError` when the ward goes without leaving, its boundary unmounted with it. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.",
+    summary: "A ward's `when` was asked for one of its exits, which it doesn't take.",
+    why: "An effect over `when(\"exitStart\")` runs only while the component that made it lives, and a ward's leave often outlasts that component. Under a `<Presence>`, Solid ends the component as its exit starts, before the leave is told; the last ward to land in a leaving row or presence value ends with it, in the flush that tells its end. The effect would never run, and nothing would say so.",
+    repair: "Listen with `ward.on(\"exitStart\", fn)`: Wardic calls `fn` as the exit is told, wherever the ward is, its component ended or not, and what `fn` makes is owned until its next call. Or `next(\"exitStart\")` for the next one alone, or an `each` loop. A list's and a presence's own `when(\"exitComplete\")` still take exits: their effects live above what leaves.",
     example: {
       before:
         'import { createEffect } from "solid-js"\nimport { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  createEffect(page.when("exitStart"), () => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
       after:
-        'import { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  page.next("exitStart").then(\n    () => {\n      const release = page.hold()\n      void saveDraft().finally(release)\n    },\n    // It went without leaving: nothing to hold.\n    () => {},\n  )\n  return <article {...page} />\n}',
+        'import { createWard } from "@wardic/solid/hooks"\n\nexport const Lesson = () => {\n  const page = createWard({ exit: { opacity: 0 } })\n  page.on("exitStart", () => {\n    const release = page.hold()\n    void saveDraft().finally(release)\n  })\n  return <article {...page} />\n}',
     },
   },
   {

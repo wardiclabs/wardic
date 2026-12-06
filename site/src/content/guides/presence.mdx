@@ -124,7 +124,7 @@ Its other props:
 
 A child's exit can be taken over from the code: it stays on the page until you say it can go.
 
-- **On Solid 2,** a ward hears its own leave: `ward.exiting()` is `true` from it, `"exitStart"` is told, and `const release = ward.hold()` keeps it on the page until `release()`. A ward your state shows (its `show`, a list's row, a `createPresence`'s) keeps its component while it leaves, so an effect over `when("exitStart")` runs. Under a `<Presence>`, Solid ends a child's component as its exit starts, before the leave is told, so listen with `next("exitStart")` or `each`, which outlive it. Give `next` a rejection handler: it rejects with an `AbortError` if the ward goes without leaving, its boundary unmounted with it.
+- **On Solid 2,** a ward hears its own leave: `ward.exiting()` is `true` from it, `"exitStart"` is told, and `const release = ward.hold()` keeps it on the page until `release()`. Listen with `ward.on("exitStart", fn)`: Wardic calls it as the leave starts, wherever the ward is, under a `<Presence>` too, where Solid ends a child's component as its exit starts, before the leave is told. `next("exitStart")` and `each` hear it too; a ward's `when` doesn't take its exits.
 - **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
 ## In the storefront

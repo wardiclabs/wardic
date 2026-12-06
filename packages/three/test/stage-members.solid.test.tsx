@@ -720,6 +720,30 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
     expect(crate.mounted()).toBe(false)
   })
 
+  it("SM3: a `show` ward's on hears its exits as they're told; its when takes no exits (the callback-form grill)", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [open, setOpen] = createSignal(true)
+    const heard: Array<string> = []
+    let refused = ""
+    mounted(() => {
+      const crate = stage.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+      crate.on("exitStart", () => void heard.push("exitStart"))
+      crate.on("exitComplete", () => void heard.push("exitComplete"))
+      try {
+        ;(crate as unknown as { readonly when: (name: string) => unknown }).when("exitStart")
+      } catch (error) {
+        refused = (error as Error).message
+      }
+    })
+    await frames(14)
+    setOpen(false)
+    await frames(3)
+    expect(heard, "on its way out").toEqual(["exitStart"])
+    await frames(14)
+    expect(heard).toEqual(["exitStart", "exitComplete"])
+    expect(refused, "a ward's `when` takes no exits").toMatch(/WARDIC_EXIT_WHEN/)
+  })
+
   it("SM3: a list's row tells its exits as its item is taken out", async () => {
     const { scene, stage, frames } = stageOf([stageLists])
     const first = meshOf()

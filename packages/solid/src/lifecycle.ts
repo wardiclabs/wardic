@@ -40,7 +40,7 @@ import type * as Feature from "@wardic/dom/unstable/Feature"
 import * as GestureInfo from "@wardic/dom/unstable/GestureInfo"
 import * as Spine from "@wardic/core/unstable/Spine"
 import { CLIENT_ONLY } from "./solid-reactivity.ts"
-import { eachOf, type Listener, Waiters, whenOf } from "./waiters.ts"
+import { eachOf, type Listener, onOf, Waiters, whenOf } from "./waiters.ts"
 
 /**
  * Where a ward with no state of its own keeps its {@link Lifecycle}: a Stage's (the Stage round's Q9),
@@ -635,6 +635,14 @@ export class Lifecycle implements Spine.AnimationHooks {
   /** `when(name)` (#355): every `name`, as a memo for an effect: see `whenOf`. */
   when<E extends WardEvent>(name: E): Accessor<WardEvents[E]> {
     return whenOf<WardEvents, E>(this, name)
+  }
+
+  /**
+   * `on(name, fn)`: every `name` from the call on, to `fn` as it's told, until the stop it returns or the
+   * ward's end: see `onOf`. A gesture's event starts its recognizer, as a {@link wait} does.
+   */
+  on<E extends WardEvent>(name: E, fn: (value: WardEvents[E]) => void): () => void {
+    return onOf<WardEvents, E>(this, name, fn)
   }
 
   /**

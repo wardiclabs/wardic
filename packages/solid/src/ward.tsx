@@ -94,7 +94,7 @@ import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 
 
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
-import { misuse, report } from "./diagnostics.ts"
+import { misuse, refuseExitWhen, report } from "./diagnostics.ts"
 import { inViewOptionsOf } from "./gesture-callbacks.ts"
 import type { WardicRuntime, WardicServices } from "./runtime.ts"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
@@ -134,7 +134,7 @@ import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, CLIENT_ONLY_SYNC, CLIENT_ONLY_SYNC_D
 import { useWardicConfig } from "./wardic-config.tsx"
 import { configView, type Fixed, fixedOver, fixMore, type PerKey, type PerKeyApart } from "./config-view.ts"
 import { type EventNeeds, LIFECYCLE, Lifecycle, type WardEvent, type WardEvents, type WardPressInfo, type WardSettled } from "./lifecycle.ts"
-import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
+import { neverLands, NO_EVENTS, NO_ON, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
 import { createVariantNode, useVariantContext, type VariantNode, WardicVariantContext } from "./variant-node.ts"
 import type * as DragTrack from "@wardic/dom/unstable/DragTrack"
@@ -352,6 +352,7 @@ interface WardState {
   next: (<E extends WardEvent>(name: E) => Promise<WardEvents[E]>) | undefined
   each: (<E extends WardEvent>(name: E) => AsyncIterable<WardEvents[E]>) | undefined
   when: (<E extends WardEvent>(name: E) => Accessor<WardEvents[E]>) | undefined
+  on: (<E extends WardEvent>(name: E, fn: (value: WardEvents[E]) => void) => () => void) | undefined
   /**
    * What the hooks keep of a ward they made (probe: hooks-first): theirs to write and to read, by
    * the members they share ({@link shareMembers}). None for a ward they didn't make.
@@ -456,7 +457,7 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
       return state.tapped
     },
   },
-  // `next`, `each` and `when` can be given again: the hooks' own take their place ({@link shareMembers}).
+  // `next`, `each`, `when` and `on` can be given again: the hooks' own take their place ({@link shareMembers}).
   next: {
     configurable: true,
     get(this: object): NonNullable<WardState["next"]> {
@@ -488,6 +489,17 @@ const WARD_MEMBER_KEYS: PropertyDescriptorMap = {
       const when = <E extends WardEvent>(name: E): Accessor<WardEvents[E]> => lifecycle.when(name)
       state.when = when
       return when
+    },
+  },
+  on: {
+    configurable: true,
+    get(this: object): NonNullable<WardState["on"]> {
+      const state = stateOf(this)
+      if (Predicate.isNotUndefined(state.on)) return state.on
+      const lifecycle = state.lifecycle
+      const on = <E extends WardEvent>(name: E, fn: (value: WardEvents[E]) => void): (() => void) => lifecycle.on(name, fn)
+      state.on = on
+      return on
     },
   },
 }
@@ -557,9 +569,9 @@ export const shareMembers = (keys: PropertyDescriptorMap): void => {
 }
 
 /** A member every client ward shares, as it's read of `ward`: for one that takes its place for some wards ({@link shareMembers}). */
-export const sharedMember = (name: "when" | "next" | "each"): ((this: object) => (event: string) => unknown) => {
+export const sharedMember = (name: "when" | "next" | "each" | "on"): ((this: object) => (event: string, fn?: (value: unknown) => void) => unknown) => {
   const descriptor = Object.getOwnPropertyDescriptor(WARD_MEMBERS, name) as PropertyDescriptor
-  return descriptor.get as (this: object) => (event: string) => unknown
+  return descriptor.get as (this: object) => (event: string, fn?: (value: unknown) => void) => unknown
 }
 
 /** `ward(config, options)`'s options. */
@@ -681,6 +693,20 @@ export interface WardFor<C extends WardConfig, FN extends string> extends WardPr
    * ```
    */
   when<E extends WardEvent>(name: E & EventNeeds<E, FN>): Accessor<WardEvents[E]>
+  /**
+   * Every `name` from the call on, to `fn` as it's told, each one: none lost between steps and none
+   * batched. It runs wherever the ward is, its component ended or not, until the stop it returns or the
+   * ward's end. Each call runs under an owner Wardic keeps for it, so an effect or an `onCleanup` made in
+   * `fn` is owned: ended as the next call begins, and once the listener ends. Nothing is told on a server.
+   *
+   * ```tsx
+   * const card = ward({ drag: "x" })
+   * card.on("dragEnd", (release) => {
+   *   if (Math.abs(release.offset.x) >= 120) dismiss()
+   * })
+   * ```
+   */
+  on<E extends WardEvent>(name: E & EventNeeds<E, FN>, fn: (value: WardEvents[E]) => void): () => void
   /**
    * The ward's props with the element's own (the Solid 1 ward's `ward({ ref, style })`): its
    * `ref` called beside the ward's, and its `style` over the config's, key by key. For a style made
@@ -2322,6 +2348,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     next: undefined,
     each: undefined,
     when: undefined,
+    on: undefined,
     hooks: undefined,
   }
   Object.setPrototypeOf(self, WARD_MEMBERS)
@@ -2536,7 +2563,8 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     tapped: { value: constUndefined },
     next: { value: neverLands },
     each: { value: () => NO_EVENTS },
-    when: { value: serverWhen },
+    when: { value: serverWardWhen },
+    on: { value: NO_ON },
     // The element's own style over the config's, rendered in its Starting style (#264). Configurable,
     // as a client's is by being a shared member: so what makes a ward of this one can give it a
     // `with` of its own, on a server as in a browser (the hooks', for what their runes add to a spread).
@@ -2557,6 +2585,12 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
 
 /** A server render's `ref`: Solid never calls it there. */
 const noRef = constUndefined
+
+/** A server ward's `when`: a browser-only memo ({@link serverWhen}), refusing its exits as a browser's does. */
+const serverWardWhen = <A,>(name: string): Accessor<A> => {
+  refuseExitWhen(name)
+  return serverWhen<A>()
+}
 
 /** No values: what a function rune's ward rests at, having no config ({@link holderWard}). */
 const NO_VALUES: Values.Values = {}
@@ -2731,6 +2765,7 @@ const clientHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     next: undefined,
     each: undefined,
     when: undefined,
+    on: undefined,
     hooks: undefined,
   }
   FINISHING.set(self, (ward) => {
@@ -2803,7 +2838,8 @@ const serverHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     tapped: { value: constUndefined },
     next: { value: neverLands },
     each: { value: () => NO_EVENTS },
-    when: { value: serverWhen },
+    when: { value: serverWardWhen },
+    on: { value: NO_ON },
     with: {
       configurable: true,
       value: (own: WardWithProps): WardProps =>

@@ -400,7 +400,7 @@ describe("hooks-first: a ward's reads (probe)", () => {
     // What had the focus as its Subject came, kept by its `ref`; given it back once the exit has landed.
     const returnsFocus = createRune((ward) => {
       let opener: Element | null = null
-      createEffect(ward.when("exitComplete"), () => {
+      ward.on("exitComplete", () => {
         if (opener instanceof HTMLElement) opener.focus()
       })
       return {
@@ -490,7 +490,7 @@ describe("hooks-first: a ward's reads (probe)", () => {
     const follows = (name: string) =>
       createRune((ward) => {
         createEffect(said(ward), (now) => void seen.push(`${name}: ${now}`))
-        createEffect(ward.when("exitComplete"), () => void gone.push(name))
+        ward.on("exitComplete", () => void gone.push(name))
         return {}
       })
     const Page = (): JSX.Element => {

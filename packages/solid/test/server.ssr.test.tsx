@@ -23,6 +23,8 @@
 // - SV16: a ward's `each(name)` on a server ends at once: nothing happens there (#257).
 // - SV17: a presence handle on a server (#257): `createPresence()` reads not exiting, its `each` ends
 //   at once, and `<Presence ref>` hands a callback the server's handle.
+// - SV25: `on(name, fn)` is a no-op on a server, on a ward, a hooks ward and a presence handle: nothing is told there.
+// - SV26: a ward's `when` of its exit throws WARDIC_EXIT_WHEN on a server too; its `when` of another event doesn't.
 // - SV18 (#264): `ward.with({ style })` renders its style over the config's in the Starting style:
 //   Motion's swipe card, its opacity derived from its own `read("x")`; and `read(key)` rests there.
 // - SV19 (#257 item 7): `createSpring` reads its source, with or without `skipInitialAnimation`; its
@@ -62,10 +64,11 @@ import {
   wardic,
 } from "@wardic/solid"
 import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { createEffect } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { Presence } from "../src/hooks/index.ts"
+import { createWard as createHookWard, Presence } from "../src/hooks/index.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { serve, type Tag, tagsOf } from "./ssr.ts"
 
@@ -225,6 +228,40 @@ describe("ward(config) and wardic.* on a server (ADR-0021)", () => {
     const seen: Array<unknown> = []
     for await (const event of made!.each("exitComplete")) seen.push(event)
     expect(seen).toEqual([])
+  })
+
+  it("SV25: on(name, fn) is a no-op on a server, on a ward, a hooks ward and a presence handle: it throws nothing, and calls nothing", () => {
+    let card: ReturnType<typeof ward> | undefined
+    let hooked: ReturnType<typeof createHookWard> | undefined
+    let made: ReturnType<typeof createPresence> | undefined
+    serve(() => {
+      card = ward({ drag: true })
+      hooked = createHookWard({ exit: { opacity: 0 } })
+      made = createPresence()
+      return <div {...card} />
+    })
+    const called: Array<string> = []
+    const stops = [card!.on("dragEnd", () => void called.push("card")), hooked!.on("exitStart", () => void called.push("hooked")), made!.on("exitComplete", () => void called.push("presence"))]
+    for (const stop of stops) stop()
+    expect(called).toEqual([])
+  })
+
+  it("SV26: a ward's when of its exit throws WARDIC_EXIT_WHEN on a server too; its when of another event doesn't", () => {
+    allowDiagnostic("WARDIC_EXIT_WHEN", "SV26 asks for one on purpose")
+    let refused = ""
+    let other = false
+    serve(() => {
+      const hooked = createHookWard({ exit: { opacity: 0 } })
+      try {
+        ;(hooked as unknown as { readonly when: (name: string) => unknown }).when("exitStart")
+      } catch (error) {
+        refused = (error as Error).message
+      }
+      other = Predicate.isFunction(hooked.when("settled"))
+      return <div {...hooked} />
+    })
+    expect(refused, "its exit refused").toMatch(/WARDIC_EXIT_WHEN/)
+    expect(other, "another event's, a memo").toBe(true)
   })
 
   it("SV8: wardic.create(Component) hands the component its Starting style through style", () => {

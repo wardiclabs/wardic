@@ -17,13 +17,15 @@
 //   runs, after an `await`; `next("exitComplete")` once it has gone.
 // - PW2: its `hold()`, taken after its exit has begun, keeps its page on screen past its exit until released.
 // - PW3: one that never leaves is shown, and not leaving.
-// - PW4: an effect over its `when("exitStart")`, made in its page, never runs: Solid ends the page, and
-//   the effect with it, before the boundary tells the leave. A `next("exitStart")` made beside it resolves.
+// - PW4: its `on("exitStart")`, made in its page, runs as the page leaves, though Solid has ended the page
+//   before the boundary tells the leave (an effect over its `when` would have ended with it: a ward's
+//   `when` takes no exits now). A `next("exitStart")` made beside it resolves.
 // - PW5–PW8 (#1098): a function rune's ward hears the page's leave as the page's ward does. Its `next`
 //   from its `ref`, `exitStart` and then `exitComplete`, its `hold()` there keeping the page on screen
 //   (PW5); its `each` (PW6); its `next`, `each` and `hold` taken in its body, before the page's ward is
-//   made (PW7), and an exit begun in the task that ward is made in (PW9, the code review's); and its `when`
-//   of an exit, read in its body, said in development (PW8). A ward `createPresence` takes inside the boundary
+//   made (PW7), and an exit begun in the task that ward is made in (PW9, the code review's). PW8, its `when`
+//   of an exit said in development, went with that warning: a ward's `when` takes no exits (hooks-on's ON7).
+//   A ward `createPresence` takes inside the boundary
 //   hears its exits from that presence, and so does its function rune (PW10, the code review's), every
 //   one of its values' leaves, each exit once, where each value is the boundary's own child (PW11, the probe's).
 // - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
@@ -37,7 +39,7 @@ import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
 import { createPresence, createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type Rune } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
-import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -250,15 +252,14 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     pages.unmount()
   })
 
-  it("PW4: an effect over its when(\"exitStart\"), made in its page, never runs as the page leaves; a next(\"exitStart\") made beside it resolves", async () => {
-    allowDiagnostic("WARDIC_EXIT_WHEN_UNDER_PRESENCE", "PW4 asks when on purpose, to pin why it's reported")
+  it("PW4: its on(\"exitStart\"), made in its page, runs as the page leaves, the page ended by then; a next(\"exitStart\") made beside it resolves", async () => {
     const [tab, setTab] = createSignal("a")
     const heard: Array<string> = []
     const nexted: Array<string> = []
     const ListeningPage = (props: { readonly name: string }): JSX.Element => {
       const name = untrack(() => props.name)
       const page = createWard(fade)
-      createEffect(page.when("exitStart"), () => {
+      page.on("exitStart", () => {
         heard.push(name)
       })
       // A page that never leaves, unmounted with the boundary, rejects it: handled, as an app would.
@@ -290,7 +291,7 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     flush()
     await until(() => nexted.includes("a"), 2000, "a's next resolved")
     await until(() => !a.isConnected, 2000, "a gone")
-    expect(heard, "no page's effect over when ran").toEqual([])
+    expect(heard, "a's on, alone").toEqual(["a"])
     expect(nexted, "a's next, alone").toEqual(["a"])
     unmount()
   })
@@ -480,19 +481,6 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     expect(el.isConnected, "held on the page past it").toBe(true)
     release()
     await until(() => !el.isConnected, 1000, "gone once released")
-    pages.unmount()
-  })
-
-  it("PW8: a function rune's when of an exit, read in its body, is said in development, as the page's own ward's is (#1098)", async () => {
-    allowDiagnostic("WARDIC_EXIT_WHEN_UNDER_PRESENCE", "PW8 asks when on purpose, to pin that a rune's is said")
-    const listens = createRune((ward) => {
-      createEffect(ward.when("exitStart"), () => {})
-      return {}
-    })
-    const pages = mountPages(listens)
-    await until(() => pages.node("a") !== null, 2000, "a on the page")
-    const said = seenDiagnostics().filter((seen) => seen.code === "WARDIC_EXIT_WHEN_UNDER_PRESENCE")
-    expect(said.length, "said once, for a's ward").toBe(1)
     pages.unmount()
   })
 

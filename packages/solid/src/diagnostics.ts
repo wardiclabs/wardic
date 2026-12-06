@@ -10,6 +10,7 @@
  * @module
  */
 import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
+import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -86,3 +87,18 @@ export const misuse = (code: Code, message: string): Error => {
   if (DEV) return new Error(emittedInDev(code, message))
   return new Error(coded(code, message))
 }
+
+/**
+ * A ward's `when` asked for `name`: thrown at where it's one of its exits, which a ward's `when` doesn't take
+ * (`WARDIC_EXIT_WHEN`), a hooks ward's, a Stage's and a server's alike. A list's and a presence's `when` don't
+ * ask: theirs take their exits.
+ */
+export const refuseExitWhen = (name: string): void => {
+  if (Bool.or(name === "exitStart", name === "exitComplete")) throw exitWhenRefused(name)
+}
+
+const exitWhenRefused = (event: string): Error =>
+  misuse(
+    "WARDIC_EXIT_WHEN",
+    `createWard: a ward's \`when\` takes no exits. An effect over \`when("${event}")\` runs only while its component lives, and a leave often outlasts it (under a \`<Presence>\`, the last ward in a leaving row). Listen with \`ward.on("${event}", fn)\`, told as it happens wherever the ward is, or \`next\` / \`each\`.`,
+  )

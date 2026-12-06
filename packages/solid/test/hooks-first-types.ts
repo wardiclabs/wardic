@@ -764,14 +764,22 @@ export const leavesInert = createRune((ward) => ({ props: { inert: ward.exiting,
 export const readsItsState = createRune((ward) => {
   const reads: ReadonlyArray<Accessor<boolean>> = [ward.mounted, ward.shown, ward.exiting, ward.hovering, ward.animating]
   const gone: Promise<undefined> = ward.next("exitComplete")
-  const started: Accessor<undefined> = ward.when("exitStart")
+  // Its exits heard by `on`, which hands back its stop (the callback-form grill, Q13).
+  const started: () => void = ward.on("exitStart", (value: undefined) => void value)
   const arrived: Promise<undefined> = ward.next("ready")
   const whenArrived: Accessor<undefined> = ward.when("ready")
-  // A ward's other events are still its own.
+  // A ward's other events are still its own, by `on` too.
   const landed = ward.next("settled")
-  void [reads, gone, started, arrived, whenArrived, landed]
+  const tapped: () => void = ward.on("tap", (press) => void press.point)
+  void [reads, gone, started, arrived, whenArrived, landed, tapped]
   return {}
 })
+// A ward's `when` takes no exits (the callback-form grill, Q19): an effect over one would end with its component.
+// @ts-expect-error a ward's `when` takes no exits.
+export const exitWhen = typeOf<HookWard>().when("exitStart")
+// `on` takes `each`'s names, not `"ready"`, a state (Q14).
+// @ts-expect-error `on` has no "ready".
+export const readyOn = typeOf<HookWard>().on("ready", () => {})
 // A row's function rune and a presence's ward's are handed the same.
 export const rowsLeaveInert = createWards(pieces, () => leavesInert, (row) => createRune((ward) => ({ custom: row.index(), props: { inert: ward.exiting } })))
 // @ts-expect-error `exitng` is no read of a ward's.
@@ -806,6 +814,7 @@ export const handedChildren = scope.within(null)
 export const leavingNow: boolean = scope.exiting()
 export const lastGone: Promise<undefined> = scope.next("exitComplete")
 export const heardStarting: Accessor<undefined> = scope.when("exitStart")
+export const onStarting: () => void = scope.on("exitStart", () => {})
 // @ts-expect-error "exitComplet" is no exit's name.
 export const misspeltScopeExit = scope.next("exitComplet")
 export const givenTheScope: PresenceProps = { scope }
@@ -817,7 +826,10 @@ export const noLeaving = scope.leaving()
 declare const someWard: HookWard
 export const listGone: Promise<undefined> = createWards(pieces).next("exitComplete")
 export const listStarting: Accessor<undefined> = createWards(pieces).when("exitStart")
+export const listOn: () => void = createWards(pieces).on("exitComplete", () => {})
 export const presenceGone: Promise<undefined> = createPresence(someWard, () => "a").next("exitComplete")
+export const presenceStarting: Accessor<undefined> = createPresence(someWard, () => "a").when("exitStart")
+export const presenceOn: () => void = createPresence(someWard, () => "a").on("exitStart", () => {})
 // @ts-expect-error "exitComplet" is no exit's name.
 export const misspeltListExit = createWards(pieces).when("exitComplet")
 // @ts-expect-error nor "settled": a list's events are its exits, not a ward's landings.
