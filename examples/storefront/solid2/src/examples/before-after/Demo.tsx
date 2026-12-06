@@ -1,7 +1,7 @@
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createAnimate, createDrag, createTransform } from "@wardic/solid"
-import { type Accessor, createEffect, createMemo, createSignal, For } from "solid-js"
+import { createAnimate, createTransform } from "@wardic/solid"
+import { type Accessor, createMemo, createSignal, For } from "solid-js"
 import { measured } from "~/lib/behaviours.ts"
 import { wordOf } from "~/lib/words.ts"
 import { createRune, createWard } from "@wardic/solid/hooks"
@@ -40,9 +40,9 @@ export function createCompare() {
   const slides = createRune((handle) => {
     drawnAt = handle.read("x")
     runTo = (x) => animate(handle, { x }, { type: "spring", bounce: 0, visualDuration: 0.25 })
-    // A drag takes over from the keys.
-    createEffect(createDrag(handle), (sample) => {
-      if (sample?.phase === "start") aimed = undefined
+    // A drag takes over from the keys: its first sample past the threshold forgets where they were sending it.
+    handle.drag.onSample((sample) => {
+      if (sample.phase === "start") aimed = undefined
     })
     return {
       drag: "x",
@@ -78,13 +78,9 @@ export default function BeforeAfter() {
   // Where Wardic draws the handle, as it moves: the photo splits there, through a custom property.
   const x = handle.read("x")
   const frame = createWard({ style: { "--split": createTransform(x, (offset: number) => `calc(50% + ${offset}px)`) } }, slider.frames)
-  // The handle's own drag, as state: the labels show while it's held, both by one rune.
-  const drag = createDrag(handle)
-  const held = createMemo(() => {
-    const sample = drag()
-    return sample !== null && sample.phase !== "end"
-  })
-  const showsHeld = showsWhile(held)
+  // The handle's own drag, as state: the labels show while it's held, from its drag's start to its
+  // release, both by one rune.
+  const showsHeld = showsWhile(handle.dragging)
   const before = createWard(showsHeld)
   const after = createWard(showsHeld)
   // The handle's place as the slider role says it, 0 to 100.
