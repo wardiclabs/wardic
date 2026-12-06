@@ -1618,9 +1618,15 @@ const warnsOfExitWhen = (kept: Kept, event: PresenceEvent): void => {
 const exitWhen = (event: PresenceEvent): string =>
   `createWard: \`when("${event}")\` was asked of a ward made under a \`<Presence>\`. Solid ends its component as its exit starts, before the leave is told, so an effect over it never runs. Listen with \`next("${event}")\` or \`each("${event}")\`, which outlive the component, and take \`hold()\` there.`
 
-/** `base`, its exits heard of `watched` where the ward was made under a presence. */
+/**
+ * `base`, its exits heard of `watched` where the ward was made under a presence, until a presence of the
+ * hooks' takes it: from then on that one says when it leaves, told to its own lifecycle while its
+ * component lives, every value's leave in turn.
+ */
+// #1098's code review: a ward `createPresence` took inside a `<Presence>` heard its first value's leave on
+// its watch, which the boundary ended as that value's element went: every leave after rejected.
 const watchedListening = (member: "when" | "next" | "each", kept: Kept, watched: Watched, base: Listening): Listening => (event) => {
-  if (EXIT_NAMES.has(event)) return watchedExit(member, kept, watched, event as PresenceEvent)
+  if (EXIT_NAMES.has(event) && !takenNow(kept)) return watchedExit(member, kept, watched, event as PresenceEvent)
   return base(event)
 }
 
@@ -2093,26 +2099,36 @@ const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
     watched.late = undefined
     watched.waiters.dispose()
   }
+  // A presence of the hooks' that took it since says when it leaves, and when it's gone: what the boundary
+  // sees of it then is one of that presence's values' elements going, not the ward.
   register({
     subject: () => elementOf(ward),
     holds: false,
     leave: (_custom, _release, hold) => {
-      // A presence of the hooks' that took it since says when it leaves.
       if (takenNow(kept)) return
       watched.late = hold
       setPresent(false)
       watched.waiters.tell("exitStart", constUndefined)
     },
-    gone: end,
+    gone: () => {
+      if (takenNow(kept)) return
+      end()
+    },
     interrupted: () => {
+      if (takenNow(kept)) return
       setEnded(true)
       end()
     },
     ended: () => {
+      if (takenNow(kept)) return
       setEnded(true)
       watched.waiters.tell("exitComplete", constUndefined)
       end()
     },
+  })
+  // Taken, it's that presence's until its component ends, and what waits on its watch ends with it.
+  onCleanup(() => {
+    if (takenNow(kept)) end()
   })
 }
 

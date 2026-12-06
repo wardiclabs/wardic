@@ -24,7 +24,8 @@
 //   (PW5); its `each` (PW6); its `next`, `each` and `hold` taken in its body, before the page's ward is
 //   made (PW7), and an exit begun in the task that ward is made in (PW9, the code review's); and its `when`
 //   of an exit, read in its body, said in development (PW8). A ward `createPresence` takes inside the boundary
-//   hears its exits from that presence, and so does its function rune (PW10, the code review's).
+//   hears its exits from that presence, and so does its function rune (PW10, the code review's), every
+//   one of its values' leaves, each exit once, where each value is the boundary's own child (PW11, the probe's).
 // - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
 //   development; a scope used once warns nothing.
 // - SL1: a `layout` element below a scope's leaving page slides into its space; with `affectsLayout:
@@ -561,5 +562,72 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     await until(() => heard.length === 4, 1000, "both heard both exits")
     expect([...heard].sort(), "the panel and its rune, each exit once").toEqual(["panel: exitComplete", "panel: exitStart", "rune: exitComplete", "rune: exitStart"])
     unmount()
+  })
+
+  it("PW11: a ward a presence of the hooks' takes under <Presence> hears every one of its values' leaves, each exit once, and so does its function rune (#1098)", async () => {
+    const heard: Array<string> = []
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    // Which leave a wait is for: the one after the value on the page as it's asked.
+    let leave = 0
+    const told = (who: string) => [() => void heard.push(`${who}`), () => void heard.push(`${who}, rejected`)] as const
+    const listens = createRune((ward) => ({
+      ref: () => {
+        const n = leave
+        ward.next("exitStart").then(...told(`rune ${n}: exitStart`))
+        ward.next("exitComplete").then(...told(`rune ${n}: exitComplete`))
+      },
+    }))
+    let panel!: HookWard
+    const Page = (): JSX.Element => {
+      panel = createWard(fade, listens)
+      const shown = createPresence(panel, tab)
+      void (async () => {
+        for await (const _ of panel.each("exitComplete")) heard.push("each: exitComplete")
+      })()
+      // Its values the boundary's own children: what the boundary sees leave is each value's element.
+      return (
+        <Show when={shown()} keyed>
+          {(name) => (
+            <p data-tab={name} {...panel}>
+              {name}
+            </p>
+          )}
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <Presence>
+        <Page />
+      </Presence>
+    ))
+    const node = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-tab]")
+    for (const next of ["b", "c"]) {
+      await until(() => node() !== null && opacityOf(node()!) >= 0.99, 2000, `the value before ${next} landed`)
+      const el = node()!
+      const n = leave
+      panel.next("exitStart").then(...told(`panel ${n}: exitStart`))
+      panel.next("exitComplete").then(...told(`panel ${n}: exitComplete`))
+      setTab(undefined)
+      flush()
+      await until(() => !el.isConnected, 2000, `the value before ${next} gone`)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      leave += 1
+      setTab(next)
+      flush()
+    }
+    const all = [...heard].sort()
+    unmount()
+    expect(all, "both leaves, by the panel, its rune and an each, each exit once").toEqual([
+      "each: exitComplete",
+      "each: exitComplete",
+      "panel 0: exitComplete",
+      "panel 0: exitStart",
+      "panel 1: exitComplete",
+      "panel 1: exitStart",
+      "rune 0: exitComplete",
+      "rune 0: exitStart",
+      "rune 1: exitComplete",
+      "rune 1: exitStart",
+    ])
   })
 })
