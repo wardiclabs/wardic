@@ -27,7 +27,8 @@ export type { Options, TestPointer } from "../TestStage.ts"
  * A test's scene that's also a Stage: `@wardic/three/TestStage`'s, with the `Stage` the hooks under it
  * find, its members, and `Members`, what its features add (`stageLists`' lists).
  */
-export type TestStage<Members = unknown> = Plain.TestStage & Stage & StageMembers & { readonly [SCENE]: SceneOf } & Members
+// Its `animate` the Stage's member (the Stage round's Q12), which takes the place of its runtime's.
+export type TestStage<Members = unknown> = Omit<Plain.TestStage, "animate"> & Stage & StageMembers & { readonly [SCENE]: SceneOf } & Members
 
 /** A test's scene, on a stand-in canvas of `options.size`, that's also a Stage. */
 export const make = <const Features extends ReadonlyArray<StageFeature<object>> = []>(options: Plain.Options & { readonly features?: Features | undefined }): TestStage<MembersOf<Features>> => {

@@ -361,6 +361,15 @@ const typedMembers = (make: typeof createStage, lists: typeof stageLists, render
   takesLists(listed)
   // @ts-expect-error: a Stage without them isn't one that has them.
   takesLists(bare)
+  // The Stage's `animate` takes its ward (the Stage round's Q12), a target checked by the ward's Subject.
+  const crate = bare.createWard(cube, { animate: { x: 1 } })
+  void bare.animate(crate, { roughness: 0.4, y: 1 })
+  void bare.animate(cube, { roughness: 0.4 }, { duration: 0.2 })
+  void bare.animate([[crate, { y: 1 }], [cube, { x: 0 }, { duration: 0.2 }]], { delay: 0.1 })
+  // @ts-expect-error: a misspelt key, on a ward's Subject as on the Subject.
+  void bare.animate(crate, { roughnes: 0.4 })
+  // @ts-expect-error: a light takes no `roughness`.
+  void bare.animate(bare.createWard(new THREE.PointLight(), { animate: { intensity: 2 } }), { roughness: 0.4 })
 }
 
 it("TY1: the typed calls compile", () => {

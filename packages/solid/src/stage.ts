@@ -22,13 +22,13 @@ import type * as InputFeed from "@wardic/core/InputFeed"
 import type * as InputSource from "@wardic/core/InputSource"
 import type * as Config from "@wardic/core/unstable/Config"
 import type * as FrameEffects from "@wardic/core/unstable/FrameEffects"
-import type * as Imperative from "@wardic/core/unstable/Imperative"
 import { type Accessor, type Context, createContext } from "solid-js"
 import type * as Effect from "effect/Effect"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as Scope from "effect/Scope"
 import type * as BatchMembers from "@wardic/dom/unstable/BatchMembers"
 import type { PerKey, PerKeyApart } from "./config-view.ts"
+import type { StageAnimateOf } from "./hooks/stage.ts"
 import type { WardElement, WardEvents, WardSettled } from "./lifecycle.ts"
 import type { WardCallbackKey, WardConfigValues, WardOptions } from "./ward.tsx"
 import type { WardCheckedConfig, WardKey, WardValueOf } from "./ward-keys.ts"
@@ -335,8 +335,11 @@ export interface Stage {
   readonly isSubject: (value: unknown) => boolean
   /** A ward on `subject`, one of its Subjects or an accessor of one: what `ward(subject, config)` hands it. */
   readonly ward: (subject: unknown, config: StageWardConfig, options?: WardOptions) => StageWard
-  /** Motion's `animate`, on its Subjects. */
-  readonly animate: (subject: object, target: Readonly<Record<string, unknown>>, options?: Imperative.WardicAnimateOptions) => Imperative.WardicPlaybackControls
+  /**
+   * Motion's `animate`, on its Subjects. The Stage's member of that name (the Stage round's Q12) takes its
+   * place on the Stage, which takes its hook wards too, so it has the member's type.
+   */
+  readonly animate: StageAnimateOf
   /** Its Frame effects: run in its Host loop after Wardic's writes, before it renders; `request` asks a loop that draws on demand for a frame. */
   readonly frameEffects: Pick<FrameEffects.FrameEffects, "add" | "request">
   /** Its pointer input, for a sensor given one of its Subjects. */

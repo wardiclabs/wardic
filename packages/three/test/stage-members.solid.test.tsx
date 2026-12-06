@@ -3,15 +3,19 @@
 // - SM1: the members: `stage.createWard` moves its mesh, and `stage.createFrameEffect` runs in the
 //   Stage's frame; taken off the Stage they still work; a ward ends with its component; and a member a
 //   feature brings (`stageLists`' `createWards` and `createPresence`) is there only with it.
+// - SM2: the Stage's `animate` takes its ward, as the page's `animate(ward, …)` does: it moves the ward's
+//   Subject, and holds the keys it moved until the ward's own target for them changes; a ward with no
+//   Subject yet, or one leaving, starts nothing and resolves at once (the first reported, once); a
+//   sequence takes a ward as a step's subject, a list's row too.
 // - SM3: a Stage hook ward's own type and events: its reads follow its Subject's gestures through the
 //   scene's raycast, and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
 //   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone.
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
 import { type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
+import { type Accessor, children, createRenderEffect, createRoot, createSignal, type DiagnosticEvent, flush, OBSERVE } from "solid-js"
 import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 const disposers: Array<() => void> = []
 /** What a renderer does with the tree: read it inside a root, tracked. */
@@ -89,6 +93,20 @@ const stageOf = <const F extends ReadonlyArray<StageFeature<object>>>(features: 
   return { scene, mesh, stage, frames }
 }
 
+/** How many times `code` was reported on Solid's channel while `run` ran, its printing held back. */
+const codesDuring = async (code: string, run: () => Promise<void>): Promise<number> => {
+  const capture = OBSERVE!.diagnostics.capture()
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  let events: ReadonlyArray<DiagnosticEvent> = []
+  try {
+    await run()
+  } finally {
+    events = capture.stop()
+    warn.mockRestore()
+  }
+  return events.filter((event) => (event.code as string) === code).length
+}
+
 /** The names `ward` tells of its exits, in order, from now on. */
 const exitsTold = (ward: StageHookWard): ReadonlyArray<string> => {
   const told: Array<string> = []
@@ -163,6 +181,128 @@ describe("the Stage's members (SM1)", () => {
     expect(["createWard" in bare, "createFrameEffect" in bare]).toEqual([true, true])
     expect(["createWards" in bare, "createPresence" in bare], "no lists without `stageLists`").toEqual([false, false])
     expect(["createWards" in listed, "createPresence" in listed]).toEqual([true, true])
+  })
+})
+
+describe("the Stage's `animate` takes its ward (SM2)", () => {
+  it("SM2: `stage.animate(ward, target)` moves the ward's Subject, and its controls resolve as it lands", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    let crate!: StageHookWard
+    mounted(() => {
+      crate = stage.createWard(mesh, { animate: { x: 1 }, transition: LINEAR })
+    })
+    await frames(14)
+    let landed = false
+    void stage.animate(crate, { y: 2 }, LINEAR).then(() => {
+      landed = true
+    })
+    await frames(6)
+    expect(mesh.position.y, "on its way").toBeGreaterThan(0)
+    expect(landed).toBe(false)
+    await frames(8)
+    expect([mesh.position.x, mesh.position.y]).toEqual([1, 2])
+    expect(landed).toBe(true)
+  })
+
+  it("SM2: a run holds the keys it moved until the ward's own target for them changes", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [slide, setSlide] = createSignal(1)
+    const [lift, setLift] = createSignal(0)
+    let crate!: StageHookWard
+    mounted(() => {
+      crate = stage.createWard(mesh, { animate: () => ({ x: slide(), y: lift() }), transition: LINEAR })
+    })
+    await frames(14)
+    void stage.animate(crate, { x: 3 }, LINEAR)
+    await frames(14)
+    expect(mesh.position.x, "the run's").toBe(3)
+    setLift(2)
+    await frames(14)
+    expect([mesh.position.x, mesh.position.y], "x held as the ward's own target moves y").toEqual([3, 2])
+    setSlide(-1)
+    await frames(14)
+    expect(mesh.position.x, "the ward's own target for x changed").toBe(-1)
+  })
+
+  it("SM2: a run on a ward with no Subject yet starts nothing and resolves at once, reported once for the ward", async () => {
+    const { scene, stage, frames } = stageOf([])
+    const model = meshOf()
+    scene.add(model)
+    const [loaded, setLoaded] = createSignal<Mesh | undefined>(undefined)
+    let crate!: StageHookWard
+    mounted(() => {
+      crate = stage.createWard({ subject: loaded }, { animate: { x: 1 }, transition: LINEAR })
+    })
+    await frames(1)
+    let landed = 0
+    const reported = await codesDuring("WARDIC_RUN_WITHOUT_SUBJECT", async () => {
+      void stage.animate(crate, { y: 2 }, LINEAR).then(() => (landed += 1))
+      void stage.animate(crate, { y: 2 }, LINEAR).then(() => (landed += 1))
+      await frames(0)
+    })
+    expect(landed, "both resolved with no frame drawn").toBe(2)
+    expect(reported, "once for the ward").toBe(1)
+    setLoaded(model)
+    await frames(14)
+    void stage.animate(crate, { y: 2 }, LINEAR)
+    await frames(14)
+    expect([model.position.x, model.position.y], "its Subject there, a run moves it").toEqual([1, 2])
+  })
+
+  it("SM2: a run on a leaving ward starts nothing and resolves at once, unreported, and its exit plays on", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [open, setOpen] = createSignal(true)
+    let crate!: StageHookWard
+    mounted(() => {
+      crate = stage.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+    })
+    await frames(14)
+    const told = exitsTold(crate)
+    setOpen(false)
+    await frames(3)
+    let landed = false
+    const reported = await codesDuring("WARDIC_RUN_WITHOUT_SUBJECT", async () => {
+      void stage.animate(crate, { y: 2 }, LINEAR).then(() => (landed = true))
+      await frames(0)
+    })
+    expect(landed, "resolved with no frame drawn").toBe(true)
+    expect(reported).toBe(0)
+    const leftAt = mesh.position.x
+    await frames(3)
+    expect(mesh.position.x, "its exit plays on").toBeLessThan(leftAt)
+    expect(mesh.position.y, "the run moved nothing").toBe(0)
+    await frames(14)
+    expect(told).toEqual(["exitStart", "exitComplete"])
+    expect(mesh.position.y).toBe(0)
+  })
+
+  it("SM2: a sequence takes a ward as a step's subject, a list's row too", async () => {
+    const { scene, mesh, stage, frames } = stageOf([stageLists])
+    const other = meshOf()
+    scene.add(other)
+    const [list] = createSignal<ReadonlyArray<Mesh>>([other])
+    let crate!: StageHookWard
+    let rows!: Accessor<ReadonlyArray<StageRowWard<Mesh>>>
+    mounted(() => {
+      crate = stage.createWard(mesh, { animate: { x: 1 }, transition: LINEAR })
+      rows = stage.createWards(list, (row) => ({ subject: row.item }), { animate: { x: 1 }, transition: LINEAR })
+      rendered(rows)
+    })
+    await frames(14)
+    const row = rows()[0] as StageRowWard<Mesh>
+    let landed = false
+    void stage
+      .animate([
+        [crate, { y: 2 }, LINEAR],
+        [row, { y: 3 }, LINEAR],
+      ])
+      .then(() => (landed = true))
+    await frames(13)
+    expect(mesh.position.y, "the first step landed").toBe(2)
+    expect(other.position.y, "the second on its way").toBeLessThan(3)
+    await frames(14)
+    expect([mesh.position.y, other.position.y]).toEqual([2, 3])
+    expect(landed).toBe(true)
   })
 })
 

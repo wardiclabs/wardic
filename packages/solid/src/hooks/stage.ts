@@ -37,11 +37,25 @@
  *
  * @module
  */
+import * as Arr from "effect/Array"
+import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect } from "solid-js"
+import * as UndefinedOr from "effect/UndefinedOr"
+import { type Accessor, createEffect, untrack } from "solid-js"
 import type * as Config from "@wardic/core/unstable/Config"
+import {
+  isSequence,
+  type WardicAnimateOptions,
+  type WardicFunctionSegment,
+  type WardicPlaybackControls,
+  type WardicSegmentOptions,
+  type WardicSegmentTarget,
+  type WardicSequenceLabel,
+  type WardicSequenceOptions,
+} from "@wardic/core/unstable/Imperative"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
+import { report } from "../diagnostics.ts"
 import { type FrameEffectOf, stageFrameEffect } from "../frame-effect.tsx"
 import type { WardReads } from "./reads.ts"
 import {
@@ -319,6 +333,29 @@ export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(
   ...runes: RowRunesGiven<NonNullable<T>, A, TakenBy<RowSubject<A>>>
 ) => Accessor<StageRowWard<NonNullable<T>, WardSubject<RowSubject<A>>> | undefined>
 
+/**
+ * A Segment of a sequence on a Stage (the Stage round's Q12): `[subject, target, options?]`, its subject a
+ * Subject, a list of them, or a Stage's hook ward, its Subject as the sequence starts.
+ */
+export type StageElementSegment = readonly [subject: object, target: WardicSegmentTarget] | readonly [subject: object, target: WardicSegmentTarget, options: WardicSegmentOptions]
+
+/** A sequence on a Stage: labels, function Segments, and Segments of its Subjects or its hook wards, played as the page's are. */
+export type StageSequence = ReadonlyArray<WardicSequenceLabel | WardicFunctionSegment | StageElementSegment>
+
+/**
+ * The Stage's `animate` (the Stage round's Q12): `animate(subject, target, options?)` animates a Subject,
+ * a list of them, or a hook ward's Subject, to a target checked by that Subject's values;
+ * `animate(sequence, options?)` plays a sequence, a ward a Segment's subject too. Either returns its
+ * playback controls. As the page's `animate(ward, …)`: a run reads a ward's Subject as it starts, and
+ * holds the keys it moves until the ward's own target for them changes; a ward that's leaving, or has no
+ * Subject on show, starts nothing, its controls resolving at once.
+ */
+export interface StageAnimateOf {
+  (sequence: StageSequence, options?: WardicSequenceOptions): WardicPlaybackControls
+  // Last, since past one overload TypeScript reports only the last one's error: a misspelt key names its key.
+  <S extends object>(subject: S | StageHookWard<S> | ReadonlyArray<S>, target: StageTarget<SubjectValues<S>>, options?: WardicAnimateOptions): WardicPlaybackControls
+}
+
 /** The keys a Stage's ward doesn't take, which the hooks read for it: where a `show` ward leaves to. */
 const OMITTED: ReadonlySet<string> = new Set(["exit"])
 
@@ -371,18 +408,73 @@ const stageWardOf =
       // presence's values are shown by a `show` of their own, so theirs are told here too.
       tellingExits(ward, state)
     }
-    // Each rune's `ref`, handed its Subject while that's on show.
-    attending(runeRefsOf(runes), subjectOnShow(subject, state))
-    return withMounted(ward, state.mounted, state.shown)
+    // Each rune's `ref`, handed its Subject while that's on show, and the Stage's `animate` too (Q12).
+    const onShow = subjectOnShow(subject, state)
+    attending(runeRefsOf(runes), onShow)
+    return Object.defineProperty(withMounted(ward, state.mounted, state.shown), ON_SHOW, { value: onShow })
   }
 
+/** Where a Stage's hook ward keeps its Subject while that's on show: what the Stage's `animate` takes the ward for (the Stage round's Q12). */
+const ON_SHOW: unique symbol = Symbol("wardic.onShow")
+
+/** A hook ward, with where it keeps its Subject while that's on show. */
+type OnShowWard = StageHookWard & { readonly [ON_SHOW]: Accessor<object | undefined> }
+
+const RUN_WITHOUT_SUBJECT =
+  "stage.animate: the ward has no Subject to animate: its accessor gives none yet, or its `show` hides it and its exit has landed, so the run starts nothing and resolves at once. Start the run once it has one: from an event on it, or from an effect over what shows it."
+
+/** The wards a run was given with no Subject, reported once each, as the page's are (the 3.0 bar's Q8). */
+// Module state, as the page's: each ward held weakly, so one report a ward however many Stages run it.
+const REPORTED = new WeakSet<object>()
+
 /**
- * The members every Stage has (the Stage round's Q10, Q19): its own `createWard` and `createFrameEffect`,
- * plain functions that make what they make under their caller's owner, so one taken off its Stage works.
+ * The Subjects `given` stands for as a run starts, a hook ward's (Q12, as the page's Q4, Q5 and Q8): its
+ * Subject while that's on show, none while it's leaving, and none while it has none on show, reported once
+ * for it. `undefined` for anything that isn't a hook ward, which the Stage's `animate` reads as it reads any.
+ */
+const wardSubjectsOf = (given: unknown): ReadonlyArray<object> | undefined => {
+  if (!Predicate.hasProperty(given, ON_SHOW)) return undefined
+  const ward = given as OnShowWard
+  return untrack((): ReadonlyArray<object> => {
+    if (ward.exiting()) return []
+    const subject = ward[ON_SHOW]()
+    if (Predicate.isNotUndefined(subject)) return [subject]
+    if (!REPORTED.has(ward)) {
+      REPORTED.add(ward)
+      report("WARDIC_RUN_WITHOUT_SUBJECT", RUN_WITHOUT_SUBJECT)
+    }
+    return []
+  })
+}
+
+/** A sequence's step with a hook ward for its subject, given its Subjects in the ward's place; any other as it is. */
+const segmentOf = (segment: unknown): unknown => {
+  if (!Arr.isArray(segment)) return segment
+  return UndefinedOr.match(wardSubjectsOf(segment[0]), { onUndefined: (): ReadonlyArray<unknown> => segment, onDefined: (subjects) => Arr.prepend(Arr.drop(segment, 1), subjects) })
+}
+
+/**
+ * `stage`'s `animate` (Q12): its Environment's own, given a hook ward's Subjects in the ward's place, as a
+ * subject and as a Segment's. Its Environment's is read once, as the member is made, so the member may
+ * take its place on the Stage.
+ */
+const animateOf = (stage: Pick<Stage, "animate">): StageAnimateOf => {
+  const own = stage.animate as unknown as (first: unknown, second?: unknown, third?: unknown) => WardicPlaybackControls
+  return ((first: unknown, second?: unknown, third?: unknown): WardicPlaybackControls => {
+    if (isSequence(first)) return own(Arr.map(first, segmentOf), second)
+    return own(UndefinedOr.match(wardSubjectsOf(first), { onUndefined: () => first, onDefined: identity }), second, third)
+  }) as StageAnimateOf
+}
+
+/**
+ * The members every Stage has (the Stage round's Q10, Q12, Q19): its own `createWard`, `createFrameEffect`
+ * and `animate`, plain functions that make what they make under their caller's owner, so one taken off
+ * its Stage works.
  */
 export interface StageMembers {
   readonly createWard: StageWardOf
   readonly createFrameEffect: FrameEffectOf
+  readonly animate: StageAnimateOf
 }
 
 /** The members a Stage's lists feature brings (the Stage round's Q19): its own `createWards` and `createPresence`. */
@@ -407,7 +499,11 @@ const createWardOf = (stage: HookStage): StageWardOf => {
 }
 
 /** The members every Stage has, over `stage`: what an Environment's Stage gives as its own. */
-export const stageMembersOf = (stage: HookStage & Pick<Stage, "frameEffects">): StageMembers => ({ createWard: createWardOf(stage), createFrameEffect: stageFrameEffect(stage) })
+export const stageMembersOf = (stage: HookStage & Pick<Stage, "frameEffects" | "animate">): StageMembers => ({
+  createWard: createWardOf(stage),
+  createFrameEffect: stageFrameEffect(stage),
+  animate: animateOf(stage),
+})
 
 /** A Stage's lists, over `stage`: what its lists feature gives. Apart from {@link stageMembersOf}, so a scene without lists carries none of their code. */
 export const stageListsOf = (stage: HookStage): StageListMembers => {
