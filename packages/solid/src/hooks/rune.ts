@@ -505,6 +505,29 @@ export interface FunctionRuneOf<G> extends FunctionRune {
   readonly [GIVES]?: G
 }
 
+declare const MADE_FOR: unique symbol
+
+/**
+ * A function rune made for wards other than the page's, `Whose` (a {@link RunesTaken}'s `whose`), in its type
+ * alone: its function is handed that ward, whose members aren't the page's (a Stage's `ward.drag` has
+ * `onSample` and `onPress` alone), so it fits those wards and no others. One with no `Whose` is the page's.
+ */
+export interface FunctionRuneFor<G, Whose extends string> extends FunctionRuneOf<G> {
+  readonly [MADE_FOR]: Whose
+}
+
+/** What a function rune made for `Made`'s wards is told where `Taken`'s ward is given it. */
+export type NotTheirs<Taken extends RunesTaken, Made extends string> = `${Taken["whose"]} takes no function rune made for ${Made}`
+
+/** A function rune where `Taken`'s ward carries one: as it is where it was made for that ward, and what it's told where it wasn't. */
+type FitFunctionRune<X, Taken extends RunesTaken> = X extends { readonly [MADE_FOR]: infer Made extends string }
+  ? Taken["whose"] extends Made
+    ? X
+    : NotTheirs<Taken, Made>
+  : Taken["whose"] extends OnThePage["whose"]
+    ? X
+    : NotTheirs<Taken, OnThePage["whose"]>
+
 /**
  * The tag rune `X` names: its `tag`, or a function rune's as its function gives it. None where it
  * names none, or where its type is as wide as any tag's (a rune passed on as a `Rune`). A rune with
@@ -790,7 +813,7 @@ export type FitRune<X, Taken extends RunesTaken> = X extends CarriedRune
   ? FitCarried<X, Taken>
   : X extends FunctionRune
     ? Taken["functionRune"] extends true
-      ? X
+      ? FitFunctionRune<X, Taken>
       : Taken["functionRune"]
     : X extends object
       ? GivenRune<X, Taken>
@@ -819,7 +842,7 @@ export type FitTaggedRune<X, Taken extends RunesTaken> = X extends CarriedRune
   ? FitCarried<X, Taken>
   : X extends FunctionRune
     ? Taken["functionRune"] extends true
-      ? X
+      ? FitFunctionRune<X, Taken>
       : Taken["functionRune"]
     : X extends object
       ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>

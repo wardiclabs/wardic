@@ -270,22 +270,42 @@ export const fadesBySubject: StageHookWard = scene.createWard({ subject: crate }
 export const fadesByAccessor: StageHookWard = scene.createWard({ subject: () => crate }, fades)
 // @ts-expect-error so its types take a Subject first, and no accessor of one.
 export const accessorFirst = scene.createWard(() => crate, fades)
-// A function rune is the page's: a Stage's ward carries none, and its types say so where one is given.
-// @ts-expect-error a function rune isn't carried on a Stage.
+// A function rune is made for the wards it's handed (the Stage round's Q14): the page's isn't a Stage's,
+// whose `ward.drag` has `onSample` and `onPress` alone, and its types say so where one is given.
+// @ts-expect-error the page's function rune isn't a Stage's.
 export const dimsInAScene = scene.createWard(crate, dimsOnHover)
-export const whyNotDims: "a function rune (`createRune(fn)`) isn't carried on a Stage" = typeOf<Parameters<typeof scene.createWard<StageSubject, [typeof dimsOnHover]>>[1]>()
-// @ts-expect-error and a scene's `createRune` takes a config, never a function of its ward.
-export const dimsAsASceneRune = scene.createRune(() => ({ animate: { opacity: 1 } }))
+export const whyNotDims: "a ward on a Stage takes no function rune made for a ward on the page" = typeOf<Parameters<typeof scene.createWard<StageSubject, [typeof dimsOnHover]>>[1]>()
+// A scene's `createRune` makes a Stage's, handed a Stage's ward, which its ward and its rows take.
+const dimsInSceneRune = scene.createRune((ward) => ({ animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }))
+export const sceneDims: StageHookWard = scene.createWard(crate, dimsInSceneRune)
+export const dragsInSceneRune = scene.createRune((ward) => {
+  ward.drag.onSample((sample) => void sample.offset)
+  ward.drag.onPress(() => undefined)
+  return { drag: "z" }
+})
+export const keysInSceneRune = scene.createRune((ward) => {
+  // @ts-expect-error its `ward.drag` has no `onKey`, which the page's has.
+  ward.drag.onKey(() => undefined)
+  return {}
+})
+// @ts-expect-error the page takes no Stage's function rune.
+export const sceneDimsOnThePage = createWard(dimsInSceneRune)
+export const whyNotSceneDims: "a ward on the page takes no function rune made for a ward on a Stage" = typeOf<Parameters<typeof createWard<[typeof dimsInSceneRune]>>[0]>()
+// @ts-expect-error a misspelt key in what it gives is told, as a config's is.
+export const misspeltInSceneRune = scene.createRune(() => ({ animat: { opacity: 1 } }))
 // A scene's rows are a scene's runes too: its list and its presence take what its ward takes.
 declare const crates: Accessor<ReadonlyArray<StageSubject>>
 export const deepRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), fades)
 export const deepOne = scene.createPresence(() => crate, { subject: crate, drag: "z" }, fades)
 // @ts-expect-error `pop` is no key of a scene's row.
 export const poppedRows = scene.createWards(crates, (row) => ({ subject: row.item }), { pop: true })
-// @ts-expect-error and a row carries no function rune.
+// @ts-expect-error and a row carries no function rune of the page's.
 export const dimmedRows = scene.createWards(crates, (row) => ({ subject: row.item }), dimsOnHover)
 // @ts-expect-error nor does its presence.
 export const dimmedOne = scene.createPresence(() => crate, { subject: crate }, dimsOnHover)
+// A Stage's own, each does.
+export const sceneDimmedRows = scene.createWards(crates, (row) => ({ subject: row.item }), dimsInSceneRune)
+export const sceneDimmedOne = scene.createPresence(() => crate, { subject: crate }, dimsInSceneRune)
 // A key that's only a scene's is an error at the page's `createWard` that takes it, the same way.
 const onTheGround = scene.createRune({ dragPlane: "ground" })
 const dragsOnTheGround = scene.createRune({ drag: true, dragPlane: "ground", whileDrag: { scale: 1.1 } })

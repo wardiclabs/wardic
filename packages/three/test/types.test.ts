@@ -11,7 +11,7 @@ import * as THREE from "three"
 import type { createRune } from "@wardic/solid/hooks/index"
 import type { stageHooksOf } from "@wardic/solid/hooks/stage"
 // The Stage's members' types alone (the Stage round): this program runs none of the Solid entry.
-import type { createStage, RendererLike, StageListMembers, stageLists, ThreeStage } from "@wardic/three/solid"
+import type { createRune as createStageRune, createStage, RendererLike, StageListMembers, stageLists, ThreeStage } from "@wardic/three/solid"
 
 /** Calls whose types are what's checked: never run. */
 const typed = (wardic: WardicThree.WardicThree): void => {
@@ -334,7 +334,7 @@ const typedHooks = (scene: ReturnType<typeof stageHooksOf>, pageRune: typeof cre
 }
 
 /** SM8 (the Stage round's Q19): a Stage's members follow its features. The calls' types are what's checked: never run. */
-const typedMembers = (make: typeof createStage, lists: typeof stageLists, renderer: RendererLike): void => {
+const typedMembers = (make: typeof createStage, lists: typeof stageLists, renderer: RendererLike, stageRune: typeof createStageRune, pageRune: typeof createRune): void => {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()
   const cube = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
@@ -370,6 +370,24 @@ const typedMembers = (make: typeof createStage, lists: typeof stageLists, render
   void bare.animate(crate, { roughnes: 0.4 })
   // @ts-expect-error: a light takes no `roughness`.
   void bare.animate(bare.createWard(new THREE.PointLight(), { animate: { intensity: 2 } }), { roughness: 0.4 })
+  // A Stage's function rune (the Stage round's Q14): handed a Stage's ward, whose `drag` hears samples and presses alone.
+  const turns = stageRune((ward) => {
+    ward.drag.onSample((sample) => void sample.offset.x)
+    ward.drag.onPress(() => undefined)
+    // @ts-expect-error: a Stage's `ward.drag` has no `onKey`: its Subject has no focus.
+    ward.drag.onKey(() => undefined)
+    return { animate: () => ({ y: Number(ward.hovering()) }) }
+  })
+  bare.createWard(cube, turns)
+  listed.createWards(
+    () => [cube],
+    (row) => ({ subject: row.item }),
+    turns,
+  )
+  // @ts-expect-error: the page's function rune isn't a Stage's.
+  bare.createWard(cube, pageRune((ward) => ({ animate: { opacity: Number(ward.hovering()) } })))
+  // @ts-expect-error: a misspelt key in what it gives, as in a config.
+  void stageRune(() => ({ animate: { roughnes: 0.2 } }))
 }
 
 it("TY1: the typed calls compile", () => {

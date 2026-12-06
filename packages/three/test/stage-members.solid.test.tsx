@@ -10,8 +10,11 @@
 // - SM3: a Stage hook ward's own type and events: its reads follow its Subject's gestures through the
 //   scene's raycast, it hears a pan on its Subject (`when("pan")` turns a dial), and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
 //   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone.
+// - SM4: a Stage's function rune (`createRune((ward) => config)`): its `ward.drag` hears the Stage's
+//   drag sample by sample and a press on its Subject, until the owner it's given under ends; its ward
+//   reads as the finished ward where it's followed (a target's accessor follows its hover).
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
-import { type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
+import { createRune, stageDrag, type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, type DiagnosticEvent, flush, OBSERVE } from "solid-js"
 import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
@@ -303,6 +306,77 @@ describe("the Stage's `animate` takes its ward (SM2)", () => {
     await frames(14)
     expect([mesh.position.y, other.position.y]).toEqual([2, 3])
     expect(landed).toBe(true)
+  })
+})
+
+describe("a Stage's function runes (SM4)", () => {
+  /** The pointer down on `mesh`, moved right by `dx` pixels over four frames, and let go. */
+  const dragOver = async (stage: TestStage.TestStage, mesh: Mesh, frames: (n: number) => Promise<void>, dx: number): Promise<void> => {
+    stage.pointer.over(mesh)
+    await frames(1)
+    const { x, y } = stage.pointer.position()
+    stage.pointer.down()
+    await frames(1)
+    for (let i = 1; i <= 4; i++) {
+      stage.pointer.at(x + (dx * i) / 4, y)
+      await frames(1)
+    }
+    stage.pointer.up()
+    await frames(1)
+  }
+
+  it("SM4: a function rune's `ward.drag` hears its Stage's drag, sample by sample, and a press on its Subject", async () => {
+    const { mesh, stage, frames } = stageOf([stageDrag])
+    const heard: Array<string> = []
+    const listens = createRune((ward) => {
+      ward.drag.onPress(() => heard.push("press"))
+      ward.drag.onSample((sample) => heard.push(sample.phase))
+      return { drag: true }
+    })
+    mounted(() => {
+      stage.createWard(mesh, listens)
+    })
+    await frames(1)
+    await dragOver(stage, mesh, frames, 80)
+    expect(heard[0], "the press first").toBe("press")
+    expect(heard.slice(1, 3)).toEqual(["start", "move"])
+    expect(heard.at(-1), "its release").toBe("end")
+    expect(mesh.position.x, "the drag moved it").toBeGreaterThan(0)
+  })
+
+  it("SM4: a function rune's ward reads as the finished ward, in a target's accessor", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    // Grown, not moved: a mesh that rose would leave the pointer behind and lose its hover.
+    const grows = createRune((ward) => ({ animate: () => ({ scale: 1 + Number(ward.hovering()) / 2 }), transition: LINEAR }))
+    mounted(() => {
+      stage.createWard(mesh, grows)
+    })
+    await frames(1)
+    // The hover is heard at a frame's raycast; the run its new target starts begins after a task.
+    stage.pointer.over(mesh)
+    await frames(1)
+    await frames(14)
+    expect(mesh.scale.x, "hovered").toBe(1.5)
+    stage.pointer.leave()
+    await frames(1)
+    await frames(14)
+    expect(mesh.scale.x, "the pointer gone").toBe(1)
+  })
+
+  it("SM4: its listeners end with the owner they were made under", async () => {
+    const { mesh, stage, frames } = stageOf([stageDrag])
+    const heard: Array<string> = []
+    const listens = createRune((ward) => {
+      ward.drag.onPress(() => heard.push("press"))
+      return { drag: true }
+    })
+    const end = mountedAlone(() => {
+      stage.createWard(mesh, listens)
+    })
+    await frames(1)
+    end()
+    await dragOver(stage, mesh, frames, 40)
+    expect(heard, "its ward ended with its component").toEqual([])
   })
 })
 
