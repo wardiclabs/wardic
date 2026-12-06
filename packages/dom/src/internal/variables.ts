@@ -14,6 +14,8 @@
  *   property again; a change mid-leg is followed from there.
  * - A Variable value that doesn't resolve leaves the pair as written: the rule declines, and it
  *   switches as a Discrete pair, as Motion's does. A `var()` inside a larger value is text (#158).
+ * - One that resolves to a colour only the `colors` Feature reads, while the page reads none, is told
+ *   to the leg's `UnreadColor`, which a binding gives as development's word (#1092).
  *
  * Client-only: it reads the element's computed style, after mount (ADR-0021).
  *
@@ -27,6 +29,7 @@ import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Str from "effect/String"
+import { isUnreadColor, UnreadColor } from "./unread-color.ts"
 
 /** A value a key blends: a number or a string. */
 /** What a Variable value resolves to: a number or a string. */
@@ -126,9 +129,26 @@ const landOn =
   }
 
 /**
+ * `built`, after telling the leg's `UnreadColor` of each end written as a Variable value that resolved
+ * to a colour the page can't read yet (#1092). Most legs tell nothing, and read nothing.
+ */
+// Per leg (#460): statements; the Reference is read only for an end that tells.
+const telling = (from: Value, a: Value, to: Value, b: Value, built: Effect.Effect<InterpolatorRegistry.KeyBlend>): Effect.Effect<InterpolatorRegistry.KeyBlend> => {
+  const fromUnread = isVariableValue(from) && isUnreadColor(a)
+  const toUnread = isVariableValue(to) && isUnreadColor(b)
+  if (!fromUnread && !toUnread) return built
+  return Effect.flatMap(Effect.service(UnreadColor), (tell) => {
+    if (fromUnread) tell(from as string, a as string)
+    if (toUnread) tell(to as string, b as string)
+    return built
+  })
+}
+
+/**
  * The Key rule for `element`'s Variable values: a pair with one at either end blends what they resolve
  * to on `element`, through the rules after it and then by value, and lands on its target as written. It
- * declines a pair with none, and one that doesn't resolve.
+ * declines a pair with none, and one that doesn't resolve. An end that resolves to a colour the page
+ * can't read yet is told to the leg's `UnreadColor` (#1092).
  *
  * @example
  * yield* buildLegs.pipe(InterpolatorRegistry.withKeyRules([Variables.values(element)]))
@@ -140,6 +160,6 @@ export const variableValues = (element: Element): InterpolatorRegistry.KeyRule =
     // Per key, each leg (#460): a statement.
     if (!isVariableValue(from) && !isVariableValue(to)) return Option.none()
     return Option.map(Option.all([endOf(element, from), endOf(element, to)]), ([a, b]) =>
-      Effect.map(next(key, a, b), (blend) => landOn(blend, to)))
+      telling(from, a, to, b, Effect.map(next(key, a, b), (blend) => landOn(blend, to))))
   },
 })

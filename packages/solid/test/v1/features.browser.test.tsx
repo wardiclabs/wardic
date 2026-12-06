@@ -4,13 +4,16 @@
 // - FE1, every form of `w` animates values with no Feature.
 // - FE2, without `colors`, a `w.div`'s `oklch()` isn't read as a colour, and development says so once
 //   per provider, naming the import.
-// - FE3, `colors` loaded lazily: no word while it's on its way, and once it arrives the element reads
-//   a wide-gamut colour as a colour, from its next target on, a pair it resolved before included, and
-//   so does an element under another provider (#1092).
+// - FE3, `colors` loaded lazily: no word while it's on its way, for a value as written or a var(), and
+//   once it arrives the element reads a wide-gamut colour as a colour, from its next target on, a pair
+//   it resolved before included, and so does an element under another provider (#1092).
 // - FE4, a section's Features: its provider's and every `LazyWardic`'s between, none of a sibling's.
 // - FE5, `strict`: a Complete element under it is an error in development; a Slim one and a Reorder
 //   aren't.
 // - FE6, a failed lazy load is reported once, and its section stops waiting.
+// - FE7 (run before FE3, which registers the spaces), without `colors`, a var() resolving to a
+//   wide-gamut colour, a plain variable's text or a registered `<color>` as the browser computes it,
+//   says so once per provider, naming the variable and what it resolved to (#1092).
 import { cleanup, render } from "@solidjs/testing-library"
 import { DomLive } from "@wardic/dom"
 import { colors, type FeatureLoad, LazyWardic, Reorder, w, wardic, WardicProvider } from "@wardic/solid/v1"
@@ -51,6 +54,15 @@ const COLORS_WORD = "needs the `colors` Feature"
 /** #1092's ends: a registered `<color>` (`color-mix(in oklab, …)`) as `getComputedStyle` gives it, and a plain variable's hex. */
 const EDGE = "oklab(0.999994 0.0000456 0.0000201 / 0.4)"
 const FOCUS = "#f9bd09"
+
+/** `--registered` as a `<color>` the page inherits (#1092's `--color-edge`): its computed value is a colour, not its text. */
+const registerColorProperty = (): void => {
+  try {
+    CSS.registerProperty({ name: "--registered", syntax: "<color>", inherits: true, initialValue: "transparent" })
+  } catch {
+    // Registered by an earlier case: a page registers a property once.
+  }
+}
 
 /** Two oklch() colours, `on` the second. */
 const tint = (on: boolean): string => Bool.match(on, { onTrue: () => "oklch(0.7 0.3 100)", onFalse: () => "oklch(0.5 0.1 200)" })
@@ -111,6 +123,38 @@ describe("Features and the Slim element (#511), Solid 1", () => {
     expect(words[0]).toContain("oklch(")
   })
 
+  it("FE7: without `colors`, a var() that resolves to a wide-gamut colour says so once per provider, naming the variable and its value", async () => {
+    registerColorProperty()
+    const lines = await logged(async () => {
+      render(() => (
+        <>
+          <div style={{ "--plain": "oklch(0.7 0.1 200)" }}>
+            <WardicProvider env={DomLive}>
+              <For each={[0, 1]}>
+                {() => (
+                  <w.div style={BOX} initial={{ "background-color": "rgb(0, 0, 0)" }} animate={{ "background-color": "var(--plain)" }} transition={TWEEN} />
+                )}
+              </For>
+            </WardicProvider>
+          </div>
+          <div style={{ "--registered": "color-mix(in oklab, white 40%, transparent)" }}>
+            <WardicProvider env={DomLive}>
+              <w.div style={BOX} initial={{ "background-color": "var(--registered)" }} animate={{ "background-color": "rgb(0, 0, 0)" }} transition={TWEEN} />
+            </WardicProvider>
+          </div>
+        </>
+      ))
+      await settle()
+    })
+    const words = lines.filter((l) => l.includes(COLORS_WORD))
+    expect(words, "one word a provider").toHaveLength(2)
+    const plain = words.find((w) => w.includes("var(--plain)"))
+    const registered = words.find((w) => w.includes("var(--registered)"))
+    expect(plain, "the plain variable, as its text").toContain("oklch(0.7 0.1 200)")
+    expect(registered, "the registered <color>, as the browser computes it").toContain("oklab(")
+    expect(plain).toContain('import { colors } from "@wardic/solid/v1"')
+  })
+
   it("FE3: colors loaded lazily: no word while it's on its way, and from its arrival on, oklch() is a colour, in another provider too", async () => {
     let arrive!: () => void
     const load: FeatureLoad = () =>
@@ -121,6 +165,7 @@ describe("Features and the Slim element (#511), Solid 1", () => {
     let other!: HTMLElement
     const [target, setTarget] = createSignal("oklch(0.5 0.1 200)")
     const [edge, setEdge] = createSignal(EDGE)
+    const [shade, setShade] = createSignal("var(--plain)")
     const lines = await logged(async () => {
       // A second provider, with no `colors` of its own: a runtime, and so a registry, of its own (#1092).
       render(() => (
@@ -134,6 +179,9 @@ describe("Features and the Slim element (#511), Solid 1", () => {
                 animate={{ "background-color": target() }}
                 transition={TWEEN}
               />
+              <div style={{ "--plain": "oklch(0.7 0.1 200)" }}>
+                <w.div style={BOX} initial={{ "background-color": "rgb(0, 0, 0)" }} animate={{ "background-color": shade() }} transition={TWEEN} />
+              </div>
             </LazyWardic>
           </WardicProvider>
           <WardicProvider env={DomLive}>
@@ -158,17 +206,25 @@ describe("Features and the Slim element (#511), Solid 1", () => {
       setEdge(EDGE)
       await settle()
     })
-    // The other provider has no `colors` on its way, and says so, once (FW2's); the one waiting says nothing.
+    // The other provider has no `colors` on its way, and says so, once (FE2's); the one waiting says nothing,
+    // for an oklch() as written or a var() resolving to one (FE7's).
     expect(lines.filter((l) => l.includes(COLORS_WORD)), "one word, the other provider's").toHaveLength(1)
     arrive()
     await wait(50)
-    // The pair it resolved before the arrival, again: a colour now.
-    const painted = await flight(() => el, () => setTarget("oklch(0.6 0.2 150)"))
-    expect(painted.filter((v) => v.startsWith("rgb")).length, "frames in sRGB once colors is here").toBeGreaterThan(3)
-    // The same pair in the other provider, which resolved it before as a switch: the spaces are the page's,
-    // so its registry forgot that, and the pair blends.
-    const blended = await flight(() => other, () => setEdge(FOCUS))
-    expect(blended.filter((v) => v.startsWith("rgba(")).length, "frames between in the other provider").toBeGreaterThan(3)
+    const after = await logged(async () => {
+      // The pair it resolved before the arrival, again: a colour now.
+      const painted = await flight(() => el, () => setTarget("oklch(0.6 0.2 150)"))
+      expect(painted.filter((v) => v.startsWith("rgb")).length, "frames in sRGB once colors is here").toBeGreaterThan(3)
+      // The same pair in the other provider, which resolved it before as a switch: the spaces are the page's,
+      // so its registry forgot that, and the pair blends.
+      const blended = await flight(() => other, () => setEdge(FOCUS))
+      expect(blended.filter((v) => v.startsWith("rgba(")).length, "frames between in the other provider").toBeGreaterThan(3)
+      setShade("rgb(0, 0, 0)")
+      await settle()
+      setShade("var(--plain)")
+      await settle()
+    })
+    expect(after.filter((l) => l.includes(COLORS_WORD)), "nothing said once the page reads the spaces").toEqual([])
   })
 
   it("FE4: a section has its provider's Features and every LazyWardic's between, none of a sibling's", async () => {
