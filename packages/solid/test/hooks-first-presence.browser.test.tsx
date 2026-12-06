@@ -34,6 +34,7 @@ import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -49,6 +50,17 @@ const fadeUp = createRune({
 })
 
 const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
+
+/**
+ * Allows Solid's `WASTED_RECOMPUTE` in a test that changes its values faster than once a second, saying how.
+ * A presence's ward's `mounted` re-runs as it leaves one value and again as it's shown on the next, staying
+ * true; its variant orchestration re-runs at each variant change, to the one transition its variants share;
+ * its `when` gate the same. Each once per change of what it reads, with no equality boundary to put before it:
+ * a few changes inside a second make the five runs Solid counts, and a slow runner's 2 ms budget is crossed.
+ */
+// #1102 (#785's rule: a code a test makes by what it does is allowed, with the reason): found on CI's
+// runners, which crossed the budget the box never did; at a 0 ms budget the box counts the same five runs.
+const allowQuickChanges = (how: string): void => allowDiagnostic("WASTED_RECOMPUTE", how)
 /** How far down `el` is drawn from its place: positive below it. */
 const downOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).f
 
@@ -233,6 +245,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP6: one value after another, each leaves by the ward's landing on the element it's on then", async () => {
+    allowQuickChanges("three values in about a second: the ward's mounted at each leave and each next show")
     const tabs = mountTabs("a")
     const turns = [
       ["a", "b"],
@@ -514,6 +527,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP10: a value that comes back while its view flies its twin home waits, then comes back on a new element", async () => {
+    allowQuickChanges("opened, closed and opened again: the frame's and its follower's orchestration at each variant change")
     const [open, setOpen] = createSignal<string | undefined>(undefined)
     const View = (): JSX.Element => {
       const frame = createWard({ initial: "closed", animate: "open" })
@@ -1278,6 +1292,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   }
 
   it("HP62: a ward inside a leaving value, with no exit of its own and a ward inside it, lets the value go: each next value comes", async () => {
+    allowQuickChanges("three swaps on 0.05 s fades: the shell's mounted at each leave and each next show")
     const Nested = (): JSX.Element => {
       const outer = createWard({ initial: false, animate: { opacity: 1 } })
       const inner = createWard({ initial: false, animate: { opacity: 1 } })
@@ -1296,6 +1311,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP63: a ward inside each leaving value, with an exit of its own, holds only its own value's leave: each next value comes", async () => {
+    allowQuickChanges("three swaps on 0.05 s fades: the shell's mounted at each leave and each next show")
     const WithExit = (): JSX.Element => {
       const own = createWard({ initial: false, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
       return <i data-own {...own} />
@@ -1309,6 +1325,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   })
 
   it("HP65: a follower inside each value, with an exit of its own, holds only its own value's leave: each next value comes", async () => {
+    allowQuickChanges("three swaps on 0.05 s tweens: the frame's mounted and its orchestration at each leave and each next show")
     const [tab, setTab] = createSignal("a")
     let frame!: HookWard
     const Badge = (): JSX.Element => {
