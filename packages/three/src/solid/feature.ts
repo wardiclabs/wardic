@@ -4,6 +4,8 @@
  *
  * - **`stageDrag`** drags a ward's Subject (`ward(mesh, { drag })`), `@wardic/three`'s `ThreeDrag`.
  * - **`stageBatches`** makes `createBatch`'s scene Batches (`object`, `instances`).
+ * - **`stageLists`** gives the Stage its lists as members, `stage.createWards` and `stage.createPresence`.
+ *   The Stage's type says which members it has, by its features.
  *
  * A ward's `drag`, or a scene's `createBatch`, on a Stage without its feature is an error in development
  * naming it.
@@ -29,10 +31,18 @@ export interface StageParts {
   readonly scene: Object3D | undefined
 }
 
-/** A Stage's feature: the drag it gives, or the Batches it makes, from its parts. */
-export interface StageFeature {
+/** A Stage's feature: the drag it gives, the Batches it makes, from its parts, or the `Members` it adds to the Stage. */
+export interface StageFeature<Members extends object = {}> {
   /** Its drag: none on a Stage with no view of its own. */
   readonly drag?: ((parts: StageParts) => StageDrag | undefined) | undefined
   /** Its Batches, made on its wards' environment. */
   readonly batch?: ((parts: StageParts, environment: StageWardEnvironment) => NonNullable<Stage["batch"]>) | undefined
+  /** Its members, made over the Stage (the Stage round's Q19): `stageLists`' `createWards` and `createPresence`. */
+  readonly members?: ((stage: Stage) => Members) | undefined
 }
+
+/** One type of a union's members, all at once. */
+type Intersected<U> = (U extends unknown ? (each: U) => void : never) extends (all: infer I) => void ? I : never
+
+/** What `features` add to a Stage, all at once: `unknown`, which adds nothing, for features that add none. */
+export type MembersOf<F extends ReadonlyArray<StageFeature<object>>> = Intersected<{ readonly [I in keyof F]: F[I] extends StageFeature<infer Members> ? Members : never }[number]>

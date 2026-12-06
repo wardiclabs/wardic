@@ -32,7 +32,7 @@ import * as Scope from "effect/Scope"
 import { createEffect, flush, onCleanup, untrack, useContext } from "solid-js"
 import { useWardicRuntime } from "./provider.tsx"
 import { CLIENT_ONLY } from "./solid-reactivity.ts"
-import { WardicStage } from "./stage.ts"
+import { type Stage, WardicStage } from "./stage.ts"
 import type { WardicRuntime } from "./runtime.ts"
 
 const CLOSE_FAILED = "wardic.createFrameEffect: a finalizer failed"
@@ -84,11 +84,29 @@ const effectsHere = (): Pick<FrameEffects.FrameEffects, "add" | "request"> => {
   return domEffects()
 }
 
+/** `createFrameEffect`'s signature: a Stage's member has it too. */
+export type FrameEffectOf = <T>(compute: () => T, apply: (value: T) => void | (() => void)) => void
+
 /** Runs `apply` in Wardic's frame, after its writes and before the frame is drawn, each time `compute`'s value is new. */
-export const createFrameEffect = <T,>(compute: () => T, apply: (value: T) => void | (() => void)): void => {
+export const createFrameEffect: FrameEffectOf = (compute, apply) => {
   if (isServer) return
   // Under a Stage, its Host loop's (#884's PR 3); else the DOM provider's.
-  const effects = effectsHere()
+  frameEffectIn(effectsHere(), compute, apply)
+}
+
+/**
+ * `createFrameEffect` on `stage`'s own Frame effects, found by no context: a Stage's member, its Host loop's
+ * (the Stage round's Q10).
+ */
+export const stageFrameEffect =
+  (stage: Pick<Stage, "frameEffects">): FrameEffectOf =>
+  (compute, apply) => {
+    if (isServer) return
+    frameEffectIn(stage.frameEffects, compute, apply)
+  }
+
+/** A Frame effect on `effects`: `apply` run in their frame each time `compute`'s value is new. */
+const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "request">, compute: () => T, apply: (value: T) => void | (() => void)): void => {
   let due = false
   let value: T
   let cleanup: (() => void) | undefined

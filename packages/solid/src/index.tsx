@@ -143,6 +143,18 @@ export {
 export { stageSceneObject, type StageMembership, stageWard, type StageWardEnvironment } from "./stage-ward.tsx"
 // A Stage's hooks alone (#927), for an Environment's binding to re-export under the hooks' own names.
 export { createBatchOnStage, createDragOnStage, createHoverOnStage, createPressOnStage, wardOnStage } from "./stage-hooks.ts"
+// A scene's hooks as its Stage's members (the Stage round, Q10, Q19), for an Environment's Stage to give as its
+// own; its runes, for its binding to re-export under the hooks' own names.
+export {
+  createRuneOnStage,
+  createRuneWithOnStage,
+  type StageHookWard,
+  type StageListMembers,
+  stageListsOf,
+  type StageMembers,
+  stageMembersOf,
+  type StageRowWard,
+} from "./hooks/stage.ts"
 export type { StageGraph } from "./stage-graph.ts"
 export type { WardDragEndInfo, WardDragInfo, WardElement, WardEvent, WardEvents, WardGestures, WardPoint, WardPointInfo, WardPressInfo, WardSettled } from "./lifecycle.ts"
 export type { WardicAnimationDefinition } from "@wardic/dom/unstable/WardConfig"

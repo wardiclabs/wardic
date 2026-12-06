@@ -29,7 +29,7 @@ import { isServer } from "@solidjs/web"
 import * as InputFeed from "@wardic/core/InputFeed"
 import type * as InputSource from "@wardic/core/InputSource"
 import * as Report from "@wardic/core/unstable/Report"
-import { type Stage, type StageDrag, type StageGraph, type StageWard, stageWard, type StageWardEnvironment } from "@wardic/solid"
+import { type Stage, type StageDrag, type StageGraph, type StageMembers, stageMembersOf, type StageWard, stageWard, type StageWardEnvironment } from "@wardic/solid"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
@@ -41,7 +41,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { onCleanup, onSettled, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
 import * as ThreeColours from "../ThreeColours.ts"
-import type { StageFeature, StageView } from "./feature.ts"
+import type { MembersOf, StageFeature, StageView } from "./feature.ts"
 import * as ThreeInput from "../ThreeInput.ts"
 import * as ThreeValues from "../ThreeValues.ts"
 import * as WardicThree from "../WardicThree.ts"
@@ -54,8 +54,8 @@ export interface RendererLike {
   readonly render: (scene: Object3D, camera: Camera) => unknown
 }
 
-/** A Stage's options: the scene it draws, its camera, its renderer, and the runtime's own options. */
-export interface StageOptions extends Omit<WardicThree.Options, "canvas" | "camera" | "scene" | "now"> {
+/** A Stage's options: the scene it draws, its camera, its renderer, its features, and the runtime's own options. */
+export interface StageOptions<Features extends ReadonlyArray<StageFeature<object>> = ReadonlyArray<StageFeature<object>>> extends Omit<WardicThree.Options, "canvas" | "camera" | "scene" | "now"> {
   /** The scene it draws and a pointer hits. */
   readonly scene: Object3D
   /** The camera it draws with, or a function giving the one active now. */
@@ -66,19 +66,19 @@ export interface StageOptions extends Omit<WardicThree.Options, "canvas" | "came
   readonly frameloop?: "always" | "demand" | undefined
   /** `false` leaves the canvas's size to the app. */
   readonly resize?: boolean | undefined
-  /** What it does beyond a ward's motion, each its code only where it's given: `stageDrag`, `stageBatches`. */
-  readonly features?: ReadonlyArray<StageFeature> | undefined
+  /** What it does beyond a ward's motion, each its code only where it's given: `stageDrag`, `stageBatches`, `stageLists`. */
+  readonly features?: Features | undefined
 }
 
 /** A Stage over a runtime made outside Solid: its maker pumps its frames and draws. */
-export interface AdoptOptions {
+export interface AdoptOptions<Features extends ReadonlyArray<StageFeature<object>> = ReadonlyArray<StageFeature<object>>> {
   readonly wardic: WardicThree.WardicThree
-  /** Its features: `stageBatches`; `stageDrag` drags nothing with no view of its own. */
-  readonly features?: ReadonlyArray<StageFeature> | undefined
+  /** Its features: `stageBatches`, `stageLists`; `stageDrag` drags nothing with no view of its own. */
+  readonly features?: Features | undefined
 }
 
-/** A three.js Stage: the `Stage` the hooks find, the ref that mounts its canvas, and its own calls. */
-export interface ThreeStage extends Stage {
+/** A three.js Stage, whatever its features: the `Stage` the hooks find, its members, the ref that mounts its canvas, and its own calls. */
+export interface ThreeStageBase extends Stage, StageMembers {
   /** Mount the renderer's canvas in `element`, kept sized: give the Stage to an element's `ref`. */
   (element: HTMLElement): void
   /** Draw a frame under `frameloop: "demand"`: the scene changed in a way Wardic didn't. */
@@ -86,6 +86,13 @@ export interface ThreeStage extends Stage {
   /** The runtime, for code outside Solid: `stage.wardic.batch(…)`, `stage.wardic.hover(…)`. */
   readonly wardic: WardicThree.WardicThree | undefined
 }
+
+/**
+ * A three.js Stage, with the members its features add, `Members` (the Stage round's Q19): every Stage's
+ * `createWard` and `createFrameEffect`, and `stageLists`' `createWards` and `createPresence` where it was
+ * given them. A component that takes a Stage says which it needs: `ThreeStage<StageListMembers>`.
+ */
+export type ThreeStage<Members = unknown> = ThreeStageBase & Members
 
 /** Whether `value` is one of a scene's Subjects: an `Object3D` or a `Material`, by three's flags. */
 export const isThreeSubject = (value: unknown): boolean =>
@@ -200,8 +207,16 @@ export interface SceneOf {
   readonly exits: Set<() => void>
 }
 
-/** A three.js Stage, with what `createSceneObject` needs of it. */
-export type SceneStage = Stage & { readonly [SCENE]: SceneOf }
+/** A three.js Stage, with its members and what `createSceneObject` needs of it. */
+export type SceneStage = Stage & StageMembers & { readonly [SCENE]: SceneOf }
+
+/** `stage` with its members: every Stage's, and each of `features`'. */
+const withMembers = <S extends Stage>(stage: S, features: ReadonlyArray<StageFeature<object>>): S & StageMembers =>
+  Object.assign(
+    stage,
+    stageMembersOf(stage),
+    ...Arr.map(features, (feature) => UndefinedOr.match(feature.members, { onUndefined: () => ({}), onDefined: (make) => make(stage) })),
+  )
 
 /**
  * Every exit still in flight landed: its Subject taken out, as the Stage ends. A landing that throws (an
@@ -240,7 +255,7 @@ export const stageOver = (
   const environment: StageWardEnvironment = { ...runtime.stageEnvironment, input, graph: THREE_GRAPH, drag }
   const ward = stageWard(environment)
   const split = <C,>(subject: unknown, config: C): C => ThreeColours.splitConfig(subjectNowOf(subject), config as Readonly<Record<string, unknown>>) as C
-  return {
+  const stage = {
     isSubject: isThreeSubject,
     ward: (subject, config, options) => ward(subject, split(subject, config), options),
     animate: runtime.animate as unknown as Stage["animate"],
@@ -254,7 +269,8 @@ export const stageOver = (
       scene,
       exits: new Set(),
     },
-  }
+  } satisfies Stage & { readonly [SCENE]: SceneOf }
+  return withMembers(stage, features)
 }
 
 /** No input: a runtime made with no canvas, on a server. */
@@ -294,20 +310,23 @@ export const inertWardOn = (given: unknown): StageWard => ({
 /** The Subject `given` is now: itself, or what its accessor gives. */
 const subjectNow = (given: unknown): unknown => Bool.match(Predicate.isFunction(given), { onTrue: () => (given as () => unknown)(), onFalse: () => given })
 
-/** A Stage on a server: its ref renders nothing, its hooks animate nothing, and it runs no loop. */
+/** A Stage on a server: its ref renders nothing, its hooks animate nothing, and it runs no loop. Its members are there, its features' too, and make wards that do nothing. */
 // ADR-0073 decision 13: the host `<div>` renders empty, so hydration matches.
-export const inertStage = (): ThreeStage =>
-  Object.assign((_element: HTMLElement) => undefined, {
-    isSubject: isThreeSubject,
-    ward: inertWardOn,
-    animate: (): never => {
-      throw new Error("A Stage animates nothing on a server: call animate in the browser, in an event or once the page has settled.")
-    },
-    frameEffects: { add: () => constVoid, request: constVoid },
-    input: NO_INPUT,
-    invalidate: constVoid,
-    wardic: undefined,
-  }) as ThreeStage
+export const inertStage = (features: ReadonlyArray<StageFeature<object>> = []): ThreeStage =>
+  withMembers(
+    Object.assign((_element: HTMLElement) => undefined, {
+      isSubject: isThreeSubject,
+      ward: inertWardOn,
+      animate: (): never => {
+        throw new Error("A Stage animates nothing on a server: call animate in the browser, in an event or once the page has settled.")
+      },
+      frameEffects: { add: () => constVoid, request: constVoid },
+      input: NO_INPUT,
+      invalidate: constVoid,
+      wardic: undefined,
+    }),
+    features,
+  )
 
 /** `options.renderer`'s renderer, made: a factory is called, an instance is itself. */
 const rendererOf = (renderer: StageOptions["renderer"]): RendererLike => {
@@ -322,7 +341,7 @@ const cameraOf = (camera: StageOptions["camera"]): Camera => {
 }
 
 /** A Stage over `made`, a runtime made outside Solid: its maker pumps its frames and draws; it adopts no loop. */
-const adopted = (made: WardicThree.WardicThree, features: ReadonlyArray<StageFeature> | undefined): ThreeStage =>
+const adopted = (made: WardicThree.WardicThree, features: ReadonlyArray<StageFeature<object>> | undefined): ThreeStage =>
   Object.assign((_element: HTMLElement) => undefined, stageOver(made, UndefinedOr.match(made.input, { onUndefined: () => NO_INPUT, onDefined: (given) => given }), undefined, undefined, features), {
     invalidate: constVoid,
     wardic: made,
@@ -330,7 +349,8 @@ const adopted = (made: WardicThree.WardicThree, features: ReadonlyArray<StageFea
 
 /**
  * A Stage that runs `options.scene` for its owner: its Host loop, its pointer input, and its canvas's size.
- * Make it in a component's body; it ends with its owner. Given `{ wardic }`, it adopts that runtime.
+ * Make it in a component's body; it ends with its owner. Given `{ wardic }`, it adopts that runtime. Its
+ * members are its features' too (the Stage round's Q19): `stage.createWards` with `stageLists`.
  *
  * @example
  * const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
@@ -338,9 +358,11 @@ const adopted = (made: WardicThree.WardicThree, features: ReadonlyArray<StageFea
  *   <div class="viewport" ref={stage} />
  * </WardicStage>
  */
-export const createStage = (options: StageOptions | AdoptOptions): ThreeStage => {
-  if (isServer) return inertStage()
-  if ("wardic" in options) return adopted(options.wardic, options.features)
+export const createStage = <const Features extends ReadonlyArray<StageFeature<object>> = []>(
+  options: StageOptions<Features> | AdoptOptions<Features>,
+): ThreeStage<MembersOf<Features>> => {
+  if (isServer) return inertStage(options.features) as ThreeStage<MembersOf<Features>>
+  if ("wardic" in options) return adopted(options.wardic, options.features) as ThreeStage<MembersOf<Features>>
   const { scene, camera, frameloop = "always", resize = true, renderer: given, features, ...rest } = options
   const runtime = WardicThree.make({ ...rest, scene, camera })
   const late = lateInput()
@@ -425,10 +447,12 @@ export const createStage = (options: StageOptions | AdoptOptions): ThreeStage =>
     host = element
     UndefinedOr.map(renderer, (made) => mount(element, made))
   }
-  return Object.assign(ref, over, {
+  const made: ThreeStage = Object.assign(ref, over, {
     invalidate: () => {
       invalidated = true
     },
     wardic: runtime,
-  }) as ThreeStage
+  })
+  // Its features' members were added with the rest of `over`, which its type can't follow.
+  return made as ThreeStage<MembersOf<Features>>
 }

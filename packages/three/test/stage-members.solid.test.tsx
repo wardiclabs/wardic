@@ -1,19 +1,17 @@
 // A scene's hooks as its Stage's members (the Stage round, Q1–Q24): on `TestStage`, in Node with no DOM.
 //
+// - SM1: the members: `stage.createWard` moves its mesh, and `stage.createFrameEffect` runs in the
+//   Stage's frame; taken off the Stage they still work; a ward ends with its component; and a member a
+//   feature brings (`stageLists`' `createWards` and `createPresence`) is there only with it.
 // - SM3: a Stage hook ward's own type and events: its reads follow its Subject's gestures through the
 //   scene's raycast, and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
 //   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone.
-import { TestStage } from "@wardic/three/solid"
+import type { StageHookWard, StageRowWard } from "@wardic/solid"
+import { type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
 import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
 import { afterEach, describe, expect, it } from "vitest"
-import type { stageHooksOf as StageHooksOf, StageHookWard, StageRowWard } from "@wardic/solid/hooks/stage"
-// The hooks over a Stage before they're its members (the round's step 2): their source at run time,
-// typed by the package's declarations, which see three's Subjects (`tsconfig.test.json`'s `paths`).
-import { stageHooksOf as stageHooksFrom } from "../../solid/src/hooks/stage.ts"
-
-const stageHooksOf = stageHooksFrom as unknown as typeof StageHooksOf
 
 const disposers: Array<() => void> = []
 /** What a renderer does with the tree: read it inside a root, tracked. */
@@ -47,19 +45,35 @@ const mounted = (body: () => void): void => {
   mountTree(() => <Hooks />)
 }
 
+/** `body` run in a component of its own root, and that root's end. */
+const mountedAlone = (body: () => void): (() => void) =>
+  createRoot((dispose) => {
+    const Hooks = () => {
+      body()
+      return null
+    }
+    const resolved = children(() => <Hooks />)
+    createRenderEffect(
+      () => resolved(),
+      () => undefined,
+    )
+    return dispose
+  })
+
 const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 /** 0.2 s: twelve frames. */
 const LINEAR = { type: "tween", duration: 0.2, ease: "linear" } as const
 const meshOf = () => new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial())
 
-const stageOf = () => {
+/** A scene with a mesh in it, on a `TestStage` with `features`. */
+const stageOf = <const F extends ReadonlyArray<StageFeature<object>>>(features: F) => {
   const scene = new Scene()
   const camera = new PerspectiveCamera(45, 800 / 600, 0.1, 100)
   camera.position.set(0, 0, 8)
   camera.updateMatrixWorld()
   const mesh = meshOf()
   scene.add(mesh)
-  const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 } })
+  const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 }, features })
   disposers.push(() => stage.dispose())
   /** `n` frames of the Host loop, Solid's updates applied before each, and the promises they settle after. */
   const frames = async (n: number): Promise<void> => {
@@ -72,7 +86,7 @@ const stageOf = () => {
     flush()
     await later()
   }
-  return { scene, mesh, stage, frames, hooks: stageHooksOf(stage) }
+  return { scene, mesh, stage, frames }
 }
 
 /** The names `ward` tells of its exits, in order, from now on. */
@@ -83,12 +97,81 @@ const exitsTold = (ward: StageHookWard): ReadonlyArray<string> => {
   return told
 }
 
+describe("the Stage's members (SM1)", () => {
+  it("SM1: `stage.createWard` moves its mesh, and `stage.createFrameEffect` runs in the Stage's frame", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [turn, setTurn] = createSignal(0)
+    mounted(() => {
+      stage.createWard(mesh, { initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+      stage.createFrameEffect(turn, (degrees) => {
+        mesh.rotation.z = degrees
+      })
+    })
+    await frames(14)
+    expect(mesh.position.x, "landed on its `animate`").toBe(1)
+    setTurn(30)
+    expect(mesh.rotation.z, "not before the Stage's frame").toBe(0)
+    await frames(1)
+    expect(mesh.rotation.z).toBe(30)
+  })
+
+  it("SM1: taken off the Stage, each member still works", async () => {
+    const { mesh, stage, frames } = stageOf([stageLists])
+    const { createWard, createFrameEffect, createWards, createPresence } = stage
+    const [list] = createSignal<ReadonlyArray<Mesh>>([meshOf()])
+    const [value] = createSignal("one")
+    const label = meshOf()
+    let applied = false
+    let rows!: Accessor<ReadonlyArray<StageRowWard<Mesh>>>
+    let current!: Accessor<StageRowWard<string> | undefined>
+    mounted(() => {
+      createWard(mesh, { animate: { x: 1 }, transition: LINEAR })
+      createFrameEffect(
+        () => true,
+        () => {
+          applied = true
+        },
+      )
+      rows = createWards(list, (row) => ({ subject: row.item }), { animate: { x: 1 }, transition: LINEAR })
+      current = createPresence(value, { subject: label, animate: { x: 1 }, transition: LINEAR })
+      rendered(rows)
+      rendered(current)
+    })
+    await frames(14)
+    expect([mesh.position.x, list()[0]?.position.x, label.position.x]).toEqual([1, 1, 1])
+    expect(applied).toBe(true)
+    expect(current()?.item).toBe("one")
+  })
+
+  it("SM1: a ward ends with its component", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [to, setTo] = createSignal(1)
+    const end = mountedAlone(() => {
+      stage.createWard(mesh, { animate: () => ({ x: to() }), transition: LINEAR })
+    })
+    await frames(14)
+    expect(mesh.position.x).toBe(1)
+    end()
+    setTo(2)
+    await frames(14)
+    expect(mesh.position.x, "its ward ended with its component, and moves it no more").toBe(1)
+  })
+
+  it("SM1: a feature's members are there with it alone", () => {
+    const { stage: bare } = stageOf([])
+    const { stage: listed } = stageOf([stageLists])
+    expect(["createWard" in bare, "createFrameEffect" in bare]).toEqual([true, true])
+    expect(["createWards" in bare, "createPresence" in bare], "no lists without `stageLists`").toEqual([false, false])
+    expect(["createWards" in listed, "createPresence" in listed]).toEqual([true, true])
+  })
+})
+
 describe("a Stage hook ward's own type and events (SM3)", () => {
   it("SM3: its reads follow its Subject's gestures through the scene's raycast", async () => {
-    const { mesh, stage, frames, hooks } = stageOf()
+    const { mesh, stage, frames } = stageOf([])
     let crate!: StageHookWard
     mounted(() => {
-      crate = hooks.createWard(mesh, { animate: { x: 1 }, transition: LINEAR })
+      crate = stage.createWard(mesh, { animate: { x: 1 }, transition: LINEAR })
       // Read where it's tracked, as an app renders it: its first read is at rest.
       rendered(crate.animating)
     })
@@ -112,11 +195,11 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
   })
 
   it("SM3: a `show` ward tells its exit's start as it's hidden, and its end once it has gone", async () => {
-    const { mesh, frames, hooks } = stageOf()
+    const { mesh, stage, frames } = stageOf([])
     const [open, setOpen] = createSignal(true)
     let crate!: StageHookWard
     mounted(() => {
-      crate = hooks.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+      crate = stage.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
     })
     await frames(14)
     const told = exitsTold(crate)
@@ -131,14 +214,14 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
   })
 
   it("SM3: a list's row tells its exits as its item is taken out", async () => {
-    const { scene, frames, hooks } = stageOf()
+    const { scene, stage, frames } = stageOf([stageLists])
     const first = meshOf()
     const second = meshOf()
     scene.add(first, second)
     const [list, setList] = createSignal<ReadonlyArray<Mesh>>([first, second])
     let rows!: Accessor<ReadonlyArray<StageRowWard<Mesh>>>
     mounted(() => {
-      rows = hooks.createWards(list, (row) => ({ subject: row.item }), { initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+      rows = stage.createWards(list, (row) => ({ subject: row.item }), { initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
       rendered(rows)
     })
     await frames(14)
@@ -153,11 +236,11 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
   })
 
   it("SM3: a presence's value tells its exits as the next one takes its place", async () => {
-    const { mesh, frames, hooks } = stageOf()
+    const { mesh, stage, frames } = stageOf([stageLists])
     const [value, setValue] = createSignal<"one" | "two">("one")
     let current!: Accessor<StageRowWard<"one" | "two"> | undefined>
     mounted(() => {
-      current = hooks.createPresence(value, { subject: mesh, initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+      current = stage.createPresence(value, { subject: mesh, initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
       rendered(current)
     })
     await frames(14)

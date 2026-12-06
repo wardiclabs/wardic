@@ -42,6 +42,7 @@ import { type Accessor, createEffect } from "solid-js"
 import type * as Config from "@wardic/core/unstable/Config"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
+import { type FrameEffectOf, stageFrameEffect } from "../frame-effect.tsx"
 import type { WardReads } from "./reads.ts"
 import {
   type ApiFor,
@@ -375,32 +376,62 @@ const stageWardOf =
     return withMounted(ward, state.mounted, state.shown)
   }
 
-/** The hooks whose wards are `stage`'s. */
-export const stageHooksOf = (
-  stage: HookStage,
-): {
-  readonly createRune: StageRuneOf
-  readonly createRuneWith: StageRuneWithApiOf
+/**
+ * The members every Stage has (the Stage round's Q10, Q19): its own `createWard` and `createFrameEffect`,
+ * plain functions that make what they make under their caller's owner, so one taken off its Stage works.
+ */
+export interface StageMembers {
   readonly createWard: StageWardOf
+  readonly createFrameEffect: FrameEffectOf
+}
+
+/** The members a Stage's lists feature brings (the Stage round's Q19): its own `createWards` and `createPresence`. */
+export interface StageListMembers {
   readonly createWards: StageWardsOf
   readonly createPresence: StagePresenceOf
-} => {
-  // The page's maker's type, so the list's own helpers take it: what it makes is a Stage's hook ward,
-  // which each hook below says by its own type.
-  const raw = stageWardOf(stage) as HookWardOf
-  // Its Subject first, as `ward(subject, config)` takes it: read as the rune that gives it. What's
-  // given after it are runes, a Stage's by their types, and joined as every rune is, by their keys.
-  const createWard = ((...given: ReadonlyArray<object>) => {
+}
+
+/** The page's maker's type over `stage`'s wards, so the list's own helpers take it: what it makes is a Stage's hook ward, which each hook says by its own type. */
+const rawOf = (stage: HookStage): HookWardOf => stageWardOf(stage) as HookWardOf
+
+/** `stage`'s `createWard`: its Subject first, as `ward(subject, config)` takes it, read as the rune that gives it. */
+const createWardOf = (stage: HookStage): StageWardOf => {
+  const raw = rawOf(stage)
+  // What's given after its Subject are runes, a Stage's by their types, and joined as every rune is, by their keys.
+  return ((...given: ReadonlyArray<object>) => {
     const [first, ...rest] = given
     const runes = rest as ReadonlyArray<Rune>
     if (stage.isSubject(first)) return raw({ subject: first }, ...runes)
     return raw(first as Rune, ...runes)
   }) as unknown as StageWardOf
+}
+
+/** The members every Stage has, over `stage`: what an Environment's Stage gives as its own. */
+export const stageMembersOf = (stage: HookStage & Pick<Stage, "frameEffects">): StageMembers => ({ createWard: createWardOf(stage), createFrameEffect: stageFrameEffect(stage) })
+
+/** A Stage's lists, over `stage`: what its lists feature gives. Apart from {@link stageMembersOf}, so a scene without lists carries none of their code. */
+export const stageListsOf = (stage: HookStage): StageListMembers => {
+  const raw = rawOf(stage)
   // Its rows' runes are a Stage's by their types too: the list's own helpers join them by their keys.
   const createPresence = (<T>(source: Accessor<T> | StagePresenceSource<T>, ...runes: ReadonlyArray<unknown>) => {
     const rows = oneAtATime(raw, source, runes as ReadonlyArray<RowRune<NonNullable<T>>>)
     return () => rows()[0]
   }) as unknown as StagePresenceOf
   // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
-  return { createRune: stageRune, createRuneWith: stageRuneWithApi, createWard, createWards: hookWardsOf<OnAStage>(raw) as unknown as StageWardsOf, createPresence }
+  return { createWards: hookWardsOf<OnAStage>(raw) as unknown as StageWardsOf, createPresence }
 }
+
+/** A Stage's own `createRune`, its keys a Stage's ward takes: imported, not a member (the Stage round's Q2). */
+export const createRuneOnStage: StageRuneOf = stageRune
+
+/** A Stage's own `createRuneWith`, a rune carrying an API, checked by a Stage's keys. */
+export const createRuneWithOnStage: StageRuneWithApiOf = stageRuneWithApi
+
+/** The hooks whose wards are `stage`'s, every one at once: the probe's, for a Stage with no members of its own (`@wardic/object`'s). */
+export const stageHooksOf = (
+  stage: HookStage,
+): {
+  readonly createRune: StageRuneOf
+  readonly createRuneWith: StageRuneWithApiOf
+  readonly createWard: StageWardOf
+} & StageListMembers => ({ createRune: stageRune, createRuneWith: stageRuneWithApi, createWard: createWardOf(stage), ...stageListsOf(stage) })

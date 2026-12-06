@@ -10,6 +10,8 @@ import * as THREE from "three"
 // program reads the rest of it (`tsconfig.test.json`'s `paths`).
 import type { createRune } from "@wardic/solid/hooks/index"
 import type { stageHooksOf } from "@wardic/solid/hooks/stage"
+// The Stage's members' types alone (the Stage round): this program runs none of the Solid entry.
+import type { createStage, RendererLike, StageListMembers, stageLists, ThreeStage } from "@wardic/three/solid"
 
 /** Calls whose types are what's checked: never run. */
 const typed = (wardic: WardicThree.WardicThree): void => {
@@ -331,7 +333,38 @@ const typedHooks = (scene: ReturnType<typeof stageHooksOf>, pageRune: typeof cre
   void rows()[0]?.focusing
 }
 
+/** SM8 (the Stage round's Q19): a Stage's members follow its features. The calls' types are what's checked: never run. */
+const typedMembers = (make: typeof createStage, lists: typeof stageLists, renderer: RendererLike): void => {
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera()
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
+  const bare = make({ renderer, scene, camera })
+  bare.createWard(cube, { animate: { roughness: 0.2 } })
+  bare.createFrameEffect(
+    () => 1,
+    (turn: number) => void turn,
+  )
+  // @ts-expect-error: a misspelt key, on a member's ward as on any.
+  bare.createWard(cube, { animate: { roughnes: 0.2 } })
+  // @ts-expect-error: no lists on a Stage without `stageLists`.
+  void bare.createWards
+  const listed = make({ renderer, scene, camera, features: [lists] })
+  listed.createWards(
+    () => [cube],
+    (row) => ({ subject: row.item, animate: { roughness: 0.2 } }),
+  )
+  listed.createPresence(
+    () => cube,
+    (row) => ({ subject: row.item }),
+  )
+  const takesLists = (stage: ThreeStage<StageListMembers>): unknown => stage.createPresence
+  takesLists(listed)
+  // @ts-expect-error: a Stage without them isn't one that has them.
+  takesLists(bare)
+}
+
 it("TY1: the typed calls compile", () => {
   expect(typeof typed).toBe("function")
   expect(typeof typedHooks).toBe("function")
+  expect(typeof typedMembers).toBe("function")
 })

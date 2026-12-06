@@ -108,10 +108,14 @@ export {
   wardOnStage as ward,
   WardicStage,
 } from "@wardic/solid"
+// A scene's hooks as its Stage's members (the Stage round, Q2): its runes are imports, a Stage's by their
+// types; `createWard`, `createFrameEffect` and its features' members are the Stage's own.
+export { createRuneOnStage as createRune, createRuneWithOnStage as createRuneWith, type StageHookWard, type StageListMembers, type StageMembers, type StageRowWard } from "@wardic/solid"
 export type { StageFeature, StageParts, StageView } from "./solid/feature.ts"
 export { createSceneObject, type SceneObject, type SceneObjectConfig } from "./solid/scene-object.ts"
 export { stageBatches } from "./solid/stage-batches.ts"
 export { stageDrag } from "./solid/stage-drag.ts"
+export { stageLists } from "./solid/stage-lists.ts"
 export { type AdoptOptions, createStage, isThreeSubject, type RendererLike, type StageOptions, type ThreeStage } from "./solid/stage.ts"
 export * as TestStage from "./solid/test-stage.ts"
 
