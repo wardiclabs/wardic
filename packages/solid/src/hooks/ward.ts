@@ -502,6 +502,7 @@ const exitsOf = (ward: Ward): ((now: Seen) => void) => {
     // A server's ward has no lifecycle, and nothing leaves there.
     if (Predicate.isUndefined(lifecycle)) return
     lifecycle.exited(name)
+    toldWatch(ward, name)
   }
   const settle = (now: Seen): void => {
     const before = was
@@ -522,6 +523,21 @@ const exitsOf = (ward: Ward): ((now: Seen) => void) => {
     leaving = leavingNow
   }
   return settle
+}
+
+/**
+ * Tells `name`, one of `ward`'s exits, to its watch as well, where it was made under a presence that one of
+ * the hooks' has taken it from since: its `next`, `each` and `when` hear its exits there ({@link watchedExit}),
+ * and the presence it was made under no longer tells them ({@link watchedUnder}).
+ */
+// #1098's code review: a ward `createPresence` took inside a `<Presence>` heard none of its exits, and with #1098
+// its function runes' wards, which hear that ward's, heard none either.
+const toldWatch = (ward: Ward, name: ExitEvent): void => {
+  // A Stage's ward keeps no state of the hooks'.
+  if (!keepsState(ward)) return
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept) || Predicate.isUndefined(kept.watched)) return
+  kept.watched.waiters.tell(name, constUndefined)
 }
 
 /**

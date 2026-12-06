@@ -23,7 +23,8 @@
 //   from its `ref`, `exitStart` and then `exitComplete`, its `hold()` there keeping the page on screen
 //   (PW5); its `each` (PW6); its `next`, `each` and `hold` taken in its body, before the page's ward is
 //   made (PW7), and an exit begun in the task that ward is made in (PW9, the code review's); and its `when`
-//   of an exit, read in its body, said in development (PW8).
+//   of an exit, read in its body, said in development (PW8). A ward `createPresence` takes inside the boundary
+//   hears its exits from that presence, and so does its function rune (PW10, the code review's).
 // - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
 //   development; a scope used once warns nothing.
 // - SL1: a `layout` element below a scope's leaving page slides into its space; with `affectsLayout:
@@ -33,7 +34,7 @@ import { createBatch, domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type Rune } from "../src/hooks/index.ts"
+import { createPresence, createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type Rune } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -516,5 +517,49 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     await until(() => heard.length === 2, 2000, "the rune heard a's exit start twice")
     expect([...heard].sort(), "by its next and its each").toEqual(["a: each", "a: next"])
     pages.unmount()
+  })
+
+  it("PW10: a ward a presence of the hooks' takes under <Presence> hears its exits, and so does its function rune (#1098)", async () => {
+    const heard: Array<string> = []
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const told = (who: string) => [() => void heard.push(who), () => void heard.push(`${who}, rejected`)] as const
+    const listens = createRune((ward) => ({
+      ref: () => {
+        ward.next("exitStart").then(...told("rune: exitStart"))
+        ward.next("exitComplete").then(...told("rune: exitComplete"))
+      },
+    }))
+    // A page under the boundary, its panel taken by a presence of its own, which says when the panel leaves.
+    const Page = (): JSX.Element => {
+      const panel = createWard(fade, listens)
+      const shown = createPresence(panel, tab)
+      panel.next("exitStart").then(...told("panel: exitStart"))
+      panel.next("exitComplete").then(...told("panel: exitComplete"))
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                {name}
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <Presence>
+        <Page />
+      </Presence>
+    ))
+    const node = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-tab]")
+    await until(() => node() !== null && opacityOf(node()!) >= 0.99, 2000, "a landed")
+    const el = node()!
+    setTab(undefined)
+    flush()
+    await until(() => !el.isConnected, 2000, "a gone, its exit run")
+    await until(() => heard.length === 4, 1000, "both heard both exits")
+    expect([...heard].sort(), "the panel and its rune, each exit once").toEqual(["panel: exitComplete", "panel: exitStart", "rune: exitComplete", "rune: exitStart"])
+    unmount()
   })
 })
