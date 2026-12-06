@@ -8,7 +8,7 @@
 //   Subject yet, or one leaving, starts nothing and resolves at once (the first reported, once); a
 //   sequence takes a ward as a step's subject, a list's row too.
 // - SM3: a Stage hook ward's own type and events: its reads follow its Subject's gestures through the
-//   scene's raycast, and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
+//   scene's raycast, it hears a pan on its Subject (`when("pan")` turns a dial), and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
 //   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone.
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
 import { type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
@@ -332,6 +332,33 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
     stage.pointer.leave()
     await frames(1)
     expect(crate.hovering(), "the pointer gone").toBe(false)
+  })
+
+  it("SM3: it hears a pan on its Subject, which moves nothing: `when(\"pan\")` turns a dial", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    let dial!: StageHookWard
+    const told: Array<string> = []
+    mounted(() => {
+      dial = stage.createWard(mesh, { animate: { x: 0 } })
+      stage.createFrameEffect(dial.when("pan"), (info) => {
+        mesh.rotation.z = info.offset.x / 100
+      })
+    })
+    await frames(1)
+    void dial.next("panStart").then(() => told.push("panStart"))
+    void dial.next("panEnd").then((info) => told.push(`panEnd ${info.endedBy}`))
+    stage.pointer.over(mesh)
+    stage.pointer.down()
+    const from = stage.pointer.position()
+    stage.pointer.at(from.x + 40, from.y)
+    await frames(1)
+    stage.pointer.at(from.x + 80, from.y)
+    await frames(1)
+    expect(mesh.rotation.z, "turned by the pan's offset, in the Stage's frame").toBeCloseTo(0.8)
+    expect([mesh.position.x, mesh.position.y], "a pan moves nothing").toEqual([0, 0])
+    stage.pointer.up()
+    await frames(1)
+    expect(told).toEqual(["panStart", "panEnd release"])
   })
 
   it("SM3: a `show` ward tells its exit's start as it's hidden, and its end once it has gone", async () => {

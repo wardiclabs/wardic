@@ -271,7 +271,23 @@ export interface StageBatchBinding {
 }
 
 /** An event a ward on a Stage's Subject tells: its landings, its hovers and presses, and its drags, through the Stage's input. */
-export type StageEvent = "settled" | "hoverStart" | "hover" | "hoverEnd" | "pressStart" | "tap" | "tapCancel" | "dragStart" | "drag" | "dragEnd" | "dragTransitionEnd"
+export type StageEvent =
+  | "settled"
+  | "hoverStart"
+  | "hover"
+  | "hoverEnd"
+  | "pressStart"
+  | "tap"
+  | "tapCancel"
+  | "dragStart"
+  | "drag"
+  | "dragEnd"
+  | "dragTransitionEnd"
+  // A pan on its Subject (the Stage round's Q13), as a ward on an element hears one: a press and a move that moves nothing.
+  | "panSessionStart"
+  | "panStart"
+  | "pan"
+  | "panEnd"
 
 /** An event's info on a Stage's Subject: a ward's, with the Subject as its `element`. */
 type OnSubject<T> = T extends { readonly element: WardElement } ? Omit<T, "element"> & { readonly element: object } : T

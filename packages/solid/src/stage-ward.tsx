@@ -22,6 +22,7 @@
 // Starting style, server render, hydration, layout, drag, presence, `style`'s Live values) stay `wardWith`'s.
 import type { JSX } from "@solidjs/web"
 import * as BaseValue from "@wardic/core/BaseValue"
+import * as DragRecognizer from "@wardic/core/DragRecognizer"
 import * as InputSource from "@wardic/core/InputSource"
 import * as Recognizer from "@wardic/core/Recognizer"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
@@ -183,6 +184,7 @@ interface Mounted {
   hover: boolean
   press: boolean
   drag: boolean
+  pan: boolean
   /** A Scene object's exit starts: `land` lands it once its spine settles, a failed exit too; none, it's taken back. */
   readonly exitWith: (land: (() => void) | undefined) => void
   readonly watch: (watch: Effect.Effect<void, never, Scope.Scope | InputSource.InputSource>) => void
@@ -570,6 +572,12 @@ const wardOn = (
           )
         })
       }
+      // Its pan (the Stage round's Q13), heard through the scene's input as the page's is through the page's:
+      // a press and a move on its Subject that moves nothing, a dial's. It sets no layer: only a `next` wants it.
+      if (Bool.and(lifecycle.wantsPan, Bool.not(m.pan))) {
+        m.pan = true
+        m.watch(DragRecognizer.watchPan(m.subject, { on: (sample) => lifecycle.panned(sample, asElement(m.subject)), onDefect }))
+      }
     }
 
     const mount = (subject: object): Mounted => {
@@ -631,6 +639,7 @@ const wardOn = (
         hover: false,
         press: false,
         drag: false,
+        pan: false,
         exitWith: (land) => {
           exiting = land
         },
@@ -641,6 +650,7 @@ const wardOn = (
           m.hover = false
           m.press = false
           m.drag = false
+          m.pan = false
         },
         dispose: () => {
           quiet()
