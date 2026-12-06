@@ -148,6 +148,10 @@ export { createBatchOnStage, createDragOnStage, createHoverOnStage, createPressO
 export {
   createRuneOnStage,
   createRuneWithOnStage,
+  type StageGripMembers,
+  type StageGripOf,
+  type StageGripRune,
+  stageGripsOf,
   type StageHookWard,
   type StageListMembers,
   stageListsOf,

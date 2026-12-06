@@ -174,8 +174,8 @@ export type HookWardsOf<Taken extends RunesTaken = OnThePage> = <T, A extends Re
 /** Whether one of a list's runes gives a `drag`: a function of the row's, as what it gives (probe: behaviour-runes, Q20). */
 type RowDragIn<X> = X extends (...args: never) => infer Gives ? DragIn<Gives> : DragIn<X>
 
-/** The mark of rows that drag, where one of `A`'s runes gives a `drag` (Q20). */
-type RowDragsGiven<A extends ReadonlyArray<unknown>> = [RowDragIn<A[number]>] extends [never] ? unknown : Drags
+/** The mark of rows that drag, where one of `A`'s runes gives a `drag` (Q20): a Stage's rows' too (the Stage round's Q15). */
+export type RowDragsGiven<A extends ReadonlyArray<unknown>> = [RowDragIn<A[number]>] extends [never] ? unknown : Drags
 
 /** `createPresence(ward, value)`: the value on the page, the one leaving until it has gone. */
 export type HookPresenceOf = <T>(ward: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)) => Accessor<NonNullable<T> | undefined> & Leaving

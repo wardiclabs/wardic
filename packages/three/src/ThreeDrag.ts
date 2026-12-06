@@ -32,6 +32,7 @@ import type * as Imperative from "@wardic/core/unstable/Imperative"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
+import { constFalse } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
@@ -63,6 +64,11 @@ export interface DragHandlers {
   readonly sample: (sample: Drag.Sample) => void
   readonly released: () => void
   readonly onDefect?: InputFeed.OnDefect | undefined
+  /**
+   * Which downs on the object start its drag, as core's `listen`, asked of each: every one where it's
+   * left out. A hook ward's grips' (the Stage round's Q15): while it has one on show, those on a grip alone.
+   */
+  readonly listen?: ((down: InputSource.PointerLikeEvent) => boolean) | undefined
 }
 
 /** A canvas, as the drag reads it: where it is on the page. */
@@ -85,6 +91,10 @@ export interface Options {
 export interface ThreeDrag {
   /** Watch `subject`'s drags on the scene's input: `config()` read at each gesture's start. */
   readonly watch: (subject: object, config: () => DragConfig, handlers: DragHandlers) => Effect.Effect<void, never, Scope.Scope | InputSource.InputSource>
+  /** The object a down landed on, the nearest drawn under the pointer: `undefined` over nothing. */
+  readonly hitOf: (down: InputSource.PointerLikeEvent) => object | undefined
+  /** Whether `object` is `ancestor` or below it in the scene's graph: a down on it is a down on `ancestor` too. */
+  readonly within: (object: object, ancestor: object) => boolean
 }
 
 /** How far an object is pulled past a range by default: Motion's. */
@@ -171,6 +181,21 @@ const axisPlane = (line: Vector3, through: Vector3, camera: Camera): Plane => {
 
 /** `object`'s parent: none at the root. */
 const parentOf = (object: Object3D): Object3D | undefined => Option.getOrUndefined(Option.fromNullishOr(object.parent))
+
+/** Whether `object` is `ancestor`, or one of its parents is. */
+const within = (object: object, ancestor: object): boolean => {
+  if (object === ancestor) return true
+  return UndefinedOr.match(parentOf(object as Object3D), { onUndefined: constFalse, onDefined: (parent) => within(parent, ancestor) })
+}
+
+/** The object a down landed on: its scene event's, which `ThreeInput` gives every event it makes as its `raw`. */
+const hitOf = (down: InputSource.PointerLikeEvent): object | undefined => {
+  const raw = down.raw
+  if (!Predicate.hasProperty(raw, "object")) return undefined
+  const object = raw.object
+  if (Predicate.isObject(object)) return object
+  return undefined
+}
 
 /** `world`, a point, in `object`'s parent's space: as it is at the root. */
 const toParent = (object: Object3D, world: Vector3): Vector3 =>
@@ -310,11 +335,13 @@ export const make = (options: Options): ThreeDrag => {
   }
 
   return {
+    hitOf,
+    within,
     watch: (subject, config, handlers) => {
       let grab: Grab | undefined
       return DragRecognizer.watchDrag(
         subject,
-        { axis: "xy" },
+        { axis: "xy", listen: handlers.listen },
         {
           on: (sample) => {
             if (sample.phase === "start") {

@@ -156,6 +156,8 @@ export interface StageDragHandlers {
   readonly sample: (sample: Drag.Sample) => void
   readonly released: () => void
   readonly onDefect?: InputFeed.OnDefect | undefined
+  /** Which downs on its Subject start its drag, asked of each: every one where it's left out. A hook ward's grips' (the Stage round's Q15). */
+  readonly listen?: ((down: InputSource.PointerLikeEvent) => boolean) | undefined
 }
 
 /** What a Stage drags its Subjects with (#885's PR 4): its Environment's, `@wardic/three`'s `ThreeDrag` for three's. */
@@ -165,6 +167,10 @@ export interface StageDrag {
    * Subject moved as it goes, and released at its end.
    */
   readonly watch: (subject: object, config: () => StageDragConfig, handlers: StageDragHandlers) => Effect.Effect<void, never, Scope.Scope | InputSource.InputSource>
+  /** The Subject a down landed on, the nearest drawn under the pointer: `undefined` over nothing. What a grip is found by (Q15). */
+  readonly hitOf: (down: InputSource.PointerLikeEvent) => object | undefined
+  /** Whether `subject` is `ancestor` or below it, so a down on it is a down on `ancestor` too: a grip inside its row (Q15). */
+  readonly within: (subject: object, ancestor: object) => boolean
 }
 
 /**

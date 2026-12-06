@@ -37,7 +37,8 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as Option from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
@@ -136,6 +137,25 @@ const dragConfigOf = (config: StageWardConfig): StageDragConfig => {
 
 /** A Scene object's own key: its ward's, plus its `exit`. */
 const SCENE_KEYS: ReadonlySet<string> = new Set([...STAGE_KEYS, "exit"])
+
+/**
+ * Where a Stage ward given a `drag` keeps its grips (the Stage round's Q15): the Subjects of those on show,
+ * made at the first. While it has any, only a down on one of them, or below one, starts its drag.
+ */
+export const GRIPS: unique symbol = Symbol("wardic.grips")
+
+/** Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or below one. */
+const gripListen =
+  (drags: StageDrag, grips: () => ReadonlySet<object> | undefined) =>
+  (down: InputSource.PointerLikeEvent): boolean =>
+    UndefinedOr.match(grips(), {
+      onUndefined: constTrue,
+      onDefined: (on) =>
+        Bool.or(
+          on.size === 0,
+          UndefinedOr.match(drags.hitOf(down), { onUndefined: constFalse, onDefined: (hit) => Iter.some(on, (grip) => drags.within(hit, grip)) }),
+        ),
+    })
 
 /** A key of the page's alone: a scene has no focus or viewport. */
 const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileInView", "viewport"])
@@ -515,6 +535,8 @@ const wardOn = (
     )
 
     let mounted: Mounted | undefined
+    // Its grips on show (the Stage round's Q15), made by the first a ward given a `drag` is given.
+    let grips: Set<object> | undefined
     const lifecycle = new Lifecycle(owner, () => {
       UndefinedOr.map(mounted, startRecognizers)
     })
@@ -568,6 +590,7 @@ const wardOn = (
               },
               released: () => lifecycle.released(),
               onDefect,
+              listen: gripListen(drags, () => grips),
             }),
           )
         })
@@ -806,7 +829,17 @@ const wardOn = (
       atom,
     } as SceneWard
     // Its lifecycle, for the hooks' reads and the exits they tell (the Stage round's Q9).
-    return Object.defineProperty(made, LIFECYCLE, { value: lifecycle })
+    Object.defineProperty(made, LIFECYCLE, { value: lifecycle })
+    // Its grips, where it's given a `drag` (Q15): what a grip's `ref` puts its Subject in while it's on show.
+    if (Predicate.hasProperty(config, "drag")) {
+      Object.defineProperty(made, GRIPS, {
+        get: (): Set<object> => {
+          if (Predicate.isUndefined(grips)) grips = new Set()
+          return grips
+        },
+      })
+    }
+    return made
   }
 
 /**

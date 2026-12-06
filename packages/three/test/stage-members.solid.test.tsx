@@ -13,6 +13,10 @@
 // - SM4: a Stage's function rune (`createRune((ward) => config)`): its `ward.drag` hears the Stage's
 //   drag sample by sample and a press on its Subject, until the owner it's given under ends; its ward
 //   reads as the finished ward where it's followed (a target's accessor follows its hover).
+// - SM5: a Stage's grips (`stage.createGrip(row)`, with `stageDrag`): a press on a grip's child mesh
+//   starts its row's drag, and while it's on show the row drags from its grips alone, from anywhere
+//   again once it's gone; development says so of a grip of a ward that doesn't drag, and of one whose
+//   mesh isn't under its row's.
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
 import { createRune, stageDrag, type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
@@ -377,6 +381,87 @@ describe("a Stage's function runes (SM4)", () => {
     end()
     await dragOver(stage, mesh, frames, 40)
     expect(heard, "its ward ended with its component").toEqual([])
+  })
+})
+
+describe("a Stage's grips (SM5)", () => {
+  /** A Stage that drags, its mesh with a small mesh in front of its top right corner: a grip's. */
+  const withHandle = () => {
+    const made = stageOf([stageDrag])
+    const handle = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), new MeshBasicMaterial())
+    handle.position.set(0.35, 0.35, 0.6)
+    made.mesh.add(handle)
+    return { ...made, handle }
+  }
+  /** The pointer down where `target` is drawn, moved right by `dx` pixels over four frames, and let go. */
+  const dragFrom = async (stage: TestStage.TestStage, target: Mesh, frames: (n: number) => Promise<void>, dx: number): Promise<void> => {
+    stage.pointer.over(target)
+    await frames(1)
+    const { x, y } = stage.pointer.position()
+    stage.pointer.down()
+    await frames(1)
+    for (let i = 1; i <= 4; i++) {
+      stage.pointer.at(x + (dx * i) / 4, y)
+      await frames(1)
+    }
+    stage.pointer.up()
+    await frames(1)
+  }
+
+  it("SM5: a grip on a child mesh starts its row's drag, and the row drags from its grips alone", async () => {
+    const { mesh, handle, stage, frames } = withHandle()
+    mounted(() => {
+      const row = stage.createWard(mesh, { drag: "x" })
+      stage.createWard(handle, stage.createGrip(row))
+    })
+    await frames(1)
+    await dragFrom(stage, mesh, frames, 80)
+    expect(mesh.position.x, "a press on the row's own mesh, off its grip, starts nothing").toBe(0)
+    await dragFrom(stage, handle, frames, 80)
+    expect(mesh.position.x, "a press on its grip drags it").toBeGreaterThan(0)
+  })
+
+  it("SM5: with its grip off show, its row drags from anywhere again", async () => {
+    const { mesh, handle, stage, frames } = withHandle()
+    const [gripped, setGripped] = createSignal(true)
+    mounted(() => {
+      const row = stage.createWard(mesh, { drag: "x" })
+      stage.createWard({ subject: () => [undefined, handle][Number(gripped())] }, stage.createGrip(row))
+    })
+    await frames(1)
+    setGripped(false)
+    await frames(1)
+    await dragFrom(stage, mesh, frames, 80)
+    expect(mesh.position.x).toBeGreaterThan(0)
+  })
+
+  it("SM5: a grip of a row that doesn't drag drives nothing, and development says so", async () => {
+    const { mesh, handle, stage, frames } = withHandle()
+    const reported = await codesDuring("WARDIC_GRIP_ROW_DOESNT_DRAG", async () => {
+      mounted(() => {
+        const row = stage.createWard(mesh, { animate: { x: 0 } })
+        stage.createWard(handle, stage.createGrip(row as never))
+      })
+      await frames(1)
+    })
+    expect(reported).toBe(1)
+    await dragFrom(stage, handle, frames, 80)
+    expect(mesh.position.x).toBe(0)
+  })
+
+  it("SM5: a grip whose mesh isn't under its row's: development says so", async () => {
+    const { scene, mesh, stage, frames } = withHandle()
+    const elsewhere = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), new MeshBasicMaterial())
+    elsewhere.position.set(2, 0, 0)
+    scene.add(elsewhere)
+    const reported = await codesDuring("WARDIC_GRIP_OUTSIDE_ROW", async () => {
+      mounted(() => {
+        const row = stage.createWard(mesh, { drag: "x" })
+        stage.createWard(elsewhere, stage.createGrip(row))
+      })
+      await frames(1)
+    })
+    expect(reported).toBe(1)
   })
 })
 

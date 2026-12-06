@@ -43,7 +43,7 @@ import { constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createSignal, getOwner, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, DEV, getOwner, onCleanup, untrack } from "solid-js"
 import type * as Drag from "@wardic/core/Drag"
 import type * as Config from "@wardic/core/unstable/Config"
 import {
@@ -58,7 +58,9 @@ import {
 } from "@wardic/core/unstable/Imperative"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import { lifecycleOf, type Ward } from "../ward.tsx"
+import { GRIPS } from "../stage-ward.tsx"
 import type { Lifecycle } from "../lifecycle.ts"
+import type { Drags } from "./drag.ts"
 import { report } from "../diagnostics.ts"
 import { type FrameEffectOf, stageFrameEffect } from "../frame-effect.tsx"
 import type { WardReads } from "./reads.ts"
@@ -67,6 +69,7 @@ import {
   type CarriedRune,
   createRune,
   createRuneWith,
+  type DragsGiven,
   fixedRunes,
   type FitRune,
   functionOf,
@@ -87,7 +90,7 @@ import {
 } from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
 import { type ExitEvent, type ExitEvents, type HookWardOf, showing, type ShowState, showState, tellingExits, type WardMaker, withMounted } from "./ward.ts"
-import { hookWardsOf, oneAtATime, type Row, type RowRune, type RowRunesGiven, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
+import { hookWardsOf, oneAtATime, type Row, type RowDragsGiven, type RowRune, type RowRunesGiven, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a rune. */
 export type HookStage = Pick<Stage, "ward" | "isSubject">
@@ -333,7 +336,7 @@ export type StageRowWard<T, S = StageSubject> = StageHookWard<S> & Row<T>
 export type StageWardOf = <First extends object, Rest extends ReadonlyArray<object>>(
   first: SubjectOrFit<First, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>,
   ...runes: RunesGiven<Rest, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>
-) => StageHookWard<WardSubject<SubjectGiven<readonly [First, ...Rest]>>>
+) => StageHookWard<WardSubject<SubjectGiven<readonly [First, ...Rest]>>> & DragsGiven<readonly [First, ...Rest]>
 
 /**
  * The Subject a list's rows are given: a rune's own `subject`, or the one in what a function of the
@@ -348,7 +351,7 @@ type RowSubject<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: A
 export type StageWardsOf = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
   ...runes: RowRunesGiven<T, A, TakenBy<RowSubject<A>>>
-) => Accessor<ReadonlyArray<StageRowWard<T, WardSubject<RowSubject<A>>>>>
+) => Accessor<ReadonlyArray<StageRowWard<T, WardSubject<RowSubject<A>>> & RowDragsGiven<A>>>
 
 /**
  * `createPresence(value, ...runes)` on a Stage: the ward of the value there, the one leaving until it
@@ -357,7 +360,7 @@ export type StageWardsOf = <T, A extends ReadonlyArray<unknown>>(
 export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<T> | StagePresenceSource<T>,
   ...runes: RowRunesGiven<NonNullable<T>, A, TakenBy<RowSubject<A>>>
-) => Accessor<StageRowWard<NonNullable<T>, WardSubject<RowSubject<A>>> | undefined>
+) => Accessor<(StageRowWard<NonNullable<T>, WardSubject<RowSubject<A>>> & RowDragsGiven<A>) | undefined>
 
 /**
  * A Segment of a sequence on a Stage (the Stage round's Q12): `[subject, target, options?]`, its subject a
@@ -650,6 +653,70 @@ export const stageListsOf = (stage: HookStage): StageListMembers => {
   // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
   return { createWards: hookWardsOf<OnAStage>(raw) as unknown as StageWardsOf, createPresence }
 }
+
+/** A Stage's grip, as a rune (the Stage round's Q15): its Subject, while that's on show, one its row's drag starts from. */
+export interface StageGripRune {
+  readonly ref?: RuneRef<StageSubject> | undefined
+}
+
+/**
+ * `createGrip(row)` on a Stage (Q15): a rune for the grip's own ward, as the page's is. A press on its
+ * Subject starts `row`'s drag, and while it's on show `row` drags from its grips alone. Its Subject is
+ * `row`'s or below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a handle.
+ * Ends with the owner its ward is made under.
+ *
+ * @example
+ * const crate = stage.createWard(mesh, { drag: "x" })
+ * stage.createWard(handle, stage.createGrip(crate))
+ */
+export type StageGripOf = (row: StageHookWard & Drags) => StageGripRune
+
+/** The members a Stage's drag feature brings (the Stage round's Q19): its `createGrip`. */
+export interface StageGripMembers {
+  readonly createGrip: StageGripOf
+}
+
+/** What development says of a Stage's grip of a ward that doesn't drag (Q15, as the page's Q14). */
+const STAGE_GRIP_STILL = "stage.createGrip(row): row doesn't drag; give it `drag`, or a function rune that does."
+
+/** What development says of a Stage's grip whose Subject isn't its row's or below it (Q15). */
+const STAGE_GRIP_OUTSIDE =
+  "stage.createGrip(row): this grip's Subject isn't its row's or below it: a press on it can't reach the row's drag, and while it's on show the row drags from its grips alone, so it can't be dragged. Make the grip's Subject a child of the row's."
+
+/** The grip of a ward that doesn't drag: it drives nothing. */
+const NO_STAGE_GRIP: StageGripRune = Object.freeze({})
+
+/** Where `row` keeps its grips on show: a Stage ward given a `drag` keeps them, any other none. */
+const gripsOf = (row: object): Set<object> | undefined => {
+  if (!Predicate.hasProperty(row, GRIPS)) return undefined
+  return row[GRIPS] as Set<object>
+}
+
+/** In development: what's said of a grip on `subject` that isn't `row`'s Subject or below it, by `stage`'s drag. */
+const checkUnder = (stage: Pick<Stage, "drag">, row: object, subject: object): void =>
+  UndefinedOr.map(stage.drag, (drag) => {
+    const under = untrack(() => (row as OnShowWard)[ON_SHOW]())
+    if (Predicate.isUndefined(under)) return
+    if (Bool.not(drag.within(subject, under))) report("WARDIC_GRIP_OUTSIDE_ROW", STAGE_GRIP_OUTSIDE)
+  })
+
+/** A Stage's grips, over `stage`: what its drag feature gives. Apart from {@link stageMembersOf}, so a scene that drags nothing carries none of it. */
+export const stageGripsOf = (stage: Pick<Stage, "drag">): StageGripMembers => ({
+  createGrip: (row) => {
+    const grips = gripsOf(row)
+    if (Predicate.isUndefined(grips)) {
+      if (DEV) report("WARDIC_GRIP_ROW_DOESNT_DRAG", STAGE_GRIP_STILL)
+      return NO_STAGE_GRIP
+    }
+    return {
+      ref: (subject) => {
+        if (DEV) checkUnder(stage, row, subject)
+        grips.add(subject)
+        return () => void grips.delete(subject)
+      },
+    }
+  },
+})
 
 /** A Stage's own `createRune`, its keys a Stage's ward takes: imported, not a member (the Stage round's Q2). */
 export const createRuneOnStage: StageRuneOf = stageRune
