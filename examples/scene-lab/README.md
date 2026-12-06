@@ -15,13 +15,13 @@ Its "Solid hooks" section (#885) runs each card on a Stage from `@wardic/three/s
 
 | Card | What it shows |
 |---|---|
-| A Stage, and a ward on a mesh | `createStage` mounting and sizing its canvas, drawing on demand; `ward(mesh, …)` with `whileHover` and `whileTap`; `createHover(mesh)` and `createPress(mesh)` |
-| Scene objects | `createSceneObject`: crates joining the scene, and leaving once their exit lands; a swap given as an accessor |
+| A Stage, and a ward on a mesh | `createStage` mounting and sizing its canvas, drawing on demand; `stage.createWard(mesh, …)` with `whileHover` and `whileTap`, read by its `hovering()` and `pressing()`; `stage.animate(ward, …)` |
+| A Stage's lists | `stage.createWards` (`stageLists`): crates joining the scene by `stage.member()`, and leaving once their exit lands; a swap by `stage.createPresence`, the next shape once the last has gone |
 | Variants down the graph | a card's pips following its variants through three's graph, and a pip moved to another card following that one |
-| Drag in 3D | `ward(mesh, { drag })`: along an axis within its range, on the plane facing the camera, and on the ground with momentum |
-| Batches in a scene | `createBatch` over meshes, keyed, with an exit; and an `InstancedMesh`'s instances by count |
-| A Frame effect | `createFrameEffect` pinning an HTML label to a moving moon, in the Stage's Host loop before the render |
-| The sensors on a mesh | `createDrag(dial)`, the app turning the dial from its samples in a Frame effect; `createHover` and `createPress` |
+| Drag in 3D | `stage.createWard(mesh, { drag })` (`stageDrag`): along an axis within its range, on the plane facing the camera, and on the ground with momentum |
+| Batches in a scene | `createBatch` over meshes, keyed, with an exit; and an `InstancedMesh`'s instances by count, under `<WardicStage>` until the Batch round |
+| A Frame effect | `stage.createFrameEffect` pinning an HTML label to a moving moon, in the Stage's Host loop before the render |
+| A pan on a mesh | `stage.createWard(dial)` hearing a pan, the app turning the dial in a Frame effect over `when("pan")`; its `hovering()` and `pressing()` |
 
 ```sh
 bun run dev         # Vite, Solid 2

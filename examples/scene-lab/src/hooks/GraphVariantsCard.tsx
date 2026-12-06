@@ -1,12 +1,13 @@
 /**
- * The Solid hooks' third card (#885's PR 3): variants down three's graph. Two cards, each a Scene object
- * whose `animate` names a variant; the pips on them have variants and no `animate`, so each follows the
- * card above it in the graph, staggered in the order of the card's `children`. A pip moved to the other
- * card follows that card from then on.
+ * The Solid hooks' third card (#885's PR 3; the Stage round, step 10): variants down three's graph. Two
+ * cards, each a ward of the Stage's whose `animate` names a variant; the pips on them have variants and no
+ * `animate`, so each follows the card above it in the graph, staggered in the order of the card's
+ * `children`. A pip moved to the other card follows that card from then on. All of them are in the scene
+ * from the first, so none is given `stage.member()`.
  *
  * @module
  */
-import { createSceneObject, createStage, WardicStage } from "@wardic/three/solid"
+import { createStage } from "@wardic/three/solid"
 import { createSignal, onSettled } from "solid-js"
 import * as THREE from "three"
 
@@ -86,27 +87,21 @@ export const GraphVariantsCard = () => {
     return () => clearInterval(timer)
   })
 
-  const Cards = () => {
-    createSceneObject(left, { variants: CARD, initial: "closed", animate: nameOf(leftOpen) })
-    createSceneObject(right, { variants: CARD, initial: "closed", animate: nameOf(rightOpen) })
-    // Variants and no `animate`: each pip follows the card above it in the graph.
-    for (const pip of pips) createSceneObject(pip, { variants: PIP, transition: SPRING })
-    return null
-  }
+  stage.createWard(left, { variants: CARD, initial: "closed", animate: nameOf(leftOpen) })
+  stage.createWard(right, { variants: CARD, initial: "closed", animate: nameOf(rightOpen) })
+  // Variants and no `animate`: each pip follows the card above it in the graph.
+  for (const pip of pips) stage.createWard(pip, { variants: PIP, transition: SPRING })
 
   return (
     <article class="card" data-scenario="graph-variants">
       <header>
         <h2>Variants down the graph</h2>
         <p>
-          Each card's <code>animate</code> names a variant; its pips have <code>variants</code> and no <code>animate</code>, so they follow the card above them in three's graph,
-          staggered in the order of its <code>children</code>. A pip moved to the other card follows that card from then on.
+          Each card's <code>stage.createWard</code> names a variant in its <code>animate</code>; its pips' wards have <code>variants</code> and no <code>animate</code>, so they
+          follow the card above them in three's graph, staggered in the order of its <code>children</code>. A pip moved to the other card follows that card from then on.
         </p>
       </header>
-      <WardicStage value={stage}>
-        <div class="viewport" ref={stage} />
-        <Cards />
-      </WardicStage>
+      <div class="viewport" ref={stage} />
       <div class="controls">
         <button type="button" onClick={() => setLeftOpen((open) => !open)}>
           Open or close the left

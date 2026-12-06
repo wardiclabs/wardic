@@ -15,8 +15,8 @@ import { BatchCard } from "../src/hooks/BatchCard.tsx"
 import { DragCard } from "../src/hooks/DragCard.tsx"
 import { FrameEffectCard } from "../src/hooks/FrameEffectCard.tsx"
 import { GraphVariantsCard } from "../src/hooks/GraphVariantsCard.tsx"
+import { PanCard } from "../src/hooks/PanCard.tsx"
 import { SceneObjectCard } from "../src/hooks/SceneObjectCard.tsx"
-import { SensorCard } from "../src/hooks/SensorCard.tsx"
 import { StageCard } from "../src/hooks/StageCard.tsx"
 import { scenarios } from "../src/scenarios.ts"
 
@@ -63,7 +63,7 @@ describe("the scene lab's page (#883's PR 5c)", () => {
         "drag",
         "batches",
         "frame-effects",
-        "sensors",
+        "pan",
       ])
       expect(errors).toEqual([])
     } finally {
@@ -115,7 +115,7 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     await until(() => output.dataset.taps === "1", `a tap, not ${output.dataset.taps} taps`, 4000)
   })
 
-  it("SL4: createSceneObject: a crate added joins the scene; one removed stays in it while its exit plays, then leaves", async () => {
+  it("SL4: a Stage's lists and membership: a crate added joins the scene; one removed stays in it while its exit plays, then leaves; a shape swapped waits for the last to go", async () => {
     const host = mounted(() => <SceneObjectCard />)
     const card = host.querySelector('[data-scenario="scene-objects"]') as HTMLElement
     const output = card.querySelector("output") as HTMLOutputElement
@@ -129,6 +129,11 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     // Its exit runs 0.35 s, and the readout reads the scene every 0.1 s.
     await until(() => output.dataset.listed === "3" && output.dataset.inScene === "4", `the last crate exiting, not ${state()}`, 2000)
     await until(() => output.dataset.inScene === "3", `the last crate gone once its exit landed, not ${state()}`, 4000)
+    // The presence: the box there, then the ball once the box's exit has landed and it has left the scene.
+    const shapes = () => `the ${output.dataset.shape}, ${output.dataset.shapes} in the scene`
+    expect(shapes()).toBe("the box, 1 in the scene")
+    await userEvent.click(button("Swap the shape"))
+    await until(() => output.dataset.shape === "ball" && output.dataset.shapes === "1", `the ball alone in the scene, not ${shapes()}`, 4000)
   })
 
   it("SL5: variants down the graph: a card's pips follow it open, and a pip moved to the closed card closes", async () => {
@@ -223,9 +228,9 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     await until(() => output.dataset.hovered === "true", `the mouse at the label over the moon, not "${output.textContent}"`, 4000)
   })
 
-  it("SL9: the sensors on a mesh: a real mouse hovers the dial, and a drag round its centre turns it by the app's own Frame effect", async () => {
-    const host = mounted(() => <SensorCard />)
-    const card = host.querySelector('[data-scenario="sensors"]') as HTMLElement
+  it("SL9: a pan on a mesh: a real mouse hovers the dial, and a pan round its centre turns it by the app's own Frame effect", async () => {
+    const host = mounted(() => <PanCard />)
+    const card = host.querySelector('[data-scenario="pan"]') as HTMLElement
     const viewport = card.querySelector(".viewport") as HTMLElement
     const output = card.querySelector("output") as HTMLOutputElement
     await until(() => viewport.querySelector("canvas") !== null, "the renderer's canvas in the viewport", 4000)
@@ -239,11 +244,11 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     await userEvent.hover(canvas, { position: middle })
     await until(() => output.dataset.hovered === "true", `a hover, not "${output.textContent}"`, 4000)
     // From the dial's right to below its centre: a quarter round it, clockwise on the screen. Its radius is
-    // about 0.22 of the canvas's height (1.1 at 6 from a 45° camera); the drag goes round at 0.16.
+    // about 0.22 of the canvas's height (1.1 at 6 from a 45° camera); the pan goes round at 0.16.
     const round = rect.height * 0.16
     await userEvent.dragAndDrop(canvas, canvas, { sourcePosition: { x: middle.x + round, y: middle.y }, targetPosition: { x: middle.x, y: middle.y + round } })
-    await until(() => output.dataset.phase === "end", `the drag ended, not "${output.dataset.phase}"`, 3000)
-    // A quarter turn, less what the drag's threshold took from its start.
+    await until(() => output.dataset.phase === "end", `the pan ended, not "${output.dataset.phase}"`, 3000)
+    // A quarter turn, less what the pan's threshold took from its start.
     await until(() => Number(output.dataset.angle) < -60, `the dial turned clockwise, not at ${output.dataset.angle}°`, 3000)
   })
 })

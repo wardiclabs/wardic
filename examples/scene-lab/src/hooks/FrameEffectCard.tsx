@@ -1,12 +1,13 @@
 /**
- * The Solid hooks' sixth card (#885's PR 6): a Frame effect under a Stage. A moon circles its planet a
- * quarter at a time on its pivot's ward, and `createFrameEffect` pins an HTML label to it: compute reads
- * the ward's `rotateY` (and the viewport's size), and apply projects the moon onto the canvas in the Stage's
- * Host loop, after the frame's writes and before the scene renders, so the label moves in the frame the moon does.
+ * The Solid hooks' sixth card (#885's PR 6; the Stage round, step 10): a Stage's Frame effect. A moon
+ * circles its planet a quarter at a time on its pivot's ward, and `stage.createFrameEffect` pins an HTML
+ * label to it: compute reads the ward's `rotateY` (and the viewport's size), and apply projects the moon
+ * onto the canvas in the Stage's Host loop, after the frame's writes and before the scene renders, so the
+ * label moves in the frame the moon does. The moon's own ward tells the pointer over it.
  *
  * @module
  */
-import { createFrameEffect, createHover, createStage, ward, WardicStage } from "@wardic/three/solid"
+import { createStage } from "@wardic/three/solid"
 import { createSignal, onSettled, Show } from "solid-js"
 import * as THREE from "three"
 
@@ -56,58 +57,53 @@ export const FrameEffectCard = () => {
     return () => sized.disconnect()
   })
 
-  const Orbit = () => {
-    const orbit = ward(pivot, { animate: () => ({ rotateY: -quarter() * 90 }), transition: SPRING })
-    const hovered = createHover(moon)
-    let applies = 0
-    createFrameEffect(
-      () => ({ turned: orbit.read("rotateY")(), size: size() }),
-      () => {
-        // Where the moon is this frame: after the ward's write, before the render. three works out a
-        // camera's world matrix as it renders, so it's worked out here first: the first frame runs before any render.
-        camera.updateMatrixWorld()
-        moon.updateWorldMatrix(true, false)
-        at.setFromMatrixPosition(moon.matrixWorld).project(camera)
-        const x = ((at.x + 1) / 2) * viewport.clientWidth
-        const y = ((1 - at.y) / 2) * viewport.clientHeight
-        pin.style.transform = `translate(${x}px, ${y}px)`
-        applies++
-        Object.assign(pin.dataset, { x: x.toFixed(1), y: y.toFixed(1), applies: String(applies) })
-      },
-    )
-    return (
-      <output data-hovered={String(hovered())}>
-        <Show when={hovered()} fallback="point at the moon">
-          over the moon
-        </Show>
-      </output>
-    )
-  }
+  const orbit = stage.createWard(pivot, { animate: () => ({ rotateY: -quarter() * 90 }), transition: SPRING })
+  // The moon's own ward, for the pointer over it: it moves nothing of its own.
+  const overMoon = stage.createWard(moon)
+  let applies = 0
+  // Its first frame runs once the Stage has made its renderer, after the page has settled, so the label and the viewport are there.
+  stage.createFrameEffect(
+    () => ({ turned: orbit.read("rotateY")(), size: size() }),
+    () => {
+      // Where the moon is this frame: after the ward's write, before the render. three works out a
+      // camera's world matrix as it renders, so it's worked out here first: the first frame runs before any render.
+      camera.updateMatrixWorld()
+      moon.updateWorldMatrix(true, false)
+      at.setFromMatrixPosition(moon.matrixWorld).project(camera)
+      const x = ((at.x + 1) / 2) * viewport.clientWidth
+      const y = ((1 - at.y) / 2) * viewport.clientHeight
+      pin.style.transform = `translate(${x}px, ${y}px)`
+      applies++
+      Object.assign(pin.dataset, { x: x.toFixed(1), y: y.toFixed(1), applies: String(applies) })
+    },
+  )
 
   return (
     <article class="card" data-scenario="frame-effects">
       <header>
         <h2>A Frame effect: a label on a moving moon</h2>
         <p>
-          <code>createFrameEffect</code> under <code>&lt;WardicStage&gt;</code> runs in the Stage's Host loop: compute reads the orbit's <code>rotateY</code>, and apply projects
-          the moon onto the canvas after Wardic's writes and before the scene renders, so the label is where the moon is drawn, frame for frame.
+          <code>stage.createFrameEffect</code> runs in the Stage's Host loop: compute reads the orbit's <code>rotateY</code>, and apply projects the moon onto the canvas after
+          Wardic's writes and before the scene renders, so the label is where the moon is drawn, frame for frame.
         </p>
       </header>
-      <WardicStage value={stage}>
-        {/* The label beside the viewport, not in it: the Stage sizes its canvas to the viewport. */}
-        <div class="pinned">
-          <div class="viewport" ref={[stage, (element: HTMLDivElement) => (viewport = element)]} />
-          <span class="pin" ref={pin}>
-            moon
-          </span>
-        </div>
-        <div class="controls">
-          <button type="button" onClick={() => setQuarter((n) => n + 1)}>
-            Next quarter
-          </button>
-        </div>
-        <Orbit />
-      </WardicStage>
+      {/* The label beside the viewport, not in it: the Stage sizes its canvas to the viewport. */}
+      <div class="pinned">
+        <div class="viewport" ref={[stage, (element: HTMLDivElement) => (viewport = element)]} />
+        <span class="pin" ref={pin}>
+          moon
+        </span>
+      </div>
+      <div class="controls">
+        <button type="button" onClick={() => setQuarter((n) => n + 1)}>
+          Next quarter
+        </button>
+      </div>
+      <output data-hovered={String(overMoon.hovering())}>
+        <Show when={overMoon.hovering()} fallback="point at the moon">
+          over the moon
+        </Show>
+      </output>
     </article>
   )
 }

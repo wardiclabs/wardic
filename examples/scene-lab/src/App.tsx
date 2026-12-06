@@ -9,8 +9,8 @@ import { BatchCard } from "./hooks/BatchCard.tsx"
 import { DragCard } from "./hooks/DragCard.tsx"
 import { FrameEffectCard } from "./hooks/FrameEffectCard.tsx"
 import { GraphVariantsCard } from "./hooks/GraphVariantsCard.tsx"
+import { PanCard } from "./hooks/PanCard.tsx"
 import { SceneObjectCard } from "./hooks/SceneObjectCard.tsx"
-import { SensorCard } from "./hooks/SensorCard.tsx"
 import { StageCard } from "./hooks/StageCard.tsx"
 import { scenarios } from "./scenarios.ts"
 
@@ -28,7 +28,7 @@ export const App = () => (
     <header class="page">
       <h2>Solid hooks</h2>
       <p>
-        <code>@wardic/three/solid</code>: each card a Solid component, its scene run by <code>createStage</code> and moved by <code>@wardic/solid</code>'s hooks.
+        <code>@wardic/three/solid</code>: each card a Solid component, its scene run by <code>createStage</code> and moved by the Stage's own hooks.
       </p>
     </header>
     <section class="cards">
@@ -38,7 +38,7 @@ export const App = () => (
       <DragCard />
       <BatchCard />
       <FrameEffectCard />
-      <SensorCard />
+      <PanCard />
     </section>
   </main>
 )
