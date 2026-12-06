@@ -1,5 +1,11 @@
 # @wardic/test
 
+## 1.4.3
+
+### Patch Changes
+
+- @wardic/core@1.4.3
+
 ## 1.4.2
 
 ### Patch Changes

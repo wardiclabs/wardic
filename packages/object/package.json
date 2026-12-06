@@ -1,6 +1,6 @@
 {
   "name": "@wardic/object",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Wardic for any object's properties: Motion's animate on plain objects, on frames the host pumps, for canvas and WebGL.",
   "keywords": [
     "animation",
