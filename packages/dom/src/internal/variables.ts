@@ -129,11 +129,12 @@ const landOn =
   }
 
 /**
- * `built`, after telling the leg's `UnreadColor` of each end written as a Variable value that resolved
- * to a colour the page can't read yet (#1092). Most legs tell nothing, and read nothing.
+ * `built`, after telling the leg's `UnreadColor` of each end written as a Variable value (`from`, `to`)
+ * that resolved (`a`, `b`) to a colour the page can't read yet. Most legs tell nothing, and read nothing.
  */
-// Per leg (#460): statements; the Reference is read only for an end that tells.
-const telling = (from: Value, a: Value, to: Value, b: Value, built: Effect.Effect<InterpolatorRegistry.KeyBlend>): Effect.Effect<InterpolatorRegistry.KeyBlend> => {
+// #1092. Per leg (#460): statements; the Reference is read only for a pair with an end that tells. The two
+// checks are kept as booleans, so the narrowing goes: a helper per end cost about 60 B gzipped in `s1-slim`.
+const withUnreadColorsTold = (from: Value, a: Value, to: Value, b: Value, built: Effect.Effect<InterpolatorRegistry.KeyBlend>): Effect.Effect<InterpolatorRegistry.KeyBlend> => {
   const fromUnread = isVariableValue(from) && isUnreadColor(a)
   const toUnread = isVariableValue(to) && isUnreadColor(b)
   if (!fromUnread && !toUnread) return built
@@ -148,18 +149,18 @@ const telling = (from: Value, a: Value, to: Value, b: Value, built: Effect.Effec
  * The Key rule for `element`'s Variable values: a pair with one at either end blends what they resolve
  * to on `element`, through the rules after it and then by value, and lands on its target as written. It
  * declines a pair with none, and one that doesn't resolve. An end that resolves to a colour the page
- * can't read yet is told to the leg's `UnreadColor` (#1092).
+ * can't read yet is told to the leg's `UnreadColor`.
  *
  * @example
  * yield* buildLegs.pipe(InterpolatorRegistry.withKeyRules([Variables.values(element)]))
  */
-// #55.
+// #55. #1092: an end resolving to a colour the page can't read yet is told.
 export const variableValues = (element: Element): InterpolatorRegistry.KeyRule => ({
   name: "variable values",
   blend: (key, from, to, _resolve, next) => {
     // Per key, each leg (#460): a statement.
     if (!isVariableValue(from) && !isVariableValue(to)) return Option.none()
     return Option.map(Option.all([endOf(element, from), endOf(element, to)]), ([a, b]) =>
-      telling(from, a, to, b, Effect.map(next(key, a, b), (blend) => landOn(blend, to))))
+      withUnreadColorsTold(from, a, to, b, Effect.map(next(key, a, b), (blend) => landOn(blend, to))))
   },
 })

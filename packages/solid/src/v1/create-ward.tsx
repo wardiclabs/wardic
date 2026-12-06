@@ -471,7 +471,7 @@ export function runSpine(opts: RunSpineOptions): void {
   // Its value reads (PR2-Q6): its caller's, else one context read.
   const valueReads = valueReadsIn(opts.valueReads)
   const { ownValues, measuredPairs } = valueReads
-  const variableValues = unreadColorsTold(valueReads.variableValues, internal.complete === true, features)
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal.complete === true, features)
 
   // Starting style: resolved purely from the config read EXACTLY ONCE (untrack — no
   // reactive dependency, must not re-seed after mount), with the inherited `initial`
@@ -1014,7 +1014,7 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
  * of values as written can't see. Development only, not on a Complete element, and not while a lazy load
  * is on its way; otherwise `variableValues` as it is.
  */
-const unreadColorsTold = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
+const withUnreadColorWord = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
   if (!DEV || complete) return variableValues
   const registry = useFeatureRegistry()
   return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {

@@ -39,6 +39,7 @@ import type * as Interpolator from "@wardic/core/Interpolator"
 import * as Scalar from "@wardic/core/Scalar"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
+import * as Iter from "effect/Iterable"
 import { identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -123,7 +124,7 @@ export const registerSpaces = (): void => {
   })
   if (told) return
   told = true
-  forgets.forEach((forget) => forget())
+  Iter.forEach(forgets, (forget) => forget())
 }
 
 /**

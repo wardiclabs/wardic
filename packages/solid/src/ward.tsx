@@ -782,7 +782,7 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
  * of values as written can't see. Development only, not on a Complete element, and not while a lazy load
  * is on its way; otherwise `variableValues` as it is.
  */
-const unreadColorsTold = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
+const withUnreadColorWord = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
   if (!DEV || complete) return variableValues
   const registry = useFeatureRegistry()
   return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
@@ -993,7 +993,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // Its value reads (PR2-Q6): one context read.
   const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
   const { ownValues, measuredPairs } = valueReads
-  const variableValues = unreadColorsTold(valueReads.variableValues, internal.complete === true, features)
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal.complete === true, features)
   const owner = getOwner()
   // What its accessors make at their first call goes under an owner of the ward's own, so a first
   // call in a ref makes it as in the body (#566).
