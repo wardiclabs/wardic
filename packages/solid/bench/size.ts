@@ -14,6 +14,9 @@
  *   ADR-0073 *Amendment (#885)* Q12): `t2-three`, three.js alone with a mesh drawn, and `t2-stage`, a
  *   `createStage` scene and one `ward(mesh, …)` under `<WardicStage>`, with a budget of its own; and
  *   `t2-features` (PR 5), a Stage given `stageDrag` and `stageBatches`, a ward dragging and a Batch of meshes.
+ *   Beside them until the cut (the Stage round's Q18), a scene's hooks as its Stage's members: `t2-members`,
+ *   one `stage.createWard(mesh, …)`, and `t2-members-features`, a Stage given `stageDrag` and `stageLists`,
+ *   a ward dragging by its grip, a list's rows joining the scene, and a presence.
  * - **Each side is built as an app ships it** (`sides.ts`): a Vite app build, production mode,
  *   minified, tree-shaken, for the browsers an app ships to by default (`APP_TARGET`, #525); Solid 1
  *   through vite-plugin-solid, Solid 2 through the repo's `solid2({ dev: false })`, Foldkit as plain
@@ -697,6 +700,49 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
+/** A scene's hooks as its Stage's members (the Stage round's Q18): one `stage.createWard(mesh, …)`, no `<WardicStage>`; `t2-stage`'s counterpart until the cut. */
+const threeMembers = (): string => `import { render } from "@solidjs/web"
+import { createStage } from "@wardic/three/solid"
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
+const scene = new Scene()
+const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
+scene.add(mesh)
+const camera = new PerspectiveCamera(45, 1, 0.1, 100)
+const App = () => {
+  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
+  stage.createWard(mesh, { initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } })
+  return <div ref={stage} />
+}
+render(() => <App />, document.body)
+`
+
+/**
+ * The members a Stage's features bring (the Stage round's Q18, Q19): `stageDrag` and `stageLists` given, a
+ * ward that drags by its grip, a list's rows joining the scene by `stage.member()`, and a presence;
+ * `t2-features`' counterpart until the cut, without its Batch, which is the Batch round's.
+ */
+const threeMembersFeatures = (): string => `import { render } from "@solidjs/web"
+import { createStage, stageDrag, stageLists } from "@wardic/three/solid"
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
+const scene = new Scene()
+const piece = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
+const crate = piece()
+const handle = piece()
+crate.add(handle)
+scene.add(crate)
+const camera = new PerspectiveCamera(45, 1, 0.1, 100)
+const items = [piece(), piece(), piece()]
+const App = () => {
+  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera, features: [stageDrag, stageLists] })
+  const dragged = stage.createWard(crate, { drag: "x" })
+  stage.createWard(handle, stage.createGrip(dragged))
+  const rows = stage.createWards(() => items, (row) => ({ subject: row.item }), stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+  const shown = stage.createPresence(stage.createWard(piece(), stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } }), () => 1)
+  return <div ref={stage}>{rows().length}{shown()}</div>
+}
+render(() => <App />, document.body)
+`
+
 /** The source of plain objects' own Environment's renderer and gate, which an app of three's never calls. */
 // #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment. Plain objects' (`OBJECTS`:
 // this file's renderer and gate, and its own-value read) rode along through `layer`'s default until #972.
@@ -761,6 +807,8 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
   { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
   { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
+  { name: "t2-members", binding: "three-solid2", source: threeMembers(), notBundled: PLAIN_OBJECTS_SOURCES },
+  { name: "t2-members-features", binding: "three-solid2", source: threeMembersFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
 ]
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.
