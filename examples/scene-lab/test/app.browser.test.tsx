@@ -251,4 +251,44 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     // A quarter turn, less what the pan's threshold took from its start.
     await until(() => Number(output.dataset.angle) < -60, `the dial turned clockwise, not at ${output.dataset.angle}°`, 3000)
   })
+
+  it("SL10: a quick pan, its end before the frame after its last move, turns the dial as far as the pointer went round it", async () => {
+    const host = mounted(() => <PanCard />)
+    const card = host.querySelector('[data-scenario="pan"]') as HTMLElement
+    const viewport = card.querySelector(".viewport") as HTMLElement
+    const output = card.querySelector("output") as HTMLOutputElement
+    await until(() => viewport.querySelector("canvas") !== null, "the renderer's canvas in the viewport", 4000)
+    const canvas = viewport.querySelector("canvas") as HTMLCanvasElement
+    const ratio = Math.min(window.devicePixelRatio, 2)
+    await until(() => canvas.width === Math.round(viewport.clientWidth * ratio), `the canvas sized to its viewport, not ${canvas.width}`, 4000)
+    canvas.scrollIntoView({ block: "center" })
+    const rect = canvas.getBoundingClientRect()
+    // A point `degrees` round the dial's centre, the middle of the view, clockwise on the screen from its right.
+    const round = rect.height * 0.16
+    const at = (degrees: number) => ({
+      clientX: rect.left + rect.width / 2 + round * Math.cos((degrees * Math.PI) / 180),
+      clientY: rect.top + rect.height / 2 + round * Math.sin((degrees * Math.PI) / 180),
+    })
+    const pointer = (type: string, degrees: number, buttons: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons, ...at(degrees) }))
+    const frames = (n: number) => new Promise<void>((resolve) => {
+      const next = (left: number) => requestAnimationFrame(() => (left <= 1 ? resolve() : next(left - 1)))
+      next(n)
+    })
+    pointer("pointermove", 0, 0)
+    await until(() => output.dataset.hovered === "true", `a hover, not "${output.textContent}"`, 4000)
+    // Down on the dial's right, and a move past the threshold a third of the way round: the Stage draws a frame.
+    pointer("pointerdown", 0, 1)
+    pointer("pointermove", 30, 1)
+    await until(() => output.dataset.phase === "move", `the pan moving, not "${output.dataset.phase}"`, 3000)
+    await frames(3)
+    // The rest of the quarter and the release in one task: the pan ends before the Stage's next frame.
+    pointer("pointermove", 90, 1)
+    pointer("pointerup", 90, 0)
+    await until(() => output.dataset.phase === "end", `the pan ended, not "${output.dataset.phase}"`, 3000)
+    // Its readout, ten times a second, once the frames after the release have run.
+    await frames(6)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(Number(output.dataset.angle), "the dial's turn: a quarter, clockwise").toBeCloseTo(-90, -1)
+  })
 })

@@ -82,11 +82,16 @@ export const PanCard = () => {
     }
     if (now !== undefined) last = now
   })
+  // The pan over, in the Stage's frame too, and made after the turn: Frame effects run in the order they're
+  // made, so a pan that ends before the frame after its last move still turns the dial by that move first.
+  // An effect would clear it at once, and that frame's turn would start from the pan's down again.
+  stage.createFrameEffect(turner.when("panEnd"), () => {
+    last = undefined
+  })
   createEffect(turner.when("pan"), () => {
     setPhase("move")
   })
   createEffect(turner.when("panEnd"), () => {
-    last = undefined
     setPhase("end")
   })
 
