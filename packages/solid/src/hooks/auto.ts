@@ -270,10 +270,20 @@ export const asking = (): Asking => {
     asked = ORDER.filter((name) => now.includes(name) || more.includes(name))
     return true
   }
+  // Its instance's set brought up to what's asked, which starts the load of each name the page hasn't
+  // yet: nothing until the ward has an instance, whose first read starts them.
+  let start: () => void = constVoid
   // A listener's gesture: told at once, for a ward not yet mounted, and its signal after this task's
-  // code, for one whose computations have already read its services.
+  // code, for one whose computations have already read its services. Its load starts there too (#1106):
+  // a ward nothing reads again after it asks, as `colors` asked for by a leg, waited on another read of
+  // its services, a gesture's or `"ready"`'s, and one that listened to nothing never loaded it. Started
+  // outside every owned scope, as a load makes its trigger.
   const ask = (name: AutoFeature): void => {
-    if (want([name])) queueMicrotask(() => setGrown((count) => count + 1))
+    if (!want([name])) return
+    queueMicrotask(() => {
+      start()
+      setGrown((count) => count + 1)
+    })
   }
   return {
     want,
@@ -287,14 +297,19 @@ export const asking = (): Asking => {
         const page = pageOf(registry)
         let from: ReadonlyArray<AutoFeature> | undefined
         let own = NO_OWN
-        const current = (): Feature.Own => {
-          grown()
+        const caughtUp = (): Feature.Own => {
           const now = asked
           if (now !== from) {
             from = now
             own = setIn(page, now, registry, host)
           }
           return own
+        }
+        // The latest element's: an instance read again on another element is the one its ward reads.
+        start = caughtUp
+        const current = (): Feature.Own => {
+          grown()
+          return caughtUp()
         }
         return { services: () => current().services(), pending: () => current().pending() }
       },

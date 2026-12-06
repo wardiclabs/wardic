@@ -7,6 +7,9 @@
 //
 // A file of its own: Features are the page's, so a test before it that loaded `colors` (HY6 does) would
 // have it pass whatever the hooks ask for.
+//
+// It listens to `"ready"`, to know its ward is there, and that listener's effect reads the ward's Features
+// again as they grow: before #1106 that read was what started the load. HC2 is a ward that listens to nothing.
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
