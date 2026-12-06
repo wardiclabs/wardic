@@ -80,6 +80,15 @@
   - @wardic/core@1.5.0-next.0
   - @wardic/dom@1.5.0-next.0
 
+## 2.2.3
+
+### Patch Changes
+
+- 3d56969: A colour pair resolved before the `colors` Feature arrived now reads the colour spaces once they register, in every provider on the page (#1092). Registering them (`Color.registerSpaces()`, which the Feature calls) has every Wardic registry forget the pairs it had resolved, where only the registry of the provider that loaded the Feature did, so a pair another provider resolved first, `oklab(… / 0.4)` → `#f9bd09` say, kept switching at the first frame. An animation already running keeps its blend. In development, a `var()` that resolves to a wide-gamut colour, a Tailwind 4 theme variable's `oklch(…)` or a registered `<color>` the browser computes as `oklab(…)`, now says it needs the `colors` Feature, naming the variable and what it resolved to, as a colour written out does.
+- Updated dependencies [3d56969]
+  - @wardic/dom@1.4.3
+  - @wardic/core@1.4.3
+
 ## 2.2.2
 
 ### Patch Changes

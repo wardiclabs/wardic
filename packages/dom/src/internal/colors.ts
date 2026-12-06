@@ -19,6 +19,7 @@ import type * as Interpolator from "@wardic/core/Interpolator"
 import * as Scalar from "@wardic/core/Scalar"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
+import * as Iter from "effect/Iterable"
 import { identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -76,7 +77,39 @@ const toRgb = useMode(modeRgb)
 useMode(modeHsl)
 
 // `registerSpaces`, which registers every other CSS colour space, is `colorSpaces.ts`'s (probe:
-// hooks-first): the `colors` Feature's alone, in a module only it loads.
+// hooks-first): the `colors` Feature's alone, in a module only it loads. What it tells every registry
+// is here, as each registry joins as it's built, on every page.
+
+// Module state (#460, Q7): what each registry open on the page runs to forget the pairs it resolved
+// (#1092). culori's spaces are the page's, so registering them tells every registry, whichever
+// provider's it is; one leaves as its scope ends (`onSpaces`).
+const forgets = new Set<() => void>()
+
+// Module state (#460, Q7): whether the registries have been told, which happens once a page.
+let told = false
+
+/**
+ * Has every registry open on the page forget the pairs it resolved, the first time it's called:
+ * `registerSpaces`' last step, once the spaces are registered.
+ */
+// #1092, ADR-0067 *Amendment (#1092)*: `colorSpaces.ts`'s `registerSpaces`.
+export const spacesNowRegistered = (): void => {
+  if (told) return
+  told = true
+  Iter.forEach(forgets, (forget) => forget())
+}
+
+/**
+ * Has `forget` run when the spaces are first registered on the page (`registerSpaces`), until the
+ * returned function lets it go: what a registry joins by while its scope is open.
+ */
+// #1092: `interpolators.ts`'s registry Layer.
+export const onSpaces = (forget: () => void): (() => void) => {
+  forgets.add(forget)
+  return () => {
+    forgets.delete(forget)
+  }
+}
 
 /**
  * Whether the spaces `registerSpaces` registers are registered on the page: by it, or by culori's own

@@ -138,6 +138,7 @@ import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
 import { createVariantNode, useVariantContext, type VariantNode, WardicVariantContext } from "./variant-node.ts"
 import type * as DragTrack from "@wardic/dom/unstable/DragTrack"
+import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 
 /**
  * A Wardic element's `style`: every CSS property and the transform keys (`x`,
@@ -977,6 +978,31 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
   )
 }
 
+/**
+ * The element's Variable values, telling what a `var()` that resolves to a colour only the `colors`
+ * Feature reads needs, a value the checks of values as written can't see:
+ *
+ * - **A ward that asks for its Features as it uses them** (`targeted`, the hooks') asks for `colors`, in
+ *   every build, as it does for a colour an accessor shows later. That leg has resolved without it, so it
+ *   may jump; the next one reads the colour.
+ * - **Any other** says so in development, {@link warnUnreadColors}' word, once per provider, not on a
+ *   Complete element, and not while a lazy load is on its way.
+ *
+ * Otherwise `variableValues` as it is.
+ */
+// #1092, ADR-0067 decision 7 and *Amendment (#1092)*, decision 6. solid-next: the coded word (`warnMissing`).
+const withUnreadColorWord = (variableValues: VariableValues.Shape, internal: WardInternals, features: Feature.FeatureSection): VariableValues.Shape => {
+  const targeted = internal.targeted
+  // The resolved colour, told as a target's value is: `targeted` asks for `colors` the first time one names it.
+  if (Predicate.isNotUndefined(targeted)) return Feature.tellingUnreadColors(variableValues, (variable, resolved) => targeted({ [variable]: resolved }))
+  if (!DEV || internal.complete === true) return variableValues
+  const registry = useFeatureRegistry()
+  return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
+    if (untrack(features.pending)) return
+    warnMissing(registry, "colors", `The colour \`${variable}\` (resolved to \`${resolved}\`)`)
+  })
+}
+
 /** Whether a config carries its variants (#398): it sets `variants` or `inherit`. */
 const carriesVariants = (config: WardConfigValues): boolean => Bool.or(Predicate.isNotUndefined(config.variants), Predicate.isNotUndefined(config.inherit))
 
@@ -1214,7 +1240,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const defaultTransition = useWardicDefaultTransition()
   // How a value is read in the Environment's own terms (#672).
   // Its value reads (PR2-Q6): one context read.
-  const { ownValues, measuredPairs, variableValues } = ElementSetup.valueReadsOf(useWardicValueReads())
+  const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
+  const { ownValues, measuredPairs } = valueReads
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal, features)
   const owner = getOwner()
   // What its accessors make at their first call goes under an owner of the ward's own, so a first
   // call in a ref makes it as in the body (#566).

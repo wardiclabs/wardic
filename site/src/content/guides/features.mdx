@@ -18,7 +18,7 @@ A ward animates its values with nothing else: `initial`, `animate`, `exit`, vari
 | `pan` | the pan events |
 | `drag` | `drag`, its constraints, the glide on release, a grip, and `dragging()` |
 | `layout` | `layout`, `layoutId`, `layoutScroll` and `layoutRoot` |
-| `colors` | `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()` and `color()`. Hex, `rgb()`, `hsl()` and colour names need nothing. |
+| `colors` | `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()` and `color()`, written out or given by a `var()`, as Tailwind 4's theme colours are. Hex, `rgb()`, `hsl()` and colour names need nothing. |
 | `scroll` | a container's scroll, for `createScroll`, which brings it itself |
 
 On Solid 1, each brings its props' callbacks too, such as `onHoverStart` and `onTap`. Motion's two sets are here under the same names: `domAnimation` is `hover`, `press`, `focus` and `inView`, and `domMax` is every Feature a ward's keys use, all but `scroll`. Each is a list, so `[domAnimation, layout]` works wherever Features go.
@@ -80,7 +80,7 @@ An instance's Features are named where its module is written. On Solid 1, a sect
 
 On an instance's element, a prop of a Feature the instance hasn't got is a type error that names the Feature, and so is listening for its event on the instance's ward.
 
-On Solid 1's `w`, or Solid 2's under a provider that chose its Features, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour. In development, Wardic warns once for each Feature, `[WARDIC_FEATURE_MISSING]`, naming it and where to add it.
+On Solid 1's `w`, or Solid 2's under a provider that chose its Features, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour, written out or given by a `var()`. In development, Wardic warns once for each Feature, `[WARDIC_FEATURE_MISSING]`, naming it and where to add it.
 
 ## Every Feature at once
 

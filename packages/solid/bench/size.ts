@@ -230,6 +230,13 @@ const GATE = 1.01
  * (80–303 B gzip over #1086's first PR): two CSS units of one type blend as a `calc()` (ADR-0026, *Amendment
  * (#1086)*, decision 5), core's 0.27 KB of it minified in every app with a Wardic element and dom's 0.29 in those
  * with the DOM's. `t2-stage` holds, at 248.80.
+ * #1092 raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.6, 123.3 and 203.8, by what they measured, 100.51,
+ * 123.23 and 203.78 (0.18, 0.23 and 0.18 KB gzip over `main`'s 100.33, 123.00 and 203.60): registering the colour
+ * spaces has every registry on the page forget, and a `var()` that resolves to a wide-gamut colour tells its leg's
+ * `UnreadColor` (ADR-0067, *Amendment (#1092)*), dom's 0.4 KB of it minified in every app with a Wardic element and
+ * solid's 0.1, development's word's stub. culori's bytes don't change: no colour space reaches the base.
+ * `t2-stage` and `t2-features`, whose 0.8 KB of dom doesn't reach it, hold, and every app is within the 1% gate, at
+ * +0.0% to +0.2%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -264,16 +271,21 @@ const GATE = 1.01
 // 0.4, `t2-features`' rounded up past what it measured, which its 2 B of room left it under (main's own 0.7, 0.6,
 // 0.7, 0.4 and 0.4), `s1-batch` the nearest app to the gate at +0.70%. #1086's `calc()` (#1089) all five by 0.3,
 // 0.2, 0.3, 0.1 and 0.1, `f-slim`'s rounded up past what it measured (main's own 0.2, 0.2, 0.2, none and 0.1),
-// `s1-colors` the nearest app to the gate at +0.33%.
+// `s1-colors` the nearest app to the gate at +0.33%. Main merged in again (2026-12-06) with #1092's fix (#1093), every
+// registry forgetting as the colour spaces register and a `var()`'s wide-gamut colour told: `s1-slim`, `s2-slim` and
+// `f-slim` by 0.2 each, what they grew to two places, 0.19, 0.18 and 0.20 (main's own 0.2, 0.3 and 0.2); `t2-stage`
+// and `t2-features` hold. `s2-routes` the nearest app to the gate at +0.3%.
 // The Stage round (solid-next, 2026-12-05, the owner's word at its check-in): `t2-stage` and `t2-features` raised by
 // what they grew over the round's base (20fcad9a), 8.7 and 7.1 KB, so each keeps its room: the members every Stage
 // carries now (Q19), `stage.createWard` and its hooks' ward and runes 4.7 of it, the rest `createFrameEffect`,
 // `animate` and `member`, which a scene that uses none still carries. The members' own apps, `t2-members` and
 // `t2-members-features` (Q18), at their sizes with `t2-stage`'s room, rounded up: 257.9 and 262.3 as they ship.
+// `s2-slim` by what it grew over `origin/solid-next` with #1092 in (576315c2), 0.3 to the nearest 0.1, 0.26: the
+// shared reads hearing a Stage's ward by its lifecycle, as the `w.<tag>` apps' (W_TAG_BUDGETS).
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 101.1,
-  "s2-slim": 140.9,
-  "f-slim": 204.5,
+  "s1-slim": 101.3,
+  "s2-slim": 141.4,
+  "f-slim": 204.7,
   "t2-stage": 258.2,
   "t2-features": 264.7,
   "t2-members": 258.0,
@@ -300,22 +312,23 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * first, as `messages.ts`'s are: 0.16 KB minified.
  * Main merged in again (2026-12-05), a PR at a time, each raising these by what they grew, to the nearest 0.1 KB,
  * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB, #1086's three commits (#1088) 0.6 to 0.7, its
- * `calc()` (#1089) 0.2 to 0.3.
- * The Stage round (solid-next, 2026-12-05, the owner's word at its check-in) put four over theirs, each by under
- * 0.1 KB: those four raised by what they grew over the round's base (20fcad9a), 0.3 KB to the nearest 0.1. It's
- * the shared reads hearing a Stage's ward by the lifecycle it keeps (`LIFECYCLE`, `lifecycleOf`), which every
- * hooks ward's reads carry. The others grew as much and kept their room, under their budgets still.
+ * `calc()` (#1089) 0.2 to 0.3. #1092's fix (#1093, 2026-12-06), every registry forgetting as the colour spaces
+ * register and a `var()`'s wide-gamut colour told, 0.1 to 0.4, what each grew to two places, 0.13 to 0.42.
+ * The Stage round (solid-next, 2026-12-05, the owner's word at its check-in), each by what it grew over
+ * `origin/solid-next` with #1092 in (576315c2), to the nearest 0.1 KB, so each keeps its room: 0.2 to 0.3,
+ * 0.24 to 0.31 to two places. It's the shared reads hearing a Stage's ward by the lifecycle it keeps
+ * (`LIFECYCLE`, `lifecycleOf`), which every hooks ward's reads carry.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 145.6,
-  "s2-layout": 164.1,
-  "s2-hover": 145.8,
-  "s2-drag": 152.5,
-  "s2-dom-animation": 147.6,
-  "s2-dom-max": 182.0,
-  "s2-scroll": 149.4,
-  "s2-reorder": 189.2,
-  "s2-routes": 153.6,
+  "s2-colors": 145.8,
+  "s2-layout": 164.6,
+  "s2-hover": 146.3,
+  "s2-drag": 153.0,
+  "s2-dom-animation": 148.0,
+  "s2-dom-max": 182.3,
+  "s2-scroll": 150.0,
+  "s2-reorder": 189.4,
+  "s2-routes": 154.0,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

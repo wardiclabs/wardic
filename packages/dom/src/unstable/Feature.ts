@@ -31,6 +31,8 @@ import * as OwnerScope from "./OwnerScope.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Diagnostic from "@wardic/core/unstable/Diagnostic"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
+import type * as VariableValues from "@wardic/core/unstable/VariableValues"
+import { isWideGamut, type TellUnreadColor, UnreadColor } from "../internal/unread-color.ts"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 
 /**
@@ -457,12 +459,6 @@ export const serverRegistry = (dispose: () => Promise<void>): FeatureRegistry =>
 }
 
 /**
- * A CSS function naming a colour space only the `colors` Feature reads: `oklch()`, `oklab()`, `lab()`,
- * `lch()`, `hwb()`, and `color()` in any space but `srgb`, which the base reads.
- */
-const WIDE_GAMUT = /^\s*(?:(?:oklch|oklab|lab|lch|hwb)\(|color\(\s*(?!srgb\s))/i
-
-/**
  * The first of `values` that only the `colors` Feature would read as a colour (#511, decision 7): a
  * string naming a wide-gamut space, while no space beyond sRGB's is registered on the page.
  * `undefined` when there's none. Asked of the page, not of an element's Features: culori's spaces are
@@ -470,7 +466,31 @@ const WIDE_GAMUT = /^\s*(?:(?:oklch|oklab|lab|lch|hwb)\(|color\(\s*(?!srgb\s))/i
  */
 export const unreadColorIn = (values: Readonly<Record<string, unknown>>): string | undefined => {
   if (Color.spacesRegistered()) return undefined
-  return Arr.findFirst(Object.values(values), (value): value is string => Predicate.isString(value) && WIDE_GAMUT.test(value)).pipe(Option.getOrUndefined)
+  return Arr.findFirst(Object.values(values), isWideGamut).pipe(Option.getOrUndefined)
+}
+
+export { isWideGamut, type TellUnreadColor, UnreadColor }
+
+/**
+ * `variableValues` with each rule it makes telling `tell` when a Variable value resolves to a colour only
+ * the `colors` Feature reads, while the page reads none: how a binding gives its element's legs
+ * development's word, or asks for the Feature. The check of values as written ({@link unreadColorIn})
+ * can't see such a colour.
+ */
+// ADR-0067 *Amendment (#1092)*. Per leg, for a Variable value's pair: the step providing `tell`, built once
+// here (compose once, #460), on the Effect the rule built; the rule reads the Reference only for an end that tells.
+export const tellingUnreadColors = (variableValues: VariableValues.Shape, tell: TellUnreadColor): VariableValues.Shape => {
+  const providing = Effect.provideService(UnreadColor, tell)
+  return {
+    isValue: variableValues.isValue,
+    values: (subject) => {
+      const rule = variableValues.values(subject)
+      return {
+        name: rule.name,
+        blend: (key, from, to, resolve, next) => Option.map(rule.blend(key, from, to, resolve, next), providing),
+      }
+    },
+  }
 }
 
 /**
