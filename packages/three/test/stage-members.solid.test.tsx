@@ -21,7 +21,12 @@
 //   show (from its `initial`), the `parent` given or its own, and leaves once its exit lands, a list's
 //   row too, to join where it was as it's shown again; `dispose: true` disposes it once it has left;
 //   without it nothing joins, leaves or hides; a material's ward given it joins nothing.
+// - SM7: development's word: the page's `createWard` handed a three.js object (a rune, its `subject`),
+//   and the page's `createPresence` and `createGrip` handed a Stage's ward, point at the Stage's member;
+//   a member a Stage's features didn't bring names the feature that does. The page's `animate` handed
+//   either is the page's: packages/solid/test/hooks-ward-subject.browser.test.tsx.
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
+import { createGrip as pageGrip, createPresence as pagePresence, createWard as pageWard } from "@wardic/solid/hooks"
 import { createRune, stageDrag, type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, type DiagnosticEvent, flush, OBSERVE } from "solid-js"
@@ -190,7 +195,9 @@ describe("the Stage's members (SM1)", () => {
     const { stage: bare } = stageOf([])
     const { stage: listed } = stageOf([stageLists])
     expect(["createWard" in bare, "createFrameEffect" in bare]).toEqual([true, true])
-    expect(["createWards" in bare, "createPresence" in bare], "no lists without `stageLists`").toEqual([false, false])
+    // Without `stageLists`, no lists: in development, a stand-in for each that names it (SM7).
+    const absent = bare as unknown as Readonly<Record<"createWards" | "createPresence", () => void>>
+    expect([thrownBy(absent.createWards), thrownBy(absent.createPresence)], "no lists without `stageLists`").toEqual([expect.stringMatching(/stageLists/), expect.stringMatching(/stageLists/)])
     expect(["createWards" in listed, "createPresence" in listed]).toEqual([true, true])
   })
 })
@@ -585,6 +592,57 @@ describe("a Stage's membership (SM6)", () => {
       log.mockRestore()
     }
     expect(said.filter((line) => line.includes("leave failed")), "no leave to fail").toEqual([])
+  })
+})
+
+/** What `run` threw, as text: nothing if it threw nothing. */
+const thrownBy = (run: () => void): string => {
+  try {
+    run()
+    return ""
+  } catch (defect) {
+    return String(defect)
+  }
+}
+
+describe("development's word on a Stage used from the page, and on a member without its feature (SM7)", () => {
+  it("SM7: the page's `createWard` handed a three.js object, as a rune or its `subject`, points at the Stage's", async () => {
+    const { mesh } = stageOf([])
+    const thrown: Array<string> = []
+    const reported = await codesDuring("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", async () => {
+      mounted(() => {
+        thrown.push(thrownBy(() => pageWard(mesh as never, { animate: { x: 1 } })))
+        thrown.push(thrownBy(() => pageWard({ subject: mesh, animate: { x: 1 } })))
+      })
+    })
+    expect(thrown[0], "a rune").toMatch(/WARDIC_STAGE_SUBJECT_ON_THE_PAGE[\s\S]*stage\.createWard\(mesh/)
+    expect(thrown[1], "its `subject`").toMatch(/WARDIC_STAGE_SUBJECT_ON_THE_PAGE[\s\S]*stage\.createWard\(mesh/)
+    expect(reported).toBe(2)
+  })
+
+  it("SM7: the page's `createPresence` and `createGrip` handed a Stage's ward point at the Stage's", async () => {
+    const { mesh, stage } = stageOf([])
+    let thrown = ""
+    const doesntDrag = await codesDuring("WARDIC_GRIP_ROW_DOESNT_DRAG", async () => {
+      const onThePage = await codesDuring("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", async () => {
+        mounted(() => {
+          const ward = stage.createWard(mesh, { animate: { x: 1 } })
+          thrown = thrownBy(() => pagePresence(ward as never, () => 1))
+          pageGrip(stage.createWard(meshOf()) as never)
+        })
+      })
+      expect(onThePage, "the presence's and the grip's").toBe(2)
+    })
+    expect(thrown).toMatch(/WARDIC_STAGE_SUBJECT_ON_THE_PAGE[\s\S]*stage\.createPresence\(ward, value\)/)
+    expect(doesntDrag, "not a grip of a row that doesn't drag").toBe(0)
+  })
+
+  it("SM7: a member a Stage's features didn't bring names the feature that does", () => {
+    const { stage } = stageOf([])
+    const absent = stage as unknown as Readonly<Record<"createWards" | "createPresence" | "createGrip", () => void>>
+    expect(thrownBy(() => absent.createWards())).toMatch(/WARDIC_FEATURE_MISSING[\s\S]*stageLists/)
+    expect(thrownBy(() => absent.createPresence())).toMatch(/WARDIC_FEATURE_MISSING[\s\S]*stageLists/)
+    expect(thrownBy(() => absent.createGrip())).toMatch(/WARDIC_FEATURE_MISSING[\s\S]*stageDrag/)
   })
 })
 

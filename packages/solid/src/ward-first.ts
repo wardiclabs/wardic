@@ -9,11 +9,10 @@
 // #884's PR 3. The DOM's ward (`wardWith`) is untouched: a Stage's Subject goes to the Stage's own ward,
 // so the DOM's bundle carries this hand-off and nothing of a Stage's.
 import type { JSX } from "@solidjs/web"
-import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import * as Rec from "effect/Record"
 import { DEV, useContext } from "solid-js"
 import { type StageWard, type StageWardConfig, WardicStage } from "./stage.ts"
+import { isSceneSubject } from "./stage-on-the-page.ts"
 import { heldOf, internalsOf, type Ward, type WardConfig, type WardInternals, wardWith, type WardOptions } from "./ward.tsx"
 
 /** No config: a ward that only listens. */
@@ -25,9 +24,6 @@ export type HeldWard<W> = W & { readonly held: JSX.Element }
 /** Whether `value` is an element, by its `nodeType`. */
 const isElement = (value: unknown): value is Element => Predicate.hasProperty(value, "nodeType")
 
-/** Whether `value` carries a three.js-style flag, an own `is…` key set `true`: a scene's Subject, which needs a Stage. */
-const isFlagged = (value: unknown): boolean =>
-  Predicate.isObject(value) && Arr.some(Rec.keys(value as Readonly<Record<string, unknown>>), (key) => /^is[A-Z]/.test(key) && (value as Readonly<Record<string, unknown>>)[key] === true)
 
 /** A scene's Subject given to `ward` with no Stage above it. */
 const NO_STAGE =
@@ -62,6 +58,6 @@ export const wardFrom = (first: unknown, second: unknown, third: unknown, kind: 
   // An accessor is a scene's Subject (ADR-0073 decision 10): a ward given to `ref` follows a page's
   // elements. Said in development; in production the ward's own error for a function config is thrown.
   if (DEV && Predicate.isFunction(first)) throw new Error(NO_STAGE_ACCESSOR)
-  if (DEV && isFlagged(first)) throw new Error(NO_STAGE)
+  if (DEV && isSceneSubject(first)) throw new Error(NO_STAGE)
   return wardWith(first as WardConfig, internalsOf(second as WardOptions | undefined, kind))
 }

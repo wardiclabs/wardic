@@ -1,0 +1,33 @@
+---
+title: WARDIC_STAGE_SUBJECT_ON_THE_PAGE
+description: "A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_STAGE_SUBJECT_ON_THE_PAGE
+
+A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.
+
+**Why:** The page's hooks and `animate` move elements on the page. A Stage's Subject is its app's own object, drawn by its Stage, and its ward is the Stage's: the page has nothing of either to move, so it would move nothing. Development tells a Stage's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).
+
+**Fix:** Use the Stage's own member: `stage.createWard(mesh, …)` for its ward, `stage.animate(ward, target)` for a run, and `stage.createPresence` and `stage.createGrip`, which the Stage's features bring.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const crate = createWard(mesh, lift)
+```
+
+**After:**
+
+```tsx solid2
+import { createStage } from "@wardic/three/solid"
+
+const stage = createStage({ renderer, scene, camera })
+const crate = stage.createWard(mesh, lift)
+```
+
+[Every diagnostic](/diagnostics)

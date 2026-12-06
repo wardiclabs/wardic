@@ -12,12 +12,13 @@ import { constFalse } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { onCleanup, untrack } from "solid-js"
+import { DEV, onCleanup, untrack } from "solid-js"
 import * as Imperative from "@wardic/dom/unstable/Imperative"
 import { useWardicDefaultTransition, useWardicGate, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import { report } from "./diagnostics.ts"
 import { flightsOf } from "./flights.ts"
+import { isSceneSubject, isStageWard, RUN_ON_THE_PAGE } from "./stage-on-the-page.ts"
 import type { HookWard } from "./hooks/ward.ts"
 import { type Sensed, sensedOf } from "./ward.tsx"
 
@@ -112,7 +113,25 @@ const onThePage = (sensed: Sensed): Option.Option<HTMLElement> => Option.filter(
  * it's leaving (Q5), or while it has none on the page (Q5, Q8: reported); `undefined` for anything that
  * isn't a ward, which `animate` then reads as it reads any subject.
  */
-const wardSubjectsOf = (given: unknown): ReadonlyArray<Element> | undefined =>
+const wardSubjectsOf = (given: unknown): ReadonlyArray<Element> | undefined => {
+  if (DEV) reportStageRun(given)
+  return wardElementsOf(given)
+}
+
+/**
+ * A run given a scene's Subject (an object with an `is…` flag, as three.js's are) or a Stage's ward (the
+ * Stage round's Q21), which resolves to nothing here: reported once for it, in development, pointing at
+ * the Stage's `animate`.
+ */
+const reportStageRun = (given: unknown): void => {
+  if (!Bool.or(isSceneSubject(given), isStageWard(given))) return
+  if (REPORTED.has(given as object)) return
+  REPORTED.add(given as object)
+  report("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", RUN_ON_THE_PAGE)
+}
+
+/** {@link wardSubjectsOf}'s elements. */
+const wardElementsOf = (given: unknown): ReadonlyArray<Element> | undefined =>
   UndefinedOr.map(sensedOf(given), (sensed): ReadonlyArray<Element> =>
     Bool.match(leaving(given as object), {
       onTrue: () => [],

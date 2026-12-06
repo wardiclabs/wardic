@@ -51,6 +51,18 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Give `subject` the one element the ward should move, or an accessor of it, or leave `subject` out and spread the ward on that element.",
   },
   {
+    code: "WARDIC_STAGE_SUBJECT_ON_THE_PAGE",
+    group: "Refs and spread",
+    summary: "A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.",
+    why: "The page's hooks and `animate` move elements on the page. A Stage's Subject is its app's own object, drawn by its Stage, and its ward is the Stage's: the page has nothing of either to move, so it would move nothing. Development tells a Stage's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).",
+    repair: "Use the Stage's own member: `stage.createWard(mesh, …)` for its ward, `stage.animate(ward, target)` for a run, and `stage.createPresence` and `stage.createGrip`, which the Stage's features bring.",
+    example: {
+      before: 'import { createWard } from "@wardic/solid/hooks"\n\nconst crate = createWard(mesh, lift)',
+      after: 'import { createStage } from "@wardic/three/solid"\n\nconst stage = createStage({ renderer, scene, camera })\nconst crate = stage.createWard(mesh, lift)',
+    },
+    notes: ["The Stage round's Q21"],
+  },
+  {
     code: "WARDIC_PRESENCE_WARD_HAS_SHOW",
     group: "Presence",
     summary: "`createPresence(ward, value)` was given a ward that has a `show` of its own, or is a list's row.",
@@ -139,10 +151,10 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
     code: "WARDIC_FEATURE_MISSING",
     group: "Features",
-    summary: "An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.",
-    why: "A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one.",
-    repair: "Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`) or to `makeWard({ features })`.",
-    notes: ["#511, ADR-0067 decision 7"],
+    summary: "Something needs a Feature it wasn't given: an element's layout prop, gesture or wide-gamut colour, or a Stage's member.",
+    why: "A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one. A Stage, likewise, has only the members its features bring, so one it wasn't given isn't there to call.",
+    repair: "Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`), to `makeWard({ features })`, or, for a Stage's member, to `createStage({ features })`.",
+    notes: ["#511, ADR-0067 decision 7", "The Stage round's Q19"],
   },
   {
     code: "WARDIC_HOOK_WARD_IN_WARDREF",

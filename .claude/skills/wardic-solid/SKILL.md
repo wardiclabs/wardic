@@ -3,7 +3,7 @@ name: wardic-solid
 description: Write motion with Wardic's hooks on Solid 2 (`@wardic/solid/hooks`). Use when writing, reviewing or porting animation in a Solid 2 app (a ward, a rune, a list's rows, something leaving, a drag or a reorder, a layout animation), or moving code over from Motion (`motion.div`, `AnimatePresence`).
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.3 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.4 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 # Motion with Wardic's hooks on Solid 2
 

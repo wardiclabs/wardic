@@ -26,6 +26,7 @@ import type * as Point from "@wardic/core/Point"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as Style from "@wardic/dom/Style"
 import { report } from "../diagnostics.ts"
+import { GRIP_ON_THE_PAGE, isStageWard } from "../stage-on-the-page.ts"
 import type { WardicServices } from "../runtime.ts"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
@@ -525,9 +526,9 @@ const NO_GRIP: RuneConfig = {}
  */
 export const createGrip = (row: DraggingWard): RuneConfig => {
   const site = WARD_SITES.get(row)
-  if (Predicate.isUndefined(site)) return notDragging()
+  if (Predicate.isUndefined(site)) return notDragging(row)
   const grips = site.grips
-  if (Predicate.isUndefined(grips)) return notDragging()
+  if (Predicate.isUndefined(grips)) return notDragging(row)
   // A server puts nothing on a page: there each grip counts as it's made, before its row's spread is read
   // (GP2). A browser counts those on the page, as each grip's `ref` runs and as the page changes (GP9).
   if (isServer) {
@@ -550,9 +551,15 @@ export const createGrip = (row: DraggingWard): RuneConfig => {
 }
 
 /** A grip of a ward that doesn't drag: development says so, and it drives nothing (Q14, Q20). */
-const notDragging = (): RuneConfig => {
-  if (DEV) report("WARDIC_GRIP_ROW_DOESNT_DRAG", NOT_DRAGGING)
+const notDragging = (row: unknown): RuneConfig => {
+  if (DEV) reportNotDragging(row)
   return NO_GRIP
+}
+
+/** Development's word on a grip of `row`, which doesn't drag: a Stage's ward's points at the Stage's own grip (the Stage round's Q21). */
+const reportNotDragging = (row: unknown): void => {
+  if (isStageWard(row)) return report("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", GRIP_ON_THE_PAGE)
+  report("WARDIC_GRIP_ROW_DOESNT_DRAG", NOT_DRAGGING)
 }
 
 /**

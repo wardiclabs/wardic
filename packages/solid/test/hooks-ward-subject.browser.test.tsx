@@ -22,7 +22,17 @@
 //   rendered yet is (Q8).
 // - WS9: `createScroll`'s ward target taken off the page holds the progress where it was, however the
 //   container scrolls, until its Subject is back (#1081, main's fix merged in); it then follows it.
-import { createAnimate, createScroll, type WardicPlaybackControls } from "@wardic/solid"
+// - WS10 (the Stage round's Q21): a run on a scene's Subject (an object with an `is…` flag) or a Stage's
+//   ward starts nothing and resolves at once, and development reports WARDIC_STAGE_SUBJECT_ON_THE_PAGE,
+//   once for each, pointing at the Stage's `animate`.
+import * as InputSource from "@wardic/core/InputSource"
+import * as WardicObject from "@wardic/object/WardicObject"
+import { createAnimate, createScroll, type Stage, stageMembersOf, stageWard, type WardicPlaybackControls } from "@wardic/solid"
+import { TestInput } from "@wardic/test"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import { type Accessor, createSignal, type DiagnosticEvent, flush, For, OBSERVE, Show } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { commands } from "vitest/browser"
@@ -340,4 +350,39 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     await wait(150)
     expect(progress(), "its Subject back, followed: a quarter through").toBeCloseTo(0.25, 1)
   })
+
+  it("WS10 (the Stage round's Q21): a run on a scene's Subject or a Stage's ward starts nothing and resolves at once, reported once for each", async () => {
+    const code = "WARDIC_STAGE_SUBJECT_ON_THE_PAGE"
+    allowDiagnostic(code, "WS10 makes it on purpose")
+    const box = { isBox: true, x: 0 }
+    let runs!: () => ReadonlyArray<WardicPlaybackControls>
+    const reported = await codesDuring(code, async () => {
+      mount(() => {
+        const ward = stageMembersOf(objectStage()).createWard({ isBox: true, x: 0 } as never)
+        const [, animate] = createAnimate()
+        runs = () => [animate(box as never, { x: 100 }, LINEAR), animate(box as never, { x: 50 }, LINEAR), animate([[ward as never, { x: 100 }, LINEAR]])]
+        return <div>scene</div>
+      })
+      const started = performance.now()
+      await Promise.all(runs())
+      expect(performance.now() - started, "resolved at once").toBeLessThan(150)
+    })
+    expect(box.x, "nothing moved").toBe(0)
+    expect(reported, "once for the box, once for the ward").toBe(2)
+  })
 })
+
+/** A Stage over `@wardic/object`, as `hooks-first.stage.test.tsx` makes one: its wards a Stage's, to hand the page. */
+const objectStage = (): Stage => {
+  const wardic = WardicObject.make()
+  const pushed = Effect.runSync(TestInput.pushable())
+  const input = Effect.runSync(Effect.scoped(Layer.build(pushed.layer))).pipe(Context.get(InputSource.InputSource))
+  const environment = wardic.stageEnvironment
+  return {
+    isSubject: (value) => Predicate.hasProperty(value, "isBox"),
+    ward: stageWard({ ...environment, input }),
+    animate: wardic.animate as Stage["animate"],
+    frameEffects: environment.frameEffects,
+    input,
+  }
+}

@@ -35,11 +35,11 @@ A Complete element (`wardic.*`, `wardic.create`, `ward()`) was rendered where `s
 
 ### WARDIC_FEATURE_MISSING
 
-An element uses something that needs a Feature its provider wasn't given: a layout prop, a gesture, or a wide-gamut colour.
+Something needs a Feature it wasn't given: an element's layout prop, gesture or wide-gamut colour, or a Stage's member.
 
-**Why:** A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one.
+**Why:** A Slim element (`w.*`, `w.create`) or a `makeWard` instance brings only the Features it's given, so the page ships only their code. A key that needs one it wasn't given does nothing: the layout doesn't animate, the gesture isn't heard, the colour isn't read as one. A Stage, likewise, has only the members its features bring, so one it wasn't given isn't there to call.
 
-**Fix:** Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`) or to `makeWard({ features })`.
+**Fix:** Import the Feature the message names and give it to the provider (`<WardicProvider features={[layout]}>`), to `makeWard({ features })`, or, for a Stage's member, to `createStage({ features })`.
 
 ## Presence
 
@@ -217,6 +217,31 @@ A function rune used a member of its ward in the rune's body, before the ward wa
 **Why:** A ward is made from all its runes, so it doesn't exist while one of them is still running. A member of it read there has nothing to read yet.
 
 **Fix:** Use the member where the ward is rendered, or in an effect or a callback the rune sets up, which run once the ward is made.
+
+### WARDIC_STAGE_SUBJECT_ON_THE_PAGE
+
+A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.
+
+**Why:** The page's hooks and `animate` move elements on the page. A Stage's Subject is its app's own object, drawn by its Stage, and its ward is the Stage's: the page has nothing of either to move, so it would move nothing. Development tells a Stage's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).
+
+**Fix:** Use the Stage's own member: `stage.createWard(mesh, …)` for its ward, `stage.animate(ward, target)` for a run, and `stage.createPresence` and `stage.createGrip`, which the Stage's features bring.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/hooks"
+
+const crate = createWard(mesh, lift)
+```
+
+**After:**
+
+```tsx solid2
+import { createStage } from "@wardic/three/solid"
+
+const stage = createStage({ renderer, scene, camera })
+const crate = stage.createWard(mesh, lift)
+```
 
 ### WARDIC_STYLE_BESIDE_SPREAD
 

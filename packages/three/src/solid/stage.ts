@@ -46,6 +46,8 @@ import * as ThreeInput from "../ThreeInput.ts"
 import * as ThreeValues from "../ThreeValues.ts"
 import * as WardicThree from "../WardicThree.ts"
 import { memberOf, type ThreeStageMembers } from "./stage-member.ts"
+import { DEV } from "@wardic/three/internal/dev"
+import { standInsOn } from "./missing-members.ts"
 
 /** What a Stage needs of a renderer: three's `WebGLRenderer` and `WebGPURenderer` both have it. */
 export interface RendererLike {
@@ -213,15 +215,19 @@ export type SceneStage = Stage & StageMembers & ThreeStageMembers & { readonly [
 
 /**
  * `stage` with its members: every Stage's, its membership rune over `scene` (the Stage round's Q16, Q19),
- * a leave's throw reported on `report`, and each of `features`'.
+ * a leave's throw reported on `report`, and each of `features`'. In development, a stand-in for each
+ * member a feature not given would bring, which names it.
  */
-const withMembers = <S extends Stage>(stage: S, features: ReadonlyArray<StageFeature<object>>, scene: Object3D | undefined, report: (defect: unknown) => void): S & StageMembers & ThreeStageMembers =>
-  Object.assign(
+const withMembers = <S extends Stage>(stage: S, features: ReadonlyArray<StageFeature<object>>, scene: Object3D | undefined, report: (defect: unknown) => void): S & StageMembers & ThreeStageMembers => {
+  const membered = Object.assign(
     stage,
     stageMembersOf(stage),
     { member: memberOf(scene, report) },
     ...Arr.map(features, (feature) => UndefinedOr.match(feature.members, { onUndefined: () => ({}), onDefined: (make) => make(stage) })),
   )
+  if (DEV) standInsOn(membered)
+  return membered
+}
 
 /**
  * Every exit still in flight landed: its Subject taken out, as the Stage ends. A landing that throws (an

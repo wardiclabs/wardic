@@ -52,6 +52,7 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import { misuse, report } from "../diagnostics.ts"
+import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
@@ -2388,14 +2389,33 @@ const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(wa
 /**
  * `make`, refusing in development a ward made with no owner, outside a component or a root (step 2 of the
  * skill grill's order, Q20): it fails then anyway, on Solid's own error, which names neither the call nor
- * the fix. In a production build, `make` as it is.
+ * the fix. And one handed a scene's Subject ({@link refuseStageSubject}). In a production build, `make` as it is.
  */
 const ownerChecked = (make: WardMaker): WardMaker => {
   if (!DEV) return make
   return ((...runes: ReadonlyArray<Rune>) => {
     if (Predicate.isNull(getOwner())) throw misuse("WARDIC_WARD_WITHOUT_OWNER", WITHOUT_OWNER)
+    Arr.forEach(runes, refuseStageSubject)
     return (make as (...given: ReadonlyArray<Rune>) => HookWard)(...runes)
   }) as WardMaker
+}
+
+/**
+ * A scene's Subject (an object with an `is…` flag, as three.js's are) handed to the page's `createWard`,
+ * as a rune or as its `subject` (the Stage round's Q21), refused in development before anything is made
+ * of it, pointing at the Stage's `createWard`. In a production build, a rune is read as any is, and a
+ * `subject` is `WARDIC_SUBJECT_NOT_ONE_ELEMENT`.
+ */
+const refuseStageSubject = (rune: unknown): void => {
+  if (isSceneSubject(rune)) throw misuse("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", RUNE_ON_THE_PAGE)
+  if (!Predicate.hasProperty(rune, "subject")) return
+  if (isSceneSubject(resolvedSubject(rune.subject))) throw misuse("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", SUBJECT_ON_THE_PAGE)
+}
+
+/** A `subject` as it is now: an accessor's value, read untracked. */
+const resolvedSubject = (subject: unknown): unknown => {
+  if (Predicate.isFunction(subject)) return untrack(subject as () => unknown)
+  return subject
 }
 
 const WITHOUT_OWNER =

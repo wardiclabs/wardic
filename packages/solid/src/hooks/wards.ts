@@ -51,10 +51,11 @@ import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { sensedOf } from "../ward.tsx"
 import { misuse } from "../diagnostics.ts"
+import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
@@ -596,6 +597,8 @@ const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value:
  */
 export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout)): Accessor<NonNullable<T> | undefined> & Leaving => {
   const taken = takenOf(given)
+  // A Stage's ward (the Stage round's Q21): development points at the Stage's own presence.
+  if (DEV && Predicate.isUndefined(taken) && isStageWard(given)) throw misuse("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", PRESENCE_ON_THE_PAGE)
   if (Predicate.isUndefined(taken)) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", NOT_MADE)
   const { value, key } = sourceOf(source)
   const state = taken.state

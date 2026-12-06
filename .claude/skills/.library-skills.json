@@ -21,15 +21,15 @@
   },
   {
     "skill": "wardic-migrate",
-    "from": "@wardic/solid@3.0.0-next.3"
+    "from": "@wardic/solid@3.0.0-next.4"
   },
   {
     "skill": "wardic-diagnostics",
-    "from": "@wardic/solid@3.0.0-next.3"
+    "from": "@wardic/solid@3.0.0-next.4"
   },
   {
     "skill": "wardic-solid",
-    "from": "@wardic/solid@3.0.0-next.3"
+    "from": "@wardic/solid@3.0.0-next.4"
   },
   {
     "skill": "effect-4",
