@@ -72,6 +72,7 @@ const dragToClose = (close: () => void) =>
 ```
 
 - **Its ward's reads and events are the finished ward's:** `ward.hovering()`, `ward.exiting()`, `ward.when("exitComplete")`.
+- **A rune that acts as its Subject leaves, whatever takes it away, listens with `next("exitStart")`:** it hears a `show` ward's leave and a `<Presence>`'s alike. An effect over `when` has ended with its component under a `<Presence>` (see [lists-and-presence.md](lists-and-presence.md)).
 - **Read them where they're followed:** in a target's accessor, a `props` value, a memo, an effect. Read bare in the body, a read is read once, and too early is `WARDIC_RUNE_READ_TOO_EARLY`.
 - **Its ward alone has `drag`,** what it hears of its drag: see [reorder-and-grips.md](reorder-and-grips.md).
 

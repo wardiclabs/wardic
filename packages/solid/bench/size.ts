@@ -282,14 +282,18 @@ const GATE = 1.01
 // `t2-members-features` (Q18), at their sizes with `t2-stage`'s room, rounded up: 257.9 and 262.3 as they ship.
 // `s2-slim` by what it grew over `origin/solid-next` with #1092 in (576315c2), 0.3 to the nearest 0.1, 0.26: the
 // shared reads hearing a Stage's ward by its lifecycle, as the `w.<tag>` apps' (W_TAG_BUDGETS).
+// #1098 (solid-next, 2026-12-06, the owner's word in its grill): `s2-slim` and the four Stage apps by what each grew
+// over `origin/solid-next` (2456b7dc), to the nearest 0.1 KB, 0.18 and 0.12 to 0.17 to two places: a function rune's
+// ward's `next`, `each` and `hold`, taken in its rune's body, hearing the ward it's part of, which every hooks ward
+// carries. `h2-ward` the nearest app to the gate at +0.2%.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 101.3,
-  "s2-slim": 141.4,
+  "s2-slim": 141.6,
   "f-slim": 204.7,
-  "t2-stage": 258.2,
-  "t2-features": 264.7,
-  "t2-members": 258.0,
-  "t2-members-features": 262.4,
+  "t2-stage": 258.4,
+  "t2-features": 264.9,
+  "t2-members": 258.2,
+  "t2-members-features": 262.5,
 }
 
 /**
@@ -317,18 +321,21 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * The Stage round (solid-next, 2026-12-05, the owner's word at its check-in), each by what it grew over
  * `origin/solid-next` with #1092 in (576315c2), to the nearest 0.1 KB, so each keeps its room: 0.2 to 0.3,
  * 0.24 to 0.31 to two places. It's the shared reads hearing a Stage's ward by the lifecycle it keeps
- * (`LIFECYCLE`, `lifecycleOf`), which every hooks ward's reads carry.
+ * (`LIFECYCLE`, `lifecycleOf`), which every hooks ward's reads carry. #1098 (solid-next, 2026-12-06, the owner's
+ * word in its grill), each by what it grew over `origin/solid-next` (2456b7dc), to the nearest 0.1 KB: 0.1 to 0.2,
+ * 0.11 to 0.23 to two places, `s2-colors`' and `s2-scroll`'s 0.15 rounded up, a function rune's ward's members
+ * taken in its rune's body hearing its finished ward.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 145.8,
-  "s2-layout": 164.6,
-  "s2-hover": 146.3,
-  "s2-drag": 153.0,
-  "s2-dom-animation": 148.0,
-  "s2-dom-max": 182.3,
-  "s2-scroll": 150.0,
-  "s2-reorder": 189.4,
-  "s2-routes": 154.0,
+  "s2-colors": 146.0,
+  "s2-layout": 164.7,
+  "s2-hover": 146.5,
+  "s2-drag": 153.2,
+  "s2-dom-animation": 148.2,
+  "s2-dom-max": 182.5,
+  "s2-scroll": 150.2,
+  "s2-reorder": 189.6,
+  "s2-routes": 154.2,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

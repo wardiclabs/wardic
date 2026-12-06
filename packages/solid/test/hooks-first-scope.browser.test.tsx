@@ -19,6 +19,11 @@
 // - PW3: one that never leaves is shown, and not leaving.
 // - PW4: an effect over its `when("exitStart")`, made in its page, never runs: Solid ends the page, and
 //   the effect with it, before the boundary tells the leave. A `next("exitStart")` made beside it resolves.
+// - PW5–PW8 (#1098): a function rune's ward hears the page's leave as the page's ward does. Its `next`
+//   from its `ref`, `exitStart` and then `exitComplete`, its `hold()` there keeping the page on screen
+//   (PW5); its `each` (PW6); its `next`, `each` and `hold` taken in its body, before the page's ward is
+//   made (PW7), and an exit begun in the task that ward is made in (PW9, the code review's); and its `when`
+//   of an exit, read in its body, said in development (PW8).
 // - SW1: a scope's `within` round a second boundary while the first is on the page warns once in
 //   development; a scope used once warns nothing.
 // - SL1: a `layout` element below a scope's leaving page slides into its space; with `affectsLayout:
@@ -28,9 +33,9 @@ import { createBatch, domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope } from "../src/hooks/index.ts"
+import { createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type Rune } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
-import { allowDiagnostic } from "./diagnostics.ts"
+import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -175,13 +180,13 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     unmount()
   })
 
-  /** A router-like switch under `<Presence>`, each page's ward handed out as the page makes it. */
-  const mountPages = () => {
+  /** A router-like switch under `<Presence>`, each page's ward, of `fade` and `runes`, handed out as the page makes it. */
+  const mountPages = (...runes: ReadonlyArray<Rune>) => {
     const [tab, setTab] = createSignal("a")
     const wards = new Map<string, HookWard>()
     const HandedPage = (props: { readonly name: string }): JSX.Element => {
       const name = untrack(() => props.name)
-      const page = createWard(fade)
+      const page = createWard(fade, ...runes)
       wards.set(name, page)
       return (
         <p data-page={name} {...page}>
@@ -380,6 +385,136 @@ describe("createPresenceScope (probe: hooks-first)", () => {
     await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
     const a = pages.wards.get("a")!
     expect([a.shown(), a.exiting()], "shown, not leaving").toEqual([true, false])
+    pages.unmount()
+  })
+
+  it("PW5: a function rune's next, from its ref, hears its page's exits once the page has ended, and its hold keeps the page on screen until released (#1098)", async () => {
+    const heard: Array<string> = []
+    let release: () => void = () => {}
+    const listens = createRune((ward) => ({
+      ref: (subject) => {
+        const name = subject.dataset.page
+        // A page that never leaves, unmounted with the boundary, rejects them: handled, as an app would.
+        ward.next("exitStart").then(
+          () => {
+            heard.push(`${name}: exitStart`)
+            release = ward.hold()
+          },
+          () => {},
+        )
+        ward.next("exitComplete").then(
+          () => void heard.push(`${name}: exitComplete`),
+          () => {},
+        )
+      },
+    }))
+    const pages = mountPages(listens)
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    const el = pages.node("a")!
+    pages.set("b")
+    await until(() => heard.includes("a: exitStart"), 2000, "the rune heard a's exit start")
+    // Its exit is a fifth of a second: landed well before this.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(opacityOf(el), "its exit landed").toBeLessThan(0.05)
+    expect(el.isConnected, "held on the page past it").toBe(true)
+    expect(heard, "its exit started, and not complete while it's held").toEqual(["a: exitStart"])
+    release()
+    await until(() => heard.includes("a: exitComplete"), 2000, "the rune heard a's exit complete")
+    expect(el.isConnected, "gone as its exit completes").toBe(false)
+    pages.unmount()
+  })
+
+  it("PW6: a function rune's each, from its ref, hears its page's exit start once the page has ended (#1098)", async () => {
+    const heard: Array<string> = []
+    const listens = createRune((ward) => ({
+      ref: (subject) => {
+        const name = subject.dataset.page
+        void (async () => {
+          for await (const _ of ward.each("exitStart")) {
+            heard.push(`${name}: exitStart`)
+          }
+          heard.push(`${name}: ended`)
+        })()
+      },
+    }))
+    const pages = mountPages(listens)
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    pages.set("b")
+    await until(() => heard.includes("a: ended"), 2000, "a's loop ended as it went")
+    expect(heard, "a's exit start heard, then its loop ended once it had gone").toEqual(["a: exitStart", "a: ended"])
+    pages.unmount()
+  })
+
+  it("PW7: a function rune's next, each and hold, taken in its body before its ward is made, hear its page's exit and hold it (#1098)", async () => {
+    const heard: Array<string> = []
+    let release: () => void = () => {}
+    const names = ["a", "b"]
+    // Its members taken as the rune runs, before the ward it's part of is made, and used from there.
+    const listens = createRune(({ next, each, hold }) => {
+      const name = names.shift()
+      next("exitStart").then(
+        () => {
+          heard.push(`${name}: next`)
+          release = hold()
+        },
+        () => {},
+      )
+      void (async () => {
+        for await (const _ of each("exitStart")) {
+          heard.push(`${name}: each`)
+        }
+      })()
+      return {}
+    })
+    const pages = mountPages(listens)
+    await until(() => pages.node("a") !== null && opacityOf(pages.node("a")!) >= 0.99, 2000, "a landed")
+    const el = pages.node("a")!
+    pages.set("b")
+    await until(() => heard.length === 2, 2000, "the rune heard a's exit start twice")
+    expect([...heard].sort(), "by its next and its each").toEqual(["a: each", "a: next"])
+    // Its exit is a fifth of a second: landed well before this.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(opacityOf(el), "its exit landed").toBeLessThan(0.05)
+    expect(el.isConnected, "held on the page past it").toBe(true)
+    release()
+    await until(() => !el.isConnected, 1000, "gone once released")
+    pages.unmount()
+  })
+
+  it("PW8: a function rune's when of an exit, read in its body, is said in development, as the page's own ward's is (#1098)", async () => {
+    allowDiagnostic("WARDIC_EXIT_WHEN_UNDER_PRESENCE", "PW8 asks when on purpose, to pin that a rune's is said")
+    const listens = createRune((ward) => {
+      createEffect(ward.when("exitStart"), () => {})
+      return {}
+    })
+    const pages = mountPages(listens)
+    await until(() => pages.node("a") !== null, 2000, "a on the page")
+    const said = seenDiagnostics().filter((seen) => seen.code === "WARDIC_EXIT_WHEN_UNDER_PRESENCE")
+    expect(said.length, "said once, for a's ward").toBe(1)
+    pages.unmount()
+  })
+
+  it("PW9: a function rune's next and each, taken in its body, hear an exit begun in the task its ward is made in (#1098)", async () => {
+    const heard: Array<string> = []
+    const names = ["a", "b"]
+    const listens = createRune(({ next, each }) => {
+      const name = names.shift()
+      next("exitStart").then(
+        () => void heard.push(`${name}: next`),
+        () => {},
+      )
+      void (async () => {
+        for await (const _ of each("exitStart")) {
+          heard.push(`${name}: each`)
+        }
+      })()
+      return {}
+    })
+    const pages = mountPages(listens)
+    // Left in the task it was made in, before any microtask has run.
+    pages.set("b")
+    await until(() => heard.length === 2, 2000, "the rune heard a's exit start twice")
+    expect([...heard].sort(), "by its next and its each").toEqual(["a: each", "a: next"])
     pages.unmount()
   })
 })
