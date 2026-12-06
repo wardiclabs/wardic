@@ -135,6 +135,7 @@ import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
 import { createVariantNode, useVariantContext, type VariantNode, WardicVariantContext } from "./variant-node.ts"
 import type * as DragTrack from "@wardic/dom/unstable/DragTrack"
+import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 
 /**
  * A Wardic element's `style`: every CSS property and the transform keys (`x`,
@@ -775,6 +776,21 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
   )
 }
 
+/**
+ * The element's Variable values, saying so when one resolves to a colour only the `colors` Feature reads
+ * (#1092, ADR-0067 decision 7): {@link warnUnreadColors}' word, once per provider, for a value its check
+ * of values as written can't see. Development only, not on a Complete element, and not while a lazy load
+ * is on its way; otherwise `variableValues` as it is.
+ */
+const withUnreadColorWord = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
+  if (!DEV || complete) return variableValues
+  const registry = useFeatureRegistry()
+  return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
+    if (untrack(features.pending)) return
+    registry.warnOnce("colors", Feature.missingMessage("colors", `The colour \`${variable}\` (resolved to \`${resolved}\`)`, ENTRY))
+  })
+}
+
 /** Whether a config carries its variants (#398): it sets `variants` or `inherit`. */
 const carriesVariants = (config: WardConfigValues): boolean => Bool.or(Predicate.isNotUndefined(config.variants), Predicate.isNotUndefined(config.inherit))
 
@@ -975,7 +991,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const defaultTransition = useWardicDefaultTransition()
   // How a value is read in the Environment's own terms (#672).
   // Its value reads (PR2-Q6): one context read.
-  const { ownValues, measuredPairs, variableValues } = ElementSetup.valueReadsOf(useWardicValueReads())
+  const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
+  const { ownValues, measuredPairs } = valueReads
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal.complete === true, features)
   const owner = getOwner()
   // What its accessors make at their first call goes under an owner of the ward's own, so a first
   // call in a ref makes it as in the body (#566).

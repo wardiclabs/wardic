@@ -6,16 +6,25 @@
 // - CS2, a wide-gamut colour isn't one before the registration: the registry reads it as a complex
 //   value, its numbers blended as written.
 // - CS3, after it, every CSS space is a colour, blended in sRGB as any colour (ADR-0026 *Amendment
-//   (#156)*), and the `color(mode)` Interpolator blends in one; registering twice changes nothing. A
-//   pair the registry resolved before stays as resolved until it `forget`s.
+//   (#156)*), and the `color(mode)` Interpolator blends in one; registering twice changes nothing.
+//   Every registry still open forgets the pairs it resolved before, so a pair that switched blends
+//   from then on (#1092), in any provider's.
 
 import * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
 import * as Color from "@wardic/dom/Color"
 import * as DomInterpolators from "@wardic/dom/DomInterpolators"
 import { expect, layer } from "@effect/vitest"
 import * as Arr from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Scope from "effect/Scope"
+
+/** #1092's ends: a registered `<color>` (`color-mix(in oklab, …)`) as `getComputedStyle` gives it, and a plain variable's hex. */
+const EDGE = "oklab(0.999994 0.0000456 0.0000201 / 0.4)"
+const FOCUS = "#f9bd09"
 
 /** Each CSS colour space beyond sRGB's syntaxes, written as CSS writes it. */
 const WIDE = [
@@ -55,14 +64,33 @@ layer(DomInterpolators.layer)("the DOM's colour spaces, registered on demand (#5
       expect(Arr.map(WIDE, isColor)).toEqual(Arr.makeBy(WIDE.length, () => false))
       expect(yield* halfway("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)")).toBe("oklch(0.6 0.2 150)")
 
-      // CS3
+      // CS3: #1092's pair, a registered `<color>` as the browser computes it against a hex, in this
+      // file's registry and in two more, as two providers on one page have; one of them has ended.
+      // Each built as a provider's runtime builds its own, with a memo map of its own: under `layer`,
+      // `buildWithScope` forks the file's and gives back the file's registry.
       const registry = yield* InterpolatorRegistry.InterpolatorRegistry
-      const cached = yield* registry.resolve("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)")
+      const open = yield* Scope.make()
+      const ending = yield* Scope.make()
+      const registryIn = (scope: Scope.Scope) =>
+        Effect.map(Effect.flatMap(Layer.makeMemoMap, (memo) => Layer.buildWithMemoMap(DomInterpolators.layer, memo, scope)), Context.get(InterpolatorRegistry.InterpolatorRegistry))
+      const other = yield* registryIn(open)
+      const ended = yield* registryIn(ending)
+      expect(new Set([registry, other, ended]).size, "three registries").toBe(3)
+      const edgeToFocus = (on: InterpolatorRegistry.InterpolatorRegistry["Service"]) => Effect.map(on.resolve(EDGE, FOCUS), (blend) => blend(0.5))
+      expect(yield* edgeToFocus(registry), "no kind reads oklab(): it switches").toBe(FOCUS)
+      expect(yield* edgeToFocus(other)).toBe(FOCUS)
+      expect(yield* edgeToFocus(ended)).toBe(FOCUS)
+      expect(yield* halfway("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)")).toBe("oklch(0.6 0.2 150)")
+      yield* Scope.close(ending, Exit.void)
       Color.registerSpaces()
-      // A pair resolved before stays as it was until the registry forgets it (the `colors` Feature's).
-      expect(yield* registry.resolve("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)")).toBe(cached)
-      yield* registry.forget
-      expect((yield* registry.resolve("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)"))(0.5)).toMatch(/^rgb\(/)
+      // Every registry still open forgets what it resolved before: the spaces are the page's. Halfway
+      // from near-white at 0.4 to #f9bd09 at 1: (255+249)/2, (255+189)/2, (255+9)/2, alpha 0.7.
+      expect(yield* edgeToFocus(registry)).toBe("rgba(252, 222, 132, 0.7)")
+      expect(yield* edgeToFocus(other)).toBe("rgba(252, 222, 132, 0.7)")
+      expect(yield* halfway("oklch(0.5 0.1 200)", "oklch(0.7 0.3 100)")).toMatch(/^rgb\(/)
+      // One whose scope has ended was let go, so nothing tells it.
+      expect(yield* edgeToFocus(ended)).toBe(FOCUS)
+      yield* Scope.close(open, Exit.void)
       Color.registerSpaces()
       expect(Arr.map(WIDE, isColor)).toEqual(Arr.makeBy(WIDE.length, () => true))
       expect(yield* halfway("color(display-p3 1 0 0)", "color(display-p3 0 0 1)")).toMatch(/^rgb\(/)

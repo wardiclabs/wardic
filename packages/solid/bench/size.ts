@@ -226,6 +226,13 @@ const GATE = 1.01
  * (80–303 B gzip over #1086's first PR): two CSS units of one type blend as a `calc()` (ADR-0026, *Amendment
  * (#1086)*, decision 5), core's 0.27 KB of it minified in every app with a Wardic element and dom's 0.29 in those
  * with the DOM's. `t2-stage` holds, at 248.80.
+ * #1092 raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.6, 123.3 and 203.8, by what they measured, 100.51,
+ * 123.23 and 203.78 (0.18, 0.23 and 0.18 KB gzip over `main`'s 100.33, 123.00 and 203.60): registering the colour
+ * spaces has every registry on the page forget, and a `var()` that resolves to a wide-gamut colour tells its leg's
+ * `UnreadColor` (ADR-0067, *Amendment (#1092)*), dom's 0.4 KB of it minified in every app with a Wardic element and
+ * solid's 0.1, development's word's stub. culori's bytes don't change: no colour space reaches the base.
+ * `t2-stage` and `t2-features`, whose 0.8 KB of dom doesn't reach it, hold, and every app is within the 1% gate, at
+ * +0.0% to +0.2%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -246,7 +253,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.4, "s2-slim": 123.0, "f-slim": 203.6, "t2-stage": 248.8, "t2-features": 256.9 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.6, "s2-slim": 123.3, "f-slim": 203.8, "t2-stage": 248.8, "t2-features": 256.9 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
