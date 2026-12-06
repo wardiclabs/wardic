@@ -1,5 +1,7 @@
 # @wardic/core
 
+## 1.5.0-next.5
+
 ## 1.5.0-next.4
 
 ### Minor Changes
