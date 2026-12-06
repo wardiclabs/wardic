@@ -970,16 +970,23 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
 }
 
 /**
- * The element's Variable values, saying so when one resolves to a colour only the `colors` Feature reads
- * (#1092, ADR-0067 decision 7): {@link warnUnreadColors}' word, once per provider, for a value its check
- * of values as written can't see. Development only, not on a Complete element or a ward that asks for its
- * Features as it uses them (`quiet`), and not while a lazy load is on its way; otherwise `variableValues`
- * as it is.
+ * The element's Variable values, telling what a `var()` that resolves to a colour only the `colors`
+ * Feature reads needs, a value the checks of values as written can't see:
+ *
+ * - **A ward that asks for its Features as it uses them** (`targeted`, the hooks') asks for `colors`, in
+ *   every build, as it does for a colour an accessor shows later. That leg has resolved without it, so it
+ *   may jump; the next one reads the colour.
+ * - **Any other** says so in development, {@link warnUnreadColors}' word, once per provider, not on a
+ *   Complete element, and not while a lazy load is on its way.
+ *
+ * Otherwise `variableValues` as it is.
  */
-// solid-next: the coded word (`warnMissing`), and quiet for the hooks' asking wards as `warnUnreadColors` is,
-// until they ask for `colors` from it (#1092's cause 2).
-const withUnreadColorWord = (variableValues: VariableValues.Shape, quiet: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
-  if (!DEV || quiet) return variableValues
+// #1092, ADR-0067 decision 7 and *Amendment (#1092)*, decision 6. solid-next: the coded word (`warnMissing`).
+const withUnreadColorWord = (variableValues: VariableValues.Shape, internal: WardInternals, features: Feature.FeatureSection): VariableValues.Shape => {
+  const targeted = internal.targeted
+  // The resolved colour, told as a target's value is: `targeted` asks for `colors` the first time one names it.
+  if (Predicate.isNotUndefined(targeted)) return Feature.tellingUnreadColors(variableValues, (variable, resolved) => targeted({ [variable]: resolved }))
+  if (!DEV || internal.complete === true) return variableValues
   const registry = useFeatureRegistry()
   return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
     if (untrack(features.pending)) return
@@ -1226,7 +1233,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // Its value reads (PR2-Q6): one context read.
   const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
   const { ownValues, measuredPairs } = valueReads
-  const variableValues = withUnreadColorWord(valueReads.variableValues, internal.complete === true || Predicate.isNotUndefined(internal.targeted), features)
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal, features)
   const owner = getOwner()
   // What its accessors make at their first call goes under an owner of the ward's own, so a first
   // call in a ref makes it as in the body (#566).

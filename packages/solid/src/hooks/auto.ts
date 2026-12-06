@@ -124,14 +124,14 @@ const TARGET_KEYS = ["initial", "animate", "exit", "whileHover", "whileTap", "wh
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
 /**
- * A CSS function naming a colour space only the `colors` Feature reads: dom's own pattern
- * (`Feature.unreadColorIn`), repeated here. That function also asks the page whether the spaces are
- * registered, and reading that from a page's first chunk brought the spaces' code in with it (13 KB of
- * culori), which is the code this is here to leave out.
+ * Whether a value names a colour space only the `colors` Feature reads: dom's own check, which its
+ * as-written word (`Feature.unreadColorIn`) and its Variable value rule share. It asks nothing of the page,
+ * and the spaces are in a module only the Feature loads (`colorSpaces.ts`), so a page's first chunk carries
+ * none of culori's beyond sRGB's.
  */
-const WIDE_GAMUT = /^\s*(?:(?:oklch|oklab|lab|lch|hwb)\(|color\(\s*(?!srgb\s))/i
-
-const isWide = (value: unknown): boolean => Predicate.isString(value) && WIDE_GAMUT.test(value)
+// #1092 (the grill's Q16): it was a copy of dom's pattern, from when the spaces sat in `colors.ts`, every
+// app's, and asking whether they were registered brought them into a page's first chunk (13 KB of culori).
+const isWide = Feature.isWideGamut
 
 const namesWideColor = (target: unknown): boolean => isRecord(target) && Rec.some(target, isWide)
 

@@ -469,7 +469,7 @@ export const unreadColorIn = (values: Readonly<Record<string, unknown>>): string
   return Arr.findFirst(Object.values(values), isWideGamut).pipe(Option.getOrUndefined)
 }
 
-export { type TellUnreadColor, UnreadColor }
+export { isWideGamut, type TellUnreadColor, UnreadColor }
 
 /**
  * `variableValues` with each rule it makes telling `tell` when a Variable value resolves to a colour only
