@@ -150,17 +150,20 @@ const isDisposal = (reason: unknown): boolean => Bool.and(reason instanceof DOME
 /** The end of an `each`. */
 const ENDED: IteratorReturnResult<undefined> = { value: undefined, done: true }
 
+/** What an `each` steps by: a wait for each `name` in turn. */
+export type Waits<Events> = Pick<Waitable<Events>, "wait">
+
 /** Every `name` from `source` after the call, as an async iterable: see the module. */
-export const eachOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E): AsyncIterable<Events[E]> => ({
+export const eachOf = <Events, E extends keyof Events>(source: Waits<Events>, name: E): AsyncIterable<Events[E]> => ({
   [Symbol.asyncIterator]: () => new Each(source, name),
 })
 
 /** An `each`'s iterator: each step the next `name`, the end once its source is disposed. */
 class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], undefined> {
-  private readonly source: Waitable<Events>
+  private readonly source: Waits<Events>
   private readonly name: E
 
-  constructor(source: Waitable<Events>, name: E) {
+  constructor(source: Waits<Events>, name: E) {
     this.source = source
     this.name = name
   }

@@ -502,6 +502,7 @@ const exitsOf = (ward: Ward): ((now: Seen) => void) => {
     // A server's ward has no lifecycle, and nothing leaves there.
     if (Predicate.isUndefined(lifecycle)) return
     lifecycle.exited(name)
+    toldWatch(ward, name)
   }
   const settle = (now: Seen): void => {
     const before = was
@@ -522,6 +523,21 @@ const exitsOf = (ward: Ward): ((now: Seen) => void) => {
     leaving = leavingNow
   }
   return settle
+}
+
+/**
+ * Tells `name`, one of `ward`'s exits, to its watch as well, where it was made under a presence that one of
+ * the hooks' has taken it from since: its `next`, `each` and `when` hear its exits there ({@link watchedExit}),
+ * and the presence it was made under no longer tells them ({@link watchedUnder}).
+ */
+// #1098's code review: a ward `createPresence` took inside a `<Presence>` heard none of its exits, and with #1098
+// its function runes' wards, which hear that ward's, heard none either.
+const toldWatch = (ward: Ward, name: ExitEvent): void => {
+  // A Stage's ward keeps no state of the hooks'.
+  if (!keepsState(ward)) return
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept) || Predicate.isUndefined(kept.watched)) return
+  kept.watched.waiters.tell(name, constUndefined)
 }
 
 /**
@@ -1602,21 +1618,85 @@ const warnsOfExitWhen = (kept: Kept, event: PresenceEvent): void => {
 const exitWhen = (event: PresenceEvent): string =>
   `createWard: \`when("${event}")\` was asked of a ward made under a \`<Presence>\`. Solid ends its component as its exit starts, before the leave is told, so an effect over it never runs. Listen with \`next("${event}")\` or \`each("${event}")\`, which outlive the component, and take \`hold()\` there.`
 
-/** `base`, its exits heard of `watched` where the ward was made under a presence. */
+/**
+ * `base`, its exits heard of `watched` where the ward was made under a presence, until a presence of the
+ * hooks' takes it: from then on that one says when it leaves, told to its own lifecycle while its
+ * component lives, every value's leave in turn.
+ */
+// #1098's code review: a ward `createPresence` took inside a `<Presence>` heard its first value's leave on
+// its watch, which the boundary ended as that value's element went: every leave after rejected.
 const watchedListening = (member: "when" | "next" | "each", kept: Kept, watched: Watched, base: Listening): Listening => (event) => {
-  if (EXIT_NAMES.has(event)) return watchedExit(member, kept, watched, event as PresenceEvent)
+  if (EXIT_NAMES.has(event) && !takenNow(kept)) return watchedExit(member, kept, watched, event as PresenceEvent)
   return base(event)
+}
+
+// Module state (#460, Q7; #1098): each function rune's ward whose finished ward isn't made yet, held weakly,
+// from its rune's body until `createWard` hands that ward back: with the exit waits asked of it so far, which
+// start on that ward then ({@link finishing}).
+const UNFINISHED = new WeakMap<object, Array<() => void>>()
+
+// Module state (#460, Q7; #1098): in development, each exit a function rune's ward was asked `when` of in its
+// rune's body, held weakly by that ward until its finished ward is handed back ({@link finishing}).
+const EARLY_WHEN = new WeakMap<object, Array<PresenceEvent>>()
+
+/** A ward's `when`, `next` and `each`, as one reads them by name. */
+type Listens = Readonly<Record<"when" | "next" | "each", Listening>>
+
+/** The ward a function rune's ward is part of, its members read by name. */
+const finishedOf = (holder: object): Listens => onOf(holder as Ward) as unknown as Listens
+
+/**
+ * A wait for `event`, an exit, of the ward `holder` is part of: at once where that's made, else as
+ * `createWard` hands it back, in the same task, so an exit that begins before the next one is heard.
+ */
+// Where `createWard` throws before then, it's never started, and never settles.
+const exitWait = (holder: object, event: string): Promise<unknown> => {
+  const starts = UNFINISHED.get(holder)
+  if (Predicate.isUndefined(starts)) return finishedOf(holder).next(event) as Promise<unknown>
+  return new Promise((resolve, reject) => {
+    starts.push(() => void (finishedOf(holder).next(event) as Promise<unknown>).then(resolve, reject))
+  })
+}
+
+/** In development, that a function rune's ward was asked `when` of `event`, an exit, in its rune's body. */
+const askedEarly = (holder: object, event: PresenceEvent): void => {
+  const asked = EARLY_WHEN.get(holder)
+  if (Predicate.isUndefined(asked)) {
+    EARLY_WHEN.set(holder, [event])
+    return
+  }
+  asked.push(event)
+}
+
+/**
+ * `member` of a function rune's ward read in its rune's body, before the ward it's part of is made: that
+ * ward's, as it's called, once it's made. Before then, `own` hears every event but the exits, the two
+ * sharing a lifecycle. A `next` or `each` of an exit waits on the finished ward, which under a presence
+ * hears its exits as its component has ended ({@link exitWait}). A `when` of one is said in development
+ * where that ward is found to be a presence's.
+ */
+// #1098: they were the function rune's ward's own, whose exits end with the component under a `<Presence>`.
+const earlyListening = (member: "when" | "next" | "each", holder: object, own: Listening): Listening => (event) => {
+  if (!UNFINISHED.has(holder)) return finishedOf(holder)[member](event)
+  if (!EXIT_NAMES.has(event)) return own(event)
+  if (member === "next") return exitWait(holder, event)
+  if (member === "each") return eachOf<Record<string, unknown>, string>({ wait: (name) => exitWait(holder, name) }, event)
+  if (DEV) askedEarly(holder, event as PresenceEvent)
+  return own(event)
 }
 
 /**
  * `member` as every ward shares it: the hooks' own for a ward with Features of its own, and its exits
  * its own waiters' for one made under a presence, made at its first read and kept; as it was for any other.
+ * A function rune's ward's is the ward it's part of's ({@link earlyListening} in its rune's body).
  */
 const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor => ({
   configurable: true,
   get(this: object): Listening {
     const shared = SHARED_BEFORE[member].call(this)
-    const kept = keptFor(this)
+    // #1098: a function rune's ward listens as the ward it's part of, which under a presence hears its exits.
+    const on = onOf(this as Ward)
+    const kept = keptFor(on)
     if (Predicate.isUndefined(kept)) return shared
     const made = kept[member]
     if (Predicate.isNotUndefined(made)) return made
@@ -1627,11 +1707,47 @@ const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor =
     const watched = kept.watched
     let own = base
     if (Predicate.isNotUndefined(watched)) own = watchedListening(member, kept, watched, base)
+    if (UNFINISHED.has(on)) own = earlyListening(member, on, own)
     if (own === shared) return shared
     kept[member] = own
     return own
   },
 })
+
+/**
+ * `hold` of a function rune's ward read in its rune's body, before the ward it's part of is made: that
+ * ward's, as it's called. Called before then, it holds nothing: nothing is leaving.
+ */
+const holdLater =
+  (holder: object) =>
+  (): (() => void) => {
+    if (UNFINISHED.has(holder)) return constVoid
+    return (onOf(holder as Ward) as HookWard).hold()
+  }
+
+/**
+ * `made`, the ward `holder`'s function runes are part of, as `createWard` hands it back: what was asked of
+ * `holder` in their bodies is that ward's from now on. Its exit waits start on it, made under its presence's
+ * watch where it has one, and in development a `when` of an exit there is said where it's a presence's.
+ */
+const finishing = (holder: object | undefined, made: HookWard): HookWard => {
+  if (Predicate.isUndefined(holder)) return made
+  const starts = UNFINISHED.get(holder)
+  UNFINISHED.delete(holder)
+  UndefinedOr.map(starts, (all) => Arr.forEach(all, (start) => start()))
+  if (DEV) saidEarly(holder, made)
+  return made
+}
+
+/** In development, each `when` of an exit asked in a function rune's body ({@link askedEarly}), said where `made` hears its exits from a presence. */
+const saidEarly = (holder: object, made: HookWard): void => {
+  const asked = EARLY_WHEN.get(holder)
+  // None asked on a server, whose wards keep no state to read.
+  if (Predicate.isUndefined(asked)) return
+  const kept = keptFor(made)
+  if (Predicate.isUndefined(kept) || Predicate.isUndefined(kept.watched)) return
+  Arr.forEach(asked, (event) => warnsOfExitWhen(kept, event))
+}
 
 /**
  * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as they load:
@@ -1671,8 +1787,10 @@ const SHARED: PropertyDescriptorMap = {
   hold: {
     configurable: true,
     get(this: object): () => () => void {
-      // A function rune's ward holds the leave of the ward it's part of.
-      const kept = keptFor(onOf(this as Ward))
+      // A function rune's ward holds the leave of the ward it's part of: read in its rune's body, as it's called (#1098).
+      const on = onOf(this as Ward)
+      if (UNFINISHED.has(on)) return holdLater(on)
+      const kept = keptFor(on)
       if (Predicate.isUndefined(kept)) return NO_HOLD
       const made = kept.hold
       if (Predicate.isNotUndefined(made)) return made
@@ -1981,26 +2099,36 @@ const watchedUnder = (made: HookWard, ward: Ward, state: ShowState): void => {
     watched.late = undefined
     watched.waiters.dispose()
   }
+  // A presence of the hooks' that took it since says when it leaves, and when it's gone: what the boundary
+  // sees of it then is one of that presence's values' elements going, not the ward.
   register({
     subject: () => elementOf(ward),
     holds: false,
     leave: (_custom, _release, hold) => {
-      // A presence of the hooks' that took it since says when it leaves.
       if (takenNow(kept)) return
       watched.late = hold
       setPresent(false)
       watched.waiters.tell("exitStart", constUndefined)
     },
-    gone: end,
+    gone: () => {
+      if (takenNow(kept)) return
+      end()
+    },
     interrupted: () => {
+      if (takenNow(kept)) return
       setEnded(true)
       end()
     },
     ended: () => {
+      if (takenNow(kept)) return
       setEnded(true)
       watched.waiters.tell("exitComplete", constUndefined)
       end()
     },
+  })
+  // Taken, it's that presence's until its component ends, and what waits on its watch ends with it.
+  onCleanup(() => {
+    if (takenNow(kept)) end()
   })
 }
 
@@ -2520,8 +2648,12 @@ const wardMakerOf =
     let holder: Ward | undefined
     let finished: Ward | undefined
     const holderNow = (): Ward => {
-      if (Predicate.isUndefined(holder)) holder = withMounted(begun.made(holderWard(groupedIn(gesturelessKind(internalsOf(options, kind)), group))), mounted, shown)
-      return holder
+      if (Predicate.isNotUndefined(holder)) return holder
+      const made = withMounted(begun.made(holderWard(groupedIn(gesturelessKind(internalsOf(options, kind)), group))), mounted, shown)
+      // Until the finished ward is handed back below: its members read in its runes' bodies hear that ward (#1098).
+      UNFINISHED.set(made, [])
+      holder = made
+      return made
     }
     let configs = runes as ReadonlyArray<RuneConfig>
     if (anyFunction) {
@@ -2663,13 +2795,13 @@ const wardMakerOf =
       // it read was this `show` already, wired early: that read was right, and follows it.
       if (Predicate.isUndefined(wiredEarlyFor(state, made.show))) tell(state)
       state.awaited = false
-      return withMounted(ward, mounted, shown)
+      return finishing(holder, withMounted(ward, mounted, shown))
     }
     // No `show` of its own: a presence may take it, by the runes it was made of, where one gives it
     // an `animate` to leave from or an `exit` to leave to.
     let taking: (() => Joined) | undefined
     if (sawOf(seen, SEEN.animate | SEEN.exit)) taking = takingOf(configs, () => made)
-    return plain(ward, taking, atMount)
+    return finishing(holder, plain(ward, taking, atMount))
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
