@@ -6,7 +6,8 @@
 // - FW2, without `colors`, a `w.div`'s `oklch()` isn't read as a colour, and development says so once
 //   per provider, naming the import.
 // - FW3, `colors` loaded lazily: no word while it's on its way, and once it arrives the element reads
-//   a wide-gamut colour as a colour, from its next target on.
+//   a wide-gamut colour as a colour, from its next target on, and so does an element under another
+//   provider, a pair it resolved before included (#1092).
 // - FW4, a section's Features: its provider's and every `LazyWardic`'s between, none of a sibling's.
 // - FW5, `strict`: a Complete element under it is an error in development; a Slim one and a Reorder
 //   aren't.
@@ -51,6 +52,10 @@ const flight = async (el: () => HTMLElement, go: () => void): Promise<ReadonlyAr
   await wait(500)
   return sampling.stop().map((f) => f.v)
 }
+
+/** #1092's ends: a registered `<color>` (`color-mix(in oklab, …)`) as `getComputedStyle` gives it, and a plain variable's hex. */
+const EDGE = "oklab(0.999994 0.0000456 0.0000201 / 0.4)"
+const FOCUS = "#f9bd09"
 
 /** Two oklch() colours, `on` the second. */
 const tint = (on: boolean): string => Bool.match(on, { onTrue: () => "oklch(0.7 0.3 100)", onFalse: () => "oklch(0.5 0.1 200)" })
@@ -97,33 +102,51 @@ describe("Features and the Slim element (#511), Solid 2", () => {
     expect(words[0]).toContain('import { colors } from "@wardic/solid"')
   })
 
-  it("FW3: colors loaded lazily: no word while it's on its way, and from its arrival on, oklch() is a colour", async () => {
+  it("FW3: colors loaded lazily: no word while it's on its way, and from its arrival on, oklch() is a colour, in another provider too", async () => {
     let arrive!: () => void
     const load: FeatureLoad = () =>
       new Promise((resolve) => {
         arrive = () => resolve([colors])
       })
     let el!: HTMLElement
+    let other!: HTMLElement
     const [target, setTarget] = createSignal("oklch(0.5 0.1 200)")
+    const [edge, setEdge] = createSignal(EDGE)
     const lines = await logged(async () => {
+      // A second provider, with no `colors` of its own: a runtime, and so a registry, of its own (#1092).
       mount(() => (
-        <WardicProvider env={DomLive}>
-          <LazyWardic features={load}>
-            <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
-          </LazyWardic>
-        </WardicProvider>
+        <>
+          <WardicProvider env={DomLive}>
+            <LazyWardic features={load}>
+              <w.div ref={(n: HTMLElement) => (el = n)} style={BOX} initial={{ "background-color": "oklch(0.5 0.1 200)" }} animate={{ "background-color": target() }} transition={TWEEN} />
+            </LazyWardic>
+          </WardicProvider>
+          <WardicProvider env={DomLive}>
+            <w.div ref={(n: HTMLElement) => (other = n)} style={BOX} initial={{ "background-color": EDGE }} animate={{ "background-color": edge() }} transition={TWEEN} />
+          </WardicProvider>
+        </>
       ))
       await settle()
       const before = await flight(() => el, () => setTarget("oklch(0.6 0.2 150)"))
       expect(before.filter((v) => v.startsWith("rgb")), "no frame in sRGB before it arrives").toEqual([])
       setTarget("oklch(0.5 0.1 200)")
       await settle()
+      // #1092's pair, which no kind reads without `colors`: it switches, and lands on its target as written.
+      const switched = await flight(() => other, () => setEdge(FOCUS))
+      expect(switched.filter((v) => v.startsWith("rgba(")), "no frame between in the other provider").toEqual([])
+      setEdge(EDGE)
+      await settle()
     })
-    expect(lines.filter((l) => l.includes(COLORS_WORD)), "nothing said while the load is on its way").toEqual([])
+    // The other provider has no `colors` on its way, and says so, once (FW2's); the one waiting says nothing.
+    expect(lines.filter((l) => l.includes(COLORS_WORD)), "one word, the other provider's").toHaveLength(1)
     arrive()
     await wait(50)
     const painted = await flight(() => el, () => setTarget("oklch(0.6 0.2 150)"))
     expect(painted.filter((v) => v.startsWith("rgb")).length, "frames in sRGB once colors is here").toBeGreaterThan(3)
+    // The same pair in the other provider, which resolved it before as a switch: the spaces are the page's,
+    // so its registry forgot that, and the pair blends.
+    const blended = await flight(() => other, () => setEdge(FOCUS))
+    expect(blended.filter((v) => v.startsWith("rgba(")).length, "frames between in the other provider").toBeGreaterThan(3)
   })
 
   it("FW4: a section has its provider's Features and every LazyWardic's between, none of a sibling's", () => {

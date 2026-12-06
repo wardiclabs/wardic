@@ -95,18 +95,47 @@ export const formatColor = (color: Color): string => formatRgb(color)
 const toRgb = useMode(modeRgb)
 useMode(modeHsl)
 
+// Module state (#460, Q7): what each registry open on the page runs to forget the pairs it resolved
+// (#1092). culori's spaces are the page's, so registering them tells every registry, whichever
+// provider's it is; one leaves as its scope ends (`onSpaces`).
+const forgets = new Set<() => void>()
+
+// Module state (#460, Q7): whether the registries have been told, which happens once a page.
+let told = false
+
 /**
  * Registers every CSS colour space beyond sRGB's syntaxes: `lab()`, `lch()`, `oklab()`, `oklch()`,
  * `hwb()`, and `color()`'s `display-p3`, `rec2020`, `a98-rgb`, `prophoto-rgb`, `srgb-linear`, `xyz`,
  * `xyz-d50` and `xyz-d65`. From then on such a string is a colour everywhere on the page; before, it
- * isn't one, and a `lab()` value's numbers blend as written. Calling it again does nothing new.
+ * isn't one, and a `lab()` value's numbers blend as written. Every Wardic registry on the page forgets
+ * the pairs it resolved before, so a pair that switched at the first frame blends from its next
+ * animation on; one already running keeps its blend. Calling it again does nothing new.
+ *
+ * An app that imports culori's own bundle registers the spaces without calling this, and no registry
+ * is told: call it as well.
  */
 // #511, ADR-0067 decision 5: the spaces culori's `culori/css` registers but for its non-CSS `hsv`, `lab65`
-// and `lch65`. The `colors` Feature's.
+// and `lch65`. The `colors` Feature's. ADR-0067 *Amendment (#1092)*: every registry, not only the
+// provider's whose Feature it was.
 export const registerSpaces = (): void => {
   Arr.forEach(CSS_SPACES, (mode) => {
     useMode(mode)
   })
+  if (told) return
+  told = true
+  forgets.forEach((forget) => forget())
+}
+
+/**
+ * Has `forget` run when the spaces are first registered on the page ({@link registerSpaces}), until the
+ * returned function lets it go: what a registry joins by while its scope is open.
+ */
+// #1092: `interpolators.ts`'s registry Layer.
+export const onSpaces = (forget: () => void): (() => void) => {
+  forgets.add(forget)
+  return () => {
+    forgets.delete(forget)
+  }
 }
 
 /**

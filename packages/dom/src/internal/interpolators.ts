@@ -8,8 +8,9 @@
  */
 import * as Interpolator from "@wardic/core/Interpolator"
 import * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { cssColor } from "./colors.ts"
+import { cssColor, onSpaces } from "./colors.ts"
 import { cssComplex } from "./complex.ts"
 import { keyRules } from "./key-rules.ts"
 
@@ -26,8 +27,19 @@ export const interpolators: ReadonlyArray<Interpolator.Entry<any, any>> = [
   cssComplex,
 ]
 
-/** The DOM's `InterpolatorRegistry`: its kinds (`interpolators`) and its Key rules (`keyRules`). `DomLive` provides it. */
-// ADR-0035.
+/**
+ * The DOM's `InterpolatorRegistry`: its kinds (`interpolators`) and its Key rules (`keyRules`). `DomLive`
+ * provides it. While it's open, registering the colour spaces (`Color.registerSpaces`) has it forget the
+ * pairs it resolved before.
+ */
+// ADR-0035. ADR-0067 *Amendment (#1092)*: the spaces are the page's, so every registry on it forgets, not
+// only the one whose provider loaded the `colors` Feature.
 export const InterpolatorRegistryDomLive: Layer.Layer<InterpolatorRegistry.InterpolatorRegistry> = Layer.effect(
   InterpolatorRegistry.InterpolatorRegistry,
-)(InterpolatorRegistry.make(interpolators, keyRules))
+)(
+  Effect.tap(InterpolatorRegistry.make(interpolators, keyRules), (registry) =>
+    Effect.acquireRelease(
+      Effect.sync(() => onSpaces(() => Effect.runSync(registry.forget))),
+      (leave) => Effect.sync(leave),
+    )),
+)
