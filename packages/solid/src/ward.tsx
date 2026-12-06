@@ -133,7 +133,7 @@ import type * as All from "@wardic/dom/unstable/features/All"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, CLIENT_ONLY_SYNC, CLIENT_ONLY_SYNC_DEFERRED, firstCallOwnerHere, reactivityIn } from "./solid-reactivity.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
 import { configView, type Fixed, fixedOver, fixMore, type PerKey, type PerKeyApart } from "./config-view.ts"
-import { type EventNeeds, Lifecycle, type WardEvent, type WardEvents, type WardPressInfo, type WardSettled } from "./lifecycle.ts"
+import { type EventNeeds, LIFECYCLE, Lifecycle, type WardEvent, type WardEvents, type WardPressInfo, type WardSettled } from "./lifecycle.ts"
 import { neverLands, NO_EVENTS, serverWhen } from "./waiters.ts"
 import { usePresenceContext } from "./presence.tsx"
 import { createVariantNode, useVariantContext, type VariantNode, WardicVariantContext } from "./variant-node.ts"
@@ -392,6 +392,15 @@ export const sensedOf = (ward: unknown): Sensed | undefined => {
   if (Bool.not(Predicate.hasProperty(ward, WARD_STATE))) return undefined
   const state = stateOf(ward as object)
   return { lifecycle: state.lifecycle, element: state.element }
+}
+
+/**
+ * The lifecycle the hooks' reads and exits hear `ward` by: a client ward's, or a Stage ward's (the
+ * Stage round's Q9), which keeps its own with no state. None for a server's.
+ */
+export const lifecycleOf = (ward: unknown): Lifecycle | undefined => {
+  if (Predicate.hasProperty(ward, LIFECYCLE)) return ward[LIFECYCLE] as Lifecycle
+  return UndefinedOr.map(sensedOf(ward), (sensed) => sensed.lifecycle)
 }
 
 /**

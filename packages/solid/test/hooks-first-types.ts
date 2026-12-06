@@ -14,7 +14,7 @@ import { createDragControls } from "@wardic/dom/unstable/DragControls"
 import { createConfigScope, createGrip, createLayoutGroup, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
 import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
-import type { stageHooksOf, StageRune } from "../src/hooks/stage.ts"
+import type { stageHooksOf, StageHookWard, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { AnyWard, Ward, WardConfig, WardRead } from "../src/ward.tsx"
 import type { WardicMotion } from "../src/element.tsx"
@@ -212,7 +212,7 @@ declare const scene: ReturnType<typeof stageHooksOf>
 declare const crate: StageSubject
 const fades = scene.createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 export const fadesOnThePage: HookWard = createWard(fades, lifts)
-export const fadesInAScene: HookWard = scene.createWard(crate, fades, lifts)
+export const fadesInAScene: StageHookWard = scene.createWard(crate, fades, lifts)
 // A key that's only the page's is an error at the scene's `createWard` that takes it, and the error
 // names the key: alone, beside keys a scene's ward does take, and written in the call.
 const popsOut = createRune({ pop: true })
@@ -261,13 +261,13 @@ export const followersInAScene = scene.createWard(crate, createRune({ followers:
 export const nothingInAScene = scene.createWard()
 // A rune with no keys fits both, as one of Wardic's keys does.
 const saysNothing = createRune({})
-export const nothingFits: ReadonlyArray<HookWard> = [createWard(saysNothing), scene.createWard(crate, saysNothing)]
+export const nothingFits: ReadonlyArray<HookWard | StageHookWard> = [createWard(saysNothing), scene.createWard(crate, saysNothing)]
 // What the error says, read off the hook's own type for that rune: the key, and whose ward it isn't.
 export const whyNotPop: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<StageSubject, [typeof popsOut]>>[1]>["pop"]>()
 // What a scene's ward does take still checks, its Subject first or a rune's.
-export const fadesBySubject: HookWard = scene.createWard({ subject: crate }, fades, { transition: { type: "spring", stiffness: 300 } })
+export const fadesBySubject: StageHookWard = scene.createWard({ subject: crate }, fades, { transition: { type: "spring", stiffness: 300 } })
 // An accessor of its Subject is a rune's `subject`: given first, the hooks would read it as a rune.
-export const fadesByAccessor: HookWard = scene.createWard({ subject: () => crate }, fades)
+export const fadesByAccessor: StageHookWard = scene.createWard({ subject: () => crate }, fades)
 // @ts-expect-error so its types take a Subject first, and no accessor of one.
 export const accessorFirst = scene.createWard(() => crate, fades)
 // A function rune is the page's: a Stage's ward carries none, and its types say so where one is given.
@@ -300,7 +300,7 @@ const dragsDeep = scene.createRune({ drag: "z", whileDrag: { scale: 1.1 } })
 export const deepOnThePage = createWard(dragsDeep)
 // @ts-expect-error nor is a Stage's `drag: "x"` the page's, its type being a Stage's drag.
 export const stageDragOnThePage = createWard(scene.createRune({ drag: "x" }))
-export const pageDragInAScene: HookWard = scene.createWard(crate, createRune({ drag: "x" }))
+export const pageDragInAScene: StageHookWard = scene.createWard(crate, createRune({ drag: "x" }))
 // What a target may animate is a Stage's own there (T11): an element's `width` is no value of one's.
 // It was taken until the values' names were split as the keys had been.
 // @ts-expect-error "width" isn't a value a ward on a Stage animates.
@@ -412,7 +412,7 @@ declare const spin: (subject: StageSubject) => void
 export const stageRef: RefOf<StageSubject> = typeOf<StageRune["ref"]>()
 export const stageRefBack: StageRune["ref"] = typeOf<RefOf<StageSubject>>()
 const spins = scene.createRune({ ref: (subject) => spin(subject) })
-export const spinsInAScene: HookWard = scene.createWard(crate, spins, fades, { ref: (subject) => spin(subject) })
+export const spinsInAScene: StageHookWard = scene.createWard(crate, spins, fades, { ref: (subject) => spin(subject) })
 export const sceneRowRefs = scene.createWards(crates, (row) => ({ subject: row.item, ref: (subject) => spin(subject) }))
 // A rune's `ref` is its Environment's: one written for an element isn't a Stage's, nor a Stage's the page's.
 // @ts-expect-error a Stage's Subject is no element.
@@ -613,7 +613,7 @@ export const whyNotOnThePage: '"brightness" isn\'t a value a ward on the page an
 // A rune for both names what both animate, whichever `createRune` wrote it.
 const fadesAndRises = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } })
 const fadesInAScene2 = scene.createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-export const risesOnBoth: ReadonlyArray<HookWard> = [createWard(fadesAndRises), scene.createWard(lamp, fadesAndRises), createWard(fadesInAScene2), scene.createWard(weight, fadesInAScene2)]
+export const risesOnBoth: ReadonlyArray<HookWard | StageHookWard<Lamp> | StageHookWard<Weight>> = [createWard(fadesAndRises), scene.createWard(lamp, fadesAndRises), createWard(fadesInAScene2), scene.createWard(weight, fadesInAScene2)]
 // One that names a value of the page's alone doesn't fit a Stage's ward, and the other way round.
 const rounds = createRune({ animate: { "border-radius": 8 } })
 // @ts-expect-error "border-radius" isn't a value a ward on a Stage animates.
@@ -926,6 +926,6 @@ export const clashingBehaviour = createRuneWith(createRune(() => ({ drag: "x" as
 // A Stage's: checked by a Stage's keys, and given to a Stage's ward.
 const spinner = scene.createRuneWith({ animate: { opacity: 1 } }, { spin: (): void => undefined })
 export const spinnerSpins: void = spinner.spin()
-export const spinnerInAScene: HookWard = scene.createWard(crate, spinner)
+export const spinnerInAScene: StageHookWard = scene.createWard(crate, spinner)
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes, where it's written.
 export const popsWithApiInAScene = scene.createRuneWith({ pop: true }, { spin: (): void => undefined })

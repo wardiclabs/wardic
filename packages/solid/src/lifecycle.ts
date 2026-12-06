@@ -42,6 +42,12 @@ import * as Spine from "@wardic/core/unstable/Spine"
 import { CLIENT_ONLY } from "./solid-reactivity.ts"
 import { eachOf, type Listener, Waiters, whenOf } from "./waiters.ts"
 
+/**
+ * Where a ward with no state of its own keeps its {@link Lifecycle}: a Stage's (the Stage round's Q9),
+ * not enumerable, so a spread never sees it. What the hooks' reads and exits hear it by (`lifecycleOf`).
+ */
+export const LIFECYCLE: unique symbol = Symbol("wardic.lifecycle")
+
 /** The gesture layers that were on for an animation: `whileHover`'s, `whileTap`'s and `whileDrag`'s (a drag, or a keyboard reorder's lift). */
 export interface WardGestures {
   readonly hover: boolean

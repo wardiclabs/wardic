@@ -52,7 +52,7 @@ import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import { misuse, report } from "../diagnostics.ts"
-import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
+import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
@@ -94,7 +94,8 @@ export type HookWard = Ward & WardReads & {
    * A ward made inside what a presence component takes away hears its own too, after its component
    * has ended (PW1): Solid ends it as its exit starts, before the leave is told. So listen with `next`
    * or `each`, which outlive the component; an effect over `when`, made there, has ended with it (PW4),
-   * which development reports, `WARDIC_EXIT_WHEN_UNDER_PRESENCE`. Not told on a Stage in this probe.
+   * which development reports, `WARDIC_EXIT_WHEN_UNDER_PRESENCE`. A Stage's hook ward tells its own
+   * too (`StageHookWard`, `hooks/stage.ts`).
    */
   next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
   /** Every `name` of its exits from the call on, for a `for await`. */
@@ -492,13 +493,14 @@ export const tellingExits = (ward: Ward, state: ShowState): void => {
  * ward with a `show` of its own has it called from the one its place in the layout has ({@link popping}).
  */
 const exitsOf = (ward: Ward): ((now: Seen) => void) => {
-  const sensed = sensedOf(ward)
+  // A client's ward's, or a Stage's (the Stage round's Q9).
+  const lifecycle = lifecycleOf(ward)
   let was: Seen | undefined
   let leaving = false
   const tell = (name: ExitEvent): void => {
     // A server's ward has no lifecycle, and nothing leaves there.
-    if (Predicate.isUndefined(sensed)) return
-    sensed.lifecycle.exited(name)
+    if (Predicate.isUndefined(lifecycle)) return
+    lifecycle.exited(name)
   }
   const settle = (now: Seen): void => {
     const before = was

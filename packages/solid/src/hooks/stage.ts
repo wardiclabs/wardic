@@ -9,6 +9,8 @@
  *
  * - **What carries over as it is:** runes and how they join, `show` with its exit and `mounted()`,
  *   `enter: false`, a list's rows kept until their exit lands, and one value at a time.
+ * - **Its ward is a type of its own** ({@link StageHookWard}): the reads of the gestures a scene's
+ *   Subject has, its own state, and its exits told beside its Stage's events.
  * - **A Subject is a rune's `subject`,** or given first. A row's is a function of the row, since each
  *   item has its own: `createWards(list, (row) => ({ subject: row.item.mesh }), config)`.
  * - **What doesn't:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no
@@ -38,8 +40,9 @@
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect } from "solid-js"
 import type * as Config from "@wardic/core/unstable/Config"
-import type { Stage, StageDragConfig, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWardConfig } from "../stage.ts"
+import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import type { Ward } from "../ward.tsx"
+import type { WardReads } from "./reads.ts"
 import {
   type ApiFor,
   type CarriedRune,
@@ -61,8 +64,8 @@ import {
   type WardicKeys,
 } from "./rune.ts"
 import { attending, runeRefsOf } from "./refs.ts"
-import { type HookWard, type HookWardOf, showing, type ShowState, showState, type WardMaker, withMounted } from "./ward.ts"
-import { hookWardsOf, oneAtATime, type RowRune, type RowRunesGiven, type RowWard, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
+import { type ExitEvent, type ExitEvents, type HookWardOf, showing, type ShowState, showState, tellingExits, type WardMaker, withMounted } from "./ward.ts"
+import { hookWardsOf, oneAtATime, type Row, type RowRune, type RowRunesGiven, type StagePresenceSource, type WardsSource, type WardsValue } from "./wards.ts"
 
 /** What of a Stage its hooks need: what makes its wards, and what tells a Subject from a rune. */
 export type HookStage = Pick<Stage, "ward" | "isSubject">
@@ -239,6 +242,43 @@ type SubjectGiven<A extends ReadonlyArray<unknown>> = A extends readonly [infer 
 /** What a ward on a Stage takes, given its Subject: that Subject's values, and every Stage's where it has none in its types. */
 type TakenBy<Subject> = [Subject] extends [never] ? OnAStage : OnAStageOf<Subject>
 
+/** A ward's Subject, as its type reads it: the one it's given, or any Stage's where nothing says. */
+type WardSubject<Subject> = [Subject] extends [never] ? StageSubject : Subject
+
+/** An event a Stage's hook ward tells: its Stage's, and the exits of one a hook shows. */
+export type StageHookEvent = StageEvent | ExitEvent
+
+/** Each {@link StageHookEvent}'s info. */
+export type StageHookEvents = StageEvents & ExitEvents
+
+/**
+ * A ward the Stage's hooks made (the Stage round's Q9): a Stage's ward on its Subject `S`, with the
+ * reads of the gestures a Subject in a scene has, and what a hook that shows it tells.
+ *
+ * - **Its reads:** `hovering`, `pressing`, `dragging` and `animating`, as on the page. A scene's
+ *   Subject takes no focus and has no viewport, so it has no `focusing` or `viewing`.
+ * - **Its own state:** `mounted`, `shown` and `exiting`, as a page's ward has them.
+ * - **Its events:** its Stage's, by `next`, `each` and `when`, and `exitStart` and `exitComplete` for
+ *   one a hook shows (`show`, a list's row, a presence's value).
+ */
+export interface StageHookWard<S = StageSubject> extends Omit<StageWard<StageWardConfig, S>, "next" | "each" | "when">, Pick<WardReads, "hovering" | "pressing" | "dragging" | "animating"> {
+  /** Whether its Subject is on show: true while it's shown, and until its exit has landed. Always true for a ward with no `show`. */
+  readonly mounted: Accessor<boolean>
+  /** Whether it's shown: its `show`, false from the moment it starts to leave. Always true for a ward with no `show`. */
+  readonly shown: Accessor<boolean>
+  /** Whether it's leaving: from the moment it starts to leave until it has gone, or is shown again. */
+  readonly exiting: Accessor<boolean>
+  /** The next `name`: its Stage's event, or its exit's. */
+  readonly next: <E extends StageHookEvent>(name: E) => Promise<StageHookEvents[E]>
+  /** Every `name` from now on, for a `for await`. */
+  readonly each: <E extends StageHookEvent>(name: E) => AsyncIterable<StageHookEvents[E]>
+  /** Every `name`, as a memo for an effect. */
+  readonly when: <E extends StageHookEvent>(name: E) => Accessor<StageHookEvents[E]>
+}
+
+/** One row's ward: a Stage's list's, or its presence's value's. */
+export type StageRowWard<T, S = StageSubject> = StageHookWard<S> & Row<T>
+
 /**
  * `createWard(subject, ...runes)` on a Stage: its Subject first, or as a rune's `subject`, so it's
  * given one thing at least. One signature for both, so an error is the rune's own: with one overload
@@ -252,7 +292,7 @@ type TakenBy<Subject> = [Subject] extends [never] ? OnAStage : OnAStageOf<Subjec
 export type StageWardOf = <First extends object, Rest extends ReadonlyArray<object>>(
   first: SubjectOrFit<First, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>,
   ...runes: RunesGiven<Rest, TakenBy<SubjectGiven<readonly [First, ...Rest]>>>
-) => HookWard
+) => StageHookWard<WardSubject<SubjectGiven<readonly [First, ...Rest]>>>
 
 /**
  * The Subject a list's rows are given: a rune's own `subject`, or the one in what a function of the
@@ -267,7 +307,7 @@ type RowSubject<A extends ReadonlyArray<unknown>> = { readonly [I in keyof A]: A
 export type StageWardsOf = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<ReadonlyArray<T>> | WardsSource<T> | WardsValue<T>,
   ...runes: RowRunesGiven<T, A, TakenBy<RowSubject<A>>>
-) => Accessor<ReadonlyArray<RowWard<T>>>
+) => Accessor<ReadonlyArray<StageRowWard<T, WardSubject<RowSubject<A>>>>>
 
 /**
  * `createPresence(value, ...runes)` on a Stage: the ward of the value there, the one leaving until it
@@ -276,7 +316,7 @@ export type StageWardsOf = <T, A extends ReadonlyArray<unknown>>(
 export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(
   source: Accessor<T> | StagePresenceSource<T>,
   ...runes: RowRunesGiven<NonNullable<T>, A, TakenBy<RowSubject<A>>>
-) => Accessor<RowWard<NonNullable<T>> | undefined>
+) => Accessor<StageRowWard<NonNullable<T>, WardSubject<RowSubject<A>>> | undefined>
 
 /** The keys a Stage's ward doesn't take, which the hooks read for it: where a `show` ward leaves to. */
 const OMITTED: ReadonlySet<string> = new Set(["exit"])
@@ -324,7 +364,12 @@ const stageWardOf =
     const subject = made.own("subject")
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
-    if (Predicate.isNotUndefined(made.show)) createEffect(ward.when("settled"), state.landed)
+    if (Predicate.isNotUndefined(made.show)) {
+      createEffect(ward.when("settled"), state.landed)
+      // Its exits, told as a page's ward tells them (the Stage round's Q9): a list's rows and a
+      // presence's values are shown by a `show` of their own, so theirs are told here too.
+      tellingExits(ward, state)
+    }
     // Each rune's `ref`, handed its Subject while that's on show.
     attending(runeRefsOf(runes), subjectOnShow(subject, state))
     return withMounted(ward, state.mounted, state.shown)
@@ -340,20 +385,22 @@ export const stageHooksOf = (
   readonly createWards: StageWardsOf
   readonly createPresence: StagePresenceOf
 } => {
+  // The page's maker's type, so the list's own helpers take it: what it makes is a Stage's hook ward,
+  // which each hook below says by its own type.
   const raw = stageWardOf(stage) as HookWardOf
   // Its Subject first, as `ward(subject, config)` takes it: read as the rune that gives it. What's
   // given after it are runes, a Stage's by their types, and joined as every rune is, by their keys.
-  const createWard = ((...given: ReadonlyArray<object>): HookWard => {
+  const createWard = ((...given: ReadonlyArray<object>) => {
     const [first, ...rest] = given
     const runes = rest as ReadonlyArray<Rune>
     if (stage.isSubject(first)) return raw({ subject: first }, ...runes)
     return raw(first as Rune, ...runes)
-  }) as StageWardOf
+  }) as unknown as StageWardOf
   // Its rows' runes are a Stage's by their types too: the list's own helpers join them by their keys.
-  const createPresence = <T>(source: Accessor<T> | StagePresenceSource<T>, ...runes: ReadonlyArray<unknown>): Accessor<RowWard<NonNullable<T>> | undefined> => {
+  const createPresence = (<T>(source: Accessor<T> | StagePresenceSource<T>, ...runes: ReadonlyArray<unknown>) => {
     const rows = oneAtATime(raw, source, runes as ReadonlyArray<RowRune<NonNullable<T>>>)
     return () => rows()[0]
-  }
+  }) as unknown as StagePresenceOf
   // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
-  return { createRune: stageRune, createRuneWith: stageRuneWithApi, createWard, createWards: hookWardsOf<OnAStage>(raw) as StageWardsOf, createPresence }
+  return { createRune: stageRune, createRuneWith: stageRuneWithApi, createWard, createWards: hookWardsOf<OnAStage>(raw) as unknown as StageWardsOf, createPresence }
 }

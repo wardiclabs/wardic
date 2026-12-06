@@ -307,6 +307,28 @@ const typedHooks = (scene: ReturnType<typeof stageHooksOf>, pageRune: typeof cre
   scene.createWards(cubes, (row) => ({ subject: row.item, animate: { roughness: 0.2 } }), glints)
   // @ts-expect-error: a mesh has no `fov`, in what a function of the row gives.
   scene.createWards(cubes, (row) => ({ subject: row.item, animate: { fov: 30 } }))
+
+  // SM8 (the Stage round's Q9): a Stage's hook ward reads the gestures a scene's Subject has, and its own state.
+  const lit = scene.createWard(cube, { show: () => true, animate: { roughness: 0.2 } })
+  const reads: ReadonlyArray<boolean> = [lit.hovering(), lit.pressing(), lit.dragging(), lit.animating(), lit.mounted(), lit.shown(), lit.exiting()]
+  void reads
+  // @ts-expect-error: a scene's Subject takes no focus,
+  void lit.focusing
+  // @ts-expect-error: and has no viewport.
+  void lit.viewing
+  // Its exits beside its Stage's events, and its `read` its Subject's.
+  const exits: ReadonlyArray<Promise<unknown>> = [lit.next("exitStart"), lit.next("exitComplete"), lit.next("hoverStart"), lit.next("tap")]
+  void exits
+  const roughness: number = lit.read("roughness")()
+  void roughness
+  // @ts-expect-error: an event a scene's Subject never tells.
+  void lit.next("viewportEnter")
+  // A list's rows are the Stage's hook wards too.
+  const rows = scene.createWards(cubes, (row) => ({ subject: row.item }))
+  const rowHovers: ReadonlyArray<boolean> = rows().map((row) => row.hovering())
+  void rowHovers
+  // @ts-expect-error: a row's Subject takes no focus either.
+  void rows()[0]?.focusing
 }
 
 it("TY1: the typed calls compile", () => {

@@ -45,7 +45,7 @@ import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, createMemo, createSignal, DEV, getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
 import { followAtom } from "./bridge.tsx"
-import { Lifecycle, type WardElement } from "./lifecycle.ts"
+import { LIFECYCLE, Lifecycle, type WardElement } from "./lifecycle.ts"
 import { CLIENT_ONLY, CLIENT_ONLY_SYNC, CLIENT_ONLY_SYNC_DEFERRED } from "./solid-reactivity.ts"
 import type { SceneObjectEvents, SceneWard, Stage, StageDrag, StageDragConfig, StageWard, StageWardConfig } from "./stage.ts"
 import { GraphParent, provide, type StageGraph } from "./stage-graph.ts"
@@ -783,7 +783,7 @@ const wardOn = (
       if (Bool.not(isExitEvent(name))) return undefined
       return UndefinedOr.map(side, (s) => s.exits)
     }
-    return {
+    const made = {
       held,
       settled: () => lifecycle.read(),
       tapped: () => lifecycle.tapped(),
@@ -795,6 +795,8 @@ const wardOn = (
       read: read as SceneWard["read"],
       atom,
     } as SceneWard
+    // Its lifecycle, for the hooks' reads and the exits they tell (the Stage round's Q9).
+    return Object.defineProperty(made, LIFECYCLE, { value: lifecycle })
   }
 
 /**

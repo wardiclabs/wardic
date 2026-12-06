@@ -31,8 +31,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, flush } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import type { HookWard } from "../src/hooks/index.ts"
-import { type StageKeys, stageHooksOf, type StageRune } from "../src/hooks/stage.ts"
+import { type StageHookWard, type StageKeys, stageHooksOf, type StageRune } from "../src/hooks/stage.ts"
 
 interface Box {
   readonly isBox: true
@@ -143,7 +142,7 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
     const { hooks, frames } = makeStage()
     const crate = box("crate")
     const [shown, setShown] = createSignal(true)
-    let made!: HookWard
+    let made!: StageHookWard<Box>
     const Crate = () => {
       made = hooks.createWard(crate, { show: shown, initial: { x: 0 }, animate: { x: 100 }, transition: LINEAR })
       return undefined

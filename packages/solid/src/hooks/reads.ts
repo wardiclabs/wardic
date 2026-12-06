@@ -40,7 +40,7 @@ import type { Lifecycle } from "../lifecycle.ts"
 import { useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { Listener } from "../waiters.ts"
-import { type AnyWard, sensedOf, type Ward } from "../ward.tsx"
+import { type AnyWard, keepsState, lifecycleOf, sensedOf, type Ward } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
 import { keptFor } from "./kept.ts"
 
@@ -74,9 +74,10 @@ interface ReadsOf {
 
 /**
  * What `ward`'s reads go by, of what the hooks keep of it (`kept.ts`): none for a ward they didn't
- * make, or one with no Features of its own. For a ward with a state of its own, a client's.
+ * make, or one with no Features of its own: a Stage's, with no state of its own, among them.
  */
 const readsOf = (ward: object): ReadsOf | undefined => {
+  if (!keepsState(ward)) return undefined
   const kept = keptFor(ward)
   if (Predicate.isUndefined(kept)) return undefined
   const ask = kept.ask
@@ -137,12 +138,13 @@ const gesture = (ward: AnyWard, name: Read, feature: AutoFeature | undefined, li
   // A build-time flag: a server's ward has no lifecycle, and rests at `false`.
   if (isServer) return constFalse
   return kept(ward, name, () => {
-    const sensed = sensedOf(ward)
-    if (Predicate.isUndefined(sensed)) return constFalse
+    // A Stage's ward too: its gestures come through its scene's input, on no element.
+    const lifecycle = lifecycleOf(ward)
+    if (Predicate.isUndefined(lifecycle)) return constFalse
     const of = readsOf(ward)
     if (Predicate.isNotUndefined(of) && Predicate.isNotUndefined(feature)) of.ask(feature)
     const [value, setValue] = createSignal(false)
-    listen(sensed.lifecycle, (now) => void setValue(now))
+    listen(lifecycle, (now) => void setValue(now))
     return value
   })
 }

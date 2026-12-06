@@ -24,6 +24,7 @@
 // colour management applies.
 import * as UnitScale from "@wardic/core/UnitScale"
 import * as Arr from "effect/Array"
+import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as Result from "effect/Result"
@@ -218,27 +219,51 @@ const throughVariant = (variant: unknown, f: (given: unknown) => unknown): unkno
   return f(variant)
 }
 
+/** `variants` on the Subject now: each variant's values, a function's as it's called. */
+const splitVariants = (subjectNow: () => unknown, value: unknown): unknown => {
+  if (!Predicate.isObject(value)) return value
+  return Rec.map(value as Readonly<Record<string, unknown>>, (variant) => throughVariant(variant, (given) => splitTargetValue(subjectNow, given)))
+}
+
+/** How a ward's config's `key` is split on the Subject now: a target's values, `transition`'s colour entries, each variant's; any other key as it is. */
+const splitterOf = (subjectNow: () => unknown, key: string): ((value: unknown) => unknown) => {
+  if (TARGET_KEYS.has(key)) return (value) => throughAccessor(value, (given) => splitTargetValue(subjectNow, given))
+  if (key === "transition") return (value) => throughAccessor(value, (given) => splitTransition(subjectNow, given))
+  if (key === "variants") return (value) => splitVariants(subjectNow, value)
+  return identity
+}
+
+/** Whether `config` gives `key` by a getter: what the hooks' runes join into. */
+const isGetter = (config: object, key: string): boolean => {
+  const descriptor = Object.getOwnPropertyDescriptor(config, key)
+  if (Predicate.isUndefined(descriptor)) return false
+  return Predicate.isNotUndefined(descriptor.get)
+}
+
 /**
  * A ward's config on a scene's Subject, each colour key split into its channels in linear light,
  * as a call's are (`splitCall`): each target's values, an accessor's as it's read, each variant's (a
  * function's as it's called), and the transition's colour entries. `subjectNow` is the Subject now, read
  * as each is split, so an accessor Subject's colours are its current one's. Every other key is as given.
+ *
+ * A key given by a getter stays one, split as it's read: the hooks' runes join into a config of
+ * getters, `show`'s exit among what they read. Copied, a getter was read once, and a `show` ward on a
+ * scene never left for its exit (the Stage round's step 1).
  */
 // #885.
 export const splitConfig = (subjectNow: () => unknown, config: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
-  const out: Record<string, unknown> = { ...config }
+  const out: Record<PropertyKey, unknown> = {}
   Arr.forEach(Rec.keys(config), (key) => {
-    const value = config[key]
-    if (TARGET_KEYS.has(key)) {
-      out[key] = throughAccessor(value, (given) => splitTargetValue(subjectNow, given))
+    const split = splitterOf(subjectNow, key)
+    if (isGetter(config, key)) {
+      Object.defineProperty(out, key, { get: () => split(config[key]), enumerable: true })
       return
     }
-    if (key === "transition") {
-      out[key] = throughAccessor(value, (given) => splitTransition(subjectNow, given))
-      return
-    }
-    if (key !== "variants" || !Predicate.isObject(value)) return
-    out[key] = Rec.map(value as Readonly<Record<string, unknown>>, (variant) => throughVariant(variant, (given) => splitTargetValue(subjectNow, given)))
+    out[key] = split(config[key])
+  })
+  // A mark kept by a symbol is carried as it is, as a spread carried it.
+  Arr.forEach(Object.getOwnPropertySymbols(config), (mark) => {
+    out[mark] = (config as Readonly<Record<PropertyKey, unknown>>)[mark]
   })
   return out
 }
