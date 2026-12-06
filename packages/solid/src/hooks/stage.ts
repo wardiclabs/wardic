@@ -41,7 +41,7 @@
  */
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constVoid, identity } from "effect/Function"
+import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -674,8 +674,9 @@ export const stageListsOf = (stage: HookStage): StageListMembers => {
     const rows = oneAtATime(raw, source, runes as ReadonlyArray<RowRune<NonNullable<T>>>)
     return () => rows()[0]
   }) as unknown as StagePresenceOf
-  // The list's own hook, its rows' runes typed by their Subject where the page's are by the page.
-  return { createWards: hookWardsOf<OnAStage>(raw) as unknown as StageWardsOf, createPresence }
+  // The list's own hook, its rows' runes typed by their Subject where the page's are by the page. Its
+  // rows don't pop, so it measures none, and carries none of the page's measuring.
+  return { createWards: hookWardsOf<OnAStage>(raw, constUndefined) as unknown as StageWardsOf, createPresence }
 }
 
 /** A Stage's grip, as a rune (the Stage round's Q15): its Subject, while that's on show, one its row's drag starts from. */

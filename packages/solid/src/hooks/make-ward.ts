@@ -36,7 +36,7 @@ import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageConfigSettings, type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
 import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
-import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf } from "./wards.ts"
+import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf, popBoxNow } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
 export type Elements = (kind: WardInternals, createWard: HookWardOf) => W
@@ -120,7 +120,7 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
   // The layout hooks are there at runtime whatever its Features: its type shows them only with `layout`.
   const hooks = {
     createWard: hookWardOf(begin),
-    createWards: hookWardsOf(rawWardOf(begin)),
+    createWards: hookWardsOf(rawWardOf(begin), popBoxNow),
     useAnimateLayout: brought(animateLayout),
     createInstantLayoutTransition: brought(instantLayoutTransition),
     createResetProjection: brought(resetProjection),
@@ -204,7 +204,7 @@ export const createWard: HookWardOf = /*#__PURE__*/ hookWardOf(auto)
  * A ward for each item of a list, kept until its exit has landed: {@link createWard}'s, for a list.
  * Made where the list is drawn, as a ward is, from runes made once.
  */
-export const createWards: HookWardsOf = /*#__PURE__*/ hookWardsOf(/*#__PURE__*/ rawWardOf(auto))
+export const createWards: HookWardsOf = /*#__PURE__*/ hookWardsOf(/*#__PURE__*/ rawWardOf(auto), popBoxNow)
 
 /**
  * One ward at a time, for a value that changes: the last one leaves, then the new one enters. Made

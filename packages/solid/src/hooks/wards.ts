@@ -47,7 +47,7 @@
 import { type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constFalse, constTrue, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -244,8 +244,15 @@ const mayShow = <T>(rune: RowRune<T>): boolean => {
   return "show" in rune
 }
 
-/** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed. */
-export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
+/**
+ * How a list measures a row that pops as it starts to leave: where its Subject is now, pinned by its
+ * anchors. The page's measures its element ({@link popBoxNow}); a Stage's rows don't pop, so a Stage's
+ * lists hand none, and carry none of the page's measuring.
+ */
+export type PopMeasure = (ward: unknown, anchors: PopAnchors) => PopBox | undefined
+
+/** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed, measured by `measure` as it pops. */
+export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, runes: ReadonlyArray<RowRune<T>>, measure: PopMeasure): Accessor<ReadonlyArray<RowWard<T>>> => {
   // Known once for the list: whether any of its rows can be hidden with its item still in the list.
   const ownShow = Arr.some(runes, mayShow)
   /** The function a row's ward is made by: the list's, or its item's own. */
@@ -443,7 +450,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     Arr.forEach(order, (entry) => {
       const leaving = leavingIn(entry, now)
       const anchors = popAnchorsFor(entry.ward)
-      if (leaving && !entry.popped.leaving && Predicate.isNotUndefined(anchors)) entry.popped.box = popBoxNow(entry.ward, anchors)
+      if (leaving && !entry.popped.leaving && Predicate.isNotUndefined(anchors)) entry.popped.box = measure(entry.ward, anchors)
       if (!leaving) entry.popped.box = undefined
       entry.popped.leaving = leaving
     })
@@ -513,27 +520,30 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
   return Object.defineProperties(list, { next: { value: handle.next }, when: { value: handle.when } }) as unknown as Accessor<ReadonlyArray<RowWard<T>>> & Leaving
 }
 
-/** `createWards` over a `createWard`: each row's ward is that function's. `Taken` is where its wards are, for its rows' types. */
 /** How a source's items are matched: by its `key`, or each by itself. */
 const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknown) => {
   if (Predicate.isUndefined(key)) return identity
   return key
 }
 
-/** Where `ward`'s element is now, pinned by `anchors`, as a list measures a row that pops: nowhere for one on none. */
-const popBoxNow = (ward: Parameters<typeof sensedOf>[0], anchors: PopAnchors): PopBox | undefined => {
+/** Where `ward`'s element is now, pinned by `anchors`, as a list on the page measures a row that pops: nowhere for one on none. */
+export const popBoxNow: PopMeasure = (ward, anchors) => {
   const el = untrack(() => UndefinedOr.map(sensedOf(ward), (sensed) => sensed.element()))
   if (Predicate.isUndefined(el)) return undefined
   return popBoxOf(el, anchors, undefined)
 }
 
-export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWardOf): HookWardsOf<Taken> => {
+/**
+ * `createWards` over a `createWard`: each row's ward is that function's, a row that pops measured by
+ * `measure` (the page's {@link popBoxNow}). `Taken` is where its wards are, for its rows' types.
+ */
+export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWardOf, measure: PopMeasure): HookWardsOf<Taken> => {
   const wards = <T>(source: Accessor<ReadonlyArray<T>> | (WardsSource<T> & AffectsLayout) | (WardsValue<T> & AffectsLayout), ...runes: ReadonlyArray<RowRune<T>>): Accessor<ReadonlyArray<RowWard<T>>> => {
-    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes)
+    if (Predicate.isFunction(source)) return rowsOf(ward, source, { key: identity, initial: undefined, waits: false }, runes, measure)
     const affectsLayout = source.affectsLayout
     // One value: the list of it alone, so the value it replaces is a row that leaves beside the one that comes.
-    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false, affectsLayout }, runes)
-    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: source.wait === true, affectsLayout }, runes)
+    if ("value" in source) return rowsOf(ward, listOfOne(source.value) as Accessor<ReadonlyArray<T>>, { key: keyOf(source.key), initial: source.initial, waits: false, affectsLayout }, runes, measure)
+    return rowsOf(ward, source.each, { key: keyOf(source.key), initial: source.initial, waits: source.wait === true, affectsLayout }, runes, measure)
   }
   return wards as HookWardsOf<Taken>
 }
@@ -553,12 +563,12 @@ const listOfOne =
 /**
  * `source`'s value as a list of one, over the wards `ward` makes of `runes`: each new value's row waits
  * for the last one's to go. A Stage's presence (`stage.ts`), whose ward moves its Subject from the
- * moment it's made, so each value has a ward of its own. The page's presence takes one ward instead
- * ({@link hookPresence}).
+ * moment it's made, so each value has a ward of its own, and no row pops. The page's presence takes one
+ * ward instead ({@link hookPresence}).
  */
 export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, runes: ReadonlyArray<RowRune<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
   const { options, value } = stagePresenceOf(source)
-  return rowsOf(ward, listOfOne(value), { key: keyOf(options.key), initial: options.initial, waits: true }, runes)
+  return rowsOf(ward, listOfOne(value), { key: keyOf(options.key), initial: options.initial, waits: true }, runes, constUndefined)
 }
 
 /** A Stage's presence source as its options and its value: none of the first for one given as its value alone. */

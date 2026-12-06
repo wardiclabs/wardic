@@ -265,7 +265,20 @@ const GATE = 1.01
 // 0.7, 0.4 and 0.4), `s1-batch` the nearest app to the gate at +0.70%. #1086's `calc()` (#1089) all five by 0.3,
 // 0.2, 0.3, 0.1 and 0.1, `f-slim`'s rounded up past what it measured (main's own 0.2, 0.2, 0.2, none and 0.1),
 // `s1-colors` the nearest app to the gate at +0.33%.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 101.1, "s2-slim": 140.9, "f-slim": 204.5, "t2-stage": 249.5, "t2-features": 257.6 }
+// The Stage round (solid-next, 2026-12-05, the owner's word at its check-in): `t2-stage` and `t2-features` raised by
+// what they grew over the round's base (20fcad9a), 8.7 and 7.1 KB, so each keeps its room: the members every Stage
+// carries now (Q19), `stage.createWard` and its hooks' ward and runes 4.7 of it, the rest `createFrameEffect`,
+// `animate` and `member`, which a scene that uses none still carries. The members' own apps, `t2-members` and
+// `t2-members-features` (Q18), at their sizes with `t2-stage`'s room, rounded up: 257.9 and 262.3 as they ship.
+const BUDGETS: Readonly<Record<string, number>> = {
+  "s1-slim": 101.1,
+  "s2-slim": 140.9,
+  "f-slim": 204.5,
+  "t2-stage": 258.2,
+  "t2-features": 264.7,
+  "t2-members": 258.0,
+  "t2-members-features": 262.4,
+}
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -288,17 +301,21 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 101.1, "s2-slim":
  * Main merged in again (2026-12-05), a PR at a time, each raising these by what they grew, to the nearest 0.1 KB,
  * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB, #1086's three commits (#1088) 0.6 to 0.7, its
  * `calc()` (#1089) 0.2 to 0.3.
+ * The Stage round (solid-next, 2026-12-05, the owner's word at its check-in) put four over theirs, each by under
+ * 0.1 KB: those four raised by what they grew over the round's base (20fcad9a), 0.3 KB to the nearest 0.1. It's
+ * the shared reads hearing a Stage's ward by the lifecycle it keeps (`LIFECYCLE`, `lifecycleOf`), which every
+ * hooks ward's reads carry. The others grew as much and kept their room, under their budgets still.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 145.3,
+  "s2-colors": 145.6,
   "s2-layout": 164.1,
   "s2-hover": 145.8,
   "s2-drag": 152.5,
   "s2-dom-animation": 147.6,
-  "s2-dom-max": 181.7,
+  "s2-dom-max": 182.0,
   "s2-scroll": 149.4,
-  "s2-reorder": 188.9,
-  "s2-routes": 153.3,
+  "s2-reorder": 189.2,
+  "s2-routes": 153.6,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
@@ -750,6 +767,16 @@ render(() => <App />, document.body)
 const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/ObjectRenderer.ts"]
 
 /**
+ * The page's pop measuring: where a leaving row's element is, pinned as it pops (`PresenceController`'s `popBoxOf`), and
+ * the layout box and appear slot it measures by. A Stage's rows don't pop, so a scene's lists carry none of it (the
+ * Stage round's check-in, Q4).
+ */
+const PAGE_POP_SOURCES: ReadonlyArray<string> = ["packages/dom/src/unstable/PresenceController.ts", "packages/dom/src/internal/layout-box.ts", "packages/dom/src/internal/appear-slot.ts"]
+
+/** What a scene's members apps must not ship: plain objects' renderer, and the page's pop measuring. */
+const MEMBERS_NOT_BUNDLED: ReadonlyArray<string> = [...PLAIN_OBJECTS_SOURCES, ...PAGE_POP_SOURCES]
+
+/**
  * The hooks' own sources, which an app that uses neither the hooks nor the main entry's `w.<tag>` (their
  * utility) never calls (probe: behaviour-runes, the size grill's Q10): unmarked, `w.tsx`'s `w` kept them in
  * an app that imported that module for `createWardic`'s `wOf` alone. The Complete element's and the Batches'
@@ -808,8 +835,8 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
   { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
   { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
-  { name: "t2-members", binding: "three-solid2", source: threeMembers(), notBundled: PLAIN_OBJECTS_SOURCES },
-  { name: "t2-members-features", binding: "three-solid2", source: threeMembersFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
+  { name: "t2-members", binding: "three-solid2", source: threeMembers(), notBundled: MEMBERS_NOT_BUNDLED },
+  { name: "t2-members-features", binding: "three-solid2", source: threeMembersFeatures(), notBundled: MEMBERS_NOT_BUNDLED },
 ]
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.
