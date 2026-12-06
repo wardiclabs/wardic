@@ -39,7 +39,7 @@ import * as DomProbe from "./DomProbe.ts"
 import * as DomRenderer from "./DomRenderer.ts"
 import { LateFramesDomLive } from "./internal/clock.ts"
 
-export const VERSION = "1.5.0-next.5"
+export const VERSION = "1.5.0-next.6"
 
 export * as DomBatch from "./DomBatch.ts"
 export * as DomClock from "./DomClock.ts"

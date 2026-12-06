@@ -20,6 +20,8 @@
     "@wardic/three": "1.4.0"
   },
   "changesets": [
+    "rune-exits-under-presence",
+    "solid-next-before-after-dragging",
     "solid-next-core-dom",
     "solid-next-deprecations",
     "solid-next-diagnostics-core-dom",
@@ -29,12 +31,33 @@
     "solid-next-hooks",
     "solid-next-hover-unannounced",
     "solid-next-install-alone",
+    "solid-next-merge-1092-budgets",
+    "solid-next-pan-card-quick-release",
     "solid-next-presence-skill",
     "solid-next-presence-stuck",
+    "solid-next-stage-animate-three",
+    "solid-next-stage-animate",
+    "solid-next-stage-dev-messages",
+    "solid-next-stage-function-runes",
+    "solid-next-stage-grips",
+    "solid-next-stage-hook-ward-three",
+    "solid-next-stage-hook-ward",
+    "solid-next-stage-lists-no-pop",
+    "solid-next-stage-member",
+    "solid-next-stage-members-three",
+    "solid-next-stage-members",
+    "solid-next-stage-pan",
+    "solid-next-stage-review",
+    "solid-next-stage-scene-lab",
+    "solid-next-stage-size-apps",
+    "solid-next-storefront-measured-rune",
+    "solid-next-storefront-scenes-members",
     "solid-next-style-check-subject",
     "solid-next-subject-ward-skill",
     "solid-next-ward-subject-core",
     "solid-next-ward-subject",
-    "solid-next-wide-colour-var"
+    "solid-next-wide-colour-var",
+    "taken-late-exits",
+    "ward-on"
   ]
 }
