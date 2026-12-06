@@ -46,7 +46,7 @@ import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
-import { eachOf, Waiters, whenOf } from "../waiters.ts"
+import { eachOf, type Waitable, Waiters, whenOf } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
@@ -2834,3 +2834,104 @@ export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false
 
 /** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
 export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true) as HookWardOf
+
+// ─── PROBE (callback form, #1099's grill Q10): throwaway, on probe/ward-event-callbacks only. ──────────────
+
+/** PROBE: an owner the probe keeps for the page, made as the module loads: what a listener's root is parented to. */
+const PROBE_OWNER = createRoot(() => getOwner())
+
+/** PROBE: the source `name` is told on for `ward`: under a presence's watch for its exits, else its lifecycle. */
+const probeSourceOf = (ward: object, name: string): Waitable<Record<string, unknown>> | undefined => {
+  const on = onOf(ward as Ward)
+  const kept = keptFor(on)
+  if (EXIT_NAMES.has(name) && Predicate.isNotUndefined(kept) && Predicate.isNotUndefined(kept.watched) && !takenNow(kept)) return kept.watched.waiters as unknown as Waitable<Record<string, unknown>>
+  return lifecycleOf(on) as unknown as Waitable<Record<string, unknown>> | undefined
+}
+
+/** PROBE: runs `start` now, or, in a function rune's body, as `createWard` hands the ward back. */
+const probeStartOf = (ward: object, start: () => void): void => {
+  const starts = UNFINISHED.get(onOf(ward as Ward))
+  if (Predicate.isNotUndefined(starts)) {
+    starts.push(start)
+    return
+  }
+  start()
+}
+
+/** PROBE A: a plain listener: `fn` called as each `name` is told, owner-free; stopped by the stop, or the source's end. */
+export const probeListenA = (ward: object, name: string, fn: (value: unknown) => void): (() => void) => {
+  let stop: () => void = constVoid
+  let stopped = false
+  probeStartOf(ward, () => {
+    if (stopped) return
+    const source = probeSourceOf(ward, name)
+    if (Predicate.isUndefined(source)) return
+    stop = source.listen(name, { next: fn, error: constVoid })
+  })
+  return () => {
+    stopped = true
+    stop()
+  }
+}
+
+/**
+ * PROBE B: a Solid effect over the event under a root the probe keeps, parented to the page's owner (not the
+ * component, and not null, which Solid refuses in an effect callback); `fn` run under that root's owner; the
+ * root disposed by the stop, or as the source ends.
+ */
+export const probeListenB = (ward: object, name: string, fn: (value: unknown) => void): (() => void) => {
+  let dispose: () => void = constVoid
+  let stopped = false
+  probeStartOf(ward, () => {
+    if (stopped) return
+    const source = probeSourceOf(ward, name)
+    if (Predicate.isUndefined(source)) return
+    runWithOwner(PROBE_OWNER, () =>
+      createRoot((end) => {
+        dispose = end
+        const owner = getOwner()
+        createEffect(whenOf(source, name), (value) => {
+          runWithOwner(owner, () => fn(value))
+        })
+        source.wait("__probe_end__").then(constVoid, () => end())
+      }),
+    )
+  })
+  return () => {
+    stopped = true
+    dispose()
+  }
+}
+
+/**
+ * PROBE C: A's direct call, run under an owner the probe keeps for the listener (a root parented to the page's
+ * owner), so what `fn` makes is owned; that owner disposed by the stop, or as the source ends. No effect.
+ */
+export const probeListenC = (ward: object, name: string, fn: (value: unknown) => void): (() => void) => {
+  let stop: () => void = constVoid
+  let dispose: () => void = constVoid
+  let stopped = false
+  probeStartOf(ward, () => {
+    if (stopped) return
+    const source = probeSourceOf(ward, name)
+    if (Predicate.isUndefined(source)) return
+    const owner = runWithOwner(PROBE_OWNER, () =>
+      createRoot((end) => {
+        dispose = end
+        return getOwner()
+      }),
+    )
+    stop = source.listen(name, { next: (value) => void runWithOwner(owner, () => fn(value)), error: constVoid })
+    source.wait("__probe_end__").then(constVoid, () => dispose())
+  })
+  return () => {
+    stopped = true
+    stop()
+    dispose()
+  }
+}
+
+/** PROBE: tells `ward`'s lifecycle `name` (batching check). */
+export const probeTell = (ward: object, name: "exitStart" | "exitComplete"): void => {
+  UndefinedOr.map(lifecycleOf(onOf(ward as Ward)), (lifecycle) => lifecycle.exited(name))
+}
