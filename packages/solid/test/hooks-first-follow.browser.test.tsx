@@ -12,8 +12,11 @@
 //   followed as a plain one is, with nothing said: its follower takes the names its function gives.
 //   Written after the fix, and seen to fail with the hooks' word on carrying taken out; its "nothing
 //   said" seen to fail where a function rune was read as naming nothing (the review's).
+// - FO5 (#1099): a follower with an exit of its own, taken by its leader as that leaves (Q12), hears its exits:
+//   its start as the leader begins to leave, its end as its own exit lands, by `next` and by an effect over
+//   `when`, its component staying.
 import type { JSX } from "@solidjs/web"
-import { createSignal } from "solid-js"
+import { createEffect, createSignal, flush, Show } from "solid-js"
 import { describe, expect, it, type MockInstance, vi } from "vitest"
 import { createRune, createWard } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
@@ -144,5 +147,41 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
     } finally {
       warn.mockRestore()
     }
+  })
+
+  it("FO5 (#1099): a follower with an exit of its own, taken by its leader as that leaves, hears its exits by next, and by an effect over when, its component staying", async () => {
+    const [open, setOpen] = createSignal(true)
+    const heard: Array<string> = []
+    const Panel = (): JSX.Element => {
+      const leader = createWard({ show: open, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.05 } })
+      const follower = createWard({ follow: leader, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      follower.next("exitStart").then(
+        () => void heard.push("next: exitStart"),
+        () => void heard.push("next: exitStart, rejected"),
+      )
+      follower.next("exitComplete").then(
+        () => void heard.push("next: exitComplete"),
+        () => void heard.push("next: exitComplete, rejected"),
+      )
+      createEffect(follower.when("exitStart"), () => void heard.push("when: exitStart"))
+      createEffect(follower.when("exitComplete"), () => void heard.push("when: exitComplete"))
+      return (
+        <Show when={leader.mounted()}>
+          <section data-part="leader" {...leader}>
+            <p data-part="follower" {...follower}>
+              f
+            </p>
+          </section>
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => <Panel />)
+    await until(() => host.querySelector('[data-part="follower"]') !== null, 2000, "the follower on the page")
+    setOpen(false)
+    flush()
+    await until(() => heard.length === 4, 3000, "its two exits, heard both ways")
+    expect([...heard].sort(), "each exit by next and by when").toEqual(["next: exitComplete", "next: exitStart", "when: exitComplete", "when: exitStart"])
+    expect(heard.indexOf("next: exitStart"), "its start before its end").toBeLessThan(heard.indexOf("next: exitComplete"))
+    unmount()
   })
 })

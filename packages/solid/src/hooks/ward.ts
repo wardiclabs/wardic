@@ -269,6 +269,11 @@ export interface ShowState {
    * reactive: read when its value comes back.
    */
   committed: boolean
+  /**
+   * Told once it's gone, before {@link gone}: its own exit's end, where it tells it as it lands (a ward taken
+   * late, {@link tellingLateExits}), so it's heard before whatever took the ward hears it's gone and ends it.
+   */
+  ownExitLanded: () => void
   /** Told once it's gone: its exit has landed and nothing holds it. A presence's cue for its next value. */
   gone: () => void
   /**
@@ -325,6 +330,7 @@ export const showState = (): ShowState => {
     affectsLayout: true,
     mountMoves: false,
     committed: false,
+    ownExitLanded: constVoid,
     gone: constVoid,
     letGo: constVoid,
     left: constVoid,
@@ -526,6 +532,36 @@ const exitsOf = (ward: Ward): ((now: Seen) => void) => {
 }
 
 /**
+ * How a ward taken late tells its own exits: one taken by a leaving row or presence value as what's inside
+ * it, or by its leader as one of its followers with an exit of its own. Told from where its `show` is wired,
+ * as a `show` ward's are, begun from shown, as it was until it was taken: the first run, which reads it
+ * leaving already, tells its start. Its end is told as its own exit lands ({@link ShowState.ownExitLanded}), in that
+ * same write, before what took it hears it has gone and ends with it: heard even where it's the last to land.
+ */
+// #1099: nothing told a ward taken late its exits, so its `next` rejected as what took it ended.
+const tellingLateExits = (ward: Ward, state: ShowState): ((now: Seen) => void) => {
+  const settle = exitsOf(ward)
+  settle({ shown: true, on: true })
+  state.ownExitLanded = () => settle({ shown: false, on: false })
+  return settle
+}
+
+/**
+ * How a ward taken late with nowhere to leave to tells its own exits (`takenAtOnce`): one with neither an
+ * `animate` nor an `exit`, a hover alone or nothing at all. Begun from shown, as it was until it was taken,
+ * so as it's taken, leaving with what took it, its start and its end are told together, now; and each time
+ * that's shown again and leaves after, by an effect over its state.
+ */
+// #1099's code review: it was taken by `takenAtOnce`, with no wiring of its own, and heard neither.
+const tellingExitsAtOnce = (ward: Ward, state: ShowState): void => {
+  const settle = exitsOf(ward)
+  settle({ shown: true, on: true })
+  const seen = (): Seen => ({ shown: state.shown(), on: state.onPage() })
+  settle(untrack(seen))
+  createEffect(seen, settle)
+}
+
+/**
  * Tells `name`, one of `ward`'s exits, to its watch as well, where it was made under a presence that one of
  * the hooks' has taken it from since: its `next`, `each` and `when` hear its exits there ({@link watchedExit}),
  * and the presence it was made under no longer tells them ({@link watchedUnder}).
@@ -625,6 +661,7 @@ export const showing =
       if (landedIn !== now) return
       if (state.holds > 0) return
       setExitedIn(now)
+      state.ownExitLanded()
       // Read as it's told: a presence that took the ward says what follows, in this same write.
       state.gone()
     }
@@ -2004,6 +2041,8 @@ const takenLate = (found: Ward, kept: Kept, shown: Accessor<boolean>): ShowState
   } finally {
     takingLate = false
   }
+  // With nowhere to leave to, it has no wiring to tell its exits from (#1099).
+  if (Predicate.isUndefined(take.runes)) runWithOwner(owner, () => tellingExitsAtOnce(found, take.state))
   // It ends with what took it, unless that comes back: it stays where its exit left it, as a list's
   // leaving row does, where it rested at its `initial`, and showed, its spread's `style` not read again.
   take.state.ends = () => !untrack(shown)
@@ -2291,7 +2330,9 @@ const takenLater =
     // What's inside its element leaves with it (Q20): a presence's value stays on the page as it leaves.
     state.sweeps = true
     const built = showing(state)(driven)
-    wiredFor(ward, state, driven, undefined)
+    // A ward taken late, by a leaving row or value or by its leader, tells its own exits (#1099).
+    const exits = Bool.match(takingLate, { onTrue: () => tellingLateExits(ward, state), onFalse: constUndefined })
+    wiredFor(ward, state, driven, exits)
     // A server's ward animates nothing and stays as it was made: it has no state to fix more over.
     if (keepsState(ward)) {
       fixLater(ward, wiredOf(takenWiring(built, keptOf(ward)), made.unentered, made.value, made.has))

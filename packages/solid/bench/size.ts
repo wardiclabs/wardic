@@ -285,10 +285,12 @@ const GATE = 1.01
 // #1098 (solid-next, 2026-12-06, the owner's word in its grill): `s2-slim` and the four Stage apps by what each grew
 // over `origin/solid-next` (2456b7dc), to the nearest 0.1 KB, 0.18 and 0.12 to 0.17 to two places: a function rune's
 // ward's `next`, `each` and `hold`, taken in its rune's body, hearing the ward it's part of, which every hooks ward
-// carries. `h2-ward` the nearest app to the gate at +0.2%.
+// carries. `h2-ward` the nearest app to the gate at +0.2%. #1099 (the owner's word in its grill), each by what it grew
+// over #1098's fix, to the nearest 0.1 KB: `s2-slim` by 0.1, 0.13 to two places, a ward taken late telling its own
+// exits; the four Stage apps hold, at 0.01 each.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 101.3,
-  "s2-slim": 141.6,
+  "s2-slim": 141.7,
   "f-slim": 204.7,
   "t2-stage": 258.4,
   "t2-features": 264.9,
@@ -324,18 +326,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * (`LIFECYCLE`, `lifecycleOf`), which every hooks ward's reads carry. #1098 (solid-next, 2026-12-06, the owner's
  * word in its grill), each by what it grew over `origin/solid-next` (2456b7dc), to the nearest 0.1 KB: 0.1 to 0.2,
  * 0.11 to 0.23 to two places, `s2-colors`' and `s2-scroll`'s 0.15 rounded up, a function rune's ward's members
- * taken in its rune's body hearing its finished ward.
+ * taken in its rune's body hearing its finished ward. #1099 (the owner's word in its grill), each by what it grew
+ * over #1098's fix, to the nearest 0.1 KB: 0.1 for all nine, 0.08 to 0.14 to two places, a ward taken late
+ * telling its own exits.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 146.0,
-  "s2-layout": 164.7,
-  "s2-hover": 146.5,
-  "s2-drag": 153.2,
-  "s2-dom-animation": 148.2,
-  "s2-dom-max": 182.5,
-  "s2-scroll": 150.2,
-  "s2-reorder": 189.6,
-  "s2-routes": 154.2,
+  "s2-colors": 146.1,
+  "s2-layout": 164.8,
+  "s2-hover": 146.6,
+  "s2-drag": 153.3,
+  "s2-dom-animation": 148.3,
+  "s2-dom-max": 182.6,
+  "s2-scroll": 150.3,
+  "s2-reorder": 189.7,
+  "s2-routes": 154.3,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

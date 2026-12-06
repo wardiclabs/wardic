@@ -93,6 +93,7 @@ function Layout(props: { children: JSX.Element }) {
 ## Leaving, heard
 
 - A ward hears its own `"exitStart"` and `"exitComplete"`; a list hears its own on what `createWards` returns.
+- A ward inside a leaving row or presence value, or a follower with an `exit` of its own, hears `"exitStart"` as that starts to leave and `"exitComplete"` as its own exit lands, its element staying until the row or value goes. One with neither an `animate` nor an `exit` hears both at once.
 - What a Subject does as its leave starts (inert, media paused, focus moved) is an effect over `when("exitStart")` where its component stays: a ward a hook shows (`show`, a row, a `createPresence`'s). Under a `<Presence>`, it's a `next("exitStart")`, above.
 - `ward.hold()`, taken there, keeps a leaving Subject on the page until the release it returns is called: for a save, a CSS transition, another library's exit. Work done at once needs none.
 

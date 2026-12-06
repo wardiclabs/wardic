@@ -28,6 +28,7 @@
 //   and a ward inside it both run their exits after the page's owner has ended, with nothing built for it.
 import { DomLive } from "@wardic/dom"
 import { createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
+import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
@@ -2706,7 +2707,182 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     expect(seen.atRest, `the view's twin, frame by frame from the close: ${seen.trace}`).toBe(false)
     unmount()
   })
+
+  /** A row that leaves with a fast and a slow ward inside it, taken by it as it leaves. */
+  const RowOfTwo = (props: { readonly list: Accessor<ReadonlyArray<string>>; readonly heard: HeardInside }): JSX.Element => {
+    const rows = createWards(untrack(() => props.list), { exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+    return (
+      <ul>
+        <For each={rows()}>
+          {(row) => (
+            <li data-row={row.item} {...row}>
+              <Inside name="fast" duration={0.1} heard={props.heard} reportsEnd />
+              <Inside name="slow" duration={0.4} heard={props.heard} />
+            </li>
+          )}
+        </For>
+      </ul>
+    )
+  }
+
+  /** What a leaving row's or value's wards heard, in order: their exits by `next` and their ends by `each`, and the fast one's state at its end. */
+  const expectTakenHeard = (heard: HeardInside): void => {
+    expect(heard.order, "each told its start as its taker began to leave, then its end as its own exit landed").toEqual([
+      "fast: exitStart",
+      "slow: exitStart",
+      "fast: exitComplete",
+      "slow: exitComplete",
+    ])
+    expect(heard.atItsEnd, "the fast one's end as its own exit landed, its element still inside its taker").toBe("not mounted, on the page")
+    expect([...heard.eachEnds].sort(), "each one's end by an each loop too, the last to land's among them").toEqual(["fast", "slow"])
+  }
+
+  it("HP67 (#1099): the wards inside a leaving row hear their exits: each its start as the row begins to leave, and its end as its own exit lands", async () => {
+    const heard = heardInside()
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const { host, unmount } = mount(() => <RowOfTwo list={list} heard={heard} />)
+    await until(() => host.querySelector('[data-inside="slow"]') !== null, 2000, "the row on the page")
+    setList([])
+    flush()
+    await until(() => heard.order.length === 4, 3000, "both told both exits")
+    expectTakenHeard(heard)
+    unmount()
+  })
+
+  it("HP68 (#1099): the wards inside a presence's leaving value hear their exits, the last to land too", async () => {
+    const heard = heardInside()
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Tabs = (): JSX.Element => {
+      const panel = createWard({ exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                <Inside name="fast" duration={0.1} heard={heard} reportsEnd />
+                <Inside name="slow" duration={0.4} heard={heard} />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-inside="slow"]') !== null, 2000, "the value on the page")
+    setTab(undefined)
+    flush()
+    await until(() => heard.order.length === 4, 3000, "both told both exits")
+    expectTakenHeard(heard)
+    unmount()
+  })
+
+  it("HP70 (#1099): wards with nowhere to leave to, inside a leaving row, hear their start and their end together: one with an animate, one bare", async () => {
+    const heard: Array<string> = []
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const Plain = (props: { readonly name: string; readonly withAnimate: boolean }): JSX.Element => {
+      const name = untrack(() => props.name)
+      const ward = Bool.match(untrack(() => props.withAnimate), { onTrue: () => createWard({ animate: { opacity: 1 } }), onFalse: () => createWard() })
+      ward.next("exitStart").then(
+        () => void heard.push(`${name}: exitStart`),
+        () => void heard.push(`${name}: exitStart, rejected`),
+      )
+      ward.next("exitComplete").then(
+        () => void heard.push(`${name}: exitComplete`),
+        () => void heard.push(`${name}: exitComplete, rejected`),
+      )
+      return <span data-plain={name} {...ward} />
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, { exit: { x: 10 }, transition: { type: "tween", duration: 0.05 } })
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li {...row}>
+                <Plain name="animated" withAnimate={true} />
+                <Plain name="bare" withAnimate={false} />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-plain="bare"]') !== null, 2000, "the row on the page")
+    setList([])
+    flush()
+    await until(() => heard.length === 4, 2000, "both heard both exits")
+    expect([...heard].sort(), "each its start and its end").toEqual(["animated: exitComplete", "animated: exitStart", "bare: exitComplete", "bare: exitStart"])
+    unmount()
+  })
+
+  it("HP69 (#1099): under a <Presence>, the wards inside a leaving row hear their exits as they do without one", async () => {
+    const heard = heardInside()
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const { host, unmount } = mount(() => (
+      <Presence>
+        <RowOfTwo list={list} heard={heard} />
+      </Presence>
+    ))
+    await until(() => host.querySelector('[data-inside="slow"]') !== null, 2000, "the row on the page")
+    setList([])
+    flush()
+    await until(() => heard.order.length === 4, 3000, "both told both exits")
+    expectTakenHeard(heard)
+    unmount()
+  })
 })
+
+/**
+ * What the wards inside a leaving row or value heard (#1099): their exits by `next`, in order; their ends by an
+ * `each` loop; and where the one that reports its end was then.
+ */
+interface HeardInside {
+  readonly order: Array<string>
+  readonly eachEnds: Array<string>
+  atItsEnd: string
+}
+
+const heardInside = (): HeardInside => ({ order: [], eachEnds: [], atItsEnd: "" })
+
+/**
+ * A ward inside something that leaves and takes it as it does (Q20): it fades out over `duration`, and tells
+ * `heard` its exits by `next`, a rejection as one, and its ends by an `each` loop; where `reportsEnd`, also
+ * whether it's mounted and its element on the page as its end is heard.
+ */
+const Inside = (props: { readonly name: string; readonly duration: number; readonly heard: HeardInside; readonly reportsEnd?: boolean }): JSX.Element => {
+  const name = untrack(() => props.name)
+  const heard = untrack(() => props.heard)
+  const reportsEnd = untrack(() => props.reportsEnd) === true
+  const ward = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: untrack(() => props.duration), ease: "linear" } })
+  const onPage = (): string => {
+    const el = document.querySelector(`[data-inside="${name}"]`)
+    if (Predicate.isNull(el) || !el.isConnected) return "gone"
+    return "on the page"
+  }
+  ward.next("exitStart").then(
+    () => void heard.order.push(`${name}: exitStart`),
+    () => void heard.order.push(`${name}: exitStart, rejected`),
+  )
+  ward.next("exitComplete").then(
+    () => {
+      heard.order.push(`${name}: exitComplete`)
+      if (!reportsEnd) return
+      const mounted = Bool.match(ward.mounted(), { onTrue: () => "mounted", onFalse: () => "not mounted" })
+      heard.atItsEnd = `${mounted}, ${onPage()}`
+    },
+    () => void heard.order.push(`${name}: exitComplete, rejected`),
+  )
+  void (async () => {
+    for await (const _ of ward.each("exitComplete")) heard.eachEnds.push(name)
+  })()
+  return (
+    <span data-inside={name} {...ward}>
+      !
+    </span>
+  )
+}
 
 const TWIN_CSS =
   // The two differ in their look as well as their box, as a card and its view do: the projection
