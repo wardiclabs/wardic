@@ -9,12 +9,14 @@
  *
  * - **What carries over as it is:** runes and how they join, `show` with its exit and `mounted()`,
  *   `enter: false`, a list's rows kept until their exit lands, and one value at a time.
+ * - **A function rune** (`createRune((ward) => config)`) is called with a Stage's ward, whose `drag`
+ *   has `onSample` and `onPress` alone (the Stage round's Q14).
  * - **Its ward is a type of its own** ({@link StageHookWard}): the reads of the gestures a scene's
  *   Subject has, its own state, and its exits told beside its Stage's events.
  * - **A Subject is a rune's `subject`,** or given first. A row's is a function of the row, since each
  *   item has its own: `createWards(list, (row) => ({ subject: row.item.mesh }), config)`.
  * - **What doesn't:** `follow` (a Stage's variants pass down its scene's graph, and its ward takes no
- *   parent), `pop` and hiding (the page's CSS), a function rune (`createRune(fn)`), and `props`
+ *   parent), `pop` and hiding (the page's CSS), and `props`
  *   (a Subject is its app's own object, with no markup to spread into: a rune's `ref` sets what it
  *   sets on one).
  * - **Its types say which:** a Stage's rune is the keys of Wardic's its ward carries, its drag and its
@@ -366,10 +368,10 @@ export type StagePresenceOf = <T, A extends ReadonlyArray<unknown>>(
  * A Segment of a sequence on a Stage (the Stage round's Q12): `[subject, target, options?]`, its subject a
  * Subject, a list of them, or a Stage's hook ward, its Subject as the sequence starts.
  */
-export type StageElementSegment = readonly [subject: object, target: WardicSegmentTarget] | readonly [subject: object, target: WardicSegmentTarget, options: WardicSegmentOptions]
+export type StageSubjectSegment = readonly [subject: object, target: WardicSegmentTarget] | readonly [subject: object, target: WardicSegmentTarget, options: WardicSegmentOptions]
 
 /** A sequence on a Stage: labels, function Segments, and Segments of its Subjects or its hook wards, played as the page's are. */
-export type StageSequence = ReadonlyArray<WardicSequenceLabel | WardicFunctionSegment | StageElementSegment>
+export type StageSequence = ReadonlyArray<WardicSequenceLabel | WardicFunctionSegment | StageSubjectSegment>
 
 /**
  * The Stage's `animate` (the Stage round's Q12): `animate(subject, target, options?)` animates a Subject,
@@ -428,7 +430,11 @@ const earlyReadsOf = (state: ShowState, ready: Accessor<boolean>): Readonly<Reco
     animating: atRest,
     mounted: () => state.mounted(),
     shown: () => state.shown(),
-    exiting: () => Bool.and(!state.shown(), state.mounted()),
+    // Its mounted read only once it's hidden, so a shown ward's `exiting` doesn't track it.
+    exiting: () => {
+      if (state.shown()) return false
+      return state.mounted()
+    },
   }
 }
 
@@ -491,6 +497,43 @@ const stageDragOf = (): { readonly api: StageWardDrag; readonly attach: (lifecyc
   }
 }
 
+/** A ward's runes with its function runes called, and what they need once it's made. */
+interface CalledRunes {
+  readonly runes: ReadonlyArray<RuneConfig>
+  /** Hands the function runes' stand-in the finished ward, `hooked`, and starts their `drag`'s listeners on `ward`'s lifecycle. */
+  readonly finish: (ward: Ward, hooked: Ward) => void
+}
+
+/** A ward with no function rune: its runes as they are, and nothing to finish. */
+const uncalled = (fixed: ReadonlyArray<Rune>): CalledRunes => ({ runes: fixed as ReadonlyArray<RuneConfig>, finish: constVoid })
+
+/**
+ * A ward's function runes (Q14), called before the ward is made of its runes, with a stand-in for it:
+ * each one's config fixed as a written one is, its `drag`'s listeners started once the ward is made.
+ * With none, its runes as they are.
+ */
+const calledRunes = (fixed: ReadonlyArray<Rune>, state: ShowState): CalledRunes => {
+  if (Bool.not(Arr.some(fixed, isFunctionRune))) return uncalled(fixed)
+  const site = stageDragOf()
+  let finished: Ward | undefined
+  // Written once the ward is made, in the component that makes it (`ownedWrite`).
+  const [ready, readyNow] = createSignal(false, { ownedWrite: true })
+  // eslint-disable-next-line solid/reactivity -- the accessor itself is handed on, read by the early reads where their target's memo tracks them
+  const given = stageRuneWardOf(() => finished, site.api, earlyReadsOf(state, ready))
+  const runes = Arr.map(fixed, (each): RuneConfig => {
+    if (!isFunctionRune(each)) return each
+    return fixedRunes([functionOf(each)(given as unknown as RuneWard)])[0] as RuneConfig
+  })
+  return {
+    runes,
+    finish: (ward, hooked) => {
+      finished = hooked
+      readyNow(true)
+      site.attach(lifecycleOf(ward))
+    },
+  }
+}
+
 /** `createWard(...runes)` over `stage`'s own ward, a rune's `subject` its Subject. */
 const stageWardOf =
   (stage: HookStage): WardMaker =>
@@ -498,28 +541,11 @@ const stageWardOf =
     // Each rune fixed as the ward is made of it, as the page's are.
     const fixed = fixedRunes(written) as ReadonlyArray<Rune>
     const state = showState()
-    // A function rune (Q14) is called now, before the ward is made of its runes, with a stand-in for it:
-    // its config fixed as a written one is, its `drag`'s listeners started once the ward is made.
-    let finished: Ward | undefined
-    let drag: ReturnType<typeof stageDragOf> | undefined
-    let setReady: ((ready: boolean) => void) | undefined
-    let runes = fixed as ReadonlyArray<RuneConfig>
-    if (Arr.some(fixed, isFunctionRune)) {
-      const site = stageDragOf()
-      drag = site
-      // Written once the ward is made, in the component that makes it (`ownedWrite`).
-      const [ready, readyNow] = createSignal(false, { ownedWrite: true })
-      setReady = readyNow
-      // eslint-disable-next-line solid/reactivity -- the accessor itself is handed on, read by the early reads where their target's memo tracks them
-      const given = stageRuneWardOf(() => finished, site.api, earlyReadsOf(state, ready))
-      runes = Arr.map(fixed, (each): RuneConfig => {
-        if (!isFunctionRune(each)) return each
-        return fixedRunes([functionOf(each)(given as unknown as RuneWard)])[0] as RuneConfig
-      })
-    }
+    const called = calledRunes(fixed, state)
+    const runes = called.runes
     // `show`'s wiring without the page's half: a Stage's Subject has no style to hide by.
     const made = joined(
-      runes as ReadonlyArray<RuneConfig>,
+      runes,
       (all) => {
         const wiring = showing(state)(all)
         if (Predicate.isUndefined(wiring)) return undefined
@@ -545,9 +571,7 @@ const stageWardOf =
     const hooked = Object.defineProperty(withMounted(ward, state.mounted, state.shown), ON_SHOW, { value: onShow })
     // Its function runes' stand-in reads it from now, what read it early reads again, and their `drag`'s
     // listeners start on its lifecycle.
-    finished = hooked
-    UndefinedOr.map(setReady, (readyNow) => readyNow(true))
-    UndefinedOr.map(drag, (site) => site.attach(lifecycleOf(ward)))
+    called.finish(ward, hooked)
     return hooked
   }
 

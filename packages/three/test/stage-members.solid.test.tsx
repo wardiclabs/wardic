@@ -633,7 +633,7 @@ describe("development's word on a Stage used from the page, and on a member with
       })
       expect(onThePage, "the presence's and the grip's").toBe(2)
     })
-    expect(thrown).toMatch(/WARDIC_STAGE_SUBJECT_ON_THE_PAGE[\s\S]*stage\.createPresence\(ward, value\)/)
+    expect(thrown).toMatch(/WARDIC_STAGE_SUBJECT_ON_THE_PAGE[\s\S]*stage\.createPresence\(value, \.\.\.runes\)/)
     expect(doesntDrag, "not a grip of a row that doesn't drag").toBe(0)
   })
 

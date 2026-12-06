@@ -737,8 +737,9 @@ const App = () => {
   const dragged = stage.createWard(crate, { drag: "x" })
   stage.createWard(handle, stage.createGrip(dragged))
   const rows = stage.createWards(() => items, (row) => ({ subject: row.item }), stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
-  const shown = stage.createPresence(stage.createWard(piece(), stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } }), () => 1)
-  return <div ref={stage}>{rows().length}{shown()}</div>
+  const label = piece()
+  const shown = stage.createPresence(() => 1, { subject: label }, stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+  return <div ref={stage}>{rows().length}{String(Boolean(shown()))}</div>
 }
 render(() => <App />, document.body)
 `

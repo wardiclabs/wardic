@@ -37,7 +37,7 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as Option from "effect/Option"
@@ -144,18 +144,20 @@ const SCENE_KEYS: ReadonlySet<string> = new Set([...STAGE_KEYS, "exit"])
  */
 export const GRIPS: unique symbol = Symbol("wardic.grips")
 
-/** Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or below one. */
+/**
+ * Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or
+ * below one. Once an input event: statements, its hit looked for only once there are grips.
+ */
 const gripListen =
   (drags: StageDrag, grips: () => ReadonlySet<object> | undefined) =>
-  (down: InputSource.PointerLikeEvent): boolean =>
-    UndefinedOr.match(grips(), {
-      onUndefined: constTrue,
-      onDefined: (on) =>
-        Bool.or(
-          on.size === 0,
-          UndefinedOr.match(drags.hitOf(down), { onUndefined: constFalse, onDefined: (hit) => Iter.some(on, (grip) => drags.within(hit, grip)) }),
-        ),
-    })
+  (down: InputSource.PointerLikeEvent): boolean => {
+    const on = grips()
+    if (Predicate.isUndefined(on)) return true
+    if (on.size === 0) return true
+    const hit = drags.hitOf(down)
+    if (Predicate.isUndefined(hit)) return false
+    return Iter.some(on, (grip) => drags.within(hit, grip))
+  }
 
 /** A key of the page's alone: a scene has no focus or viewport. */
 const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileInView", "viewport"])
