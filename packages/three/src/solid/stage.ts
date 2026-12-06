@@ -45,6 +45,7 @@ import type { MembersOf, StageFeature, StageView } from "./feature.ts"
 import * as ThreeInput from "../ThreeInput.ts"
 import * as ThreeValues from "../ThreeValues.ts"
 import * as WardicThree from "../WardicThree.ts"
+import { memberOf, type ThreeStageMembers } from "./stage-member.ts"
 
 /** What a Stage needs of a renderer: three's `WebGLRenderer` and `WebGPURenderer` both have it. */
 export interface RendererLike {
@@ -78,7 +79,7 @@ export interface AdoptOptions<Features extends ReadonlyArray<StageFeature<object
 }
 
 /** A three.js Stage, whatever its features: the `Stage` the hooks find, its members, the ref that mounts its canvas, and its own calls. */
-export interface ThreeStageBase extends Stage, StageMembers {
+export interface ThreeStageBase extends Stage, StageMembers, ThreeStageMembers {
   /** Mount the renderer's canvas in `element`, kept sized: give the Stage to an element's `ref`. */
   (element: HTMLElement): void
   /** Draw a frame under `frameloop: "demand"`: the scene changed in a way Wardic didn't. */
@@ -208,13 +209,17 @@ export interface SceneOf {
 }
 
 /** A three.js Stage, with its members and what `createSceneObject` needs of it. */
-export type SceneStage = Stage & StageMembers & { readonly [SCENE]: SceneOf }
+export type SceneStage = Stage & StageMembers & ThreeStageMembers & { readonly [SCENE]: SceneOf }
 
-/** `stage` with its members: every Stage's, and each of `features`'. */
-const withMembers = <S extends Stage>(stage: S, features: ReadonlyArray<StageFeature<object>>): S & StageMembers =>
+/**
+ * `stage` with its members: every Stage's, its membership rune over `scene` (the Stage round's Q16, Q19),
+ * a leave's throw reported on `report`, and each of `features`'.
+ */
+const withMembers = <S extends Stage>(stage: S, features: ReadonlyArray<StageFeature<object>>, scene: Object3D | undefined, report: (defect: unknown) => void): S & StageMembers & ThreeStageMembers =>
   Object.assign(
     stage,
     stageMembersOf(stage),
+    { member: memberOf(scene, report) },
     ...Arr.map(features, (feature) => UndefinedOr.match(feature.members, { onUndefined: () => ({}), onDefined: (make) => make(stage) })),
   )
 
@@ -270,7 +275,8 @@ export const stageOver = (
       exits: new Set(),
     },
   } satisfies Stage & { readonly [SCENE]: SceneOf }
-  return withMembers(stage, features)
+  // A member's leave that throws (an app's `removed` or `dispose` listener), reported as a Scene object's is (#981).
+  return withMembers(stage, features, scene, (defect) => environment.runtime.runFork(Report.failure("wardic.stage: a Subject's leave failed", Cause.die(defect))))
 }
 
 /** No input: a runtime made with no canvas, on a server. */
@@ -326,6 +332,9 @@ export const inertStage = (features: ReadonlyArray<StageFeature<object>> = []): 
       wardic: undefined,
     }),
     features,
+    // A server's member joins nothing: its `ref` never runs there.
+    undefined,
+    constVoid,
   )
 
 /** `options.renderer`'s renderer, made: a factory is called, an instance is itself. */

@@ -405,6 +405,13 @@ const typedMembers = (make: typeof createStage, lists: typeof stageLists, render
   dragging.createGrip(dragging.createWard(cube, { animate: { x: 1 } }))
   // @ts-expect-error: nor of a row that doesn't.
   dragging.createGrip(dragging.createWards(() => [cube], (row) => ({ subject: row.item }))()[0]!)
+  // Every Stage's membership rune (the Stage round's Q16): an object joins its scene, a parent given or not.
+  bare.createWard(cube, bare.member(), { initial: { scale: 0 }, animate: { scale: 1 } })
+  bare.createWard(cube, bare.member({ parent: scene, dispose: true }))
+  // A material's ward takes it too, a rune's `ref` on a Stage handed any of its Subjects: it joins nothing.
+  bare.createWard(cube.material, bare.member())
+  // @ts-expect-error: its parent is an object.
+  bare.member({ parent: cube.material })
 }
 
 it("TY1: the typed calls compile", () => {

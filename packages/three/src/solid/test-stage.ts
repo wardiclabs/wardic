@@ -20,6 +20,7 @@ import * as Plain from "../TestStage.ts"
 import type { CanvasRect } from "../ThreeDrag.ts"
 import type { MembersOf, StageFeature } from "./feature.ts"
 import { landExits, SCENE, type SceneOf, stageOver } from "./stage.ts"
+import type { ThreeStageMembers } from "./stage-member.ts"
 
 export type { Options, TestPointer } from "../TestStage.ts"
 
@@ -28,7 +29,7 @@ export type { Options, TestPointer } from "../TestStage.ts"
  * find, its members, and `Members`, what its features add (`stageLists`' lists).
  */
 // Its `animate` the Stage's member (the Stage round's Q12), which takes the place of its runtime's.
-export type TestStage<Members = unknown> = Omit<Plain.TestStage, "animate"> & Stage & StageMembers & { readonly [SCENE]: SceneOf } & Members
+export type TestStage<Members = unknown> = Omit<Plain.TestStage, "animate"> & Stage & StageMembers & ThreeStageMembers & { readonly [SCENE]: SceneOf } & Members
 
 /** A test's scene, on a stand-in canvas of `options.size`, that's also a Stage. */
 export const make = <const Features extends ReadonlyArray<StageFeature<object>> = []>(options: Plain.Options & { readonly features?: Features | undefined }): TestStage<MembersOf<Features>> => {

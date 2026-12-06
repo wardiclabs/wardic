@@ -31,6 +31,7 @@ import { type Accessor, omit, useContext } from "solid-js"
 import type { Object3D } from "three"
 import { leaveScene } from "../internal/leave-scene.ts"
 import { inertWardOn, SCENE, type SceneOf, type SceneStage } from "./stage.ts"
+import { joiningParentOf } from "./stage-member.ts"
 
 /** The keys of a ward a Scene object takes, with its `exit`. */
 type SceneMotion = Pick<
@@ -74,18 +75,6 @@ const NO_STAGE = "createSceneObject(object, config): no three.js Stage above it.
 const NO_PARENT =
   "createSceneObject(object, config): the object has no parent, and the Stage adopts a runtime with no scene of its own. Give it one: `createSceneObject(object, { parent: group, … })`."
 
-/** The parent `object` joins: the one given, else the one it has, else the Stage's scene. */
-const joiningParentOf = (object: Object3D, given: Object3D | undefined, scene: Object3D | undefined): Object3D => {
-  if (Predicate.isNotUndefined(given)) return given
-  if (Predicate.isNotNull(object.parent)) return object.parent
-  return UndefinedOr.match(scene, {
-    onUndefined: () => {
-      throw new Error(NO_PARENT)
-    },
-    onDefined: (root) => root,
-  })
-}
-
 /** The three.js Stage in context: what `createSceneObject` needs of it. */
 const sceneOfContext = (): SceneOf => {
   const stage = useContext(WardicStage) as Partial<SceneStage> | null
@@ -114,13 +103,13 @@ export const createSceneObject = <G extends Object3D | Accessor<Object3D | undef
   const membership: StageMembership = {
     join: (subject) => {
       const joining = subject as Object3D
-      const parent = joiningParentOf(joining, config.parent, scene.scene)
+      const parent = joiningParentOf(joining, config.parent, undefined, scene.scene, NO_PARENT)
       if (joining.parent !== parent) parent.add(joining)
     },
     // An app's listener that throws as it leaves: the ward reports it (#981).
     leave: (subject) => leaveScene(subject as Object3D, config.dispose === true),
     // Where a Variant child looks for the ward it follows, at its setup (decision 17).
-    parentOf: (subject) => joiningParentOf(subject as Object3D, config.parent, scene.scene),
+    parentOf: (subject) => joiningParentOf(subject as Object3D, config.parent, undefined, scene.scene, NO_PARENT),
     exiting: (land) => {
       scene.exits.add(land)
       return () => void scene.exits.delete(land)

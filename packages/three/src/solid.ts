@@ -121,6 +121,7 @@ export {
   type StageRowWard,
 } from "@wardic/solid"
 export type { StageFeature, StageParts, StageView } from "./solid/feature.ts"
+export type { StageMemberConfig, StageMemberOf, StageMemberRune, ThreeStageMembers } from "./solid/stage-member.ts"
 export { createSceneObject, type SceneObject, type SceneObjectConfig } from "./solid/scene-object.ts"
 export { stageBatches } from "./solid/stage-batches.ts"
 export { stageDrag } from "./solid/stage-drag.ts"

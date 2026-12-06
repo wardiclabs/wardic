@@ -17,11 +17,15 @@
 //   starts its row's drag, and while it's on show the row drags from its grips alone, from anywhere
 //   again once it's gone; development says so of a grip of a ward that doesn't drag, and of one whose
 //   mesh isn't under its row's.
+// - SM6: a Stage's membership (`stage.member(config)`): its object joins the Stage's scene once it's on
+//   show (from its `initial`), the `parent` given or its own, and leaves once its exit lands, a list's
+//   row too, to join where it was as it's shown again; `dispose: true` disposes it once it has left;
+//   without it nothing joins, leaves or hides; a material's ward given it joins nothing.
 import type { StageHookWard, StageRowWard } from "@wardic/solid"
 import { createRune, stageDrag, type StageFeature, stageLists, TestStage } from "@wardic/three/solid"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, children, createRenderEffect, createRoot, createSignal, type DiagnosticEvent, flush, OBSERVE } from "solid-js"
-import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const disposers: Array<() => void> = []
@@ -462,6 +466,125 @@ describe("a Stage's grips (SM5)", () => {
       await frames(1)
     })
     expect(reported).toBe(1)
+  })
+})
+
+describe("a Stage's membership (SM6)", () => {
+  it("SM6: `stage.member()` joins its object to the Stage's scene once it's on show, from its `initial`", async () => {
+    const { scene, stage, frames } = stageOf([])
+    const card = meshOf()
+    mounted(() => {
+      stage.createWard(card, stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, transition: LINEAR })
+    })
+    await frames(1)
+    expect(card.parent, "joined the scene").toBe(scene)
+    expect(card.scale.x, "from its `initial`").toBeLessThan(0.2)
+  })
+
+  it("SM6: it joins the `parent` given, and an object's own parent keeps it", async () => {
+    const { scene, stage, frames } = stageOf([])
+    const board = new Group()
+    const model = new Group()
+    scene.add(board, model)
+    const card = meshOf()
+    const node = meshOf()
+    model.add(node)
+    mounted(() => {
+      stage.createWard(card, stage.member({ parent: board }))
+      stage.createWard(node, stage.member())
+    })
+    await frames(1)
+    expect(card.parent).toBe(board)
+    expect(node.parent).toBe(model)
+  })
+
+  it("SM6: a `show` ward's object leaves once its exit lands, and joins where it was as it's shown again", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const model = new Group()
+    model.add(mesh)
+    const [open, setOpen] = createSignal(true)
+    mounted(() => {
+      stage.createWard(mesh, stage.member(), { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+    })
+    await frames(14)
+    setOpen(false)
+    await frames(3)
+    expect(mesh.parent, "on its way out").toBe(model)
+    await frames(14)
+    expect(mesh.parent, "gone once its exit has landed").toBeNull()
+    setOpen(true)
+    await frames(1)
+    expect(mesh.parent, "back where it was").toBe(model)
+  })
+
+  it("SM6: a list's row leaves once its exit lands", async () => {
+    const { scene, stage, frames } = stageOf([stageLists])
+    const first = meshOf()
+    const second = meshOf()
+    const [list, setList] = createSignal<ReadonlyArray<Mesh>>([first, second])
+    mounted(() => {
+      const rows = stage.createWards(list, (row) => ({ subject: row.item }), stage.member(), { initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+      rendered(rows)
+    })
+    await frames(14)
+    expect([first.parent, second.parent], "each joined").toEqual([scene, scene])
+    setList([first])
+    await frames(3)
+    expect(second.parent, "on its way out").toBe(scene)
+    await frames(14)
+    expect([first.parent, second.parent], "the one taken out gone").toEqual([scene, null])
+  })
+
+  it("SM6: `dispose: true` disposes its geometry and material once it has left, as its owner ends", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const disposed: Array<string> = []
+    mesh.geometry.addEventListener("dispose", () => disposed.push("geometry"))
+    mesh.material.addEventListener("dispose", () => disposed.push("material"))
+    const end = mountedAlone(() => {
+      stage.createWard(mesh, stage.member({ dispose: true }))
+    })
+    await frames(1)
+    expect(disposed).toEqual([])
+    end()
+    await frames(1)
+    expect(mesh.parent, "left as its owner ended").toBeNull()
+    expect(disposed).toEqual(["geometry", "material"])
+  })
+
+  it("SM6: without it, nothing joins or leaves the scene, and nothing hides", async () => {
+    const { scene, mesh, stage, frames } = stageOf([])
+    const card = meshOf()
+    const [open, setOpen] = createSignal(true)
+    mounted(() => {
+      stage.createWard(card, { animate: { x: 1 } })
+      stage.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+    })
+    await frames(14)
+    expect(card.parent, "never joined").toBeNull()
+    setOpen(false)
+    await frames(20)
+    expect([mesh.parent, mesh.visible], "never left, never hidden").toEqual([scene, true])
+  })
+
+  it("SM6: a material's ward given it joins nothing, and leaves nothing as it's hidden", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const said: Array<string> = []
+    const hear = (...args: ReadonlyArray<unknown>): void => void said.push(args.map(String).join(" "))
+    const error = vi.spyOn(console, "error").mockImplementation(hear)
+    const log = vi.spyOn(console, "log").mockImplementation(hear)
+    const [open, setOpen] = createSignal(true)
+    try {
+      mounted(() => {
+        stage.createWard(mesh.material, stage.member({ dispose: true }), { show: open, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: LINEAR })
+      })
+      await frames(14)
+      setOpen(false)
+      await frames(16)
+    } finally {
+      error.mockRestore()
+      log.mockRestore()
+    }
+    expect(said.filter((line) => line.includes("leave failed")), "no leave to fail").toEqual([])
   })
 })
 
