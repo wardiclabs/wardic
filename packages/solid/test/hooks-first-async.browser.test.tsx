@@ -8,8 +8,9 @@
 //   body, where Solid halts on a pending read.
 // - AS2: the same where the value that lands names a wide-gamut colour: the `colors` Feature, which
 //   nothing could ask for as the ward was made, is asked for as it lands, with no word of it missing,
-//   and the next change blends through it. The landing's own flight jumps, the Feature's code loading as
-//   it's asked for: the owner's choice over holding the flight for it (HY6 records the same of an accessor).
+//   and the next change blends through it. The landing's own flight holds its start while the Feature's
+//   code loads, at most 100 ms, then eases from its progress or switches: the owner's choice in #1106's
+//   grill, where it jumped before (HY6's accessor is the same).
 // - LL1: a `layout` ward made outside a `<Loading>`, its element inside it, as the storefront's add-to-cart
 //   button is: once the data lands and the page lays out again, the element doesn't grow from the top
 //   left. Its ward, not held by the boundary, measured its element while the boundary held it off the
@@ -85,9 +86,10 @@ describe("the hooks with nothing set up, over a value still loading (probe: hook
       land("oklch(0.7 0.2 30)")
       await until(() => host.querySelector("[data-swatch]") !== null, 2000, "the swatch on the page")
       const swatch = host.querySelector<HTMLElement>("[data-swatch]")!
-      await until(() => getComputedStyle(swatch).backgroundColor === "oklch(0.7 0.2 30)", 2000, "at the colour that landed")
-      // Past the load of `colors`, asked for as the colour landed: its own flight jumped, before it was there.
-      await new Promise((resolve) => setTimeout(resolve, 400))
+      await until(() => getComputedStyle(swatch).backgroundColor !== "rgb(0, 0, 255)", 2000, "on its way to the colour that landed")
+      // Past the load of `colors`, asked for as the colour landed, and its flight's 0.4 s: held a moment, then
+      // eased or switched, it ends on the colour as `colors` writes it, or as written, by how soon it came.
+      await new Promise((resolve) => setTimeout(resolve, 900))
       setPlain(true)
       flush()
       const seen = new Set<string>()

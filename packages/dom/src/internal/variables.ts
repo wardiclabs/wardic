@@ -15,12 +15,15 @@
  * - A Variable value that doesn't resolve leaves the pair as written: the rule declines, and it
  *   switches as a Discrete pair, as Motion's does. A `var()` inside a larger value is text (#158).
  * - One that resolves to a colour only the `colors` Feature reads, while the page reads none, is told
- *   to the leg's `UnreadColor`, which a binding gives as development's word (#1092).
+ *   to the leg's `UnreadColor`, which a binding gives as development's word (#1092) or the load of
+ *   `colors`. So is such a colour at an end with no `var()`, written or read off the page as the leg
+ *   starts (#1106): the rule takes that pair too, which goes on through `next` as it was.
  *
  * Client-only: it reads the element's computed style, after mount (ADR-0021).
  *
  * @module
  */
+import * as Clock from "@wardic/core/Clock"
 import type * as InterpolatorRegistry from "@wardic/core/InterpolatorRegistry"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
@@ -29,6 +32,7 @@ import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Str from "effect/String"
+import { spacesRegistered } from "./colors.ts"
 import { isUnreadColor, UnreadColor } from "./unread-color.ts"
 
 /** A value a key blends: a number or a string. */
@@ -129,38 +133,89 @@ const landOn =
   }
 
 /**
- * `built`, after telling the leg's `UnreadColor` of each end written as a Variable value (`from`, `to`)
- * that resolved (`a`, `b`) to a colour the page can't read yet. Most legs tell nothing, and read nothing.
+ * How long a leg holds its start while the Feature that reads a colour of it is on its way, in ms of
+ * frame time: about where a wait starts to read as lag.
  */
-// #1092. Per leg (#460): statements; the Reference is read only for a pair with an end that tells. The two
-// checks are kept as booleans, so the narrowing goes: a helper per end cost about 60 B gzipped in `s1-slim`.
-const withUnreadColorsTold = (from: Value, a: Value, to: Value, b: Value, built: Effect.Effect<InterpolatorRegistry.KeyBlend>): Effect.Effect<InterpolatorRegistry.KeyBlend> => {
-  const fromUnread = isVariableValue(from) && isUnreadColor(a)
-  const toUnread = isVariableValue(to) && isUnreadColor(b)
+// #1106, the grill's Q5′.
+const HOLD_MS = 100
+
+/**
+ * `now`, a pair's blend as it resolved without the Feature that reads a colour of it, held at its start
+ * while the Feature is on its way: once the page reads the colour, `again` resolves the pair, and the leg
+ * goes on from its progress; after {@link HOLD_MS} of its frames on `clock`, or at its last frame, it's
+ * `now`'s, switched, as it would have been at its first.
+ */
+// #1106 (the grill's Q3, Q5′). Per frame (ADR-0025): statements; the start read once, as the hold's first
+// frame's time is. `again` runs once, the frame after the spaces register, by when each registry has
+// forgotten the pair it resolved without them: not an Effect round trip per frame.
+const holding = (now: InterpolatorRegistry.KeyBlend, again: Effect.Effect<InterpolatorRegistry.KeyBlend>, clock: Clock.Clock["Service"]): InterpolatorRegistry.KeyBlend => {
+  const start = now(0, false)
+  let since = Number.NaN
+  let going: InterpolatorRegistry.KeyBlend | undefined
+  return (t, done) => {
+    if (Predicate.isNotUndefined(going)) return going(t, done)
+    if (spacesRegistered()) {
+      going = Effect.runSync(again)
+      return going(t, done)
+    }
+    // Frame time, as a run's Hold counts it: the frame's own, or a Clock's that hasn't ticked yet.
+    let at = clock.frameAt()
+    if (Number.isNaN(at)) at = clock.now()
+    if (Number.isNaN(since)) since = at
+    if (done || at - since >= HOLD_MS) {
+      going = now
+      return now(t, done)
+    }
+    return start
+  }
+}
+
+/**
+ * `built`, after telling the leg's `UnreadColor` of each end (`a`, `b`) that is a colour the page can't
+ * read yet, with that end as written (`from`, `to`): a Variable value that resolved to it, or the colour
+ * itself. When either says the Feature that reads it is on its way, its blend holds its start a moment
+ * ({@link holding}), on the leg's Clock. Most legs tell nothing, and read nothing.
+ */
+// #1092; #1106, any end, and the hold. Per leg (#460): statements; the Reference is read only for a pair with
+// an end that tells. The two checks are kept as booleans, so the narrowing goes: a helper per end cost
+// about 60 B gzipped in `s1-slim`. Both ends are told, each for its own word.
+const withUnreadColorsTold = (key: string, from: Value, a: Value, to: Value, b: Value, built: Effect.Effect<InterpolatorRegistry.KeyBlend>): Effect.Effect<InterpolatorRegistry.KeyBlend> => {
+  const fromUnread = isUnreadColor(a)
+  const toUnread = isUnreadColor(b)
   if (!fromUnread && !toUnread) return built
   return Effect.flatMap(Effect.service(UnreadColor), (tell) => {
-    if (fromUnread) tell(from as string, a as string)
-    if (toUnread) tell(to as string, b as string)
-    return built
+    const fromComing = fromUnread && tell(key, a as string, String(from))
+    const toComing = toUnread && tell(key, b as string, String(to))
+    if (!fromComing && !toComing) return built
+    // A leg with no Clock has no frames to count: it switches, as it did.
+    return Effect.flatMap(Effect.serviceOption(Clock.Clock), (clock) => {
+      if (Option.isNone(clock)) return built
+      return Effect.map(built, (now) => holding(now, built, clock.value))
+    })
   })
 }
 
 /**
  * The Key rule for `element`'s Variable values: a pair with one at either end blends what they resolve
  * to on `element`, through the rules after it and then by value, and lands on its target as written. It
- * declines a pair with none, and one that doesn't resolve. An end that resolves to a colour the page
- * can't read yet is told to the leg's `UnreadColor`.
+ * declines one that doesn't resolve. An end that is a colour the page can't read yet, resolved, written
+ * or read off the page, is told to the leg's `UnreadColor`; a pair with one and no Variable value goes on
+ * as it was. It declines every other pair.
  *
  * @example
  * yield* buildLegs.pipe(InterpolatorRegistry.withKeyRules([Variables.values(element)]))
  */
-// #55. #1092: an end resolving to a colour the page can't read yet is told.
+// #55. #1092: an end resolving to a colour the page can't read yet is told. #1106: one at either end, the
+// Variable values' or not, so a colour read off the page as a leg starts brings `colors` too.
 export const variableValues = (element: Element): InterpolatorRegistry.KeyRule => ({
   name: "variable values",
   blend: (key, from, to, _resolve, next) => {
-    // Per key, each leg (#460): a statement.
-    if (!isVariableValue(from) && !isVariableValue(to)) return Option.none()
+    // Per key, each leg (#460): statements.
+    if (!isVariableValue(from) && !isVariableValue(to)) {
+      if (!isUnreadColor(from) && !isUnreadColor(to)) return Option.none()
+      return Option.some(withUnreadColorsTold(key, from, from, to, to, next(key, from, to)))
+    }
     return Option.map(Option.all([endOf(element, from), endOf(element, to)]), ([a, b]) =>
-      withUnreadColorsTold(from, a, to, b, Effect.map(next(key, a, b), (blend) => landOn(blend, to))))
+      withUnreadColorsTold(key, from, a, to, b, Effect.map(next(key, a, b), (blend) => landOn(blend, to))))
   },
 })

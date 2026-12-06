@@ -166,7 +166,7 @@ A ward asks for the Features its own config uses, read from its config as it's m
 | `pan` | a `panSessionStart`, `panStart`, `pan` or `panEnd` listener |
 | `drag` | `drag` that's on: `true`, `"x"` or `"y"` |
 | `layout` | `layout`, `layoutId`, `layoutScroll` or `layoutRoot` |
-| `colors` | A colour only that Feature reads (`oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()`, a `color()` not in sRGB) in a target, `style` or a variant; one a `var()` gives, such as a Tailwind 4 theme colour, as the animation that resolves it starts, which may jump while `colors` loads |
+| `colors` | A colour only that Feature reads (`oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()`, a `color()` not in sRGB) in a target, `style` or a variant; one a `var()` gives, such as a Tailwind 4 theme colour, or one read off the page, such as a class's, as the animation that meets it starts, which holds that colour at its start while `colors` loads: it eases from where the animation has got to once `colors` is there, or switches after 100 ms if it isn't |
 
 Each Feature is a module of its own, fetched the first time a ward on the page asks for it and built as it arrives: the ward's hover, its drag or its layout starts from then on. A ward made before one has arrived does nothing of that Feature's until it has. A page ships the code of what it uses, with nothing to list. A server render has them all at once, and loads nothing.
 

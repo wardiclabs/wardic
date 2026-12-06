@@ -291,15 +291,19 @@ const GATE = 1.01
 // it grew over #1099's fix, to the nearest 0.1 KB: `s2-slim` by 0.6, the four Stage apps by 0.6 to 0.7, 0.58 and 0.62 to
 // 0.74 to two places: `on` on every ward, a Stage's and a Scene object's, a list's and a presence's, each call under an
 // owner Wardic keeps, never ended while it runs, its failures reported; and a ward's `when` refusing its exits, a
-// server's too, the misuse's line in every build.
+// server's too, the misuse's line in every build. #1106 (the owner's word in its grill), each by what it grew over
+// `origin/solid-next` (80c62d63), to the nearest 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.3 and 0.2, 0.21,
+// 0.29 and 0.19 to two places; the four Stage apps by 0.1, 0.03 to 0.08, `t2-stage`'s 0.03 rounded up past the 0.02 it
+// had left: a hook ward's ask starting its load, and a colour the page can't read yet told from any end, read off the
+// page too, and held while `colors` loads.
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 101.3,
-  "s2-slim": 142.3,
-  "f-slim": 204.7,
-  "t2-stage": 259.1,
-  "t2-features": 265.5,
-  "t2-members": 258.9,
-  "t2-members-features": 263.2,
+  "s1-slim": 101.5,
+  "s2-slim": 142.6,
+  "f-slim": 204.9,
+  "t2-stage": 259.2,
+  "t2-features": 265.6,
+  "t2-members": 259.0,
+  "t2-members-features": 263.3,
 }
 
 /**
@@ -333,18 +337,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * taken in its rune's body hearing its finished ward. #1099 (the owner's word in its grill), each by what it grew
  * over #1098's fix, to the nearest 0.1 KB: 0.1 for all nine, 0.08 to 0.14 to two places, a ward taken late
  * telling its own exits. `ward.on` (the callback-form grill, the owner's word), each by what it grew over #1099's
- * fix, to the nearest 0.1 KB: 0.6 to 0.7, 0.58 to 0.68 to two places.
+ * fix, to the nearest 0.1 KB: 0.6 to 0.7, 0.58 to 0.68 to two places. #1106 (the owner's word in its grill),
+ * each by what it grew over `origin/solid-next` (80c62d63), to the nearest 0.1 KB: 0.2 to 0.3, 0.16 to 0.29 to
+ * two places, a colour the page can't read yet told from any end and held while `colors` loads.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 146.8,
-  "s2-layout": 165.4,
-  "s2-hover": 147.2,
-  "s2-drag": 153.9,
-  "s2-dom-animation": 148.9,
-  "s2-dom-max": 183.2,
-  "s2-scroll": 150.9,
-  "s2-reorder": 190.4,
-  "s2-routes": 154.9,
+  "s2-colors": 147.0,
+  "s2-layout": 165.6,
+  "s2-hover": 147.4,
+  "s2-drag": 154.1,
+  "s2-dom-animation": 149.1,
+  "s2-dom-max": 183.4,
+  "s2-scroll": 151.1,
+  "s2-reorder": 190.6,
+  "s2-routes": 155.2,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

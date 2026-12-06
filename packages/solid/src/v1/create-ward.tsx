@@ -1009,17 +1009,19 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
 }
 
 /**
- * The element's Variable values, saying so when one resolves to a colour only the `colors` Feature reads
- * (#1092, ADR-0067 decision 7): {@link warnUnreadColors}' word, once per provider, for a value its check
- * of values as written can't see. Development only, not on a Complete element, and not while a lazy load
- * is on its way; otherwise `variableValues` as it is.
+ * The element's Variable values, saying so when an end of a leg is a colour only the `colors` Feature
+ * reads, a `var()`'s or one read off the page as the leg starts (#1092, #1106, ADR-0067 decision 7):
+ * {@link warnUnreadColors}' word, once per provider, for a value its check of values as written can't
+ * see. Development only, not on a Complete element, and not while a lazy load is on its way; nothing is
+ * coming for it. Otherwise `variableValues` as it is.
  */
 const withUnreadColorWord = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
   if (!DEV || complete) return variableValues
   const registry = useFeatureRegistry()
-  return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
-    if (untrack(features.pending)) return
-    registry.warnOnce("colors", Feature.missingMessage("colors", `The colour \`${variable}\` (resolved to \`${resolved}\`)`, ENTRY))
+  return Feature.tellingUnreadColors(variableValues, (key, colour, written) => {
+    if (untrack(features.pending)) return false
+    registry.warnOnce("colors", Feature.missingMessage("colors", Feature.unreadColorWhat(key, colour, written), ENTRY))
+    return false
   })
 }
 
