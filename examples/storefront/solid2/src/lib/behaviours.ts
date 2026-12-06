@@ -31,6 +31,23 @@ export const closesOnEscape = (close: () => void) =>
   })
 
 /**
+ * Its Subject's size, for as long as it's on show: `onSize` is handed the Subject as it's first drawn
+ * and each time its box changes, and reads what it needs of it (`clientWidth`, `offsetWidth`).
+ *
+ * A rune's `ref` starts the watch once its Subject is on the page and ends it once it has gone, so a
+ * hook that sizes something to an element gives this rune, made of its own setter, where it would
+ * otherwise take the element and watch it from the component.
+ */
+export const measured = (onSize: (subject: HTMLElement) => void) =>
+  createRune({
+    ref: (subject: HTMLElement) => {
+      const observer = new ResizeObserver(() => onSize(subject))
+      observer.observe(subject)
+      return () => observer.disconnect()
+    },
+  })
+
+/**
  * Out of reach while it leaves: its Subject is `inert` from the moment its ward starts to go until it
  * has gone, so what's sliding away takes no click and no focus. A function rune, since it reads the
  * ward it's part of: `ward.exiting()` is true for just that long.

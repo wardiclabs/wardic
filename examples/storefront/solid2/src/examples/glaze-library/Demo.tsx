@@ -1,6 +1,8 @@
 import { colourOf, FAMILIES, type FamilyId, familyName, type Glaze, GLAZES } from "@wardic/example-storefront-shared/glazes"
 import { createBatch, stagger } from "@wardic/solid"
-import { createEffect, createMemo, createSignal, For, isPending, onSettled, Show, untrack } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+import { createEffect, createMemo, createSignal, For, isPending, Show, untrack } from "solid-js"
+import { measured } from "~/lib/behaviours.ts"
 
 /** A swatch's size and the gap after it: one step of the grid. */
 const STEP = 34
@@ -24,18 +26,13 @@ const shuffled = (glazes: ReadonlyArray<Glaze>): ReadonlyArray<Glaze> => {
 
 /** 288 glazes in one Batch: a new order, a family picked or a narrower page moves every swatch in one change. */
 export default function GlazeLibrary() {
-  let grid!: HTMLDivElement
   const [order, setOrder] = createSignal<Order>("family")
   const [shown, setShown] = createSignal<ReadonlyArray<Glaze>>(GLAZES)
   const [family, setFamily] = createSignal<FamilyId | "all">("all")
   const [picked, setPicked] = createSignal<Glaze>()
   // As many columns as the page has room for: the swatches move to fit as it narrows or widens.
   const [columns, setColumns] = createSignal(16)
-  onSettled(() => {
-    const observer = new ResizeObserver(() => setColumns(Math.max(6, Math.floor(grid.clientWidth / STEP))))
-    observer.observe(grid)
-    return () => observer.disconnect()
-  })
+  const grid = createWard(measured((element) => setColumns(Math.max(6, Math.floor(element.clientWidth / STEP)))))
   const placeAt = (i: number, across: number) => ({ x: (i % across) * STEP, y: Math.floor(i / across) * STEP })
   const matches = (glaze: Glaze) => family() === "all" || glaze.family === family()
 
@@ -72,7 +69,8 @@ export default function GlazeLibrary() {
     event.preventDefault()
     const next = shown()[Math.min(shown().length - 1, Math.max(0, focused() + step))]!
     setPicked(next)
-    grid.querySelector<HTMLElement>(`[data-glaze="${next.id}"]`)?.focus()
+    // The grid the key was pressed in: its swatch for the glaze picked takes the focus.
+    ;(event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-glaze="${next.id}"]`)?.focus()
   }
 
   return (
@@ -100,7 +98,7 @@ export default function GlazeLibrary() {
           </button>
         </div>
       </div>
-      <div class="glaze-grid" ref={grid} style={{ height: `${Math.ceil(GLAZES.length / columns()) * STEP}px` }} onKeyDown={onKeyDown}>
+      <div class="glaze-grid" {...grid.with({ style: { height: `${Math.ceil(GLAZES.length / columns()) * STEP}px` } })} onKeyDown={onKeyDown}>
         {/* The swatches render once, in the library's order: a new order changes only what the Batch reads. */}
         <For each={GLAZES}>
           {(glaze) => (

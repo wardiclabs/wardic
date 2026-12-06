@@ -6,7 +6,7 @@ import { arc, createAnimationFrame, createSpring, createTransform, createVelocit
 import { createPresence, createRune, createRuneWith, createWard, createWards, Presence } from "@wardic/solid/hooks"
 import { type Accessor, action, createEffect, createMemo, createOptimistic, createSignal, Errored, For, Loading, Match, onFlush, Show, Switch, untrack } from "solid-js"
 import { arrivalTwin, useArrivals } from "~/lib/arrivals.tsx"
-import { holdsFocus, inertAsItLeaves, modal } from "~/lib/behaviours.ts"
+import { holdsFocus, inertAsItLeaves, measured, modal } from "~/lib/behaviours.ts"
 import { wordOf } from "~/lib/words.ts"
 import { useReducedMotion } from "~/lib/preferences.tsx"
 import { product } from "~/lib/store.ts"
@@ -198,14 +198,11 @@ export function createOrbit(count: number, options: { readonly every?: number; r
     }
   })
 
-  // The wheel turns back as the dial turns on, so the card it's heading to comes up to the front.
+  // The wheel turns back as the dial turns on, so the card it's heading to comes up to the front; its
+  // cards stand round its edge, half its width out.
   const wheel = createRune({
     style: { rotate: createMemo(() => -spin() * step) },
-    ref: (element: HTMLElement) => {
-      const observer = new ResizeObserver(() => setRadius(element.offsetWidth / 2))
-      observer.observe(element)
-      return () => observer.disconnect()
-    },
+    ...measured((element) => setRadius(element.offsetWidth / 2)),
   })
 
   // Each card's place: how far it is from the front, in cards, the short way round.

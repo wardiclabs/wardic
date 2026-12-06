@@ -1,8 +1,9 @@
 import { ARCHIVE, search } from "@wardic/example-storefront-shared/archive"
 import { colourOf } from "@wardic/example-storefront-shared/glazes"
 import { createBatch, stagger } from "@wardic/solid"
-import { Presence } from "@wardic/solid/hooks"
-import { createMemo, createSignal, For, isPending, onSettled, Show, untrack } from "solid-js"
+import { createWard, Presence } from "@wardic/solid/hooks"
+import { createMemo, createSignal, For, isPending, Show, untrack } from "solid-js"
+import { measured } from "~/lib/behaviours.ts"
 import { wordOf } from "~/lib/words.ts"
 
 /** A result card's size and the gap after it. */
@@ -29,21 +30,13 @@ const STATUS = { true: "Moving…", false: "Ready" } as const
  *
  * - `query()` is what's searched for, `search(text)` sets it, and `shown()` is what it finds.
  * - `columns()` is how many columns the results have room for, and `height()` their height in as
- *   many; `fit(element)` takes the element whose width says how many that is.
+ *   many; `fits` is the rune of the element whose width says how many that is.
  */
 export function createArchiveSearch() {
   const [query, setQuery] = createSignal("")
   const shown = createMemo(() => search(query()))
   // As many columns as the results have room for.
   const [columns, setColumns] = createSignal(4)
-  let scroller: HTMLElement | undefined
-  onSettled(() => {
-    const el = scroller
-    if (el === undefined) return
-    const observer = new ResizeObserver(() => setColumns(Math.max(1, Math.floor((el.clientWidth + CARD.gap) / (CARD.width + CARD.gap)))))
-    observer.observe(el)
-    return () => observer.disconnect()
-  })
   const height = createMemo(() => Math.ceil(shown().length / columns()) * (CARD.height + CARD.gap))
   return {
     query,
@@ -51,14 +44,14 @@ export function createArchiveSearch() {
     shown,
     columns,
     height,
-    fit: (element: HTMLElement) => {
-      scroller = element
-    },
+    fits: measured((scroller) => setColumns(Math.max(1, Math.floor((scroller.clientWidth + CARD.gap) / (CARD.width + CARD.gap))))),
   }
 }
 
 export default function ArchiveSearch() {
   const archive = createArchiveSearch()
+  // The results' scroller, whose width the columns fit.
+  const scroller = createWard(archive.fits)
   // 600 pieces in one Batch, so each search is one change, and the pieces that leave go together:
   // `pieces.member(id)` is a piece's handle, spread on its card. Keyed by piece: one that stays moves to
   // its new place, at the speed it has; one that comes back before its exit lands turns round where it is.
@@ -95,7 +88,7 @@ export default function ArchiveSearch() {
           Clear
         </button>
       </div>
-      <div class="archive-scroll" ref={archive.fit}>
+      <div class="archive-scroll" {...scroller}>
         <div class="archive-results" role="list" style={{ height: `${archive.height()}px` }}>
           {/* The one boundary here. A Batch plays its members' exits itself, 600 of them as one change,
               and what keeps a leaving piece's card on the page until its exit lands is above it. */}

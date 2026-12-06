@@ -1,6 +1,7 @@
 import { createAnimationFrame, createReducedMotionConfig, createScroll, createSpring, createTransform, createVelocity } from "@wardic/solid"
-import { createSignal, For, onSettled } from "solid-js"
+import { createSignal, For } from "solid-js"
 import { createRune, createWard } from "@wardic/solid/hooks"
+import { measured } from "~/lib/behaviours.ts"
 
 const NEWS = ["Free delivery on orders over $60", "The Lagoon glaze is back, in small batches", "Every piece wrapped by hand", "The studio is open on Saturdays", "Free returns within 30 days"]
 
@@ -10,12 +11,11 @@ const PACE = 50
 /**
  * A leaning ticker, as state: a bar that leans into the page's scroll, and a track that runs at `pace`
  * pixels a second, faster with the scroll and backwards as it scrolls up. `leans` is the bar's rune and
- * `runs` the track's. The track holds its content twice, and wraps at one copy's width: give the first
- * copy to `measure`.
+ * `runs` the track's. The track holds its content twice, and wraps at one copy's width: the first copy
+ * takes `measures`.
  */
 export function createLeaningBar(options: { readonly pace?: number } = {}) {
   const pace = options.pace ?? PACE
-  let copy: HTMLElement | undefined
   const { scrollY } = createScroll()
   // How fast the page scrolls, through a spring: a flick eases off rather than stopping dead.
   const velocity = createSpring(createVelocity(scrollY), { stiffness: 400, damping: 50 })
@@ -32,13 +32,6 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
   // The track holds the news twice, so it runs on without a seam: its x wraps at one copy's width.
   const [x, setX] = createSignal(0)
   let width = 1
-  onSettled(() => {
-    const measured = copy
-    if (measured === undefined) return
-    const observer = new ResizeObserver(() => (width = Math.max(1, measured.offsetWidth)))
-    observer.observe(measured)
-    return () => observer.disconnect()
-  })
   let direction = -1
   createAnimationFrame((_, delta) => {
     if (reduced()) return
@@ -54,10 +47,10 @@ export function createLeaningBar(options: { readonly pace?: number } = {}) {
     leans: createRune({ style: () => ({ skewX: lean() }) }),
     /** The track runs by its own count of the frames. */
     runs: createRune({ style: { x } }),
-    /** The first copy of the track's content: the width the track wraps at. */
-    measure: (el: HTMLElement) => {
-      copy = el
-    },
+    /** The first copy of the track's content: its width is the one the track wraps at. */
+    measures: measured((copy) => {
+      width = Math.max(1, copy.offsetWidth)
+    }),
   }
 }
 
@@ -71,12 +64,13 @@ export default function LeaningBar() {
   const ticker = createLeaningBar()
   const bar = createWard(ticker.leans)
   const track = createWard(ticker.runs)
+  const first = createWard(ticker.measures)
 
   return (
     <div class="leaning">
       <div class="leaning-bar" {...bar}>
         <div class="leaning-track" {...track}>
-          <div class="leaning-copy" ref={ticker.measure}>
+          <div class="leaning-copy" {...first}>
             <News />
           </div>
           <div class="leaning-copy" aria-hidden="true">
