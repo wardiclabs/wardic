@@ -34,14 +34,14 @@ The ward given is what's spread, and `shown()` is the value on the page. It's th
 
 - **The ward** is one `createWard` made, with no `show` of its own, and not a list's row: any other throws. It's made before its presence is, so it says how it starts itself: `enter: false` gives the value there at first no entrance. A value that isn't there as the page opens enters when it comes, whatever `enter: false` says.
 - **The value** is an accessor, or `{ value, key, affectsLayout }`. `key` is what a value is matched by when it's made again (a refetch), the value itself if left out: a value made again under the same key is shown without leaving. `affectsLayout: false` is a list's: see [`createWards`](/reference/solid/hooks/create-wards).
-- **Its exits are its ward's.** `shown.next(name)` and `shown.when(name)` are the ward's own `next` and `when`, of `"exitStart"` and `"exitComplete"`.
+- **Its exits are its ward's.** `shown.next(name)` and `shown.on(name, fn)` are the ward's own `next` and `on`, of `"exitStart"` and `"exitComplete"`; `shown.when(name)` is a memo of them for an effect made where the presence is, which its values' leaves don't end.
 
 ```tsx solid2
 import { createPresence, createWard } from "@wardic/solid/hooks"
 
 const frame = createWard({ initial: "closed", animate: "open" })
 const showing = createPresence(frame, open)
-createEffect(frame.when("exitComplete"), () => trigger.focus())
+frame.on("exitComplete", () => trigger.focus())
 ```
 
 `createWards({ value })` has both at once instead: the value now beside the one it replaced, until that has gone.
@@ -61,7 +61,7 @@ const page = createWard(fade)
 <ul {...page}>…</ul>
 ```
 
-A ward made inside what it takes away hears its own exit after Solid has ended its component: listen with its `next` or `each`, not an effect over `when` made there, and take its `hold()` in it. The boundary hears every child's exits, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
+A ward made inside what it takes away hears its own exit after Solid has ended its component: listen with its `on`, `next` or `each`, and take its `hold()` there (a ward's `when` takes no exits). The boundary hears every child's exits, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
 
 | Prop | |
 | --- | --- |

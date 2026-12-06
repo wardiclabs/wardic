@@ -46,12 +46,12 @@ import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
-import { eachOf, Waiters, whenOf } from "../waiters.ts"
+import { eachOf, onOf as onEvent, Waiters } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
 import type { WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
-import { misuse, report } from "../diagnostics.ts"
+import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
@@ -80,29 +80,36 @@ export type HookWard = Ward & WardReads & {
   readonly exiting: Accessor<boolean>
   /**
    * Its own exits, beside a ward's other events, for a ward a hook shows (`show`, a list's row, a
-   * `createPresence`'s): the ward is made where its element's owner is, and outlives the element.
+   * `createPresence`'s) or a presence takes away:
    *
    * - `"exitStart"`: it started to leave.
    * - `"exitComplete"`: it has gone, its followers landed and the twins inside it flown home. An exit
    *   it turned round from doesn't complete; one with nowhere to leave to starts and completes at once.
    *
+   * Heard by `on`, `next` and `each`, which are told wherever the ward is, its component ended or not:
+   * under a `<Presence>`, Solid ends the component as its exit starts, before the leave is told. Its
+   * `when` takes no exits (`WARDIC_EXIT_WHEN`): an effect over one would end with that component.
+   *
    * ```tsx
    * const frame = createWard({ initial: "closed", animate: "open" })
    * const showing = createPresence(frame, open)
-   * createEffect(frame.when("exitComplete"), () => trigger.focus())
+   * frame.on("exitComplete", () => trigger.focus())
    * ```
-   *
-   * A ward made inside what a presence component takes away hears its own too, after its component
-   * has ended (PW1): Solid ends it as its exit starts, before the leave is told. So listen with `next`
-   * or `each`, which outlive the component; an effect over `when`, made there, has ended with it (PW4),
-   * which development reports, `WARDIC_EXIT_WHEN_UNDER_PRESENCE`. A Stage's hook ward tells its own
-   * too (`StageHookWard`, `hooks/stage.ts`).
    */
   next<E extends ExitEvent>(name: E): Promise<ExitEvents[E]>
   /** Every `name` of its exits from the call on, for a `for await`. */
   each<E extends ExitEvent>(name: E): AsyncIterable<ExitEvents[E]>
-  /** Every `name` of its exits, as a memo for an effect. */
-  when<E extends ExitEvent>(name: E): Accessor<ExitEvents[E]>
+  /**
+   * Every `name` of its exits from the call on, to `fn` as it's told: wherever the ward is, its component
+   * ended or not, until the stop it returns or the ward's end. What `fn` makes is ended as the next call
+   * begins, and once the listener ends.
+   *
+   * ```tsx
+   * const panel = createWard(fades)
+   * panel.on("exitStart", () => panel.hold())
+   * ```
+   */
+  on<E extends ExitEvent>(name: E, fn: (value: ExitEvents[E]) => void): () => void
   /**
    * `"ready"`: every Feature its own config uses is on the page, so its gestures, its drag and its
    * layout work from here on. Each Feature is loaded the first time a ward asks for it, and a ward
@@ -138,7 +145,7 @@ export type HookWard = Ward & WardReads & {
    * run: a save, a CSS transition, another library's exit (Motion's `usePresence`'s `safeToRemove`).
    *
    * ```tsx
-   * createEffect(card.when("exitStart"), () => {
+   * card.on("exitStart", () => {
    *   const release = card.hold()
    *   saveDraft().then(release)
    * })
@@ -1609,21 +1616,27 @@ const readinessOf = (kept: Kept, instance: Feature.InstanceFeatures): Ready => {
   return made
 }
 
+/** A ward's members that listen for its events, by name. */
+type ListeningMember = "when" | "next" | "each" | "on"
+
+/** Whether `member` takes `"ready"`: `when` and `next`, not `each` or `on`, which hear what happens, and readiness is a state. */
+const takesReady = (member: ListeningMember): member is "when" | "next" => Bool.or(member === "when", member === "next")
+
 /** The members every ward shares as they were, before the hooks' own took their place: what a ward the hooks didn't make still reads, and what theirs listen through. */
-const SHARED_BEFORE = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each") }
+const SHARED_BEFORE = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each"), on: sharedMember("on") }
 
 /**
- * One of a hooks ward's `when`, `next` and `each`, for `kept`'s ward: `shared` with a gesture's
- * Feature asked for as its event is first listened to, and `"ready"` told by the hooks. `each` has
- * no `"ready"`: it's a moment, not a stream.
+ * One of a hooks ward's `when`, `next`, `each` and `on`, for `kept`'s ward: `shared` with a gesture's
+ * Feature asked for as its event is first listened to, and `"ready"` told by the hooks. `each` and `on`
+ * have no `"ready"`: it's a moment, not a stream.
  */
-const listening = (member: "when" | "next" | "each", kept: Kept, ask: (name: AutoFeature) => void, instance: Feature.InstanceFeatures, shared: Listening): Listening => {
-  const through = (event: string): unknown => {
+const listening = (member: ListeningMember, kept: Kept, ask: (name: AutoFeature) => void, instance: Feature.InstanceFeatures, shared: Listening): Listening => {
+  const through = (event: string, fn?: (value: unknown) => void): unknown => {
     const feature = featureOfEvent(event)
     if (Predicate.isNotUndefined(feature)) ask(feature)
-    return shared(event)
+    return shared(event, fn)
   }
-  if (member === "each") return through
+  if (!takesReady(member)) return through
   return (event) => {
     if (event === READY) return readinessOf(kept, instance)[member]()
     return through(event)
@@ -1633,27 +1646,26 @@ const listening = (member: "when" | "next" | "each", kept: Kept, ask: (name: Aut
 /** A ward's own exits: what one made under a presence hears of its own waiters ({@link Watched}). */
 const EXIT_NAMES: ReadonlySet<string> = new Set<string>(["exitStart", "exitComplete"])
 
-/** `member` of `watched`'s exits, for one of their names. */
-const watchedExit = (member: "when" | "next" | "each", kept: Kept, watched: Watched, event: PresenceEvent): unknown => {
+/** `member` of `watched`'s exits, for one of their names: `on`'s calling `fn`. Not `when`'s, which takes no exits ({@link refusingExits}). */
+const watchedExit = (member: ListeningMember, watched: Watched, event: PresenceEvent, fn: ((value: unknown) => void) | undefined): unknown => {
   if (member === "next") return watched.waiters.wait(event)
   if (member === "each") return eachOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
-  if (DEV) warnsOfExitWhen(kept, event)
-  return whenOf<PresenceEvents, PresenceEvent>(watched.waiters, event)
+  return onEvent<PresenceEvents, PresenceEvent>(watched.waiters, event, UndefinedOr.getOrThrow(fn))
 }
 
 /**
- * In development, a warning for `when` of an exit asked of a ward made under a presence: an effect over it,
- * made in the component the presence takes away, is ended with that component, which Solid ends as the exit
- * starts, before the presence tells it (PW4). Its `next` and `each` outlive the component. Not for one a
- * presence of the hooks' has taken by then: its leave is that presence's, told while the component lives.
+ * A ward's `when`, which takes no exits: an effect over one runs only while the component that made it
+ * lives, and a ward's leave often outlasts it (under a `<Presence>`, the last ward in a leaving row or
+ * value). Asked for one, it throws, naming `on`, which hears it wherever the ward is.
  */
-const warnsOfExitWhen = (kept: Kept, event: PresenceEvent): void => {
-  if (takenNow(kept)) return
-  report("WARDIC_EXIT_WHEN_UNDER_PRESENCE", exitWhen(event))
-}
-
-const exitWhen = (event: PresenceEvent): string =>
-  `createWard: \`when("${event}")\` was asked of a ward made under a \`<Presence>\`. Solid ends its component as its exit starts, before the leave is told, so an effect over it never runs. Listen with \`next("${event}")\` or \`each("${event}")\`, which outlive the component, and take \`hold()\` there.`
+// The callback-form grill (Q19, Q20, Q23): it was a development warning under a `<Presence>` alone, and
+// nothing said where the last ward to land in a row or value lost its end.
+const refusingExits =
+  (own: Listening): Listening =>
+  (event) => {
+    refuseExitWhen(event)
+    return own(event)
+  }
 
 /**
  * `base`, its exits heard of `watched` where the ward was made under a presence, until a presence of the
@@ -1662,9 +1674,9 @@ const exitWhen = (event: PresenceEvent): string =>
  */
 // #1098's code review: a ward `createPresence` took inside a `<Presence>` heard its first value's leave on
 // its watch, which the boundary ended as that value's element went: every leave after rejected.
-const watchedListening = (member: "when" | "next" | "each", kept: Kept, watched: Watched, base: Listening): Listening => (event) => {
-  if (EXIT_NAMES.has(event) && !takenNow(kept)) return watchedExit(member, kept, watched, event as PresenceEvent)
-  return base(event)
+const watchedListening = (member: ListeningMember, kept: Kept, watched: Watched, base: Listening): Listening => (event, fn) => {
+  if (EXIT_NAMES.has(event) && !takenNow(kept)) return watchedExit(member, watched, event as PresenceEvent, fn)
+  return base(event, fn)
 }
 
 // Module state (#460, Q7; #1098): each function rune's ward whose finished ward isn't made yet, held weakly,
@@ -1672,12 +1684,8 @@ const watchedListening = (member: "when" | "next" | "each", kept: Kept, watched:
 // start on that ward then ({@link finishing}).
 const UNFINISHED = new WeakMap<object, Array<() => void>>()
 
-// Module state (#460, Q7; #1098): in development, each exit a function rune's ward was asked `when` of in its
-// rune's body, held weakly by that ward until its finished ward is handed back ({@link finishing}).
-const EARLY_WHEN = new WeakMap<object, Array<PresenceEvent>>()
-
-/** A ward's `when`, `next` and `each`, as one reads them by name. */
-type Listens = Readonly<Record<"when" | "next" | "each", Listening>>
+/** A ward's `when`, `next`, `each` and `on`, as one reads them by name. */
+type Listens = Readonly<Record<ListeningMember, Listening>>
 
 /** The ward a function rune's ward is part of, its members read by name. */
 const finishedOf = (holder: object): Listens => onOf(holder as Ward) as unknown as Listens
@@ -1695,31 +1703,39 @@ const exitWait = (holder: object, event: string): Promise<unknown> => {
   })
 }
 
-/** In development, that a function rune's ward was asked `when` of `event`, an exit, in its rune's body. */
-const askedEarly = (holder: object, event: PresenceEvent): void => {
-  const asked = EARLY_WHEN.get(holder)
-  if (Predicate.isUndefined(asked)) {
-    EARLY_WHEN.set(holder, [event])
-    return
+/**
+ * An `on` of `event`, an exit, of the ward `holder` is part of: at once where that's made, else as
+ * `createWard` hands it back, in the same task, as an exit's wait is ({@link exitWait}).
+ */
+const exitOn = (holder: object, event: string, fn: (value: unknown) => void): (() => void) => {
+  const starts = UNFINISHED.get(holder)
+  if (Predicate.isUndefined(starts)) return finishedOf(holder).on(event, fn) as () => void
+  let stop: () => void = constVoid
+  let stopped = false
+  starts.push(() => {
+    if (stopped) return
+    stop = finishedOf(holder).on(event, fn) as () => void
+  })
+  return () => {
+    stopped = true
+    stop()
   }
-  asked.push(event)
 }
 
 /**
  * `member` of a function rune's ward read in its rune's body, before the ward it's part of is made: that
  * ward's, as it's called, once it's made. Before then, `own` hears every event but the exits, the two
- * sharing a lifecycle. A `next` or `each` of an exit waits on the finished ward, which under a presence
- * hears its exits as its component has ended ({@link exitWait}). A `when` of one is said in development
- * where that ward is found to be a presence's.
+ * sharing a lifecycle. A `next`, `each` or `on` of an exit listens on the finished ward, which under a
+ * presence hears its exits as its component has ended ({@link exitWait}, {@link exitOn}). Its `when` takes
+ * no exits ({@link refusingExits}).
  */
 // #1098: they were the function rune's ward's own, whose exits end with the component under a `<Presence>`.
-const earlyListening = (member: "when" | "next" | "each", holder: object, own: Listening): Listening => (event) => {
-  if (!UNFINISHED.has(holder)) return finishedOf(holder)[member](event)
-  if (!EXIT_NAMES.has(event)) return own(event)
+const earlyListening = (member: ListeningMember, holder: object, own: Listening): Listening => (event, fn) => {
+  if (!UNFINISHED.has(holder)) return finishedOf(holder)[member](event, fn)
+  if (!EXIT_NAMES.has(event)) return own(event, fn)
   if (member === "next") return exitWait(holder, event)
   if (member === "each") return eachOf<Record<string, unknown>, string>({ wait: (name) => exitWait(holder, name) }, event)
-  if (DEV) askedEarly(holder, event as PresenceEvent)
-  return own(event)
+  return exitOn(holder, event, UndefinedOr.getOrThrow(fn))
 }
 
 /**
@@ -1727,7 +1743,7 @@ const earlyListening = (member: "when" | "next" | "each", holder: object, own: L
  * its own waiters' for one made under a presence, made at its first read and kept; as it was for any other.
  * A function rune's ward's is the ward it's part of's ({@link earlyListening} in its rune's body).
  */
-const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor => ({
+const sharedListening = (member: ListeningMember): PropertyDescriptor => ({
   configurable: true,
   get(this: object): Listening {
     const shared = SHARED_BEFORE[member].call(this)
@@ -1745,7 +1761,7 @@ const sharedListening = (member: "when" | "next" | "each"): PropertyDescriptor =
     let own = base
     if (Predicate.isNotUndefined(watched)) own = watchedListening(member, kept, watched, base)
     if (UNFINISHED.has(on)) own = earlyListening(member, on, own)
-    if (own === shared) return shared
+    if (member === "when") own = refusingExits(own)
     kept[member] = own
     return own
   },
@@ -1764,26 +1780,15 @@ const holdLater =
 
 /**
  * `made`, the ward `holder`'s function runes are part of, as `createWard` hands it back: what was asked of
- * `holder` in their bodies is that ward's from now on. Its exit waits start on it, made under its presence's
- * watch where it has one, and in development a `when` of an exit there is said where it's a presence's.
+ * `holder` in their bodies is that ward's from now on: its exit waits and listeners start on it, made under its
+ * presence's watch where it has one.
  */
 const finishing = (holder: object | undefined, made: HookWard): HookWard => {
   if (Predicate.isUndefined(holder)) return made
   const starts = UNFINISHED.get(holder)
   UNFINISHED.delete(holder)
   UndefinedOr.map(starts, (all) => Arr.forEach(all, (start) => start()))
-  if (DEV) saidEarly(holder, made)
   return made
-}
-
-/** In development, each `when` of an exit asked in a function rune's body ({@link askedEarly}), said where `made` hears its exits from a presence. */
-const saidEarly = (holder: object, made: HookWard): void => {
-  const asked = EARLY_WHEN.get(holder)
-  // None asked on a server, whose wards keep no state to read.
-  if (Predicate.isUndefined(asked)) return
-  const kept = keptFor(made)
-  if (Predicate.isUndefined(kept) || Predicate.isUndefined(kept.watched)) return
-  Arr.forEach(asked, (event) => warnsOfExitWhen(kept, event))
 }
 
 /**
@@ -1845,6 +1850,7 @@ const SHARED: PropertyDescriptorMap = {
   when: sharedListening("when"),
   next: sharedListening("next"),
   each: sharedListening("each"),
+  on: sharedListening("on"),
 }
 
 /**

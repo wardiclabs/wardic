@@ -22,8 +22,8 @@ import type { Ready, ShowState, Takeable, Watched } from "./ward.ts"
 /** A ward with no `show` that no presence has taken: on the page, and shown. */
 export const ALWAYS: Accessor<boolean> = () => true
 
-/** One of a ward's `when`, `next` and `each`, as the hooks give it. */
-export type Listening = (event: string) => unknown
+/** One of a ward's `when`, `next`, `each` and `on`, as the hooks give it: `on`'s with the function it calls. */
+export type Listening = (event: string, fn?: (value: unknown) => void) => unknown
 
 /** What the hooks keep of one ward. Every field is there from the start, so every record has one shape. */
 export interface Kept {
@@ -39,10 +39,11 @@ export interface Kept {
   instance: Feature.InstanceFeatures | undefined
   /** The owner it was made under: what a read or its readiness makes later goes under it. */
   owner: Owner | null
-  /** Its own `when`, made at its first read; `next` and `each` the same. */
+  /** Its own `when`, made at its first read; `next`, `each` and `on` the same. */
   when: Listening | undefined
   next: Listening | undefined
   each: Listening | undefined
+  on: Listening | undefined
   /** Its readiness, made the first time `"ready"` is asked for. */
   ready: Ready | undefined
   /** What a presence takes it by, once: for a ward one may take. */
@@ -76,6 +77,7 @@ export const keptOf = (ward: object): Kept => {
     when: undefined,
     next: undefined,
     each: undefined,
+    on: undefined,
     ready: undefined,
     take: undefined,
     hold: undefined,

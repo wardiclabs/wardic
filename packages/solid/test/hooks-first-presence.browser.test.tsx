@@ -112,10 +112,10 @@ const mountHeard = (start: string | undefined, ...runes: ReadonlyArray<Rune>) =>
   let panel!: HookWard
   const Tabs = (): JSX.Element => {
     panel = createWard(...runes)
-    createEffect(panel.when("exitStart"), () => {
+    panel.on("exitStart", () => {
       heard.starts += 1
     })
-    createEffect(panel.when("exitComplete"), () => {
+    panel.on("exitComplete", () => {
       heard.completes += 1
     })
     const shown = createPresence(panel, tab)
@@ -1161,7 +1161,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
   it("HP40: a function rune's ward holds the leave of the ward it's part of", async () => {
     let release: (() => void) | undefined
     const holding = createRune((ward) => {
-      createEffect(ward.when("exitStart"), () => {
+      ward.on("exitStart", () => {
         release = ward.hold()
       })
       return {}
@@ -2297,10 +2297,10 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     let card!: HookWard
     const Card = (): JSX.Element => {
       card = createWard({ show: open }, fadeUp)
-      createEffect(card.when("exitStart"), () => {
+      card.on("exitStart", () => {
         heard.starts += 1
       })
-      createEffect(card.when("exitComplete"), () => {
+      card.on("exitComplete", () => {
         heard.completes += 1
       })
       return (

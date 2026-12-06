@@ -130,7 +130,7 @@ Choose the hook by who decides that the Subject comes and goes ([lists-and-prese
 | `<AnimatePresence>` round a `<For>` | `createWards(list, ...runes)`, its rows rendered |
 | `<AnimatePresence mode="wait">` round one value | `createPresence(ward, value)` |
 | `<AnimatePresence>` round children someone else removes | `<Presence>`: `wait`, `pop` (a corner for `anchorX`/`anchorY`), `enter={false}` for `initial={false}`, `affectsLayout` for `presenceAffectsLayout` |
-| `onExitComplete` | An effect over `when("exitComplete")`: on the ward, the rows, or a presence scope |
+| `onExitComplete` | `on("exitComplete", fn)`: on the ward, the rows, or a presence scope (the rows' and a scope's take an effect over `when` too) |
 
 ```tsx before
 <AnimatePresence>
@@ -164,10 +164,7 @@ A ward leaves by its `exit` laid over its `animate`, so a key the exit doesn't n
 
 ### Presence hooks
 
-A ward hears its own leave and can hold it. Where you listen depends on whether its component outlives the leave:
-
-- **A ward your state shows** (its own `show`, a `createWards` row, a `createPresence`'s): its component stays while it leaves, so an effect over `when("exitStart")` runs. Port the `<AnimatePresence>` round the component to one of these where you can, by the table above.
-- **A ward kept under `<Presence>`,** for what someone else removes (a router's page): Solid ends its component as its exit starts, before the leave is told, so an effect over its `when` has ended by then (`WARDIC_EXIT_WHEN_UNDER_PRESENCE`). Listen with `next("exitStart")`, or `each` for every leave: they outlive the component.
+A ward hears its own leave and can hold it: listen with `ward.on("exitStart", fn)`, which Wardic calls as the leave starts, wherever the ward is. That's a ward your state shows (its own `show`, a `createWards` row, a `createPresence`'s), and one kept under `<Presence>` for what someone else removes (a router's page), whose component Solid ends as its exit starts, before the leave is told. A ward's `when` takes no exits (`WARDIC_EXIT_WHEN`): an effect over one would end with that component.
 
 | 2.x | The hooks |
 | --- | --- |
@@ -184,19 +181,15 @@ import { createWard } from "@wardic/solid/hooks"
 // A router's page, under the layout's <Presence>: told it's leaving after Solid has ended it.
 function Lesson() {
   const page = createWard({ exit: { opacity: 0 } })
-  page.next("exitStart").then(
-    () => {
-      const release = page.hold()
-      void saveDraft().finally(release)
-    },
-    // It went without leaving, its boundary ended with it: nothing to hold.
-    () => {},
-  )
+  page.on("exitStart", () => {
+    const release = page.hold()
+    void saveDraft().finally(release)
+  })
   return <article {...page}>…</article>
 }
 ```
 
-`next` rejects with an `AbortError` when the ward goes without leaving (its boundary unmounted, the app ended), so it's given a handler for that; `each` just ends.
+`next("exitStart")` and `each` hear it too; `next` rejects with an `AbortError` when the ward goes without leaving (its boundary unmounted, the app ended).
 
 ### Features and settings: `createWardic`, `<LazyWardic>`, `<WardicProvider>`, `<WardicConfig>`
 

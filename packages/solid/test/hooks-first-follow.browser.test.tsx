@@ -13,10 +13,9 @@
 //   Written after the fix, and seen to fail with the hooks' word on carrying taken out; its "nothing
 //   said" seen to fail where a function rune was read as naming nothing (the review's).
 // - FO5 (#1099): a follower with an exit of its own, taken by its leader as that leaves (Q12), hears its exits:
-//   its start as the leader begins to leave, its end as its own exit lands, by `next` and by an effect over
-//   `when`, its component staying.
+//   its start as the leader begins to leave, its end as its own exit lands, by `next` and by `on`.
 import type { JSX } from "@solidjs/web"
-import { createEffect, createSignal, flush, Show } from "solid-js"
+import { createSignal, flush, Show } from "solid-js"
 import { describe, expect, it, type MockInstance, vi } from "vitest"
 import { createRune, createWard } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
@@ -149,7 +148,7 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
     }
   })
 
-  it("FO5 (#1099): a follower with an exit of its own, taken by its leader as that leaves, hears its exits by next, and by an effect over when, its component staying", async () => {
+  it("FO5 (#1099): a follower with an exit of its own, taken by its leader as that leaves, hears its exits by next and by on", async () => {
     const [open, setOpen] = createSignal(true)
     const heard: Array<string> = []
     const Panel = (): JSX.Element => {
@@ -163,8 +162,8 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
         () => void heard.push("next: exitComplete"),
         () => void heard.push("next: exitComplete, rejected"),
       )
-      createEffect(follower.when("exitStart"), () => void heard.push("when: exitStart"))
-      createEffect(follower.when("exitComplete"), () => void heard.push("when: exitComplete"))
+      follower.on("exitStart", () => void heard.push("on: exitStart"))
+      follower.on("exitComplete", () => void heard.push("on: exitComplete"))
       return (
         <Show when={leader.mounted()}>
           <section data-part="leader" {...leader}>
@@ -180,7 +179,7 @@ describe("follow, and how a leader names its states (probe: behaviour-runes)", (
     setOpen(false)
     flush()
     await until(() => heard.length === 4, 3000, "its two exits, heard both ways")
-    expect([...heard].sort(), "each exit by next and by when").toEqual(["next: exitComplete", "next: exitStart", "when: exitComplete", "when: exitStart"])
+    expect([...heard].sort(), "each exit by next and by on").toEqual(["next: exitComplete", "next: exitStart", "on: exitComplete", "on: exitStart"])
     expect(heard.indexOf("next: exitStart"), "its start before its end").toBeLessThan(heard.indexOf("next: exitComplete"))
     unmount()
   })

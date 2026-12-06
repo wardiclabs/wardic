@@ -1,6 +1,6 @@
 /**
- * `next(name)` and `each(name)` on Solid 2 (#257, ADR-0046): the waits a ward's lifecycle, a
- * presence handle and a Reorder group hand over, by event name.
+ * `next(name)`, `each(name)`, `when(name)` and `on(name, fn)` on Solid 2 (#257, ADR-0046): the waits
+ * and listeners a ward's lifecycle, a presence handle and a Reorder group hand over, by event name.
  *
  * - A wait resolves with the next `name` told after it.
  * - A failure of `name` (#257 item 4: an animation that can't land) rejects its waits with the
@@ -11,6 +11,8 @@
  *   wait asked later would miss it; disposal ends it, rather than rejecting.
  * - A `when` (#355) is a browser-only memo of every `name` for an effect, through a listener that
  *   hears each one as it's told: see {@link whenOf}.
+ * - An `on` calls a function with every `name` as it's told, each call under an owner Wardic keeps:
+ *   see {@link onOf}.
  *
  * @module
  */
@@ -20,7 +22,10 @@ import { constUndefined, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 // eslint-disable-next-line solid/removed-api -- Solid 2 rc.18 exports `from` and documents it (`solid-js/types/from.d.ts`); the plugin's list predates it
-import { type Accessor, createMemo, from } from "solid-js"
+import { type Accessor, createMemo, createRoot, from, getOwner, type Owner, runWithOwner } from "solid-js"
+import * as Report from "@wardic/core/unstable/Report"
+import * as Cause from "effect/Cause"
+import { CLIENT_ONLY } from "./solid-reactivity.ts"
 
 interface Waiter {
   readonly resolve: (value: never) => void
@@ -28,12 +33,15 @@ interface Waiter {
 }
 
 /**
- * A listener to every `name` (#355): each one as it's told, and a failure. The source's end tells
- * it nothing: a `when` keeps its last value, or stays pending, until its owner is disposed.
+ * A listener to every `name` (#355): each one as it's told, and a failure; the source's end where it
+ * asks to be told (`end`), as an `on`'s does. A `when` asks not: it keeps its last value, or stays
+ * pending, until its owner is disposed.
  */
 export interface Listener<A> {
   readonly next: (value: A) => void
   readonly error: (error: unknown) => void
+  /** Told once the source has gone, where a listener keeps something until then (an `on`'s, {@link onOf}). */
+  readonly end?: (() => void) | undefined
 }
 
 /**
@@ -97,7 +105,15 @@ export class Waiters<Events> implements Waitable<Events> {
     if (Bool.and(Predicate.isUndefined(due), Predicate.isUndefined(listening))) return
     const told = value() as never
     if (Predicate.isNotUndefined(due)) Arr.forEach(due, (waiter) => waiter.resolve(told))
-    if (Predicate.isNotUndefined(listening)) listening.forEach((listener) => listener.next(told))
+    if (Predicate.isUndefined(listening)) return
+    // Those listening as it's told: one a listener adds meanwhile hears from the next, where a Set's
+    // `forEach` would visit it now too.
+    let left = listening.size
+    listening.forEach((listener) => {
+      if (left === 0) return
+      left -= 1
+      listener.next(told)
+    })
   }
 
   /** `name` failed (#257 item 4): its waits are rejected with `error`, and its listeners end with it. */
@@ -110,10 +126,12 @@ export class Waiters<Events> implements Waitable<Events> {
     })
   }
 
-  /** The source is gone: every wait is rejected, and any asked later at once; its listeners let go. */
+  /** The source is gone: every wait is rejected, and any asked later at once; its listeners let go, told so. */
   dispose(): void {
     this.disposed = true
+    const listeners = this.listeners
     this.listeners = undefined
+    UndefinedOr.map(listeners, (all) => all.forEach((set) => set.forEach((listener) => UndefinedOr.map(listener.end, (end) => end()))))
     const waits = this.waits
     if (Predicate.isUndefined(waits)) return
     this.waits = undefined
@@ -202,6 +220,106 @@ class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], u
  */
 export const whenOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E): Accessor<Events[E]> =>
   createMemo<Events[E]>(() => from<Events[E]>((next, error) => source.listen(name, { next, error })), { equals: false })
+
+/**
+ * The owner what an `on` callback makes is kept under ({@link onOf}), made as the module loads: a root of
+ * no component's, so a callback runs after its component has ended, and in an effect's callback, where
+ * Solid makes nothing with no owner.
+ */
+// Module state (#460, Q7): one for the page, of no owner whatever the module loads under.
+const KEPT: Owner | null = runWithOwner(null, () => createRoot(() => getOwner(), CLIENT_ONLY))
+
+/**
+ * `on(name, fn)`: `fn` called with each `name` from `source` as it's told, from the call on, until the
+ * returned stop or the source's end; a failure of `name` ends it too. What `fn` throws is reported, out of
+ * the way of what told it.
+ *
+ * - **Its owner:** each call runs under an owner of its own, kept by Wardic and of no component's, so an
+ *   effect or an `onCleanup` made in `fn` is owned: ended as the next call begins, and once the listener
+ *   ends, as an effect's cleanups are before its next run. A call is never ended while it runs: stopped
+ *   from inside it, it ends as it returns, and a `name` told again meanwhile is called once it has.
+ * - **Its timing:** as the event is told, each one, none lost between steps and none batched.
+ */
+export const onOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E, fn: (value: Events[E]) => void): (() => void) => {
+  let ended = false
+  let running = false
+  // Told again while a call ran: each called in turn once it has returned. None until one is.
+  let later: Array<Events[E]> | undefined
+  let endCall: () => void = constVoid
+  /** Ends the last call's owner: what a cleanup there throws is thrown on, out of the way. */
+  const endLast = (): void => {
+    const dispose = endCall
+    endCall = constVoid
+    try {
+      dispose()
+    } catch (error) {
+      failed(error)
+    }
+  }
+  const run = (value: Events[E]): void => {
+    endLast()
+    running = true
+    runWithOwner(KEPT, () =>
+      createRoot((dispose) => {
+        endCall = dispose
+        try {
+          fn(value)
+        } catch (error) {
+          failed(error)
+        }
+      }, CLIENT_ONLY),
+    )
+    running = false
+  }
+  const call = (value: Events[E]): void => {
+    if (ended) return
+    if (running) {
+      if (Predicate.isUndefined(later)) later = []
+      later.push(value)
+      return
+    }
+    run(value)
+    drain()
+  }
+  /** What was told while a call ran, each called in turn once the one before has returned; ended, its last call ends. */
+  const drain = (): void => {
+    if (ended) {
+      endLast()
+      return
+    }
+    if (Predicate.isUndefined(later) || later.length === 0) return
+    run(UndefinedOr.getOrThrow(later.shift()))
+    drain()
+  }
+  const end = (): void => {
+    if (ended) return
+    ended = true
+    later = undefined
+    // Mid-call, it ends as that call returns ({@link call}).
+    if (running) return
+    endLast()
+  }
+  const stop = source.listen(name, {
+    next: call,
+    // A failure of `name` ends it: the failure is reported where it happened.
+    error: end,
+    end,
+  })
+  return () => {
+    stop()
+    end()
+  }
+}
+
+/**
+ * What an `on` listener's function, or a cleanup it made, threw: reported as an app's function that threw
+ * (`WARDIC_CALLBACK_THREW`), off the path that told the event, so the ward's other listeners and its exits go on.
+ */
+// The binding's other callbacks' failures are reported so (ADR-0074, #979): its own, none other's.
+const failed = (defect: unknown): void => Report.callbackFailedOn(undefined, "wardic.on: a listener's function failed", Cause.die(defect))
+
+/** A server's `on`: nothing is told there. */
+export const NO_ON = (): (() => void) => constVoid
 
 /** A server's `when` (#355): the browser-only memo, with a provisional `undefined` no effect sees. */
 export const serverWhen = <A,>(): Accessor<A> => createMemo<A>(constUndefined as () => A, { ssrSource: "client", loadingValue: undefined as A })

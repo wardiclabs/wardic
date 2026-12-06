@@ -38,8 +38,8 @@ function Card() {
 | `<AnimatePresence>` round a list | `createWards(list, ...runes)`: a ward for each item, kept until its exit has landed |
 | `<AnimatePresence mode="wait">` round one value | `createPresence(ward, value)` |
 | `<AnimatePresence>` round children someone else removes (a router's page) | `<Presence>`: `wait` or `pop` for `mode`, `enter={false}` for `initial={false}` |
-| `onExitComplete` | `when("exitComplete")` in an effect: on the ward, the list `createWards` returns, or a presence scope |
-| `usePresence`, its `safeToRemove`, `useIsPresent` | An effect over `when("exitStart")`, `ward.hold()` in it for work that ends later, `ward.exiting()`. Under `<Presence>`, `next("exitStart")` in the effect's place, with a rejection handler, as its component has ended by then: see lists-and-presence.md |
+| `onExitComplete` | `on("exitComplete", fn)` on the ward; on the list `createWards` returns, or a presence scope, `on` or an effect over `when("exitComplete")` |
+| `usePresence`, its `safeToRemove`, `useIsPresent` | `ward.on("exitStart", fn)`, `ward.hold()` in it for work that ends later, `ward.exiting()`: heard under `<Presence>` too, its component ended by then. See lists-and-presence.md |
 | `<LayoutGroup id>` | `createLayoutGroup(id)`: a rune for a ward, and `within` for what it builds |
 | `<MotionConfig transition reducedMotion>` | `createConfigScope({ transition, reducedMotion })`, a rune and `within`; for the whole page, `setupWard` |
 | `<LazyMotion features>`, `m.div` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` |

@@ -53,7 +53,8 @@ import type { SceneObjectEvents, SceneWard, Stage, StageDrag, StageDragConfig, S
 import { GraphParent, provide, type StageGraph } from "./stage-graph.ts"
 import { createVariantNode } from "./variant-node.ts"
 import { configAtSetup, configuredView, gateOf, sameTarget, STARTS_AT_PENDING, WARD_VIEW, type WardConfigValues } from "./ward.tsx"
-import { eachOf, Waiters, whenOf } from "./waiters.ts"
+import { eachOf, onOf, Waiters } from "./waiters.ts"
+import { refuseExitWhen } from "./diagnostics.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
 
 /**
@@ -825,8 +826,16 @@ const wardOn = (
       next: (name) => UndefinedOr.match(exitsFor(name), { onUndefined: () => lifecycle.wait(name as never), onDefined: (exits) => exits.wait(name as "exitStart") }),
       each: (name) =>
         UndefinedOr.match(exitsFor(name), { onUndefined: () => lifecycle.each(name as never), onDefined: (exits) => eachOf<ExitEvents, "exitStart">(exits, name as "exitStart") }),
-      when: (name) =>
-        UndefinedOr.match(exitsFor(name), { onUndefined: () => lifecycle.when(name as never), onDefined: (exits) => whenOf<ExitEvents, "exitStart">(exits, name as "exitStart") }),
+      // A ward's `when` takes no exits: an effect over one ends with its owner, which its exits outlive.
+      when: (name) => {
+        refuseExitWhen(name)
+        return lifecycle.when(name as never)
+      },
+      on: (name, fn) =>
+        UndefinedOr.match(exitsFor(name), {
+          onUndefined: () => lifecycle.on(name as never, fn as never),
+          onDefined: (exits) => onOf<ExitEvents, "exitStart">(exits, name as "exitStart", fn as (value: ExitEvents["exitStart"]) => void),
+        }),
       read: read as SceneWard["read"],
       atom,
     } as SceneWard

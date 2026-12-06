@@ -57,7 +57,7 @@ function Thumb() {
 | `panSessionStart`, `panStart`, `pan`, `panEnd` | A pan's pointer goes down, it starts, moves, and ends. |
 | `viewportEnter`, `viewportLeave` | It comes into view, and leaves it. |
 | `layoutStart`, `layoutComplete` | A layout animation starts, and lands. |
-| `exitStart`, `exitComplete` | A ward a hook shows starts to leave, and has gone. |
+| `exitStart`, `exitComplete` | A ward starts to leave, and has gone: heard by `on`, `next` and `each`, not a ward's `when`. |
 | `ready` | Every Feature its config uses is on the page: once, and kept. |
 
 `isPending(() => card.settled())` is "animating"; `ward.read(key)` is a value it draws.

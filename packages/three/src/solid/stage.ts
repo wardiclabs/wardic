@@ -301,6 +301,7 @@ const INERT_WARD: StageWard = {
   next: () => new Promise(() => {}),
   each: () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) }),
   when: () => constUndefined as never,
+  on: () => constVoid,
   read: (() => constUndefined) as unknown as StageWard["read"],
   atom: () => Atom.make<unknown>(undefined),
 }

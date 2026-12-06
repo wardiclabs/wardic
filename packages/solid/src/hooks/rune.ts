@@ -289,7 +289,7 @@ export interface RuneConfig extends WardicKeys, PageKeys {}
  * listens to and reads is the finished ward's own, the two sharing one lifecycle: its gestures and
  * its motion (`ward.hovering()`, `reads.ts`); whether it's shown, on the page and leaving
  * (`ward.shown()`, `ward.mounted()`, `ward.exiting()`); and its exits and its readiness
- * (`ward.when("exitComplete")`, `ward.next("ready")`).
+ * (`ward.on("exitComplete", fn)`, `ward.next("ready")`).
  *
  * - **Read where it's followed:** in a value (a `props`', a target's accessor), a memo, an effect.
  *   One made in the rune's own body runs at once, before the ward is finished, and is still right:

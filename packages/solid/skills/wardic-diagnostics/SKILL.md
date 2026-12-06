@@ -81,13 +81,13 @@ const comesIn = createRune({
 const rows = createWards(items, comesIn)
 ```
 
-### WARDIC_EXIT_WHEN_UNDER_PRESENCE
+### WARDIC_EXIT_WHEN
 
-`when` of an exit was asked of a ward made under a `<Presence>`, so an effect over it never runs.
+A ward's `when` was asked for one of its exits, which it doesn't take.
 
-**Why:** What a `<Presence>` takes away, a router's page or a slot, is ended by its owner first: Solid ends the component as its exit starts, and the boundary learns it left after. An effect made in that component, over its ward's `when("exitStart")`, is ended with it, before the leave is told. The ward still hears its leave: a promise from `next`, or an `each` loop, isn't owned by the component.
+**Why:** An effect over `when("exitStart")` runs only while the component that made it lives, and a ward's leave often outlasts that component. Under a `<Presence>`, Solid ends the component as its exit starts, before the leave is told; the last ward to land in a leaving row or presence value ends with it, in the flush that tells its end. The effect would never run, and nothing would say so.
 
-**Fix:** Listen with `next("exitStart")` or `each("exitStart")`, made in the component, and take `hold()` there for work that ends later. Give `next` a rejection handler: it rejects with an `AbortError` when the ward goes without leaving, its boundary unmounted with it. A ward your own state shows (its `show`, a `createWards` row, a `createPresence`'s) keeps its component while it leaves, so an effect over its `when` runs.
+**Fix:** Listen with `ward.on("exitStart", fn)`: Wardic calls `fn` as the exit is told, wherever the ward is, its component ended or not, and what `fn` makes is owned until its next call. Or `next("exitStart")` for the next one alone, or an `each` loop. A list's and a presence's own `when("exitComplete")` still take exits: their effects live above what leaves.
 
 **Before:**
 
@@ -112,14 +112,10 @@ import { createWard } from "@wardic/solid/hooks"
 
 export const Lesson = () => {
   const page = createWard({ exit: { opacity: 0 } })
-  page.next("exitStart").then(
-    () => {
-      const release = page.hold()
-      void saveDraft().finally(release)
-    },
-    // It went without leaving: nothing to hold.
-    () => {},
-  )
+  page.on("exitStart", () => {
+    const release = page.hold()
+    void saveDraft().finally(release)
+  })
   return <article {...page} />
 }
 ```

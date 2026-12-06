@@ -321,6 +321,8 @@ export interface StageWard<C = StageWardConfig, S = StageSubject> {
   readonly each: <E extends StageEvent>(name: E) => AsyncIterable<StageEvents[E]>
   /** Every `name`, as a memo for an effect, as a ward's `when`. */
   readonly when: <E extends StageEvent>(name: E) => Accessor<StageEvents[E]>
+  /** Every `name` from the call on, to `fn` as it's told, until the stop it returns, as a ward's `on`. */
+  readonly on: <E extends StageEvent>(name: E, fn: (value: StageEvents[E]) => void) => () => void
   /** Its Subject's value for `key`, as a ward's `read`: a key its Subject has, at its Subject's type. */
   readonly read: StageRead<C, S>
   /** The same as an `effect/reactivity` Atom, as a ward's `atom`. */
@@ -342,13 +344,16 @@ export type SceneObjectEvents = StageEvents & { readonly exitStart: SceneObjectE
  * A Scene object's handle (ADR-0073 decision 15): its ward, with its membership's events, `exitStart` and
  * `exitComplete`, which only this handle has. `next("exitComplete")` resolves after its owner has ended.
  */
-export interface SceneWard<C = StageWardConfig, S = StageSubject> extends Omit<StageWard<C, S>, "next" | "each" | "when"> {
+export interface SceneWard<C = StageWardConfig, S = StageSubject> extends Omit<StageWard<C, S>, "next" | "each" | "on"> {
   /** The next `name`: a ward's event, or its exit's. */
   readonly next: <E extends SceneObjectEvent>(name: E) => Promise<SceneObjectEvents[E]>
   /** Every `name` from now on. */
   readonly each: <E extends SceneObjectEvent>(name: E) => AsyncIterable<SceneObjectEvents[E]>
-  /** Every `name`, as a memo for an effect. */
-  readonly when: <E extends SceneObjectEvent>(name: E) => Accessor<SceneObjectEvents[E]>
+  /**
+   * Every `name` from the call on, to `fn` as it's told: its exits too, which outlive its owner, so they're
+   * heard here, or by `next` and `each`, and not by `when`, whose effect ends with that owner.
+   */
+  readonly on: <E extends SceneObjectEvent>(name: E, fn: (value: SceneObjectEvents[E]) => void) => () => void
 }
 
 /** What runs a scene for its owner, as the shared hooks read it: its Subjects, its ward, `animate`, its Frame effects and its input. */

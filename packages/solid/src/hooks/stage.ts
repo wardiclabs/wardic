@@ -307,7 +307,7 @@ export type StageHookEvents = StageEvents & ExitEvents
  * - **Its events:** its Stage's, by `next`, `each` and `when`, and `exitStart` and `exitComplete` for
  *   one a hook shows (`show`, a list's row, a presence's value).
  */
-export interface StageHookWard<S = StageSubject> extends Omit<StageWard<StageWardConfig, S>, "next" | "each" | "when">, Pick<WardReads, "hovering" | "pressing" | "dragging" | "animating"> {
+export interface StageHookWard<S = StageSubject> extends Omit<StageWard<StageWardConfig, S>, "next" | "each" | "when" | "on">, Pick<WardReads, "hovering" | "pressing" | "dragging" | "animating"> {
   /** Whether its Subject is on show: true while it's shown, and until its exit has landed. Always true for a ward with no `show`. */
   readonly mounted: Accessor<boolean>
   /** Whether it's shown: its `show`, false from the moment it starts to leave. Always true for a ward with no `show`. */
@@ -318,8 +318,10 @@ export interface StageHookWard<S = StageSubject> extends Omit<StageWard<StageWar
   readonly next: <E extends StageHookEvent>(name: E) => Promise<StageHookEvents[E]>
   /** Every `name` from now on, for a `for await`. */
   readonly each: <E extends StageHookEvent>(name: E) => AsyncIterable<StageHookEvents[E]>
-  /** Every `name`, as a memo for an effect. */
-  readonly when: <E extends StageHookEvent>(name: E) => Accessor<StageHookEvents[E]>
+  /** Every `name` but its exits, as a memo for an effect: an effect over an exit ends with its component, which a leave outlasts. */
+  readonly when: <E extends StageEvent>(name: E) => Accessor<StageEvents[E]>
+  /** Every `name` from the call on, to `fn` as it's told, its exits too: wherever the ward is, until the stop it returns. */
+  readonly on: <E extends StageHookEvent>(name: E, fn: (value: StageHookEvents[E]) => void) => () => void
 }
 
 /** One row's ward: a Stage's list's, or its presence's value's. */
