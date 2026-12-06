@@ -18,7 +18,7 @@ A `w.*` element animates its values with nothing else: `initial`, `animate`, `ex
 | `pan` | `onPan`, `onPanStart`, `onPanSessionStart` and `onPanEnd` |
 | `drag` | `drag`, its constraints, the glide on release, and `dragControls` |
 | `layout` | `layout`, `layoutId`, `layoutScroll` and `layoutRoot` |
-| `colors` | `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()` and `color()`. Hex, `rgb()`, `hsl()` and colour names need nothing. |
+| `colors` | `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()` and `color()`, written out or given by a `var()`, as Tailwind 4's theme colours are. Hex, `rgb()`, `hsl()` and colour names need nothing. |
 | `scroll` | a container's scroll, for `createScroll`, which brings it itself |
 
 On Solid 2, the gesture Features bring the ward's events too, such as `"hover"` and `"tap"`. Motion's two sets are here under the same names: `domAnimation` is `hover`, `press`, `focus` and `inView`, and `domMax` is every Feature an element's props use, all but `scroll`. Each is a list, so `[domAnimation, layout]` works wherever Features go.
@@ -80,7 +80,7 @@ An instance's Features are named where its module is written. A section gives Fe
 
 On an instance's element, a prop of a Feature the instance hasn't got is a type error that names the Feature, and so, on Solid 2, is listening for its event on the instance's ward.
 
-On the binding's `w`, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour. In development, Wardic warns once for each Feature, naming it and where to add it.
+On the binding's `w`, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour, written out or given by a `var()`. In development, Wardic warns once for each Feature, naming it and where to add it.
 
 ## Every Feature at once
 
