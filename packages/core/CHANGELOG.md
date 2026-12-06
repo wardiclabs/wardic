@@ -45,6 +45,8 @@
   - `strictMessage`'s `under`, where a binding says where its `strict` was given.
   - `@wardic/three` takes `@wardic/solid` 3's prereleases as its peer, beside 2.2 and later.
 
+## 1.4.3
+
 ## 1.4.2
 
 ### Patch Changes

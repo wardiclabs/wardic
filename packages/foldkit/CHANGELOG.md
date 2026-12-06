@@ -45,6 +45,14 @@
   - @wardic/core@1.5.0-next.0
   - @wardic/dom@1.5.0-next.0
 
+## 1.4.3
+
+### Patch Changes
+
+- Updated dependencies [3d56969]
+  - @wardic/dom@1.4.3
+  - @wardic/core@1.4.3
+
 ## 1.4.2
 
 ### Patch Changes

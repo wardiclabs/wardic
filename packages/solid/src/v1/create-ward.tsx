@@ -87,6 +87,7 @@ import * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { createWhenWanted, NEVER_STARTED, type Started, stateOf, type Wants } from "./sensors.tsx"
 import { type GestureCallbacks, gestureCallbacksOf, inViewOptionsOf, wantsFocus, wantsHover, wantsInView, wantsPan, wantsPress } from "../gesture-callbacks.ts"
 import * as Feature from "@wardic/dom/unstable/Feature"
+import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 import { runWatch, useBuiltProjection, useElementFeatures, useFeatureRegistry, useWardicAppear, useWardicDefaultTransition, useWardicGate, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
 import { useWardicConfig } from "./wardic-config.tsx"
 import type { WardicRuntime } from "../runtime.ts"
@@ -468,7 +469,9 @@ export function runSpine(opts: RunSpineOptions): void {
   const defaultTransition = useWardicDefaultTransition()
   // How a value is read in the Environment's own terms (#672).
   // Its value reads (PR2-Q6): its caller's, else one context read.
-  const { ownValues, measuredPairs, variableValues } = valueReadsIn(opts.valueReads)
+  const valueReads = valueReadsIn(opts.valueReads)
+  const { ownValues, measuredPairs } = valueReads
+  const variableValues = withUnreadColorWord(valueReads.variableValues, internal.complete === true, features)
 
   // Starting style: resolved purely from the config read EXACTLY ONCE (untrack — no
   // reactive dependency, must not re-seed after mount), with the inherited `initial`
@@ -1002,6 +1005,21 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
     const unread = Feature.unreadColorIn(values())
     if (Predicate.isUndefined(unread) || features.pending()) return
     registry.warnOnce("colors", Feature.missingMessage("colors", `The colour \`${unread}\``, ENTRY))
+  })
+}
+
+/**
+ * The element's Variable values, saying so when one resolves to a colour only the `colors` Feature reads
+ * (#1092, ADR-0067 decision 7): {@link warnUnreadColors}' word, once per provider, for a value its check
+ * of values as written can't see. Development only, not on a Complete element, and not while a lazy load
+ * is on its way; otherwise `variableValues` as it is.
+ */
+const withUnreadColorWord = (variableValues: VariableValues.Shape, complete: boolean, features: Feature.FeatureSection): VariableValues.Shape => {
+  if (!DEV || complete) return variableValues
+  const registry = useFeatureRegistry()
+  return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
+    if (untrack(features.pending)) return
+    registry.warnOnce("colors", Feature.missingMessage("colors", `The colour \`${variable}\` (resolved to \`${resolved}\`)`, ENTRY))
   })
 }
 

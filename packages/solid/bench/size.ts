@@ -227,6 +227,13 @@ const GATE = 1.01
  * (80–303 B gzip over #1086's first PR): two CSS units of one type blend as a `calc()` (ADR-0026, *Amendment
  * (#1086)*, decision 5), core's 0.27 KB of it minified in every app with a Wardic element and dom's 0.29 in those
  * with the DOM's. `t2-stage` holds, at 248.80.
+ * #1092 raised `s1-slim`'s, `s2-slim`'s and `f-slim`'s, to 100.6, 123.3 and 203.8, by what they measured, 100.51,
+ * 123.23 and 203.78 (0.18, 0.23 and 0.18 KB gzip over `main`'s 100.33, 123.00 and 203.60): registering the colour
+ * spaces has every registry on the page forget, and a `var()` that resolves to a wide-gamut colour tells its leg's
+ * `UnreadColor` (ADR-0067, *Amendment (#1092)*), dom's 0.4 KB of it minified in every app with a Wardic element and
+ * solid's 0.1, development's word's stub. culori's bytes don't change: no colour space reaches the base.
+ * `t2-stage` and `t2-features`, whose 0.8 KB of dom doesn't reach it, hold, and every app is within the 1% gate, at
+ * +0.0% to +0.2%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -261,8 +268,11 @@ const GATE = 1.01
 // 0.4, `t2-features`' rounded up past what it measured, which its 2 B of room left it under (main's own 0.7, 0.6,
 // 0.7, 0.4 and 0.4), `s1-batch` the nearest app to the gate at +0.70%. #1086's `calc()` (#1089) all five by 0.3,
 // 0.2, 0.3, 0.1 and 0.1, `f-slim`'s rounded up past what it measured (main's own 0.2, 0.2, 0.2, none and 0.1),
-// `s1-colors` the nearest app to the gate at +0.33%.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 101.1, "s2-slim": 140.9, "f-slim": 204.5, "t2-stage": 249.5, "t2-features": 257.6 }
+// `s1-colors` the nearest app to the gate at +0.33%. Main merged in again (2026-12-06) with #1092's fix (#1093), every
+// registry forgetting as the colour spaces register and a `var()`'s wide-gamut colour told: `s1-slim`, `s2-slim` and
+// `f-slim` by 0.2 each, what they grew to two places, 0.19, 0.18 and 0.20 (main's own 0.2, 0.3 and 0.2); `t2-stage`
+// and `t2-features` hold. `s2-routes` the nearest app to the gate at +0.3%.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 101.3, "s2-slim": 141.1, "f-slim": 204.7, "t2-stage": 249.5, "t2-features": 257.6 }
 
 /**
  * The apps on the main entry's `w.<tag>` (probe: behaviour-runes, the size grill's Q11 and Q15): it's the hooks'
@@ -284,18 +294,19 @@ const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 101.1, "s2-slim":
  * first, as `messages.ts`'s are: 0.16 KB minified.
  * Main merged in again (2026-12-05), a PR at a time, each raising these by what they grew, to the nearest 0.1 KB,
  * as {@link BUDGETS} do: #1085's filter lists 0.8 to 1.0 KB, #1086's three commits (#1088) 0.6 to 0.7, its
- * `calc()` (#1089) 0.2 to 0.3.
+ * `calc()` (#1089) 0.2 to 0.3. #1092's fix (#1093, 2026-12-06), every registry forgetting as the colour spaces
+ * register and a `var()`'s wide-gamut colour told, 0.1 to 0.4, what each grew to two places, 0.13 to 0.42.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 145.3,
-  "s2-layout": 164.1,
-  "s2-hover": 145.8,
-  "s2-drag": 152.5,
-  "s2-dom-animation": 147.6,
-  "s2-dom-max": 181.7,
-  "s2-scroll": 149.4,
-  "s2-reorder": 188.9,
-  "s2-routes": 153.3,
+  "s2-colors": 145.6,
+  "s2-layout": 164.3,
+  "s2-hover": 146.0,
+  "s2-drag": 152.7,
+  "s2-dom-animation": 147.7,
+  "s2-dom-max": 182.0,
+  "s2-scroll": 149.7,
+  "s2-reorder": 189.2,
+  "s2-routes": 153.7,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
