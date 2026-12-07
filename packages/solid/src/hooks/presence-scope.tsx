@@ -61,6 +61,12 @@ interface ScopeShared {
   readonly propagate?: boolean | undefined
   /** `false`: its children's coming and going moves no `layout` element around them. */
   readonly affectsLayout?: boolean | undefined
+  /**
+   * `true`: a child that leaves is inert while its exit runs: it takes no clicks, which pass to what's
+   * beneath it, no focus, and isn't read out. Return the focus yourself, as a dialog does to its button.
+   */
+  // #1109.
+  readonly inert?: boolean | undefined
 }
 
 /**
@@ -150,6 +156,7 @@ const withinOf = (scope: Handle, options: PresenceScopeOptions, build: () => JSX
       custom={options.custom}
       propagate={options.propagate === true}
       presenceAffectsLayout={options.affectsLayout}
+      inert={options.inert}
       ref={scope}
     >
       {build()}

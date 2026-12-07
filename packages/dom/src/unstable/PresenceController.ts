@@ -648,6 +648,13 @@ export interface PresenceOptions {
    */
   readonly presenceAffectsLayout?: (() => boolean | undefined) | undefined
   /**
+   * Its `inert` prop, read as each child leaves: `true` makes each leaving child inert as its leave starts,
+   * so while its exit runs it takes no clicks, which pass to what's beneath it, no focus, and isn't read out.
+   * It's removed once its exit lands, still inert. Left out, or `undefined`, nothing is set.
+   */
+  // #1109.
+  readonly inert?: (() => boolean | undefined) | undefined
+  /**
    * The children `mode="wait"` held may go on the page now: the binding renders its children again,
    * through {@link PresenceController.shown}. Left out, a held child stays held. It can be called inside
    * {@link PresenceController.present}: a leaver with nothing to play goes at once there, so a binding
@@ -1488,6 +1495,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     }
     if (Bool.or(exiting.has(el), pending.has(el))) return
     leaveStarts(el)
+    // Inert while it leaves (#1109): it's removed once its exit lands, a turned leave on a fresh element.
+    if (inertNow()) el.toggleAttribute("inert", true)
     // RE-INSERT: Solid's branch disposal may have already removed the node. Put it back, so the
     // parent-driven exit has a mounted node to animate: at `back`, moved there if Solid left it in.
     UndefinedOr.map(back.parent, (parent) => reinsert(el, parent, back.next))
@@ -1789,6 +1798,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
 
   /** Whether the projection is told when its children move (#442, `presenceAffectsLayout`): unless the prop says `false`. */
   const affectsLayout = (): boolean => UndefinedOr.map(options.presenceAffectsLayout, (affects) => affects()) !== false
+
+  /** Whether a leaving child is made inert (#1109, `inert`): only where the prop says `true`. */
+  const inertNow = (): boolean => UndefinedOr.map(options.inert, (inert) => inert()) === true
 
   /**
    * Whether an entering child waits (#277): under `mode="wait"`, while a child exits, or one shown at

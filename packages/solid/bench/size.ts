@@ -357,10 +357,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * owner's word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB:
  * 0.3 to 0.5 for all nine, 0.33 to 0.50 to two places: a leave's Positional keys held under reduced motion. #1110
  * (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
- * 0.1 KB: 0.5 to 0.7 for all nine, 0.53 to 0.72 to two places: focus within's layer, watch, reads and events.
+ * 0.1 KB: 0.5 to 0.7 for all nine, 0.53 to 0.72 to two places: focus within's layer, watch, reads and events. #1109
+ * (the owner's word in its grill, Q13), by what each grew over `origin/solid-next` (59a52207), to the nearest 0.1
+ * KB, rounded up where it had no room left: `s2-colors` and `s2-routes` by 0.1, 0.10 and 0.03 to two places: a
+ * presence's `inert`, a leaving row's or value's element made inert and given back.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 148.2,
+  "s2-colors": 148.3,
   "s2-layout": 166.8,
   "s2-hover": 148.8,
   "s2-drag": 155.4,
@@ -368,7 +371,7 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-dom-max": 184.8,
   "s2-scroll": 152.3,
   "s2-reorder": 191.8,
-  "s2-routes": 156.5,
+  "s2-routes": 156.6,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

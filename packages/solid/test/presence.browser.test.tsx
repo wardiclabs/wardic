@@ -16,6 +16,8 @@
 //   while it exits too, each then gone, in order.
 // - P11 (#979): two children leaving, the first's exit variant a resolver that throws: it leaves without
 //   its exit, reported, the other's exit runs, and the presence goes on (before, Solid 2's reactivity halted).
+// - P12 (#1109): `<Presence inert>`: a leaver handing its twin back stays inert while the crossfade runs.
+// - P13 (#1109): so does a leaver that's itself a `layoutId` twin, crossfading onto the one that stays.
 import { DomLive } from "@wardic/dom"
 import { ward, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
@@ -254,7 +256,7 @@ const settle = async (): Promise<void> => {
 }
 
 /** A thumbnail twin, and under presence a wrapper holding the other, with no exit. */
-const twins = () => {
+const twins = (inert = false) => {
   const [open, setOpen] = createSignal(false)
   const [present, setPresent] = createSignal(true)
   const { host } = mount(() => (
@@ -262,7 +264,7 @@ const twins = () => {
       <div style={{ position: "relative", height: "520px" }}>
         <wardic.div data-thumb layoutId="t" transition={SPRING} style={{ position: "absolute", left: "20px", top: "300px", width: "60px", height: "40px", background: "teal" }} />
         <Show when={present()}>
-          <Presence>
+          <Presence inert={inert}>
             <Show when={open()}>
               <wardic.div data-wrap transition={SPRING} style={{ position: "absolute", left: "300px", top: "100px", width: "300px", height: "240px", background: "#eee" }}>
                 <wardic.div data-big layoutId="t" transition={SPRING} style={{ position: "absolute", left: "50px", top: "40px", width: "200px", height: "150px", background: "orange" }} />
@@ -295,6 +297,50 @@ describe("Presence on Solid 2: twins handed back (#181)", () => {
     expect(showing.length, "frames the Follower shows").toBeGreaterThan(10)
     expect(Math.max(...showing.map((s) => s.apart)), "the Follower off the thumbnail, px").toBeLessThan(1)
     expect(seen.at(-1)!.present, "the wrapper goes after").toBe(false)
+  })
+
+  it("P12: with inert, the wrapper handing its twin back is inert while it stays (#1109)", async () => {
+    const m = twins(true)
+    await raf()
+    m.open(true)
+    await settle()
+    const wrap = m.q("[data-wrap]")! as HTMLElement
+    m.open(false)
+    const seen: Array<boolean> = []
+    for (let i = 0; i < 30; i++) {
+      await raf()
+      if (wrap.isConnected) seen.push(wrap.inert)
+    }
+    expect(seen.length, "it stays a while, the crossfade running").toBeGreaterThan(5)
+    expect(seen.every((inert) => inert), "inert all the while").toBe(true)
+  })
+
+  it("P13: with inert, a leaver that's itself a twin is inert while it crossfades onto the other (#1109)", async () => {
+    const [open, setOpen] = createSignal(false)
+    const { host } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <div style={{ position: "relative", height: "520px" }}>
+          <wardic.div data-thumb layoutId="t2" transition={SPRING} style={{ position: "absolute", left: "20px", top: "300px", width: "60px", height: "40px", background: "teal" }} />
+          <Presence inert>
+            <Show when={open()}>
+              <wardic.div data-big layoutId="t2" transition={SPRING} style={{ position: "absolute", left: "300px", top: "100px", width: "200px", height: "150px", background: "orange" }} />
+            </Show>
+          </Presence>
+        </div>
+      </WardicProvider>
+    ))
+    await raf()
+    flushed(setOpen)(true)
+    await settle()
+    const big = host.querySelector("[data-big]")! as HTMLElement
+    flushed(setOpen)(false)
+    const seen: Array<boolean> = []
+    for (let i = 0; i < 30; i++) {
+      await raf()
+      if (big.isConnected) seen.push(big.inert)
+    }
+    expect(seen.length, "it stays a while, crossfading").toBeGreaterThan(2)
+    expect(seen.every((inert) => inert), "inert all the while").toBe(true)
   })
 
   it("P8: the presence unmounted mid-close: the wrapper goes at once, and the thumbnail lands", async () => {

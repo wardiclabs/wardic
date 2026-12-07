@@ -30,6 +30,7 @@ A child that swaps for another needs to be told apart: `<Show keyed>`, or a `key
 | `custom` | What a leaving child's function `exit` is given, over its own `custom`, which can't change once it has left. |
 | `anchorX`, `anchorY` | Where `popLayout` pins a leaver: by its `"left"` (the default) or `"right"`, and its `"top"` (the default) or `"bottom"`. |
 | `presenceAffectsLayout` | `false`: children coming and going don't move the `layout` elements around them. Default `true`. |
+| `inert` | `true`: each child that leaves is inert while its exit runs: no clicks, which pass to what's beneath it, no focus, and not read out. Return the focus yourself. Wardic's own. |
 | `propagate` | Inside another presence's child: when that child leaves, this presence's children leave too, each playing its exit. |
 | `onExitComplete` | Called once every leaving child has gone. |
 
@@ -56,7 +57,7 @@ import { w } from "~/lib/wardic.ts"
 | `anchorX`, `anchorY` | A corner of `pop`'s: `pop="bottom-right"`, `"top-right"` or `"bottom-left"`; `pop` alone is `"top-left"`. |
 | `initial={false}` | `enter={false}` |
 | `presenceAffectsLayout` | `affectsLayout` |
-| `custom`, `propagate` | The same. |
+| `custom`, `propagate`, `inert` | The same. |
 | `onExitComplete` | `ref`: a [presence handle](/reference/solid/presence/create-presence), whose `next("exitComplete")` tells the same, and more. |
 
 ## Coming from Motion

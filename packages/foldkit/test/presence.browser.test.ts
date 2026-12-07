@@ -78,6 +78,18 @@ describe("w.Presence", () => {
     await until(() => orderOf(held) === "axcd", 2000, "b leaves once its exit ends")
   })
 
+  it("inert (#1109): a removed item is inert while its Exit plays", async () => {
+    const held = embedList(["a", "b", "c"], { presence: { inert: true } })
+    app = held
+    await until(() => orderOf(held) === "abc", 2000, "the list renders")
+    const b = itemOf(held, "b")!
+    expect(b.inert, "not while shown").toBe(false)
+    held.send(["a", "c"])
+    await until(() => opacityOf(itemOf(held, "b")) < 1 && opacityOf(itemOf(held, "b")) > 0, 2000, "b's exit runs")
+    expect(b.inert, "inert as it leaves").toBe(true)
+    await until(() => orderOf(held) === "ac", 2000, "b leaves once its exit ends")
+  })
+
   // P19's scenarios: every leaver drawn at Motion's place through the patches that follow (#675's placement).
   const scenarios: ReadonlyArray<{ readonly name: string; readonly steps: ReadonlyArray<{ readonly items: ReadonlyArray<string>; readonly placed: string }>; readonly final: string }> = [
     { name: "1: a keyed reverse during the exit", steps: [{ items: ["a", "c", "d"], placed: "abcd" }, { items: ["d", "c", "a"], placed: "dcab" }], final: "dca" },

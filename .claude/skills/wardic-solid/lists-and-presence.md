@@ -89,6 +89,7 @@ function Layout(props: { children: JSX.Element }) {
 - **A ward made inside what a `<Presence>` takes away hears its leave after its component has ended:** Solid ends the page as its exit starts, before the leave is told. Listen with `page.on("exitStart", fn)`, told wherever the ward is, and take `hold()` there. `next` and `each` hear it too; `next` rejects with an `AbortError` if the page goes without leaving (its boundary unmounted with it).
 - The boundary hears every child's leave too: `ref={presence}`, a `createPresenceRef()`, or a `createPresenceScope` made in a module, with `when("exitComplete")`.
 - `wait` (one at a time) or `pop` (out of the flow at once), not both; `enter={false}` for no entrance on the first page.
+- `inert`: each child that leaves takes no clicks (they pass to what's beneath it) or focus while its exit runs. `createWards` and `createPresence` take `inert: true` too. Return the focus yourself; don't write a wrapper component of your own that sets `inert`.
 
 ## Leaving, heard
 

@@ -271,6 +271,12 @@ export interface ShowState {
    */
   affectsLayout: boolean
   /**
+   * Whether its element is inert while it leaves: a list's row or a presence's value whose list or presence
+   * says `inert: true`. What it was before is given back as its leave turns round. Read as it starts to leave.
+   */
+  // #1109.
+  inert: boolean
+  /**
    * Whether its mount pushes what's beside it, and so is told to the layout projection as it goes on
    * the page: a list's row that comes after the list's first rows, as a presence tells it of a child
    * entering. A `layout` element after it moves out of its way by animation. The list's first rows are
@@ -343,6 +349,7 @@ export const showState = (): ShowState => {
     turn: NO_TURN,
     sweeps: false,
     affectsLayout: true,
+    inert: false,
     mountMoves: false,
     committed: false,
     ownExitLanded: constVoid,
@@ -1371,16 +1378,31 @@ const poppedOf = (
     forgetKept()
     state.released()
   }
+  // Inert while it leaves (#1109), where its list or presence says so: the element made inert, and whether it
+  // was before, given back as its leave turns round, so an app's own `inert` stays.
+  let inertOn: HTMLElement | undefined
+  let inertWas = false
+  const inertLeaving = (el: HTMLElement): void => {
+    if (!state.inert) return
+    if (inertOn === el) return
+    inertOn = el
+    inertWas = el.hasAttribute("inert")
+    el.toggleAttribute("inert", true)
+  }
   /**
-   * It's shown again: what still held it lets go. A presence's ward that handed twins home is shown
-   * again only on a new element, with twins of its own; a `show` ward's turns round where it is, its
-   * twins' wards ended and not coming back.
+   * It's shown again: what still held it lets go, and an element made inert as it left is as it was. A
+   * presence's ward that handed twins home is shown again only on a new element, with twins of its own; a
+   * `show` ward's turns round where it is, its twins' wards ended and not coming back.
    */
   const takeBack = (): void => {
     leaves += 1
     state.holds = 0
     state.committed = false
     forgetKept()
+    const inert = inertOn
+    if (Predicate.isUndefined(inert)) return
+    inertOn = undefined
+    inert.toggleAttribute("inert", inertWas)
   }
   /** The element it's on now, read where it's used and not followed: an effect's callback doesn't track. */
   const elementNow = (): HTMLElement | undefined => {
@@ -1427,6 +1449,7 @@ const poppedOf = (
       const leaving = elementNow()
       // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
       if (Predicate.isNotUndefined(leaving)) {
+        inertLeaving(leaving)
         untrack(() => handBack(leaving))
         leaveWithIt(leaving)
       }
@@ -2435,11 +2458,13 @@ export const letGo = (ward: object): void => {
  * the list's first rows (`later`, {@link ShowState.mountMoves}), and nothing told at all where its list
  * says `affectsLayout: false` ({@link ShowState.affectsLayout}). Nothing for a ward with no `show`.
  */
-export const rowInLayout = (ward: object, later: boolean, affects: boolean): void => {
+export const rowInLayout = (ward: object, later: boolean, affects: boolean, inert: boolean): void => {
   const state = showOf(ward)
   if (Predicate.isUndefined(state)) return
   state.mountMoves = later
   state.affectsLayout = affects
+  // #1109: inert while it leaves, where its list says so ({@link ShowState.inert}).
+  state.inert = inert
 }
 
 /**
