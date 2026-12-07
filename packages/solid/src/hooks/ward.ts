@@ -227,6 +227,12 @@ export interface ShowState {
   /** Whether it has an exit of its own to leave by: its `exit`, else its `initial`. */
   exits: Accessor<boolean>
   /**
+   * Whether it's leaving now: hidden, with its exit laid over where it was shown, until that lands.
+   * Read untracked, as each of its targets is run: a leave's Positional keys hold under reduced motion.
+   */
+  // #1108, ADR-0029 *Amendment (#1108)*.
+  leaving: () => boolean
+  /**
    * Whether, with no exit of its own, it waits as it leaves (the code review of the gap grill's work):
    * the wards inside a row's or a presence value's Subject that leave by their own exits (Q20), and a
    * leader's followers with an exit of their own (Q12). It stays, moving nothing itself, until theirs
@@ -327,6 +333,7 @@ export const showState = (): ShowState => {
     mounted: ALWAYS,
     leaves: ALWAYS,
     exits: ALWAYS,
+    leaving: constFalse,
     waits: constFalse,
     followersLanded: ALWAYS,
     counted: AT_ONCE,
@@ -661,6 +668,13 @@ export const showing =
     state.turn = turnsNow
     state.exits = exits
     state.leaves = () => exits() || waits()
+    // Leaving while `animate` below is its exit laid over where it was shown (#1108).
+    state.leaving = () =>
+      untrack(() => {
+        if (show()) return false
+        if (!exits()) return false
+        return state.ends() || mounted()
+      })
     // The change of `show` its exit last landed in: it's gone once that's this one, and nothing holds it.
     let landedIn = -1
     const finish = (): void => {
@@ -1914,7 +1928,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
     return withOwnEvents(ward, constVoid, instance)
   }
   // Once for every ward made with them: whether an element enters afresh is asked of the ward itself.
-  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh }, config: constVoid, made }
+  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh, leaving: saidLeaving }, config: constVoid, made }
   return () => begun
 }
 
@@ -1922,7 +1936,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
 export const auto = (): Begun => {
   const features = asking()
   return {
-    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh, targeted: features.targeted },
+    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh, leaving: saidLeaving, targeted: features.targeted },
     config: (config) => {
       // A key still loading as the ward is made is left out, and followed until it lands (`auto.ts`).
       const pending: Array<string> = []
@@ -1947,6 +1961,22 @@ const saidFresh = (ward: object): boolean => {
   const kept = keptFor(ward)
   if (Predicate.isUndefined(kept)) return false
   return kept.fresh
+}
+
+/**
+ * Whether `ward` is leaving now, its exit running as its `show` is off (#1108): what every hooks ward's
+ * internals carry (`leaving`), asked of the ward itself as each of its targets is run.
+ */
+const saidLeaving = (ward: object): boolean => {
+  const kept = keptFor(ward)
+  if (Predicate.isUndefined(kept)) return false
+  const show = kept.show
+  if (Predicate.isNotUndefined(show)) return show.leaving()
+  // A ward a presence took (`createPresence`, a leaving row's or value's): its state is the take's.
+  const take = kept.take
+  if (Predicate.isUndefined(take)) return false
+  if (!take.taken) return false
+  return take.state.leaving()
 }
 
 /**

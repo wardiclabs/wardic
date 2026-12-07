@@ -60,7 +60,7 @@ import {
 } from "@wardic/core/unstable/Imperative"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import { lifecycleOf, type Ward } from "../ward.tsx"
-import { GRIPS } from "../stage-ward.tsx"
+import { GRIPS, markLeaving } from "../stage-ward.tsx"
 import type { Lifecycle } from "../lifecycle.ts"
 import type { Drags } from "./drag.ts"
 import { report } from "../diagnostics.ts"
@@ -560,6 +560,8 @@ const stageWardOf =
     if (made.has("tag")) throw new Error(NO_TAG)
     const subject = made.own("subject")
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
+    // Whether it's leaving, read by its spine as each target is run (#1108).
+    if (Predicate.isNotUndefined(made.show)) markLeaving(made.config, () => state.leaving())
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
     if (Predicate.isNotUndefined(made.show)) {
       createEffect(ward.when("settled"), state.landed)

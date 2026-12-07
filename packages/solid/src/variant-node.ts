@@ -119,6 +119,7 @@ const ownOrchestration = (
   inherited: VariantTree.WardicVariantContextValue | undefined,
   change: Accessor<AnimationControls.ControlsChange | undefined>,
   failures: Spine.VariantFailures | undefined,
+  leaving: (() => boolean) | undefined,
 ): OwnOrchestration => {
   // What it resolves, told to its element's failures (#979): made here, as only an element that orchestrates has one.
   const orchestrated = UndefinedOr.map(failures, Spine.orchestrationOf)
@@ -308,7 +309,7 @@ const ownOrchestration = (
   const transition: Accessor<WardConfig.WardicTransition | undefined> = createMemo(() => VariantTree.ownOrInherited(cfg().transition, inherited), CLIENT_ONLY)
 
   return {
-    context: { variant, initial, transition, gestures, register, stagger, staggerFor, mayStartFor, when, childrenMayStart, allChildrenSettled, change },
+    context: { variant, initial, transition, gestures, register, stagger, staggerFor, mayStartFor, when, childrenMayStart, allChildrenSettled, change, leaving: VariantTree.leavingWith(leaving, inherited) },
     // It holds its own start for `afterChildren` (it owns the registry, so it reads it directly).
     canStart: () => when() !== "afterChildren" || allChildrenSettled(),
     settled: (done) => {
@@ -339,6 +340,7 @@ export const createVariantNode = (
   parent: VariantTree.WardicVariantContextValue | undefined,
   controls?: Accessor<AnimationControls.ControlsChange | undefined>,
   failures?: Spine.VariantFailures,
+  leaving?: () => boolean,
 ): VariantNode => {
   if (Bool.and(Predicate.isUndefined(config.variants), Bool.not(VariantTree.namesOwnVariants(config)))) return plainNode(config, parent)
   const inherited = VariantTree.inheritedContext(config, parent)
@@ -349,7 +351,7 @@ export const createVariantNode = (
   if (Predicate.isNotUndefined(joined)) onCleanup(joined.registration.dispose)
   const own = Bool.match(VariantTree.hasOwnVariants(config), {
     onFalse: constUndefined,
-    onTrue: () => ownOrchestration(cfg, config, parent, inherited, change, failures),
+    onTrue: () => ownOrchestration(cfg, config, parent, inherited, change, failures, leaving),
   })
   // The spine reports on every frame (the per-frame path, docs/agents/effect-first.md): both
   // reports are resolved here, once, so a frame makes two plain calls and allocates nothing.

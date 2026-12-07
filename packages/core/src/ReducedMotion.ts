@@ -1,8 +1,9 @@
 /**
  * Reduced motion, as Motion does it: under it, a run's positional keys, the transforms and a Subject's
  * position and size, land where the run would end, and every other key, an opacity or a colour, animates
- * as ever. `applies` says whether it's on, `split` divides a target by its Environment's
- * `PositionalKeys`, and `snap` lands the positional ones.
+ * as ever. A Subject's leave is the one run that holds them where they are instead, and lands them as its
+ * other keys land, so nothing jumps before it fades. `applies` says whether it's on, `split` divides a
+ * target by its Environment's `PositionalKeys`, and `snap` lands the positional ones.
  *
  * @example
  * import * as ReducedMotion from "@wardic/core/ReducedMotion"
@@ -14,7 +15,8 @@
  */
 // ADR-0029. Motion's policy (`visual-element-target.ts:146` at 16c6122). A binding reads its app's
 // `Config` and `Probe.prefersReducedMotion` when a run starts. Which keys are positional beyond the
-// transforms is the Environment's (ADR-0036). Tier 2 (ADR-0008), for binding authors.
+// transforms is the Environment's (ADR-0036). Tier 2 (ADR-0008), for binding authors. A leave's hold is
+// ADR-0029 *Amendment (#1108)*, Wardic's own: its runner holds them (`RetargetLegs.heldOnLeave`).
 import * as Bool from "effect/Boolean"
 import * as Context from "effect/Context"
 import * as Layer from "effect/Layer"

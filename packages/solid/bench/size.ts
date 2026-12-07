@@ -298,15 +298,19 @@ const GATE = 1.01
 // page too, and held while `colors` loads. #1107 (the owner's word in its grill, Q14), each by what it grew over
 // `origin/solid-next` (2d6ac645), to the nearest 0.1 KB: `s1-slim` and `f-slim` by 0.2 and 0.3, 0.24 and 0.25 to two
 // places; the four Stage apps by 0.2 to 0.3, 0.18 to 0.26: a key's Discrete pair told to the binding's teller in
-// development, core marking the pair and passing a teller on when one is given; `s2-slim` holds.
+// development, core marking the pair and passing a teller on when one is given; `s2-slim` holds. #1108 (the owner's
+// word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB: `s1-slim`,
+// `s2-slim` and `f-slim` by 0.3, 0.5 and 0.4, 0.32, 0.47 and 0.38 to two places; the four Stage apps by 0.4 to 0.5,
+// 0.41 to 0.48: a leave's Positional keys held under reduced motion, the spine holding a leave's snaps as it holds a
+// Transition end, a hook ward's and its followers' word that they're leaving, and a presence's exit landing them last.
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 101.7,
-  "s2-slim": 142.6,
-  "f-slim": 205.2,
-  "t2-stage": 259.4,
-  "t2-features": 265.9,
-  "t2-members": 259.2,
-  "t2-members-features": 263.6,
+  "s1-slim": 102.0,
+  "s2-slim": 143.1,
+  "f-slim": 205.6,
+  "t2-stage": 259.8,
+  "t2-features": 266.4,
+  "t2-members": 259.7,
+  "t2-members-features": 264.1,
 }
 
 /**
@@ -345,18 +349,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * two places, a colour the page can't read yet told from any end and held while `colors` loads. #1107 (the owner's
  * word in its grill, Q14), each by what it grew over `origin/solid-next` (2d6ac645), to the nearest 0.1 KB: 0.2 to
  * 0.3 for all nine, 0.21 to 0.29 to two places. A key's Discrete pair told to the
- * binding's teller in development, core marking the pair and passing a teller on when one is given.
+ * binding's teller in development, core marking the pair and passing a teller on when one is given. #1108 (the
+ * owner's word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB:
+ * 0.3 to 0.5 for all nine, 0.33 to 0.50 to two places: a leave's Positional keys held under reduced motion.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 147.2,
-  "s2-layout": 165.8,
-  "s2-hover": 147.7,
-  "s2-drag": 154.3,
-  "s2-dom-animation": 149.3,
-  "s2-dom-max": 183.7,
-  "s2-scroll": 151.3,
-  "s2-reorder": 190.8,
-  "s2-routes": 155.4,
+  "s2-colors": 147.7,
+  "s2-layout": 166.2,
+  "s2-hover": 148.2,
+  "s2-drag": 154.8,
+  "s2-dom-animation": 149.7,
+  "s2-dom-max": 184.1,
+  "s2-scroll": 151.7,
+  "s2-reorder": 191.1,
+  "s2-routes": 155.8,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

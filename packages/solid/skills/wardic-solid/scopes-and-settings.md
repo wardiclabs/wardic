@@ -73,3 +73,7 @@ function TabBar() {
 ```
 
 - **A Wardic scope is no rune:** a ward is made in it, not given it. Nothing from around it reaches its wards: neither the page's settings nor a config scope's.
+
+## Reduced motion needs no second exit
+
+`reducedMotion` is `"user"` by default. Under it, the keys that move or resize a ward (transforms, `width`, `height`, `top`, `left`, `right`, `bottom`) snap to where they're going, and the rest still animates. A leaving ward holds them where they stand while it fades. That covers an exit under `<Presence>`, a `show` ward hiding, a list's row and a presence's value. So one `exit` such as `{ opacity: 0, y: 8 }` fades in place: don't write a second exit variant without the transform, nor read `createReducedMotionConfig()` to pick one.

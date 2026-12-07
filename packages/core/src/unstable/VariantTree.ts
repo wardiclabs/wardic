@@ -322,6 +322,12 @@ export interface WardicVariantContextValue {
    * since its list last changed. Optional: left out, always.
    */
   readonly mayStartFor?: (name: string) => boolean
+  /**
+   * Whether the parent is leaving now: a Variant child that takes its names leaves with it, and under
+   * reduced motion holds its Positional keys as the parent's own leave does. Optional: left out, never.
+   */
+  // #1108, ADR-0029 *Amendment (#1108)*: a hook ward's follower.
+  readonly leaving?: (() => boolean) | undefined
   /** The parent's `when` mode, or `undefined` (default concurrent); a list's names have each their own. */
   readonly when: Reactivity.Accessor<"beforeChildren" | "afterChildren" | undefined>
   /**
@@ -686,6 +692,24 @@ export const passedThrough = (
   config: VariantConfig,
   parent: WardicVariantContextValue | undefined,
 ): WardicVariantContextValue | undefined => Bool.match(config.inherit === false, { onTrue: constUndefined, onFalse: () => parent })
+
+/**
+ * Whether a Subject is leaving now: its own word, or the one of the parent whose names it takes, so a
+ * Variant child leaves with the parent it follows, and a follower of a follower with theirs. Built once;
+ * none where neither says.
+ */
+// #1108, ADR-0029 *Amendment (#1108)*: under reduced motion, a leave holds its Positional keys.
+export const leavingWith = (own: (() => boolean) | undefined, parent: WardicVariantContextValue | undefined): (() => boolean) | undefined => {
+  let theirs: (() => boolean) | undefined
+  if (Predicate.isNotUndefined(parent)) theirs = parent.leaving
+  if (Predicate.isUndefined(own)) return theirs
+  if (Predicate.isUndefined(theirs)) return own
+  const parents = theirs
+  return () => {
+    if (own()) return true
+    return parents()
+  }
+}
 
 /** A registration that does nothing: a server render has no orchestration to join. */
 export const INERT_REGISTRATION: WardicChildRegistration = Object.freeze({

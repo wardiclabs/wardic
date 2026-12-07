@@ -38,7 +38,7 @@ import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as Option from "effect/Option"
@@ -162,6 +162,23 @@ const SCENE_KEYS: ReadonlySet<string> = new Set([...STAGE_KEYS, "exit"])
  * made at the first. While it has any, only a down on one of them, or below one, starts its drag.
  */
 export const GRIPS: unique symbol = Symbol("wardic.grips")
+
+/**
+ * A Stage hook ward's word on whether it's leaving, a mark on the config it's made of: its `show`, off
+ * with its exit running. Under reduced motion, a leave's Positional keys hold where they are, and land as
+ * its other keys land. A mark by a symbol, as the Stage's `ward` takes no internals of its own, and its
+ * Environment's split of a config's colours carries one as it is.
+ */
+// #1108, ADR-0029 *Amendment (#1108)*.
+export const LEAVING: unique symbol = Symbol("wardic.leaving")
+
+/** Marks `config` with how the Stage ward made of it knows it's leaving ({@link LEAVING}). */
+export const markLeaving = (config: object, leaving: () => boolean): void => {
+  Object.defineProperty(config, LEAVING, { value: leaving, configurable: true })
+}
+
+/** A Stage hook ward's word on whether it's leaving, where its config carries one. */
+const leavingMarkOf = (config: object): (() => boolean) | undefined => (config as { readonly [LEAVING]?: () => boolean })[LEAVING]
 
 /**
  * Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or
@@ -465,6 +482,8 @@ const wardOn = (
 ): SceneWard => {
     const scene = Predicate.isNotUndefined(sideOf)
     if (DEV) checkKeys(config, scene)
+    // A hook ward's word on whether it's leaving, resolved once: never, for any other.
+    const hookLeaving: () => boolean = UndefinedOr.match(leavingMarkOf(config as object), { onUndefined: () => constFalse, onDefined: identity })
     const { runtime, gate } = environment
     const owner = getOwner()
     const registry = Spine.registryOf(runtime)
@@ -631,6 +650,11 @@ const wardOn = (
       // Its `initial`, written before its first frame is drawn (ADR-0070 decision 5).
       if (Bool.not(Rec.isEmptyRecord(begun.initialValues))) gate.write(mountId, begun.initialValues)
       let exiting: (() => void) | undefined
+      // Leaving (#1108): a Scene object's exit running, else a hook ward's `show` that says so.
+      const leaving = (): boolean => {
+        if (Predicate.isNotUndefined(exiting)) return true
+        return hookLeaving()
+      }
       const spine = Spine.makeSubjectSpine({
         runtime,
         gate,
@@ -644,6 +668,7 @@ const wardOn = (
         byName: node.names,
         onFrame: node.onFrame,
         reducedMotion: environment.reducedMotion,
+        leaving,
         skipAnimations: environment.skipAnimations,
         positionalKeys: environment.positionalKeys,
         defaultTransition: environment.defaultTransition,
