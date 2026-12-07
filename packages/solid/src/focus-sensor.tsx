@@ -37,7 +37,7 @@ export interface CreateFocus {
  * @see https://wardic.dev/reference/solid/gestures/create-focus
  */
 // The core focus watch, not `visible` only. Given a ward (#884), it watches the ward's element, following
-// it: a ward tells no focus events, so its own focus recognizer, run for `whileFocus` alone, can't be asked.
+// it: a ward's focus events (#1110) are a visible focus's, so its own recognizer, any focus, can't be asked.
 export const createFocus: CreateFocus = ((target?: PageTarget): Sensor<boolean> | Accessor<boolean> => {
   const services = useBrought(FOCUS)
   if (isWard(target)) {

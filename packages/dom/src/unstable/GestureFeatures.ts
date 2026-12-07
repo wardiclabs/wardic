@@ -35,7 +35,7 @@ export const inputIn = (services: Context.Context<never>): InputSource.InputSour
 export const GESTURE_WORDS = {
   hover: "Its hover (`whileHover`, or a hover event)",
   press: "Its press (`whileTap`, or a tap event)",
-  focus: "Its focus (`whileFocus`)",
+  focus: "Its focus (`whileFocus`, `whileFocusWithin`, or a focus event)",
   inView: "Its view (`whileInView`, or a viewport event)",
   pan: "Its pan (a pan event)",
   drag: "Its drag (`drag`)",
@@ -68,6 +68,7 @@ export interface GestureWants {
   readonly onViewportEnter?: unknown
   readonly onViewportLeave?: unknown
   readonly whileFocus?: unknown
+  readonly whileFocusWithin?: unknown
 }
 
 /**
@@ -92,6 +93,7 @@ export const GESTURE_KEYS = [
   "onViewportEnter",
   "onViewportLeave",
   "whileFocus",
+  "whileFocusWithin",
 ] as const satisfies ReadonlyArray<keyof GestureWants>
 
 /**
@@ -129,6 +131,10 @@ export const wantsInView = (config: GestureWants): boolean => {
 
 /** Whether `config` runs the focus recognizer (Motion's focus feature, #273): `whileFocus`. */
 export const wantsFocus = (config: GestureWants): boolean => Predicate.isNotUndefined(config.whileFocus)
+
+/** Whether `config` runs the focus recognizer within: `whileFocusWithin`, a focus on it or inside it. */
+// #1110.
+export const wantsFocusWithin = (config: GestureWants): boolean => Predicate.isNotUndefined(config.whileFocusWithin)
 
 /** Each press phase's callback (Motion's `onTapStart`, `onTap`, `onTapCancel`): a press a drag took over has none, as Motion tells neither. */
 export const PRESS_CALLBACK = { start: "onTapStart", tap: "onTap", cancel: "onTapCancel", dragged: undefined } as const

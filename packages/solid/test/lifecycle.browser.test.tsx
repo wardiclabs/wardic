@@ -16,7 +16,7 @@ import { Lifecycle } from "../src/lifecycle.ts"
 import { createRoot, getOwner } from "solid-js"
 import { describe, expect, it } from "vitest"
 
-const NONE: Spine.Active = { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
+const NONE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
 const resolution = (resolved: Record<string, number>, variant?: string, active: Spine.Active = NONE): Spine.Resolution => ({ resolved, base: resolved, dragging: false, variant, active, transition: undefined, layers: [], names: {}, layersOn: { ...NONE, hovered: true }, ends: undefined, keyframes: undefined, change: undefined })
 
@@ -51,7 +51,7 @@ describe("a ward's lifecycle (#257)", () => {
 
   it("LF2: a landing before the first read is what that read returns, with the layers its resolution was made with", () => {
     const { lifecycle, dispose } = lifecycleIn()
-    const a = resolution({ opacity: 1 }, undefined, { inView: false, focused: false, hovered: true, pressed: false, dragged: false, dragging: false })
+    const a = resolution({ opacity: 1 }, undefined, { inView: false, focusedWithin: false, focused: false, hovered: true, pressed: false, dragged: false, dragging: false })
     lifecycle.started(a)
     lifecycle.settled(a, undefined)
     createRoot((d) => {

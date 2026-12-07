@@ -296,7 +296,7 @@ const IMPERATIVE: Spine.Resolution = {
   base: {},
   dragging: false,
   variant: undefined,
-  active: { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false },
+  active: { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false },
   transition: undefined,
   layers: [],
   names: VariantTree.NO_GESTURE_NAMES,

@@ -479,7 +479,8 @@ const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEven
 /**
  * A `focusin` or `focusout` as `target`'s focus or blur (#460): its own when the event's path starts at
  * it, which shadow roots don't hide as they do `ev.target`, and shown as the element focus moved to or
- * from shows it.
+ * from shows it. A blur says whether focus stays on `target` or inside it (#1110): its `relatedTarget`, where
+ * focus goes, is one of them.
  */
 const toPathFocus = (ev: FocusEvent, target: unknown): InputSource.FocusLikeEvent => {
   const origin = UndefinedOr.match(ev.composedPath()[0], { onUndefined: () => ev.target, onDefined: identity })
@@ -489,7 +490,17 @@ const toPathFocus = (ev: FocusEvent, target: unknown): InputSource.FocusLikeEven
     visible: focusVisible(origin),
     fromTarget: origin === target,
     raw: ev,
+    staysWithin: staysWithin(ev, target),
   }
+}
+
+/** Whether a `focusout` moves focus to `target` or inside it (#1110): its `relatedTarget` is one of them. False for a `focusin`. */
+const staysWithin = (ev: FocusEvent, target: unknown): boolean => {
+  if (ev.type !== "focusout") return false
+  const to = ev.relatedTarget
+  if (Bool.not(isNode(to))) return false
+  if (Bool.not(isNode(target))) return false
+  return (target as Node).contains(to as Node)
 }
 
 /**

@@ -42,7 +42,7 @@ An Environment's binding re-exports them under the hooks' own names. A scene wit
 
 ## A ward on a scene's Subject
 
-It takes `initial`, `animate`, `transition`, its own `variants`, `whileHover`, `whileTap` and `custom`. A key of the page's alone (`whileFocus`, `whileInView`) or of an element's (`drag`, `exit`, `layout`, `style`) is an error in development, naming it.
+It takes `initial`, `animate`, `transition`, its own `variants`, `whileHover`, `whileTap` and `custom`. A key of the page's alone (`whileFocus`, `whileFocusWithin`, `whileInView`) or of an element's (`drag`, `exit`, `layout`, `style`) is an error in development, naming it.
 
 - **`held`** renders nothing. While its Subject or its `animate` is still loading, it holds its component's `<Loading>`, so the fallback shows and `<Reveal>` orders it.
 - **Its events** are a ward's: `settled()`, `tapped()`, and `next`, `each` and `when` for `settled`, the hover events and the press events. Each event's `element` is the Subject.

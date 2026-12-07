@@ -176,6 +176,33 @@ layer(InputDomLive)("InputDomLive", (it) => {
       outer.remove()
     }))
 
+  it.effect("I19b: a blur says whether focus stays on the target or inside it, from its focusout's relatedTarget (#1110)", () =>
+    Effect.gen(function* () {
+      const input = yield* InputSource.InputSource
+      const outer = document.createElement("div")
+      outer.tabIndex = 0
+      const a = document.createElement("button")
+      const b = document.createElement("button")
+      outer.append(a, b)
+      const away = document.createElement("button")
+      document.body.append(outer, away)
+      const log: Array<string> = []
+      const off = input.focus(outer)((e) => {
+        if (e.type === "blur") log.push(`blur ${e.staysWithin}`)
+      }, constVoid)
+      a.focus()
+      // Inside to inside, inside to the target itself, then out to an element beside it, then nowhere.
+      b.focus()
+      outer.focus()
+      away.focus()
+      outer.focus()
+      outer.blur()
+      off()
+      expect(log).toEqual(["blur true", "blur true", "blur false", "blur false"])
+      outer.remove()
+      away.remove()
+    }))
+
   it.effect("a held pointer's page-wide release says whether it landed on the target or inside it (#257)", () =>
     Effect.gen(function* () {
       const input = yield* InputSource.InputSource

@@ -11,6 +11,7 @@
 //   where the page's view, clipped by the container, has it out.
 // - IV6: the layers' order: `whileHover` over `whileInView`.
 // - FC1: `whileFocus` at a keyboard's focus, not a pointer's click; over `whileInView`.
+// - FC2 (#1110): `whileFocusWithin` at a keyboard's focus on a checkbox inside a label, not a pointer's click.
 import { cleanup, render } from "@solidjs/testing-library"
 import { DomLive } from "@wardic/dom"
 import { wardic, WardicProvider } from "@wardic/solid/v1"
@@ -209,5 +210,27 @@ describe("whileInView, viewport and whileFocus on Solid 1 (#273)", () => {
     }
     expect(document.activeElement, "focused by the keyboard").toBe(el)
     await landsAt(el, 1, "focus-visible, over in view")
+  })
+
+  it("FC2: whileFocusWithin at a keyboard's focus inside, not a pointer's click", async () => {
+    let box!: HTMLInputElement
+    const el = await mount((ref) => (
+      <wardic.label ref={ref} initial={{ opacity: 0.2 }} animate={{ opacity: 0.2 }} whileFocusWithin={{ opacity: 1 }} transition={FAST} style={{ ...BOX, display: "block" }}>
+        <input type="checkbox" ref={(input) => (box = input)} />
+      </wardic.label>
+    ))
+    await landsAt(el, 0.2, "at rest")
+    await mouse.down(centreOf(box))
+    await mouse.up(centreOf(box))
+    await frames(10)
+    expect(document.activeElement, "the checkbox, by the click").toBe(box)
+    expect(opacityOf(el), "not :focus-visible").toBe(0.2)
+    box.blur()
+    for (let i = 0; i < 5; i++) {
+      if (document.activeElement === box) break
+      await commands.realKey("press", "Tab")
+    }
+    expect(document.activeElement, "the checkbox, by the keyboard").toBe(box)
+    await landsAt(el, 1, "focus-visible inside")
   })
 })

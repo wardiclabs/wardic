@@ -59,6 +59,8 @@ const EVENT_FEATURE: Readonly<Record<string, AutoFeature>> = {
   panEnd: "pan",
   viewportEnter: "inView",
   viewportLeave: "inView",
+  focusStart: "focus",
+  focusEnd: "focus",
 }
 
 const NO_OWN: Feature.Own = { services: () => Feature.NONE, pending: constFalse }
@@ -119,7 +121,7 @@ const given = (value: unknown): unknown => {
 
 const isDragged = (value: unknown): boolean => value === true || value === "x" || value === "y"
 
-const TARGET_KEYS = ["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag", "style"] as const
+const TARGET_KEYS = ["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag", "style"] as const
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
@@ -209,7 +211,7 @@ const namesIn = (config: Readonly<Record<string, unknown>>): ReadonlyArray<AutoF
     const names: Array<AutoFeature> = []
     if (GestureFeatures.wantsHover(config)) names.push("hover")
     if (GestureFeatures.wantsPress(config)) names.push("press")
-    if (Predicate.isNotUndefined(config["whileFocus"])) names.push("focus")
+    if (GestureFeatures.wantsFocus(config) || GestureFeatures.wantsFocusWithin(config)) names.push("focus")
     if (GestureFeatures.wantsInView(config)) names.push("inView")
     if (GestureFeatures.wantsPan(config)) names.push("pan")
     if (isDragged(given(config["drag"]))) names.push("drag")

@@ -21,6 +21,23 @@ A press inside a pressable element presses both, as in Motion. `propagate: { tap
 
 `whileFocus` applies to the keyboard's focus (`:focus-visible`), not a pointer's click.
 
+`whileFocusWithin` applies while the keyboard's focus is on the element or on anything inside it, as `:has(:focus-visible)` matches: a chip's label lights while its checkbox is tabbed to. Tabbing between two controls inside keeps it on. Where both set a key, `whileFocus` wins. Motion has no such key: it's Wardic's own.
+
+```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+
+function Chip() {
+  const chip = createWard({ whileFocusWithin: { scale: 1.04 } })
+  return (
+    <label {...chip}>
+      <input type="checkbox" /> Fruit
+    </label>
+  )
+}
+```
+
+A ward reads its focus as state with `focusing()`: any focus on its element, by default. `focusing({ within: true })` counts a focus inside it too, and `visible: true` only one the browser shows. Its `focusStart` and `focusEnd` events follow its focus look: a focus inside with `whileFocusWithin`, else a visible one on the element. Each says whether it counted a focus inside (`within`), and which element has it (`focused`).
+
 ## In view
 
 `whileInView` applies while the element is in the viewport. `viewport` tunes it: `once` keeps it on after the first time, `margin` grows or shrinks the area, `amount` is how much of the element must show, and `root` watches a scrolling element in place of the page.

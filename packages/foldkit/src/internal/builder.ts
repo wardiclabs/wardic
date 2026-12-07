@@ -225,6 +225,7 @@ export const builderOf = <Message>(state: State, h: HtmlBuilder<Message>): objec
   w.OnTap = (handler: Ward.GestureHandler<Message, Ward.PressEvent, Ward.PressInfo>) => attribute("onTap", handler)
   w.OnTapCancel = (handler: Ward.GestureHandler<Message, Ward.PressEvent, Ward.PressInfo>) => attribute("onTapCancel", handler)
   w.WhileFocus = (value: Ward.Config["whileFocus"]) => attribute("whileFocus", value)
+  w.WhileFocusWithin = (value: Ward.Config["whileFocusWithin"]) => attribute("whileFocusWithin", value)
   w.WhileInView = (value: Ward.Config["whileInView"]) => attribute("whileInView", value)
   w.Viewport = (options: Ward.ViewportOptions) => attribute("viewport", options)
   w.OnViewportEnter = (handler: Ward.Handler<Message, IntersectionObserverEntry>) => attribute("onViewportEnter", handler)

@@ -111,6 +111,18 @@ export interface WardDragEndInfo extends GestureInfo.WardicDragEndInfo {
   readonly element: WardElement
 }
 
+/**
+ * A focus's start or end on the ward's element: the element, whether it followed a focus inside it as well
+ * as on it (`within`: the ward has `whileFocusWithin`), and the element that has the focus, or had it as it
+ * ended: the element itself, or the one inside it.
+ */
+// #1110.
+export interface WardFocusInfo {
+  readonly element: WardElement
+  readonly within: boolean
+  readonly focused: Element
+}
+
 /** What each of `next(name)`'s names resolves to. */
 export interface WardEvents {
   /** The next landing. */
@@ -173,6 +185,14 @@ export interface WardEvents {
   /** It left the view (Motion's `onViewportLeave`). With `viewport.once`, never after its first entry. */
   readonly viewportLeave: undefined
   /**
+   * The ward's focus look came on: a focus the browser shows, as a keyboard's is, on its element, or with
+   * `whileFocusWithin` on its element or inside it. A move between two elements inside tells nothing.
+   * Wardic's own: Motion has no focus events.
+   */
+  readonly focusStart: WardFocusInfo
+  /** That focus left, as {@link focusStart} counts it: `focused` the element that had it. */
+  readonly focusEnd: WardFocusInfo
+  /**
    * A layout animation of the element started, at the frame it takes its first step, after that
    * frame is painted (Motion's `onLayoutAnimationStart`). A restart starts again.
    */
@@ -214,6 +234,8 @@ interface EventFeature {
   readonly panEnd: "pan"
   readonly viewportEnter: "inView"
   readonly viewportLeave: "inView"
+  readonly focusStart: "focus"
+  readonly focusEnd: "focus"
   readonly layoutStart: "layout"
   readonly layoutComplete: "layout"
 }
@@ -233,7 +255,7 @@ export type EventNeeds<E extends WardEvent, FN extends string> = E extends keyof
 const GONE = "The ward was disposed before its next event."
 
 /** A gesture whose recognizer the ward runs only once wanted (#87, #257, #273). */
-export type WantedGesture = "hover" | "press" | "pan" | "inView"
+export type WantedGesture = "hover" | "press" | "pan" | "inView" | "focus"
 
 /** The gesture whose recognizer an event needs: `next("tap")` needs the press one running. */
 const GESTURE_OF: Partial<Record<WardEvent, WantedGesture>> = {
@@ -249,6 +271,8 @@ const GESTURE_OF: Partial<Record<WardEvent, WantedGesture>> = {
   panEnd: "pan",
   viewportEnter: "inView",
   viewportLeave: "inView",
+  focusStart: "focus",
+  focusEnd: "focus",
 }
 
 /** Each press phase's event: a press a drag took over has none (Motion tells neither). */
@@ -315,6 +339,7 @@ export class Lifecycle implements Spine.AnimationHooks {
   private press = false
   private pan = false
   private inView = false
+  private focus = false
   private readonly owner: Owner | null
   private readonly want: (gesture: WantedGesture) => void
 
@@ -342,6 +367,11 @@ export class Lifecycle implements Spine.AnimationHooks {
   /** Whether a `next` has asked for the viewport events (#273). */
   get wantsInView(): boolean {
     return this.inView
+  }
+
+  /** Whether a `next` has asked for the focus events (#1110). */
+  get wantsFocus(): boolean {
+    return this.focus
   }
 
   started(resolution: Spine.Resolution): void {
@@ -431,6 +461,13 @@ export class Lifecycle implements Spine.AnimationHooks {
       return
     }
     this.tell("hoverEnd", info)
+  }
+
+  /** The ward's focus look came on or went (#1110): `focusStart` or `focusEnd`, with `info`, made as it's told. */
+  focusChanged(focused: boolean, info: () => WardFocusInfo): void {
+    if (Predicate.isUndefined(this.events)) return
+    if (focused) return this.tell("focusStart", info)
+    this.tell("focusEnd", info)
   }
 
   /** A move of the pointer over `element` while it's hovered (#397). */
@@ -686,6 +723,10 @@ export class Lifecycle implements Spine.AnimationHooks {
     if (gesture === "inView") {
       if (this.inView) return
       this.inView = true
+    }
+    if (gesture === "focus") {
+      if (this.focus) return
+      this.focus = true
     }
     this.want(gesture)
   }

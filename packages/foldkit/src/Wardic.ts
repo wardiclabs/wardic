@@ -244,6 +244,12 @@ export type Html<Message, F = never> = { readonly [Tag in FoldkitHtml.TagName]: 
   OnTapCancel: Needs<F, "press", (handler: Ward.GestureHandler<Message, Ward.PressEvent, Ward.PressInfo>) => Ward.Attribute>
   /** Where the element animates while it has the keyboard's focus, as `:focus-visible` shows it, not a click's (Motion's `whileFocus`). Needs `Features.focus`. */
   WhileFocus: Needs<F, "focus", (value: Ward.Config["whileFocus"]) => Ward.Attribute>
+  /**
+   * Where the element animates while it or anything inside it has the keyboard's focus, as
+   * `:has(:focus-visible)` shows it, not a click's: a label whose checkbox is tabbed to. A move between two
+   * elements inside keeps it there; `WhileFocus` wins a key both set. Wardic's own. Needs `Features.focus`.
+   */
+  WhileFocusWithin: Needs<F, "focus", (value: Ward.Config["whileFocusWithin"]) => Ward.Attribute>
   /** Where the element animates while it's in view, as `Viewport` defines it (Motion's `whileInView`). Needs `Features.inView`. */
   WhileInView: Needs<F, "inView", (value: Ward.Config["whileInView"]) => Ward.Attribute>
   /** What "in view" means (Motion's `viewport`): `once`, `margin`, `amount`, and `root` as `"parent"` or a selector. */

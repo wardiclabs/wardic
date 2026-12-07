@@ -822,7 +822,8 @@ const booleanFold = <Ev>(activeOf: (event: Ev) => boolean): Fold<boolean, Ev> =>
 /**
  * Whether `target` has focus: `true` at its focus, `false` at its blur, each change once. A focus or blur
  * inside it changes nothing. With `visible: true`, as Motion's `whileFocus`, only a focus the Environment
- * shows counts: a keyboard's, not a click's.
+ * shows counts: a keyboard's, not a click's. With `within: true`, a focus on it or inside it counts, and a
+ * move from one place inside it to another stays focused.
  */
 // #273: `FocusLikeEvent.visible`. #439: a focus inside.
 export const focus = (target: unknown, options: FocusOptions = {}): Stream.Stream<boolean, never, InputSource.InputSource> =>
@@ -841,11 +842,31 @@ const ownFocusFold = (visibleOnly: boolean): Fold<boolean, InputSource.FocusLike
   active: identity,
 })
 
+/**
+ * Focus within's fold (#1110): a focus on the target or inside it, counted when it shows or `visibleOnly` is
+ * off; a blur ends it unless focus stays within, from one place inside it to another, whose focus decides.
+ */
+const withinFocusFold = (visibleOnly: boolean): Fold<boolean, InputSource.FocusLikeEvent> => ({
+  initial: false,
+  step: (focused, e) => {
+    if (e.type === "focus") return Bool.or(Bool.not(visibleOnly), e.visible !== false)
+    if (e.staysWithin === true) return focused
+    return false
+  },
+  active: identity,
+})
+
 /** `focus`'s options. */
 // #273.
 export interface FocusOptions {
   /** `true`: only a focus the Environment shows counts, a keyboard's, not a click's. Default `false`. */
   readonly visible?: boolean
+  /**
+   * `true`: a focus on the target or on anything inside it counts, and a move from one place inside it to another
+   * stays focused. Default `false`: the target's own focus alone.
+   */
+  // #1110.
+  readonly within?: boolean
 }
 
 /**
@@ -859,12 +880,14 @@ export const watchFocus = (
   handlers: InputFeed.Handlers<boolean>,
 ): Effect.Effect<void, never, Scope.Scope | InputSource.InputSource> => {
   const visibleOnly = options.visible === true
+  const within = options.within === true
+  const fold = Bool.match(within, { onTrue: () => withinFocusFold(visibleOnly), onFalse: () => ownFocusFold(visibleOnly) })
   return Effect.flatMap(InputSource.InputSource, (input) =>
     watchFeed(
       "wardic.focus",
-      { visibleOnly },
+      { visibleOnly, within },
       focusFeedOf(input, target),
-      statesOf(ownFocusFold(visibleOnly), handlers.on, false),
+      statesOf(fold, handlers.on, false),
       handlers,
     ))
 }

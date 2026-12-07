@@ -26,13 +26,15 @@
  * @module
  */
 import { isServer } from "@solidjs/web"
+import type * as Recognizer from "@wardic/core/Recognizer"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import * as Report from "@wardic/dom/Report"
 import type * as Cause from "effect/Cause"
-import { constFalse, constVoid } from "effect/Function"
+import { constFalse, constVoid, identity } from "effect/Function"
+import * as UndefinedOr from "effect/UndefinedOr"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import { type Accessor, createEffect, createMemo, createSignal, isPending, type Owner, runWithOwner } from "solid-js"
@@ -57,13 +59,25 @@ export interface WardReads {
   readonly dragging: Accessor<boolean>
   /** `true` while its element is in view, by its own `viewport`. */
   readonly viewing: Accessor<boolean>
-  /** `true` while its element has the focus (`createFocus(ward)`'s reading). */
-  readonly focusing: Accessor<boolean>
+  /**
+   * `true` while its element has the focus (`createFocus(ward)`'s reading): any focus on it, with no options.
+   * `within: true` counts a focus on anything inside it too, as CSS's `:focus-within` does, a move between two
+   * elements inside staying `true`; `visible: true` only a focus the browser shows, as a keyboard's is, not a
+   * click's. `focusing({ within: true, visible: true })` is when `whileFocusWithin` applies.
+   */
+  readonly focusing: (options?: FocusingOptions) => boolean
   /** `true` while an animation of its own is on its way: `isPending(() => ward.settled())`. */
   readonly animating: Accessor<boolean>
 }
 
 type Read = keyof WardReads
+
+/** What `focusing` counts: a focus inside the element too (`within`), and only one the browser shows (`visible`). */
+// #1110.
+export interface FocusingOptions {
+  readonly within?: boolean | undefined
+  readonly visible?: boolean | undefined
+}
 
 /** What a read needs of the ward the hooks made: how it asks for a Feature, its own Features, and its owner. */
 interface ReadsOf {
@@ -150,10 +164,10 @@ const gesture = (ward: AnyWard, name: Read, feature: AutoFeature | undefined, li
 }
 
 /**
- * `focusing`: a ward tells no focus events, so its element is watched by the Focus gesture of the ward's
- * own Features, once that Feature and the element are both there, and again on another element.
+ * `focusing`: its element is watched by the Focus gesture of the ward's own Features, with `options`, once that
+ * Feature and the element are both there, and again on another element.
  */
-const focus = (ward: AnyWard, of: ReadsOf): Accessor<boolean> => {
+const focus = (ward: AnyWard, of: ReadsOf, options: Recognizer.FocusOptions): Accessor<boolean> => {
   of.ask("focus")
   const [value, setValue] = createSignal(false)
   runWithOwner(of.owner, () => {
@@ -178,7 +192,7 @@ const focus = (ward: AnyWard, of: ReadsOf): Accessor<boolean> => {
             if (Predicate.isUndefined(element)) return undefined
             if (Predicate.isUndefined(watch)) return undefined
             const scope = OwnerScope.open(runtime)
-            runtime.runSync(watch.watch(element, {}, { on: (now) => void setValue(now), onDefect }).pipe(Scope.provide(scope)))
+            runtime.runSync(watch.watch(element, options, { on: (now) => void setValue(now), onDefect }).pipe(Scope.provide(scope)))
             // Its cleanup: before the next element's watch, and as the ward ends.
             return () => {
               OwnerScope.close(runtime, scope, "wardic.createWard: its focus read's finalizer failed")
@@ -227,15 +241,45 @@ function viewing(this: AnyWard): Accessor<boolean> {
   })
 }
 
-function focusing(this: AnyWard): Accessor<boolean> {
-  if (isServer) return constFalse
-  return kept(this, "focusing", () => {
-    if (Predicate.isUndefined(sensedOf(this))) return constFalse
-    const of = readsOf(this)
-    // A ward with no Features of its own to ask (a Reorder's row): not read in this probe.
-    if (Predicate.isUndefined(of)) return constFalse
-    return focus(this, of)
+// Module state (#460, Q7): each ward's focus reads by their options (#1110), held weakly by the ward.
+const FOCUS_READS = new WeakMap<object, Map<string, Accessor<boolean>>>()
+
+/** `ward`'s focus read with `options`, made at its first read: a watch each pair of options. */
+const focusReadOf = (ward: AnyWard, options: FocusingOptions | undefined): Accessor<boolean> => {
+  const within = UndefinedOr.match(options, { onUndefined: constFalse, onDefined: (given) => given.within === true })
+  const visible = UndefinedOr.match(options, { onUndefined: constFalse, onDefined: (given) => given.visible === true })
+  const reads = focusReadsOf(ward)
+  const key = `${within} ${visible}`
+  const known = reads.get(key)
+  if (Predicate.isNotUndefined(known)) return known
+  const made = focusMade(ward, { within, visible })
+  reads.set(key, made)
+  return made
+}
+
+/** `ward`'s focus reads made so far, by their options: begun at the first. */
+const focusReadsOf = (ward: AnyWard): Map<string, Accessor<boolean>> =>
+  UndefinedOr.match(FOCUS_READS.get(ward), {
+    onDefined: identity,
+    onUndefined: () => {
+      const made = new Map<string, Accessor<boolean>>()
+      FOCUS_READS.set(ward, made)
+      return made
+    },
   })
+
+/** A focus read made: none for a ward the hooks didn't make, or one with no Features of its own to ask (a Reorder's row). */
+const focusMade = (ward: AnyWard, options: Recognizer.FocusOptions): Accessor<boolean> => {
+  if (Predicate.isUndefined(sensedOf(ward))) return constFalse
+  const of = readsOf(ward)
+  if (Predicate.isUndefined(of)) return constFalse
+  return focus(ward, of, options)
+}
+
+function focusing(this: AnyWard): (options?: FocusingOptions) => boolean {
+  if (isServer) return constFalse
+  const ward = this
+  return kept(this, "focusing", () => (options?: FocusingOptions) => focusReadOf(ward, options)())
 }
 
 function animating(this: AnyWard): Accessor<boolean> {

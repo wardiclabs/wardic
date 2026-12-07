@@ -1,7 +1,7 @@
 ---
 title: createWard
 description: The hooks' ward, made of runes and spread on its Subject with nothing set up; its reads, its exits, and the Features it brings.
-api: [createWard, HookWard, HookWardOf, ExitEvent, ExitEvents, WardReads, AutoFeature]
+api: [createWard, HookWard, HookWardOf, ExitEvent, ExitEvents, WardReads, FocusingOptions, AutoFeature]
 ---
 
 # createWard
@@ -82,7 +82,7 @@ const card = createWard({ whileHover: { y: -4 } })
 | `pressing()` | A press is held on its Subject, a pointer's or the keyboard's, until its tap, its cancel, or a drag taking it over. |
 | `dragging()` | A drag is under way, from its start to its release. |
 | `viewing()` | Its Subject is in view, by its own `viewport`. |
-| `focusing()` | Its Subject has the focus. |
+| `focusing(options?)` | Its Subject has the focus, any. `{ within: true }` counts a focus on anything inside it too, a move between two inside staying `true`; `{ visible: true }` only a focus the browser shows, a keyboard's. |
 | `animating()` | An animation of its own is on its way. |
 
 Each gesture's read is what that gesture's sensor reads given the ward (`createHover(card)` and the rest), reached from the ward. Nothing is made until one is first read: then it makes one signal, listens to the ward's own events, and asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`. The accessor is kept, so `const over = card.hovering` is the same one read anywhere. On a server each is `false`.
@@ -178,7 +178,7 @@ A ward asks for the Features its own config uses, read from its config as it's m
 | --- | --- |
 | `hover` | `whileHover`; `hovering()`; a `hoverStart`, `hover` or `hoverEnd` listener |
 | `press` | `whileTap`; `pressing()`; a `pressStart`, `tap` or `tapCancel` listener |
-| `focus` | `whileFocus`; `focusing()` |
+| `focus` | `whileFocus`; `whileFocusWithin`; `focusing()`; a `focusStart` or `focusEnd` listener |
 | `inView` | `whileInView`; `viewing()`; a `viewportEnter` or `viewportLeave` listener |
 | `pan` | a `panSessionStart`, `panStart`, `pan` or `panEnd` listener |
 | `drag` | `drag` that's on: `true`, `"x"` or `"y"` |

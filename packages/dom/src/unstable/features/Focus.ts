@@ -13,7 +13,8 @@ import type * as Feature from "../Feature.ts"
 import * as Keys from "./Keys.ts"
 import * as Input from "./Input.ts"
 
-/** Focus gestures: `whileFocus`. */
+/** Focus gestures: `whileFocus`, and `whileFocusWithin`. */
+// #1110: focus within.
 export const focus: Feature.Feature<Keys.FocusGesture, Keys.FocusGesture["Service"], "focus"> = {
   name: "focus",
   key: Keys.FocusGesture,

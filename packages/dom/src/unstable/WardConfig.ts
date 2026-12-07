@@ -455,8 +455,15 @@ export interface WardFocusConfig {
    * Where the element animates while it has the keyboard's focus (as `:focus-visible` shows it, not
    * a click's). Needs the `focus` Feature.
    */
-  // #273. Under the pointer gestures, over whileInView.
+  // #273. Under the pointer gestures, over whileFocusWithin.
   readonly whileFocus?: WardicVariant | Config.WardicVariantLabels
+  /**
+   * Where the element animates while it or anything inside it has the keyboard's focus (as
+   * `:has(:focus-visible)` shows it, not a click's): a label whose checkbox is tabbed to. A move between two
+   * elements inside keeps it there. Under `whileFocus`, which wins a key both set. Needs the `focus` Feature.
+   */
+  // #1110: Wardic's own; Motion has no focus within. Over whileInView.
+  readonly whileFocusWithin?: WardicVariant | Config.WardicVariantLabels
 }
 
 /** The motion props the `inView` Feature reads: {@link WardConfig}'s `inView` group (#516). */
