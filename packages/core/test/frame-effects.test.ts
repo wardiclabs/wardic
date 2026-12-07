@@ -214,3 +214,33 @@ it("FE10: an effect that throws every frame is reported once a run, again after 
   effects.run(96)
   expect(told.reports).toEqual([a, b, a])
 })
+
+it("FE11: an effect told when it was made runs after those made before it, however late it's added; one told nothing, after them all", () => {
+  const { effects } = counted()
+  const heard: Array<string> = []
+  effects.add(() => void heard.push("made 2"), 2)
+  effects.add(() => void heard.push("made 5"), 5)
+  effects.add(() => void heard.push("told nothing"))
+  effects.add(() => void heard.push("made 1, added late"), 1)
+  effects.add(() => void heard.push("made 3"), 3)
+  effects.add(() => void heard.push("told nothing, later"))
+  effects.run(0)
+  expect(heard).toEqual(["made 1, added late", "made 2", "made 3", "made 5", "told nothing", "told nothing, later"])
+})
+
+it("FE12: one made early and added during a run waits for the next, and takes its place then; a removed one leaves the rest in order", () => {
+  const { effects } = counted()
+  const heard: Array<string> = []
+  effects.add(() => {
+    heard.push("made 2")
+    if (heard.length === 1) effects.add(() => void heard.push("made 1, added in the run"), 1)
+  }, 2)
+  const removeThree = effects.add(() => void heard.push("made 3"), 3)
+  effects.add(() => void heard.push("made 4"), 4)
+  effects.run(0)
+  expect(heard, "the run it was added in goes on as it was").toEqual(["made 2", "made 3", "made 4"])
+  heard.length = 0
+  removeThree()
+  effects.run(16)
+  expect(heard).toEqual(["made 1, added in the run", "made 2", "made 4"])
+})

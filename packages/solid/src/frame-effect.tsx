@@ -105,8 +105,17 @@ export const stageFrameEffect =
     frameEffectIn(stage.frameEffects, compute, apply)
   }
 
-/** A Frame effect on `effects`: `apply` run in their frame each time `compute`'s value is new. */
-const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "request">, compute: () => T, apply: (value: T) => void | (() => void)): void => {
+/**
+ * A Frame effect on `stage`'s own Frame effects, in its place among them by when it was made, `made`: one
+ * made before its ward had a Stage, and added as its ward is attached (the Stage API rethink's Q25).
+ */
+export const stageFrameEffectMade = <T,>(stage: Pick<Stage, "frameEffects">, compute: () => T, apply: (value: T) => void | (() => void), made: number): void => {
+  if (isServer) return
+  frameEffectIn(stage.frameEffects, compute, apply, made)
+}
+
+/** A Frame effect on `effects`: `apply` run in their frame each time `compute`'s value is new. `made`, when it was made, where it's added later. */
+const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "request">, compute: () => T, apply: (value: T) => void | (() => void), made?: number): void => {
   let due = false
   let value: T
   let cleanup: (() => void) | undefined
@@ -141,7 +150,7 @@ const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "req
       failing = true
       throw defect
     }
-  })
+  }, made)
   onCleanup(() => {
     remove()
     const ending = cleanup

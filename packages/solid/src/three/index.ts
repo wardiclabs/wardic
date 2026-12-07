@@ -25,6 +25,7 @@
  */
 import type {} from "@wardic/three/solid"
 import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRuneOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
+import { createSceneFrameEffect, type SceneFrameEffectOf } from "../hooks/scene-frame.ts"
 import { createRuneOnStage, createRuneWithOnStage } from "../hooks/stage.ts"
 import type { ThreeStage } from "./stage.ts"
 
@@ -46,3 +47,10 @@ export const createRuneWith = createRuneWithOnStage
 
 /** `animate(ward, target, options?)`, or `animate(sequence, options?)`: a ward's Subject to a target, on its Stage. */
 export const animate: SceneAnimateOf = sceneAnimate
+
+/**
+ * `createFrameEffect(compute, apply)`: `apply` run in the frame of the Stage of the ward `compute` reads,
+ * each time its value is new, a Stage's Frame effects in the order they were made.
+ * `createFrameEffect(stage, compute, apply)` for one that reads no ward.
+ */
+export const createFrameEffect = createSceneFrameEffect as SceneFrameEffectOf<Pick<ThreeStage, "attach">>

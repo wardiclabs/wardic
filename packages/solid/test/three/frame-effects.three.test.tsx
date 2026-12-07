@@ -1,0 +1,151 @@
+// `@wardic/solid/three`'s Frame effects (S5; the Stage API rethink's Q7, Q25) and `animate` (Q8), on
+// `TestStage` in Node, on both of Solid's builds.
+//
+// - S5: a Frame effect runs on the Stage of the ward it reads: by the ward's own accessor, by a compute
+//   that reads one, or on the Stage named first; one that reads no ward throws, and one that reads wards
+//   of two Stages throws as it's bound.
+// - S5: a Stage's Frame effects run in the order they were made: one ward's, made before its attach or
+//   after; and two wards', whichever was attached first.
+// - S5: `animate` takes a sequence whose steps are wards.
+import { animate, createFrameEffect, createWard } from "@wardic/solid/three"
+import { createSignal } from "solid-js"
+import type { Mesh } from "three"
+import { describe, expect, it } from "vitest"
+import { LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
+
+/** A pan on `mesh`: down, a move and a frame, then the last move and the release with no frame between. */
+const quickPan = async (stage: ReturnType<typeof stageOf>["stage"], mesh: Mesh, frames: (n: number) => Promise<void>): Promise<void> => {
+  stage.pointer.over(mesh)
+  stage.pointer.down()
+  const from = stage.pointer.position()
+  stage.pointer.at(from.x + 40, from.y)
+  await frames(1)
+  stage.pointer.at(from.x + 80, from.y)
+  stage.pointer.up()
+  await frames(1)
+}
+
+describe("a Frame effect's Stage (S5)", () => {
+  it("S5: a compute that reads a ward runs on its Stage; one named its Stage runs there; one that reads none throws", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const seen: Array<number> = []
+    const [speed, setSpeed] = createSignal(1)
+    const speeds: Array<number> = []
+    mounted(() => {
+      const crate = createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+      createFrameEffect(
+        () => (crate.read("x")() as number) * 2,
+        (doubled) => void seen.push(doubled),
+      )
+      createFrameEffect(stage, speed, (now) => void speeds.push(now))
+      expect(() => createFrameEffect(speed, () => undefined), "no ward read").toThrow(/read no ward/)
+      stage.attach(mesh, crate)
+    })
+    await frames(14)
+    expect(seen.at(-1), "the compute followed the ward on its Stage").toBeCloseTo(2)
+    setSpeed(3)
+    await frames(2)
+    expect(speeds).toEqual([1, 3])
+  })
+
+  it("S5: a compute that reads wards of two Stages throws as it's bound", () => {
+    const first = stageOf()
+    const second = stageOf()
+    mounted(() => {
+      const a = createWard({ animate: { x: 1 } })
+      const b = createWard({ animate: { x: 1 } })
+      second.stage.attach(second.mesh, b)
+      createFrameEffect(
+        () => (a.read("x")() as number) + (b.read("x")() as number),
+        () => undefined,
+      )
+      expect(() => first.stage.attach(first.mesh, a)).toThrow(/two Stages/)
+    })
+  })
+})
+
+describe("a Stage's Frame effects run in the order they were made (S5)", () => {
+  it("S5: one ward's, made before its attach: the last move's apply before the end's, in one frame", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const ran: Array<string> = []
+    mounted(() => {
+      const dial = createWard({ animate: { x: 0 } })
+      createFrameEffect(dial.when("pan"), (pan) => void ran.push(`pan ${pan.offset.x}`))
+      createFrameEffect(dial.when("panEnd"), () => void ran.push("panEnd"))
+      stage.attach(mesh, dial)
+    })
+    await frames(1)
+    await quickPan(stage, mesh, frames)
+    expect(ran).toEqual(["pan 40", "pan 80", "panEnd"])
+  })
+
+  it("S5: one ward's, made after its attach, the same", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const ran: Array<string> = []
+    mounted(() => {
+      const dial = createWard({ animate: { x: 0 } })
+      stage.attach(mesh, dial)
+      createFrameEffect(dial.when("pan"), (pan) => void ran.push(`pan ${pan.offset.x}`))
+      createFrameEffect(dial.when("panEnd"), () => void ran.push("panEnd"))
+    })
+    await frames(1)
+    await quickPan(stage, mesh, frames)
+    expect(ran).toEqual(["pan 40", "pan 80", "panEnd"])
+  })
+
+  it("S5: two wards', in the order made, whichever ward was attached first", async () => {
+    const { scene, mesh, stage, frames } = stageOf()
+    const other = meshOf()
+    other.position.set(0, -3, 0)
+    scene.add(other)
+    const ran: Array<string> = []
+    const [tick, setTick] = createSignal(0)
+    mounted(() => {
+      const a = createWard({ animate: { x: 0 } })
+      const b = createWard({ animate: { x: 0 } })
+      // Made: a's, then b's, then a's again. Attached: b first.
+      createFrameEffect(
+        () => [a.stage(), tick()] as const,
+        () => void ran.push("a first"),
+      )
+      createFrameEffect(
+        () => [b.stage(), tick()] as const,
+        () => void ran.push("b second"),
+      )
+      createFrameEffect(
+        () => [a.stage(), tick()] as const,
+        () => void ran.push("a third"),
+      )
+      stage.attach(other, b)
+      stage.attach(mesh, a)
+    })
+    await frames(2)
+    ran.length = 0
+    setTick(1)
+    await frames(1)
+    expect(ran, "one frame runs them as they were made").toEqual(["a first", "b second", "a third"])
+  })
+})
+
+describe("animate takes wards (S5)", () => {
+  it("S5: a sequence whose steps are wards plays them in turn", async () => {
+    const { scene, mesh, stage, frames } = stageOf()
+    const other = meshOf()
+    scene.add(other)
+    mounted(() => {
+      const a = createWard()
+      const b = createWard()
+      stage.attach(mesh, a)
+      stage.attach(other, b)
+      void animate([
+        [a, { x: 1 }, LINEAR],
+        [b, { y: 1 }, LINEAR],
+      ])
+    })
+    await frames(14)
+    expect(mesh.position.x, "the first step ran").toBeCloseTo(1)
+    expect(other.position.y, "the second waits for it").toBeLessThan(0.3)
+    await frames(14)
+    expect(other.position.y).toBeCloseTo(1)
+  })
+})

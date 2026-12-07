@@ -39,8 +39,14 @@ export interface FrameEffectsOptions {
 
 /** An Environment's Frame effects: an ordered list it runs at each frame's end. */
 export interface FrameEffects {
-  /** Run `effect` at the end of each frame from now on, after those added before it. Returns its remover. */
-  readonly add: (effect: (time: number) => void) => () => void
+  /**
+   * Run `effect` at the end of each frame from now on, after those added before it. Returns its remover.
+   *
+   * `made` says when it was made, by a count its adder keeps, for an effect added later than it was
+   * made: it runs after every effect made before it and before every one made after, however late it's
+   * added. One told nothing runs after every one that was, in the order added.
+   */
+  readonly add: (effect: (time: number) => void, made?: number) => () => void
   /** Ask for a frame whose end runs the effects, though nothing else asks for one: an input of one changed. */
   readonly request: () => void
   /** Whether a frame is asked for: a `request()` since the last `run`. */
@@ -52,6 +58,8 @@ export interface FrameEffects {
 /** An effect in the list, and whether it's still in it. */
 interface Entry {
   readonly effect: (time: number) => void
+  /** When it was made, by its adder's count: after every count where it was told none. */
+  readonly made: number
   live: boolean
 }
 
@@ -85,9 +93,32 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
     entries.length = kept
   }
 
-  const add: FrameEffects["add"] = (effect) => {
-    const entry: Entry = { effect, live: true }
-    entries.push(entry)
+  /** `entry` in its place: after every one made before it or with it, so those told nothing keep the order added. */
+  const place = (entry: Entry): void => {
+    let at = entries.length
+    while (at > 0 && entries[at - 1].made > entry.made) at--
+    if (at === entries.length) {
+      entries.push(entry)
+      return
+    }
+    entries.splice(at, 0, entry)
+  }
+  // Those added in a run with a place before its end: placed once it's over, the run going on as it was.
+  const waiting: Array<Entry> = []
+
+  /** `entry` taken in: placed now, or once the run it was added in is over where its place is before that run's end. */
+  const enter = (entry: Entry): void => {
+    // One whose place is the end is past the run's count already, and waits for the next as it is.
+    if (running && entries.length > 0 && entries[entries.length - 1].made > entry.made) {
+      waiting.push(entry)
+      return
+    }
+    place(entry)
+  }
+
+  const add: FrameEffects["add"] = (effect, made = Number.POSITIVE_INFINITY) => {
+    const entry: Entry = { effect, made, live: true }
+    enter(entry)
     return () => {
       if (!entry.live) return
       entry.live = false
@@ -128,6 +159,13 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
       if (removedInRun > 0) {
         removedInRun = 0
         compact()
+      }
+      if (waiting.length > 0) {
+        for (let i = 0; i < waiting.length; i++) {
+          const entry = waiting[i]
+          if (entry.live) place(entry)
+        }
+        waiting.length = 0
       }
     }
   }
