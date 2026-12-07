@@ -1,0 +1,19 @@
+{
+  "// note": "`@wardic/solid/three`'s published output (the Stage API rethink's Q32): `src/three` into `dist/solid/three`, a project of its own, as the Solid 1 binding's is (tsconfig.v1.build.json). It imports @wardic/three, whose project references this package's (tsconfig.json) for `@wardic/three/solid`, so the two can't be one project until that entry is deleted. The modules it shares with the Solid 2 binding come from that project, built first. The root tsconfig.json references it, and `scripts/build-packages.ts` runs it.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "outDir": "${configDir}/dist/solid",
+    "tsBuildInfoFile": "${configDir}/dist/solid-three.tsbuildinfo",
+    // `@wardic/three`'s modules as its built declarations: resolved to their source through `@wardic/source`, a
+    // referenced project's source fails tsgo's output check (TS6305), as packages/three/tsconfig.json notes.
+    "paths": {
+      "@wardic/three/solid": ["../three/dist/solid.d.ts"],
+      "@wardic/three/*": ["../three/dist/*.d.ts"]
+    }
+  },
+  "include": ["src/three"],
+  "references": [{ "path": "./tsconfig.json" }, { "path": "../three" }]
+}

@@ -8,7 +8,7 @@
     "outDir": "${configDir}/dist/solid"
   },
   "include": ["src"],
-  "// exclude": "The Solid 1 binding is tsconfig.v1.build.json's (#566): it compiles against Solid 1.",
-  "exclude": ["src/v1"],
+  "// exclude": "The Solid 1 binding is tsconfig.v1.build.json's (#566): it compiles against Solid 1. `src/three` is tsconfig.three.build.json's: it imports @wardic/three, whose project references this one.",
+  "exclude": ["src/v1", "src/three"],
   "references": [{ "path": "../core" }, { "path": "../dom" }]
 }

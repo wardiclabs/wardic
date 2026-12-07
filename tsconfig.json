@@ -8,6 +8,7 @@
     { "path": "./packages/solid" },
     { "path": "./packages/foldkit" },
     { "path": "./packages/object" },
-    { "path": "./packages/three" }
+    { "path": "./packages/three" },
+    { "path": "./packages/solid/tsconfig.three.build.json" }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "// note": "`@wardic/solid/three`'s typecheck with its tests (the Stage API rethink's Q34): src/three and test/three, every @wardic package from its source, with no emit and outside the build graph. Run via `bun run typecheck:tests`, on TypeScript 7 and on 6 (S8).",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "customConditions": ["@wardic/source"],
+    "allowImportingTsExtensions": true,
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["node"]
+  },
+  "include": ["src/three", "test/three", "babel-modules.d.ts"]
+}

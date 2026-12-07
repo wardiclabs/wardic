@@ -146,6 +146,25 @@ const SCENE_KEYS: ReadonlySet<string> = new Set([...STAGE_KEYS, "exit"])
 export const GRIPS: unique symbol = Symbol("wardic.grips")
 
 /**
+ * Where a ward made before its Stage hands that Stage its lifecycle (the Stage API rethink's Q1): the
+ * options `stage.ward(subject, config, options)` is given by the hooks that attach it.
+ */
+export const LATE: unique symbol = Symbol("wardic.late")
+
+/** A ward's own lifecycle, made before its Stage: what it waits and listens on from the start. */
+export interface LateWard {
+  readonly lifecycle: Lifecycle
+  /** Hands over what starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */
+  readonly wanting: (start: () => void) => void
+}
+
+/** The lifecycle a ward's options carry, of one made before its Stage: none for any other. */
+const lateOf = (options: unknown): LateWard | undefined => {
+  if (!Predicate.hasProperty(options, LATE)) return undefined
+  return options[LATE] as LateWard
+}
+
+/**
  * Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or
  * below one. Once an input event: statements, its hit looked for only once there are grips.
  */
@@ -444,6 +463,7 @@ const wardOn = (
   config: StageWardConfig,
   sideOf: ((parts: WardParts) => SceneSide) | undefined,
   joinsUnder: ((subject: object) => object | undefined) | undefined,
+  late?: LateWard,
 ): SceneWard => {
     const scene = Predicate.isNotUndefined(sideOf)
     if (DEV) checkKeys(config, scene)
@@ -540,8 +560,17 @@ const wardOn = (
     let mounted: Mounted | undefined
     // Its grips on show (the Stage round's Q15), made by the first a ward given a `drag` is given.
     let grips: Set<object> | undefined
-    const lifecycle = new Lifecycle(owner, () => {
+    /** A gesture a wait asked for: its recognizer started, while it's on a Subject. */
+    const wanted = (): void => {
       UndefinedOr.map(mounted, startRecognizers)
+    }
+    // Its own, or the one a ward made before its Stage has waited on since (Q1), whose wants come here from now.
+    const lifecycle = UndefinedOr.match(late, {
+      onUndefined: () => new Lifecycle(owner, wanted),
+      onDefined: (made) => {
+        made.wanting(wanted)
+        return made.lifecycle
+      },
     })
     const side = UndefinedOr.map(sideOf, (of) => of({ id, cfg, inherited: node.inherited, start, lifecycle, gate, registry, runtime }))
     /** A handler's throw, reported as a fiber's failure is (ADR-0030, decision 4); the watch goes on. */
@@ -701,7 +730,8 @@ const wardOn = (
     }
     onCleanup(() => {
       off()
-      lifecycle.dispose()
+      // A lifecycle made before its Stage is its ward's, which may be attached again: it ends with that ward.
+      UndefinedOr.match(late, { onUndefined: () => lifecycle.dispose(), onDefined: (made) => made.wanting(constVoid) })
       UndefinedOr.map(side, (s) => s.ended())
       UndefinedOr.map(follower, (f) => f.release())
       stopProviding()
@@ -859,8 +889,8 @@ const wardOn = (
  */
 export const stageWard =
   (environment: StageWardEnvironment): Stage["ward"] =>
-  (given, config): StageWard =>
-    wardOn(environment, given, config, undefined, undefined) as unknown as StageWard
+  (given, config, options): StageWard =>
+    wardOn(environment, given, config, undefined, undefined, lateOf(options)) as unknown as StageWard
 
 /**
  * A Scene object's ward on `environment` (#885): `stageWard`'s, joining its Subject through `membership`

@@ -404,7 +404,7 @@ const NO_TAG = "createWard on a Stage: `tag` isn't carried there. It names the e
  * gives now, and none once its exit has landed. What its runes' `ref`s go by (`refs.ts`). A Subject
  * is told from an accessor of one as the Stage's ward tells them, a function being an accessor.
  */
-const subjectOnShow =
+export const subjectOnShow =
   (given: unknown, state: ShowState) =>
   (): object | undefined => {
     if (!state.mounted()) return undefined
@@ -536,6 +536,27 @@ const calledRunes = (fixed: ReadonlyArray<Rune>, state: ShowState): CalledRunes 
   }
 }
 
+/**
+ * A ward's runes joined as a Stage's ward takes them: `show`'s wiring without the page's half, a Stage's
+ * Subject having no style to hide by, and what a Stage doesn't carry refused. Shared with the ward made
+ * before its Stage (`scene.ts`).
+ */
+export const joinedOnStage = (runes: ReadonlyArray<RuneConfig>, state: ShowState): ReturnType<typeof joined> => {
+  const made = joined(
+    runes,
+    (all) => {
+      const wiring = showing(state)(all)
+      if (Predicate.isUndefined(wiring)) return undefined
+      return { animate: wiring.animate }
+    },
+    OMITTED,
+  )
+  if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
+  if (made.has("props")) throw new Error(NO_PROPS)
+  if (made.has("tag")) throw new Error(NO_TAG)
+  return made
+}
+
 /** `createWard(...runes)` over `stage`'s own ward, a rune's `subject` its Subject. */
 const stageWardOf =
   (stage: HookStage): WardMaker =>
@@ -545,19 +566,7 @@ const stageWardOf =
     const state = showState()
     const called = calledRunes(fixed, state)
     const runes = called.runes
-    // `show`'s wiring without the page's half: a Stage's Subject has no style to hide by.
-    const made = joined(
-      runes,
-      (all) => {
-        const wiring = showing(state)(all)
-        if (Predicate.isUndefined(wiring)) return undefined
-        return { animate: wiring.animate }
-      },
-      OMITTED,
-    )
-    if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
-    if (made.has("props")) throw new Error(NO_PROPS)
-    if (made.has("tag")) throw new Error(NO_TAG)
+    const made = joinedOnStage(runes, state)
     const subject = made.own("subject")
     if (Predicate.isUndefined(subject)) throw new Error(NO_SUBJECT)
     const ward = stage.ward(subject, made.config as StageWardConfig) as unknown as Ward
@@ -578,7 +587,7 @@ const stageWardOf =
   }
 
 /** Where a Stage's hook ward keeps its Subject while that's on show: what the Stage's `animate` takes the ward for (the Stage round's Q12). */
-const ON_SHOW: unique symbol = Symbol("wardic.onShow")
+export const ON_SHOW: unique symbol = Symbol("wardic.onShow")
 
 /** A hook ward, with where it keeps its Subject while that's on show. */
 type OnShowWard = StageHookWard & { readonly [ON_SHOW]: Accessor<object | undefined> }
@@ -621,7 +630,7 @@ const segmentOf = (segment: unknown): unknown => {
  * subject and as a Segment's. Its Environment's is read once, as the member is made, so the member may
  * take its place on the Stage.
  */
-const animateOf = (stage: Pick<Stage, "animate">): StageAnimateOf => {
+export const animateOf = (stage: Pick<Stage, "animate">): StageAnimateOf => {
   const own = stage.animate as unknown as (first: unknown, second?: unknown, third?: unknown) => WardicPlaybackControls
   return ((first: unknown, second?: unknown, third?: unknown): WardicPlaybackControls => {
     if (isSequence(first)) return own(Arr.map(first, segmentOf), second)

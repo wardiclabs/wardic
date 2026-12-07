@@ -11,5 +11,6 @@
     "paths": { "@wardic/solid/hooks/index": ["./src/hooks/index.ts"], "@wardic/solid/presence": ["./src/presence.tsx"] }
   },
   "include": ["src", "test", "bench/page-v2.tsx", "bench/motion/wardic-v2-page.tsx", "vite.solid2.ts", "vite.source-names.ts", "babel-modules.d.ts"],
-  "exclude": ["src/v1", "test/v1"]
+  "// exclude": "`src/three` and `test/three` are tsconfig.three.json's: they bring @wardic/three's Stage types, which this config's own type tests declare a stand-in Environment's in place of.",
+  "exclude": ["src/v1", "test/v1", "src/three", "test/three"]
 }
