@@ -230,6 +230,12 @@ export interface FocusLikeEvent {
    */
   // #273.
   readonly visible?: boolean
+  /**
+   * For a blur: whether focus moves to the target or somewhere inside it, from one place inside it to another.
+   * `Recognizer.focus`'s `within` stays focused across it, and the focus after it decides. Absent: it leaves.
+   */
+  // #1110.
+  readonly staysWithin?: boolean
 }
 
 /** An event, with the target it's for: what a feed over many targets tells, `pointerAmong`'s and `focusAmong`'s. */

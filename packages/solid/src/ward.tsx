@@ -209,6 +209,7 @@ const WARD_KEYS = [
   "whileTap",
   "whileInView",
   "whileFocus",
+  "whileFocusWithin",
   "viewport",
   "drag",
   "whileDrag",
@@ -730,7 +731,7 @@ export interface WardFor<C extends WardConfig, FN extends string> extends WardPr
  * The config keys that want a gesture on Solid 2 (#525), as the ward's `wants*` read them: an element
  * given none, its keys fixed, is `gestureless`. Pan is wanted only through the lifecycle.
  */
-export const GESTURE_KEYS = ["whileHover", "whileTap", "whileInView", "whileFocus"] as const
+export const GESTURE_KEYS = ["whileHover", "whileTap", "whileInView", "whileFocus", "whileFocusWithin"] as const
 
 export interface WardInternals {
   /** Its tag, so an SVG element's attribute keys render as attributes. */
@@ -963,14 +964,42 @@ export const internalsOf = (options: WardOptions | undefined, kind: WardInternal
 interface Gestures {
   readonly element: HTMLElement | undefined
   readonly inView: boolean
+  /** A focus on it or inside it, as the browser shows it (#1110). */
+  readonly focusedWithin: boolean
   readonly focused: boolean
   readonly hovered: boolean
   readonly pressed: boolean
   readonly dragging: boolean
 }
-const NO_GESTURES: Gestures = { element: undefined, inView: false, focused: false, hovered: false, pressed: false, dragging: false }
+const NO_GESTURES: Gestures = { element: undefined, inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragging: false }
 /** A gesture layer of {@link Gestures}. */
-type GestureLayer = "inView" | "focused" | "hovered" | "pressed" | "dragging"
+type GestureLayer = "inView" | "focusedWithin" | "focused" | "hovered" | "pressed" | "dragging"
+
+/** The element with the focus now on `el`'s root, its document or its shadow root: `el`, one inside it, or none. */
+const activeOn = (el: Element): Element => {
+  const active = (el.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement
+  if (Predicate.isNullish(active)) return el
+  return active
+}
+
+/**
+ * Hears `m`'s focus feed while its Scope is open (#1110), noting which element took the focus at each focus
+ * on it or inside it: a move between two elements inside tells no `focusStart`, and `focusEnd` says which had it.
+ */
+const focusMovesOf = (input: InputSource.InputSource["Service"], m: { readonly element: HTMLElement; lastFocused: Element }): Effect.Effect<void, never, Scope.Scope> =>
+  Effect.asVoid(
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        // A focus inside it already, as its events are first asked for.
+        const active = activeOn(m.element)
+        if (m.element.contains(active)) m.lastFocused = active
+        return input.focus(m.element)((e) => {
+          if (e.type === "focus") m.lastFocused = activeOn(m.element)
+        }, constVoid)
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  )
 
 /** Whether a ward's call is Solid applying it as a ref. */
 const isElement = (value: unknown): value is HTMLElement => Predicate.hasProperty(value, "nodeType")
@@ -1201,7 +1230,7 @@ const REMADE =
  * The keys a ward reads as it goes, through its target or its style (#257 item 1): one still loading
  * when the ward is made holds its region until it lands. Any other key is fixed at setup.
  */
-const LOADS_AS_IT_GOES: ReadonlySet<string> = new Set(["animate", "whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag", "transition", "style", "custom"])
+const LOADS_AS_IT_GOES: ReadonlySet<string> = new Set(["animate", "whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag", "transition", "style", "custom"])
 
 /** A ward's setup key still loading when it's made (#257 item 1). */
 const loadingAtSetup = (key: string): string =>
@@ -1491,6 +1520,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const wantsPress = (): boolean => Predicate.isNotUndefined(cfg().whileTap)
   const wantsInView = (): boolean => Predicate.isNotUndefined(cfg().whileInView)
   const wantsFocus = (): boolean => Predicate.isNotUndefined(cfg().whileFocus)
+  const wantsFocusWithin = (): boolean => Predicate.isNotUndefined(cfg().whileFocusWithin)
 
   // The Override stack, compared by value: a change that resolves the same target doesn't Retarget.
   // A keyboard lift turns `whileDrag` on, as a drag does (ADR-0037).
@@ -1511,6 +1541,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         start.initialLink,
         {
           inView: g.inView,
+          focusedWithin: g.focusedWithin,
           focused: g.focused,
           hovered: g.hovered,
           pressed: g.pressed,
@@ -1539,7 +1570,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     // eslint-disable-next-line solid/reactivity -- read inside the variant node's gestures memo, where it tracks
     bindGestures(() => {
       const g = gestures()
-      return { inView: g.inView, focused: g.focused, hovered: g.hovered, pressed: g.pressed, dragged: Bool.or(g.dragging, lifted()) }
+      return { inView: g.inView, focusedWithin: g.focusedWithin, focused: g.focused, hovered: g.hovered, pressed: g.pressed, dragged: Bool.or(g.dragging, lifted()) }
     })
   }
 
@@ -1590,6 +1621,14 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     pan: boolean
     inView: boolean
     focus: boolean
+    /** Whether its focus within is watched (#1110): `whileFocusWithin`. */
+    focusWithin: boolean
+    /** Whether the raw focus feed is heard (#1110): a focus event's `focused`, within. */
+    focusMoves: boolean
+    /** The element inside it that last took the focus (#1110): what `focusEnd` says had it. */
+    lastFocused: Element
+    /** Whether its last focus event said it had the focus (#1110): each is told once a change. */
+    focusTold: boolean
     /** Whether `onInput` was told (probe: behaviour-runes). */
     input: boolean
     /** What `afterMount` returned, called once the mount has ended (probe: behaviour-runes). */
@@ -1619,6 +1658,17 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
    * each hover or press transition sets its gesture layer, and every event is told to the lifecycle
    * for `next` (#257, #273).
    */
+  // Its focus events (#1110), told by the watch its look follows: within with `whileFocusWithin`, else its own.
+  // Each once a change: a watch's first `false`, a focus that never showed, or a second watch begun as its key
+  // changed while it had the focus tells nothing.
+  const tellFocus = (m: Mounted, focused: boolean, within: boolean): void => {
+    if (within !== untrack(wantsFocusWithin)) return
+    if (focused === m.focusTold) return
+    m.focusTold = focused
+    if (Bool.and(focused, within)) m.lastFocused = activeOn(m.element)
+    const had = Bool.match(within, { onTrue: () => m.lastFocused, onFalse: () => m.element })
+    lifecycle.focusChanged(focused, () => ({ element: m.element, within, focused: had }))
+  }
   const startRecognizers = (m: Mounted): void => {
     // Each through its section's Feature (#511), read as it starts: one that arrives lazily starts from
     // then on, as the effect below runs this again.
@@ -1676,11 +1726,43 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
         }),
       )
     }
-    // Focused as the browser shows it (`:focus-visible`, #273).
-    const focus = gestureIn(services, "focus", Keys.FocusGesture, untrack(wantsFocus))
-    if (Predicate.isNotUndefined(focus) && Bool.not(m.focus)) {
-      m.focus = true
-      m.watch(focus.watch(m.element, { visible: true }, { on: (focused) => setGesture(m.element, "focused", focused), onDefect }))
+    // Focused as the browser shows it (`:focus-visible`, #273), and on it or inside it (`:has(:focus-visible)`,
+    // #1110). The focus events follow its look: within with `whileFocusWithin`, else its own.
+    const within = untrack(wantsFocusWithin)
+    const focus = gestureIn(services, "focus", Keys.FocusGesture, Bool.some([untrack(wantsFocus), within, lifecycle.wantsFocus]))
+    if (Predicate.isNotUndefined(focus)) {
+      // Its own focus: for `whileFocus`, and for its events where it has no `whileFocusWithin`.
+      if (Bool.and(Bool.not(m.focus), Bool.or(untrack(wantsFocus), Bool.and(lifecycle.wantsFocus, Bool.not(within))))) {
+        m.focus = true
+        m.watch(
+          focus.watch(m.element, { visible: true }, {
+            on: (focused) => {
+              setGesture(m.element, "focused", focused)
+              tellFocus(m, focused, false)
+            },
+            onDefect,
+          }),
+        )
+      }
+      if (Bool.and(within, Bool.not(m.focusWithin))) {
+        m.focusWithin = true
+        m.watch(
+          focus.watch(m.element, { visible: true, within: true }, {
+            on: (focused) => {
+              setGesture(m.element, "focusedWithin", focused)
+              tellFocus(m, focused, true)
+            },
+            onDefect,
+          }),
+        )
+      }
+      // Which element inside last took the focus, for `focusEnd` (#1110): heard only where its events are.
+      if (Bool.and(Bool.and(within, lifecycle.wantsFocus), Bool.not(m.focusMoves))) {
+        UndefinedOr.map(GestureFeatures.serviceIn(services, InputSource.InputSource), (input) => {
+          m.focusMoves = true
+          m.watch(focusMovesOf(input, m))
+        })
+      }
     }
     // A behaviour's input (probe: behaviour-runes): told once a mount, once its gestures' input is there.
     const onInput = internal.onInput
@@ -1999,6 +2081,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       pan: false,
       inView: false,
       focus: false,
+      focusWithin: false,
+      focusMoves: false,
+      lastFocused: el,
+      focusTold: false,
       input: false,
       afterUnmount: constVoid,
       dispose: () => {
@@ -2034,7 +2120,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     watchingLate = true
     runWithOwner(owner, () =>
       createEffect(
-        () => ({ wanted: Bool.some([wantsHover(), wantsPress(), wantsInView(), wantsFocus()]), services: features.services() }),
+        () => ({ wanted: Bool.some([wantsHover(), wantsPress(), wantsInView(), wantsFocus(), wantsFocusWithin()]), services: features.services() }),
         () => {
           UndefinedOr.map(mounted, startRecognizers)
         },

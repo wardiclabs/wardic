@@ -421,7 +421,7 @@ const activeNamesFor = (c: Config.SpineConfig, on: VariantTree.GestureStates, la
 }
 
 /** Whether any gesture is on: per Retarget, so no closure. */
-const anyOn = (on: VariantTree.GestureStates): boolean => on.inView || on.focused || on.hovered || on.pressed || on.dragged
+const anyOn = (on: VariantTree.GestureStates): boolean => on.inView || on.focusedWithin || on.focused || on.hovered || on.pressed || on.dragged
 
 /**
  * Whether an active entry's name delays its keys otherwise than the first entry's (#297): a Variant
@@ -1171,7 +1171,7 @@ export const sameResolution = (a: Resolution, b: Resolution): boolean =>
 /** Two resolutions' gesture layers on that set values (#470): none on both, the common case, at once. */
 const sameLayersOn = (a: VariantTree.GestureStates, b: VariantTree.GestureStates): boolean => {
   if (a === b) return true
-  return a.inView === b.inView && a.focused === b.focused && a.hovered === b.hovered && a.pressed === b.pressed && a.dragged === b.dragged
+  return a.inView === b.inView && a.focusedWithin === b.focusedWithin && a.focused === b.focused && a.hovered === b.hovered && a.pressed === b.pressed && a.dragged === b.dragged
 }
 
 /** Two resolutions' active gesture names (#470): a named entry turning on or off, or a new name. None on both, the common case, at once. */
@@ -1513,6 +1513,9 @@ export const animationCallbacks = (runtime: WardicServices.Runner<WardicServices
 export interface Active {
   /** In view (#273): `whileInView` applies. */
   readonly inView: boolean
+  /** A focus on it or inside it, as the Environment shows it: `whileFocusWithin` applies. */
+  // #1110.
+  readonly focusedWithin: boolean
   /** Focused, as the Environment shows it (`:focus-visible`, #273): `whileFocus` applies. */
   readonly focused: boolean
   readonly hovered: boolean
@@ -1546,8 +1549,8 @@ const baseTargetOf = (
 
 /**
  * The Override stack resolved (ascending priority, Motion's `variantPriorityOrder`): base (animate, or
- * initial when no animate) -> whileInView -> whileFocus -> whileHover -> whileTap -> whileDrag (#273
- * added the first two). `Override.resolve` picks the last active entry per key. Pure:
+ * initial when no animate) -> whileInView -> whileFocusWithin -> whileFocus -> whileHover -> whileTap ->
+ * whileDrag: Wardic's own focus within just under focus. `Override.resolve` picks the last active entry per key. Pure:
  * a binding computes it in a memo, so a config change, an inherited variant name's
  * (`parent.variant()`, read only when there's no `animate`) or an entry's drives a Retarget.
  */
@@ -1655,6 +1658,7 @@ const withGestures = (
   // In Motion's priority, lowest first: a literal's fields are evaluated in order.
   const layersOn: VariantTree.GestureStates = {
     inView: gestureLayersInto(layers, c.whileInView, on.inView, labels.inView, variants, custom, state),
+    focusedWithin: gestureLayersInto(layers, c.whileFocusWithin, on.focusedWithin, labels.focusedWithin, variants, custom, state),
     focused: gestureLayersInto(layers, c.whileFocus, on.focused, labels.focused, variants, custom, state),
     hovered: gestureLayersInto(layers, c.whileHover, on.hovered, labels.hovered, variants, custom, state),
     pressed: gestureLayersInto(layers, c.whileTap, on.pressed, labels.pressed, variants, custom, state),

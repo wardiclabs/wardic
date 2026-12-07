@@ -85,7 +85,7 @@ import { usePresenceContext } from "./presence.tsx"
 import type * as PresenceController from "@wardic/dom/unstable/PresenceController"
 import * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import { createWhenWanted, NEVER_STARTED, type Started, stateOf, type Wants } from "./sensors.tsx"
-import { type GestureCallbacks, gestureCallbacksOf, inViewOptionsOf, wantsFocus, wantsHover, wantsInView, wantsPan, wantsPress } from "../gesture-callbacks.ts"
+import { type GestureCallbacks, gestureCallbacksOf, inViewOptionsOf, wantsFocus, wantsFocusWithin, wantsHover, wantsInView, wantsPan, wantsPress } from "../gesture-callbacks.ts"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 import { runWatch, useBuiltProjection, useElementFeatures, useFeatureRegistry, useWardicAppear, useWardicDefaultTransition, useWardicGate, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
@@ -202,6 +202,7 @@ const WANTS: Wants<Wanted> = {
   press: (w) => wantsPress(w.config) && GestureFeatures.hasService(w.services, Keys.PressGesture),
   inView: (w) => wantsInView(w.config) && GestureFeatures.hasService(w.services, Keys.InViewGesture),
   focus: (w) => wantsFocus(w.config) && GestureFeatures.hasService(w.services, Keys.FocusGesture),
+  focusWithin: (w) => wantsFocusWithin(w.config) && GestureFeatures.hasService(w.services, Keys.FocusGesture),
   pan: (w) => wantsPan(w.config) && GestureFeatures.hasService(w.services, Keys.PanGesture),
 }
 
@@ -211,6 +212,7 @@ const GESTURE_FEATURES: ReadonlyArray<readonly [keyof typeof GestureFeatures.GES
   ["press", wantsPress, Keys.PressGesture],
   ["inView", wantsInView, Keys.InViewGesture],
   ["focus", wantsFocus, Keys.FocusGesture],
+  ["focus", wantsFocusWithin, Keys.FocusGesture],
   ["pan", wantsPan, Keys.PanGesture],
 ]
 
@@ -851,6 +853,8 @@ export function runSpine(opts: RunSpineOptions): void {
           ),
         // Focused as the browser shows it (`:focus-visible`, Motion's `whileFocus`).
         focus: () => watchToSignal<boolean>((handlers) => gestureOf(Keys.FocusGesture).watch(element, { visible: true }, handlers), false),
+        // On it or inside it, as the browser shows it (`:has(:focus-visible)`, `whileFocusWithin`, #1110).
+        focusWithin: () => watchToSignal<boolean>((handlers) => gestureOf(Keys.FocusGesture).watch(element, { visible: true, within: true }, handlers), false),
         pan: () => runWatch(runtime, (onDefect) => gestureOf(Keys.PanGesture).watch(element, { on: (sample) => gesturesOf().panned(sample), onDefect }, { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) })),
       })
       if (DEV && internal.complete !== true && internal.gestureless !== true) warnMissingGestures(useFeatureRegistry(), features, cfg)
@@ -863,6 +867,7 @@ export function runSpine(opts: RunSpineOptions): void {
         const layers = started()
         return {
           inView: stateOf(layers.inView),
+          focusedWithin: stateOf(layers.focusWithin),
           focused: stateOf(layers.focus),
           hovered: stateOf(layers.hover),
           pressed: stateOf(layers.press),

@@ -303,14 +303,18 @@ const GATE = 1.01
 // `s2-slim` and `f-slim` by 0.3, 0.5 and 0.4, 0.32, 0.47 and 0.38 to two places; the four Stage apps by 0.4 to 0.5,
 // 0.41 to 0.48: a leave's Positional keys held under reduced motion, the spine holding a leave's snaps as it holds a
 // Transition end, a hook ward's and its followers' word that they're leaving, and a presence's exit landing them last.
+// #1110 (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
+// 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.6 and 0.2, 0.15, 0.61 and 0.23 to two places; the four Stage apps
+// by 0.2 to 0.3, 0.23 to 0.29: a sixth gesture layer, focus within, in core's resolution, the page's ward watching it,
+// and Solid 2's `focusing` options and focus events.
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 102.0,
-  "s2-slim": 143.1,
-  "f-slim": 205.6,
-  "t2-stage": 259.8,
-  "t2-features": 266.4,
-  "t2-members": 259.7,
-  "t2-members-features": 264.1,
+  "s1-slim": 102.2,
+  "s2-slim": 143.7,
+  "f-slim": 205.8,
+  "t2-stage": 260.1,
+  "t2-features": 266.6,
+  "t2-members": 259.9,
+  "t2-members-features": 264.4,
 }
 
 /**
@@ -351,18 +355,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * 0.3 for all nine, 0.21 to 0.29 to two places. A key's Discrete pair told to the
  * binding's teller in development, core marking the pair and passing a teller on when one is given. #1108 (the
  * owner's word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB:
- * 0.3 to 0.5 for all nine, 0.33 to 0.50 to two places: a leave's Positional keys held under reduced motion.
+ * 0.3 to 0.5 for all nine, 0.33 to 0.50 to two places: a leave's Positional keys held under reduced motion. #1110
+ * (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
+ * 0.1 KB: 0.5 to 0.7 for all nine, 0.53 to 0.72 to two places: focus within's layer, watch, reads and events.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 147.7,
-  "s2-layout": 166.2,
-  "s2-hover": 148.2,
-  "s2-drag": 154.8,
-  "s2-dom-animation": 149.7,
-  "s2-dom-max": 184.1,
-  "s2-scroll": 151.7,
-  "s2-reorder": 191.1,
-  "s2-routes": 155.8,
+  "s2-colors": 148.2,
+  "s2-layout": 166.8,
+  "s2-hover": 148.8,
+  "s2-drag": 155.4,
+  "s2-dom-animation": 150.4,
+  "s2-dom-max": 184.8,
+  "s2-scroll": 152.3,
+  "s2-reorder": 191.8,
+  "s2-routes": 156.5,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

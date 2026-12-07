@@ -196,7 +196,7 @@ const gripListen =
   }
 
 /** A key of the page's alone: a scene has no focus or viewport. */
-const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileInView", "viewport"])
+const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileFocusWithin", "whileInView", "viewport"])
 
 /** Animation controls given as its `animate`, which a ward on a Stage's Subject doesn't follow. */
 const NO_CONTROLS = "ward(subject, config): a ward on a Stage's Subject doesn't follow Animation controls. Give its `animate` a target, or call the Stage's `animate`."
@@ -213,7 +213,7 @@ const checkKeys = (config: StageWardConfig, scene: boolean): void =>
   })
 
 /** No gesture on: what a Scene object's exit resolves with. */
-const NOTHING_ACTIVE: Spine.Active = { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
+const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
 /** A Scene object's own events: its exit's. */
 type ExitEvents = Pick<SceneObjectEvents, "exitStart" | "exitComplete">
@@ -569,7 +569,7 @@ const wardOn = (
       () => {
         const g = gestures()
         // `dragging` stays off: a scene's drag holds its keys as the Stage's `animate` does (#433), `z` among them.
-        return Spine.keptOf(variantFailures, Spine.resolutionOf(cfg(), node.inherited, start.initialLink, { inView: false, focused: false, hovered: g.hovered, pressed: g.pressed, dragged: g.dragged, dragging: false }, snapshot, undefined))
+        return Spine.keptOf(variantFailures, Spine.resolutionOf(cfg(), node.inherited, start.initialLink, { inView: false, focusedWithin: false, focused: false, hovered: g.hovered, pressed: g.pressed, dragged: g.dragged, dragging: false }, snapshot, undefined))
       },
       { equals: sameTarget, transparent: true },
     )

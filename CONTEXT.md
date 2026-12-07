@@ -191,7 +191,7 @@ An ordered set of partial, optionally-active value-maps that resolve to a single
 _Avoid_: **layer** (collides with Effect/Environment Layer — never reuse it here), variant stack, state stack.
 
 **Gesture layer**:
-A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileInView`) sets while the gesture is on, over the Subject's base entry and below any gesture that ranks higher. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
+A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileFocusWithin`, `whileInView`) sets while the gesture is on, over the Subject's base entry and below any gesture that ranks higher. Lowest first: `whileInView`, `whileFocusWithin` (a focus on the Subject or inside it, Wardic's own, #1110), `whileFocus`, `whileHover`, `whileTap`, `whileDrag`. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
 _Avoid_: gesture state, layer (alone).
 
 **Imperative animation**:

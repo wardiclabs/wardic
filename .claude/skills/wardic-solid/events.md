@@ -10,7 +10,7 @@ A ward says what happens to its Subject through reads and events on the ward its
 | `pressing()` | A press is held on it. |
 | `dragging()` | A drag is under way. |
 | `viewing()` | It's in view, by its `viewport`. |
-| `focusing()` | It has the focus. |
+| `focusing()` | It has the focus. `focusing({ within: true })` counts a focus inside it too; `{ visible: true }` only a keyboard's. |
 | `animating()` | An animation of its own is on its way. |
 | `shown()`, `mounted()`, `exiting()` | It's shown; it belongs on the page (until its exit has landed); it's leaving. |
 
@@ -56,6 +56,7 @@ function Thumb() {
 | `dragTransitionEnd` | It comes to rest after it's let go. |
 | `panSessionStart`, `panStart`, `pan`, `panEnd` | A pan's pointer goes down, it starts, moves, and ends. |
 | `viewportEnter`, `viewportLeave` | It comes into view, and leaves it. |
+| `focusStart`, `focusEnd` | Its focus look comes on and goes: a keyboard's focus on it, or inside it with `whileFocusWithin`. `{ element, within, focused }`. |
 | `layoutStart`, `layoutComplete` | A layout animation starts, and lands. |
 | `exitStart`, `exitComplete` | A ward starts to leave, and has gone: heard by `on`, `next` and `each`, not a ward's `when`. |
 | `ready` | Every Feature its config uses is on the page: once, and kept. |

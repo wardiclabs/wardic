@@ -103,7 +103,7 @@ export type HookStage = Pick<Stage, "ward" | "isSubject">
  * the keys its ward takes (`stage-ward.tsx`'s), and the three the hooks read for it: `exit`, `show`
  * and `enter`.
  */
-type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileInView" | "follow" | "followers">
+type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileFocusWithin" | "whileInView" | "follow" | "followers">
 
 /**
  * A Stage's own keys, beside Wardic's: a scene's drag and how that's set, in the page's place, with

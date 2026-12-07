@@ -203,7 +203,7 @@ type NotAWardKey<P extends string> = { readonly "is not a key a ward takes": P }
 type NoStrayKey<C, W> = string extends keyof C ? unknown : { readonly [P in Exclude<keyof C & string, keyof W>]: NotAWardKey<P> }
 
 /** The config props that take a target. */
-type TargetProp = "animate" | "exit" | "whileHover" | "whileTap" | "whileDrag" | "whileFocus" | "whileInView"
+type TargetProp = "animate" | "exit" | "whileHover" | "whileTap" | "whileDrag" | "whileFocus" | "whileFocusWithin" | "whileInView"
 
 /** Each variant, checked; a variants map typed wide as it is. */
 type VariantsOf<C, V extends string = never> = Unwrap<C["variants" & keyof C]> extends infer Vs
@@ -308,7 +308,7 @@ type JoinedBy<N extends string, LI, LA> = [N] extends [never] ? (true extends Gi
 type InferredKey<K extends TargetKey, D, X extends string> = ValueNameOf<K> | DragMoves<D> | X
 
 /** The props {@link InferredMotion} types again. */
-type InferredProp = "initial" | "animate" | "exit" | "whileHover" | "whileTap" | "whileDrag" | "whileFocus" | "whileInView" | "variants" | "transition" | "drag"
+type InferredProp = "initial" | "animate" | "exit" | "whileHover" | "whileTap" | "whileDrag" | "whileFocus" | "whileFocusWithin" | "whileInView" | "variants" | "transition" | "drag"
 
 /**
  * The motion props `M` (a Wardic element's, or a Solid 1 ward's config) with their keys inferred
@@ -340,6 +340,7 @@ type InferredParts<K extends TargetKey, N extends string, LI extends WardConfig.
   readonly whileTap?: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantLabels
   readonly whileDrag?: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantLabels
   readonly whileFocus?: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantLabels
+  readonly whileFocusWithin?: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantLabels
   readonly whileInView?: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantLabels
   readonly variants?: { readonly [V in N]: InferredTarget<K, NoInfer<ValueNameOf<K>>> | WardConfig.WardicVariantResolver }
   readonly drag?: D

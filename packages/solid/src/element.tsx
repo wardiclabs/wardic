@@ -71,7 +71,7 @@ export type WardRefCallback = WardRefCallbackFor<All.EveryFeatureName>
 export type WardRefCallbackFor<FN extends string> = ((ward: WardFor<WardConfig, FN>) => void) & { readonly [WARD]?: never }
 
 /** The keys a given ward's variant node reads: a ward that carries its variants keeps them. */
-export type WardNodeKey = "variants" | "inherit" | "initial" | "animate" | "transition" | "custom" | "whileHover" | "whileTap" | "whileFocus" | "whileDrag" | "whileInView"
+export type WardNodeKey = "variants" | "inherit" | "initial" | "animate" | "transition" | "custom" | "whileHover" | "whileTap" | "whileFocus" | "whileFocusWithin" | "whileDrag" | "whileInView"
 
 /**
  * The keys a ward's config `C` sets (#398): its required ones. A config written at `ward({ … })` has
@@ -204,7 +204,7 @@ export const listOf = (keys: ReadonlyArray<string>): string => Arr.map(keys, (ke
  * The keys a given ward's variant node reads (#398's Q11): its node is made where the ward is made,
  * so with its variants in the ward, these stay there too.
  */
-const NODE_KEYS: ReadonlySet<string> = new Set(["variants", "inherit", "initial", "animate", "transition", "custom", "whileHover", "whileTap", "whileFocus", "whileDrag", "whileInView"])
+const NODE_KEYS: ReadonlySet<string> = new Set(["variants", "inherit", "initial", "animate", "transition", "custom", "whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileDrag", "whileInView"])
 
 /**
  * The element's motion props beside a ward given to `wardRef` (#398): the `keys` it sets, read once,

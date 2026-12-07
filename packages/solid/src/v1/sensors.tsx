@@ -36,6 +36,8 @@ export interface Wants<C> {
   readonly press: (config: C) => boolean
   readonly inView: (config: C) => boolean
   readonly focus: (config: C) => boolean
+  /** `whileFocusWithin` (#1110): a focus on it or inside it. */
+  readonly focusWithin: (config: C) => boolean
   readonly pan: (config: C) => boolean
 }
 
@@ -45,6 +47,7 @@ export interface Starts {
   readonly press: () => Accessor<boolean>
   readonly inView: () => Accessor<boolean>
   readonly focus: () => Accessor<boolean>
+  readonly focusWithin: () => Accessor<boolean>
   readonly pan: () => void
 }
 
@@ -57,6 +60,7 @@ export interface Started {
   readonly press?: Accessor<boolean> | undefined
   readonly inView?: Accessor<boolean> | undefined
   readonly focus?: Accessor<boolean> | undefined
+  readonly focusWithin?: Accessor<boolean> | undefined
 }
 
 const NONE_STARTED: Started = {}
@@ -101,6 +105,9 @@ export const createWhenWanted = <C,>(config: Accessor<C>, wants: Wants<C>, start
     }
     if (Predicate.isUndefined(was.focus)) {
       if (wants.focus(c)) now = { ...now, focus: runWithOwner(owner, starts.focus) }
+    }
+    if (Predicate.isUndefined(was.focusWithin)) {
+      if (wants.focusWithin(c)) now = { ...now, focusWithin: runWithOwner(owner, starts.focusWithin) }
     }
     if (now !== was) setStarted(now)
     if (Bool.not(panning)) {

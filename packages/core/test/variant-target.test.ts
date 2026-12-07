@@ -33,7 +33,7 @@ const heard = () => {
   return { runtime, reports, names: () => reports.map((report) => report.variant) }
 }
 const FAILED = "[WARDIC_CALLBACK_THREW] wardic.ward: a variant failed"
-const NONE: Spine.Active = { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
+const NONE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 const NO_STATE = VariantTarget.NO_VARIANT_STATE
 
 describe("a variant resolver that throws (#979, group F)", () => {
