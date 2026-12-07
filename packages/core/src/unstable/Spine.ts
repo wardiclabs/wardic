@@ -547,6 +547,18 @@ export interface Running extends Machine.RunOptions {
 export const NO_RUNNING: ReadonlyArray<Running> = []
 
 /**
+ * The keys a leave moves under reduced motion (#1108): its legs', and those the running legs it carries
+ * still draw, which its held snaps wait for. Not a key such a leg gave up, which a held snap may own now,
+ * nor one only a Transition end sets: that end waits for them in turn.
+ */
+const heldMovingKeysOf = (legs: ReadonlyArray<RetargetLegs.Leg>, carried: ReadonlyArray<Running> | undefined, owners: Owners): ReadonlyArray<string> => {
+  const keys = Arr.flatMap(legs, (leg) => Rec.keys(leg.to))
+  if (Predicate.isUndefined(carried)) return keys
+  const drawn = Arr.flatMap(carried, (running) => Arr.filter(Rec.keys(running.targets), (key) => owners.get(key) === running))
+  return [...keys, ...drawn]
+}
+
+/**
  * An entry's Transition end waiting for its keys to land (#428, #508): no fiber of its own. Its `running`
  * holds the keys only it sets, counts toward its landing and is given up as any leg's; the landing of
  * its keys' last leg makes it due, and it's written at the next flush.
@@ -611,6 +623,9 @@ const waitingEndsOf = (owners: Owners, snapshot: Snapshot, gate: FlushGate.Shape
     running.landing.settled()
     const tell = running.names
     if (Predicate.isNotUndefined(tell)) tell(undefined)
+    // Its keys have landed now: an end waiting on them is due (#1108, a leave's held keys, which an
+    // entry's Transition end may wait for).
+    land()
   }
   /** Whether a key-less end's target was interrupted: a leg it waits for given up or replaced before it landed. */
   const interrupted = (end: PendingEnd): boolean => {
@@ -2104,6 +2119,14 @@ export interface SubjectSpineOptions {
   /** Whether reduced motion applies (ADR-0029), read at each Retarget. */
   readonly reducedMotion: () => boolean
   /**
+   * Whether a Retarget is the Subject's leave, read at each: its target is where it goes as it leaves,
+   * and it's gone once it lands. Under reduced motion, a leave's Positional keys hold where they are,
+   * and land as its other keys land. A Variant child leaves too while the parent whose names it takes
+   * says it's leaving. Omitted, it leaves only with that parent.
+   */
+  // ADR-0029 *Amendment (#1108)*: a hook ward's `show`, a list's row and a Stage's leave.
+  readonly leaving?: (() => boolean) | undefined
+  /**
    * Whether its animations are skipped (#468, its nearest `WardicConfig`'s `skipAnimations`), read at
    * each Retarget and each Imperative animation: every key lands at its end on the next tick. Omitted, never.
    */
@@ -2337,7 +2360,7 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
  * fiber Scope interrupts what's left when the provider ends.
  */
 export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => {
-  const { animation, byName, canStart, config, defaultTransition, diagnostics, extraDelay, gate, id, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, subject, tag, variableValues } = options
+  const { animation, byName, canStart, config, defaultTransition, diagnostics, extraDelay, gate, id, leaving, links, live, measuredPairs, onFrame, ownValues, parent, positionalKeys, presence, runtime, snapshot, start, styleNow, subject, tag, variableValues } = options
   // The Environment's unit scale (ADR-0069 decision 8, #883): read from the runtime the spine already holds,
   // so no binding passes it; 1, Motion's own, unless the Environment's Layers give another.
   const unitScale = unitScaleOf(runtime)
@@ -2354,6 +2377,8 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
   const recordFrame = recordFrameOf(presence)
   // Whether its animations are skipped (#468): never, with nothing given.
   const skipAnimations = UndefinedOr.match(options.skipAnimations, { onUndefined: () => constFalse, onDefined: identity })
+  // Whether a Retarget is a leave (#1108): its own word, or its variant parent's.
+  const leavingNow = VariantTree.leavingWith(leaving, parent)
 
   // A routed key a return handed back: written by the follower from now on (#130). Set by
   // `follow`; a return settles a tick after it runs at the earliest.
@@ -3210,6 +3235,21 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
       retargetLegs = split.legs
       legGroups = split.tags
     }
+    // A leave under reduced motion (#1108, ADR-0029 *Amendment (#1108)*): its Positional keys' snaps are
+    // held where they are, and set once its other keys land, below, as a Transition end is. Asked only
+    // under reduced motion.
+    let heldSnaps: ReadonlyArray<RetargetLegs.Snap> | undefined
+    if (reduce && Predicate.isNotUndefined(leavingNow) && leavingNow()) {
+      // A running leg it carries moves keys beside its own legs.
+      const onLeave = RetargetLegs.heldOnLeave(retargetLegs, Predicate.isNotUndefined(carried))
+      if (Predicate.isNotUndefined(onLeave)) {
+        const built = retargetLegs
+        const tags = legGroups
+        if (Predicate.isNotUndefined(tags)) legGroups = Arr.filter(tags, (_, i) => Bool.not(RetargetLegs.isHeld(UndefinedOr.getOrThrow(built[i]))))
+        retargetLegs = onLeave.moving
+        heldSnaps = onLeave.held
+      }
+    }
     // The Handoff (#48, ADR-0044 decision 6): the first Retarget that starts picks the Appear
     // animation up as far in as it has got, read at the legs' first tick. Its legs keep the frame
     // timeline's time, where the Appear animation's `currentTime` is (#1026).
@@ -3268,6 +3308,25 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
       own(running)
       runLeg(running, legProgram(leg, running, variables))
     })
+    // A leave's held snaps (#1108): each holds its keys where they are, and sets them where reduced
+    // motion lands them once the keys this leave moves have landed, as a Transition end is (#508). It
+    // counts toward this landing, so the leave lands with it; a later Retarget that takes its keys gives
+    // it up, and it never sets them, as a leave that turns round finds them where they were.
+    if (Predicate.isNotUndefined(heldSnaps)) {
+      gateNow = undefined
+      const moving = heldMovingKeysOf(retargetLegs, carried, owners)
+      Arr.forEach(heldSnaps, (snap) => {
+        const running = runningOf(snap.to, resolution, landing, "Snap")
+        own(running)
+        gate.write(id, Values.pick(from, snap.to))
+        snapshot.velocities = { ...snapshot.velocities, ...Rec.map(snap.to, () => 0) }
+        reporting++
+        legs++
+        if (Predicate.isNotUndefined(names)) running.names = names.leg()
+        if (Predicate.isUndefined(waiting)) waiting = waitingEndsOf(owners, snapshot, gate, id, recordFrame)
+        waiting.add({ running, animated: moving, writes: UndefinedOr.getOrThrow(snap.reducedEnd), legs: undefined, state: "waiting" })
+      })
+    }
     // Each entry's Transition end (#428): a leg holding the keys only its end sets where they are,
     // waiting for the keys the entry animates to land (the legs drawing them now, this Retarget's or
     // carried), then setting its end values, the keys it also animates among them. It counts toward

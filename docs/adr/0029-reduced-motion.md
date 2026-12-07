@@ -78,7 +78,7 @@ This replaces CONTEXT.md's earlier resolution, which nothing applied: a Stream c
   - It splits each Retarget's target and runs the positional keys as a Snap leg, then the rest as before.
   - A snapped key's velocity is set to 0.
   - With every key snapped, no tween leg runs.
-- **Presence's exit:** it snaps its positional keys with no delay, and its span gains `snapped`.
+- **Presence's exit:** it snaps its positional keys with no delay, and its span gains `snapped`. *Since #277 an exit builds its legs as a Retarget does (`RetargetLegs.legsOf`), so its Snap waits out the exit's delay, its stagger among it (#290), and its span names no `snapped`. Since #1108 a leave holds them instead: *Amendment (#1108)* below.*
 - **The rest:**
   - A layout member passes its transition's opt-out.
   - `WardicReducedMotion` is exported.
@@ -121,3 +121,71 @@ This replaces CONTEXT.md's earlier resolution, which nothing applied: a Stream c
 ## Note (#171, 2026-10-14): a reduced layout animation takes no delay
 
 A layout animation's transition can now be a tween and can have a delay (ADR-0009 *Amendment (#171)*). When reduced motion applies, it still lands at once, and its delay is dropped, as Motion's `animationOptions.delay = 0`.
+
+## Amendment (#1108, 2026-12-07): a leave holds its Positional keys
+
+Under reduced motion, a **leave** holds its Positional keys where they are while its other keys animate, and lands them where decision 6 says on the frame its last other key lands. A leave is a run whose Subject is going away:
+- an exit under a presence, on every binding, `mode="wait"` and `popLayout` among them;
+- a hook ward hidden by its `show`, a list's row whose item has gone, a `createPresence` value that's gone, and a ward taken late;
+- a ward that follows a leaving one, taking its names, through the variant context (`leaving`);
+- a Stage's Scene object leaving, and a Stage hook ward hidden by its `show`.
+
+Every other run snaps its Positional keys as decisions 2 and 5 have it.
+
+### Why
+
+- **The jump was seen.** An exit to `{ opacity: 0, y: 8 }` moved the element 8 px at its first frame, then faded it where it landed. On an enter the same snap goes unseen, the element at its `initial` opacity, usually 0.
+- **Apps worked round it.** One app had a second exit variant without the transform for each of nine runes, picked by reading the preference (`exit: () => (reduced() ? "faded" : "hidden")`), in 13 files.
+- **Nobody needs to see a leaving element move.** Holding is less motion than the jump, which is what the setting asks for.
+- **It departs from Motion,** whose exits snap as any run's do (`visual-element-target.ts`).
+
+### Decisions (with the maintainer, 2026-12-07)
+
+1. **Automatic, with no new API** (Q1). One `exit` works with or without reduced motion. Rejected:
+   - a `reduced:` alternate inside a variant, a reserved word in every variant;
+   - a dynamic variant told whether motion is reduced, which a server can't answer for an `initial`;
+   - a provider switch, which leaves the jump as the default;
+   - documenting the workaround.
+
+   Each of the first three still has every author write the second look.
+2. **Every Positional key** (Q1): the keys decision 2 snaps, the Environment's (`ReducedMotion.PositionalKeys`), box keys among them. A row leaving by `{ height: 0, opacity: 0 }` keeps its height while it fades, and the space closes as it goes.
+3. **Leaves only** (Q3). Wardic can't tell a fade to nothing from any other change, so an `animate` that fades and moves still snaps its Positional keys at once.
+4. **They land at the end** (Q6), where decision 6 says, so the run ends where its target says, as it does without reduced motion.
+   - A leave of Positional keys alone has nothing to wait for, and snaps at once, as before.
+   - A leave that turns round finds them where they were.
+   - It lands when it did: with its last other key.
+5. **The opt-outs are unchanged** (Q7): a transition's `respectReducedMotion: false`, `"never"`, and `skipAnimations`.
+
+### Implementation
+
+- **Core:**
+  - A reduced-motion Snap leg says where it lands (`RetargetLegs.Snap.reducedEnd`): `endOf` for a tween, the target for a spring, the rest for an inertia.
+  - `RetargetLegs.heldOnLeave` splits a leave's legs into those Snaps and the legs that move the rest. It's undefined when there's no such Snap, or nothing else to wait for.
+  - The spine's `leaving`, read at each Retarget under reduced motion, holds them as **Transition ends** are held (#508). They're written once the keys the leave moves have landed: its legs', and those the running legs it carries still draw. They count toward its landing, and a later Retarget that takes their keys gives them up.
+  - Writing one now has the other waiting ends check their keys again. An entry's Transition end waits for the held keys, as it does for any key its entry animates.
+  - `VariantTree`'s context carries a parent's `leaving` (`VariantTree.leavingWith`), so a Variant child that takes a leaving ward's names leaves with it.
+- **dom:** a presence's exit runs its other legs, then lands the held ones. A list exit's names hold theirs together, decided over every name, and land them once the last name's other legs have.
+- **solid:**
+  - A hook ward's `show` state says when it's leaving, and the ward's internals give it to its spine (`WardInternals.leaving`).
+  - A Stage hook ward marks its config with it, a mark by a symbol that the Stage's split of a config's colours carries.
+  - A Scene object is leaving while its exit runs.
+- **Tests:** each was red first on the code before it.
+  - Solid 2's `reduced-exits.browser.test.tsx`, RX1–RX8, each painted:
+    - a ward under `<Presence>`;
+    - a `show` ward, a row and a `createPresence` value;
+    - a box key;
+    - Positional keys alone, at once;
+    - a leave that turns round;
+    - the opt-out;
+    - a change that isn't a leave;
+    - a `show` ward kept on the page, ending where its exit says;
+    - a Transition end on a leave;
+    - a follower of a leaving `show` ward;
+    - a `<Presence>` list exit split by name;
+    - a leave begun while its entrance's snap still waits out its delay.
+
+    RX9 to RX12 came from the code review. Two of them caught a leave that never landed.
+  - Solid 1's RM-P1 and RM-S10, which said a presence exit snaps.
+  - Foldkit's RXF1.
+  - three's RXS1 and RXS2: a Stage hook ward and a Scene object.
+  - Core's `held-on-leave.test.ts`, HL1–HL4.

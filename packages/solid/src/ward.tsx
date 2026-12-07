@@ -835,6 +835,13 @@ export interface WardInternals {
    */
   readonly entersFresh?: ((ward: object) => boolean) | undefined
   /**
+   * Whether the ward is leaving now, asked of the ward itself as each of its targets is run: a hook
+   * ward's, hidden by its `show`, its exit running. Under reduced motion, a leave's Positional keys
+   * hold where they are, and land as its other keys land. Left out, it never leaves this way.
+   */
+  // #1108, ADR-0029 *Amendment (#1108)*.
+  readonly leaving?: ((ward: object) => boolean) | undefined
+  /**
    * Told each element it's handed, as Solid calls it as a ref (probe: hooks-first): how the hooks keep
    * which ward each element was last handed to, for a leaving row to find the wards inside it. Left out,
    * nothing is told, and a component's ward keeps nothing for it.
@@ -1098,6 +1105,7 @@ const nodeFor = (
   parent: VariantTree.WardicVariantContextValue | undefined,
   change: Accessor<AnimationControls.ControlsChange | undefined> | undefined,
   failures: Spine.VariantFailures,
+  leaving: (() => boolean) | undefined,
 ): VariantNode => {
   if (Predicate.isNotUndefined(share)) {
     const node = share.node
@@ -1105,7 +1113,7 @@ const nodeFor = (
       if (share.carries) return node
     }
   }
-  return createVariantNode(cfg, config, parent, change, failures)
+  return createVariantNode(cfg, config, parent, change, failures, leaving)
 }
 
 /** A ward's **Animation controls** (#433): the controls, its view with each change as its entry, and the change in effect. */
@@ -1315,7 +1323,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // A variant that throws is this element's alone (#979): its failures, which its spine keeps and its
   // orchestration reports to, once.
   const variantFailures = Spine.variantFailuresOf(runtime)
-  const node = nodeFor(share, cfg, initialConfig, parent, UndefinedOr.map(controls, (c) => c.change), variantFailures)
+  // Whether it's leaving now, asked of the ward itself as it's read (#1108): its spine's, and its Variant
+  // children's through what it hands them. None for a ward that doesn't leave this way.
+  const leaving = UndefinedOr.map(internal.leaving, (asks) => (): boolean => asks(self))
+  const node = nodeFor(share, cfg, initialConfig, parent, UndefinedOr.map(controls, (c) => c.change), variantFailures, leaving)
 
   // The nearest <AnimatePresence> (ADR-0007), or none.
   const presence = usePresenceContext()
@@ -1928,6 +1939,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       byName: node.names,
       onFrame: node.onFrame,
       reducedMotion,
+      leaving,
       skipAnimations,
       positionalKeys,
       defaultTransition,

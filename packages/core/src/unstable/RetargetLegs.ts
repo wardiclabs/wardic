@@ -70,6 +70,13 @@ export interface Snap {
   /** Each key it snaps, with the target the Retarget gave it (#325). */
   readonly to: Values.Values
   readonly machine: () => Machine.Machine<Frame.Frame<Values.Values>>
+  /**
+   * Where reduced motion lands its keys, for reduced motion's own snap: a leave holds them where they
+   * are and lands them here as its other legs land ({@link heldOnLeave}). None for a Skipped
+   * animation's, or for the keys of a failed Keyframes.
+   */
+  // ADR-0029 *Amendment (#1108)*.
+  readonly reducedEnd: Values.Values | undefined
 }
 
 /** A leg that follows one key's moving Live value (#130). */
@@ -851,7 +858,7 @@ const legsWith = (
   // stop, a turned `repeat` where it ends, a Measured pair on its target as given, and a return to a
   // moving Live value on where it is now, its follower taking over once it lands.
   // Per Retarget (#460, compose once): statements.
-  if (skipped || transition.skipAnimations === true) return [snapLeg(from, to, Rec.map(to, (target, key) => endOfLeg(from, target, key, transition, velocities)), NO_DELAY)]
+  if (skipped || transition.skipAnimations === true) return [snapLeg(from, to, Rec.map(to, (target, key) => endOfLeg(from, target, key, transition, velocities)), NO_DELAY, undefined)]
   // An inertia's numbers (#435): its other keys went to their Default transitions ({@link inertiaLegsOn}).
   if (transition.type === "inertia") return inertiaLegsWith(from, to, transition as InertiaRun, reducedMotion, positionalKeys, velocities, stops)
   const useTween = transition.type === "tween"
@@ -882,7 +889,8 @@ const legsWith = (
     // A tween's snap lands where the tween would end: `repeat` and `reverse` can end it at `from`, a
     // Keyframes key's first stop (#429). Its delay alone is read: an `ease` per Interval isn't a tween's.
     if (snapping) {
-      legs.push(snapLeg(from, positional, Rec.map(positional, (to, key) => ReducedMotion.endOf(UndefinedOr.getOrThrow(from[key]), to, options)), () => Machine.resolveTween(Rec.filter({ delay: options.delay }, Predicate.isNotUndefined)).delay))
+      const lands = Rec.map(positional, (to, key) => ReducedMotion.endOf(UndefinedOr.getOrThrow(from[key]), to, options))
+      legs.push(snapLeg(from, positional, lands, () => Machine.resolveTween(Rec.filter({ delay: options.delay }, Predicate.isNotUndefined)).delay, lands))
     }
     // A following return eases toward where its Live value is each frame, so it lands on it.
     if (following) Arr.forEach(followingKeys, (key) => {
@@ -920,13 +928,13 @@ const legsWith = (
     const kept = fixed
     const many = Rec.filter(stops as StopsByKey, (_, key) => Object.hasOwn(kept, key))
     const ends = Rec.filter(kept, (_, key) => Object.hasOwn(many, key))
-    legs.push(snapLeg(from, ends, ends, () => Spring.resolve(springOpts).delay))
+    legs.push(snapLeg(from, ends, ends, () => Spring.resolve(springOpts).delay, undefined))
     legs.push({ _tag: "Blend", to: NO_VALUES, machine: () => Effect.die(springStopsError(many)) })
     fixed = Rec.filter(kept, (_, key) => !Object.hasOwn(many, key))
   }
   const { numbers: numeric, strings } = Values.split(fixed)
   // A spring settles at its target: the snap lands there.
-  if (snapping) legs.push(snapLeg(from, positional, positional, () => Spring.resolve(springOpts).delay))
+  if (snapping) legs.push(snapLeg(from, positional, positional, () => Spring.resolve(springOpts).delay, positional))
   // A following return chases its Live value, read each step, and settles at rest on it.
   if (following) Arr.forEach(followingKeys, (key) => {
     const start = from[key] as number
@@ -1047,14 +1055,15 @@ const inertiaLegsWith = (
     const kept = fixed
     const many = Rec.filter(stops as StopsByKey, (_, key) => Object.hasOwn(kept, key))
     const ends = Rec.filter(kept, (_, key) => Object.hasOwn(many, key))
-    legs.push(snapLeg(from, ends, ends, delay))
+    legs.push(snapLeg(from, ends, ends, delay, undefined))
     legs.push({ _tag: "Blend", to: NO_VALUES, machine: () => Effect.die(springStopsError(many, "an inertia")) })
     fixed = Rec.filter(kept, (_, key) => !Object.hasOwn(many, key))
   }
   if (Bool.and(reducedMotion, (run as Run).respectReducedMotion !== false)) {
     const { positional, rest } = ReducedMotion.split(fixed, positionalKeys)
     if (hasKeys(positional)) {
-      legs.push(snapLeg(from, positional, Rec.map(positional, (_, key) => Inertia.restOf(from[key] as number, inertiaVelocityOf(run, velocities, key), run)), delay))
+      const lands = Rec.map(positional, (_, key) => Inertia.restOf(from[key] as number, inertiaVelocityOf(run, velocities, key), run))
+      legs.push(snapLeg(from, positional, lands, delay, lands))
     }
     fixed = rest
   }
@@ -1073,13 +1082,52 @@ const inertiaLegsWith = (
 /** No delay: a Skipped animation's snap (#468). */
 const NO_DELAY = (): number => 0
 
-/** The snap's leg: the positional keys, from where they are to `to`, after `delay()`. */
-const snapLeg = (from: Values.Values, positional: Values.Values, to: Values.Values, delay: () => number): Snap => ({
+/**
+ * The snap's leg: the positional keys, from where they are to `to`, after `delay()`. `reducedEnd` is `to`
+ * for reduced motion's own (ADR-0029), which a leave holds (#1108), and undefined for any other.
+ */
+const snapLeg = (from: Values.Values, positional: Values.Values, to: Values.Values, delay: () => number, reducedEnd: Values.Values | undefined): Snap => ({
   _tag: "Snap",
   keys: Rec.keys(positional),
   to: positional,
   machine: () => ReducedMotion.snap(Values.pick(from, positional), to, { delay: delay() }),
+  reducedEnd,
 })
+
+/** A leave's legs under reduced motion: its positional keys' snaps, held, and the legs that move the rest. */
+// #1108.
+export interface HeldOnLeave {
+  /** Reduced motion's snaps: their keys held where they are, then landed where each says, as the rest land. */
+  readonly held: ReadonlyArray<Snap>
+  /** Every other leg, run as ever. */
+  readonly moving: ReadonlyArray<Leg>
+}
+
+/** Whether `leg` is reduced motion's own snap, which a leave holds where it is: one that says where it lands. */
+export const isHeld = (leg: Leg): leg is Snap => {
+  // Per Retarget (#460): statements.
+  if (leg._tag !== "Snap") return false
+  return Predicate.isNotUndefined(leg.reducedEnd)
+}
+
+/** Every leg {@link isHeld} isn't: built once. */
+const isMoving: Predicate.Predicate<Leg> = Predicate.not(isHeld)
+
+/**
+ * A leave's legs split for reduced motion: its positional keys don't move while it leaves. Its Positional
+ * keys' snaps are held where they are, and land where their run would end as its other keys land, so the
+ * run ends where its target says; the rest animate as ever. `othersMoving` says keys move beside these
+ * legs, a running leg's the leave carries on. Undefined, and every leg runs as it is, where there's no such
+ * snap, or nothing else to wait for: a leave of positional keys alone lands at once.
+ */
+// ADR-0029 *Amendment (#1108)*: a departure from Motion, whose exits snap as any run's. The runner, the
+// spine or a presence's exit, holds them, as only it knows the run is a leave.
+export const heldOnLeave = (legs: ReadonlyArray<Leg>, othersMoving = false): HeldOnLeave | undefined => {
+  if (Bool.not(Arr.some(legs, isHeld))) return undefined
+  const moving = Arr.filter(legs, isMoving)
+  if (Bool.and(moving.length === 0, Bool.not(othersMoving))) return undefined
+  return { held: Arr.filter(legs, isHeld), moving }
+}
 
 /** `chase`, ending at its first Frame at rest on its target: a return to a moving Live value (#130). */
 const settling = <F extends Frame.Frame<unknown>>(chase: Machine.Machine<F>): Machine.Machine<F> =>

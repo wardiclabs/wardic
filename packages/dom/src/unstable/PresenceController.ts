@@ -211,6 +211,29 @@ const exitRunOf = (
   return Effect.suspend(() => leg.machine().pipe(Machine.run(commitFrame)))
 }
 
+/** Every leg a leave under reduced motion doesn't hold (#1108): built once. */
+const isMovingLeg: Predicate.Predicate<RetargetLegs.Leg> = Predicate.not(RetargetLegs.isHeld)
+
+/**
+ * An exit's held snaps under reduced motion (#1108): its Positional keys' snaps, and how many of its runs,
+ * a list's names each one, have still to land their other legs.
+ */
+interface Holding {
+  readonly held: Array<RetargetLegs.Snap>
+  left: number
+}
+
+/**
+ * One of an exit's runs has landed its other legs (#1108): once the last has, each held key lands where
+ * reduced motion lands it, at rest. An exit that turns round first never lands them: they stayed where
+ * they were.
+ */
+const landWhenLast = (holding: Holding, commitFrame: FrameLoop.Sink<Frame.Frame<Values.Values>>): void => {
+  holding.left--
+  if (holding.left > 0) return
+  Arr.forEach(holding.held, (snap) => commitFrame({ value: UndefinedOr.getOrThrow(snap.reducedEnd), done: true }, 0))
+}
+
 /** A Numbers leg's Frame's velocities written into `into`: a spring's by index (#663), as it writes no velocity record. */
 const velocitiesInto = (into: Record<string, number>, frame: Frame.MultiPhysics): void => {
   if (Frame.isSpringValues(frame)) {
@@ -1237,7 +1260,46 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
           (group: CorePresenceRecord.ExitGroup) => RetargetLegs.legsOf(from, group.values, RetargetLegs.delayedBy(group.transition, delay(group.name)), reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured),
         ),
     })
-    return Effect.all(Arr.map(legs, (leg) => exitRunOf(leg, el, commitFrame, velocities, rec.discretePairs)), { concurrency: "unbounded", discard: true })
+    const runAll = (some: ReadonlyArray<RetargetLegs.Leg>) => Effect.all(Arr.map(some, (leg) => exitRunOf(leg, el, commitFrame, velocities, rec.discretePairs)), { concurrency: "unbounded", discard: true })
+    // Under reduced motion, its Positional keys hold where they are, and land as its other keys land
+    // (#1108, ADR-0029 *Amendment (#1108)*): asked only under it. A list's names hold theirs together,
+    // decided over all its names, and land them once the last name's other legs have.
+    let holding: Holding | undefined
+    if (reduce) {
+      holding = holdingOf(exit, () =>
+        UndefinedOr.match(exit.groups, {
+          onUndefined: () => legs,
+          onDefined: (groups) => Arr.flatMap(groups, (group) => RetargetLegs.legsOf(from, group.values, group.transition, reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured)),
+        }))
+    }
+    if (Predicate.isUndefined(holding)) return runAll(legs)
+    const held = holding
+    // Held, its keys stand still: a child back under its key starts them at rest.
+    Arr.forEach(Arr.filter(legs, RetargetLegs.isHeld), (snap) => {
+      held.held.push(snap)
+      Arr.forEach(snap.keys, (key) => {
+        velocities[key] = 0
+      })
+    })
+    return Effect.andThen(runAll(Arr.filter(legs, isMovingLeg)), Effect.sync(() => landWhenLast(held, commitFrame)))
+  }
+
+  // Each exit's held snaps under reduced motion (#1108), decided once though a list's names run its keys
+  // apart: `false` for one that holds none.
+  const holdings = new WeakMap<CorePresenceRecord.PresenceExit, Holding | false>()
+
+  /** `exit`'s held snaps, where under reduced motion it holds some beside keys that move: decided over `whole`, its every leg. */
+  const holdingOf = (exit: CorePresenceRecord.PresenceExit, whole: () => ReadonlyArray<RetargetLegs.Leg>): Holding | undefined => {
+    const known = holdings.get(exit)
+    if (known === false) return undefined
+    if (Predicate.isNotUndefined(known)) return known
+    if (Predicate.isUndefined(RetargetLegs.heldOnLeave(whole()))) {
+      holdings.set(exit, false)
+      return undefined
+    }
+    const made: Holding = { held: [], left: UndefinedOr.match(exit.groups, { onUndefined: () => 1, onDefined: (groups) => groups.length }) }
+    holdings.set(exit, made)
+    return made
   }
 
   // Each exit's start, made once though a list's names run its keys apart (#297's PR 2).
