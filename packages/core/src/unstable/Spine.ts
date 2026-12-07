@@ -672,28 +672,44 @@ const landEndsOf = (waiting: WaitingEnds | undefined): void => {
 export const NO_VALUES: Values.Values = {}
 
 /**
- * Whether a change's starts, targets or Keyframes stops hold a Variable value (#542): only then can
- * the Subject's Key rule, its Variable values (#55), take a pair, so only then is a leg's machine
- * built under it. It declines every pair with no `var()` at either end.
+ * Whether a change's starts, targets or Keyframes stops hold a Variable value, or a value its
+ * Environment can't read yet: only then can the Subject's Key rule, its Variable values, take a pair,
+ * so only then is a leg's machine built under it. It declines every other pair.
  */
+// #542; #55's rule; #1106, a value the Environment can't read yet.
 export const holdsVariable = (variables: VariableValues.Shape, from: Values.Values, to: Values.Values, stops: RetargetLegs.StopsByKey | undefined): boolean => {
   // Per Retarget (#460): statements, Effect's calls data-first; the Environment's checks, built once.
   const isValue = variables.isValue
   if (Rec.some(from, isValue)) return true
   if (Rec.some(to, isValue)) return true
+  // #1106: a start read off the Subject as often as a target, so both.
+  const isUnread = variables.isUnread
+  if (Predicate.isNotUndefined(isUnread)) {
+    if (Rec.some(from, isUnread)) return true
+    if (Rec.some(to, isUnread)) return true
+  }
   if (Predicate.isUndefined(stops)) return false
   return Rec.some(stops, stopsCheckOf(variables))
 }
 
-/** Each Environment's check of a key's Keyframes stops for a Variable value (#55), built at its first. */
+/** Each Environment's check of a key's Keyframes stops for a value its rule takes (#55, #1106), built at its first. */
 // Module state (#460, Q7): one check per Environment's Variable values (#672), held weakly by them.
 const stopsChecks = new WeakMap<VariableValues.Shape, (stops: ReadonlyArray<number | string>) => boolean>()
+
+/** Whether `variables`' rule takes a pair with `value` at an end: a Variable value, or one its Environment can't read yet. */
+// Composed once an Environment (effect-first.md, compose once): the second check only for a value the first declines.
+const takenBy = (variables: VariableValues.Shape): Predicate.Predicate<unknown> => {
+  const isUnread = variables.isUnread
+  if (Predicate.isUndefined(isUnread)) return variables.isValue
+  return Predicate.or(variables.isValue, isUnread)
+}
 
 /** `variables`' check of a key's Keyframes stops: built once an Environment. */
 const stopsCheckOf = (variables: VariableValues.Shape): ((stops: ReadonlyArray<number | string>) => boolean) => {
   const kept = stopsChecks.get(variables)
   if (Predicate.isNotUndefined(kept)) return kept
-  const check = (stops: ReadonlyArray<number | string>): boolean => Arr.some(stops, variables.isValue)
+  const taken = takenBy(variables)
+  const check = (stops: ReadonlyArray<number | string>): boolean => Arr.some(stops, taken)
   stopsChecks.set(variables, check)
   return check
 }

@@ -472,17 +472,18 @@ export const unreadColorIn = (values: Readonly<Record<string, unknown>>): string
 export { isWideGamut, type TellUnreadColor, UnreadColor }
 
 /**
- * `variableValues` with each rule it makes telling `tell` when a Variable value resolves to a colour only
- * the `colors` Feature reads, while the page reads none: how a binding gives its element's legs
- * development's word, or asks for the Feature. The check of values as written ({@link unreadColorIn})
- * can't see such a colour.
+ * `variableValues` with each rule it makes telling `tell` when an end of a leg is a colour only the
+ * `colors` Feature reads, while the page reads none: a Variable value's, written, or read off the page as
+ * the leg starts. How a binding gives its element's legs development's word, or asks for the Feature.
+ * The check of values as written ({@link unreadColorIn}) can't see a resolved or read one.
  */
-// ADR-0067 *Amendment (#1092)*. Per leg, for a Variable value's pair: the step providing `tell`, built once
-// here (compose once, #460), on the Effect the rule built; the rule reads the Reference only for an end that tells.
+// ADR-0067 *Amendment (#1092)*; #1106, any end. Per leg, for a pair the rule takes: the step providing `tell`,
+// built once here (compose once, #460), on the Effect the rule built; the rule reads the Reference only for
+// an end that tells.
 export const tellingUnreadColors = (variableValues: VariableValues.Shape, tell: TellUnreadColor): VariableValues.Shape => {
   const providing = Effect.provideService(UnreadColor, tell)
   return {
-    isValue: variableValues.isValue,
+    ...variableValues,
     values: (subject) => {
       const rule = variableValues.values(subject)
       return {
@@ -508,6 +509,16 @@ export const LAYOUT_PROPS = "A layout prop (`layout`, `layoutId`, `layoutScroll`
 /** Whether a config makes its element a projection node: `layout` (or a mode), a `layoutId`, `layoutScroll` or `layoutRoot`. */
 export const wantsLayoutNode = (c: WardConfig.WardConfig): boolean =>
   c.layout === true || Predicate.isString(c.layout) || Predicate.isNotUndefined(c.layoutId) || c.layoutScroll === true || c.layoutRoot === true
+
+/**
+ * What needs `colors` in development's word, for a colour a leg was told ({@link TellUnreadColor}): a
+ * `var()` and what it resolved to, else the colour and its key, written or read off the page.
+ */
+// #1092's word for a `var()`, as it was; #1106, any end.
+export const unreadColorWhat = (key: string, colour: string, written: string): string => {
+  if (written !== colour) return `The colour \`${written}\` (resolved to \`${colour}\`)`
+  return `The colour \`${colour}\` of \`${key}\``
+}
 
 /**
  * Development's word on a missing Feature (#511, ADR-0067 decision 7): what needed it, and `how` to

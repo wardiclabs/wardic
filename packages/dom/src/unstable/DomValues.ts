@@ -20,6 +20,7 @@ import * as Rec from "effect/Record"
 import { measure, measured, needs, type Requested } from "../internal/measured-pairs.ts"
 import { styleValueOf, valueLike } from "../internal/own-values.ts"
 import { over } from "../internal/starting-style.ts"
+import { isUnreadColor } from "../internal/unread-color.ts"
 import { isVariableValue, variableValues as variableRuleOf } from "../internal/variables.ts"
 
 /** The DOM's own values: a raw value in a target's shape, a key's value in a `style` (CSS text parsed), a `style` as a record. */
@@ -39,10 +40,15 @@ export const measuredPairs: MeasuredPairs.Shape = {
   measure: (subject, pairs, values, failed) => Rec.map(measure(subject as HTMLElement, pairs, values, failed), withRead),
 }
 
-/** The DOM's Variable values: a `var(--x)`, resolved on its element as each leg starts. */
+/**
+ * The DOM's Variable values: a `var(--x)`, resolved on its element as each leg starts. A colour only the
+ * `colors` Feature reads, while the page reads none, goes through its rule too, which tells it.
+ */
+// #1106: `isUnread`.
 export const variableValues: VariableValues.Shape = {
   isValue: isVariableValue,
   values: (subject) => variableRuleOf(subject as Element),
+  isUnread: isUnreadColor,
 }
 
 /** The DOM's ports, for an Environment that gives them explicitly: `DomLive` doesn't (PR2-Q4). */

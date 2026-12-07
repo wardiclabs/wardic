@@ -238,10 +238,12 @@ export interface Asking {
   /** Asks for one more: a gesture listened to after its ward was made. */
   readonly ask: (name: AutoFeature) => void
   /**
-   * Told each target its ward runs, as resolved: the first that names a colour only the `colors`
-   * Feature reads asks for it, so a colour an accessor shows only after its ward is made is read from
-   * then on (the scopes round's CL1). Its first change to it jumps, as any Feature's first use before
-   * it has arrived does. Once `colors` is asked for, it reads nothing.
+   * Told each target its ward runs, as resolved, and each colour a leg meets that the page can't read
+   * yet, a `var()`'s or one read off the page: the first that names a colour only the `colors` Feature
+   * reads asks for it, so a colour an accessor shows only after its ward is made is read from then on
+   * (the scopes round's CL1). The leg that first meets it holds it at its start while `colors` loads, for
+   * up to 100 ms (#1106), as `@wardic/dom`'s Variable values rule does. Once `colors` is asked for, it
+   * reads nothing.
    */
   readonly targeted: (values: Readonly<Record<string, unknown>>) => void
 }
@@ -270,10 +272,20 @@ export const asking = (): Asking => {
     asked = ORDER.filter((name) => now.includes(name) || more.includes(name))
     return true
   }
+  // Its instance's set brought up to what's asked, which starts the load of each name the page hasn't
+  // yet: nothing until the ward has an instance, whose first read starts them.
+  let startLoads: () => void = constVoid
   // A listener's gesture: told at once, for a ward not yet mounted, and its signal after this task's
-  // code, for one whose computations have already read its services.
+  // code, for one whose computations have already read its services. Its load starts there too (#1106):
+  // a ward nothing reads again after it asks, as `colors` asked for by a leg, waited on another read of
+  // its services, a gesture's or `"ready"`'s, and one that listened to nothing never loaded it. Started
+  // outside every owned scope, as a load makes its trigger.
   const ask = (name: AutoFeature): void => {
-    if (want([name])) queueMicrotask(() => setGrown((count) => count + 1))
+    if (!want([name])) return
+    queueMicrotask(() => {
+      startLoads()
+      setGrown((count) => count + 1)
+    })
   }
   return {
     want,
@@ -287,14 +299,20 @@ export const asking = (): Asking => {
         const page = pageOf(registry)
         let from: ReadonlyArray<AutoFeature> | undefined
         let own = NO_OWN
-        const current = (): Feature.Own => {
-          grown()
+        // Its set brought up to what's asked: the load of each name the page hasn't started yet starts here.
+        const catchUp = (): Feature.Own => {
           const now = asked
           if (now !== from) {
             from = now
             own = setIn(page, now, registry, host)
           }
           return own
+        }
+        // The latest element's: an instance read again on another element is the one its ward reads.
+        startLoads = catchUp
+        const current = (): Feature.Own => {
+          grown()
+          return catchUp()
         }
         return { services: () => current().services(), pending: () => current().pending() }
       },

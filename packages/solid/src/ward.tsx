@@ -1005,27 +1005,34 @@ const warnUnreadColors = (registry: Feature.FeatureRegistry, features: Feature.F
 }
 
 /**
- * The element's Variable values, telling what a `var()` that resolves to a colour only the `colors`
- * Feature reads needs, a value the checks of values as written can't see:
+ * The element's Variable values, telling what a colour only the `colors` Feature reads needs, at an end
+ * of a leg: a `var()`'s, or one written or read off the page as the leg starts, which the checks of
+ * values as written can't see:
  *
  * - **A ward that asks for its Features as it uses them** (`targeted`, the hooks') asks for `colors`, in
- *   every build, as it does for a colour an accessor shows later. That leg has resolved without it, so it
- *   may jump; the next one reads the colour.
+ *   every build, as it does for a colour an accessor shows later, and says it's coming.
  * - **Any other** says so in development, {@link warnUnreadColors}' word, once per provider, not on a
- *   Complete element, and not while a lazy load is on its way.
+ *   Complete element, and not while a lazy load is on its way. Nothing is coming for it.
  *
  * Otherwise `variableValues` as it is.
  */
 // #1092, ADR-0067 decision 7 and *Amendment (#1092)*, decision 6. solid-next: the coded word (`warnMissing`).
+// #1106: any end, a colour read off the page too.
 const withUnreadColorWord = (variableValues: VariableValues.Shape, internal: WardInternals, features: Feature.FeatureSection): VariableValues.Shape => {
   const targeted = internal.targeted
-  // The resolved colour, told as a target's value is: `targeted` asks for `colors` the first time one names it.
-  if (Predicate.isNotUndefined(targeted)) return Feature.tellingUnreadColors(variableValues, (variable, resolved) => targeted({ [variable]: resolved }))
+  // The colour, told as a target's value is: `targeted` asks for `colors` the first time one names it.
+  if (Predicate.isNotUndefined(targeted)) {
+    return Feature.tellingUnreadColors(variableValues, (key, colour) => {
+      targeted({ [key]: colour })
+      return true
+    })
+  }
   if (!DEV || internal.complete === true) return variableValues
   const registry = useFeatureRegistry()
-  return Feature.tellingUnreadColors(variableValues, (variable, resolved) => {
-    if (untrack(features.pending)) return
-    warnMissing(registry, "colors", `The colour \`${variable}\` (resolved to \`${resolved}\`)`)
+  return Feature.tellingUnreadColors(variableValues, (key, colour, written) => {
+    if (untrack(features.pending)) return false
+    warnMissing(registry, "colors", Feature.unreadColorWhat(key, colour, written))
+    return false
   })
 }
 

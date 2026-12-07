@@ -41,7 +41,7 @@ One of the pieces an `animate` or `keyframes` run plays in sequence: one pass of
 _Avoid_: segment (a **Sequence**'s step), leg (a Retarget's run), iteration (Motion's word for one pass of a repeat).
 
 **Hold**:
-A stretch of frame time in which a run's value stays where it is: its `delay`, before its first Interval, or a gap after an Interval that keeps that Interval's last value (`repeatDelay`, Motion's; #91).
+A stretch of frame time in which a run's value stays where it is: its `delay`, before its first Interval, or a gap after an Interval that keeps that Interval's last value (`repeatDelay`, Motion's; #91). A leg also holds a key at its start while the Feature that reads an **Unread value** of it arrives, for at most 100 ms (#1106).
 _Avoid_: pause (a paused run doesn't tick), wait.
 
 **Frame time**:
@@ -161,6 +161,10 @@ _Avoid_: auto animation, unit conversion.
 **Variable value**:
 A value that is wholly a reference to a custom property, `var(--name)`, with or without a fallback. It stands for that property's value on the element: its Environment resolves it against the element, once, when a leg starts, and the leg blends what it resolved to. The leg's last frame writes the reference itself, so at rest the element follows the property again. A `var()` inside a larger value (a shadow, a `calc()`) isn't one: it stays part of that value's text.
 _Avoid_: CSS variable (the custom property itself), token (a complex value's token).
+
+**Unread value**:
+A value its Environment can't read yet, but will once something it loads arrives: in the DOM, a colour in a space only the `colors` Feature reads (`oklch()`, `lab()` …) while the page reads none. A leg with one at an end, written out, a **Variable value**'s or read off the Subject as the leg starts, runs through the Subject's **Key rule**, which tells its binding. A ward that brings its own Features loads the Feature and holds the key at its start until it arrives, then blends from the leg's progress, or switches after 100 ms; any other says so in development, and the pair is a **Discrete pair** (#1106).
+_Avoid_: unknown colour, unsupported colour.
 
 **Key rule**:
 An Environment's rule for how one key's pair blends, picked by the key or by its pair: it gives the key's blend for the whole leg, or declines, and the pair blends by value through the **Interpolators**. Most hold for the whole Environment; one can be bound to a Subject for a leg, when it needs to read that Subject (a **Variable value**'s). Core holds none: they are the Environment's, and the DOM's know CSS properties.
