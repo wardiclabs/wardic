@@ -14,6 +14,7 @@ import type * as Values from "../Values.ts"
 import type * as Subject from "./Subject.ts"
 import type * as Stops from "./Stops.ts"
 import type * as Config from "./Config.ts"
+import type * as DiscretePairs from "./DiscretePairs.ts"
 import { constFalse } from "effect/Function"
 import type * as Option from "effect/Option"
 import type * as VariantTarget from "./VariantTarget.ts"
@@ -65,6 +66,12 @@ export interface PresenceRecord<E extends Subject.Subject = Subject.Subject> {
    * starts. Optional: left out, never.
    */
   readonly skipAnimations?: (() => boolean) | undefined
+  /**
+   * Development's teller of a key's Discrete pair, its spine's: told of one its exit's legs meet, as a leg of
+   * its spine's is. Optional: left out, nothing is told.
+   */
+  // #1107: a retained exit's legs are built outside its spine.
+  readonly discretePairs?: DiscretePairs.Tell | undefined
 }
 
 /** Where a Ward's Subject starts when its child takes over from a leaver (#286, ADR-0048): the values and velocities it's drawn at. */

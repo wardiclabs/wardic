@@ -12,9 +12,13 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     code: "WARDIC_CANT_BLEND",
     group: "Style",
     summary: "Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.",
-    why: "An animation moves through the values between its two ends. `10px` and `2em`, two lists of different lengths, or two filters whose functions differ (`blur(4px)` and `saturate(1.5)`), are read by the same interpolator but have no values between them, so Wardic switches at the first frame, as Motion does for values too different to mix. On the page, a longer value's numbers in two units of one type blend as the browser blends them (`blur(1em)` to `blur(4px)`, through a `calc()`), and a filter whose functions start the other's blends too, the shorter list taking the rest at their identity.",
-    repair: "Give both ends the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order. For a filter, the same functions in the same order, or one list the other's first functions, with no `url()` in either.",
-    notes: ["ADR-0026 decision 4 and Amendment (#1086), ADR-0035 Amendment (#1085)"],
+    why: "An animation moves through the values between its two ends, and two causes leave it none. **Their units or shapes differ:** `10px` and `2em`, two lists of different lengths, or two filters whose functions differ (`blur(4px)` and `saturate(1.5)`), are read by the same interpolator but have no values between them. **No interpolator reads both:** `auto` beside `10px`, `currentColor` beside `#f00`, a `color-mix()` beside a hex, a `calc()` beside a plain length; one end is a value Wardic animates, the other one it can't read alongside it. Either way Wardic switches at the first frame, as Motion does for values too different to mix. The second is said in development alone, once per key and pair; a pair neither end of which is read (`display` from `flex` to `grid`) switches by design and says nothing. On the page, a longer value's numbers in two units of one type blend as the browser blends them (`blur(1em)` to `blur(4px)`, through a `calc()`), and a filter whose functions start the other's blends too, the shorter list taking the rest at their identity.",
+    repair: "Write both ends the same way. Give both the same unit (`10px` to `20px`) and the same shape: as many numbers, in the same order. For a filter, the same functions in the same order, or one list the other's first functions, with no `url()` in either. For a keyword or a colour nothing reads beside it, write the value it stands for (`0px` for `auto` where that's what it is, the colour itself for `currentColor`). Where switching is meant, set the key with no animation: `transition: { \"margin-left\": { duration: 0 } }`.",
+    example: {
+      before: 'import { createWard } from "@wardic/solid/hooks"\n\nconst tab = createWard({ initial: { "margin-left": "auto" }, animate: { "margin-left": "12px" } })',
+      after: 'import { createWard } from "@wardic/solid/hooks"\n\nconst tab = createWard({ initial: { "margin-left": "0px" }, animate: { "margin-left": "12px" } })',
+    },
+    notes: ["ADR-0026 decision 4 and Amendment (#1086), ADR-0035 Amendment (#1085), #1107 (no interpolator reads both)"],
   },
   {
     code: "WARDIC_CALLBACK_THREW",

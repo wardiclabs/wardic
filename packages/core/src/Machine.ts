@@ -50,8 +50,10 @@ import * as Easing from "./Easing.ts"
 import * as Frame from "./Frame.ts"
 import * as FrameLoop from "./FrameLoop.ts"
 import * as InterpolatorRegistry from "./InterpolatorRegistry.ts"
+import * as DiscretePairsInternal from "./internal/discretePairs.ts"
 import { sourceOf } from "./internal/driven.ts"
 import * as LerpsNumbers from "./internal/lerpsNumbers.ts"
+import * as DiscretePairs from "./unstable/DiscretePairs.ts"
 import { cachedResolver, checked, finite } from "./internal/options.ts"
 import {
   initDecay,
@@ -1575,8 +1577,12 @@ const startOf = (from: Values.Values, key: string, b: number | string): number |
 /** A leg's planner: `key`'s plan from `a` to `b` ({@link keyLanesFor}'s, and each of a keyframes Interval's, #429). */
 type Planner = (key: string, a: number | string, b: number | string) => Effect.Effect<Plan>
 
-/** `registry`'s planner, its number check read once a leg. */
-const plannerOf = (registry: Registry): Planner => {
+/**
+ * `registry`'s planner, its number check read once a leg. Where the binding gave a teller of Discrete pairs, in
+ * development, {@link toldPlannerOf}'s.
+ */
+const plannerOf = (registry: Registry, tell: DiscretePairs.Tell | undefined): Planner => {
+  if (Predicate.isNotUndefined(tell)) return toldPlannerOf(registry, tell)
   const lerps = LerpsNumbers.lerpsNumbersOf(registry)
   // Per key, each leg (#460): statements. #1036: a Key rule is asked first, and keeps any pair it takes; the
   // registry then says whether core's number blend reads a pair of numbers, not a kind an app registered ahead.
@@ -1590,8 +1596,26 @@ const plannerOf = (registry: Registry): Planner => {
   }
 }
 
+/** {@link plannerOf}'s, telling `tell` of each key's Discrete pair: development's. */
+// #1107: a planner of its own, so production's per-key path is the one above, as it was (bench:solid's retarget
+// read +3.5% with one planner choosing by value through a closure).
+const toldPlannerOf = (registry: Registry, tell: DiscretePairs.Tell): Planner => {
+  const lerps = LerpsNumbers.lerpsNumbersOf(registry)
+  return (key, a, b) => {
+    const ruled = registry.keyBlendOf(key, a, b)
+    if (Option.isSome(ruled)) return Effect.map(ruled.value, blendPlan)
+    if (Predicate.isString(a)) return toldPlan(registry, tell, key, a, b)
+    if (Predicate.isString(b)) return toldPlan(registry, tell, key, a, b)
+    if (lerps(a, b)) return Effect.succeed(lerpPlan(a, b))
+    return toldPlan(registry, tell, key, a, b)
+  }
+}
+
 /** The Environment's planner. */
-const planner: Effect.Effect<Planner, never, InterpolatorRegistry.InterpolatorRegistry> = Effect.map(InterpolatorRegistry.InterpolatorRegistry, plannerOf)
+// #1107: the binding's teller of Discrete pairs, given in development alone. `flatMap` and `map`, which every
+// bundle has, not `zipWith`, which brought 1.3 KB of Effect's own (#1107's size run).
+const planner: Effect.Effect<Planner, never, InterpolatorRegistry.InterpolatorRegistry> = Effect.flatMap(InterpolatorRegistry.InterpolatorRegistry, (registry) =>
+  Effect.map(Effect.service(DiscretePairs.DiscretePairs), (tell) => plannerOf(registry, tell)))
 
 /** The registry's blend of `a` and `b`, as a plan. */
 const resolvedPlan = (registry: Registry, a: number | string, b: number | string): Effect.Effect<Plan> =>
@@ -1599,6 +1623,15 @@ const resolvedPlan = (registry: Registry, a: number | string, b: number | string
   // made by one shared factory for every key made its call site megamorphic, and Node's string
   // workloads 7–9% slower per frame (#61's bench).
   Effect.map(registry.resolve(a, b), (blend) => blendPlan((t) => blend(t)))
+
+/** {@link resolvedPlan}, telling `tell` of `key`'s pair when it's a Discrete pair. */
+// #1107: development's alone, the binding's teller given.
+const toldPlan = (registry: Registry, tell: DiscretePairs.Tell, key: string, a: number | string, b: number | string): Effect.Effect<Plan> =>
+  Effect.flatMap(registry.resolve(a, b), (blend) => {
+    const plan = blendPlan((t) => blend(t))
+    if (!DiscretePairsInternal.isDiscrete(blend)) return Effect.succeed(plan)
+    return Effect.as(tell(key, a, b, registry.resolve), plan)
+  })
 
 /**
  * A blend run's record of `keys`, each key there from the start, unset: a number stored there each frame is

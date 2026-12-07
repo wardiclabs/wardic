@@ -1768,7 +1768,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     const links = ElementSetup.startLinksOf(el, styleNow, live)
     // Its exit record, under an <AnimatePresence>: the presence removes it once the exit settles.
     const presenceRecord = UndefinedOr.map(presence, (registrar) => {
-      const record = Spine.presenceRecordOf(el, begun, (custom, inherited) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inherited), links, Spine.presenceTreeOf(initialConfig), snapshot, reducedMotion, skipAnimations)
+      const record = Spine.presenceRecordOf(el, begun, (custom, inherited) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inherited), links, Spine.presenceTreeOf(initialConfig), snapshot, reducedMotion, skipAnimations, devSpineDiagnostics())
       registrar.register(record)
       return record
     })

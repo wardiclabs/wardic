@@ -151,7 +151,7 @@ How an `ease` names its Easing, as Motion's do: one of Motion's names (`"easeOut
 _Avoid_: easing type, timing function (CSS's word).
 
 **Discrete pair**:
-A `from`/`to` pair no Interpolator can blend (`"auto"` → `"none"`, two complex values with different counts of colours, a path into a longer one, two lengths in different units like `"10px"` → `"1em"`). It switches to its target at its leg's first frame; a `display` or `visibility` pair turning to `none` or `hidden` switches at the leg's last frame instead (ADR-0024). A positional key's pair is a **Measured pair** instead (#430).
+A `from`/`to` pair no Interpolator can blend (`"auto"` → `"none"`, two complex values with different counts of colours, a path into a longer one, two lengths in different units like `"10px"` → `"1em"`). It switches to its target at its leg's first frame; a `display` or `visibility` pair turning to `none` or `hidden` switches at the leg's last frame instead (ADR-0024). A positional key's pair is a **Measured pair** instead (#430). Wardic says so (`WARDIC_CANT_BLEND`) of a pair an Interpolator reads but can't blend; and, in development, of one no Interpolator reads both ends of, once per key and pair, when one reads either end on its own (`"auto"` → `"10px"`, `currentColor` → `#f00`). A pair neither end of which is read (`"flex"` → `"grid"`) switches by design, with no word (#1107).
 _Avoid_: instant animation (Motion's), snap.
 
 **Measured pair**:

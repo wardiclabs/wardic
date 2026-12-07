@@ -32,6 +32,7 @@ import * as Report from "./Report.ts"
 import type * as MeasuredPairs from "./MeasuredPairs.ts"
 import type * as OwnValues from "./OwnValues.ts"
 import type * as VariableValues from "./VariableValues.ts"
+import * as DiscretePairs from "./DiscretePairs.ts"
 import type * as Stops from "./Stops.ts"
 import type * as Subject from "./Subject.ts"
 import type * as FlushGate from "./FlushGate.ts"
@@ -1957,6 +1958,7 @@ export const presenceRecordOf = <E extends Subject.Subject>(
   snapshot: Snapshot,
   reducedMotion: () => boolean,
   skipAnimations: () => boolean,
+  diagnostics?: SpineDiagnostics | undefined,
 ): PresenceRecord.PresenceRecord<E> => ({
   subject,
   snapshot: { current: { ...start.initialValues } },
@@ -1969,6 +1971,8 @@ export const presenceRecordOf = <E extends Subject.Subject>(
   reducedMotion,
   // Its nearest WardicConfig's (#468): an exit is skipped as its Subject's animations are.
   skipAnimations,
+  // Development's teller of a key's Discrete pair (#1107), for its exit's legs, built outside the spine.
+  discretePairs: UndefinedOr.match(diagnostics, { onUndefined: constUndefined, onDefined: (given) => given.discretePairs }),
 })
 
 /**
@@ -2163,6 +2167,21 @@ export interface SpineDiagnostics {
   readonly checkHandoff: (runtime: WardicServices.Runner<WardicServices.WardicServices>, id: string, handoff: AppearHandoff.Handoff, mount: AppearHandoff.MountAnimation) => void
   /** The log of a Retarget that started a key from its Base value, or returned one: run by the Retarget at its first leg. */
   readonly baseLog: (id: string, started: Record<string, string>, returns: ReadonlyArray<readonly [string, BaseValue.BaseSource]>) => Effect.Effect<void>
+  /** Told of a key's Discrete pair one end of which a kind reads on its own, as each leg is built (`DiscretePairs`). */
+  // #1107.
+  readonly discretePairs?: DiscretePairs.Tell | undefined
+}
+
+/** A step that provides an Effect a service it reads, its type kept. */
+type ProvidingStep = <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+
+/** The step giving each leg development's teller of a key's Discrete pair, where `diagnostics` holds one: built once a spine. */
+// #1107 (compose once, #460).
+const tellingDiscreteOf = (diagnostics: SpineDiagnostics | undefined): ProvidingStep | undefined => {
+  if (Predicate.isUndefined(diagnostics)) return undefined
+  const tell = diagnostics.discretePairs
+  if (Predicate.isUndefined(tell)) return undefined
+  return Effect.provideService(DiscretePairs.DiscretePairs, tell)
 }
 
 /** Tell `timelineKeys` that each of `values`' keys is taken from its Live value (#240). */
@@ -2330,6 +2349,8 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
   // Its Variable values (#55, ADR-0035 *Amendment (#55)*): the Key rule bound to this Subject,
   // added to each leg it starts, so a `var()` end blends what it resolves to here.
   const subjectRules = [variableValues.values(subject)]
+  // Development's teller of a key's Discrete pair (#1107), given to each leg it builds: none, in production.
+  const tellingDiscrete = tellingDiscreteOf(diagnostics)
   const recordFrame = recordFrameOf(presence)
   // Whether its animations are skipped (#468): never, with nothing given.
   const skipAnimations = UndefinedOr.match(options.skipAnimations, { onUndefined: () => constFalse, onDefined: identity })
@@ -2661,6 +2682,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     // Per leg (#460): a statement, Effect's calls data-first.
     let built = Effect.suspend(leg.machine)
     if (variables) built = InterpolatorRegistry.withKeyRules(built, subjectRules)
+    if (Predicate.isNotUndefined(tellingDiscrete)) built = tellingDiscrete(built)
     return Effect.flatMap(built, (machine) => Machine.run(machine, sink, running))
   }
 

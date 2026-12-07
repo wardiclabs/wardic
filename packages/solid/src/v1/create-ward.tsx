@@ -585,7 +585,7 @@ export function runSpine(opts: RunSpineOptions): void {
       let taken: PresenceRecord.PresenceSeed | undefined
       if (Predicate.isNotUndefined(presence)) {
         const exitConfig = { current: Spine.exitConfigOf(untrack(cfg), parent) }
-        const rec = Spine.presenceRecordOf(element, begin, (custom, inherited) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inherited), links, Spine.presenceTreeOf(untrack(cfg)), snapshot, reducedMotion, skipAnimations)
+        const rec = Spine.presenceRecordOf(element, begin, (custom, inherited) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inherited), links, Spine.presenceTreeOf(untrack(cfg)), snapshot, reducedMotion, skipAnimations, devSpineDiagnostics())
         presenceRec = rec
         presence.register(rec)
         taken = PresenceRecord.presenceSeedOf(presence, element)
