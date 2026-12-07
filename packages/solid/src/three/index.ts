@@ -1,25 +1,34 @@
 /**
  * `@wardic/solid/three`: a three.js scene for Solid 2's hooks, wards first (the Stage API rethink's grills
- * of 2026-12-06). A scene's wards and runes are data, made with no Stage and no Subject, as a page's are:
+ * of 2026-12-06). A scene's wards and runes are data, made with no Stage and no Subject, as a page's are,
+ * and its Stage's `attach` is the one place a ward meets its Subject:
  *
  * ```tsx
- * import { animate, createRune, createWard } from "@wardic/solid/three"
+ * import { createFrameEffect, createRune, createStage, createWard } from "@wardic/solid/three"
  *
  * const lifts = createRune({ whileHover: { y: 0.12 } })
  *
  * function Scene() {
  *   const vase = createWard(lifts)
- *   // … its Stage gives it its Subject …
+ *   const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
+ *   stage.attach(piece, vase)
+ *   createFrameEffect(vase.read("y"), (y) => shadow.scale.setScalar(1 - y))
+ *   return <div class="viewport" ref={stage} />
  * }
  * ```
  *
  * - **Before a ward is attached** nothing moves: a read gives its runes' `initial` for that name, else the
  *   key's identity, else `undefined`; `next`, `each`, `when` and `on` wait; and `animate(ward, …)` starts
  *   nothing, resolves at once and says so once in development.
- * - **`animate(ward, target, options?)`** takes a ward, or a sequence whose steps are wards.
+ * - **`stage.attach(subject, ward, options?)`** gives a ward its Subject, and
+ *   `stage.attachEach(rows, (row) => subject, options?)` a list's rows each their own (`./stage.ts`).
+ * - **Its hooks are imports,** with no feature to give for them: `createWards`, `createPresence`,
+ *   `createFrameEffect`, `animate`, `createGrip`. A scene carries the code of those it imports.
+ * - **A ward's `drag` is its Stage's `stageDrag`:** `createStage({ …, features: [stageDrag] })`. A scene
+ *   that drags nothing carries none of it.
  *
  * Importing it types three's objects as a Stage's Subjects. `@wardic/three/solid` stays as it is beside
- * this until it's deleted: this entry is built up in steps.
+ * this until it's deleted, and a scene's Batches are that entry's until their own round.
  *
  * @module
  */

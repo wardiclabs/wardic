@@ -295,15 +295,20 @@ const GATE = 1.01
 // `origin/solid-next` (80c62d63), to the nearest 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.3 and 0.2, 0.21,
 // 0.29 and 0.19 to two places; the four Stage apps by 0.1, 0.03 to 0.08, `t2-stage`'s 0.03 rounded up past the 0.02 it
 // had left: a hook ward's ask starting its load, and a colour the page can't read yet told from any end, read off the
-// page too, and held while `colors` loads.
+// page too, and held while `colors` loads. Wards first on a Stage (the Stage API rethink, the owner's word at its
+// size check), each by what it grew over `origin/solid-next` (49c25f9d), to the nearest 0.1 KB: the four Stage apps by
+// 0.1, 0.2, 0.1 and 0.1, 0.15, 0.19, 0.13 and 0.15 to two places, `t2-stage`'s and `t2-members-features`' 0.15 taken as
+// the tenth below, which holds each: a Stage's ward taking a lifecycle made before it, and core's Frame effects placed
+// by when they were made. No other app grew. `t2-attach` and `t2-attach-features`, a scene wards first, have none yet:
+// theirs are set as the members' apps go (Q35), at 260.3 and 265.1 now, 0.5% and 0.7% over the members' two.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 101.5,
   "s2-slim": 142.6,
   "f-slim": 204.9,
-  "t2-stage": 259.2,
-  "t2-features": 265.6,
-  "t2-members": 259.0,
-  "t2-members-features": 263.3,
+  "t2-stage": 259.3,
+  "t2-features": 265.8,
+  "t2-members": 259.1,
+  "t2-members-features": 263.4,
 }
 
 /**
@@ -816,11 +821,11 @@ render(() => <App />, document.body)
 `
 
 /**
- * A scene's lists, presence, drag and grip, wards first, with no `features` given: `t2-members-features`'
- * counterpart. Drag's code is fetched on first use, so it's none of what the page loads first.
+ * A scene's lists, presence, drag and grip, wards first: `t2-members-features`' counterpart. Its lists and
+ * its grip are imports, and its drag the Stage's `stageDrag`, the one feature it gives.
  */
 const threeAttachFeatures = (): string => `import { render } from "@solidjs/web"
-import { createGrip, createPresence, createStage, createWard, createWards } from "@wardic/solid/three"
+import { createGrip, createPresence, createStage, createWard, createWards, stageDrag } from "@wardic/solid/three"
 import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
 const scene = new Scene()
 const piece = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
@@ -831,7 +836,7 @@ scene.add(crate)
 const camera = new PerspectiveCamera(45, 1, 0.1, 100)
 const items = [piece(), piece(), piece()]
 const App = () => {
-  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
+  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera, features: [stageDrag] })
   const dragged = createWard({ drag: "x" })
   stage.attach(crate, dragged)
   stage.attach(handle, createWard(createGrip(dragged)))
