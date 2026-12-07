@@ -21,8 +21,10 @@
  *
  * @module
  */
-import { type AdoptOptions, createStage as createThreeStage, type StageOptions, type ThreeStage as RoundStage } from "@wardic/three/solid"
+import { type AdoptOptions, createStage as createThreeStage, type StageFeature, type StageOptions, type ThreeStage as RoundStage } from "@wardic/three/solid"
 import { isServer } from "@solidjs/web"
+import * as Arr from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
@@ -30,7 +32,7 @@ import type { Camera, Object3D } from "three"
 import { attachRows, type AttachStage, attachWard, comesAndGoes, type SceneRef, type WardFor } from "../hooks/scene.ts"
 import type { RowsFor } from "../hooks/scene-lists.ts"
 import type { Row } from "../hooks/wards.ts"
-import type { StageSubject } from "../stage.ts"
+import type { StageDrag, StageSubject } from "../stage.ts"
 
 /** Where an attached Subject sits in the scene (Q3, Q5). */
 export interface AttachOptions {
@@ -152,6 +154,47 @@ export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewin
   return Object.assign(made, { attach: attach as AttachOf, attachEach: attachEach as AttachEachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
 }
 
+/** Whether `subject` is `ancestor` or below it in three's graph: what a grip inside its row is told by, with no drag's code. */
+const within = (subject: object, ancestor: object): boolean => {
+  if (subject === ancestor) return true
+  const parent = (subject as { readonly parent?: object | null }).parent
+  if (Predicate.isNullish(parent)) return false
+  return within(parent, ancestor)
+}
+
+/**
+ * A Stage's drag whose code is fetched the first time a ward that drags is attached (Q11): its watch
+ * starts once the chunk has arrived, a moment after the attach. Given last, so a drag given up front
+ * (`features: [stageDrag]`) is the Stage's, from its first frame.
+ */
+const dragOnFirstUse: StageFeature = {
+  drag: ({ runtime, view }) =>
+    UndefinedOr.map(view, (given): StageDrag => {
+      let loaded: StageDrag | undefined
+      let loading: Promise<StageDrag> | undefined
+      const load = (): Promise<StageDrag> => {
+        if (Predicate.isNotUndefined(loading)) return loading
+        const fetched = import("./drag.ts").then((chunk) => {
+          const made = chunk.dragOf(runtime, given)
+          loaded = made
+          return made
+        })
+        loading = fetched
+        return fetched
+      }
+      return {
+        // A Stage's ward starts its watch at once (`runSync`): the wait for the chunk is a fiber of the watch's own Scope.
+        watch: (subject, config, handlers) => Effect.asVoid(Effect.forkScoped(Effect.flatMap(Effect.promise(load), (drag) => drag.watch(subject, config, handlers)))),
+        hitOf: (down) => UndefinedOr.map(loaded, (drag) => drag.hitOf(down)),
+        within,
+      }
+    }),
+}
+
+/** `given` features with the drag fetched on first use last: one given up front is found first. */
+export const withDragOnFirstUse = (given: ReadonlyArray<StageFeature<object>> | undefined): ReadonlyArray<StageFeature<object>> =>
+  Arr.append(UndefinedOr.match(given, { onUndefined: (): ReadonlyArray<StageFeature<object>> => [], onDefined: (features) => features }), dragOnFirstUse)
+
 /** The camera now: one given, or the one a function gives. */
 export const cameraNow = (camera: Camera | (() => Camera)): Camera => {
   if (Predicate.isFunction(camera)) return (camera as () => Camera)()
@@ -163,7 +206,8 @@ export const cameraNow = (camera: Camera | (() => Camera)): Camera => {
  * an element's `ref`, and `attach` each ward to its Subject. See the module.
  */
 export const createStage = (options: StageOptions | AdoptOptions): ThreeStage => {
-  if ("wardic" in options) return wardsFirst(createThreeStage(options) as RoundStage, { scene: () => undefined, camera: () => undefined, canvas: () => undefined }) as unknown as ThreeStage
+  const features = withDragOnFirstUse(options.features)
+  if ("wardic" in options) return wardsFirst(createThreeStage({ ...options, features }) as RoundStage, { scene: () => undefined, camera: () => undefined, canvas: () => undefined }) as unknown as ThreeStage
   let canvas: HTMLCanvasElement | undefined
   /** The renderer, its canvas kept for `canvas()`. */
   const rendering = (given: StageOptions["renderer"]): StageOptions["renderer"] => {
@@ -177,7 +221,7 @@ export const createStage = (options: StageOptions | AdoptOptions): ThreeStage =>
       return made
     }
   }
-  const made = createThreeStage({ ...options, renderer: rendering(options.renderer) }) as RoundStage
+  const made = createThreeStage({ ...options, renderer: rendering(options.renderer), features }) as RoundStage
   return wardsFirst(made, {
     scene: () => options.scene,
     camera: () => untrack(() => cameraNow(options.camera)),

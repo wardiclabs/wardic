@@ -24,12 +24,16 @@
  * @module
  */
 import type {} from "@wardic/three/solid"
-import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRuneOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
+import type { Drags } from "../hooks/drag.ts"
+import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRef, type SceneRuneOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
+import { createSceneGrip } from "../hooks/scene-grip.ts"
 import { createSceneFrameEffect, type SceneFrameEffectOf } from "../hooks/scene-frame.ts"
 import { createScenePresence, createSceneWards, type ScenePresenceOf, type SceneWardsOf } from "../hooks/scene-lists.ts"
 import { createRuneOnStage, createRuneWithOnStage } from "../hooks/stage.ts"
 import type { ThreeStage } from "./stage.ts"
 
+export { stageDrag } from "@wardic/three/solid"
+export type { RendererLike, StageOptions } from "@wardic/three/solid"
 export type { AttachEachOf, AttachOf, AttachOptions, ThreeStage } from "./stage.ts"
 export { createStage } from "./stage.ts"
 export * as TestStage from "./test-stage.ts"
@@ -64,3 +68,9 @@ export const createWards = createSceneWards as unknown as SceneWardsOf<ThreeStag
  * It returns the value on show, for the ward's Subject to follow: `stage.attach(() => SHAPES[shown()], ward)`.
  */
 export const createPresence: ScenePresenceOf = createScenePresence
+
+/**
+ * `createGrip(row)`: a rune for a handle's own ward. A press on its Subject starts `row`'s drag, and while
+ * it's on show `row` drags from its grips alone. Its Subject is `row`'s or below it in the scene's graph.
+ */
+export const createGrip = createSceneGrip as unknown as (row: StageWard & Drags) => { readonly ref: SceneRef<ThreeStage> }
