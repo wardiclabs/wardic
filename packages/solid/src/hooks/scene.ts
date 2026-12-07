@@ -39,7 +39,21 @@ import type { Stage, StageSubject, StageWard as BoundWard, StageWardConfig } fro
 import { LATE, type LateWard } from "../stage-ward.tsx"
 import type { Ward } from "../ward.tsx"
 import { attending, runeRefsOf } from "./refs.ts"
-import { type DragsGiven, fixedRunes, type FunctionRuneFor, functionOf, type GivenRune, isFunctionRune, type MadeRune, type Rune, type RuneConfig, type RunesGiven, type RunesTaken } from "./rune.ts"
+import {
+  type DragsGiven,
+  type FitRune,
+  fixedRunes,
+  type FunctionRuneFor,
+  type FunctionRuneOf,
+  functionOf,
+  type GivenRune,
+  isFunctionRune,
+  type MadeRune,
+  type Rune,
+  type RuneConfig,
+  type RunesGiven,
+  type RunesTaken,
+} from "./rune.ts"
 import {
   animateOf,
   joinedOnStage,
@@ -94,10 +108,39 @@ export interface SceneRuneOf<St> {
 }
 
 /**
- * A ward's runes checked by what the Subject `S` takes: nothing to check for a ward whose type has
- * forgotten its runes (one held as a bare ward), which runs as its runes say.
+ * What a rune's check tells of a name its Subject doesn't take, found in the check's own type (`fit`) by
+ * the rune's shape (`X`): the text in a value's place, through a target given as an accessor too.
  */
-type CheckedBy<A extends ReadonlyArray<unknown>, S, St> = number extends A["length"] ? unknown : { readonly [RUNES]?: RunesGiven<A, OnAScene<OnAStageOf<S>, St>> }
+type Refusal<Fit, X> = [Fit] extends [string] ? (string extends Fit ? never : [X] extends [string] ? never : Fit) : never
+
+/** What a target's check tells of its names, each value's {@link Refusal}: a target written as it is, or given by an accessor. */
+type ToldIn<Fit, X> = X extends (...args: never) => infer Given
+  ? Fit extends (...args: never) => infer Checked
+    ? ToldIn<Checked, Given>
+    : never
+  : X extends object
+    ? { readonly [K in keyof X & keyof Fit]: Refusal<Fit[K], X[K]> }[keyof X & keyof Fit]
+    : never
+
+/** What a rune's check tells, each of its keys' targets' together. */
+type Told<Fit, X> = X extends object ? { readonly [K in keyof X & keyof Fit]: ToldIn<Fit[K], X[K]> }[keyof X & keyof Fit] : never
+
+/** What rune `X`'s check by `Taken` tells: a written rune's, and a function rune's by the config its function gives (Q26). */
+type ToldBy<X, Taken extends RunesTaken> = X extends FunctionRuneOf<infer Gives> ? Told<GivenRune<Gives, Taken>, Gives> : Told<FitRune<X, Taken>, X>
+
+/** What the runes `A` are told by `Taken`, each one's together: nothing where every name is taken. */
+type ToldOf<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: ToldBy<A[I], Taken> }[number]
+
+/**
+ * A ward's runes checked by what the Subject `S` takes (Q9, Q26): the text of a name it doesn't take in
+ * the ward's place, so the error on the attach line is that text; any other misfit by the runes' own
+ * check. Nothing to check for a ward whose type has forgotten its runes (one held as a bare ward).
+ */
+type CheckedBy<A extends ReadonlyArray<unknown>, S, St> = number extends A["length"]
+  ? unknown
+  : [ToldOf<A, OnAScene<OnAStageOf<S>, St>>] extends [never]
+    ? { readonly [RUNES]?: RunesGiven<A, OnAScene<OnAStageOf<S>, St>> }
+    : ToldOf<A, OnAScene<OnAStageOf<S>, St>>
 
 /** A ward as the line that attaches it to `S` takes it (Q9): its runes checked by what `S` takes. */
 export type WardFor<A extends ReadonlyArray<unknown>, S, St> = SceneWard<A, St> & CheckedBy<A, S, St>

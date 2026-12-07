@@ -519,10 +519,17 @@ export interface FunctionRuneFor<G, Whose extends string> extends FunctionRuneOf
 /** What a function rune made for `Made`'s wards is told where `Taken`'s ward is given it. */
 export type NotTheirs<Taken extends RunesTaken, Made extends string> = `${Taken["whose"]} takes no function rune made for ${Made}`
 
+/**
+ * A function rune made for `Taken`'s wards, the config its function gives checked by `Taken` as a written
+ * rune's is (the Stage API rethink's Q26): a name its ward's Subject doesn't take is an error where the
+ * ward is given its Subject, which a function rune's wasn't.
+ */
+type CheckedGives<X, Taken extends RunesTaken> = X extends FunctionRuneOf<infer G> ? X & FunctionRuneOf<GivenRune<G, Taken>> : X
+
 /** A function rune where `Taken`'s ward carries one: as it is where it was made for that ward, and what it's told where it wasn't. */
 type FitFunctionRune<X, Taken extends RunesTaken> = X extends { readonly [MADE_FOR]: infer Made extends string }
   ? Taken["whose"] extends Made
-    ? X
+    ? CheckedGives<X, Taken>
     : NotTheirs<Taken, Made>
   : Taken["whose"] extends OnThePage["whose"]
     ? X
