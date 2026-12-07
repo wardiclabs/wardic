@@ -55,6 +55,7 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as WardConfig from "./WardConfig.ts"
 import type * as CorePresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as DiscretePairs from "@wardic/core/unstable/DiscretePairs"
 import * as RetargetLegs from "@wardic/core/unstable/RetargetLegs"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as Spine from "@wardic/core/unstable/Spine"
@@ -174,10 +175,13 @@ const exitRunOf = (
   el: Element,
   commitFrame: FrameLoop.Sink<Frame.Frame<Values.Values>>,
   velocities: Record<string, number>,
+  discretePairs: DiscretePairs.Tell | undefined,
 ): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
   if (leg._tag === "Blend") {
-    return Effect.suspend(leg.machine).pipe(
-      InterpolatorRegistry.withKeyRules([Variables.values(el)]),
+    // #1107: told of a Discrete pair its legs meet, as its spine's legs are, in development.
+    let built = InterpolatorRegistry.withKeyRules(Effect.suspend(leg.machine), [Variables.values(el)])
+    if (Predicate.isNotUndefined(discretePairs)) built = Effect.provideService(built, DiscretePairs.DiscretePairs, discretePairs)
+    return built.pipe(
       Effect.map(measuredInto(velocities)),
       Effect.flatMap(Machine.run(commitFrame)),
     )
@@ -1233,7 +1237,7 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
           (group: CorePresenceRecord.ExitGroup) => RetargetLegs.legsOf(from, group.values, RetargetLegs.delayedBy(group.transition, delay(group.name)), reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured),
         ),
     })
-    return Effect.all(Arr.map(legs, (leg) => exitRunOf(leg, el, commitFrame, velocities)), { concurrency: "unbounded", discard: true })
+    return Effect.all(Arr.map(legs, (leg) => exitRunOf(leg, el, commitFrame, velocities, rec.discretePairs)), { concurrency: "unbounded", discard: true })
   }
 
   // Each exit's start, made once though a list's names run its keys apart (#297's PR 2).

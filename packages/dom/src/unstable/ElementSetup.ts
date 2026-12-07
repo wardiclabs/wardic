@@ -29,6 +29,7 @@ import type * as FlushGate from "../FlushGate.ts"
 import * as OwnValues from "../OwnValues.ts"
 import * as Style from "../Style.ts"
 import * as DomValues from "./DomValues.ts"
+import { tellDiscretePair } from "../internal/discrete-pair-word.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
@@ -198,8 +199,15 @@ const checkHandoff = (runtime: WardicServices.Runner<WardicServices.WardicServic
  * Development's diagnostics (#746): what a binding gives the spine under its development flag alone. Referenced
  * nowhere else, so a production build, whose binding never gives it, drops it and what it calls.
  */
-// #672: here, where the DOM's Handoff is, so the spine reads no Animation; given under `DEV` alone.
-export const SPINE_DIAGNOSTICS: Spine.SpineDiagnostics = { checkHandoff, baseLog: Spine.baseLog }
+// #672: here, where the DOM's Handoff is, so the spine reads no Animation; given under `DEV` alone. #1107: and
+// the teller of a key's Discrete pair.
+export const SPINE_DIAGNOSTICS: Spine.SpineDiagnostics = { checkHandoff, baseLog: Spine.baseLog, discretePairs: tellDiscretePair }
+
+/**
+ * Development's word on a key's Discrete pair, once per key and pair on the page: what a binding whose spine
+ * takes none of the DOM's other diagnostics gives it, as a Stage's ward does. Under its development flag alone.
+ */
+export { tellDiscretePair }
 
 // The DOM's ports, where an element's Environment gives none (#672, PR2-Q4): `DomLive` doesn't, so
 // only an app that animates an element ships them, through these.

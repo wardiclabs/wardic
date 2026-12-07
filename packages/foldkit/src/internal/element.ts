@@ -410,7 +410,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
       // it takes over from a leaver under its key (#286).
       const exitConfig = { current: Spine.exitConfigOf(view, inherited) }
       const record = UndefinedOr.map(context, (ctx) => {
-        const rec = Spine.presenceRecordOf(element, start, (custom, inheritedNames) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inheritedNames), links, Spine.presenceTreeOf(view), snapshot, reducedMotion, skipAnimations)
+        const rec = Spine.presenceRecordOf(element, start, (custom, inheritedNames) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inheritedNames), links, Spine.presenceTreeOf(view), snapshot, reducedMotion, skipAnimations, devDiagnostics())
         unregisterRecord = ctx.register(rec)
         return rec
       })

@@ -21,9 +21,11 @@ import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Interpolator from "./Interpolator.ts"
+import * as DiscretePairsInternal from "./internal/discretePairs.ts"
 import { dual } from "./internal/dual.ts"
 import * as LerpsNumbers from "./internal/lerpsNumbers.ts"
 import * as Diagnostic from "./unstable/Diagnostic.ts"
+import * as DiscretePairs from "./unstable/DiscretePairs.ts"
 
 // The registry is heterogeneous by design: its entries are `Interpolator.Entry<any, any>`.
 
@@ -39,7 +41,9 @@ export class InterpolatorRegistry extends Context.Service<InterpolatorRegistry, 
   readonly register: <Decoded, Encoded>(entry: Interpolator.Entry<Decoded, Encoded>) => Effect.Effect<void>
   /**
    * The blend for `from` and `to`: the first kind that reads both, once, and the function each frame
-   * calls with its progress. A pair no kind blends switches to `to` at the first frame, with a warning.
+   * calls with its progress. A pair no kind blends switches to `to` at the first frame: with a warning
+   * when a kind reads both but can't blend them, and, for a key's pair, a word in development when no
+   * kind reads both but one reads an end.
    */
   readonly resolve: <From, To>(from: From, to: To) => Effect.Effect<(t: number) => From | To>
   /** `resolve` applied at `t`, once: for a one-off value. It reads both values each call. */
@@ -106,9 +110,20 @@ export interface KeyRule {
   ) => Option.Option<Effect.Effect<KeyBlend>>
 }
 
-/** A pair's blend by value, as a `KeyBlend`: what `next` gives when no rule after takes the pair. */
-const byValue = (resolve: ResolveByValue, from: number | string, to: number | string): Effect.Effect<KeyBlend> =>
-  Effect.map(resolve(from, to), (blend): KeyBlend => (t) => blend(t))
+/**
+ * A pair's blend by value, as a `KeyBlend`: what `next` gives when no rule after takes the pair. A Discrete
+ * pair is told to the binding's teller, if it gave one, with its key.
+ */
+// #1107: the teller read only for a Discrete pair's blend.
+const byValue = (resolve: ResolveByValue, key: string, from: number | string, to: number | string): Effect.Effect<KeyBlend> =>
+  Effect.flatMap(resolve(from, to), (blend) => {
+    const keyBlend: KeyBlend = (t) => blend(t)
+    if (!DiscretePairsInternal.isDiscrete(blend)) return Effect.succeed(keyBlend)
+    return Effect.flatMap(Effect.service(DiscretePairs.DiscretePairs), (tell) => {
+      if (Predicate.isUndefined(tell)) return Effect.succeed(keyBlend)
+      return Effect.as(tell(key, from, to, resolve), keyBlend)
+    })
+  })
 
 /**
  * `rules` as one `KeyBlendOf`, ahead of `after`: the first rule that takes a key gives its blend,
@@ -118,7 +133,7 @@ const byValue = (resolve: ResolveByValue, from: number | string, to: number | st
  */
 const chainOf = (rules: ReadonlyArray<KeyRule>, resolve: ResolveByValue, after: KeyBlendOf): KeyBlendOf =>
   Arr.reduceRight(rules, after, (rest: KeyBlendOf, rule): KeyBlendOf => {
-    const next: NextKeyBlend = (key, from, to) => Option.getOrElse(rest(key, from, to), () => byValue(resolve, from, to))
+    const next: NextKeyBlend = (key, from, to) => Option.getOrElse(rest(key, from, to), () => byValue(resolve, key, from, to))
     return (key, from, to) => {
       const taken = rule.blend(key, from, to, resolve, next)
       if (Option.isSome(taken)) return taken
@@ -278,7 +293,8 @@ export const make = (
     // Per key, each leg (#460, compose once): statements.
     const resolveUncached = <From, To>(from: From, to: To): Effect.Effect<Blend<From, To>> => {
       const decoded = select(entries, from, to)
-      if (Option.isNone(decoded)) return Effect.succeed(discreteBlend(from, to))
+      // #1107: marked, for the binding's teller of Discrete pairs.
+      if (Option.isNone(decoded)) return Effect.succeed(DiscretePairsInternal.mark(discreteBlend(from, to)))
       return blendDecoded(decoded.value, from, to)
     }
 

@@ -32,6 +32,7 @@ import type * as OwnValues from "@wardic/core/unstable/OwnValues"
 import * as Report from "@wardic/core/unstable/Report"
 import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
+import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
@@ -95,6 +96,23 @@ export interface StageMembership {
    * (*Amendment (#885)* Q5). The call returned says it has landed.
    */
   readonly exiting: (land: () => void) => () => void
+}
+
+/**
+ * Development's diagnostics for a Stage's spine: the word on a key's Discrete pair, as an element's has, and
+ * none of the DOM's others, with no Handoff and no Base-value log on a Stage.
+ */
+// #1107. Given under Solid's `DEV` alone ({@link devStageDiagnostics}), so a production build drops it.
+const STAGE_DIAGNOSTICS: Spine.SpineDiagnostics = {
+  checkHandoff: constVoid,
+  baseLog: () => Effect.void,
+  discretePairs: ElementSetup.tellDiscretePair,
+}
+
+/** A Stage's spine's development diagnostics: under Solid's `DEV` alone. */
+const devStageDiagnostics = (): Spine.SpineDiagnostics | undefined => {
+  if (DEV) return STAGE_DIAGNOSTICS
+  return undefined
 }
 
 /** The keys a ward on a Stage's Subject takes: any other is the page's, or a Scene object's (decision 5). */
@@ -643,6 +661,7 @@ const wardOn = (
         dragAxis: undefined,
         handoff: undefined,
         animation: UndefinedOr.match(side, { onUndefined: (): Spine.AnimationHooks => lifecycle, onDefined: (s) => s.hooks(() => exiting) }),
+        diagnostics: devStageDiagnostics(),
       })
       // The Stage's `animate` on its Subject goes through its spine while it's on it (#433).
       let unregisterAnimatable: () => void = Imperative.registerAnimatable(subject, spine)
