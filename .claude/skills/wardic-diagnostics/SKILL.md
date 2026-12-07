@@ -3,7 +3,7 @@ name: wardic-diagnostics
 description: Map a Wardic diagnostic code to its repair. Use when a console warning, a thrown error, a test failure or a captured Solid artifact names a `[WARDIC_…]` code.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.5 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.6 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 <!-- Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. -->
 
@@ -89,7 +89,7 @@ A ward's `when` was asked for one of its exits, which it doesn't take.
 
 **Why:** An effect over `when("exitStart")` runs only while the component that made it lives, and a ward's leave often outlasts that component. Under a `<Presence>`, Solid ends the component as its exit starts, before the leave is told; the last ward to land in a leaving row or presence value ends with it, in the flush that tells its end. The effect would never run, and nothing would say so.
 
-**Fix:** Listen with `ward.on("exitStart", fn)`: Wardic calls `fn` as the exit is told, wherever the ward is, its component ended or not, and what `fn` makes is owned until its next call. Or `next("exitStart")` for the next one alone, or an `each` loop. A list's and a presence's own `when("exitComplete")` still take exits: their effects live above what leaves.
+**Fix:** Listen with `ward.on("exitStart", fn)`: Wardic calls `fn` as the exit is told, wherever the ward is, its component ended or not, and `fn` can write your state, as an event handler can. Or `next("exitStart")` for the next one alone, or an `each` loop. A list's and a presence's own `when("exitComplete")` still take exits: their effects live above what leaves.
 
 **Before:**
 

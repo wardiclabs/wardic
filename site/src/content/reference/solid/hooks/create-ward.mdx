@@ -119,7 +119,7 @@ A ward hears its own exits, beside its other events: one a hook shows (by `show`
 - `"exitStart"`: it started to leave.
 - `"exitComplete"`: it has gone, its followers landed and the `layoutId` twins inside it flown home. An exit it turned round from doesn't complete; one with nowhere to leave to starts and completes at once.
 
-Hear them with `on`: Wardic calls the function as each one is told, wherever the ward is, its component ended or not, until the stop it returns or the ward has gone. Each call runs under an owner Wardic keeps for it, so an effect or an `onCleanup` made in it is ended as the next call begins, and once the listener ends. A listener ends with its ward, not with the component that added it: where that component may end before the ward does (one the ward was handed to), stop it in that component's `onCleanup`.
+Hear them with `on`: Wardic calls the function as each one is told, wherever the ward is, its component ended or not, until the stop it returns or the ward has gone. It runs with no owner, as an event handler does, so it can write your state. A function it returns is that call's cleanup, run as the next call begins, and once the listener ends. A listener ends with its ward, not with the component that added it: where that component may end before the ward does (one the ward was handed to), stop it in that component's `onCleanup`.
 
 ```tsx solid2
 import { createSignal } from "solid-js"
@@ -130,6 +130,23 @@ const frame = createWard({ initial: "closed", animate: "open" })
 const showing = createPresence(frame, open)
 frame.on("exitComplete", () => {
   trigger.focus()
+})
+```
+
+Since a listener has no owner, an effect or an `onCleanup` made inside one belongs to nothing, and Solid says so. Make the effect in the component, over a signal the listener writes:
+
+```tsx solid2
+import { createEffect, createSignal } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+
+const [open, setOpen] = createSignal(true)
+const [leaving, setLeaving] = createSignal(false)
+const card = createWard({ show: open, exit: { opacity: 0 } })
+card.on("exitStart", () => setLeaving(true))
+createEffect(leaving, (now) => {
+  if (!now) return
+  const id = setInterval(pulse, 100)
+  return () => clearInterval(id)
 })
 ```
 

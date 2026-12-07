@@ -1,15 +1,18 @@
 // `ward.on(name, fn)`, in a real browser: a ward's events heard by a callback Wardic calls as each is told,
-// under an owner it keeps, so it's heard wherever the ward is, its component ended or not. Each call runs
-// under an owner of its own, ended as the next call begins and as the listener ends.
+// wherever the ward is, its component ended or not. Each call runs with no owner, as an event handler does,
+// so it writes the app's state (#1115); a function it returns is its cleanup, run as the next call begins
+// and as the listener ends.
 //
 // - ON1: under a `<Presence>`, a page's ward hears its exits by `on`, added in its component, after that
 //   component has ended.
+// - OW1–OW3: a listener's write lands, from a ward's exits and gestures, a list's, a presence value's and a
+//   `<Presence ref>`'s; OW5: a call's returned cleanup. A Stage ward's: three's stage-members (OW4).
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
-import { createEffect, createSignal, flush, For, onCleanup, Show, untrack } from "solid-js"
+import { createSignal, flush, For, onCleanup, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createPresence, createRune, createWard as createAutoWard, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
+import { createPresence, createPresenceRef, createRune, createWard as createAutoWard, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
@@ -205,10 +208,9 @@ describe("ward.on", () => {
     unmount()
   })
 
-  it("ON5: each call runs under an owner of its own: an effect made in it is owned, and its cleanups run as the next call begins and as it's stopped", async () => {
+  it("OW5: what a call returns is its cleanup: run as the next call begins, on stop(), and, for one never stopped, as its ward ends", async () => {
     const log: Array<string> = []
     const [open, setOpen] = createSignal(true)
-    const [tick, setTick] = createSignal(0)
     let stop: () => void = () => {}
     let calls = 0
     const Panel = (): JSX.Element => {
@@ -216,12 +218,17 @@ describe("ward.on", () => {
       stop = panel.on("exitStart", () => {
         calls += 1
         const n = calls
-        createEffect(tick, (t) => void log.push(`call ${n} saw ${t}`))
-        onCleanup(() => void log.push(`call ${n} ended`))
+        log.push(`call ${n}`)
+        return () => void log.push(`call ${n} ended`)
       })
-      // Never stopped: its last call ends with the ward.
+      // Stopped by its own cleanup as the next call begins: that call never comes.
+      const quits: () => void = panel.on("exitStart", () => {
+        log.push("quitter")
+        return () => quits()
+      })
+      // Never stopped: its last call's cleanup runs as the ward ends.
       panel.on("exitComplete", () => {
-        onCleanup(() => void log.push("an exitComplete call ended"))
+        return () => void log.push("an exitComplete call ended")
       })
       return (
         <Show when={panel.mounted()}>
@@ -241,22 +248,18 @@ describe("ward.on", () => {
       flush()
     }
     await leave()
-    setTick(1)
-    flush()
     await leave()
     stop()
-    setTick(2)
-    flush()
-    expect(log, "the first call's effect followed tick until the second call began; the second's until stopped").toEqual([
-      "call 1 saw 0",
-      "call 1 saw 1",
+    expect(log, "the first call's cleanup as the second began, the second's as it was stopped; the quitter called once").toEqual([
+      "call 1",
+      "quitter",
       "call 1 ended",
-      "call 2 saw 1",
+      "call 2",
       "an exitComplete call ended",
       "call 2 ended",
     ])
     unmount()
-    expect(log.at(-1), "the listener never stopped ended with the ward, its last call's cleanups run").toBe("an exitComplete call ended")
+    expect(log.at(-1), "the listener never stopped ended with the ward, its last call's cleanup run").toBe("an exitComplete call ended")
     expect(log.length, "once more").toBe(7)
   })
 
@@ -298,22 +301,23 @@ describe("ward.on", () => {
       // A once: stopped from inside its own call, what it made after the stop still ends, as the call returns.
       const once = panel.on("exitStart", () => {
         once()
-        onCleanup(() => void log.push("once's cleanup"))
+        return () => void log.push("once's cleanup")
       })
       panel.on("exitStart", () => {
         calls += 1
         const n = calls
         log.push(`thrower ${n}`)
-        // The last call's cleanup throws, as the ward ends: a cleanup that throws in a flush is Solid's to report.
-        if (n === 2)
-          onCleanup(() => {
-            throw new Error("a cleanup that throws")
-          })
         if (n === 1) panel.on("exitStart", () => void log.push("added in call 1"))
+        // The last call's cleanup throws, as the ward ends: reported, the rest ending all the same.
+        if (n === 2)
+          return () => {
+            throw new Error("a cleanup that throws")
+          }
+        return undefined
       })
       panel.on("exitStart", () => {
         log.push("after the thrower")
-        onCleanup(() => void log.push("a later listener's cleanup"))
+        return () => void log.push("a later listener's cleanup")
       })
       ward = panel
       return (
@@ -354,6 +358,120 @@ describe("ward.on", () => {
     ])
     const reported = logged.filter((line) => line.includes("WARDIC_CALLBACK_THREW") && line.includes("a cleanup that throws"))
     expect(reported.length, "the cleanup that threw as the ward ended, reported").toBe(1)
+  })
+
+  // #1115: a listener writes the app's state, as an event handler does; Solid 2's development build
+  // refuses a write under an owner (REACTIVE_WRITE_IN_OWNED_SCOPE), which the gate fails on.
+  it("OW1: a ward's exitComplete listener writes a signal the page shows", async () => {
+    const [open, setOpen] = createSignal(true)
+    const [raised, setRaised] = createSignal(true)
+    const Menu = (): JSX.Element => {
+      const panel = createWard({ show: open }, fade)
+      panel.on("exitComplete", () => setRaised(false))
+      return (
+        <section>
+          <output data-raised>{String(raised())}</output>
+          <Show when={panel.mounted()}>
+            <p data-panel {...panel}>
+              p
+            </p>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Menu />)
+    await until(() => host.querySelector("[data-panel]") !== null && opacityOf(host.querySelector<HTMLElement>("[data-panel]")!) >= 0.99, 2000, "shown")
+    setOpen(false)
+    flush()
+    await until(() => host.querySelector("[data-panel]") === null, 2000, "gone")
+    await until(() => host.querySelector("[data-raised]")?.textContent === "false", 1000, "the listener's write shown")
+    unmount()
+  })
+
+  it("OW2: an exitStart listener, told as Solid runs its effects, and a hoverStart listener, told from the pointer's event, write signals the page shows", async () => {
+    const [open, setOpen] = createSignal(true)
+    const [hovered, setHovered] = createSignal(false)
+    const [leaving, setLeaving] = createSignal(false)
+    const Piece = (): JSX.Element => {
+      const ward = createAutoWard({ show: open }, fade)
+      ward.on("hoverStart", () => setHovered(true))
+      ward.on("exitStart", () => setLeaving(true))
+      return (
+        <section>
+          <style>{".ow-piece{width:120px;height:120px;margin:40px}"}</style>
+          <output data-told>{`${String(hovered())} ${String(leaving())}`}</output>
+          <Show when={ward.mounted()}>
+            <div class="ow-piece" data-piece {...ward} />
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Piece />)
+    const told = (): string | null | undefined => host.querySelector("[data-told]")?.textContent
+    await until(() => host.querySelector("[data-piece]") !== null, 2000, "the piece on the page")
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    await again(hover(centreOf(piece)), () => told() === "true false", "the hoverStart listener's write shown, once hover has arrived")
+    await mouse.move(OFF)
+    setOpen(false)
+    flush()
+    await until(() => told() === "true true", 1000, "the exitStart listener's write shown")
+    unmount()
+  })
+
+  it("OW3: a list's on, a createPresence value's on and a <Presence ref>'s on each write a signal the page shows", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["r"])
+    const [tab, setTab] = createSignal<string | undefined>("v")
+    const [page, setPage] = createSignal<string | undefined>("p")
+    const [told, setTold] = createSignal<ReadonlyArray<string>>([])
+    const tell = (what: string) => (): void => {
+      setTold((all) => [...all, what])
+    }
+    const Lists = (): JSX.Element => {
+      const rows = createWards(list, fade)
+      const panel = createWard(fade)
+      const shown = createPresence(panel, tab)
+      const presence = createPresenceRef()
+      rows.on("exitComplete", tell("row"))
+      shown.on("exitComplete", tell("value"))
+      presence.on("exitComplete", tell("presence"))
+      return (
+        <section>
+          <output data-told>{told().join(" ")}</output>
+          <ul>
+            <For each={rows()}>{(row) => <li data-row {...row} />}</For>
+          </ul>
+          <Show when={shown()} keyed>
+            {(value) => <p data-value={value} {...panel} />}
+          </Show>
+          <Presence ref={presence}>
+            <Show when={page()} keyed>
+              {(name) => <Page name={name} />}
+            </Show>
+          </Presence>
+        </section>
+      )
+    }
+    const Page = (props: { readonly name: string }): JSX.Element => {
+      const ward = createWard(fade)
+      return <p data-page={untrack(() => props.name)} {...ward} />
+    }
+    const { host, unmount } = mount(() => <Lists />)
+    const shownOf = (selector: string): boolean => {
+      const node = host.querySelector<HTMLElement>(selector)
+      return node !== null && opacityOf(node) >= 0.99
+    }
+    const shownTold = (): string | null | undefined => host.querySelector("[data-told]")?.textContent
+    await until(() => shownOf("[data-row]") && shownOf("[data-value]") && shownOf("[data-page]"), 2000, "all three landed")
+    setList([])
+    flush()
+    await until(() => shownTold() === "row", 2000, "the list's listener's write shown")
+    setTab(undefined)
+    flush()
+    await until(() => shownTold() === "row value", 2000, "the value's listener's write shown")
+    setPage(undefined)
+    flush()
+    await until(() => shownTold() === "row value presence", 2000, "the presence's listener's write shown")
+    unmount()
   })
 
   it("ON7: a ward's when takes no exits: asked for one, it throws WARDIC_EXIT_WHEN, naming on, and so does a function rune's ward's", () => {

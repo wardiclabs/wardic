@@ -67,7 +67,8 @@ export interface Presence {
   readonly when: <E extends PresenceEvent>(name: E) => Accessor<PresenceEvents[E]>
   /**
    * Every `name` from the call on, to `fn` as it's told, until the stop it returns or the handle's owner
-   * ends. Each call runs under an owner Wardic keeps for it, ended as the next call begins.
+   * ends. `fn` runs with no owner, as an event handler does, so it can write the app's state. A function
+   * it returns is that call's cleanup, run as the next call begins, and once the listener ends.
    * `presence.on("exitComplete", () => trigger.focus())`.
    */
   readonly on: <E extends PresenceEvent>(name: E, fn: (value: PresenceEvents[E]) => void) => () => void

@@ -696,8 +696,9 @@ export interface WardFor<C extends WardConfig, FN extends string> extends WardPr
   /**
    * Every `name` from the call on, to `fn` as it's told, each one: none lost between steps and none
    * batched. It runs wherever the ward is, its component ended or not, until the stop it returns or the
-   * ward's end. Each call runs under an owner Wardic keeps for it, so an effect or an `onCleanup` made in
-   * `fn` is owned: ended as the next call begins, and once the listener ends. Nothing is told on a server.
+   * ward's end. `fn` runs with no owner, as an event handler does, so it can write the app's state. A
+   * function it returns is that call's cleanup, run as the next call begins, and once the listener ends.
+   * Nothing is told on a server.
    *
    * ```tsx
    * const card = ward({ drag: "x" })

@@ -11,8 +11,8 @@
  *   wait asked later would miss it; disposal ends it, rather than rejecting.
  * - A `when` (#355) is a browser-only memo of every `name` for an effect, through a listener that
  *   hears each one as it's told: see {@link whenOf}.
- * - An `on` calls a function with every `name` as it's told, each call under an owner Wardic keeps:
- *   see {@link onOf}.
+ * - An `on` calls a function with every `name` as it's told, each call with no owner, so it can write
+ *   the app's state, and what it returns as that call's cleanup: see {@link onOf}.
  *
  * @module
  */
@@ -22,10 +22,9 @@ import { constUndefined, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 // eslint-disable-next-line solid/removed-api -- Solid 2 rc.18 exports `from` and documents it (`solid-js/types/from.d.ts`); the plugin's list predates it
-import { type Accessor, createMemo, createRoot, from, getOwner, type Owner, runWithOwner } from "solid-js"
+import { type Accessor, createMemo, from, runWithOwner } from "solid-js"
 import * as Report from "@wardic/core/unstable/Report"
 import * as Cause from "effect/Cause"
-import { CLIENT_ONLY } from "./solid-reactivity.ts"
 
 interface Waiter {
   readonly resolve: (value: never) => void
@@ -221,54 +220,54 @@ class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], u
 export const whenOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E): Accessor<Events[E]> =>
   createMemo<Events[E]>(() => from<Events[E]>((next, error) => source.listen(name, { next, error })), { equals: false })
 
-/**
- * The owner what an `on` callback makes is kept under ({@link onOf}), made as the module loads: a root of
- * no component's, so a callback runs after its component has ended, and in an effect's callback, where
- * Solid makes nothing with no owner.
- */
-// Module state (#460, Q7): one for the page, of no owner whatever the module loads under.
-const KEPT: Owner | null = runWithOwner(null, () => createRoot(() => getOwner(), CLIENT_ONLY))
+/** What a call returned, as its cleanup: a function it returned, else nothing to run. */
+const cleanupOf = (returned: unknown): (() => void) => {
+  if (Predicate.isFunction(returned)) return returned as () => void
+  return constVoid
+}
 
 /**
  * `on(name, fn)`: `fn` called with each `name` from `source` as it's told, from the call on, until the
  * returned stop or the source's end; a failure of `name` ends it too. What `fn` throws is reported, out of
  * the way of what told it.
  *
- * - **Its owner:** each call runs under an owner of its own, kept by Wardic and of no component's, so an
- *   effect or an `onCleanup` made in `fn` is owned: ended as the next call begins, and once the listener
- *   ends, as an effect's cleanups are before its next run. A call is never ended while it runs: stopped
- *   from inside it, it ends as it returns, and a `name` told again meanwhile is called once it has.
+ * - **No owner:** each call runs with none, as an event handler does, so it can write the app's state,
+ *   wherever the event is told from. A function it returns is its cleanup, run as the next call begins,
+ *   and once the listener ends, as an effect's is before its next run. A call is never ended while it
+ *   runs: stopped from inside it, it ends as it returns, and a `name` told again meanwhile is called once
+ *   it has.
  * - **Its timing:** as the event is told, each one, none lost between steps and none batched.
  */
+// #1115: Solid 2 refuses a write under an owner (REACTIVE_WRITE_IN_OWNED_SCOPE), and a scope that writes
+// makes nothing; #1105's owner per call, which owned what a call made, refused every write.
 export const onOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E, fn: (value: Events[E]) => void): (() => void) => {
   let ended = false
   let running = false
   // Told again while a call ran: each called in turn once it has returned. None until one is.
   let later: Array<Events[E]> | undefined
-  let endCall: () => void = constVoid
-  /** Ends the last call's owner: what a cleanup there throws is thrown on, out of the way. */
+  let lastCleanup: () => void = constVoid
+  /** Runs the last call's cleanup, with no owner too: what it throws is reported, out of the way. */
   const endLast = (): void => {
-    const dispose = endCall
-    endCall = constVoid
+    const cleanup = lastCleanup
+    lastCleanup = constVoid
     try {
-      dispose()
+      runWithOwner(null, cleanup)
     } catch (error) {
       failed(error)
     }
   }
   const run = (value: Events[E]): void => {
-    endLast()
+    // Running from the last call's cleanup on: a `name` it tells waits its turn, and a stop it makes
+    // means this call never comes.
     running = true
-    runWithOwner(KEPT, () =>
-      createRoot((dispose) => {
-        endCall = dispose
-        try {
-          fn(value)
-        } catch (error) {
-          failed(error)
-        }
-      }, CLIENT_ONLY),
-    )
+    endLast()
+    if (!ended) {
+      try {
+        lastCleanup = cleanupOf(runWithOwner(null, (): unknown => fn(value)))
+      } catch (error) {
+        failed(error)
+      }
+    }
     running = false
   }
   const call = (value: Events[E]): void => {
