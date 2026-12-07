@@ -101,12 +101,13 @@ export type HookWard = Ward & WardReads & {
   each<E extends ExitEvent>(name: E): AsyncIterable<ExitEvents[E]>
   /**
    * Every `name` of its exits from the call on, to `fn` as it's told: wherever the ward is, its component
-   * ended or not, until the stop it returns or the ward's end. What `fn` makes is ended as the next call
-   * begins, and once the listener ends.
+   * ended or not, until the stop it returns or the ward's end. `fn` runs with no owner, as an event
+   * handler does, so it can write the app's state. A function it returns is that call's cleanup, run as
+   * the next call begins, and once the listener ends.
    *
    * ```tsx
    * const panel = createWard(fades)
-   * panel.on("exitStart", () => panel.hold())
+   * panel.on("exitComplete", () => setRaised(false))
    * ```
    */
   on<E extends ExitEvent>(name: E, fn: (value: ExitEvents[E]) => void): () => void

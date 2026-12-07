@@ -9,7 +9,8 @@
 //   sequence takes a ward as a step's subject, a list's row too.
 // - SM3: a Stage hook ward's own type and events: its reads follow its Subject's gestures through the
 //   scene's raycast, it hears a pan on its Subject (`when("pan")` turns a dial), and a ward a hook shows (`show`, a list's row, a presence's value) tells its own
-//   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone.
+//   exits, `exitStart` as it starts to leave and `exitComplete` once it has gone; its `on` listeners
+//   write the app's state (OW4, #1115).
 // - SM4: a Stage's function rune (`createRune((ward) => config)`): its `ward.drag` hears the Stage's
 //   drag sample by sample and a press on its Subject, until the owner it's given under ends; its ward
 //   reads as the finished ward where it's followed (a target's accessor follows its hover).
@@ -742,6 +743,27 @@ describe("a Stage hook ward's own type and events (SM3)", () => {
     await frames(14)
     expect(heard).toEqual(["exitStart", "exitComplete"])
     expect(refused, "a ward's `when` takes no exits").toMatch(/WARDIC_EXIT_WHEN/)
+  })
+
+  // #1115: Solid 2's development build refuses a write under an owner, and an `on` call has none.
+  it("OW4: a Stage ward's on listeners write the app's signals as its exits are told", async () => {
+    const { mesh, stage, frames } = stageOf([])
+    const [open, setOpen] = createSignal(true)
+    const [told, setTold] = createSignal<ReadonlyArray<string>>([])
+    mounted(() => {
+      const crate = stage.createWard(mesh, { show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR })
+      crate.on("exitStart", () => {
+        setTold((all) => [...all, "exitStart"])
+      })
+      crate.on("exitComplete", () => {
+        setTold((all) => [...all, "exitComplete"])
+      })
+    })
+    await frames(14)
+    setOpen(false)
+    await frames(17)
+    flush()
+    expect(told(), "both writes landed").toEqual(["exitStart", "exitComplete"])
   })
 
   it("SM3: a list's row tells its exits as its item is taken out", async () => {
