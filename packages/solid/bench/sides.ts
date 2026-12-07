@@ -71,8 +71,9 @@ export const commitHas = (commit: string | undefined, path: string): boolean =>
 /**
  * Put the packages' `src` under `root/packages`: from `commit`, or the working tree when it's
  * undefined; a package the side doesn't have yet is left out. With `manifests`, each package's
- * `package.json` too, so a bundler reads its `sideEffects` as an app's would (`size.ts`); the benches
- * build their pages without them.
+ * `package.json` too: a bundler reads its `sideEffects` as an app's would, and resolves the package's
+ * own `#` imports from it (`size.ts`, bench:solid). bench:foldkit builds its page without them, as
+ * nothing it imports has a `#` import.
  */
 export const sourcesInto = (root: string, commit: string | undefined, manifests = false): void => {
   const paths = PACKAGES.filter((pkg) => commitHas(commit, `packages/${pkg}/src`)).flatMap((pkg) => {

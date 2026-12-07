@@ -240,12 +240,15 @@ const hasSince = (since: string | undefined, commit: string | undefined): boolea
 }
 
 
-/** Put a side's three packages' `src` at `.tmp/bench-solid/<side>/packages`: from a commit, or the working tree. */
+/**
+ * Put a side's packages' `src` and manifests at `.tmp/bench-solid/<side>/packages`: from a commit, or the
+ * working tree. The manifests resolve a package's own `#` imports, `@wardic/solid`'s `#server-features`.
+ */
 const fill = (side: Side, commit: string | undefined): string => {
   const root = join(OUT, side)
   rmSync(root, { recursive: true, force: true })
   mkdirSync(root, { recursive: true })
-  sourcesInto(root, commit)
+  sourcesInto(root, commit, true)
   cpSync(join(BENCH, "page.tsx"), join(root, "page.tsx"))
   cpSync(join(BENCH, "page-v2.tsx"), join(root, "page-v2.tsx"))
   return root
