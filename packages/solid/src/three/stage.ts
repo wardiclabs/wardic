@@ -3,9 +3,12 @@
  * takes, `attach`, and its scene, camera and canvas.
  *
  * ```tsx
- * const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
- * stage.attach(piece, vase)
- * return <div class="viewport" ref={stage} />
+ * function Scene() {
+ *   const vase = createWard({ whileHover: { y: 0.12 } })
+ *   const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
+ *   stage.attach(piece, vase)
+ *   return <div class="viewport" ref={stage} />
+ * }
  * ```
  *
  * - **`stage.attach(subject, ward, options?)`** is the only way a ward gets its Subject: at once, until

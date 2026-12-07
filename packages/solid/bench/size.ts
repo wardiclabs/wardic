@@ -796,6 +796,56 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
+/**
+ * A scene, wards first (the Stage API rethink's Q35): `@wardic/solid/three`'s `createWard` and
+ * `stage.attach`, one ward on its mesh. `t2-members`' counterpart, which takes its place once the members go.
+ */
+const threeAttach = (): string => `import { render } from "@solidjs/web"
+import { createStage, createWard } from "@wardic/solid/three"
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
+const scene = new Scene()
+const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
+scene.add(mesh)
+const camera = new PerspectiveCamera(45, 1, 0.1, 100)
+const App = () => {
+  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
+  stage.attach(mesh, createWard({ initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } }))
+  return <div ref={stage} />
+}
+render(() => <App />, document.body)
+`
+
+/**
+ * A scene's lists, presence, drag and grip, wards first, with no `features` given: `t2-members-features`'
+ * counterpart. Drag's code is fetched on first use, so it's none of what the page loads first.
+ */
+const threeAttachFeatures = (): string => `import { render } from "@solidjs/web"
+import { createGrip, createPresence, createStage, createWard, createWards } from "@wardic/solid/three"
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
+const scene = new Scene()
+const piece = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
+const crate = piece()
+const handle = piece()
+crate.add(handle)
+scene.add(crate)
+const camera = new PerspectiveCamera(45, 1, 0.1, 100)
+const items = [piece(), piece(), piece()]
+const App = () => {
+  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
+  const dragged = createWard({ drag: "x" })
+  stage.attach(crate, dragged)
+  stage.attach(handle, createWard(createGrip(dragged)))
+  const rows = createWards(() => items, { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+  stage.attachEach(rows, (row) => row.item, { parent: scene })
+  const label = piece()
+  const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+  const shown = createPresence(swaps, () => 1)
+  stage.attach(() => label, swaps, { parent: scene })
+  return <div ref={stage}>{rows().length}{String(Boolean(shown()))}</div>
+}
+render(() => <App />, document.body)
+`
+
 /** The source of plain objects' own Environment's renderer and gate, which an app of three's never calls. */
 // #972: three builds its runtime with `WardicObject.makeWith`, given three's Environment. Plain objects' (`OBJECTS`:
 // this file's renderer and gate, and its own-value read) rode along through `layer`'s default until #972.
@@ -872,6 +922,9 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
   { name: "t2-members", binding: "three-solid2", source: threeMembers(), notBundled: MEMBERS_NOT_BUNDLED },
   { name: "t2-members-features", binding: "three-solid2", source: threeMembersFeatures(), notBundled: MEMBERS_NOT_BUNDLED },
+  // A scene, wards first (the Stage API rethink's Q35): beside the members' until they go, with no budget yet.
+  { name: "t2-attach", binding: "three-solid2", source: threeAttach(), notBundled: MEMBERS_NOT_BUNDLED },
+  { name: "t2-attach-features", binding: "three-solid2", source: threeAttachFeatures(), notBundled: MEMBERS_NOT_BUNDLED },
 ]
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.

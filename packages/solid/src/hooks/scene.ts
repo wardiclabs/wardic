@@ -206,9 +206,11 @@ export const collectingBy = (read: () => void): ReadonlyArray<SceneInternal> => 
 }
 
 /** Each Subject's ward, held weakly: one ward a Subject (Q2). */
+// Module state (#460, Q7): each Subject a ward is on, held weakly by the Subject, until its attach ends.
 const TAKEN = new WeakSet<object>()
 
 /** The wards a run was given before they were attached, reported once each (Q1). */
+// Module state (#460, Q7): each ward held weakly, so one report a ward however many runs it's given.
 const REPORTED = new WeakSet<object>()
 
 /** A rune's `initial`, where it's written as a target. */

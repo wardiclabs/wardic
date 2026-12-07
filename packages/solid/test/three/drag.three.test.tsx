@@ -36,8 +36,10 @@ const dragFrom = async (stage: Pointing, target: Mesh, frames: Frames, dx: numbe
   await frames(2)
 }
 
-/** A few tasks: a dynamic import's arrival. */
-const arrived = async (): Promise<void> => {
+/** A dynamic import's arrival: tasks until the chunk has loaded `wanted` times, for as long as two seconds, then a few more. */
+const arrived = async (wanted = 0): Promise<void> => {
+  const until = Date.now() + 2000
+  while (loads.count < wanted && Date.now() < until) await later()
   for (let i = 0; i < 20; i++) await later()
 }
 
@@ -73,11 +75,16 @@ describe("drag's code on first use (S7)", () => {
       stage.attach(other, createWard({ drag: "x" }))
     })
     await frames(1)
-    await arrived()
+    await arrived(1)
     expect(loads.count, "fetched once for the two").toBe(1)
-    await frames(1)
-    await dragFrom(stage, mesh, frames, 80)
+    // Its watch starts once the chunk has arrived, which nothing here is told of: a drag before then moves
+    // nothing, so drag until one does, for a while.
+    for (let tries = 0; tries < 25 && mesh.position.x === 0; tries++) {
+      await arrived()
+      await dragFrom(stage, mesh, frames, 80)
+    }
     expect(mesh.position.x, "the drag moved it").toBeGreaterThan(0)
+    expect(loads.count, "still fetched once").toBe(1)
   })
 })
 

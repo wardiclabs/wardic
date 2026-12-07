@@ -88,7 +88,8 @@ export const sourcesInto = (root: string, commit: string | undefined, manifests 
 }
 
 /** A `@wardic/*` subpath that's a folder, not a module: its index, without its extension. */
-const SUBPATHS: Readonly<Record<string, string>> = { "unstable/v2": "unstable/v2/index", v1: "v1/index" }
+// `three`: `@wardic/solid/three`, a folder.
+const SUBPATHS: Readonly<Record<string, string>> = { "unstable/v2": "unstable/v2/index", v1: "v1/index", three: "three/index" }
 
 /**
  * A package's subpaths whose module a production browser build gets from its `exports`' conditions, not by
