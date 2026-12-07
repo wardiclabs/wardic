@@ -126,7 +126,7 @@ type ToldIn<Fit, X> = X extends (...args: never) => infer Given
 type Told<Fit, X> = X extends object ? { readonly [K in keyof X & keyof Fit]: ToldIn<Fit[K], X[K]> }[keyof X & keyof Fit] : never
 
 /** What rune `X`'s check by `Taken` tells: a written rune's, and a function rune's by the config its function gives (Q26). */
-type ToldBy<X, Taken extends RunesTaken> = X extends FunctionRuneOf<infer Gives> ? Told<GivenRune<Gives, Taken>, Gives> : Told<FitRune<X, Taken>, X>
+export type ToldBy<X, Taken extends RunesTaken> = X extends FunctionRuneOf<infer Gives> ? Told<GivenRune<Gives, Taken>, Gives> : Told<FitRune<X, Taken>, X>
 
 /** What the runes `A` are told by `Taken`, each one's together: nothing where every name is taken. */
 type ToldOf<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { readonly [I in keyof A]: ToldBy<A[I], Taken> }[number]
@@ -397,6 +397,23 @@ export const attachWard = (stage: AttachStage, subject: unknown, ward: unknown, 
   const internal = internalOf(ward)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
   internal.attach(stage, subject, refs)
+}
+
+/** Where a list's rows keep how they're attached (`scene-lists.ts`): here, so a Stage attaches rows with none of the lists' code. */
+export const ROWS: unique symbol = Symbol("wardic.scene.rows")
+
+/** How a list's rows are attached: each row's ward to what `subjectOf` gives for it, by `attachOne`, as the row is made. */
+export type AttachingRows = (subjectOf: (row: never) => unknown, attachOne: (subject: unknown, ward: object) => void) => void
+
+const NOT_ROWS = "attachEach(rows, subjectOf): give it the rows `createWards` gave."
+
+/**
+ * `attachEach`'s own half (Q6): `rows`, a list `createWards` gave, each row's ward attached to what
+ * `subjectOf` gives for it by `attachOne`, its Stage's own attach. At once, until the owner it's called under ends.
+ */
+export const attachRows = (rows: unknown, subjectOf: (row: never) => unknown, attachOne: (subject: unknown, ward: object) => void): void => {
+  if (!Predicate.hasProperty(rows, ROWS)) throw new Error(NOT_ROWS)
+  ;(rows[ROWS] as AttachingRows)(subjectOf, attachOne)
 }
 
 /** Whether what's attached comes and goes, by a `show`: its Stage hides it as it goes (Q5). */

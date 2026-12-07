@@ -26,10 +26,11 @@
 import type {} from "@wardic/three/solid"
 import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRuneOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
 import { createSceneFrameEffect, type SceneFrameEffectOf } from "../hooks/scene-frame.ts"
+import { createScenePresence, createSceneWards, type ScenePresenceOf, type SceneWardsOf } from "../hooks/scene-lists.ts"
 import { createRuneOnStage, createRuneWithOnStage } from "../hooks/stage.ts"
 import type { ThreeStage } from "./stage.ts"
 
-export type { AttachOf, AttachOptions, ThreeStage } from "./stage.ts"
+export type { AttachEachOf, AttachOf, AttachOptions, ThreeStage } from "./stage.ts"
 export { createStage } from "./stage.ts"
 export * as TestStage from "./test-stage.ts"
 
@@ -54,3 +55,12 @@ export const animate: SceneAnimateOf = sceneAnimate
  * `createFrameEffect(stage, compute, apply)` for one that reads no ward.
  */
 export const createFrameEffect = createSceneFrameEffect as SceneFrameEffectOf<Pick<ThreeStage, "attach">>
+
+/** `createWards(list, ...runes)`: a list's rows, each a ward, attached by `stage.attachEach(rows, (row) => subject)`. */
+export const createWards = createSceneWards as unknown as SceneWardsOf<ThreeStage>
+
+/**
+ * `createPresence(ward, value)`: one value at a time on `ward`, the last one gone before the next one comes.
+ * It returns the value on show, for the ward's Subject to follow: `stage.attach(() => SHAPES[shown()], ward)`.
+ */
+export const createPresence: ScenePresenceOf = createScenePresence

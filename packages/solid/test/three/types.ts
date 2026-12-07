@@ -2,7 +2,7 @@
 // `typecheck:tests` (tsconfig.three.json). A name no scene value has is an error where it's written; a name
 // its Subject doesn't take is an error on the line that attaches the ward, whichever kind of rune named it.
 import { BoxGeometry, DirectionalLight, Mesh, MeshStandardMaterial } from "three"
-import { createRune, createWard, type StageWard, type ThreeStage } from "../../src/three/index.ts"
+import { createRune, createWard, createWards, type StageWard, type ThreeStage } from "../../src/three/index.ts"
 
 declare const stage: ThreeStage
 const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial())
@@ -59,6 +59,19 @@ stage.attach(light, kept)
 
 // An accessor Subject.
 stage.attach(() => mesh, createWard(glazed))
+
+// A list's rows, checked by the Subject each row is given: a constant rune's names, and a row function's.
+const lights = createWards(() => [light], { animate: { intensity: 1 } }, (row) => ({ transition: { delay: row.index() * 0.1 } }))
+stage.attachEach(lights, (row) => row.item)
+const wrong = createWards(() => [light], { animate: { roughness: 1 } })
+// @ts-expect-error -- rows that name `roughness`, each attached to a light
+stage.attachEach(wrong, (row) => row.item)
+const wrongByRow = createWards(
+  () => [light],
+  (row) => ({ animate: { roughness: row.index() } }),
+)
+// @ts-expect-error -- a row function that names `roughness`, each attached to a light
+stage.attachEach(wrongByRow, (row) => row.item)
 
 // A ward takes no `subject`: its Stage gives it one.
 // @ts-expect-error -- `subject` isn't a key a scene's ward takes

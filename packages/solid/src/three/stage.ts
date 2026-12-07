@@ -27,7 +27,9 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
-import { type AttachStage, attachWard, comesAndGoes, type SceneRef, type WardFor } from "../hooks/scene.ts"
+import { attachRows, type AttachStage, attachWard, comesAndGoes, type SceneRef, type WardFor } from "../hooks/scene.ts"
+import type { RowsFor } from "../hooks/scene-lists.ts"
+import type { Row } from "../hooks/wards.ts"
 import type { StageSubject } from "../stage.ts"
 
 /** Where an attached Subject sits in the scene (Q3, Q5). */
@@ -41,12 +43,20 @@ export interface AttachOptions {
 /** `stage.attach` (Q2, Q9): a ward to its Subject, its runes checked by that Subject. */
 export type AttachOf = <S extends StageSubject, A extends ReadonlyArray<unknown>>(subject: S | Accessor<S | undefined>, ward: WardFor<A, S, ThreeStage>, options?: AttachOptions) => void
 
+/**
+ * `stage.attachEach` (Q6, Q38): a list's rows, each row's ward to the Subject `subjectOf` gives for it, their
+ * runes checked by that Subject. Each row is attached as it's made, and its attach ends as the row goes.
+ */
+export type AttachEachOf = <T, S extends StageSubject, A extends ReadonlyArray<unknown>>(rows: RowsFor<T, A, S, ThreeStage>, subjectOf: (row: Row<T>) => S, options?: AttachOptions) => void
+
 /** A three.js Stage, wards first (Q10): what an element's `ref` takes, `attach`, and its scene, camera and canvas. */
 export interface ThreeStage {
   /** Mount the renderer's canvas in `element`, kept sized: give the Stage to an element's `ref`. */
   (element: HTMLElement): void
   /** Attach a ward to its Subject. */
   readonly attach: AttachOf
+  /** Attach a list's rows, each to its own Subject. */
+  readonly attachEach: AttachEachOf
   /** Draw a frame under `frameloop: "demand"`: the scene changed in a way Wardic didn't. */
   readonly invalidate: () => void
   /** The runtime, for code outside Solid. */
@@ -125,7 +135,7 @@ export interface Viewing {
 }
 
 /** `made`, one of `@wardic/three/solid`'s Stages, wards first: `attach`, and its scene, camera and canvas. */
-export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewing: Viewing): M & Pick<ThreeStage, "attach" | "scene" | "camera" | "canvas"> => {
+export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewing: Viewing): M & Pick<ThreeStage, "attach" | "attachEach" | "scene" | "camera" | "canvas"> => {
   const attach = (subject: unknown, ward: unknown, options?: AttachOptions): void => {
     // A server's Stage runs nothing: its wards stay as they were made.
     if (isServer) return
@@ -134,7 +144,12 @@ export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewin
     if (!joins(options) && comesAndGoes(ward)) hiding(ward as { readonly mounted: Accessor<boolean> }, subject)
     if (DEV) checkInScene(subjectNow(subject), viewing.scene(), options)
   }
-  return Object.assign(made, { attach: attach as AttachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
+  const attachEach = (rows: unknown, subjectOf: (row: never) => unknown, options?: AttachOptions): void => {
+    if (isServer) return
+    // Each row's ward by the Stage's own attach, where its row is made: what joins it and what hides it are a ward's.
+    attachRows(rows, subjectOf, (subject, ward) => attach(subject, ward, options))
+  }
+  return Object.assign(made, { attach: attach as AttachOf, attachEach: attachEach as AttachEachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
 }
 
 /** The camera now: one given, or the one a function gives. */
