@@ -1,14 +1,14 @@
 /**
- * A scene's grip, wards first (the Stage API rethink's Q15): `createGrip(row)`, a rune for a handle's own
+ * A scene's grip, wards first (the Stage API rethink's Q15): `createGrip(row)`, a rune for the grip's own
  * ward. A press on its Subject starts `row`'s drag, and while it's on show `row` drags from its grips alone.
  *
  *     const crate = createWard({ drag: "x" })
- *     const handle = createWard(createGrip(crate))
+ *     const grip = createWard(createGrip(crate))
  *     stage.attach(mesh, crate)
- *     stage.attach(knob, handle)
+ *     stage.attach(knob, grip)
  *
- * Its row is read as the grip's Subject comes on show, so the two wards are attached in either order, the
- * row first where they're attached in one body. Apart from `scene.ts`, so a scene with no grip carries none of it.
+ * Its row is read as the grip's Subject comes on show: attach the row before its grips. Apart from
+ * `scene.ts`, so a scene with no grip carries none of it.
  *
  * @module
  */

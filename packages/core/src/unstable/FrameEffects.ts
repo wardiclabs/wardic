@@ -1,9 +1,10 @@
 /**
  * An Environment's **Frame effects** (CONTEXT.md): an app's own code, run at the end of each frame the
- * Environment draws, after Wardic's writes for it, in the order the effects were added. A scene runs
- * them in its Host loop before it renders; `@wardic/dom`, before its frame is drawn. The Environment calls {@link
- * FrameEffects.run} at its frame's end, and gives `make` its way to ask for a frame, so an effect whose
- * inputs changed is run on a frame nothing else asked for.
+ * Environment draws, after Wardic's writes for it, in the order the effects were added: or, for one
+ * added later than it was made, in the order they were made, where its adder says when that was. A scene
+ * runs them in its Host loop before it renders; `@wardic/dom`, before its frame is drawn. The Environment
+ * calls {@link FrameEffects.run} at its frame's end, and gives `make` its way to ask for a frame, so an
+ * effect whose inputs changed is run on a frame nothing else asked for.
  *
  * @example
  * import * as FrameEffects from "@wardic/core/unstable/FrameEffects"

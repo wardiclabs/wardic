@@ -587,14 +587,14 @@ const toldWatch = (ward: Ward, name: ExitEvent): void => {
 /**
  * Keeps `sync` as what brings `ward`'s exits up to date now ({@link exitsNow}): of a client's ward
  * (`kept.ts`); its own property on one with no state to keep it by, not enumerable, so a spread
- * never sees it.
+ * never sees it, and kept again for a scene's ward each time it's attached (`scene.ts`).
  */
 const exitsBy = (ward: Ward, sync: () => void): void => {
   if (keepsState(ward)) {
     keptOf(ward).exits = sync
     return
   }
-  Object.defineProperty(ward, EXITS, { value: sync })
+  Object.defineProperty(ward, EXITS, { value: sync, configurable: true })
 }
 
 /**

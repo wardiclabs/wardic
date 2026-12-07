@@ -2,7 +2,7 @@
 // `typecheck:tests` (tsconfig.three.json). A name no scene value has is an error where it's written; a name
 // its Subject doesn't take is an error on the line that attaches the ward, whichever kind of rune named it.
 import { BoxGeometry, DirectionalLight, Mesh, MeshStandardMaterial } from "three"
-import { createRune, createWard, createWards, type StageWard, type ThreeStage } from "../../src/three/index.ts"
+import { animate, createGrip, createPresence, createRune, createRuneWith, createWard, createWards, type StageWard, type ThreeStage } from "../../src/three/index.ts"
 
 declare const stage: ThreeStage
 const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial())
@@ -72,6 +72,36 @@ const wrongByRow = createWards(
 )
 // @ts-expect-error -- a row function that names `roughness`, each attached to a light
 stage.attachEach(wrongByRow, (row) => row.item)
+
+// A list's rows that drag carry the mark a grip wants (Q15).
+const dragged = createWards(() => [mesh], { drag: "x" })
+createGrip(dragged()[0]!)
+// @ts-expect-error -- rows that don't drag have no drag for a grip to start
+createGrip(lights()[0]!)
+
+// A sequence's steps are wards (Q8): a Subject as it is isn't one.
+animate([[createWard(glazed), { x: 1 }]])
+// @ts-expect-error -- a mesh isn't a step's subject
+animate([[mesh, { x: 1 }]])
+
+// `createRuneWith`: a scene's rune's keys, its `ref` handed its Stage, and no `subject`.
+createRuneWith(
+  {
+    ref: (subject, given) => {
+      const typed: ThreeStage = given
+      void typed
+      void subject
+    },
+  },
+  { nudge: () => undefined },
+)
+// @ts-expect-error -- `subject` isn't a key a scene's rune takes
+createRuneWith({ subject: mesh }, { nudge: () => undefined })
+
+// A presence takes the page's arguments: a value, or a value and what it's matched by.
+const swaps = createWard(lit)
+createPresence(swaps, () => "a")
+createPresence(createWard(lit), { value: () => ({ id: "a" }), key: (each) => each.id })
 
 // A ward takes no `subject`: its Stage gives it one.
 // @ts-expect-error -- `subject` isn't a key a scene's ward takes

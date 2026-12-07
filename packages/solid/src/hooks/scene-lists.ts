@@ -14,23 +14,25 @@
  *   the attach it has no rows.
  * - **A presence is one ward (Q30):** a `show` the presence gives it, on while the value asked for is the
  *   one on show; once its exit has landed, the value on show becomes the one asked for, and it's shown
- *   again. Its Subject is an accessor over what `createPresence` returns, so the next value's Subject
- *   starts as the ward did.
+ *   again. The value on show is derived, from the value asked for and the count of its ward's exits that
+ *   have landed, so nothing writes it. Its Subject is an accessor over what `createPresence` returns, so
+ *   the next value's Subject starts as the ward did. A value made again under its `key` is the same
+ *   value: the latest under it is on show, and nothing leaves.
  *
  * Apart from `scene.ts`, so a scene with no list carries none of the lists' code (Q11: no feature to give).
  *
  * @module
  */
 import * as Arr from "effect/Array"
-import { constUndefined } from "effect/Function"
+import { constUndefined, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createSignal, getObserver, untrack } from "solid-js"
+import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js"
 import type { RunesTaken } from "./rune.ts"
-import { type AttachingRows, createSceneWard, internalOf, type OnAScene, ROWS, type SceneWard, type ToldBy } from "./scene.ts"
+import { type AttachingRows, createSceneWard, followedButByMaker, internalOf, type OnAScene, ROWS, type SceneWard, type ToldBy } from "./scene.ts"
 import type { OnAStage, OnAStageOf, StageRowWard } from "./stage.ts"
 import type { HookWardOf } from "./ward.ts"
-import { hookWardsOf, type Row, type RowRunesGiven, type WardsSource, type WardsValue } from "./wards.ts"
+import { hookWardsOf, isShown, type PresenceSource, type Row, type RowDragsGiven, type RowRunesGiven, type WardsSource, type WardsValue } from "./wards.ts"
 
 /** Type-only: the runes a list's rows were made of, so the line that attaches them checks them by their Subject (Q9). */
 declare const ROW_RUNES: unique symbol
@@ -38,12 +40,18 @@ declare const ROW_RUNES: unique symbol
 /** Where a row's rune carries its Subject to what makes its ward: never a key of the ward's. */
 const CARRIED: unique symbol = Symbol("wardic.scene.rowSubject")
 
-const NOT_A_WARD = "createPresence(ward, value): give it a ward `createWard` made, with no `show` of its own."
-const ROWS_ATTACHED_TWICE = "attachEach(rows, subjectOf): these rows are attached already. A list's rows are attached once, each to its own Subject."
+const NOT_A_WARD = "createPresence(ward, value): give it a ward `createWard` made."
+const HAS_SHOW =
+  "createPresence(ward, value): this ward has a `show` of its own, or a presence has taken it already. A presence shows its ward itself: give it one made with no `show`, once."
+const PRESENCE_AFTER_ATTACH =
+  "createPresence(ward, value): this ward is attached already. Call it before `stage.attach`, so the ward's Subject can follow the value on show: `stage.attach(() => subjectOf(shown()), ward)`."
+const ROWS_ATTACHED_TWICE = "attachEach(rows, subjectOf): these rows are attached already. A list's rows are attached once at a time, each to its own Subject."
 const NO_ROWS: ReadonlyArray<never> = []
 
-/** A list's rows in a scene: each a ward with its Stage, once the list is attached; none before. */
-export type SceneRows<T, A extends ReadonlyArray<unknown>, St> = Accessor<ReadonlyArray<StageRowWard<T> & { readonly stage: Accessor<St | undefined> }>> & { readonly [ROW_RUNES]?: A }
+/** A list's rows in a scene: each a ward with its Stage, and the mark of one that drags where its runes give a `drag`, once the list is attached; none before. */
+export type SceneRows<T, A extends ReadonlyArray<unknown>, St> = Accessor<ReadonlyArray<StageRowWard<T> & { readonly stage: Accessor<St | undefined> } & RowDragsGiven<A>>> & {
+  readonly [ROW_RUNES]?: A
+}
 
 /** `createWards(list, ...runes)` in a scene (Q14): the page's arguments, its rows' runes checked as ones written alone. */
 export type SceneWardsOf<St> = <T, A extends ReadonlyArray<unknown>>(
@@ -65,23 +73,22 @@ type ToldOfRows<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { 
 export type RowsFor<T, A extends ReadonlyArray<unknown>, S, St> = SceneRows<T, A, St> &
   ([ToldOfRows<A, OnAScene<OnAStageOf<S>, St>>] extends [never] ? { readonly [ROW_RUNES]?: RowRunesGiven<T, A, OnAScene<OnAStageOf<S>, St>> } : ToldOfRows<A, OnAScene<OnAStageOf<S>, St>>)
 
-/** `createPresence(ward, value)` in a scene (Q14): the value on show, the last one until its exit has landed. */
-export type ScenePresenceOf = <T, A extends ReadonlyArray<unknown>, St>(ward: SceneWard<A, St>, value: Accessor<T>) => Accessor<NonNullable<T> | undefined>
+/** `createPresence(ward, value)` in a scene (Q14): the page's arguments, a value or `{ value, key }`; the value on show, the last one until its exit has landed. */
+export type ScenePresenceOf = <T, A extends ReadonlyArray<unknown>, St>(ward: SceneWard<A, St>, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>
 
 /** Whether `rune` is what carries a row's Subject to its ward's maker. */
 const carries = (rune: object): rune is { readonly [CARRIED]: unknown } => CARRIED in rune
 
 /**
  * `createWards(list, ...runes)` in a scene: its rows' wards once `stage.attachEach(rows, (row) => subject)`
- * has given each its Subject, and none before.
+ * has given each its Subject, and none before, nor once that attach has ended.
  */
 export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknown>): object => {
-  // What's running as it's made, which reads its rows as they are (Q24, as a ward's binding is read).
-  const maker = getObserver()
-  const [followed, write] = createSignal(0, { ownedWrite: true })
+  // Its attach: followed by what reads its rows, but for what it was made in (Q24, as a ward's binding is).
+  const attached = followedButByMaker()
   let real: Accessor<ReadonlyArray<unknown>> | undefined
   const rows = (): ReadonlyArray<unknown> => {
-    if (Predicate.isNull(maker) || getObserver() !== maker) followed()
+    attached.follow()
     return UndefinedOr.match(real, { onUndefined: () => NO_ROWS, onDefined: (list) => list() })
   }
   const attach: AttachingRows = (subjectOf, attachOne) => {
@@ -94,47 +101,67 @@ export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknow
     }) as unknown as HookWardOf
     const createWards = hookWardsOf<OnAStage>(make, constUndefined) as unknown as (source: unknown, ...runes: ReadonlyArray<unknown>) => Accessor<ReadonlyArray<unknown>>
     real = createWards(source, (row: Row<unknown>) => ({ [CARRIED]: (subjectOf as (row: Row<unknown>) => unknown)(row) }), ...runes)
-    write(1)
+    attached.changed()
+    // Its end, with the owner it was attached under: its rows went with that, and it can be attached again.
+    onCleanup(() => {
+      real = undefined
+      attached.changed()
+    })
   }
   // eslint-disable-next-line solid/reactivity -- an accessor, handed on to be read where it's followed
   return Object.defineProperty(rows, ROWS, { value: attach })
 }
 
-/** Whether `value` is something to show: `undefined`, `null` and `false` show nothing, as on the page. */
-const present = (value: unknown): boolean => Predicate.isNotNullish(value) && value !== false
+/** A presence's source as its value and what a value is matched by: the value itself where it gives no `key`. */
+const sourceOf = <T,>(source: Accessor<T> | PresenceSource<T>): { readonly value: Accessor<T>; readonly keyOf: (value: unknown) => unknown } => {
+  if (Predicate.isFunction(source)) return { value: source, keyOf: identity }
+  return { value: source.value, keyOf: UndefinedOr.match(source.key, { onUndefined: () => identity, onDefined: (key) => key as (value: unknown) => unknown }) }
+}
 
 /**
  * `createPresence(ward, value)` in a scene: `ward` shows one value at a time, the last one's Subject gone
  * before the next one's enters. What it returns is the value on show, for the ward's Subject to follow:
- * `stage.attach(() => SHAPES[shown()], ward)`. Call it before the ward is attached.
+ * `stage.attach(() => SHAPES[shown()], ward)`. Call it before the ward is attached, on a ward with no
+ * `show` of its own, once.
  */
-export const createScenePresence = (<T,>(ward: object, value: Accessor<T>): Accessor<T | undefined> => {
+export const createScenePresence = (<T,>(ward: object, source: Accessor<T> | PresenceSource<T>): Accessor<T | undefined> => {
   const internal = internalOf(ward)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
-  // The value on show: the one asked for as it's made, and the next once the last one's exit has landed.
-  const [shown, setShown] = createSignal<unknown>(untrack(value))
-  // Its `show`, the presence's own: on while the value asked for is the one on show, and is something.
-  internal.add({
-    show: () => {
+  if (internal.comesAndGoes()) throw new Error(HAS_SHOW)
+  if (Predicate.isNotUndefined(internal.now())) throw new Error(PRESENCE_AFTER_ATTACH)
+  const { value, keyOf } = sourceOf(source)
+  /** Whether `a` and `b` are one value: each something to show, under one key. */
+  const same = (a: unknown, b: unknown): boolean => isShown(a) && isShown(b) && Object.is(keyOf(a), keyOf(b))
+  const taken = ward as { readonly stage: Accessor<unknown> }
+  // Its ward's leaves that have ended, counted: written as the ward is told it's gone, in the write that
+  // lands its exit, so what's on show and whether it's shown change together, in one flush.
+  const [landed, setLanded] = createSignal(0)
+  internal.onGone(() => void setLanded((count) => count + 1))
+  // The value on show, derived: the one asked for, but while another is on its ward's Subject, that one,
+  // held from the change (`since`, the exits landed by then) until an exit lands after it.
+  const held = createMemo<Held>(
+    (last) => {
       const asked = value()
-      return present(asked) && Object.is(asked, shown())
+      const exits = landed()
+      // Nothing to wait for: none on show yet, the one on show asked for again under its key, or no Subject to leave.
+      if (Predicate.isUndefined(last) || !isShown(last.value) || same(asked, last.value) || Predicate.isUndefined(taken.stage())) return { value: asked, since: undefined }
+      const since = UndefinedOr.match(last.since, { onUndefined: () => exits, onDefined: identity })
+      if (exits > since) return { value: asked, since: undefined }
+      return { value: last.value, since }
     },
-  } as never)
-  const taken = ward as { readonly mounted: Accessor<boolean>; readonly stage: Accessor<unknown> }
-  createEffect(
-    () => {
-      // Its Stage read too: whether it's on show is its `show`'s to say once its runes have joined, as it's attached.
-      taken.stage()
-      return { asked: value(), on: taken.mounted() }
-    },
-    ({ asked, on }) => {
-      // Off show, its exit landed (or nothing was on show): the value asked for is on show from now.
-      if (!on) setShown(() => asked)
-    },
+    { equals: (a, b) => Object.is(a.value, b.value) && a.since === b.since },
   )
+  // Its `show`, the presence's own: on while the value asked for is the one on show.
+  internal.add({ show: () => same(value(), held().value) } as never)
   return () => {
-    const now = shown()
-    if (!present(now)) return undefined
+    const now = held().value
+    if (!isShown(now)) return undefined
     return now as T
   }
 }) as unknown as ScenePresenceOf
+
+/** A presence's value on show, and where its hold began: the exits landed by then, none while it's the one asked for. */
+interface Held {
+  readonly value: unknown
+  readonly since: number | undefined
+}

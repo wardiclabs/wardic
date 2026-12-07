@@ -2,13 +2,15 @@
 // `TestStage` in Node, on both of Solid's builds.
 //
 // - S5: a Frame effect runs on the Stage of the ward it reads: by the ward's own accessor, by a compute
-//   that reads one, or on the Stage named first; one that reads no ward throws, and one that reads wards
-//   of two Stages throws as it's bound.
+//   that reads one, its state's too (`hovering()`), or on the Stage named first; one that reads no ward
+//   throws, a compute's own throw its own; one whose wards are on two Stages throws at the attach that
+//   makes it so, whichever comes last, leaving its ward as an attach does; one whose owner ended before
+//   its ward was attached is never made.
 // - S5: a Stage's Frame effects run in the order they were made: one ward's, made before its attach or
 //   after; and two wards', whichever was attached first.
-// - S5: `animate` takes a sequence whose steps are wards.
-import { animate, createFrameEffect, createWard } from "@wardic/solid/three"
-import { createSignal } from "solid-js"
+// - S5: `animate` takes a sequence whose steps are wards, and refuses anything that isn't one.
+import { animate, createFrameEffect, createWard, type StageWard } from "@wardic/solid/three"
+import { createRoot, createSignal } from "solid-js"
 import type { Mesh } from "three"
 import { describe, expect, it } from "vitest"
 import { LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
@@ -61,6 +63,97 @@ describe("a Frame effect's Stage (S5)", () => {
       )
       expect(() => first.stage.attach(first.mesh, a)).toThrow(/two Stages/)
     })
+  })
+
+  it("S5: the same, whichever of its wards is attached last", () => {
+    const first = stageOf()
+    const second = stageOf()
+    mounted(() => {
+      const a = createWard({ animate: { x: 1 } })
+      const b = createWard({ animate: { x: 1 } })
+      createFrameEffect(
+        () => (a.read("x")() as number) + (b.read("x")() as number),
+        () => undefined,
+      )
+      // The ward it read first is attached first, and the other to another Stage after it.
+      first.stage.attach(first.mesh, a)
+      expect(() => second.stage.attach(second.mesh, b)).toThrow(/two Stages/)
+    })
+  })
+
+  it("S5: a bind that throws leaves its ward as it was: its other Frame effects are made, and its attach still ends with its owner", async () => {
+    const first = stageOf()
+    const second = stageOf()
+    const ran: Array<number> = []
+    let a!: StageWard
+    mounted(() => {
+      a = createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+      const b = createWard({ animate: { x: 1 } })
+      second.stage.attach(second.mesh, b)
+      createFrameEffect(
+        () => (a.read("x")() as number) + (b.read("x")() as number),
+        () => undefined,
+      )
+      createFrameEffect(a.read("x"), (x) => void ran.push(x as number))
+    })
+    const end = createRoot((dispose) => {
+      expect(() => first.stage.attach(first.mesh, a)).toThrow(/two Stages/)
+      return dispose
+    })
+    await first.frames(14)
+    expect(ran.at(-1), "the Frame effect made after the one that threw runs").toBeCloseTo(1)
+    end()
+    createRoot((dispose) => {
+      expect(() => first.stage.attach(first.mesh, a), "attached again once its owner has ended").not.toThrow()
+      return dispose
+    })
+  })
+
+  it("S5: a ward's state read counts as reading it: a compute over `hovering()` runs on its Stage", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const seen: Array<boolean> = []
+    mounted(() => {
+      const crate = createWard({ whileHover: { scale: 1.2 } })
+      createFrameEffect(
+        () => crate.hovering(),
+        (now) => void seen.push(now),
+      )
+      stage.attach(mesh, crate)
+    })
+    await frames(2)
+    stage.pointer.over(mesh)
+    await frames(2)
+    expect(seen.at(-1)).toBe(true)
+  })
+
+  it("S5: a compute that throws before it reads a ward throws its own error, not the one for reading none", () => {
+    mounted(() => {
+      expect(() =>
+        createFrameEffect(
+          () => {
+            throw new Error("the app's own")
+          },
+          () => undefined,
+        ),
+      ).toThrow(/the app's own/)
+    })
+  })
+
+  it("S5: one whose owner ended before its ward was attached is never made", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const ran: Array<number> = []
+    let crate!: StageWard
+    mounted(() => {
+      crate = createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
+    })
+    createRoot((dispose) => {
+      createFrameEffect(crate.read("x"), (x) => void ran.push(x as number))
+      dispose()
+    })
+    createRoot(() => stage.attach(mesh, crate))
+    await frames(14)
+    expect(mesh.position.x, "the ward ran").toBeCloseTo(1)
+    expect(ran, "the ended Frame effect didn't").toEqual([])
   })
 })
 
@@ -147,5 +240,23 @@ describe("animate takes wards (S5)", () => {
     expect(other.position.y, "the second waits for it").toBeLessThan(0.3)
     await frames(14)
     expect(other.position.y).toBeCloseTo(1)
+  })
+
+  it("S5: a step that isn't a ward is refused: a raw mesh, alone or beside a ward", () => {
+    const { scene, mesh, stage } = stageOf()
+    const other = meshOf()
+    scene.add(other)
+    mounted(() => {
+      const a = createWard()
+      stage.attach(mesh, a)
+      expect(() => animate([[other, { y: 1 }, LINEAR]] as never)).toThrow(/give it a ward/)
+      expect(() =>
+        animate([
+          [a, { x: 1 }, LINEAR],
+          [other, { y: 1 }, LINEAR],
+        ] as never),
+      ).toThrow(/give it a ward/)
+      expect(() => animate(other as never, { y: 1 })).toThrow(/give it a ward/)
+    })
   })
 })

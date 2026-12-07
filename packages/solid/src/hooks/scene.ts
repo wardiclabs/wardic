@@ -26,13 +26,23 @@
  */
 import * as BaseValue from "@wardic/core/BaseValue"
 import type * as Drag from "@wardic/core/Drag"
-import { finishedControls, isSequence, type WardicAnimateOptions, type WardicPlaybackControls, type WardicSequenceOptions } from "@wardic/core/unstable/Imperative"
+import {
+  finishedControls,
+  isSequence,
+  type WardicAnimateOptions,
+  type WardicFunctionSegment,
+  type WardicPlaybackControls,
+  type WardicSegmentOptions,
+  type WardicSegmentTarget,
+  type WardicSequenceLabel,
+  type WardicSequenceOptions,
+} from "@wardic/core/unstable/Imperative"
 import * as Arr from "effect/Array"
-import { constUndefined, constVoid } from "effect/Function"
+import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createSignal, getObserver, getOwner, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, getObserver, getOwner, NotReadyError, onCleanup, untrack } from "solid-js"
 import { refuseExitWhen, report } from "../diagnostics.ts"
 import { LIFECYCLE, Lifecycle } from "../lifecycle.ts"
 import type { Stage, StageSubject, StageWard as BoundWard, StageWardConfig } from "../stage.ts"
@@ -40,6 +50,8 @@ import { LATE, type LateWard } from "../stage-ward.tsx"
 import type { Ward } from "../ward.tsx"
 import { attending, runeRefsOf } from "./refs.ts"
 import {
+  type ApiFor,
+  type CarriedRune,
   type DragsGiven,
   type FitRune,
   fixedRunes,
@@ -53,6 +65,7 @@ import {
   type RuneConfig,
   type RunesGiven,
   type RunesTaken,
+  type RuneWith,
 } from "./rune.ts"
 import {
   animateOf,
@@ -62,7 +75,6 @@ import {
   type OnAStageOf,
   type StageHookWard,
   type StageRuneWard,
-  type StageSequence,
   type StageTarget,
   type StageWardDrag,
   subjectOnShow,
@@ -106,6 +118,15 @@ export interface SceneRuneOf<St> {
   // Last, since past one overload TypeScript reports only the last one's error: a misspelt key names its key.
   <P extends object>(config: GivenRune<P, OnAScene<OnAStage, St>>): MadeRune<P, OnAScene<OnAStage, St>>
 }
+
+/**
+ * `createRuneWith(rune, api)` in a scene: a rune carrying an API, its keys a scene's ward's: no `subject`,
+ * and a `ref` handed its Stage. Its API's members are named like none of its rune's keys.
+ */
+export type SceneRuneWithOf<St> = <P extends object, A extends object>(
+  rune: GivenRune<P, OnAScene<OnAStage, St>>,
+  api: ApiFor<A, OnAStage>,
+) => RuneWith<MadeRune<P, OnAScene<OnAStage, St>>, A> & CarriedRune
 
 /**
  * What a rune's check tells of a name its Subject doesn't take, found in the check's own type (`fit`) by
@@ -162,6 +183,8 @@ export interface SceneInternal {
   readonly whenAttached: (run: (bound: Bound) => void) => void
   /** A rune added to it after it was made, before it's attached: a presence's `show`. */
   readonly add: (rune: RuneConfig) => void
+  /** Takes what's told once it's gone, its exit landed and nothing holding it, in that same write: a presence's cue for its next value. */
+  readonly onGone: (told: () => void) => void
   /** Whether its Subject comes and goes: it has a `show`. */
   readonly comesAndGoes: () => boolean
 }
@@ -179,7 +202,11 @@ const SUBJECT_KEY = "createWard: a scene's ward takes no `subject`. Its Stage gi
 const NO_ATOM = "ward.atom(name): this ward isn't attached yet, so it has no Subject whose value to hold. Read it once `stage.attach` has given it one."
 const RUN_BEFORE_ATTACH =
   "animate(ward, …): the ward isn't attached, so it has no Subject to animate: the run starts nothing and resolves at once. Start it after `stage.attach(subject, ward)`, or give the ward the target as a rune's `animate`."
-const NOT_A_SCENE_WARD = "animate(ward, …): give it a ward `createWard` made. A mesh that's only animated this way becomes one: `const lid = createWard()`, then `stage.attach(mesh, lid)`."
+const NOT_A_SCENE_WARD =
+  "animate(ward, …): give it a ward `createWard` made, as a sequence's step too. A Subject that's only animated this way gets one: `const lid = createWard()`, then `stage.attach(subject, lid)`."
+
+/** A scene's ward's reads of its gestures and its motion: what its Subject has, with no focus and no viewport. */
+const GESTURE_READS = ["hovering", "pressing", "dragging", "animating"] as const
 
 /** The {@link SceneInternal} of `value`, a scene's ward; `undefined` for anything else. */
 export const internalOf = (value: unknown): SceneInternal | undefined => {
@@ -191,18 +218,45 @@ export const internalOf = (value: unknown): SceneInternal | undefined => {
 // Module state (#460, Q7): held only for the one synchronous run that fills it.
 let collecting: Array<SceneInternal> | undefined
 
-/** `read`, the wards it reads collected: one run of a Frame effect's compute (`scene-frame.ts`). */
+/**
+ * `read`, the wards it reads collected: one run of a Frame effect's compute (`scene-frame.ts`). A wait
+ * with nothing told yet ends the run, its ward read before it waited. Any other throw with no ward read
+ * is the compute's own, and thrown on.
+ */
 export const collectingBy = (read: () => void): ReadonlyArray<SceneInternal> => {
   const found: Array<SceneInternal> = []
+  let thrown: { readonly error: unknown } | undefined
   collecting = found
   try {
     read()
-  } catch {
-    // A wait with nothing told yet: the ward was read before it waited.
+  } catch (error) {
+    thrown = { error }
   } finally {
     collecting = undefined
   }
+  if (Arr.isReadonlyArrayEmpty(found) && Predicate.isNotUndefined(thrown) && !(thrown.error instanceof NotReadyError)) throw thrown.error
   return Arr.dedupe(found)
+}
+
+/**
+ * A change everything follows but what was running as this was made (Q24). On Solid's production build a
+ * component has no owner of its own, so a read in its body is followed by what renders it: that read
+ * takes what's there as it is, where a change it followed ran the component again.
+ */
+export const followedButByMaker = (): { readonly follow: () => void; readonly changed: () => void } => {
+  const maker = getObserver()
+  // Written where its attach is called and where that ends, in a component's body or its cleanup (`ownedWrite`).
+  const [followed, write] = createSignal(0, { ownedWrite: true })
+  let changes = 0
+  return {
+    follow: () => {
+      if (Predicate.isNull(maker) || getObserver() !== maker) followed()
+    },
+    changed: () => {
+      changes++
+      write(changes)
+    },
+  }
 }
 
 /** Each Subject's ward, held weakly: one ward a Subject (Q2). */
@@ -257,28 +311,29 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
   const fixed = fixedRunes(written) as ReadonlyArray<Rune>
   const state = showState()
   const owner = getOwner()
-  // What's running as it's made: on Solid's production build, what its component's reads are followed by (Q24).
-  const maker = getObserver()
   /** What starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */
   let start: () => void = constVoid
   const lifecycle = new Lifecycle(owner, () => start())
   if (Predicate.isNotNull(owner)) onCleanup(() => lifecycle.dispose())
   const late: LateWard = {
     lifecycle,
-    wanting: (given) => {
+    onWant: (given) => {
       start = given
     },
   }
 
-  // Its binding: written where `attach` is called, in a component's body (`ownedWrite`), and read as it is.
-  const [followed, write] = createSignal(0, { ownedWrite: true })
+  // Its binding: followed by what reads it, but for what it was made in (Q24).
+  const binding = followedButByMaker()
   let bound: Bound | undefined
-  let attaches = 0
   const waiting: Array<(bound: Bound) => void> = []
-  /** Its binding, followed by what reads it, but for what it was made in (Q24). */
-  const boundNow = (): Bound | undefined => {
+  /** A read of this ward: counted for a Frame effect finding its Stage (Q7), and following its binding. */
+  const readNow = (): void => {
     if (Predicate.isNotUndefined(collecting)) collecting.push(internal)
-    if (Predicate.isNull(maker) || getObserver() !== maker) followed()
+    binding.follow()
+  }
+  /** Its binding, as what reads it follows it. */
+  const boundNow = (): Bound | undefined => {
+    readNow()
     return bound
   }
   /** `accessor`, known as this ward's: what a Frame effect given it finds its Stage by. */
@@ -293,6 +348,9 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
     comesAndGoes: () => Arr.some(called, (config) => "show" in config),
     add: (rune) => {
       called = Arr.append(called, rune)
+    },
+    onGone: (told) => {
+      state.gone = told
     },
     whenAttached: (run) => {
       if (Predicate.isUndefined(bound)) return void waiting.push(run)
@@ -315,12 +373,22 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       attending(handed as never, onShow)
       const to: Bound = { stage, ward: real, onShow }
       bound = to
-      attaches++
-      write(attaches)
-      Arr.forEach(waiting.splice(0), (run) => run(to))
+      binding.changed()
+      // Its end, before what waited for it runs: one of those that throws leaves the ward as an attach does.
       onCleanup(() => {
         bound = undefined
+        binding.changed()
       })
+      // What waited for it, each in the order asked: the first throw thrown on once every one has run.
+      let failed: { readonly error: unknown } | undefined
+      Arr.forEach(waiting.splice(0), (run) => {
+        try {
+          run(to)
+        } catch (error) {
+          if (Predicate.isUndefined(failed)) failed = { error }
+        }
+      })
+      if (Predicate.isNotUndefined(failed)) throw failed.error
     },
   }
 
@@ -337,7 +405,7 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       refuseExitWhen(name)
       const told = lifecycle.when(name as never)
       return own(() => {
-        if (Predicate.isNotUndefined(collecting)) collecting.push(internal)
+        readNow()
         return told()
       })
     },
@@ -374,12 +442,39 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
     // Its Subject while that's on show, for a run: none before it's attached.
     [ON_SHOW]: { value: () => UndefinedOr.match(boundNow(), { onUndefined: constUndefined, onDefined: (to) => to.onShow() }) },
   })
-  // Whether it's shown and on show, from its `show` once its runes have joined, as it's attached.
+  // Whether it's shown and on show: its `show`'s to say once its runes have joined, as it's attached, so each
+  // is a read of its binding first, and what read it before the attach reads it again after.
   const ward = withMounted(
     base as unknown as Ward,
-    () => state.mounted(),
-    () => state.shown(),
+    () => {
+      readNow()
+      return state.mounted()
+    },
+    () => {
+      readNow()
+      return state.shown()
+    },
   )
+  // Its gestures' reads, each a read of this ward too, so a Frame effect over one finds its Stage (Q7). Each
+  // is made the first time it's asked for, as a ward's is: asking starts its recognizer.
+  Arr.forEach(GESTURE_READS, (name) => {
+    const ask = UndefinedOr.map(Object.getOwnPropertyDescriptor(ward, name), (asked) => asked.get as (() => Accessor<boolean>) | undefined)
+    if (Predicate.isUndefined(ask)) return
+    let counted: Accessor<boolean> | undefined
+    Object.defineProperty(ward, name, {
+      configurable: true,
+      get: (): Accessor<boolean> => {
+        if (Predicate.isNotUndefined(counted)) return counted
+        const read = ask.call(ward)
+        const made = (): boolean => {
+          readNow()
+          return read()
+        }
+        counted = made
+        return made
+      },
+    })
+  })
 
   // Its function runes, called as it's made (Q13), with the ward itself and its `drag`.
   const runeWard = Object.create(ward as object, { drag: { value: dragOn(lifecycle), enumerable: true } }) as object
@@ -421,15 +516,30 @@ export const attachRows = (rows: unknown, subjectOf: (row: never) => unknown, at
 /** Whether what's attached comes and goes, by a `show`: its Stage hides it as it goes (Q5). */
 export const comesAndGoes = (ward: unknown): boolean => UndefinedOr.match(internalOf(ward), { onUndefined: () => false, onDefined: (internal) => internal.comesAndGoes() })
 
+/** A step of a scene's sequence that moves something (Q8): `[ward, target, options?]`, its subject a ward. */
+export type SceneWardSegment =
+  | readonly [ward: SceneWard<ReadonlyArray<unknown>, unknown>, target: WardicSegmentTarget]
+  | readonly [ward: SceneWard<ReadonlyArray<unknown>, unknown>, target: WardicSegmentTarget, options: WardicSegmentOptions]
+
+/** A scene's sequence (Q8): labels, function Segments, and Segments whose subjects are wards. */
+export type SceneSequence = ReadonlyArray<WardicSequenceLabel | WardicFunctionSegment | SceneWardSegment>
+
 /** `animate`'s signatures in a scene (Q8): a ward, or a sequence whose steps are wards. */
 export interface SceneAnimateOf {
-  (sequence: StageSequence, options?: WardicSequenceOptions): WardicPlaybackControls
+  (sequence: SceneSequence, options?: WardicSequenceOptions): WardicPlaybackControls
   // Last, since past one overload TypeScript reports only the last one's error: a misspelt key names its key.
   <A extends ReadonlyArray<unknown>, St>(ward: SceneWard<A, St>, target: StageTarget<SubjectValues<StageSubject>>, options?: WardicAnimateOptions): WardicPlaybackControls
 }
 
-/** The Stage `ward` runs on as a run starts: none before it's attached, said once for it in development (Q1). */
-const stageFor = (ward: SceneInternal): AttachStage | undefined => {
+/** The ward `given` is, for a run: anything else is refused, a Subject as it is among it (Q8). */
+const wardGiven = (given: unknown): SceneInternal => {
+  const ward = internalOf(given)
+  if (Predicate.isUndefined(ward)) throw new Error(NOT_A_SCENE_WARD)
+  return ward
+}
+
+/** The Stage `ward`'s run is on, as the run starts: none before it's attached, said once for it in development (Q1). */
+const runStageOf = (ward: SceneInternal): AttachStage | undefined => {
   const to = ward.now()
   if (Predicate.isNotUndefined(to)) return to.stage
   if (!REPORTED.has(ward)) {
@@ -439,27 +549,27 @@ const stageFor = (ward: SceneInternal): AttachStage | undefined => {
   return undefined
 }
 
-/** The Stage a sequence runs on: its first attached ward's. */
-const stageOf = (sequence: ReadonlyArray<unknown>): AttachStage | undefined =>
-  Arr.reduce(sequence, undefined as AttachStage | undefined, (found, segment) => {
-    if (Predicate.isNotUndefined(found) || !Arr.isArray(segment)) return found
-    return UndefinedOr.map(internalOf(segment[0]), stageFor)
-  })
+/** Whether `segment` is a step that moves something: `[subject, …]`, where a function Segment starts with its callback. */
+const movesSomething = (segment: unknown): segment is ReadonlyArray<unknown> => Arr.isArray(segment) && !Predicate.isFunction(segment[0])
+
+/** The Stage a sequence's run is on: its first attached ward's. Each of its steps' subjects is a ward, or refused. */
+const sequenceStageOf = (sequence: ReadonlyArray<unknown>): AttachStage | undefined =>
+  Arr.reduce(Arr.map(Arr.filter(sequence, movesSomething), (segment) => runStageOf(wardGiven(segment[0]))), undefined as AttachStage | undefined, (found, stage) =>
+    UndefinedOr.match(found, { onUndefined: () => stage, onDefined: identity }),
+  )
 
 /**
  * `animate(ward, target, options?)` in a scene (Q8): the ward's Subject to `target`, on its Stage, as the
  * Stage's own `animate` takes a ward; `animate(sequence, options?)`, each step a ward. A ward that isn't
- * attached starts nothing (Q1).
+ * attached starts nothing (Q1), and anything that isn't a ward is refused.
  */
 export const sceneAnimate = ((first: unknown, second?: unknown, third?: unknown): WardicPlaybackControls => {
   if (isSequence(first)) {
-    const stage = stageOf(first)
+    const stage = sequenceStageOf(first)
     if (Predicate.isUndefined(stage)) return finishedControls()
     return (animateOf(stage) as unknown as (sequence: unknown, options: unknown) => WardicPlaybackControls)(first, second)
   }
-  const ward = internalOf(first)
-  if (Predicate.isUndefined(ward)) throw new Error(NOT_A_SCENE_WARD)
-  const stage = stageFor(ward)
+  const stage = runStageOf(wardGiven(first))
   if (Predicate.isUndefined(stage)) return finishedControls()
   return (animateOf(stage) as unknown as (subject: unknown, target: unknown, options: unknown) => WardicPlaybackControls)(first, second, third)
 }) as SceneAnimateOf

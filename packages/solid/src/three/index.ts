@@ -34,7 +34,7 @@
  */
 import type {} from "@wardic/three/solid"
 import type { Drags } from "../hooks/drag.ts"
-import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRef, type SceneRuneOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
+import { createSceneWard, sceneAnimate, type SceneAnimateOf, type SceneRef, type SceneRuneOf, type SceneRuneWithOf, type SceneWard, type SceneWardOf } from "../hooks/scene.ts"
 import { createSceneGrip } from "../hooks/scene-grip.ts"
 import { createSceneFrameEffect, type SceneFrameEffectOf } from "../hooks/scene-frame.ts"
 import { createScenePresence, createSceneWards, type ScenePresenceOf, type SceneWardsOf } from "../hooks/scene-lists.ts"
@@ -56,8 +56,8 @@ export const createWard = createSceneWard as unknown as SceneWardOf<ThreeStage>
 /** `createRune(config)`, or `createRune((ward) => config)`: a scene's rune, its `ref` handed its Subject and its Stage. */
 export const createRune = createRuneOnStage as unknown as SceneRuneOf<ThreeStage>
 
-/** `createRuneWith(rune, api)`: a scene's rune carrying an API. */
-export const createRuneWith = createRuneWithOnStage
+/** `createRuneWith(rune, api)`: a scene's rune carrying an API, its keys a scene's ward's and its `ref` handed its Stage. */
+export const createRuneWith = createRuneWithOnStage as unknown as SceneRuneWithOf<ThreeStage>
 
 /** `animate(ward, target, options?)`, or `animate(sequence, options?)`: a ward's Subject to a target, on its Stage. */
 export const animate: SceneAnimateOf = sceneAnimate
@@ -79,7 +79,7 @@ export const createWards = createSceneWards as unknown as SceneWardsOf<ThreeStag
 export const createPresence: ScenePresenceOf = createScenePresence
 
 /**
- * `createGrip(row)`: a rune for a handle's own ward. A press on its Subject starts `row`'s drag, and while
+ * `createGrip(row)`: a rune for the grip's own ward. A press on its Subject starts `row`'s drag, and while
  * it's on show `row` drags from its grips alone. Its Subject is `row`'s or below it in the scene's graph.
  */
 export const createGrip = createSceneGrip as unknown as (row: StageWard & Drags) => { readonly ref: SceneRef<ThreeStage> }

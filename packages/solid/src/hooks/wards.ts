@@ -552,7 +552,7 @@ export const hookWardsOf = <Taken extends RunesTaken = OnThePage>(ward: HookWard
 }
 
 /** Whether `value` is something to show: not `undefined`, `null` or `false`. */
-const isShown = <T>(value: T): value is NonNullable<T> => Predicate.isNotNullish(value) && value !== false
+export const isShown = <T>(value: T): value is NonNullable<T> => Predicate.isNotNullish(value) && value !== false
 
 /** `value` as a list: itself alone, or nothing for `undefined`, `null` or `false`. */
 const listOfOne =

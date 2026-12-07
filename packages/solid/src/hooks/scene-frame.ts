@@ -6,12 +6,15 @@
  *     createFrameEffect(() => vase.read("y")() * 2, (y) => …)
  *     createFrameEffect(stage, () => props.speed(), (speed) => …)
  *
- * - **Its ward is found once, as it's made:** by the ward's own accessor (`ward.read(name)`,
- *   `ward.when(name)`), else by one untracked run of its compute. Nothing is looked up in a frame.
- * - **It's made on that ward's Stage as the ward is attached,** now where it is already.
+ * - **Its wards are found once, as it's made:** by the ward's own accessor (`ward.read(name)`,
+ *   `ward.when(name)`), else by one untracked run of its compute, where any read of a ward counts, its
+ *   state's too (`ward.hovering()`, `ward.stage()`). Nothing is looked up in a frame.
+ * - **It's made on its wards' Stage as the first of them is attached,** now where one is already, and
+ *   never where the owner that made it has ended by then.
  * - **A Stage's Frame effects run in the order they were made,** whichever wards they read and whenever
  *   each was attached: each is told when it was made, and takes its place by that (core's Frame effects).
- * - **One that reads no ward names its Stage first;** one that reads wards of two Stages is an error.
+ * - **One that reads no ward names its Stage first;** one whose wards are on two Stages is an error, where
+ *   the attach that makes it so is called.
  *
  * Apart from `scene.ts`, so a scene with no Frame effect carries none of it.
  *
@@ -19,7 +22,7 @@
  */
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import { getOwner, runWithOwner, untrack } from "solid-js"
+import { getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
 import { stageFrameEffectMade } from "../frame-effect.tsx"
 import type { Stage } from "../stage.ts"
 import { collectingBy, type SceneInternal, WARD_OF } from "./scene.ts"
@@ -55,15 +58,29 @@ export const createSceneFrameEffect = (first: unknown, second: unknown, third?: 
   const compute = first as () => unknown
   const apply = second as (value: unknown) => void
   const wards = wardsOf(compute)
-  if (!Arr.isReadonlyArrayNonEmpty(wards)) throw new Error(NO_WARD_READ)
-  // Its own owner's, wherever its ward is attached: it ends with what made it.
+  if (Arr.isReadonlyArrayEmpty(wards)) throw new Error(NO_WARD_READ)
+  // Its own owner's, wherever its ward is attached: it ends with what made it, and one ended by then is never made.
   const owner = getOwner()
-  wards[0].whenAttached((to) => {
-    const elsewhere = Arr.some(wards, (ward) => {
-      const other = ward.now()
-      return Predicate.isNotUndefined(other) && other.stage !== to.stage
+  let ended = false
+  if (Predicate.isNotNull(owner)) {
+    onCleanup(() => {
+      ended = true
     })
-    if (elsewhere) throw new Error(TWO_STAGES)
-    runWithOwner(owner, () => stageFrameEffectMade(to.stage, compute, apply, at))
-  })
+  }
+  let began = false
+  // As each ward it reads is attached, whichever comes first or last: its wards are on one Stage, and it's
+  // made there once, with the first of them.
+  Arr.forEach(wards, (ward) =>
+    ward.whenAttached((to) => {
+      if (ended) return
+      const elsewhere = Arr.some(wards, (each) => {
+        const other = each.now()
+        return Predicate.isNotUndefined(other) && other.stage !== to.stage
+      })
+      if (elsewhere) throw new Error(TWO_STAGES)
+      if (began) return
+      began = true
+      runWithOwner(owner, () => stageFrameEffectMade(to.stage, compute, apply, at))
+    }),
+  )
 }

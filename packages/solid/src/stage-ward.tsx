@@ -154,8 +154,8 @@ export const LATE: unique symbol = Symbol("wardic.late")
 /** A ward's own lifecycle, made before its Stage: what it waits and listens on from the start. */
 export interface LateWard {
   readonly lifecycle: Lifecycle
-  /** Hands over what starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */
-  readonly wanting: (start: () => void) => void
+  /** Takes what starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */
+  readonly onWant: (start: () => void) => void
 }
 
 /** The lifecycle a ward's options carry, of one made before its Stage: none for any other. */
@@ -568,7 +568,7 @@ const wardOn = (
     const lifecycle = UndefinedOr.match(late, {
       onUndefined: () => new Lifecycle(owner, wanted),
       onDefined: (made) => {
-        made.wanting(wanted)
+        made.onWant(wanted)
         return made.lifecycle
       },
     })
@@ -731,7 +731,7 @@ const wardOn = (
     onCleanup(() => {
       off()
       // A lifecycle made before its Stage is its ward's, which may be attached again: it ends with that ward.
-      UndefinedOr.match(late, { onUndefined: () => lifecycle.dispose(), onDefined: (made) => made.wanting(constVoid) })
+      UndefinedOr.match(late, { onUndefined: () => lifecycle.dispose(), onDefined: (made) => made.onWant(constVoid) })
       UndefinedOr.map(side, (s) => s.ended())
       UndefinedOr.map(follower, (f) => f.release())
       stopProviding()

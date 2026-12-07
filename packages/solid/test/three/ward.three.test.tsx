@@ -1,19 +1,23 @@
 // `@wardic/solid/three`, wards first (the Stage API rethink's grills of 2026-12-06): a scene's ward and
-// its attach, on `TestStage` in Node. Run on Solid's development build and on its production one.
+// its attach, on `TestStage` in Node. Run on Solid's development build, where a diagnostic Solid only
+// reports fails a test, and on its production one.
 //
 // - S1: a ward before and after its attach (Q1, Q24, Q28). Before: nothing moves, a read gives its
 //   `initial`, else the key's identity, else nothing; its waits wait; `animate` starts nothing, said once.
 //   After: it moves its Subject at once, and its reads, its waits and its `stage()` are its Stage's. A
-//   bare read in its component's body before the attach runs the component once.
+//   bare read in its component's body before the attach runs the component once, and an effect over its
+//   `mounted()` or `shown()`, made before the attach, follows its `show` after.
 // - S2: attach's rules (Q2): one Subject a ward and one ward a Subject; an accessor Subject, followed; its
-//   end with the owner it's called under; no `subject` key.
+//   end with the owner it's called under, a `show` ward's too, and attached again after; no `subject` key.
+//   The Stage reads its scene and camera, and says so of a Subject in no scene with nowhere to join.
 // - S3: coming and going (Q5, Q29): a `show` ward's Subject hidden once its exit has landed and shown as it
-//   comes back, `visible` untouched at the attach and at the component's end; given `parent`, it joins and
-//   leaves the scene, disposed after with `dispose`.
+//   comes back, `visible` untouched at the attach and at the component's end, and hidden at once where its
+//   `show` is off from the start; given `parent`, it joins and leaves the scene, disposed after with `dispose`.
 import { animate, createWard, type StageWard } from "@wardic/solid/three"
-import { createEffect, createRoot, createSignal, untrack } from "solid-js"
+import { createEffect, createRoot, createSignal, DEV, untrack } from "solid-js"
 import { Group } from "three"
 import { describe, expect, it, vi } from "vitest"
+import { allowDiagnostic } from "../diagnostics.ts"
 import { LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
 
 describe("a ward before and after its attach (S1)", () => {
@@ -72,6 +76,7 @@ describe("a ward before and after its attach (S1)", () => {
 
   it("S1: animate before the attach starts nothing, resolved at once and said once; after it, it runs", async () => {
     const { mesh, stage, frames } = stageOf()
+    allowDiagnostic("WARDIC_RUN_WITHOUT_SUBJECT", "the test runs a ward before its attach, to hear it said once")
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     let crate!: StageWard
     let settledAtOnce = false
@@ -86,8 +91,10 @@ describe("a ward before and after its attach (S1)", () => {
     await frames(2)
     expect(settledAtOnce, "resolved at once").toBe(true)
     expect(mesh.position.x, "started nothing").toBe(0)
-    // Development's word alone: a production build says nothing.
-    expect(warn.mock.calls.filter((call) => String(call[0]).includes("WARDIC_RUN_WITHOUT_SUBJECT")).length, "said once, at most").toBeLessThanOrEqual(1)
+    // Development's word alone, once for the two runs: a production build says nothing.
+    const said = warn.mock.calls.filter((call) => String(call[0]).includes("WARDIC_RUN_WITHOUT_SUBJECT")).length
+    if (DEV) expect(said, "said once").toBe(1)
+    else expect(said, "nothing said in production").toBe(0)
     warn.mockRestore()
     void animate(crate, { x: 3 }, LINEAR)
     await frames(14)
@@ -95,6 +102,7 @@ describe("a ward before and after its attach (S1)", () => {
   })
 
   it("S1: a ward read bare in its component's body, then attached: the component runs once, and an effect still follows the attach", async () => {
+    allowDiagnostic("STRICT_READ_UNTRACKED", "the test reads its ward bare in its component's body, which Solid reports: what the read then does is what's checked")
     const { mesh, stage, frames } = stageOf()
     let runs = 0
     const seen: Array<boolean> = []
@@ -113,6 +121,31 @@ describe("a ward before and after its attach (S1)", () => {
     expect(runs, "the component ran once").toBe(1)
     expect(mesh.position.x, "and its ward ran").toBeCloseTo(2)
     expect(seen.at(-1), "an effect over the same read follows the attach").toBe(true)
+  })
+
+  it("S1: an effect over `mounted()` and `shown()`, made before the attach, follows the ward's `show` once it's attached", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const [open, setOpen] = createSignal(true)
+    const on: Array<boolean> = []
+    const shown: Array<boolean> = []
+    mounted(() => {
+      const crate = createWard({ show: open, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR })
+      createEffect(
+        () => crate.mounted(),
+        (now) => void on.push(now),
+      )
+      createEffect(
+        () => crate.shown(),
+        (now) => void shown.push(now),
+      )
+      stage.attach(mesh, crate)
+    })
+    await frames(14)
+    setOpen(false)
+    await frames(2)
+    expect(shown.at(-1), "its `shown()` follows its `show`").toBe(false)
+    await frames(18)
+    expect(on.at(-1), "its `mounted()` turns as its exit lands").toBe(false)
   })
 })
 
@@ -170,6 +203,37 @@ describe("attach's rules (S2)", () => {
       expect(() => stage.attach(mesh, crate), "attached again").not.toThrow()
     })
   })
+
+  it("S2: a `show` ward is attached again after its attach has ended, and what follows its `stage()` hears both", async () => {
+    const { scene, mesh, stage, frames } = stageOf()
+    const other = meshOf()
+    scene.add(other)
+    const stages: Array<boolean> = []
+    let crate!: StageWard
+    mounted(() => {
+      crate = createWard({ show: () => true, initial: { x: 0 }, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR })
+      createEffect(
+        () => crate.stage() !== undefined,
+        (attached) => void stages.push(attached),
+      )
+    })
+    const end = createRoot((dispose) => {
+      stage.attach(mesh, crate)
+      return dispose
+    })
+    await frames(14)
+    expect(mesh.position.x).toBeCloseTo(1)
+    end()
+    await frames(1)
+    expect(stages.at(-1), "what follows its `stage()` hears the attach end").toBe(false)
+    createRoot((dispose) => {
+      expect(() => stage.attach(other, crate), "a `show` ward attached again").not.toThrow()
+      return dispose
+    })
+    await frames(14)
+    expect(other.position.x, "and it runs on its next Subject").toBeCloseTo(1)
+    expect(stages.at(-1)).toBe(true)
+  })
 })
 
 describe("coming and going (S3)", () => {
@@ -209,6 +273,19 @@ describe("coming and going (S3)", () => {
     expect(shown.visible, "not hidden by its component's end").toBe(true)
   })
 
+  it("S3: a ward whose `show` is off from the start has its Subject hidden at once, and shown as it first comes", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const [open, setOpen] = createSignal(false)
+    mounted(() => {
+      stage.attach(mesh, createWard({ show: open, initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }))
+    })
+    await frames(2)
+    expect(mesh.visible, "off show from the start: hidden").toBe(false)
+    setOpen(true)
+    await frames(3)
+    expect(mesh.visible, "shown as it comes").toBe(true)
+  })
+
   it("S3: given `parent`, it joins the scene while it's on show, leaves once its exit has landed, and joins again", async () => {
     const { scene, stage, frames } = stageOf()
     const board = new Group()
@@ -245,5 +322,28 @@ describe("coming and going (S3)", () => {
     setOpen(false)
     await frames(18)
     expect(disposed.sort()).toEqual(["geometry", "material"])
+  })
+})
+
+describe("the Stage (S2)", () => {
+  it("S2: it reads its scene and its camera now", () => {
+    const { scene, camera, stage } = stageOf()
+    expect(stage.scene()).toBe(scene)
+    expect(stage.camera()).toBe(camera)
+  })
+
+  it("S2: a Subject in no scene, attached with nowhere to join, is said in development; one given `parent`, or in the scene, isn't", () => {
+    const { scene, mesh, stage } = stageOf()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const said = (): number => warn.mock.calls.filter((call) => String(call[0]).includes("is in no scene")).length
+    mounted(() => {
+      stage.attach(mesh, createWard({ animate: { x: 1 } }))
+      stage.attach(meshOf(), createWard({ animate: { x: 1 } }), { parent: scene })
+      expect(said(), "neither is said").toBe(0)
+      stage.attach(meshOf(), createWard({ animate: { x: 1 } }))
+    })
+    if (DEV) expect(said(), "said once, of the one in no scene").toBe(1)
+    else expect(said(), "nothing said in production").toBe(0)
+    warn.mockRestore()
   })
 })

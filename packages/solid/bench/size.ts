@@ -300,7 +300,7 @@ const GATE = 1.01
 // 0.1, 0.2, 0.1 and 0.1, 0.15, 0.19, 0.13 and 0.15 to two places, `t2-stage`'s and `t2-members-features`' 0.15 taken as
 // the tenth below, which holds each: a Stage's ward taking a lifecycle made before it, and core's Frame effects placed
 // by when they were made. No other app grew. `t2-attach` and `t2-attach-features`, a scene wards first, have none yet:
-// theirs are set as the members' apps go (Q35), at 260.3 and 265.1 now, 0.5% and 0.7% over the members' two.
+// theirs are set as the members' apps go (Q35), at 260.5 and 265.5 now, 0.6% and 0.8% over the members' two.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 101.5,
   "s2-slim": 142.6,

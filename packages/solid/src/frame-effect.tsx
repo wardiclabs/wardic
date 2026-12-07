@@ -100,16 +100,14 @@ export const createFrameEffect: FrameEffectOf = (compute, apply) => {
  */
 export const stageFrameEffect =
   (stage: Pick<Stage, "frameEffects">): FrameEffectOf =>
-  (compute, apply) => {
-    if (isServer) return
-    frameEffectIn(stage.frameEffects, compute, apply)
-  }
+  (compute, apply) =>
+    stageFrameEffectMade(stage, compute, apply, undefined)
 
 /**
  * A Frame effect on `stage`'s own Frame effects, in its place among them by when it was made, `made`: one
  * made before its ward had a Stage, and added as its ward is attached (the Stage API rethink's Q25).
  */
-export const stageFrameEffectMade = <T,>(stage: Pick<Stage, "frameEffects">, compute: () => T, apply: (value: T) => void | (() => void), made: number): void => {
+export const stageFrameEffectMade = <T,>(stage: Pick<Stage, "frameEffects">, compute: () => T, apply: (value: T) => void | (() => void), made: number | undefined): void => {
   if (isServer) return
   frameEffectIn(stage.frameEffects, compute, apply, made)
 }

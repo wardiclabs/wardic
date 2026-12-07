@@ -32,7 +32,9 @@ import { type Accessor, createEffect, DEV, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
 import { attachRows, type AttachStage, attachWard, comesAndGoes, type SceneRef, type WardFor } from "../hooks/scene.ts"
 import type { RowsFor } from "../hooks/scene-lists.ts"
+import { ON_SHOW } from "../hooks/stage.ts"
 import type { Row } from "../hooks/wards.ts"
+import { CLIENT_ONLY } from "../solid-reactivity.ts"
 import type { StageSubject } from "../stage.ts"
 
 /** Where an attached Subject sits in the scene (Q3, Q5). */
@@ -108,25 +110,33 @@ const joiningOf = (stage: Pick<RoundStage, "member">, options: AttachOptions | u
   return [stage.member(options).ref as unknown as SceneRef<AttachStage>]
 }
 
+/** `subject` hidden, and kept as one this attach hid: what it shows again as it comes back. */
+const hide = (subject: unknown, hidden: WeakSet<object>): void => {
+  if (!isObject3D(subject)) return
+  subject.visible = false
+  hidden.add(subject)
+}
+
 /**
- * A ward's Subject hidden once its exit has landed, and shown again as it comes back (Q5, Q29): `visible`
- * written at those two moments alone, on the Subject it has then. A ward on show from the start writes
- * nothing; one hidden from the start is hidden at once.
+ * A ward's Subject hidden once it's off show, its exit landed, and shown again as it comes back (Q5,
+ * Q29): `visible` written at those two moments alone. It follows the Subject the ward has on show: one
+ * that's there no more is hidden, a presence's last value's as the next one's takes its place too, and
+ * one it hid is shown as it's back. A ward on show from the start writes nothing, one off show from the
+ * start has its Subject hidden at once, and nothing is written as its owner ends.
  */
-const hiding = (ward: { readonly mounted: Accessor<boolean> }, given: unknown): void => {
+const hiding = (ward: { readonly [ON_SHOW]: Accessor<object | undefined> }, given: unknown): void => {
   const hidden = new WeakSet<object>()
+  let last: object | undefined
+  // What it has on show, read as the effect is made: off show from the start, its Subject is hidden now.
+  if (Predicate.isUndefined(untrack(ward[ON_SHOW]))) hide(subjectNow(given), hidden)
   createEffect(
-    () => ward.mounted(),
-    (mounted) => {
-      const subject = subjectNow(given)
-      if (!isObject3D(subject)) return
-      if (!mounted) {
-        subject.visible = false
-        hidden.add(subject)
-        return
-      }
-      if (hidden.delete(subject)) subject.visible = true
+    () => ward[ON_SHOW](),
+    (now) => {
+      if (last !== now) hide(last, hidden)
+      last = now
+      if (Predicate.isNotUndefined(now) && hidden.delete(now) && isObject3D(now)) now.visible = true
     },
+    CLIENT_ONLY,
   )
 }
 
@@ -144,7 +154,7 @@ export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewin
     if (isServer) return
     attachWard(made as unknown as AttachStage, subject, ward, joiningOf(made, options))
     // With nowhere to join, a Subject that goes is hidden, where it is.
-    if (!joins(options) && comesAndGoes(ward)) hiding(ward as { readonly mounted: Accessor<boolean> }, subject)
+    if (!joins(options) && comesAndGoes(ward)) hiding(ward as { readonly [ON_SHOW]: Accessor<object | undefined> }, subject)
     if (DEV) checkInScene(subjectNow(subject), viewing.scene(), options)
   }
   const attachEach = (rows: unknown, subjectOf: (row: never) => unknown, options?: AttachOptions): void => {
