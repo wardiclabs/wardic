@@ -271,7 +271,7 @@ export type Child = Html | string
 /**
  * `w.Presence(options)`'s options (ADR-0071 decision 29; Motion's `AnimatePresence` props, `@wardic/solid`'s
  * `AnimatePresence`'s), on the leavers' parent. Each is read as it's needed: `mode` and
- * `presenceAffectsLayout` at each change, `custom` and the anchors as a child leaves, `initial` as a
+ * `presenceAffectsLayout` at each change, `custom`, the anchors and `inert` as a child leaves, `initial` as a
  * child mounts, `propagate` once.
  */
 export interface PresenceOptions<Message = never> {
@@ -295,6 +295,12 @@ export interface PresenceOptions<Message = never> {
   readonly anchorX?: PresenceController.PopAnchors["x"] | undefined
   /** Where `"popLayout"` pins a leaver: by its top or bottom; the top by default. */
   readonly anchorY?: PresenceController.PopAnchors["y"] | undefined
+  /**
+   * `true`: each child that leaves is inert while its exit runs: it takes no clicks, which pass to what's
+   * beneath it, no focus, and isn't read out. Return the focus yourself. Wardic's own.
+   */
+  // #1109.
+  readonly inert?: boolean | undefined
 }
 
 /**

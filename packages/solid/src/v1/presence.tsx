@@ -112,6 +112,13 @@ export interface AnimatePresenceProps {
    * once.
    */
   readonly propagate?: boolean
+  /**
+   * `true`: each child that leaves is inert while its exit runs, so it takes no clicks, which pass to what's
+   * beneath it, no focus, and isn't read out. Return the focus to where it belongs yourself. Read as each
+   * child leaves. Wardic's own: Motion's sets nothing.
+   */
+  // #1109.
+  readonly inert?: boolean | undefined
 }
 
 /**
@@ -151,6 +158,7 @@ export function AnimatePresence(props: AnimatePresenceProps): JSX.Element {
     anchorX: () => untrack(() => props.anchorX),
     anchorY: () => untrack(() => props.anchorY),
     presenceAffectsLayout: () => untrack(() => props.presenceAffectsLayout),
+    inert: () => untrack(() => props.inert),
     release: () => release(),
   })
   // `initial={false}` (#134): the children set up with this first render start at their

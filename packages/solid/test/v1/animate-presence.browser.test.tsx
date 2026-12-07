@@ -120,3 +120,28 @@ describe("AnimatePresence — single child, parent-driven exit", () => {
     expect(Number(trackedNode(container)!.style.opacity)).toBeCloseTo(1, 1)
   })
 })
+
+describe("AnimatePresence inert (#1109)", () => {
+  it("(d) with inert, the leaving node is inert while its exit runs", async () => {
+    const [visible, setVisible] = createSignal(true)
+    const { container } = render(() => (
+      <WardicProvider env={DomLive}>
+        <AnimatePresence inert>
+          <Show when={visible()}>
+            <wardic.div data-presence initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: "tween", duration: 0.4 }}>
+              x
+            </wardic.div>
+          </Show>
+        </AnimatePresence>
+      </WardicProvider>
+    ))
+    await until(() => Number(trackedNode(container)!.style.opacity) >= 0.99)
+    const leaving = trackedNode(container)!
+    expect(leaving.inert, "not while shown").toBe(false)
+    setVisible(false)
+    await raf()
+    expect(leaving.isConnected, "retained as it leaves").toBe(true)
+    expect(leaving.inert, "inert as it leaves").toBe(true)
+    await until(() => !leaving.isConnected)
+  })
+})
