@@ -11,7 +11,7 @@
  * function Scene() {
  *   const vase = createWard(lifts)
  *   const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
- *   stage.attach(piece, vase)
+ *   stage.attach(vase, piece)
  *   createFrameEffect(vase.read("y"), (y) => shadow.scale.setScalar(1 - y))
  *   return <div class="viewport" ref={stage} />
  * }
@@ -20,8 +20,9 @@
  * - **Before a ward is attached** nothing moves: a read gives its runes' `initial` for that name, else the
  *   key's identity, else `undefined`; `next`, `each`, `when` and `on` wait; and `animate(ward, …)` starts
  *   nothing, resolves at once and says so once in development.
- * - **`stage.attach(subject, ward, options?)`** gives a ward its Subject, and
- *   `stage.attachEach(rows, (row) => subject, options?)` a list's rows each their own (`./stage.ts`).
+ * - **`stage.attach(ward, subject, options?)`** gives a ward its Subject, and
+ *   `stage.attach(rows, (row) => subject, options?)` a list's rows each their own: one call, what's
+ *   attached first (`./stage.ts`).
  * - **Its hooks are imports,** with no feature to give for them: `createWards`, `createPresence`,
  *   `createFrameEffect`, `animate`, `createGrip`. A scene carries the code of those it imports.
  * - **A ward's `drag` is its Stage's `stageDrag`:** `createStage({ …, features: [stageDrag] })`. A scene
@@ -43,7 +44,7 @@ import type { ThreeStage } from "./stage.ts"
 
 export { stageDrag } from "@wardic/three/solid"
 export type { RendererLike, StageOptions } from "@wardic/three/solid"
-export type { AttachEachOf, AttachOf, AttachOptions, ThreeStage } from "./stage.ts"
+export type { AttachOf, AttachOptions, ThreeStage } from "./stage.ts"
 export { createStage } from "./stage.ts"
 export * as TestStage from "./test-stage.ts"
 
@@ -69,12 +70,12 @@ export const animate: SceneAnimateOf = sceneAnimate
  */
 export const createFrameEffect = createSceneFrameEffect as SceneFrameEffectOf<Pick<ThreeStage, "attach">>
 
-/** `createWards(list, ...runes)`: a list's rows, each a ward, attached by `stage.attachEach(rows, (row) => subject)`. */
+/** `createWards(list, ...runes)`: a list's rows, each a ward, attached by `stage.attach(rows, (row) => subject)`. */
 export const createWards = createSceneWards as unknown as SceneWardsOf<ThreeStage>
 
 /**
  * `createPresence(ward, value)`: one value at a time on `ward`, the last one gone before the next one comes.
- * It returns the value on show, for the ward's Subject to follow: `stage.attach(() => SHAPES[shown()], ward)`.
+ * It returns the value on show, for the ward's Subject to follow: `stage.attach(ward, () => SHAPES[shown()])`.
  */
 export const createPresence: ScenePresenceOf = createScenePresence
 

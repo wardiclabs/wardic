@@ -814,7 +814,7 @@ scene.add(mesh)
 const camera = new PerspectiveCamera(45, 1, 0.1, 100)
 const App = () => {
   const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
-  stage.attach(mesh, createWard({ initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } }))
+  stage.attach(createWard({ initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } }), mesh)
   return <div ref={stage} />
 }
 render(() => <App />, document.body)
@@ -838,14 +838,14 @@ const items = [piece(), piece(), piece()]
 const App = () => {
   const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera, features: [stageDrag] })
   const dragged = createWard({ drag: "x" })
-  stage.attach(crate, dragged)
-  stage.attach(handle, createWard(createGrip(dragged)))
+  stage.attach(dragged, crate)
+  stage.attach(createWard(createGrip(dragged)), handle)
   const rows = createWards(() => items, { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
-  stage.attachEach(rows, (row) => row.item, { parent: scene })
+  stage.attach(rows, (row) => row.item, { parent: scene })
   const label = piece()
   const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
   const shown = createPresence(swaps, () => 1)
-  stage.attach(() => label, swaps, { parent: scene })
+  stage.attach(swaps, () => label, { parent: scene })
   return <div ref={stage}>{rows().length}{String(Boolean(shown()))}</div>
 }
 render(() => <App />, document.body)

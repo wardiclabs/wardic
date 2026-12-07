@@ -33,7 +33,7 @@ describe("a ward that drags (S7)", () => {
   it("S7: on a Stage given `stageDrag`, it drags from the start", async () => {
     const { mesh, stage, frames } = stageOf([stageDrag])
     mounted(() => {
-      stage.attach(mesh, createWard({ drag: "x" }))
+      stage.attach(createWard({ drag: "x" }), mesh)
     })
     await frames(1)
     await dragFrom(stage, mesh, frames, 80)
@@ -45,7 +45,7 @@ describe("a ward that drags (S7)", () => {
     let said: unknown
     mounted(() => {
       try {
-        stage.attach(mesh, createWard({ drag: "x" }))
+        stage.attach(createWard({ drag: "x" }), mesh)
       } catch (error) {
         said = error
       }
@@ -66,8 +66,8 @@ describe("a grip (S7)", () => {
     mesh.add(knob)
     mounted(() => {
       const crate = createWard({ drag: "x" })
-      stage.attach(mesh, crate)
-      stage.attach(knob, createWard(createGrip(crate)))
+      stage.attach(crate, mesh)
+      stage.attach(createWard(createGrip(crate)), knob)
     })
     await frames(2)
     await dragFrom(stage, mesh, frames, 80)

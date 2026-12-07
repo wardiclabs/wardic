@@ -4,7 +4,7 @@
  *
  *     const vase = createWard(lifts)
  *     const stage = createStage({ renderer, scene, camera })
- *     stage.attach(piece, vase)
+ *     stage.attach(vase, piece)
  *
  * - **Its lifecycle is its own from the start.** `next`, `each`, `when` and `on` wait on it before it has
  *   a Subject, and its Stage's ward tells it from the moment it's attached (`stage-ward.tsx`'s `LATE`).
@@ -195,15 +195,15 @@ export const INTERNAL: unique symbol = Symbol("wardic.scene")
 /** Where a ward's own accessor keeps the ward it reads: what a Frame effect finds its Stage by (Q7). */
 export const WARD_OF: unique symbol = Symbol("wardic.scene.wardOf")
 
-const NOT_A_WARD = "attach(subject, ward): give it a ward `createWard` made."
-const ATTACHED_TWICE = "attach(subject, ward): this ward has a Subject already. A ward moves one Subject at a time: make another ward for another Subject."
-const SUBJECT_TAKEN = "attach(subject, ward): this Subject has a ward already. Two wards on one Subject would move the same values: give that ward the runes of both."
-const SUBJECT_KEY = "createWard: a scene's ward takes no `subject`. Its Stage gives it one: `stage.attach(subject, ward)`."
+const NOT_A_WARD = "attach(ward, subject): give it a ward `createWard` made, or the rows `createWards` gave, then where each goes."
+const ATTACHED_TWICE = "attach(ward, subject): this ward has a Subject already. A ward moves one Subject at a time: make another ward for another Subject."
+const SUBJECT_TAKEN = "attach(ward, subject): this Subject has a ward already. Two wards on one Subject would move the same values: give that ward the runes of both."
+const SUBJECT_KEY = "createWard: a scene's ward takes no `subject`. Its Stage gives it one: `stage.attach(ward, subject)`."
 const NO_ATOM = "ward.atom(name): this ward isn't attached yet, so it has no Subject whose value to hold. Read it once `stage.attach` has given it one."
 const RUN_BEFORE_ATTACH =
-  "animate(ward, …): the ward isn't attached, so it has no Subject to animate: the run starts nothing and resolves at once. Start it after `stage.attach(subject, ward)`, or give the ward the target as a rune's `animate`."
+  "animate(ward, …): the ward isn't attached, so it has no Subject to animate: the run starts nothing and resolves at once. Start it after `stage.attach(ward, subject)`, or give the ward the target as a rune's `animate`."
 const NOT_A_SCENE_WARD =
-  "animate(ward, …): give it a ward `createWard` made, as a sequence's step too. A Subject that's only animated this way gets one: `const lid = createWard()`, then `stage.attach(subject, lid)`."
+  "animate(ward, …): give it a ward `createWard` made, as a sequence's step too. A Subject that's only animated this way gets one: `const lid = createWard()`, then `stage.attach(lid, subject)`."
 
 /** A scene's ward's reads of its gestures and its motion: what its Subject has, with no focus and no viewport. */
 const GESTURE_READS = ["hovering", "pressing", "dragging", "animating"] as const
@@ -490,7 +490,7 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
  * `attach`'s own half (Q2): `ward` attached on `stage` to `subject`, with what its Stage runs on its Subject
  * beside its runes' `ref`s (`refs`: where it joins the scene). At once, until the owner it's called under ends.
  */
-export const attachWard = (stage: AttachStage, subject: unknown, ward: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>): void => {
+export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>): void => {
   const internal = internalOf(ward)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
   internal.attach(stage, subject, refs)
@@ -500,17 +500,17 @@ export const attachWard = (stage: AttachStage, subject: unknown, ward: unknown, 
 export const ROWS: unique symbol = Symbol("wardic.scene.rows")
 
 /** How a list's rows are attached: each row's ward to what `subjectOf` gives for it, by `attachOne`, as the row is made. */
-export type AttachingRows = (subjectOf: (row: never) => unknown, attachOne: (subject: unknown, ward: object) => void) => void
+export type AttachingRows = (subjectOf: (row: never) => unknown, attachOne: (ward: object, subject: unknown) => void) => void
 
-const NOT_ROWS = "attachEach(rows, subjectOf): give it the rows `createWards` gave."
+/** Whether `attached` is a list's rows, which `createWards` gave: what `attach` tells from a ward. */
+export const isRows = (attached: unknown): boolean => Predicate.hasProperty(attached, ROWS)
 
 /**
- * `attachEach`'s own half (Q6): `rows`, a list `createWards` gave, each row's ward attached to what
- * `subjectOf` gives for it by `attachOne`, its Stage's own attach. At once, until the owner it's called under ends.
+ * `attach`'s own half for a list's rows (Q6): each row's ward attached to what `subjectOf` gives for it by
+ * `attachOne`, its Stage's own attach of a ward. At once, until the owner it's called under ends.
  */
-export const attachRows = (rows: unknown, subjectOf: (row: never) => unknown, attachOne: (subject: unknown, ward: object) => void): void => {
-  if (!Predicate.hasProperty(rows, ROWS)) throw new Error(NOT_ROWS)
-  ;(rows[ROWS] as AttachingRows)(subjectOf, attachOne)
+export const attachRows = (rows: unknown, subjectOf: (row: never) => unknown, attachOne: (ward: object, subject: unknown) => void): void => {
+  ;(rows as { readonly [ROWS]: AttachingRows })[ROWS](subjectOf, attachOne)
 }
 
 /** Whether what's attached comes and goes, by a `show`: its Stage hides it as it goes (Q5). */

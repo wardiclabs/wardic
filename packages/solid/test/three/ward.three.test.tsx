@@ -43,7 +43,7 @@ describe("a ward before and after its attach (S1)", () => {
     let crate!: StageWard
     mounted(() => {
       crate = createWard({ initial: { x: 0.5 }, animate: { x: 2 }, transition: LINEAR })
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
       expect(untrack(crate.stage), "its Stage at once").toBe(stage)
     })
     await frames(1)
@@ -63,7 +63,7 @@ describe("a ward before and after its attach (S1)", () => {
       void crate.next("settled").then(() => heard.push("next"))
       crate.on("hoverStart", () => heard.push("on"))
       createEffect(crate.when("hoverStart"), () => void heard.push("when"))
-      attach = () => stage.attach(mesh, crate)
+      attach = () => stage.attach(crate, mesh)
     })
     await frames(14)
     expect(heard, "nothing before the attach").toEqual([])
@@ -86,7 +86,7 @@ describe("a ward before and after its attach (S1)", () => {
         settledAtOnce = true
       })
       void animate(crate, { x: 3 }, LINEAR)
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
     })
     await frames(2)
     expect(settledAtOnce, "resolved at once").toBe(true)
@@ -115,7 +115,7 @@ describe("a ward before and after its attach (S1)", () => {
         () => crate.stage() !== undefined,
         (attached) => void seen.push(attached),
       )
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
     })
     await frames(14)
     expect(runs, "the component ran once").toBe(1)
@@ -138,7 +138,7 @@ describe("a ward before and after its attach (S1)", () => {
         () => crate.shown(),
         (now) => void shown.push(now),
       )
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
     })
     await frames(14)
     setOpen(false)
@@ -154,18 +154,27 @@ describe("attach's rules (S2)", () => {
     const { mesh, stage } = stageOf()
     mounted(() => {
       const crate = createWard({ animate: { x: 1 } })
-      stage.attach(mesh, crate)
-      expect(() => stage.attach(meshOf(), crate), "a second attach of the ward").toThrow(/has a Subject already/)
-      expect(() => stage.attach(mesh, createWard({ animate: { y: 1 } })), "a second ward on the Subject").toThrow(/has a ward already/)
+      stage.attach(crate, mesh)
+      expect(() => stage.attach(crate, meshOf()), "a second attach of the ward").toThrow(/has a Subject already/)
+      expect(() => stage.attach(createWard({ animate: { y: 1 } }), mesh), "a second ward on the Subject").toThrow(/has a ward already/)
     })
   })
 
   it("S2: it returns nothing, and a ward given a `subject` is refused", () => {
     const { mesh, stage } = stageOf()
     mounted(() => {
-      expect(stage.attach(mesh, createWard()), "nothing").toBeUndefined()
+      expect(stage.attach(createWard(), mesh), "nothing").toBeUndefined()
       const keyed = createWard({ subject: meshOf() } as never)
-      expect(() => stage.attach(meshOf(), keyed)).toThrow(/takes no `subject`/)
+      expect(() => stage.attach(keyed, meshOf())).toThrow(/takes no `subject`/)
+    })
+  })
+
+  it("S2: what's attached comes first: a Subject there, its ward after it, is refused", () => {
+    const { mesh, stage } = stageOf()
+    mounted(() => {
+      const crate = createWard({ animate: { x: 1 } })
+      expect(() => stage.attach(mesh as never, crate as never), "the Subject first").toThrow(/give it a ward `createWard` made, or the rows/)
+      expect(() => stage.attach(crate, mesh), "the ward is still free to attach").not.toThrow()
     })
   })
 
@@ -176,7 +185,7 @@ describe("attach's rules (S2)", () => {
     const [which, setWhich] = createSignal(mesh)
     // eslint-disable-next-line solid/reactivity -- a component's body: the accessor itself is the Subject the ward follows
     mounted(() => {
-      stage.attach(which, createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR }))
+      stage.attach(createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR }), which)
     })
     await frames(14)
     expect(mesh.position.x).toBeCloseTo(1)
@@ -192,7 +201,7 @@ describe("attach's rules (S2)", () => {
       crate = createWard({ animate: { x: 1 }, transition: LINEAR })
     })
     const end = createRoot((dispose) => {
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
       return dispose
     })
     await frames(14)
@@ -200,7 +209,7 @@ describe("attach's rules (S2)", () => {
     end()
     expect(untrack(crate.stage), "its Stage gone with the attach").toBeUndefined()
     createRoot(() => {
-      expect(() => stage.attach(mesh, crate), "attached again").not.toThrow()
+      expect(() => stage.attach(crate, mesh), "attached again").not.toThrow()
     })
   })
 
@@ -218,7 +227,7 @@ describe("attach's rules (S2)", () => {
       )
     })
     const end = createRoot((dispose) => {
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
       return dispose
     })
     await frames(14)
@@ -227,7 +236,7 @@ describe("attach's rules (S2)", () => {
     await frames(1)
     expect(stages.at(-1), "what follows its `stage()` hears the attach end").toBe(false)
     createRoot((dispose) => {
-      expect(() => stage.attach(other, crate), "a `show` ward attached again").not.toThrow()
+      expect(() => stage.attach(crate, other), "a `show` ward attached again").not.toThrow()
       return dispose
     })
     await frames(14)
@@ -241,7 +250,7 @@ describe("coming and going (S3)", () => {
     const { mesh, stage, frames } = stageOf()
     const [open, setOpen] = createSignal(true)
     mounted(() => {
-      stage.attach(mesh, createWard({ show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR }))
+      stage.attach(createWard({ show: open, initial: { x: 0 }, animate: { x: 1 }, exit: { x: -1 }, transition: LINEAR }), mesh)
     })
     await frames(14)
     expect(mesh.visible).toBe(true)
@@ -263,8 +272,8 @@ describe("coming and going (S3)", () => {
     // The app's own choice, which the attach leaves alone.
     mesh.visible = false
     const end = mounted(() => {
-      stage.attach(mesh, createWard({ show: () => true, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }))
-      stage.attach(shown, createWard({ show: () => true, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }))
+      stage.attach(createWard({ show: () => true, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }), mesh)
+      stage.attach(createWard({ show: () => true, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }), shown)
     })
     await frames(14)
     expect(mesh.visible, "not shown by the attach").toBe(false)
@@ -277,7 +286,7 @@ describe("coming and going (S3)", () => {
     const { mesh, stage, frames } = stageOf()
     const [open, setOpen] = createSignal(false)
     mounted(() => {
-      stage.attach(mesh, createWard({ show: open, initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }))
+      stage.attach(createWard({ show: open, initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }), mesh)
     })
     await frames(2)
     expect(mesh.visible, "off show from the start: hidden").toBe(false)
@@ -293,7 +302,7 @@ describe("coming and going (S3)", () => {
     const card = meshOf()
     const [open, setOpen] = createSignal(true)
     mounted(() => {
-      stage.attach(card, createWard({ show: open, initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }), { parent: board })
+      stage.attach(createWard({ show: open, initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }), card, { parent: board })
     })
     await frames(14)
     expect(card.parent, "joined its parent").toBe(board)
@@ -315,7 +324,7 @@ describe("coming and going (S3)", () => {
     card.material.addEventListener("dispose", () => disposed.push("material"))
     const [open, setOpen] = createSignal(true)
     mounted(() => {
-      stage.attach(card, createWard({ show: open, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }), { parent: scene, dispose: true })
+      stage.attach(createWard({ show: open, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR }), card, { parent: scene, dispose: true })
     })
     await frames(14)
     expect(disposed).toEqual([])
@@ -337,10 +346,10 @@ describe("the Stage (S2)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const said = (): number => warn.mock.calls.filter((call) => String(call[0]).includes("is in no scene")).length
     mounted(() => {
-      stage.attach(mesh, createWard({ animate: { x: 1 } }))
-      stage.attach(meshOf(), createWard({ animate: { x: 1 } }), { parent: scene })
+      stage.attach(createWard({ animate: { x: 1 } }), mesh)
+      stage.attach(createWard({ animate: { x: 1 } }), meshOf(), { parent: scene })
       expect(said(), "neither is said").toBe(0)
-      stage.attach(meshOf(), createWard({ animate: { x: 1 } }))
+      stage.attach(createWard({ animate: { x: 1 } }), meshOf())
     })
     if (DEV) expect(said(), "said once, of the one in no scene").toBe(1)
     else expect(said(), "nothing said in production").toBe(0)

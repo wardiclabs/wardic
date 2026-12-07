@@ -22,7 +22,7 @@ describe("a rune reaches its Stage (S4)", () => {
       },
     })
     mounted(() => {
-      stage.attach(mesh, createWard(marks, { show: open, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }))
+      stage.attach(createWard(marks, { show: open, animate: { x: 1 }, exit: { x: 0 }, transition: LINEAR }), mesh)
     })
     await frames(1)
     expect(handed[0], "its Subject").toBe(mesh)
@@ -58,7 +58,7 @@ describe("a rune reaches its Stage (S4)", () => {
     mounted(() => {
       const handle = createWard(listens)
       expect(calls, "called as the ward is made, before any Stage").toBe(1)
-      attach = () => stage.attach(mesh, handle)
+      attach = () => stage.attach(handle, mesh)
       attach()
     })
     await frames(14)

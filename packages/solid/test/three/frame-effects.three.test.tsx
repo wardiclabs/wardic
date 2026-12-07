@@ -41,7 +41,7 @@ describe("a Frame effect's Stage (S5)", () => {
       )
       createFrameEffect(stage, speed, (now) => void speeds.push(now))
       expect(() => createFrameEffect(speed, () => undefined), "no ward read").toThrow(/read no ward/)
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
     })
     await frames(14)
     expect(seen.at(-1), "the compute followed the ward on its Stage").toBeCloseTo(2)
@@ -56,12 +56,12 @@ describe("a Frame effect's Stage (S5)", () => {
     mounted(() => {
       const a = createWard({ animate: { x: 1 } })
       const b = createWard({ animate: { x: 1 } })
-      second.stage.attach(second.mesh, b)
+      second.stage.attach(b, second.mesh)
       createFrameEffect(
         () => (a.read("x")() as number) + (b.read("x")() as number),
         () => undefined,
       )
-      expect(() => first.stage.attach(first.mesh, a)).toThrow(/two Stages/)
+      expect(() => first.stage.attach(a, first.mesh)).toThrow(/two Stages/)
     })
   })
 
@@ -76,8 +76,8 @@ describe("a Frame effect's Stage (S5)", () => {
         () => undefined,
       )
       // The ward it read first is attached first, and the other to another Stage after it.
-      first.stage.attach(first.mesh, a)
-      expect(() => second.stage.attach(second.mesh, b)).toThrow(/two Stages/)
+      first.stage.attach(a, first.mesh)
+      expect(() => second.stage.attach(b, second.mesh)).toThrow(/two Stages/)
     })
   })
 
@@ -89,7 +89,7 @@ describe("a Frame effect's Stage (S5)", () => {
     mounted(() => {
       a = createWard({ initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR })
       const b = createWard({ animate: { x: 1 } })
-      second.stage.attach(second.mesh, b)
+      second.stage.attach(b, second.mesh)
       createFrameEffect(
         () => (a.read("x")() as number) + (b.read("x")() as number),
         () => undefined,
@@ -97,14 +97,14 @@ describe("a Frame effect's Stage (S5)", () => {
       createFrameEffect(a.read("x"), (x) => void ran.push(x as number))
     })
     const end = createRoot((dispose) => {
-      expect(() => first.stage.attach(first.mesh, a)).toThrow(/two Stages/)
+      expect(() => first.stage.attach(a, first.mesh)).toThrow(/two Stages/)
       return dispose
     })
     await first.frames(14)
     expect(ran.at(-1), "the Frame effect made after the one that threw runs").toBeCloseTo(1)
     end()
     createRoot((dispose) => {
-      expect(() => first.stage.attach(first.mesh, a), "attached again once its owner has ended").not.toThrow()
+      expect(() => first.stage.attach(a, first.mesh), "attached again once its owner has ended").not.toThrow()
       return dispose
     })
   })
@@ -118,7 +118,7 @@ describe("a Frame effect's Stage (S5)", () => {
         () => crate.hovering(),
         (now) => void seen.push(now),
       )
-      stage.attach(mesh, crate)
+      stage.attach(crate, mesh)
     })
     await frames(2)
     stage.pointer.over(mesh)
@@ -150,7 +150,7 @@ describe("a Frame effect's Stage (S5)", () => {
       createFrameEffect(crate.read("x"), (x) => void ran.push(x as number))
       dispose()
     })
-    createRoot(() => stage.attach(mesh, crate))
+    createRoot(() => stage.attach(crate, mesh))
     await frames(14)
     expect(mesh.position.x, "the ward ran").toBeCloseTo(1)
     expect(ran, "the ended Frame effect didn't").toEqual([])
@@ -165,7 +165,7 @@ describe("a Stage's Frame effects run in the order they were made (S5)", () => {
       const dial = createWard({ animate: { x: 0 } })
       createFrameEffect(dial.when("pan"), (pan) => void ran.push(`pan ${pan.offset.x}`))
       createFrameEffect(dial.when("panEnd"), () => void ran.push("panEnd"))
-      stage.attach(mesh, dial)
+      stage.attach(dial, mesh)
     })
     await frames(1)
     await quickPan(stage, mesh, frames)
@@ -177,7 +177,7 @@ describe("a Stage's Frame effects run in the order they were made (S5)", () => {
     const ran: Array<string> = []
     mounted(() => {
       const dial = createWard({ animate: { x: 0 } })
-      stage.attach(mesh, dial)
+      stage.attach(dial, mesh)
       createFrameEffect(dial.when("pan"), (pan) => void ran.push(`pan ${pan.offset.x}`))
       createFrameEffect(dial.when("panEnd"), () => void ran.push("panEnd"))
     })
@@ -209,8 +209,8 @@ describe("a Stage's Frame effects run in the order they were made (S5)", () => {
         () => [a.stage(), tick()] as const,
         () => void ran.push("a third"),
       )
-      stage.attach(other, b)
-      stage.attach(mesh, a)
+      stage.attach(b, other)
+      stage.attach(a, mesh)
     })
     await frames(2)
     ran.length = 0
@@ -228,8 +228,8 @@ describe("animate takes wards (S5)", () => {
     mounted(() => {
       const a = createWard()
       const b = createWard()
-      stage.attach(mesh, a)
-      stage.attach(other, b)
+      stage.attach(a, mesh)
+      stage.attach(b, other)
       void animate([
         [a, { x: 1 }, LINEAR],
         [b, { y: 1 }, LINEAR],
@@ -248,7 +248,7 @@ describe("animate takes wards (S5)", () => {
     scene.add(other)
     mounted(() => {
       const a = createWard()
-      stage.attach(mesh, a)
+      stage.attach(a, mesh)
       expect(() => animate([[other, { y: 1 }, LINEAR]] as never)).toThrow(/give it a ward/)
       expect(() =>
         animate([

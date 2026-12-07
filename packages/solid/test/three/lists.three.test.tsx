@@ -1,7 +1,7 @@
 // `@wardic/solid/three`'s lists and presence (S6; the Stage API rethink's Q6, Q14, Q30), on `TestStage` in
 // Node, on both of Solid's builds.
 //
-// - S6: a list's rows, attached by `stage.attachEach(rows, (row) => subject, { parent })`: none before the
+// - S6: a list's rows, attached by `stage.attach(rows, (row) => subject, { parent })`: none before the
 //   attach; each joins `parent` as it's made and leaves once its exit has landed; a row's ward has its
 //   `stage()`; a row's own target follows its place; with no `parent`, a row that goes is hidden.
 // - S6: rows read bare in their component's body, then attached: the component runs once. Rows are
@@ -28,7 +28,7 @@ describe("a list's rows (S6)", () => {
     mounted(() => {
       const made = createWards(crates, (row) => ({ animate: () => ({ scale: 1, x: row.index() }) }), { initial: { scale: 0 }, exit: { scale: 0 }, transition: LINEAR })
       expect(untrack(made), "no rows before the attach").toEqual([])
-      stage.attachEach(made, (row) => row.item, { parent: shelf })
+      stage.attach(made, (row) => row.item, { parent: shelf })
       rendered(made)
       rows = made
     })
@@ -55,7 +55,7 @@ describe("a list's rows (S6)", () => {
     const [crates, setCrates] = createSignal<ReadonlyArray<Mesh>>([first, second])
     mounted(() => {
       const made = createWards(crates, { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR })
-      stage.attachEach(made, (row) => row.item)
+      stage.attach(made, (row) => row.item)
       rendered(made)
     })
     await frames(14)
@@ -80,7 +80,7 @@ describe("a list's rows (S6)", () => {
         () => rows().length,
         (count) => void counts.push(count),
       )
-      stage.attachEach(rows, (row) => row.item, { parent: scene })
+      stage.attach(rows, (row) => row.item, { parent: scene })
     })
     await frames(4)
     expect(runs, "the component ran once").toBe(1)
@@ -95,8 +95,8 @@ describe("a list's rows (S6)", () => {
       rows = createWards(() => crates, { animate: { x: 1 } })
     })
     const end = createRoot((dispose) => {
-      stage.attachEach(rows, (row) => row.item, { parent: scene })
-      expect(() => stage.attachEach(rows, (row) => row.item, { parent: scene })).toThrow(/attached already/)
+      stage.attach(rows, (row) => row.item, { parent: scene })
+      expect(() => stage.attach(rows, (row) => row.item, { parent: scene })).toThrow(/attached already/)
       rendered(rows)
       return dispose
     })
@@ -105,7 +105,7 @@ describe("a list's rows (S6)", () => {
     end()
     expect(untrack(rows), "no rows once their attach has ended").toEqual([])
     createRoot((dispose) => {
-      expect(() => stage.attachEach(rows, (row) => row.item, { parent: scene }), "attached again").not.toThrow()
+      expect(() => stage.attach(rows, (row) => row.item, { parent: scene }), "attached again").not.toThrow()
       rendered(rows)
       return dispose
     })
@@ -124,7 +124,7 @@ describe("a list's rows (S6)", () => {
     })
     mounted(() => {
       const rows = createWards(() => crates, { initial: { x: 0 }, animate: { x: 1 }, transition: LINEAR }, watched)
-      stage.attachEach(rows, (row) => row.item, { parent: scene })
+      stage.attach(rows, (row) => row.item, { parent: scene })
       rendered(rows)
     })
     await frames(16)
@@ -144,12 +144,12 @@ describe("a presence (S6)", () => {
       const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR })
       const now = createPresence(swaps, shape)
       stage.attach(
+        swaps,
         () => {
           const value = now()
           if (value === undefined) return undefined
           return SHAPES[value]
         },
-        swaps,
         { parent: shapes },
       )
       rendered(now)
@@ -182,7 +182,7 @@ describe("a presence (S6)", () => {
       const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR })
       const now = createPresence(swaps, shape)
       // eslint-disable-next-line solid/reactivity -- the accessor itself is the Subject the ward follows
-      stage.attach(() => SHAPES[now() ?? "box"], swaps)
+      stage.attach(swaps, () => SHAPES[now() ?? "box"])
       rendered(now)
     })
     await frames(14)
@@ -207,7 +207,7 @@ describe("a presence (S6)", () => {
     mounted(() => {
       const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 }, transition: LINEAR })
       const now = createPresence(swaps, { value: item, key: (each) => each.id })
-      stage.attach(tile, swaps)
+      stage.attach(swaps, tile)
       rendered(now)
       shown = now
     })
@@ -227,7 +227,7 @@ describe("a presence (S6)", () => {
       createPresence(taken, () => 1)
       expect(() => createPresence(taken, () => 2), "taken already").toThrow(/taken already|`show` of its own/)
       const attached = createWard()
-      stage.attach(mesh, attached)
+      stage.attach(attached, mesh)
       expect(() => createPresence(attached, () => 1), "attached already").toThrow(/before .* attached|attached already/)
     })
   })

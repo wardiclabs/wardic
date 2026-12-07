@@ -4,8 +4,8 @@
  *
  *     const crate = createWard({ drag: "x" })
  *     const grip = createWard(createGrip(crate))
- *     stage.attach(mesh, crate)
- *     stage.attach(knob, grip)
+ *     stage.attach(crate, mesh)
+ *     stage.attach(grip, knob)
  *
  * Its row is read as the grip's Subject comes on show: attach the row before its grips. Apart from
  * `scene.ts`, so a scene with no grip carries none of it.

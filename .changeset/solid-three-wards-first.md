@@ -9,11 +9,11 @@ import { createStage, createWard } from "@wardic/solid/three"
 
 const vase = createWard({ whileHover: { y: 0.12 } })
 const stage = createStage({ renderer, scene, camera })
-stage.attach(piece, vase)
+stage.attach(vase, piece)
 ```
 
 - **`createWard(...runes)`** and `createRune`, as on the page. Before a ward is attached nothing moves: a read gives its runes' `initial` for that name, else the key's identity, else `undefined`; `next`, `each`, `when` and `on` wait; and `animate(ward, …)` starts nothing, resolves at once and says so once in development.
-- **`stage.attach(subject, ward, options?)`** is the only way a ward gets its Subject: at once, until the owner it's called under ends. One Subject a ward and one ward a Subject; the Subject may be an accessor.
+- **`stage.attach(ward, subject, options?)`** is the only way a ward gets its Subject, what's attached first: at once, until the owner it's called under ends. One Subject a ward and one ward a Subject; the Subject may be an accessor.
 - **Coming and going:** a `show` ward's Subject is hidden (`visible = false`) once its exit has landed and shown again as it comes back; one whose `show` is off from the start is hidden at once. `visible` is otherwise the app's: it isn't written as a ward is attached, nor as its component ends. Given `parent`, it joins that object while it's on show and leaves once its exit has landed; `dispose: true` then disposes its geometries and materials.
 - **The Stage:** the ref that mounts its canvas, `attach`, `invalidate`, `wardic`, and `scene()`, `camera()` and `canvas()`.
 - **`animate(ward, target, options?)`**, or a sequence whose steps are wards.

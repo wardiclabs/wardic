@@ -4,10 +4,10 @@
  * page's `<For>` renders them.
  *
  *     const rows = createWards(crates, placed, { exit: EXIT })
- *     stage.attachEach(rows, (row) => row.item, { parent: shelf })
+ *     stage.attach(rows, (row) => row.item, { parent: shelf })
  *
  *     const shown = createPresence(swaps, () => props.shape)
- *     stage.attach(() => SHAPES[shown()], swaps, { parent: shapes })
+ *     stage.attach(swaps, () => SHAPES[shown()], { parent: shapes })
  *
  * - **A list's rows are made as they're attached:** each a scene's ward of its own (`scene.ts`), with its
  *   `stage()`, attached to its Subject under its row's owner, so its attach ends as the row goes. Before
@@ -44,8 +44,8 @@ const NOT_A_WARD = "createPresence(ward, value): give it a ward `createWard` mad
 const HAS_SHOW =
   "createPresence(ward, value): this ward has a `show` of its own, or a presence has taken it already. A presence shows its ward itself: give it one made with no `show`, once."
 const PRESENCE_AFTER_ATTACH =
-  "createPresence(ward, value): this ward is attached already. Call it before `stage.attach`, so the ward's Subject can follow the value on show: `stage.attach(() => subjectOf(shown()), ward)`."
-const ROWS_ATTACHED_TWICE = "attachEach(rows, subjectOf): these rows are attached already. A list's rows are attached once at a time, each to its own Subject."
+  "createPresence(ward, value): this ward is attached already. Call it before `stage.attach`, so the ward's Subject can follow the value on show: `stage.attach(ward, () => subjectOf(shown()))`."
+const ROWS_ATTACHED_TWICE = "attach(rows, subjectOf): these rows are attached already. A list's rows are attached once at a time, each to its own Subject."
 const NO_ROWS: ReadonlyArray<never> = []
 
 /** A list's rows in a scene: each a ward with its Stage, and the mark of one that drags where its runes give a `drag`, once the list is attached; none before. */
@@ -80,7 +80,7 @@ export type ScenePresenceOf = <T, A extends ReadonlyArray<unknown>, St>(ward: Sc
 const carries = (rune: object): rune is { readonly [CARRIED]: unknown } => CARRIED in rune
 
 /**
- * `createWards(list, ...runes)` in a scene: its rows' wards once `stage.attachEach(rows, (row) => subject)`
+ * `createWards(list, ...runes)` in a scene: its rows' wards once `stage.attach(rows, (row) => subject)`
  * has given each its Subject, and none before, nor once that attach has ended.
  */
 export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknown>): object => {
@@ -96,7 +96,7 @@ export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknow
     // A row's ward: a scene's, of the row's runes, attached to the Subject its row carries, under the row's owner.
     const make = ((...given: ReadonlyArray<object>) => {
       const ward = createSceneWard(...Arr.filter(given, (rune) => !carries(rune)))
-      Arr.forEach(Arr.filter(given, carries), (rune) => attachOne(rune[CARRIED], ward))
+      Arr.forEach(Arr.filter(given, carries), (rune) => attachOne(ward, rune[CARRIED]))
       return ward
     }) as unknown as HookWardOf
     const createWards = hookWardsOf<OnAStage>(make, constUndefined) as unknown as (source: unknown, ...runes: ReadonlyArray<unknown>) => Accessor<ReadonlyArray<unknown>>
@@ -121,7 +121,7 @@ const sourceOf = <T,>(source: Accessor<T> | PresenceSource<T>): { readonly value
 /**
  * `createPresence(ward, value)` in a scene: `ward` shows one value at a time, the last one's Subject gone
  * before the next one's enters. What it returns is the value on show, for the ward's Subject to follow:
- * `stage.attach(() => SHAPES[shown()], ward)`. Call it before the ward is attached, on a ward with no
+ * `stage.attach(ward, () => SHAPES[shown()])`. Call it before the ward is attached, on a ward with no
  * `show` of its own, once.
  */
 export const createScenePresence = (<T,>(ward: object, source: Accessor<T> | PresenceSource<T>): Accessor<T | undefined> => {

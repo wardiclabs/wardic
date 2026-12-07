@@ -13,8 +13,8 @@ const glazed = createRune({ animate: { roughness: 0.2, color: "#ffffff" } })
 const lit = createRune({ animate: { intensity: 2 } })
 
 // Fits: a mesh of a standard material takes `roughness`, a light `intensity`.
-stage.attach(mesh, createWard(glazed))
-stage.attach(light, createWard(lit))
+stage.attach(createWard(glazed), mesh)
+stage.attach(createWard(lit), light)
 
 // A name no scene value has: an error where it's written, with no Subject known.
 // @ts-expect-error -- "roughnes" isn't a value any Stage's Subject takes
@@ -24,18 +24,18 @@ createWard({ animate: { roughnes: 0.2 } })
 
 // A name its Subject doesn't take: an error on the attach line. A light has no `roughness`.
 // @ts-expect-error -- `glazed` names `roughness`, which a light doesn't take
-stage.attach(light, createWard(glazed))
+stage.attach(createWard(glazed), light)
 
 // The same for a ward made earlier, a rune written in it.
 const glaze = createWard({ whileHover: { roughness: 1 } })
 // @ts-expect-error -- its `whileHover` names `roughness`
-stage.attach(light, glaze)
+stage.attach(glaze, light)
 
 // And for a function rune's config (Q26): checked by its Subject as a written rune's is.
 const glazedOnHover = createRune((ward) => ({ animate: () => ({ roughness: Number(ward.hovering()) }) }))
-stage.attach(mesh, createWard(glazedOnHover))
+stage.attach(createWard(glazedOnHover), mesh)
 // @ts-expect-error -- a function rune that names `roughness`, on a light
-stage.attach(light, createWard(glazedOnHover))
+stage.attach(createWard(glazedOnHover), light)
 
 // A rune's `ref` is handed its Subject and its Stage.
 createRune({
@@ -55,23 +55,36 @@ createRune((ward) => {
 
 // A ward whose type has forgotten its runes attaches unchecked.
 const kept: StageWard = createWard(glazed)
-stage.attach(light, kept)
+stage.attach(kept, light)
 
 // An accessor Subject.
-stage.attach(() => mesh, createWard(glazed))
+stage.attach(createWard(glazed), () => mesh)
 
-// A list's rows, checked by the Subject each row is given: a constant rune's names, and a row function's.
+// A list's rows, by the same call: checked by the Subject each row is given, a constant rune's names and a
+// row function's, and its row typed by the rows written before it.
 const lights = createWards(() => [light], { animate: { intensity: 1 } }, (row) => ({ transition: { delay: row.index() * 0.1 } }))
-stage.attachEach(lights, (row) => row.item)
+stage.attach(lights, (row) => {
+  const item: DirectionalLight = row.item
+  return item
+})
 const wrong = createWards(() => [light], { animate: { roughness: 1 } })
 // @ts-expect-error -- rows that name `roughness`, each attached to a light
-stage.attachEach(wrong, (row) => row.item)
+stage.attach(wrong, (row) => row.item)
 const wrongByRow = createWards(
   () => [light],
   (row) => ({ animate: { roughness: row.index() } }),
 )
 // @ts-expect-error -- a row function that names `roughness`, each attached to a light
-stage.attachEach(wrongByRow, (row) => row.item)
+stage.attach(wrongByRow, (row) => row.item)
+
+// What's attached comes first: a Subject there is neither a ward nor a list's rows.
+// @ts-expect-error -- a mesh isn't something `attach` attaches
+stage.attach(mesh, createWard(glazed))
+// A list's rows take a function of the row, and a ward its Subject: neither takes the other's.
+// @ts-expect-error -- rows are each given a Subject by a function of the row
+stage.attach(lights, light)
+// @ts-expect-error -- a ward's Subject isn't a function of a row
+stage.attach(createWard(lit), (row: { readonly item: DirectionalLight }) => row.item)
 
 // A list's rows that drag carry the mark a grip wants (Q15).
 const dragged = createWards(() => [mesh], { drag: "x" })

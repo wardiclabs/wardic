@@ -6,14 +6,17 @@
  * function Scene() {
  *   const vase = createWard({ whileHover: { y: 0.12 } })
  *   const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
- *   stage.attach(piece, vase)
+ *   stage.attach(vase, piece)
  *   return <div class="viewport" ref={stage} />
  * }
  * ```
  *
- * - **`stage.attach(subject, ward, options?)`** is the only way a ward gets its Subject: at once, until
+ * - **`stage.attach(ward, subject, options?)`** is the only way a ward gets its Subject: at once, until
  *   the owner it's called under ends, and it returns nothing. One Subject a ward and one ward a Subject;
  *   the Subject may be an accessor, which the ward follows.
+ * - **`stage.attach(rows, (row) => subject, options?)`** attaches a list's rows, each to the Subject the
+ *   function gives for it: one call, what's attached first, for a ward and for rows (the owner's choice
+ *   after the build's check-in, in place of a method of its rows' own).
  * - **Coming and going.** A ward with a `show` has its Subject hidden (`visible = false`) once its exit has
  *   landed, and shown again as it comes back: never as it's attached, and never as its component ends, so a
  *   Subject that never leaves is never touched. Given `parent`, its Subject joins that object while it's on
@@ -30,8 +33,8 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
-import { attachRows, type AttachStage, attachWard, comesAndGoes, type SceneRef, type WardFor } from "../hooks/scene.ts"
-import type { RowsFor } from "../hooks/scene-lists.ts"
+import { attachRows, type AttachStage, attachWard, comesAndGoes, isRows, type SceneRef, type SceneWard, type WardFor } from "../hooks/scene.ts"
+import type { RowsFor, SceneRows } from "../hooks/scene-lists.ts"
 import { ON_SHOW } from "../hooks/stage.ts"
 import type { Row } from "../hooks/wards.ts"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
@@ -45,23 +48,36 @@ export interface AttachOptions {
   readonly dispose?: boolean | undefined
 }
 
-/** `stage.attach` (Q2, Q9): a ward to its Subject, its runes checked by that Subject. */
-export type AttachOf = <S extends StageSubject, A extends ReadonlyArray<unknown>>(subject: S | Accessor<S | undefined>, ward: WardFor<A, S, ThreeStage>, options?: AttachOptions) => void
+/** What `attach` is told where it's given neither a ward nor a list's rows: where what's attached was. */
+type NotAttached = "attach takes a ward `createWard` made, or the rows `createWards` gave"
 
 /**
- * `stage.attachEach` (Q6, Q38): a list's rows, each row's ward to the Subject `subjectOf` gives for it, their
- * runes checked by that Subject. Each row is attached as it's made, and its attach ends as the row goes.
+ * What's attached, checked by the Subject `S` it's given (Q9, Q26): a list's rows as rows are, a ward as a
+ * ward is. A name `S` doesn't take is that name's text in its place, so the error is on what's attached.
  */
-export type AttachEachOf = <T, S extends StageSubject, A extends ReadonlyArray<unknown>>(rows: RowsFor<T, A, S, ThreeStage>, subjectOf: (row: Row<T>) => S, options?: AttachOptions) => void
+type Attached<X, S> =
+  X extends SceneRows<infer T, infer A extends ReadonlyArray<unknown>, ThreeStage>
+    ? RowsFor<T, A, S, ThreeStage>
+    : X extends SceneWard<infer A extends ReadonlyArray<unknown>, ThreeStage>
+      ? WardFor<A, S, ThreeStage>
+      : NotAttached
+
+/** Where what's attached goes: for a list's rows, a function of the row giving its Subject; for a ward, its Subject or an accessor of it. */
+type SubjectFor<X, S> = X extends SceneRows<infer T, ReadonlyArray<unknown>, ThreeStage> ? (row: Row<T>) => S : S | Accessor<S | undefined>
+
+/**
+ * `stage.attach` (Q2, Q6, Q9): a ward to its Subject, or a list's rows each to its own, what's attached
+ * first. One signature, not an overload each: TypeScript reports only the last overload's error, which
+ * blamed a list's Subject for a name its rows took. A row is typed by the rows written before it.
+ */
+export type AttachOf = <S extends StageSubject, X>(attached: X & Attached<X, S>, subject: SubjectFor<X, S>, options?: AttachOptions) => void
 
 /** A three.js Stage, wards first (Q10): what an element's `ref` takes, `attach`, and its scene, camera and canvas. */
 export interface ThreeStage {
   /** Mount the renderer's canvas in `element`, kept sized: give the Stage to an element's `ref`. */
   (element: HTMLElement): void
-  /** Attach a ward to its Subject. */
+  /** Attach a ward to its Subject, or a list's rows each to its own. */
   readonly attach: AttachOf
-  /** Attach a list's rows, each to its own Subject. */
-  readonly attachEach: AttachEachOf
   /** Draw a frame under `frameloop: "demand"`: the scene changed in a way Wardic didn't. */
   readonly invalidate: () => void
   /** The runtime, for code outside Solid. */
@@ -75,7 +91,7 @@ export interface ThreeStage {
 }
 
 const NOT_IN_A_SCENE =
-  "[wardic] stage.attach(subject, ward): this Subject is in no scene, so nothing draws it. Add it to the Stage's scene first, or say where it joins: `stage.attach(subject, ward, { parent })`."
+  "[wardic] stage.attach(ward, subject): this Subject is in no scene, so nothing draws it. Add it to the Stage's scene first, or say where it joins: `stage.attach(ward, subject, { parent })`."
 
 /** Whether `value` is an object in three's graph: what joins a scene and can be hidden. */
 const isObject3D = (value: unknown): value is Object3D => Predicate.isObject(value) && (value as { readonly isObject3D?: unknown }).isObject3D === true
@@ -148,21 +164,22 @@ export interface Viewing {
 }
 
 /** `made`, one of `@wardic/three/solid`'s Stages, wards first: `attach`, and its scene, camera and canvas. */
-export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewing: Viewing): M & Pick<ThreeStage, "attach" | "attachEach" | "scene" | "camera" | "canvas"> => {
-  const attach = (subject: unknown, ward: unknown, options?: AttachOptions): void => {
-    // A server's Stage runs nothing: its wards stay as they were made.
-    if (isServer) return
-    attachWard(made as unknown as AttachStage, subject, ward, joiningOf(made, options))
+export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewing: Viewing): M & Pick<ThreeStage, "attach" | "scene" | "camera" | "canvas"> => {
+  /** One ward to its Subject. */
+  const attachOne = (ward: unknown, subject: unknown, options: AttachOptions | undefined): void => {
+    attachWard(made as unknown as AttachStage, ward, subject, joiningOf(made, options))
     // With nowhere to join, a Subject that goes is hidden, where it is.
     if (!joins(options) && comesAndGoes(ward)) hiding(ward as { readonly [ON_SHOW]: Accessor<object | undefined> }, subject)
     if (DEV) checkInScene(subjectNow(subject), viewing.scene(), options)
   }
-  const attachEach = (rows: unknown, subjectOf: (row: never) => unknown, options?: AttachOptions): void => {
+  const attach = (attached: unknown, subject: unknown, options?: AttachOptions): void => {
+    // A server's Stage runs nothing: its wards stay as they were made.
     if (isServer) return
-    // Each row's ward by the Stage's own attach, where its row is made: what joins it and what hides it are a ward's.
-    attachRows(rows, subjectOf, (subject, ward) => attach(subject, ward, options))
+    // A list's rows: each row's ward as one is, where its row is made, so what joins it and what hides it are a ward's.
+    if (isRows(attached)) return attachRows(attached, subject as (row: never) => unknown, (ward, each) => attachOne(ward, each, options))
+    attachOne(attached, subject, options)
   }
-  return Object.assign(made, { attach: attach as AttachOf, attachEach: attachEach as AttachEachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
+  return Object.assign(made, { attach: attach as AttachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
 }
 
 /** The camera now: one given, or the one a function gives. */
