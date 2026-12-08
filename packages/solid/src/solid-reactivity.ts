@@ -62,6 +62,21 @@ const SETTLED = { name: "onSettled", ...CLIENT_ONLY }
  */
 export const onSettledClientOnly = (callback: () => void | (() => void)): void => createTrackedEffect(() => untrack(callback), SETTLED)
 
+/** How many owners {@link withOwnIds} has made: each one's ids start with its own count, so no two give the same id. */
+// Module state (#460, Q7): an id counter, only ever compared for distinctness.
+let ownIds = 0
+
+/**
+ * `make` run under an owner that counts hydration ids of its own, so nothing made in it takes one of its
+ * caller's: for what's made in a browser alone by code a server's page runs too, which can't be
+ * {@link CLIENT_ONLY} there (a `show`'s memos, a list's rows, a wait), as a scene's are, made as a ward is
+ * attached. One id the caller's owner hands out there, and every element after it asks the server for an
+ * id it never wrote: Solid can't claim them, and the page is left with markup nothing drives. An owner
+ * that's only transparent wouldn't do: what's made in it takes the ids of the nearest owner that counts.
+ * Under the current owner, and disposed with it. Its ids start `wardic~`, as no id a server writes does.
+ */
+export const withOwnIds = <A>(make: () => A): A => createRoot(make, { id: `wardic~${ownIds++}~` })
+
 /**
  * `read`, read untracked at each call: for a setting read as each animation starts (ADR-0029, #468),
  * often in an effect's apply, where Solid 2 reports a reactive read (STRICT_READ_UNTRACKED). A

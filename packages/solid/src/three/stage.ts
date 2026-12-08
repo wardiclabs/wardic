@@ -21,7 +21,8 @@
  *   landed, and shown again as it comes back: never as it's attached, and never as its component ends, so a
  *   Subject that never leaves is never touched. Given `parent`, its Subject joins that object while it's on
  *   show and leaves once its exit has landed, and `dispose: true` then disposes its geometries and materials.
- * - **On a server** it attaches nothing.
+ * - **On a server** it attaches nothing, and its component hydrates: what a Stage and an attach make in a
+ *   browser takes none of its component's hydration ids, a server having made none of it (`withOwnIds`).
  *
  * Its loop, its input and its canvas are `@wardic/three/solid`'s `createStage`'s until that entry is deleted.
  *
@@ -37,7 +38,7 @@ import { attachRows, type AttachStage, attachWard, comesAndGoes, isRows, type Sc
 import type { RowsFor, SceneRows } from "../hooks/scene-lists.ts"
 import { ON_SHOW } from "../hooks/stage.ts"
 import type { Row } from "../hooks/wards.ts"
-import { CLIENT_ONLY } from "../solid-reactivity.ts"
+import { CLIENT_ONLY, withOwnIds } from "../solid-reactivity.ts"
 import type { StageSubject } from "../stage.ts"
 
 /** Where an attached Subject sits in the scene (Q3, Q5). */
@@ -175,9 +176,12 @@ export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewin
   const attach = (attached: unknown, subject: unknown, options?: AttachOptions): void => {
     // A server's Stage runs nothing: its wards stay as they were made.
     if (isServer) return
-    // A list's rows: each row's ward as one is, where its row is made, so what joins it and what hides it are a ward's.
-    if (isRows(attached)) return attachRows(attached, subject as (row: never) => unknown, (ward, each) => attachOne(ward, each, options))
-    attachOne(attached, subject, options)
+    // So what an attach makes takes none of its component's hydration ids, a server having made none of it.
+    withOwnIds(() => {
+      // A list's rows: each row's ward as one is, where its row is made, so what joins it and what hides it are a ward's.
+      if (isRows(attached)) return attachRows(attached, subject as (row: never) => unknown, (ward, each) => attachOne(ward, each, options))
+      attachOne(attached, subject, options)
+    })
   }
   return Object.assign(made, { attach: attach as AttachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
 }
@@ -189,11 +193,21 @@ export const cameraNow = (camera: Camera | (() => Camera)): Camera => {
 }
 
 /**
+ * `@wardic/three/solid`'s Stage for `options`. In a browser it's made under an owner of its own hydration
+ * ids, as an attach is: its wait for the page to settle is an effect, and a server's Stage, which runs
+ * nothing, makes none.
+ */
+const stageFor = (options: StageOptions | AdoptOptions): RoundStage => {
+  if (isServer) return createThreeStage(options) as RoundStage
+  return withOwnIds(() => createThreeStage(options) as RoundStage)
+}
+
+/**
  * A Stage that runs `options.scene` for its owner, wards first: make it in a component's body, give it to
  * an element's `ref`, and `attach` each ward to its Subject. See the module.
  */
 export const createStage = (options: StageOptions | AdoptOptions): ThreeStage => {
-  if ("wardic" in options) return wardsFirst(createThreeStage(options) as RoundStage, { scene: () => undefined, camera: () => undefined, canvas: () => undefined }) as unknown as ThreeStage
+  if ("wardic" in options) return wardsFirst(stageFor(options), { scene: () => undefined, camera: () => undefined, canvas: () => undefined }) as unknown as ThreeStage
   let canvas: HTMLCanvasElement | undefined
   /** The renderer, its canvas kept for `canvas()`. */
   const rendering = (given: StageOptions["renderer"]): StageOptions["renderer"] => {
@@ -207,7 +221,7 @@ export const createStage = (options: StageOptions | AdoptOptions): ThreeStage =>
       return made
     }
   }
-  const made = createThreeStage({ ...options, renderer: rendering(options.renderer) }) as RoundStage
+  const made = stageFor({ ...options, renderer: rendering(options.renderer) })
   return wardsFirst(made, {
     scene: () => options.scene,
     camera: () => untrack(() => cameraNow(options.camera)),

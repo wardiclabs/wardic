@@ -15,11 +15,14 @@
  *   each was attached: each is told when it was made, and takes its place by that (core's Frame effects).
  * - **One that reads no ward names its Stage first;** one whose wards are on two Stages is an error, where
  *   the attach that makes it so is called.
+ * - **On a server it's nothing:** its compute isn't run, not even to find its wards, none of which is
+ *   attached there.
  *
  * Apart from `scene.ts`, so a scene with no Frame effect carries none of it.
  *
  * @module
  */
+import { isServer } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import { getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
@@ -52,6 +55,8 @@ const wardsOf = (compute: () => unknown): ReadonlyArray<SceneInternal> => {
  * `compute` reads, each time its value is new. See the module.
  */
 export const createSceneFrameEffect = (first: unknown, second: unknown, third?: unknown): void => {
+  // A server's scene runs nothing: its compute isn't run to find its wards, none of which is attached there.
+  if (isServer) return
   made++
   const at = made
   if (Predicate.isNotUndefined(third)) return stageFrameEffectMade(first as Pick<Stage, "frameEffects">, second as () => unknown, third as (value: unknown) => void, at)
