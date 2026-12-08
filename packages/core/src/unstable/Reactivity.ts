@@ -11,6 +11,7 @@
 // neighbours to take from core. Solid 1's and Solid 2's implementations stay in solid
 // (`solid-reactivity.ts`, `unstable/v2/solid-reactivity.ts`); Foldkit's is getters over the latest
 // delivery, with watches re-checked once a patch (ADR-0071, decision 17).
+import * as Context from "effect/Context"
 
 /** A value read through a function: a signal, a memo, a getter. */
 export type Accessor<A> = () => A
@@ -33,3 +34,14 @@ export interface Reactivity {
    */
   readonly watch: <A>(accessor: Accessor<A>, onChange: (value: A) => void) => () => void
 }
+
+/**
+ * The binding's reactivity, as a service: what a binding provides once, for every Environment it runs, and
+ * what each Environment's layer reads as it builds. Its key and its shape share this name.
+ *
+ * @example
+ * const binding = Layer.succeed(Reactivity.Reactivity, reactivity)
+ * const environment = ObjectWard.layer(runtime).pipe(Layer.provide(binding))
+ */
+// #1124's L1 (2026-12-08): the pieces a binding's Environments share, provided once as services.
+export const Reactivity: Context.Service<Reactivity, Reactivity> = /*#__PURE__*/ Context.Service<Reactivity>("@wardic/core/unstable/Reactivity")

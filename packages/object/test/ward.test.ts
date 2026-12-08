@@ -1,6 +1,6 @@
 import * as ObjectWard from "@wardic/object/ObjectWard"
 import * as WardicObject from "@wardic/object/WardicObject"
-import type * as Reactivity from "@wardic/core/unstable/Reactivity"
+import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as Rune from "@wardic/core/unstable/Rune"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
@@ -11,7 +11,9 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
@@ -19,7 +21,8 @@ import * as Stream from "effect/Stream"
  * Core's ward over `@wardic/object`'s plain Subjects, in Node (#1124's 3a, ADR-0078): made from a rune
  * before its Subject, attached to one at a time, on frames the test pumps, with a Reactivity that re-reads
  * what it watches as the test asks, as Foldkit's does once a patch. Every case runs through both forms, the
- * binding's unsafe ones and the Effect ones in a Scope (P13).
+ * binding's unsafe ones and the Effect ones in a Scope (P13), on an Environment built by its layer from the
+ * binding's pieces (L1).
  */
 
 interface Box {
@@ -91,13 +94,20 @@ const FORMS = {
 
 type Form = keyof typeof FORMS
 
-/** A runtime over plain objects, the ward's Environment on it, frames the test pumps, and `form`'s make and attach. */
-const harness = (form: Form, diagnostics?: WardDiagnostics.WardDiagnostics) => {
+/** What a binding gives once, for every Environment it runs: its Reactivity, and in development its checks. */
+const bindingOf = (reactivity: Reactivity.Reactivity, checks?: WardDiagnostics.Options) => {
+  const given = Layer.succeed(Reactivity.Reactivity, reactivity)
+  if (Predicate.isUndefined(checks)) return given
+  return Layer.merge(given, WardDiagnostics.layer(checks))
+}
+
+/** A runtime over plain objects, the ward's Environment on it from its layer, frames the test pumps, and `form`'s make and attach. */
+const harness = (form: Form, checks?: WardDiagnostics.Options) => {
   const wardic = WardicObject.make()
   const { reactivity, recheck, notices } = testReactivity()
   const left: Array<object> = []
-  const environment = ObjectWard.make(wardic, { reactivity, diagnostics, leave: (subject) => left.push(subject) })
-  const context = Context.make(Ward.Environment, environment)
+  const environment = ObjectWard.layer(wardic, { leave: (subject) => left.push(subject) }).pipe(Layer.provide(bindingOf(reactivity, checks)))
+  const context = Effect.runSync(Layer.build(environment).pipe(Scope.provide(Scope.makeUnsafe())))
   let time = 0
   const frames = async (n: number): Promise<void> => {
     recheck()
@@ -219,7 +229,7 @@ describe.each(["unsafe", "effect"] as const)("through the %s forms", (form) => {
   describe("W3: one ward a Subject", () => {
     it("a second ward on a Subject is reported where diagnostics are given", () => {
       const reported: Array<string> = []
-      const { make, attach } = harness(form, WardDiagnostics.make({ report: (code) => reported.push(code) }))
+      const { make, attach } = harness(form, { report: (code) => reported.push(code) })
       const subject = box()
       attach(make({ animate: { x: 1 } }), subject)
       attach(make({ animate: { y: 1 } }), subject)
@@ -501,6 +511,33 @@ describe("W9: the Effect forms hold for their Scope", () => {
   )
 })
 
+describe("W10: the binding's pieces, given once for every Environment", () => {
+  it.effect("two Environments' layers read one Reactivity and one set of checks", () =>
+    Effect.gen(function* () {
+      const reported: Array<string> = []
+      const { reactivity } = testReactivity()
+      const binding = bindingOf(reactivity, { report: (code) => reported.push(code) })
+      const page = yield* Layer.build(ObjectWard.layer(WardicObject.make()).pipe(Layer.provide(binding)))
+      const scene = yield* Layer.build(ObjectWard.layer(WardicObject.make()).pipe(Layer.provide(binding)))
+      expect(Context.get(page, Ward.Environment).reactivity).toBe(reactivity)
+      expect(Context.get(scene, Ward.Environment).reactivity).toBe(reactivity)
+      // One set of checks: a Subject taken by a ward of each is told once.
+      const subject = box()
+      Ward.attachUnsafe(Ward.makeUnsafe({ animate: { x: 1 } }, page), subject)
+      Ward.attachUnsafe(Ward.makeUnsafe({ animate: { y: 1 } }, scene), subject)
+      expect(reported).toEqual(["WARDIC_SUBJECT_HAS_A_WARD"])
+    }),
+  )
+
+  it.effect("with no checks given, an Environment has none: a production build's", () =>
+    Effect.gen(function* () {
+      const { reactivity } = testReactivity()
+      const environment = yield* Layer.build(ObjectWard.layer(WardicObject.make()).pipe(Layer.provide(bindingOf(reactivity))))
+      expect(Context.get(environment, Ward.Environment).diagnostics).toBeUndefined()
+    }),
+  )
+})
+
 describe("types", () => {
   it("each dual's two forms give one type, and a rune's R is make's", () => {
     const { make } = harness("unsafe")
@@ -519,6 +556,7 @@ describe("types", () => {
     expectTypeOf(Ward.animate(ward, { x: 1 })).toEqualTypeOf(ward.pipe(Ward.animate({ x: 1 })))
     expectTypeOf(Ward.animate(ward, { x: 1 }, LINEAR)).toEqualTypeOf<Effect.Effect<void>>()
     expectTypeOf(Ward.isWard(ward)).toEqualTypeOf<boolean>()
+    expectTypeOf(ObjectWard.layer(WardicObject.make())).toEqualTypeOf<Layer.Layer<Ward.Environment, never, Reactivity.Reactivity>>()
     const needs = {} as Rune.Rune<{ animate: { x: number } }, "A">
     expectTypeOf(Ward.make(needs)).toEqualTypeOf<Effect.Effect<Ward.Ward, never, Scope.Scope | Ward.Environment | "A">>()
   })
