@@ -1,5 +1,29 @@
 # @wardic/three
 
+## 2.0.0-next.8
+
+### Major Changes
+
+- cacd8d3: `@wardic/three/solid` is gone: a scene's Solid hooks are `@wardic/solid/three`, wards first (solid-next, a prerelease to try; the Stage API rethink).
+
+  - **Removed:** the `./solid` entry and everything it exported: `createStage` and its Stage's members (`stage.createWard`, `createFrameEffect`, `animate`, `member`, `createWards`, `createPresence`, `createGrip`), `ward`, `createHover`, `createPress`, `createDrag`, `createSceneObject`, `createBatch`, `createFrameEffect`, `createRune`, `createRuneWith`, `stageDrag`, `stageBatches`, `stageLists`, `<WardicStage>` and `TestStage`. With it go the package's optional peers on `@wardic/solid`, `solid-js` and `@solidjs/web`.
+  - **In its place,** from `@wardic/solid/three`, which takes this package as a peer: `createStage`, `createWard` and `stage.attach(ward, subject, { parent, dispose })`, `createWards`, `createPresence`, `createGrip`, `createFrameEffect`, `animate`, `createRune`, `createRuneWith`, `createBatch`, `stageDrag`, `stageBatches`, `<WardicStage>` and `TestStage`.
+  - **Its own version from here.** `@wardic/three` is three.js's Environment alone (`WardicThree`, `ThreeInput`, `ThreeDrag`, `ThreeInstances`, `ThreeRenderer`, `ThreeValues`, `ThreeColours` and `TestStage`), and is no longer versioned with `@wardic/core`, `@wardic/dom`, `@wardic/test`, `@wardic/foldkit` and `@wardic/object`.
+
+### Patch Changes
+
+- 343f894: `@wardic/solid/three`'s `createFrameEffect`, and a Stage's Frame effects in the order they were made.
+
+  - **`createFrameEffect(compute, apply)`** is an import, and runs in the frame of the Stage of the ward `compute` reads: `createFrameEffect(vase.read("y"), …)`, or a compute that reads one. Its wards are found once, as it's made, and any read of a ward counts, its state's too (`vase.hovering()`). One that reads no ward names its Stage first, `createFrameEffect(stage, compute, apply)`; one whose wards are on two Stages is an error, at the attach that makes it so. One whose owner has ended before its ward is attached is never made.
+  - **A Stage's Frame effects run in the order they were made,** whichever wards they read and whenever each ward was attached: one made before its ward had a Stage takes its place among the others as that ward is attached.
+  - **`animate`** takes a sequence whose steps are wards, and refuses a Subject as it is, as a step or alone: a mesh that's only animated gets a ward, `createWard()`, attached.
+
+  In core, `FrameEffects` gains `addMade(effect, made)`, for an effect added later than it was made: `made` says when that was, by a count its adder keeps, and the effect runs after every one made before it and before every one made after, however late it's added. `add(effect)` is as it was, in what it takes and what it costs: its effects run after every one `addMade` took, in the order added. A Stage's Frame effects carry `addMade` beside `add` and `request` (`@wardic/object`'s Stage Environment, `@wardic/three`'s Stage, and the Stage contract in `@wardic/solid`), so a Stage of your own adds it.
+
+- Updated dependencies [343f894]
+  - @wardic/core@1.5.0-next.8
+  - @wardic/object@1.5.0-next.8
+
 ## 1.5.0-next.7
 
 ### Patch Changes
