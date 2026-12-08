@@ -261,7 +261,7 @@ describe("a ward on a Stage's Subject (#884's PR 4)", () => {
       </WardicStage>
     ))
     expect(errors[0]).toMatch(/`whileFocus` is the page's/)
-    expect(errors[1]).toMatch(/the Stage above it drags nothing/)
+    expect(errors[1]).toMatch(/its Stage drags nothing/)
     expect(errors[2]).toMatch(/doesn't follow Animation controls/)
   })
 

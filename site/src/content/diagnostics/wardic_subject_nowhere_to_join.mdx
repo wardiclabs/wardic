@@ -1,0 +1,16 @@
+---
+title: WARDIC_SUBJECT_NOWHERE_TO_JOIN
+description: "A Subject was attached with `dispose` and no `parent`, on a Stage that adopts a runtime and has no scene of its own."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_SUBJECT_NOWHERE_TO_JOIN
+
+A Subject was attached with `dispose` and no `parent`, on a Stage that adopts a runtime and has no scene of its own.
+
+**Why:** A Subject that joins and leaves needs a parent to join: the one given, else the one it has, else the Stage's scene. A Stage adopting a runtime made outside Solid has no scene of its own.
+
+**Fix:** Say where it joins: `stage.attach(ward, subject, { parent: group })`.
+
+[Every diagnostic](/diagnostics)

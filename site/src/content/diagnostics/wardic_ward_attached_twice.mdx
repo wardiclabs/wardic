@@ -1,0 +1,36 @@
+---
+title: WARDIC_WARD_ATTACHED_TWICE
+description: "A scene's ward, or a list's rows, were attached a second time while their first attach still holds."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_WARD_ATTACHED_TWICE
+
+A scene's ward, or a list's rows, were attached a second time while their first attach still holds.
+
+**Why:** A ward moves one Subject at a time: its values, its gestures and its exits are that Subject's. A second attach would have two Subjects fight over them, so the Stage refuses it. A list's rows are attached once, each row to its own Subject.
+
+**Fix:** Make a ward for each Subject: a rune kept in a constant gives both the same motion. To move one ward from Subject to Subject, attach it to an accessor, `stage.attach(ward, () => active())`. An attach ends with the owner it was called under, and the ward is free again then.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+stage.attach(lifts, crate)
+stage.attach(lifts, barrel)
+```
+
+**After:**
+
+```tsx solid2
+import { createRune, createWard } from "@wardic/solid/three"
+
+const lifts = createRune({ whileHover: { y: 0.3 } })
+stage.attach(createWard(lifts), crate)
+stage.attach(createWard(lifts), barrel)
+```
+
+[Every diagnostic](/diagnostics)

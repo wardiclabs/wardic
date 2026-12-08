@@ -1,0 +1,35 @@
+---
+title: WARDIC_PRESENCE_AFTER_ATTACH
+description: "A scene's `createPresence(ward, value)` was given a ward that's attached already."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_PRESENCE_AFTER_ATTACH
+
+A scene's `createPresence(ward, value)` was given a ward that's attached already.
+
+**Why:** A scene's presence returns the value on show, for its ward's Subject to follow. A ward attached before its presence has its Subject already, so nothing would follow the value.
+
+**Fix:** Call `createPresence` first, then attach the ward to an accessor over what it returns.
+
+**Before:**
+
+```tsx before
+import { createPresence } from "@wardic/solid/three"
+
+stage.attach(swaps, SHAPES.cube)
+const shown = createPresence(swaps, () => props.shape)
+```
+
+**After:**
+
+```tsx solid2
+import { createPresence, createWard } from "@wardic/solid/three"
+
+const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+const shown = createPresence(swaps, () => props.shape)
+stage.attach(swaps, () => SHAPES[shown()])
+```
+
+[Every diagnostic](/diagnostics)

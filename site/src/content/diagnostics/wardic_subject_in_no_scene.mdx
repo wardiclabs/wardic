@@ -1,0 +1,34 @@
+---
+title: WARDIC_SUBJECT_IN_NO_SCENE
+description: "A Subject was attached that's in no scene, with nowhere said for it to join."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_SUBJECT_IN_NO_SCENE
+
+A Subject was attached that's in no scene, with nowhere said for it to join.
+
+**Why:** A Stage draws its scene. An object outside it is animated all the same and never drawn, so nothing shows.
+
+**Fix:** Add the object to the Stage's scene before attaching it, or say where it joins: `stage.attach(ward, subject, { parent })`, which adds it while its ward has it on show and takes it out once its exit has landed.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const crate = new Mesh(geometry, material)
+stage.attach(createWard(rises), crate)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+const crate = new Mesh(geometry, material)
+stage.attach(createWard(rises), crate, { parent: scene })
+```
+
+[Every diagnostic](/diagnostics)

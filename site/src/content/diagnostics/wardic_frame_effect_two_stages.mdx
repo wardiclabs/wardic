@@ -1,0 +1,16 @@
+---
+title: WARDIC_FRAME_EFFECT_TWO_STAGES
+description: "A scene's Frame effect read wards of two Stages in its compute."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_FRAME_EFFECT_TWO_STAGES
+
+A scene's Frame effect read wards of two Stages in its compute.
+
+**Why:** A Frame effect runs in one Stage's frame, after that Stage's writes and before its render. Wards of two Stages are drawn in two frames, so no one frame has both.
+
+**Fix:** Make a Frame effect for each Stage, each reading that Stage's wards. To carry a value from one scene to the other, write it to a signal in one's apply and read it in the other's compute.
+
+[Every diagnostic](/diagnostics)

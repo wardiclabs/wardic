@@ -25,7 +25,8 @@
 import { isServer } from "@solidjs/web"
 import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
-import { getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
+import { DEV, getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
+import { misuse } from "../diagnostics.ts"
 import { stageFrameEffectMade } from "../frame-effect.tsx"
 import type { Stage } from "../stage.ts"
 import { collectingBy, type SceneInternal, WARD_OF } from "./scene.ts"
@@ -63,6 +64,8 @@ export const createSceneFrameEffect = (first: unknown, second: unknown, third?: 
   const compute = first as () => unknown
   const apply = second as (value: unknown) => void
   const wards = wardsOf(compute)
+  // Coded in development alone, as a scene's misuses are (`scene.ts`).
+  if (DEV && Arr.isReadonlyArrayEmpty(wards)) throw misuse("WARDIC_FRAME_EFFECT_WITHOUT_STAGE", NO_WARD_READ)
   if (Arr.isReadonlyArrayEmpty(wards)) throw new Error(NO_WARD_READ)
   // Its own owner's, wherever its ward is attached: it ends with what made it, and one ended by then is never made.
   const owner = getOwner()
@@ -82,6 +85,7 @@ export const createSceneFrameEffect = (first: unknown, second: unknown, third?: 
         const other = each.now()
         return Predicate.isNotUndefined(other) && other.stage !== to.stage
       })
+      if (DEV && elsewhere) throw misuse("WARDIC_FRAME_EFFECT_TWO_STAGES", TWO_STAGES)
       if (elsewhere) throw new Error(TWO_STAGES)
       if (began) return
       began = true

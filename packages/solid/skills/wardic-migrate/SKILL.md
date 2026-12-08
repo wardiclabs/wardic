@@ -1,6 +1,6 @@
 ---
 name: wardic-migrate
-description: Port Wardic 2.x code on Solid 2 to the hooks (`@wardic/solid/hooks`). Use when code names `w.div` or another `w.*`, `wardic.*`, `ward(config)`, `wardRef`, `<AnimatePresence>`, `createWardic`, `<LazyWardic>`, `usePresence`, `useIsPresent`, `usePresenceData`, `reorderGroup`, `<Reorder.Group>`, `createDragControls`, or the main entry's `createPresence()`.
+description: Port Wardic 2.x code on Solid 2 to the hooks (`@wardic/solid/hooks`). Use when code names `w.div` or another `w.*`, `wardic.*`, `ward(config)`, `wardRef`, `<AnimatePresence>`, `createWardic`, `<LazyWardic>`, `usePresence`, `useIsPresent`, `usePresenceData`, `reorderGroup`, `<Reorder.Group>`, `createDragControls`, the main entry's `createPresence()`, or a 2.x three.js scene: `@wardic/three/solid`, `createSceneObject`, `stage.createWard`.
 ---
 
 # Porting Wardic 2.x to the hooks
@@ -9,7 +9,7 @@ Wardic 2.x on Solid 2 is `@wardic/solid`'s elements and components: `w.*`, `ward
 
 ## Porting
 
-1. **Find the old names** in the code you're porting: `w.` before a tag, `wardic.`, `ward(`, `wardRef`, `AnimatePresence`, `createWardic`, `LazyWardic`, `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext`, `reorderGroup`, `reorderItem`, `Reorder.`, `createDragControls`, `WardicProvider`, `WardicConfig`, `LayoutGroup`, and `createPresence(` with nothing in its call.
+1. **Find the old names** in the code you're porting: `w.` before a tag, `wardic.`, `ward(`, `wardRef`, `AnimatePresence`, `createWardic`, `LazyWardic`, `usePresence`, `useIsPresent`, `usePresenceData`, `PresenceContext`, `reorderGroup`, `reorderItem`, `Reorder.`, `createDragControls`, `WardicProvider`, `WardicConfig`, `LayoutGroup`, and `createPresence(` with nothing in its call. In a three.js scene: `@wardic/three/solid`, `createSceneObject`, `ward(` with a mesh first, `.held`, and a Stage's members, `stage.createWard`, `stage.animate`, `stage.member`.
 2. **Port one component at a time.** Each element's motion props become runes, named for what they do and made once; its ward is made in the component's body, or a row's callback, and spread on the element.
 3. **Port what's around it** by the map below: presence, lists, reorder, settings.
 4. **Check.** The component is ported when:
@@ -239,6 +239,60 @@ function Shelf() {
 ```
 
 See [reorder-and-grips.md](../wardic-solid/reorder-and-grips.md).
+
+### A three.js scene: `@wardic/three/solid`
+
+A scene's hooks are `@wardic/solid/three`, wards first: a ward is made with no Stage and no mesh, and `stage.attach(ward, mesh)` is where it meets its Subject. `@wardic/three/solid` and a Stage's members are gone. Write the new as the `wardic-solid-three` skill says (`node_modules/@wardic/solid/skills/wardic-solid-three/SKILL.md`).
+
+```tsx before
+import { createFrameEffect, createSceneObject, createStage, ward, WardicStage } from "@wardic/three/solid"
+
+function Crate(props: { mesh: Mesh }) {
+  const crate = ward(props.mesh, { whileHover: { y: 0.3 } })
+  createFrameEffect(() => crate.read("y")(), (y) => shadow.scale.setScalar(1 - y))
+  return crate.held
+}
+const Lid = () => createSceneObject(lid, { parent: kiln, initial: { y: 1 }, animate: { y: 0 }, exit: { y: 1 } }).held
+
+<WardicStage value={stage}>
+  <div ref={stage} />
+  <Crate mesh={mesh} />
+  <Show when={props.open}><Lid /></Show>
+</WardicStage>
+```
+
+```tsx solid2
+import { createFrameEffect, createStage, createWard } from "@wardic/solid/three"
+
+function Scene(props: { open: boolean }) {
+  const crate = createWard({ whileHover: { y: 0.3 } })
+  const lidSlides = createWard({ show: () => props.open, initial: { y: 1 }, animate: { y: 0 }, exit: { y: 1 } })
+  const stage = createStage({ renderer, scene, camera })
+  stage.attach(crate, mesh)
+  stage.attach(lidSlides, lid, { parent: kiln })
+  createFrameEffect(crate.read("y"), (y) => {
+    shadow.scale.setScalar(1 - (y as number))
+  })
+  return <div ref={stage} />
+}
+```
+
+| 2.x | Wards first, from `@wardic/solid/three` |
+| --- | --- |
+| `ward(mesh, config)` under a `<WardicStage>`; `stage.createWard(mesh, ...runes)` | `createWard(...runes)`, then `stage.attach(ward, mesh)` |
+| A component a mesh, returning `ward.held` | The scene's one component makes every ward and attaches it; nothing is returned for a ward |
+| `createSceneObject(mesh, { parent, dispose, exit, … })`; `stage.member({ parent, dispose })` | `createWard({ show, exit, … })`, then `stage.attach(ward, mesh, { parent, dispose })` |
+| An exit played as its component ends | An exit plays while its ward lives: hide it by its `show`, a list's row or a presence |
+| `createHover(mesh)`, `createPress(mesh)` | Its ward's `hovering()`, `pressing()` and `when("tap")` |
+| `createDrag(mesh)`, for samples that move nothing | A function rune's `ward.when("pan")` and `ward.when("panEnd")` |
+| `stage.animate(mesh, target)`, `stage.animate(ward, target)` | `animate(ward, target)`, an import; a mesh that's only animated this way gets `createWard()` |
+| `stage.createFrameEffect(compute, apply)` | `createFrameEffect(compute, apply)`, its compute reading a ward, or `createFrameEffect(stage, compute, apply)` |
+| `stage.createWards(list, (row) => ({ subject }), ...runes)`, with `stageLists` | `createWards(list, ...runes)`, then `stage.attach(rows, (row) => subject)`; no feature to give |
+| `stage.createPresence(value, { subject }, ...runes)` | `createPresence(ward, value)`, then `stage.attach(ward, () => subjectOf(shown()))` |
+| `stage.createGrip(row)` | `createGrip(row)`, an import, attached after its row |
+| `<WardicStage value={stage}>` round the scene | Round a scene's `createBatch` alone |
+
+`createStage`, `createBatch`, `createRune`, `createRuneWith`, `stageDrag`, `stageBatches` and `TestStage` keep their names, imported from `@wardic/solid/three`. A ward's keys and its values are as they were, less `subject`, which its attach gives.
 
 ### What stays
 

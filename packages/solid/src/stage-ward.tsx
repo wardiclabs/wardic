@@ -52,7 +52,7 @@ import type { Stage, StageDrag, StageDragConfig, StageWard, StageWardConfig } fr
 import { GraphParent, provide, type StageGraph } from "./stage-graph.ts"
 import { createVariantNode } from "./variant-node.ts"
 import { configAtSetup, configuredView, gateOf, sameTarget, STARTS_AT_PENDING, WARD_VIEW, type WardConfigValues } from "./ward.tsx"
-import { refuseExitWhen } from "./diagnostics.ts"
+import { misuse, refuseExitWhen } from "./diagnostics.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
 
 /**
@@ -117,7 +117,7 @@ const DRAG_KEYS = ["drag", "dragPlane", "dragConstraints", "dragElastic", "dragM
 
 /** A `drag` on a Stage with nothing to drag with. */
 const NO_DRAG =
-  "ward(subject, { drag }): the Stage above it drags nothing, as it has no `drag`. With `@wardic/solid/three`, give `createStage` the feature: `createStage({ …, features: [stageDrag] })`."
+  "a ward's `drag`: its Stage drags nothing, as it has no `drag`. With `@wardic/solid/three`, give `createStage` the feature: `createStage({ …, features: [stageDrag] })`."
 
 /** `config`'s drag keys now, each an accessor's value as it's read. */
 const dragConfigOf = (config: StageWardConfig): StageDragConfig => {
@@ -197,12 +197,18 @@ const NO_CONTROLS = "ward(subject, config): a ward on a Stage's Subject doesn't 
 const checkKeys = (config: StageWardConfig): void =>
   Arr.forEach(Rec.keys(config as Readonly<Record<string, unknown>>), (key) => {
     if (STAGE_KEYS.has(key)) return
-    if (PAGE_ONLY.has(key)) throw new Error(`ward(subject, config): \`${key}\` is the page's: a scene has no focus or viewport. Give it to a ward on an element.`)
-    if (key === "exit") {
-      throw new Error("ward(subject, config): `exit` is a scene's hook ward's: `createWard({ show, exit })`, attached by its Stage, plays it as its `show` hides it.")
+    if (PAGE_ONLY.has(key)) {
+      throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", `a ward on a Stage's Subject: \`${key}\` is the page's: a scene has no focus or viewport. Give it to a ward on an element.`)
     }
-    throw new Error(
-      `ward(subject, config): a ward on a Stage's Subject takes initial, animate, transition, variants, whileHover, whileTap, whileDrag, custom and the drag keys; \`${key}\` is a ward on an element's.`,
+    if (key === "exit") {
+      throw misuse(
+        "WARDIC_SCENE_KEY_NOT_CARRIED",
+        "ward(subject, config): `exit` is a scene's hook ward's: `createWard({ show, exit })`, attached by its Stage, plays it as its `show` hides it.",
+      )
+    }
+    throw misuse(
+      "WARDIC_SCENE_KEY_NOT_CARRIED",
+      `a ward on a Stage's Subject takes initial, animate, transition, variants, whileHover, whileTap, whileDrag, custom and the drag keys; \`${key}\` is a ward on an element's.`,
     )
   })
 
@@ -351,7 +357,7 @@ const wardOn = (environment: StageWardEnvironment, given: unknown, config: Stage
       const drag = cfg().drag
       return Bool.and(Predicate.isNotUndefined(drag), drag !== false)
     }
-    if (DEV && Bool.and(Predicate.isUndefined(environment.drag), untrack(wantsDrag))) throw new Error(NO_DRAG)
+    if (DEV && Bool.and(Predicate.isUndefined(environment.drag), untrack(wantsDrag))) throw misuse("WARDIC_STAGE_DRAG_NOT_GIVEN", NO_DRAG)
 
     const target = createMemo<Spine.Resolution>(
       () => {

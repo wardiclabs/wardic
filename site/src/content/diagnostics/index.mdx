@@ -59,6 +59,21 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 
 - [`WARDIC_RUN_WITHOUT_SUBJECT`](/diagnostics/wardic_run_without_subject): A run from code (`animate(ward, …)`, a sequence's `[ward, …]`) was given a ward with no Subject: not rendered yet, hidden by its `show`, or gone.
 
+## Scenes
+
+- [`WARDIC_ATOM_BEFORE_ATTACH`](/diagnostics/wardic_atom_before_attach): `ward.atom(name)` was asked of a scene's ward that isn't attached.
+- [`WARDIC_FRAME_EFFECT_TWO_STAGES`](/diagnostics/wardic_frame_effect_two_stages): A scene's Frame effect read wards of two Stages in its compute.
+- [`WARDIC_FRAME_EFFECT_WITHOUT_STAGE`](/diagnostics/wardic_frame_effect_without_stage): A scene's `createFrameEffect(compute, apply)` read no ward in its compute, so it has no Stage to run on.
+- [`WARDIC_GRIP_ROW_NOT_ATTACHED`](/diagnostics/wardic_grip_row_not_attached): A scene's grip came on show before the row it grips was attached.
+- [`WARDIC_NOT_A_SCENE_WARD`](/diagnostics/wardic_not_a_scene_ward): `stage.attach`, a scene's `animate` or its `createPresence` was given something that isn't a scene's ward: a Subject, a config, or a page's ward.
+- [`WARDIC_PRESENCE_AFTER_ATTACH`](/diagnostics/wardic_presence_after_attach): A scene's `createPresence(ward, value)` was given a ward that's attached already.
+- [`WARDIC_SCENE_KEY_NOT_CARRIED`](/diagnostics/wardic_scene_key_not_carried): A scene's ward was given a key a scene doesn't carry: `subject`, `follow`, `props`, `tag`, or one of the page's focus and viewport keys.
+- [`WARDIC_STAGE_DRAG_NOT_GIVEN`](/diagnostics/wardic_stage_drag_not_given): A scene's ward has `drag`, and its Stage wasn't given the feature that drags.
+- [`WARDIC_SUBJECT_HAS_A_WARD`](/diagnostics/wardic_subject_has_a_ward): A scene's Subject was attached a second ward while the first still has it.
+- [`WARDIC_SUBJECT_IN_NO_SCENE`](/diagnostics/wardic_subject_in_no_scene): A Subject was attached that's in no scene, with nowhere said for it to join.
+- [`WARDIC_SUBJECT_NOWHERE_TO_JOIN`](/diagnostics/wardic_subject_nowhere_to_join): A Subject was attached with `dispose` and no `parent`, on a Stage that adopts a runtime and has no scene of its own.
+- [`WARDIC_WARD_ATTACHED_TWICE`](/diagnostics/wardic_ward_attached_twice): A scene's ward, or a list's rows, were attached a second time while their first attach still holds.
+
 ## Style
 
 - [`WARDIC_CANT_BLEND`](/diagnostics/wardic_cant_blend): Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.

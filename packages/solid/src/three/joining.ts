@@ -17,7 +17,9 @@
 import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
+import { DEV } from "solid-js"
 import type { Object3D } from "three"
+import { misuse } from "../diagnostics.ts"
 import { leaveScene } from "./leave-scene.ts"
 
 /** Where an attached Subject sits in the scene (Q3, Q5). */
@@ -45,6 +47,8 @@ const joiningParentOf = (object: Object3D, given: Object3D | undefined, left: Ob
   if (Predicate.isNotUndefined(left)) return left
   return UndefinedOr.match(scene, {
     onUndefined: () => {
+      // Coded in development alone, as a scene's misuses are (`hooks/scene.ts`).
+      if (DEV) throw misuse("WARDIC_SUBJECT_NOWHERE_TO_JOIN", NO_PARENT)
       throw new Error(NO_PARENT)
     },
     onDefined: (root) => root,

@@ -1,0 +1,43 @@
+---
+title: WARDIC_FRAME_EFFECT_WITHOUT_STAGE
+description: "A scene's `createFrameEffect(compute, apply)` read no ward in its compute, so it has no Stage to run on."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_FRAME_EFFECT_WITHOUT_STAGE
+
+A scene's `createFrameEffect(compute, apply)` read no ward in its compute, so it has no Stage to run on.
+
+**Why:** A scene's Frame effect runs in the frame of the Stage of the ward it reads. One whose compute reads a signal alone, or reads its ward only under a condition its first run doesn't take, names no Stage.
+
+**Fix:** Read a ward in the compute (`ward.read(name)`, `ward.when(name)`, `ward.hovering()`), or name the Stage first: `createFrameEffect(stage, compute, apply)`.
+
+**Before:**
+
+```tsx before
+import { createFrameEffect } from "@wardic/solid/three"
+
+createFrameEffect(
+  () => props.glow,
+  (glow) => {
+    light.intensity = glow
+  },
+)
+```
+
+**After:**
+
+```tsx solid2
+import { createFrameEffect } from "@wardic/solid/three"
+
+createFrameEffect(
+  stage,
+  () => props.glow,
+  (glow) => {
+    light.intensity = glow
+  },
+)
+```
+
+[Every diagnostic](/diagnostics)

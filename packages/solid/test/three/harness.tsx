@@ -2,7 +2,7 @@
 // frames pumped with Solid's updates applied before each.
 import type { JSX } from "@solidjs/web"
 import { TestStage } from "@wardic/solid/three"
-import { type Accessor, children, createRenderEffect, createRoot, flush } from "solid-js"
+import { type Accessor, children, createRenderEffect, createRoot, DEV, flush } from "solid-js"
 import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
 import { afterEach } from "vitest"
 
@@ -44,6 +44,15 @@ export const later = (): Promise<void> => new Promise((resolve) => setTimeout(re
 
 /** 0.2 s: twelve frames. */
 export const LINEAR = { type: "tween", duration: 0.2, ease: "linear" } as const
+
+/**
+ * What a scene's misuse says, for `toThrow` and `toMatch`: its `code` first, then `text`, on the development
+ * build; `text` alone on the production one, where a scene's misuse throws its message with no code.
+ */
+export const coded = (code: string, text: RegExp): RegExp => {
+  if (DEV) return new RegExp(`\\[${code}\\].*${text.source}`)
+  return text
+}
 
 export const meshOf = (): Mesh<BoxGeometry, MeshBasicMaterial> => new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial())
 

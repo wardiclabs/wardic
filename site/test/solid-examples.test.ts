@@ -73,6 +73,7 @@ const siteExamples = (): ReadonlyArray<Example> =>
     ...filesUnder(join(SITE, "src/content"), (path) => path.endsWith(".mdx") && !path.includes("/reference/core/") && !path.includes("/reference/dom/")),
     // The skills @wardic/solid ships for agents (solid-next, the skill grill's Q11): their fences, read as a page's are.
     ...filesUnder(join(REPO, "packages/solid/skills/wardic-solid"), (path) => path.endsWith(".md")),
+    ...filesUnder(join(REPO, "packages/solid/skills/wardic-solid-three"), (path) => path.endsWith(".md")),
     ...filesUnder(join(REPO, "packages/solid/skills/wardic-migrate"), (path) => path.endsWith(".md")),
   ].flatMap(
     (page) => {
@@ -300,6 +301,8 @@ describe("the Solid bindings' examples (#618)", () => {
 
 /** The skill @wardic/solid ships for agents (solid-next, the skill grill's Q11). */
 const SKILL = join(REPO, "packages/solid/skills/wardic-solid")
+/** Its skill for a three.js scene (the Stage API rethink's Q23), whose names are the scene's entry's. */
+const SCENE_SKILL = join(REPO, "packages/solid/skills/wardic-solid-three")
 
 /**
  * The names the skill gives an app to call: each `create*`, `use*`, `make*` or `setup*` in its text, less the
@@ -307,7 +310,7 @@ const SKILL = join(REPO, "packages/solid/skills/wardic-solid")
  * replaces, in its table's first column.
  */
 const skillNames = (): ReadonlyArray<string> => {
-  const texts = filesUnder(SKILL, (path) => path.endsWith(".md")).map((file) => {
+  const texts = [...filesUnder(SKILL, (path) => path.endsWith(".md")), ...filesUnder(SCENE_SKILL, (path) => path.endsWith(".md"))].map((file) => {
     const text = readFileSync(file, "utf8")
     if (!file.endsWith("from-motion.md")) return text
     return text
@@ -328,10 +331,10 @@ const skillNames = (): ReadonlyArray<string> => {
   return [...named].filter((name) => !defined.has(name) && name !== "createX").sort()
 }
 
-/** What the hooks' entry, the main entry and Solid 2 export, by name, as the checker resolves them for an example. */
+/** What the hooks' entry, the scene's, the main entry and Solid 2 export, by name, as the checker resolves them for an example. */
 const exportedNames = (): ReadonlySet<string> => {
   const entry = join(SITE, "skill-names.tsx")
-  const code = `import * as Hooks from "@wardic/solid/hooks"\nimport * as Main from "@wardic/solid"\nimport * as Solid from "solid-js"\nexport { Hooks, Main, Solid }\n`
+  const code = `import * as Hooks from "@wardic/solid/hooks"\nimport * as Scene from "@wardic/solid/three"\nimport * as Main from "@wardic/solid"\nimport * as Solid from "solid-js"\nexport { Hooks, Scene, Main, Solid }\n`
   const program = programOf(optionsOf("solid2"), new Map([[entry, code]]))
   const checker = program.getTypeChecker()
   const source = program.getSourceFile(entry)!
@@ -345,7 +348,7 @@ const exportedNames = (): ReadonlySet<string> => {
 }
 
 describe("the skill @wardic/solid ships (solid-next)", () => {
-  it("SK1: every name wardic-solid and wardic-migrate give an app to call is exported by the hooks, the main entry or Solid", { timeout: 120_000 }, () => {
+  it("SK1: every name wardic-solid, wardic-solid-three and wardic-migrate give an app to call is exported by the hooks, the scene's entry, the main entry or Solid", { timeout: 120_000 }, () => {
     const names = skillNames()
     expect(names.length, "its names, found").toBeGreaterThan(15)
     const exported = exportedNames()

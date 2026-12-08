@@ -35,6 +35,7 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
+import { report } from "../diagnostics.ts"
 import { attachRows, type AttachStage, attachWard, comesAndGoes, isRows, type SceneRef } from "../hooks/scene.ts"
 import type { SceneAttachOf } from "../hooks/scene-lists.ts"
 import { ON_SHOW } from "../hooks/stage.ts"
@@ -69,7 +70,7 @@ export interface ThreeStage {
 }
 
 const NOT_IN_A_SCENE =
-  "[wardic] stage.attach(ward, subject): this Subject is in no scene, so nothing draws it. Add it to the Stage's scene first, or say where it joins: `stage.attach(ward, subject, { parent })`."
+  "stage.attach(ward, subject): this Subject is in no scene, so nothing draws it. Add it to the Stage's scene first, or say where it joins: `stage.attach(ward, subject, { parent })`."
 
 /** The Subject `given` is now: itself, or what its accessor gives. */
 const subjectNow = (given: unknown): unknown => {
@@ -88,7 +89,7 @@ const checkInScene = (subject: unknown, scene: Object3D | undefined, options: At
   if (!isObject3D(subject) || Predicate.isUndefined(scene)) return
   if ((subject as { readonly isCamera?: unknown }).isCamera === true) return
   if (Predicate.isNotUndefined(UndefinedOr.map(options, (given) => given.parent))) return
-  if (rootOf(subject) !== scene) console.warn(NOT_IN_A_SCENE)
+  if (rootOf(subject) !== scene) report("WARDIC_SUBJECT_IN_NO_SCENE", NOT_IN_A_SCENE)
 }
 
 /** Whether `options` say where the Subject joins the scene, or that it's disposed as it leaves it. */

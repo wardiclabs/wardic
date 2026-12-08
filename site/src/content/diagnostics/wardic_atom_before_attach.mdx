@@ -1,0 +1,36 @@
+---
+title: WARDIC_ATOM_BEFORE_ATTACH
+description: "`ward.atom(name)` was asked of a scene's ward that isn't attached."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_ATOM_BEFORE_ATTACH
+
+`ward.atom(name)` was asked of a scene's ward that isn't attached.
+
+**Why:** An Atom holds its Subject's value as Wardic draws it. A ward that isn't attached has no Subject, so there's no value to hold. Its `read` gives its runes' `initial` meanwhile; an Atom has no such stand-in.
+
+**Fix:** Ask for the Atom after `stage.attach(ward, subject)`, or use `ward.read(name)`, which reads before the attach and follows the Subject after it.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+const y = lifts.atom("y")
+stage.attach(lifts, vase)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+stage.attach(lifts, vase)
+const y = lifts.atom("y")
+```
+
+[Every diagnostic](/diagnostics)

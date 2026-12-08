@@ -45,7 +45,7 @@ import {
 } from "@wardic/core/unstable/Imperative"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import { GRIPS, markLeaving } from "../stage-ward.tsx"
-import { report } from "../diagnostics.ts"
+import { misuse, report } from "../diagnostics.ts"
 import type { WardReads } from "./reads.ts"
 import {
   type ApiFor,
@@ -316,6 +316,13 @@ export const subjectOnShow =
     return given as object
   }
 
+/** In development: a key a scene's ward doesn't carry, refused with its code. A production build throws its message alone. */
+const refuseUncarried = (made: ReturnType<typeof joined>): void => {
+  if (Predicate.isNotUndefined(made.follow)) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_FOLLOW)
+  if (made.has("props")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_PROPS)
+  if (made.has("tag")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_TAG)
+}
+
 /**
  * A ward's runes joined as a Stage's ward takes them: `show`'s wiring without the page's half, a Stage's
  * Subject having no style to hide by, and what a Stage doesn't carry refused. Shared with the ward made
@@ -331,6 +338,8 @@ export const joinedOnStage = (runes: ReadonlyArray<RuneConfig>, state: ShowState
     },
     OMITTED,
   )
+  // Coded in development alone, as a scene's misuses are (`scene.ts`).
+  if (DEV) refuseUncarried(made)
   if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
   if (made.has("props")) throw new Error(NO_PROPS)
   if (made.has("tag")) throw new Error(NO_TAG)

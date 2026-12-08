@@ -14,7 +14,8 @@
  */
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import type { Accessor } from "solid-js"
+import { type Accessor, DEV } from "solid-js"
+import { misuse } from "../diagnostics.ts"
 import { GRIPS } from "../stage-ward.tsx"
 import { type AttachStage, internalOf, type SceneRef } from "./scene.ts"
 import { ON_SHOW, stageGrip } from "./stage.ts"
@@ -25,6 +26,8 @@ const GRIP_ROW_UNATTACHED = "createGrip(row): row isn't attached yet, so a press
 export const createSceneGrip = (row: object): { readonly ref: SceneRef<AttachStage> } => ({
   ref: (subject, stage) => {
     const to = UndefinedOr.map(internalOf(row), (internal) => internal.now())
+    // Coded in development alone, as a scene's misuses are (`scene.ts`).
+    if (DEV && Predicate.isUndefined(to)) throw misuse("WARDIC_GRIP_ROW_NOT_ATTACHED", GRIP_ROW_UNATTACHED)
     if (Predicate.isUndefined(to)) throw new Error(GRIP_ROW_UNATTACHED)
     const grip = stageGrip(stage, grippedOf(to.ward, to.onShow))
     return UndefinedOr.map(grip.ref, (ref) => ref(subject) as (() => void) | undefined)

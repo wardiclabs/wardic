@@ -51,6 +51,7 @@ Each rule's tier says what catches it: **type** (the compiler), **code** (a `[WA
 
 - **A `[WARDIC_…]` code** in a warning, an error or a test: the `wardic-diagnostics` skill, one section per code (`node_modules/@wardic/solid/skills/wardic-diagnostics/SKILL.md`).
 - **Writing or naming a rune,** joining runes, a function rune, a rune's `ref` or `props`: [runes.md](runes.md).
+- **A three.js scene** (a ward on a mesh, `createStage`, `stage.attach`): the `wardic-solid-three` skill (`node_modules/@wardic/solid/skills/wardic-solid-three/SKILL.md`).
 - **Porting from Motion:** [from-motion.md](from-motion.md).
 - **Porting Wardic 2.x's own** (`w.*`, `wardic.*`, `ward(config)`, `<AnimatePresence>`): the `wardic-migrate` skill (`node_modules/@wardic/solid/skills/wardic-migrate/SKILL.md`).
 - **A list's rows, something leaving,** one value at a time, a router's pages: [lists-and-presence.md](lists-and-presence.md).

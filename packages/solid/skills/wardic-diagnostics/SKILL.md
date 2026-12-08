@@ -537,6 +537,301 @@ function Card() {
 }
 ```
 
+## Scenes
+
+### WARDIC_ATOM_BEFORE_ATTACH
+
+`ward.atom(name)` was asked of a scene's ward that isn't attached.
+
+**Why:** An Atom holds its Subject's value as Wardic draws it. A ward that isn't attached has no Subject, so there's no value to hold. Its `read` gives its runes' `initial` meanwhile; an Atom has no such stand-in.
+
+**Fix:** Ask for the Atom after `stage.attach(ward, subject)`, or use `ward.read(name)`, which reads before the attach and follows the Subject after it.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+const y = lifts.atom("y")
+stage.attach(lifts, vase)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+stage.attach(lifts, vase)
+const y = lifts.atom("y")
+```
+
+### WARDIC_FRAME_EFFECT_TWO_STAGES
+
+A scene's Frame effect read wards of two Stages in its compute.
+
+**Why:** A Frame effect runs in one Stage's frame, after that Stage's writes and before its render. Wards of two Stages are drawn in two frames, so no one frame has both.
+
+**Fix:** Make a Frame effect for each Stage, each reading that Stage's wards. To carry a value from one scene to the other, write it to a signal in one's apply and read it in the other's compute.
+
+### WARDIC_FRAME_EFFECT_WITHOUT_STAGE
+
+A scene's `createFrameEffect(compute, apply)` read no ward in its compute, so it has no Stage to run on.
+
+**Why:** A scene's Frame effect runs in the frame of the Stage of the ward it reads. One whose compute reads a signal alone, or reads its ward only under a condition its first run doesn't take, names no Stage.
+
+**Fix:** Read a ward in the compute (`ward.read(name)`, `ward.when(name)`, `ward.hovering()`), or name the Stage first: `createFrameEffect(stage, compute, apply)`.
+
+**Before:**
+
+```tsx before
+import { createFrameEffect } from "@wardic/solid/three"
+
+createFrameEffect(
+  () => props.glow,
+  (glow) => {
+    light.intensity = glow
+  },
+)
+```
+
+**After:**
+
+```tsx solid2
+import { createFrameEffect } from "@wardic/solid/three"
+
+createFrameEffect(
+  stage,
+  () => props.glow,
+  (glow) => {
+    light.intensity = glow
+  },
+)
+```
+
+### WARDIC_GRIP_ROW_NOT_ATTACHED
+
+A scene's grip came on show before the row it grips was attached.
+
+**Why:** A grip starts its row's drag: a press on the grip's Subject is one its row's drag hears. A row that isn't attached has no Subject, and no drag to start.
+
+**Fix:** Attach the row before its grips.
+
+**Before:**
+
+```tsx before
+import { createGrip, createWard } from "@wardic/solid/three"
+
+const crate = createWard({ drag: "x" })
+stage.attach(createWard(createGrip(crate)), handle)
+stage.attach(crate, mesh)
+```
+
+**After:**
+
+```tsx solid2
+import { createGrip, createWard } from "@wardic/solid/three"
+
+const crate = createWard({ drag: "x" })
+stage.attach(crate, mesh)
+stage.attach(createWard(createGrip(crate)), handle)
+```
+
+### WARDIC_NOT_A_SCENE_WARD
+
+`stage.attach`, a scene's `animate` or its `createPresence` was given something that isn't a scene's ward: a Subject, a config, or a page's ward.
+
+**Why:** A scene's ward is what `createWard` from the scene's entry makes: what an attach gives a Subject, what a run moves and what a presence shows. A mesh isn't one, and nor is a ward `@wardic/solid/hooks` made, which moves an element.
+
+**Fix:** Make the ward with `createWard` from `@wardic/solid/three`, and give `attach` the ward first, then its Subject. A Subject that's only animated from code still gets a ward, an empty one: `createWard()`.
+
+**Before:**
+
+```tsx before
+import { animate, createWard } from "@wardic/solid/three"
+
+stage.attach(mesh, createWard(lifts))
+animate(lid, { rotateX: 0 })
+```
+
+**After:**
+
+```tsx solid2
+import { animate, createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts), mesh)
+const turns = createWard()
+stage.attach(turns, lid)
+animate(turns, { rotateX: 0 })
+```
+
+### WARDIC_PRESENCE_AFTER_ATTACH
+
+A scene's `createPresence(ward, value)` was given a ward that's attached already.
+
+**Why:** A scene's presence returns the value on show, for its ward's Subject to follow. A ward attached before its presence has its Subject already, so nothing would follow the value.
+
+**Fix:** Call `createPresence` first, then attach the ward to an accessor over what it returns.
+
+**Before:**
+
+```tsx before
+import { createPresence } from "@wardic/solid/three"
+
+stage.attach(swaps, SHAPES.cube)
+const shown = createPresence(swaps, () => props.shape)
+```
+
+**After:**
+
+```tsx solid2
+import { createPresence, createWard } from "@wardic/solid/three"
+
+const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+const shown = createPresence(swaps, () => props.shape)
+stage.attach(swaps, () => SHAPES[shown()])
+```
+
+### WARDIC_SCENE_KEY_NOT_CARRIED
+
+A scene's ward was given a key a scene doesn't carry: `subject`, `follow`, `props`, `tag`, or one of the page's focus and viewport keys.
+
+**Why:** A scene's Subject is the app's own object, drawn by its Stage. It has no markup to spread `props` into or to name by `tag`, it takes no focus, and it has no viewport. Its Stage gives it its Subject, so a rune's `subject` has nothing to say, and its variants pass down the scene's graph, so it follows no ward by `follow`.
+
+**Fix:** Leave the key out. Give the ward its Subject with `stage.attach(ward, subject)`. For what `follow` does, parent the Subject under its leader's in the scene's graph and give it `variants` with no `animate`. Set what `props` would set on the object in a rune's `ref`.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const pip = createWard({ follow: card, variants: PIP })
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+// The pip's mesh is a child of the card's in the scene: its ward follows the card's variant.
+cardMesh.add(pipMesh)
+stage.attach(createWard({ variants: PIP }), pipMesh)
+```
+
+### WARDIC_STAGE_DRAG_NOT_GIVEN
+
+A scene's ward has `drag`, and its Stage wasn't given the feature that drags.
+
+**Why:** A Stage's drag is a feature: its code ships only in a scene that gives it. A Stage without it has nothing to drag with, so the ward's `drag` would do nothing. It's thrown in development alone: a production build drags nothing, and says nothing.
+
+**Fix:** Give `createStage` the feature: `createStage({ …, features: [stageDrag] })`.
+
+**Before:**
+
+```tsx before
+import { createStage, createWard } from "@wardic/solid/three"
+
+const stage = createStage({ renderer, scene, camera })
+stage.attach(createWard({ drag: true }), crate)
+```
+
+**After:**
+
+```tsx solid2
+import { createStage, createWard, stageDrag } from "@wardic/solid/three"
+
+const stage = createStage({ renderer, scene, camera, features: [stageDrag] })
+stage.attach(createWard({ drag: true }), crate)
+```
+
+### WARDIC_SUBJECT_HAS_A_WARD
+
+A scene's Subject was attached a second ward while the first still has it.
+
+**Why:** Two wards on one Subject would each write its values and each hear its pointer: what a frame shows would be whichever wrote last.
+
+**Fix:** Give one ward the runes of both: `createWard(lifts, glazed)`. A material is a Subject of its own, so a mesh and its material can each have a ward.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts), vase)
+stage.attach(createWard(glazed), vase)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts, glazed), vase)
+```
+
+### WARDIC_SUBJECT_IN_NO_SCENE
+
+A Subject was attached that's in no scene, with nowhere said for it to join.
+
+**Why:** A Stage draws its scene. An object outside it is animated all the same and never drawn, so nothing shows.
+
+**Fix:** Add the object to the Stage's scene before attaching it, or say where it joins: `stage.attach(ward, subject, { parent })`, which adds it while its ward has it on show and takes it out once its exit has landed.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const crate = new Mesh(geometry, material)
+stage.attach(createWard(rises), crate)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+const crate = new Mesh(geometry, material)
+stage.attach(createWard(rises), crate, { parent: scene })
+```
+
+### WARDIC_SUBJECT_NOWHERE_TO_JOIN
+
+A Subject was attached with `dispose` and no `parent`, on a Stage that adopts a runtime and has no scene of its own.
+
+**Why:** A Subject that joins and leaves needs a parent to join: the one given, else the one it has, else the Stage's scene. A Stage adopting a runtime made outside Solid has no scene of its own.
+
+**Fix:** Say where it joins: `stage.attach(ward, subject, { parent: group })`.
+
+### WARDIC_WARD_ATTACHED_TWICE
+
+A scene's ward, or a list's rows, were attached a second time while their first attach still holds.
+
+**Why:** A ward moves one Subject at a time: its values, its gestures and its exits are that Subject's. A second attach would have two Subjects fight over them, so the Stage refuses it. A list's rows are attached once, each row to its own Subject.
+
+**Fix:** Make a ward for each Subject: a rune kept in a constant gives both the same motion. To move one ward from Subject to Subject, attach it to an accessor, `stage.attach(ward, () => active())`. An attach ends with the owner it was called under, and the ward is free again then.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const lifts = createWard({ whileHover: { y: 0.3 } })
+stage.attach(lifts, crate)
+stage.attach(lifts, barrel)
+```
+
+**After:**
+
+```tsx solid2
+import { createRune, createWard } from "@wardic/solid/three"
+
+const lifts = createRune({ whileHover: { y: 0.3 } })
+stage.attach(createWard(lifts), crate)
+stage.attach(createWard(lifts), barrel)
+```
+
 ## Style
 
 ### WARDIC_CANT_BLEND

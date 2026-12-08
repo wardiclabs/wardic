@@ -29,7 +29,7 @@ const SOURCES = ["packages/core/src", "packages/dom/src", "packages/solid/src"]
 const REGISTRIES = ["packages/core/src/internal/diagnostic-codes.ts", "packages/dom/src/internal/diagnostic-codes.ts", "packages/solid/src/diagnostic-codes.ts"]
 
 /** The groups, in the index's order; one no entry names isn't shown. */
-const GROUPS = ["Features", "Presence", "Refs and spread", "Follow, variants and config", "Grips and reorder", "Animating from code", "Style", "Runtime and page", "App callbacks"]
+const GROUPS = ["Features", "Presence", "Refs and spread", "Follow, variants and config", "Grips and reorder", "Animating from code", "Scenes", "Style", "Runtime and page", "App callbacks"]
 
 /** A note at the top of each generated file. */
 const GENERATED = "Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file."

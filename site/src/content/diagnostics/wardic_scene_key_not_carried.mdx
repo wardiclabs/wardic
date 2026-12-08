@@ -1,0 +1,34 @@
+---
+title: WARDIC_SCENE_KEY_NOT_CARRIED
+description: "A scene's ward was given a key a scene doesn't carry: `subject`, `follow`, `props`, `tag`, or one of the page's focus and viewport keys."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_SCENE_KEY_NOT_CARRIED
+
+A scene's ward was given a key a scene doesn't carry: `subject`, `follow`, `props`, `tag`, or one of the page's focus and viewport keys.
+
+**Why:** A scene's Subject is the app's own object, drawn by its Stage. It has no markup to spread `props` into or to name by `tag`, it takes no focus, and it has no viewport. Its Stage gives it its Subject, so a rune's `subject` has nothing to say, and its variants pass down the scene's graph, so it follows no ward by `follow`.
+
+**Fix:** Leave the key out. Give the ward its Subject with `stage.attach(ward, subject)`. For what `follow` does, parent the Subject under its leader's in the scene's graph and give it `variants` with no `animate`. Set what `props` would set on the object in a rune's `ref`.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+const pip = createWard({ follow: card, variants: PIP })
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+// The pip's mesh is a child of the card's in the scene: its ward follows the card's variant.
+cardMesh.add(pipMesh)
+stage.attach(createWard({ variants: PIP }), pipMesh)
+```
+
+[Every diagnostic](/diagnostics)

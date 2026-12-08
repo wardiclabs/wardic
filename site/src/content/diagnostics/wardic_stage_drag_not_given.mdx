@@ -1,0 +1,34 @@
+---
+title: WARDIC_STAGE_DRAG_NOT_GIVEN
+description: "A scene's ward has `drag`, and its Stage wasn't given the feature that drags."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_STAGE_DRAG_NOT_GIVEN
+
+A scene's ward has `drag`, and its Stage wasn't given the feature that drags.
+
+**Why:** A Stage's drag is a feature: its code ships only in a scene that gives it. A Stage without it has nothing to drag with, so the ward's `drag` would do nothing. It's thrown in development alone: a production build drags nothing, and says nothing.
+
+**Fix:** Give `createStage` the feature: `createStage({ …, features: [stageDrag] })`.
+
+**Before:**
+
+```tsx before
+import { createStage, createWard } from "@wardic/solid/three"
+
+const stage = createStage({ renderer, scene, camera })
+stage.attach(createWard({ drag: true }), crate)
+```
+
+**After:**
+
+```tsx solid2
+import { createStage, createWard, stageDrag } from "@wardic/solid/three"
+
+const stage = createStage({ renderer, scene, camera, features: [stageDrag] })
+stage.attach(createWard({ drag: true }), crate)
+```
+
+[Every diagnostic](/diagnostics)

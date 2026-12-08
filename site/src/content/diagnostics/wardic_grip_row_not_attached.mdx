@@ -1,0 +1,36 @@
+---
+title: WARDIC_GRIP_ROW_NOT_ATTACHED
+description: "A scene's grip came on show before the row it grips was attached."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_GRIP_ROW_NOT_ATTACHED
+
+A scene's grip came on show before the row it grips was attached.
+
+**Why:** A grip starts its row's drag: a press on the grip's Subject is one its row's drag hears. A row that isn't attached has no Subject, and no drag to start.
+
+**Fix:** Attach the row before its grips.
+
+**Before:**
+
+```tsx before
+import { createGrip, createWard } from "@wardic/solid/three"
+
+const crate = createWard({ drag: "x" })
+stage.attach(createWard(createGrip(crate)), handle)
+stage.attach(crate, mesh)
+```
+
+**After:**
+
+```tsx solid2
+import { createGrip, createWard } from "@wardic/solid/three"
+
+const crate = createWard({ drag: "x" })
+stage.attach(crate, mesh)
+stage.attach(createWard(createGrip(crate)), handle)
+```
+
+[Every diagnostic](/diagnostics)

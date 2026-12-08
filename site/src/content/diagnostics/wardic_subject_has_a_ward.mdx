@@ -1,0 +1,33 @@
+---
+title: WARDIC_SUBJECT_HAS_A_WARD
+description: "A scene's Subject was attached a second ward while the first still has it."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_SUBJECT_HAS_A_WARD
+
+A scene's Subject was attached a second ward while the first still has it.
+
+**Why:** Two wards on one Subject would each write its values and each hear its pointer: what a frame shows would be whichever wrote last.
+
+**Fix:** Give one ward the runes of both: `createWard(lifts, glazed)`. A material is a Subject of its own, so a mesh and its material can each have a ward.
+
+**Before:**
+
+```tsx before
+import { createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts), vase)
+stage.attach(createWard(glazed), vase)
+```
+
+**After:**
+
+```tsx solid2
+import { createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts, glazed), vase)
+```
+
+[Every diagnostic](/diagnostics)

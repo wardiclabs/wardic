@@ -1,0 +1,36 @@
+---
+title: WARDIC_NOT_A_SCENE_WARD
+description: "`stage.attach`, a scene's `animate` or its `createPresence` was given something that isn't a scene's ward: a Subject, a config, or a page's ward."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_NOT_A_SCENE_WARD
+
+`stage.attach`, a scene's `animate` or its `createPresence` was given something that isn't a scene's ward: a Subject, a config, or a page's ward.
+
+**Why:** A scene's ward is what `createWard` from the scene's entry makes: what an attach gives a Subject, what a run moves and what a presence shows. A mesh isn't one, and nor is a ward `@wardic/solid/hooks` made, which moves an element.
+
+**Fix:** Make the ward with `createWard` from `@wardic/solid/three`, and give `attach` the ward first, then its Subject. A Subject that's only animated from code still gets a ward, an empty one: `createWard()`.
+
+**Before:**
+
+```tsx before
+import { animate, createWard } from "@wardic/solid/three"
+
+stage.attach(mesh, createWard(lifts))
+animate(lid, { rotateX: 0 })
+```
+
+**After:**
+
+```tsx solid2
+import { animate, createWard } from "@wardic/solid/three"
+
+stage.attach(createWard(lifts), mesh)
+const turns = createWard()
+stage.attach(turns, lid)
+animate(turns, { rotateX: 0 })
+```
+
+[Every diagnostic](/diagnostics)

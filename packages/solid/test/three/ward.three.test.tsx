@@ -13,12 +13,13 @@
 // - S3: coming and going (Q5, Q29): a `show` ward's Subject hidden once its exit has landed and shown as it
 //   comes back, `visible` untouched at the attach and at the component's end, and hidden at once where its
 //   `show` is off from the start; given `parent`, it joins and leaves the scene, disposed after with `dispose`.
-import { animate, createWard, type StageWard } from "@wardic/solid/three"
+import { animate, createStage, createWard, type StageWard } from "@wardic/solid/three"
+import * as WardicThree from "@wardic/three/WardicThree"
 import { createEffect, createRoot, createSignal, DEV, flush, untrack } from "solid-js"
 import { Group } from "three"
 import { describe, expect, it, vi } from "vitest"
 import { allowDiagnostic } from "../diagnostics.ts"
-import { later, LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
+import { coded, later, LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
 
 describe("a ward before and after its attach (S1)", () => {
   it("S1: before its attach nothing moves, and a read gives its initial, else the key's identity, else nothing", async () => {
@@ -51,6 +52,20 @@ describe("a ward before and after its attach (S1)", () => {
     await frames(14)
     expect(mesh.position.x, "it ran to its target").toBeCloseTo(2)
     expect(untrack(crate.read("x")), "its read follows its Subject").toBeCloseTo(2)
+  })
+
+  it("S1: an Atom asked before the attach is refused, and after it holds its Subject's value", async () => {
+    allowDiagnostic("WARDIC_ATOM_BEFORE_ATTACH", "the test asks a ward for an Atom before its attach, to hear it refused")
+    const { mesh, stage, frames } = stageOf()
+    let crate!: StageWard
+    mounted(() => {
+      crate = createWard({ initial: { x: 0.5 }, animate: { x: 2 }, transition: LINEAR })
+      expect(() => crate.atom("x"), "before its attach").toThrow(coded("WARDIC_ATOM_BEFORE_ATTACH", /isn't attached yet/))
+      stage.attach(crate, mesh)
+      expect(() => crate.atom("x"), "once attached").not.toThrow()
+    })
+    await frames(14)
+    expect(mesh.position.x).toBeCloseTo(2)
   })
 
   it("S1: a wait started before the attach hears what comes after it", async () => {
@@ -151,29 +166,36 @@ describe("a ward before and after its attach (S1)", () => {
 
 describe("attach's rules (S2)", () => {
   it("S2: a second attach of a ward, and a second ward on a Subject, each throw", () => {
+    allowDiagnostic("WARDIC_WARD_ATTACHED_TWICE", "the test attaches a ward twice, to hear the second refused")
+    allowDiagnostic("WARDIC_SUBJECT_HAS_A_WARD", "the test attaches a second ward to a Subject, to hear it refused")
     const { mesh, stage } = stageOf()
     mounted(() => {
       const crate = createWard({ animate: { x: 1 } })
       stage.attach(crate, mesh)
-      expect(() => stage.attach(crate, meshOf()), "a second attach of the ward").toThrow(/has a Subject already/)
-      expect(() => stage.attach(createWard({ animate: { y: 1 } }), mesh), "a second ward on the Subject").toThrow(/has a ward already/)
+      expect(() => stage.attach(crate, meshOf()), "a second attach of the ward").toThrow(coded("WARDIC_WARD_ATTACHED_TWICE", /has a Subject already/))
+      expect(() => stage.attach(createWard({ animate: { y: 1 } }), mesh), "a second ward on the Subject").toThrow(coded("WARDIC_SUBJECT_HAS_A_WARD", /has a ward already/))
     })
   })
 
   it("S2: it returns nothing, and a ward given a `subject` is refused", () => {
+    allowDiagnostic("WARDIC_SCENE_KEY_NOT_CARRIED", "the test gives a scene's ward a `subject`, to hear it refused")
     const { mesh, stage } = stageOf()
     mounted(() => {
       expect(stage.attach(createWard(), mesh), "nothing").toBeUndefined()
       const keyed = createWard({ subject: meshOf() } as never)
-      expect(() => stage.attach(keyed, meshOf())).toThrow(/takes no `subject`/)
+      expect(() => stage.attach(keyed, meshOf())).toThrow(coded("WARDIC_SCENE_KEY_NOT_CARRIED", /takes no `subject`/))
     })
   })
 
   it("S2: what a scene's ward doesn't carry is refused as it's attached: `follow`, `props`, `tag`, and in development the page's focus and viewport keys", () => {
-    const { stage } = stageOf()
+    allowDiagnostic("WARDIC_SCENE_KEY_NOT_CARRIED", "the test gives a scene's ward each key a scene doesn't carry, to hear each refused")
+    const { scene, stage } = stageOf()
+    // In the scene, as the one attach that goes on wants its Subject to be.
+    const drawn = meshOf()
+    scene.add(drawn)
     mounted(() => {
       const leader = createWard({ animate: { x: 1 } })
-      expect(() => stage.attach(createWard({ follow: leader } as never), meshOf()), "follow").toThrow(/`follow` isn't carried/)
+      expect(() => stage.attach(createWard({ follow: leader } as never), meshOf()), "follow").toThrow(coded("WARDIC_SCENE_KEY_NOT_CARRIED", /`follow` isn't carried/))
       expect(() => stage.attach(createWard({ props: { role: "dialog" } } as never), meshOf()), "props").toThrow(/`props` isn't carried/)
       expect(() => stage.attach(createWard({ tag: "circle" } as never), meshOf()), "tag").toThrow(/`tag` isn't carried/)
       // Every key of Wardic's a scene's rune may have, its Stage's ward takes.
@@ -191,7 +213,7 @@ describe("attach's rules (S2)", () => {
         show: () => true,
         enter: false,
       })
-      expect(() => stage.attach(every, meshOf()), "its own keys").not.toThrow()
+      expect(() => stage.attach(every, drawn), "its own keys").not.toThrow()
       if (!DEV) return
       // What its types leave out, its Stage's ward throws for in development: a scene has no focus and no viewport.
       expect(() => stage.attach(createWard({ whileFocus: { x: 1 } } as never), meshOf()), "whileFocus").toThrow(/the page's/)
@@ -201,10 +223,11 @@ describe("attach's rules (S2)", () => {
   })
 
   it("S2: what's attached comes first: a Subject there, its ward after it, is refused", () => {
+    allowDiagnostic("WARDIC_NOT_A_SCENE_WARD", "the test attaches a Subject first, to hear it refused")
     const { mesh, stage } = stageOf()
     mounted(() => {
       const crate = createWard({ animate: { x: 1 } })
-      expect(() => stage.attach(mesh as never, crate as never), "the Subject first").toThrow(/give it a ward `createWard` made, or the rows/)
+      expect(() => stage.attach(mesh as never, crate as never), "the Subject first").toThrow(coded("WARDIC_NOT_A_SCENE_WARD", /give it a ward `createWard` made, or the rows/))
       expect(() => stage.attach(crate, mesh), "the ward is still free to attach").not.toThrow()
     })
   })
@@ -385,6 +408,21 @@ describe("coming and going (S3)", () => {
     expect(card.parent, "joined again").toBe(board)
   })
 
+  it("S3: on a Stage adopting a runtime, a Subject with no parent and none given has nowhere to join, and its attach says so", () => {
+    allowDiagnostic("WARDIC_SUBJECT_NOWHERE_TO_JOIN", "the test attaches a parentless Subject with `dispose` on a Stage with no scene, to hear it refused")
+    const made = WardicThree.make()
+    const end = mounted(() => {
+      const adopting = createStage({ wardic: made })
+      expect(() => adopting.attach(createWard({ animate: { x: 1 } }), meshOf(), { dispose: true })).toThrow(coded("WARDIC_SUBJECT_NOWHERE_TO_JOIN", /Say where it joins/))
+      const group = new Group()
+      expect(() => adopting.attach(createWard({ animate: { x: 1 } }), meshOf(), { parent: group, dispose: true }), "given a parent").not.toThrow()
+      expect(group.children.length, "it joined the parent given").toBe(1)
+    })
+    // The runtime is its maker's: ended after the Stage that adopted it.
+    end()
+    made.dispose()
+  })
+
   it("S3: with `dispose`, its geometry and material are disposed once it has left", async () => {
     const { scene, stage, frames } = stageOf()
     const card = meshOf()
@@ -411,9 +449,10 @@ describe("the Stage (S2)", () => {
   })
 
   it("S2: a Subject in no scene, attached with nowhere to join, is said in development; one given `parent`, or in the scene, isn't", () => {
+    allowDiagnostic("WARDIC_SUBJECT_IN_NO_SCENE", "the test attaches a Subject in no scene, to hear it said")
     const { scene, mesh, stage } = stageOf()
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-    const said = (): number => warn.mock.calls.filter((call) => String(call[0]).includes("is in no scene")).length
+    const said = (): number => warn.mock.calls.filter((call) => String(call[0]).includes("[WARDIC_SUBJECT_IN_NO_SCENE]")).length
     mounted(() => {
       stage.attach(createWard({ animate: { x: 1 } }), mesh)
       stage.attach(createWard({ animate: { x: 1 } }), meshOf(), { parent: scene })

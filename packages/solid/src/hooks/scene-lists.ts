@@ -27,8 +27,9 @@ import * as Arr from "effect/Array"
 import { constUndefined, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createMemo, createSignal, DEV, onCleanup } from "solid-js"
 import type { RunesTaken } from "./rune.ts"
+import { misuse } from "../diagnostics.ts"
 import type { StageSubject } from "../stage.ts"
 import { type AttachingRows, createSceneWard, followedButByMaker, internalOf, type OnAScene, ROWS, type SceneWard, type ToldBy, type WardFor } from "./scene.ts"
 import type { OnAStage, OnAStageOf, StageRowWard } from "./stage.ts"
@@ -114,6 +115,8 @@ export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknow
     return UndefinedOr.match(real, { onUndefined: () => NO_ROWS, onDefined: (list) => list() })
   }
   const attach: AttachingRows = (subjectOf, attachOne) => {
+    // Coded in development alone, as a scene's misuses are (`scene.ts`).
+    if (DEV && Predicate.isNotUndefined(real)) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ROWS_ATTACHED_TWICE)
     if (Predicate.isNotUndefined(real)) throw new Error(ROWS_ATTACHED_TWICE)
     // A row's ward: a scene's, of the row's runes, attached to the Subject its row carries, under the row's owner.
     const make = ((...given: ReadonlyArray<object>) => {
@@ -148,8 +151,11 @@ const sourceOf = <T,>(source: Accessor<T> | PresenceSource<T>): { readonly value
  */
 export const createScenePresence = (<T,>(ward: object, source: Accessor<T> | PresenceSource<T>): Accessor<T | undefined> => {
   const internal = internalOf(ward)
+  if (DEV && Predicate.isUndefined(internal)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
+  if (DEV && internal.comesAndGoes()) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", HAS_SHOW)
   if (internal.comesAndGoes()) throw new Error(HAS_SHOW)
+  if (DEV && Predicate.isNotUndefined(internal.now())) throw misuse("WARDIC_PRESENCE_AFTER_ATTACH", PRESENCE_AFTER_ATTACH)
   if (Predicate.isNotUndefined(internal.now())) throw new Error(PRESENCE_AFTER_ATTACH)
   const { value, keyOf } = sourceOf(source)
   /** Whether `a` and `b` are one value: each something to show, under one key. */

@@ -16,7 +16,7 @@ import { type Accessor, createEffect, createRoot, createSignal, untrack } from "
 import { Group, type Mesh } from "three"
 import { describe, expect, it } from "vitest"
 import { allowDiagnostic } from "../diagnostics.ts"
-import { LINEAR, meshOf, mounted, rendered, stageOf } from "./harness.tsx"
+import { coded, LINEAR, meshOf, mounted, rendered, stageOf } from "./harness.tsx"
 
 describe("a list's rows (S6)", () => {
   it("S6: each row joins `parent` as it's made, leaves once its exit has landed, and has its Stage", async () => {
@@ -88,6 +88,7 @@ describe("a list's rows (S6)", () => {
   })
 
   it("S6: rows are attached once at a time: again once their attach has ended", async () => {
+    allowDiagnostic("WARDIC_WARD_ATTACHED_TWICE", "the test attaches its rows twice, to hear the second refused")
     const { scene, stage, frames } = stageOf()
     const crates = [meshOf(), meshOf()]
     let rows!: ReturnType<typeof createWards<Mesh, [{ animate: { x: number } }]>>
@@ -96,7 +97,7 @@ describe("a list's rows (S6)", () => {
     })
     const end = createRoot((dispose) => {
       stage.attach(rows, (row) => row.item, { parent: scene })
-      expect(() => stage.attach(rows, (row) => row.item, { parent: scene })).toThrow(/attached already/)
+      expect(() => stage.attach(rows, (row) => row.item, { parent: scene })).toThrow(coded("WARDIC_WARD_ATTACHED_TWICE", /attached already/))
       rendered(rows)
       return dispose
     })
@@ -220,15 +221,17 @@ describe("a presence (S6)", () => {
   })
 
   it("S6: a ward with a `show` of its own, one taken already, and one attached already are each refused", () => {
+    allowDiagnostic("WARDIC_PRESENCE_WARD_HAS_SHOW", "the test gives a presence a ward with a `show`, and one taken already, to hear each refused")
+    allowDiagnostic("WARDIC_PRESENCE_AFTER_ATTACH", "the test gives a presence a ward that's attached, to hear it refused")
     const { mesh, stage } = stageOf()
     mounted(() => {
-      expect(() => createPresence(createWard({ show: () => true }) as never, () => 1), "a `show` of its own").toThrow(/`show` of its own/)
+      expect(() => createPresence(createWard({ show: () => true }) as never, () => 1), "a `show` of its own").toThrow(coded("WARDIC_PRESENCE_WARD_HAS_SHOW", /`show` of its own/))
       const taken = createWard()
       createPresence(taken, () => 1)
-      expect(() => createPresence(taken, () => 2), "taken already").toThrow(/taken already|`show` of its own/)
+      expect(() => createPresence(taken, () => 2), "taken already").toThrow(coded("WARDIC_PRESENCE_WARD_HAS_SHOW", /taken it already/))
       const attached = createWard()
       stage.attach(attached, mesh)
-      expect(() => createPresence(attached, () => 1), "attached already").toThrow(/before .* attached|attached already/)
+      expect(() => createPresence(attached, () => 1), "attached already").toThrow(coded("WARDIC_PRESENCE_AFTER_ATTACH", /attached already/))
     })
   })
 })

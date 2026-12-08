@@ -6,10 +6,11 @@
 // - S7: `createGrip(row)`: a press on a grip's child mesh starts its row's drag, and while the grip is on
 //   show the row drags from its grips alone.
 import { createGrip, createWard, stageDrag } from "@wardic/solid/three"
-import { DEV } from "solid-js"
+import { DEV, Errored } from "solid-js"
 import type { Mesh } from "three"
 import { describe, expect, it } from "vitest"
-import { meshOf, mounted, stageOf } from "./harness.tsx"
+import { allowDiagnostic } from "../diagnostics.ts"
+import { coded, meshOf, mounted, mountTree, stageOf } from "./harness.tsx"
 
 type Frames = (n: number) => Promise<void>
 type Pointing = ReturnType<typeof stageOf>["stage"]
@@ -41,6 +42,7 @@ describe("a ward that drags (S7)", () => {
   })
 
   it("S7: on a Stage given none, its attach says so in development, naming the feature", () => {
+    allowDiagnostic("WARDIC_STAGE_DRAG_NOT_GIVEN", "the test attaches a ward that drags on a Stage with no drag, to hear it refused")
     const { mesh, stage } = stageOf()
     let said: unknown
     mounted(() => {
@@ -51,7 +53,7 @@ describe("a ward that drags (S7)", () => {
       }
     })
     // Development's word alone: a production build drags nothing, and says nothing.
-    if (DEV) expect(String(said)).toMatch(/features: \[stageDrag\]/)
+    if (DEV) expect(String(said)).toMatch(/\[WARDIC_STAGE_DRAG_NOT_GIVEN\].*features: \[stageDrag\]/)
     else expect(said).toBeUndefined()
   })
 })
@@ -74,5 +76,31 @@ describe("a grip (S7)", () => {
     expect(mesh.position.x, "a press on the crate, off its grip, drags nothing").toBe(0)
     await dragFrom(stage, knob, frames, 80)
     expect(mesh.position.x, "a press on its grip drags the crate").toBeGreaterThan(0)
+  })
+
+  it("S7: a grip shown before its row is attached is refused, naming the order", async () => {
+    allowDiagnostic("WARDIC_GRIP_ROW_NOT_ATTACHED", "the test attaches a grip before its row, to hear it refused")
+    const { mesh, stage, frames } = stageOf([stageDrag])
+    const knob = meshOf()
+    mesh.add(knob)
+    let caught = ""
+    // Its `ref` runs in an effect, so what it throws is its boundary's to catch.
+    const Grip = () => {
+      const crate = createWard({ drag: "x" })
+      stage.attach(createWard(createGrip(crate)), knob)
+      return null
+    }
+    mountTree(() => (
+      <Errored
+        fallback={(err) => {
+          caught = String((err() as Error).message)
+          return null
+        }}
+      >
+        <Grip />
+      </Errored>
+    ))
+    await frames(2)
+    expect(caught).toMatch(coded("WARDIC_GRIP_ROW_NOT_ATTACHED", /Attach the row before its grips/))
   })
 })

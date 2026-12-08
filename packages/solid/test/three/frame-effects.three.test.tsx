@@ -13,7 +13,8 @@ import { animate, createFrameEffect, createWard, type StageWard } from "@wardic/
 import { createRoot, createSignal } from "solid-js"
 import type { Mesh } from "three"
 import { describe, expect, it } from "vitest"
-import { LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
+import { allowDiagnostic } from "../diagnostics.ts"
+import { coded, LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
 
 /** A pan on `mesh`: down, a move and a frame, then the last move and the release with no frame between. */
 const quickPan = async (stage: ReturnType<typeof stageOf>["stage"], mesh: Mesh, frames: (n: number) => Promise<void>): Promise<void> => {
@@ -29,6 +30,7 @@ const quickPan = async (stage: ReturnType<typeof stageOf>["stage"], mesh: Mesh, 
 
 describe("a Frame effect's Stage (S5)", () => {
   it("S5: a compute that reads a ward runs on its Stage; one named its Stage runs there; one that reads none throws", async () => {
+    allowDiagnostic("WARDIC_FRAME_EFFECT_WITHOUT_STAGE", "the test makes a Frame effect that reads no ward, to hear it refused")
     const { mesh, stage, frames } = stageOf()
     const seen: Array<number> = []
     const [speed, setSpeed] = createSignal(1)
@@ -51,6 +53,7 @@ describe("a Frame effect's Stage (S5)", () => {
   })
 
   it("S5: a compute that reads wards of two Stages throws as it's bound", () => {
+    allowDiagnostic("WARDIC_FRAME_EFFECT_TWO_STAGES", "the test reads wards of two Stages in one Frame effect, to hear it refused")
     const first = stageOf()
     const second = stageOf()
     mounted(() => {
@@ -61,11 +64,12 @@ describe("a Frame effect's Stage (S5)", () => {
         () => (a.read("x")() as number) + (b.read("x")() as number),
         () => undefined,
       )
-      expect(() => first.stage.attach(a, first.mesh)).toThrow(/two Stages/)
+      expect(() => first.stage.attach(a, first.mesh)).toThrow(coded("WARDIC_FRAME_EFFECT_TWO_STAGES", /two Stages/))
     })
   })
 
   it("S5: the same, whichever of its wards is attached last", () => {
+    allowDiagnostic("WARDIC_FRAME_EFFECT_TWO_STAGES", "the test reads wards of two Stages in one Frame effect, to hear it refused")
     const first = stageOf()
     const second = stageOf()
     mounted(() => {
@@ -82,6 +86,7 @@ describe("a Frame effect's Stage (S5)", () => {
   })
 
   it("S5: a bind that throws leaves its ward as it was: its other Frame effects are made, and its attach still ends with its owner", async () => {
+    allowDiagnostic("WARDIC_FRAME_EFFECT_TWO_STAGES", "the test reads wards of two Stages in one Frame effect, to see what its throw leaves")
     const first = stageOf()
     const second = stageOf()
     const ran: Array<number> = []
@@ -243,6 +248,7 @@ describe("animate takes wards (S5)", () => {
   })
 
   it("S5: a step that isn't a ward is refused: a raw mesh, alone or beside a ward", () => {
+    allowDiagnostic("WARDIC_NOT_A_SCENE_WARD", "the test runs a raw mesh, to hear it refused")
     const { scene, mesh, stage } = stageOf()
     const other = meshOf()
     scene.add(other)
@@ -256,7 +262,7 @@ describe("animate takes wards (S5)", () => {
           [other, { y: 1 }, LINEAR],
         ] as never),
       ).toThrow(/give it a ward/)
-      expect(() => animate(other as never, { y: 1 })).toThrow(/give it a ward/)
+      expect(() => animate(other as never, { y: 1 })).toThrow(coded("WARDIC_NOT_A_SCENE_WARD", /give it a ward/))
     })
   })
 })

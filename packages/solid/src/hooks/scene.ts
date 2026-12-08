@@ -42,8 +42,8 @@ import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createSignal, getObserver, getOwner, NotReadyError, onCleanup, untrack } from "solid-js"
-import { refuseExitWhen, report } from "../diagnostics.ts"
+import { type Accessor, createEffect, createSignal, DEV, getObserver, getOwner, NotReadyError, onCleanup, untrack } from "solid-js"
+import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { LIFECYCLE, Lifecycle } from "../lifecycle.ts"
 import type { Stage, StageSubject, StageWard as BoundWard, StageWardConfig } from "../stage.ts"
 import { LATE, type LateWard } from "../stage-ward.tsx"
@@ -200,6 +200,11 @@ export const INTERNAL: unique symbol = Symbol("wardic.scene")
 /** Where a ward's own accessor keeps the ward it reads: what a Frame effect finds its Stage by (Q7). */
 export const WARD_OF: unique symbol = Symbol("wardic.scene.wardOf")
 
+// A scene's misuses, each thrown twice over: in development with its code (`misuse`, on Solid's channel), in
+// production its message alone, as it was before it had one. Written as two checks, not one helper given the
+// code, so a production bundle drops the first and its code's name with it: a helper's argument stayed, and
+// took the scene's apps past budgets a tenth of a KB wide. Whether a scene's production errors should carry
+// their codes, as the page's do, is the owner's to say (the Stage API rethink's step 9).
 const NOT_A_WARD = "attach(ward, subject): give it a ward `createWard` made, or the rows `createWards` gave, then where each goes."
 const ATTACHED_TWICE = "attach(ward, subject): this ward has a Subject already. A ward moves one Subject at a time: make another ward for another Subject."
 const SUBJECT_TAKEN = "attach(ward, subject): this Subject has a ward already. Two wards on one Subject would move the same values: give that ward the runes of both."
@@ -304,6 +309,7 @@ const dragOn = (lifecycle: Lifecycle): StageWardDrag => {
 /** `subject` taken, one ward a Subject (Q2), until the owner that attached it ends. An accessor's Subjects aren't counted. */
 const claim = (subject: unknown): void => {
   if (Predicate.isFunction(subject) || !Predicate.isObject(subject)) return
+  if (DEV && TAKEN.has(subject)) throw misuse("WARDIC_SUBJECT_HAS_A_WARD", SUBJECT_TAKEN)
   if (TAKEN.has(subject)) throw new Error(SUBJECT_TAKEN)
   TAKEN.add(subject)
   onCleanup(() => void TAKEN.delete(subject))
@@ -362,9 +368,11 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       run(bound)
     },
     attach: (stage, subject, refs, first) => {
+      if (DEV && Predicate.isNotUndefined(bound)) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ATTACHED_TWICE)
       if (Predicate.isNotUndefined(bound)) throw new Error(ATTACHED_TWICE)
       claim(subject)
       const made = joinedOnStage(called, state)
+      if (DEV && made.has("subject")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", SUBJECT_KEY)
       if (made.has("subject")) throw new Error(SUBJECT_KEY)
       // Before its Stage's ward is made, which reads the graph above its Subject as it starts.
       if (Predicate.isNotUndefined(first)) first(untrack(state.shown))
@@ -438,6 +446,7 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
     },
     atom: (key: string) => {
       const to = untrack(boundNow)
+      if (DEV && Predicate.isUndefined(to)) throw misuse("WARDIC_ATOM_BEFORE_ATTACH", NO_ATOM)
       if (Predicate.isUndefined(to)) throw new Error(NO_ATOM)
       return (to.ward.atom as unknown as (key: string) => unknown)(key)
     },
@@ -501,6 +510,7 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
  */
 export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>, first?: (shown: boolean) => void): void => {
   const internal = internalOf(ward)
+  if (DEV && Predicate.isUndefined(internal)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
   internal.attach(stage, subject, refs, first)
 }
@@ -543,6 +553,7 @@ export interface SceneAnimateOf {
 /** The ward `given` is, for a run: anything else is refused, a Subject as it is among it (Q8). */
 const wardGiven = (given: unknown): SceneInternal => {
   const ward = internalOf(given)
+  if (DEV && Predicate.isUndefined(ward)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_SCENE_WARD)
   if (Predicate.isUndefined(ward)) throw new Error(NOT_A_SCENE_WARD)
   return ward
 }
