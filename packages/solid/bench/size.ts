@@ -306,11 +306,15 @@ const GATE = 1.01
 // #1110 (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
 // 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.6 and 0.2, 0.15, 0.61 and 0.23 to two places; the four Stage apps
 // by 0.2 to 0.3, 0.23 to 0.29: a sixth gesture layer, focus within, in core's resolution, the page's ward watching it,
-// and Solid 2's `focusing` options and focus events.
+// and Solid 2's `focusing` options and focus events. #1111 (the owner's word in its grill, Q14), each by what it grew
+// over `origin/solid-next` (2d90047e), to the nearest 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.2 and 0.3,
+// 0.24, 0.22 and 0.34 to two places; the four Stage apps hold, 0.11 to 0.16 smaller: a page's `noscript`, which a
+// hydrating ward reads to render its Starting style behind the page's switch (dom's `forNoscript`), and Foldkit's
+// view in every render.
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 102.2,
-  "s2-slim": 143.7,
-  "f-slim": 205.8,
+  "s1-slim": 102.4,
+  "s2-slim": 143.9,
+  "f-slim": 206.1,
   "t2-stage": 260.1,
   "t2-features": 266.6,
   "t2-members": 259.9,
@@ -360,18 +364,21 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * 0.1 KB: 0.5 to 0.7 for all nine, 0.53 to 0.72 to two places: focus within's layer, watch, reads and events. #1109
  * (the owner's word in its grill, Q13), by what each grew over `origin/solid-next` (59a52207), to the nearest 0.1
  * KB, rounded up where it had no room left: `s2-colors` and `s2-routes` by 0.1, 0.10 and 0.03 to two places: a
- * presence's `inert`, a leaving row's or value's element made inert and given back.
+ * presence's `inert`, a leaving row's or value's element made inert and given back. #1111 (the owner's word in its
+ * grill, Q14), each by what it grew over `origin/solid-next` (2d90047e), to the nearest 0.1 KB: 0.2 to 0.3 for all
+ * nine, 0.18 to 0.31 to two places: a page's `noscript`, which a hydrating ward reads to render its Starting style
+ * behind the page's switch.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 148.3,
-  "s2-layout": 166.8,
-  "s2-hover": 148.8,
-  "s2-drag": 155.4,
-  "s2-dom-animation": 150.4,
-  "s2-dom-max": 184.8,
-  "s2-scroll": 152.3,
-  "s2-reorder": 191.8,
-  "s2-routes": 156.6,
+  "s2-colors": 148.5,
+  "s2-layout": 167.1,
+  "s2-hover": 149.0,
+  "s2-drag": 155.7,
+  "s2-dom-animation": 150.6,
+  "s2-dom-max": 185.1,
+  "s2-scroll": 152.5,
+  "s2-reorder": 192.1,
+  "s2-routes": 156.9,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

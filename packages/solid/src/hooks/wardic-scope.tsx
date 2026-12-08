@@ -2,8 +2,8 @@
  * `createWardicScope(options)` (probe: behaviour-runes, the scopes round, the gap grill's Q45): a page of
  * its own inside the page, for a test's Environment, or a widget that keeps its own settings whatever
  * page it lands in. It takes what `makeWard` takes: an Environment (the DOM's unless given), Features
- * given at once or by a loader, and its settings, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`,
- * `strict`, `transition`, `skipAnimations` and `transformPagePoint`.
+ * given at once or by a loader, and its settings, `reducedMotion`, `appear`, `nonce`, `noscript`,
+ * `scaleCorrectors`, `strict`, `transition`, `skipAnimations` and `transformPagePoint`.
  *
  * ```tsx
  * function Embedded() {
@@ -58,6 +58,7 @@ const propsOf = (options: WardicScopeOptions): ScopeProps => ({
   env: UndefinedOr.match(options.env, { onUndefined: () => DomLive, onDefined: identity }),
   appear: options.appear,
   nonce: options.nonce,
+  noscript: options.noscript,
   scaleCorrectors: options.scaleCorrectors,
   strict: options.strict,
   features: options.features,

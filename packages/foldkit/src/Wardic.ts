@@ -27,6 +27,7 @@
 import * as Arc from "@wardic/core/Arc"
 import * as Stagger from "@wardic/core/Stagger"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
+import type * as Style from "@wardic/dom/Style"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import type * as Layer from "effect/Layer"
@@ -75,6 +76,14 @@ export interface MakeOptions<F> {
   // #618; #794, Q13. Solid's `<WardicProvider nonce>`.
   /** The nonce the page's Content Security Policy gives inline styles: the rules' `<style>` carries it. */
   readonly nonce?: string | undefined
+  // #1111. Solid's `<WardicProvider noscript>`.
+  /**
+   * What a server-rendered page shows without JavaScript: each element's starting look (`"starting"`,
+   * the default), or what your CSS gives it (`"css"`), so a switch's thumb follows its checkbox's
+   * `:checked` style. With JavaScript, the page is the same either way. Its rule goes under
+   * `w.Provider()`, as the Appear rules do.
+   */
+  readonly noscript?: Style.Noscript | undefined
 }
 
 /** A `w.*` element's function: `h.div`'s shape, taking Wardic's attributes too. */

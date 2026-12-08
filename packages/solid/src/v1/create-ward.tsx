@@ -88,7 +88,7 @@ import { createWhenWanted, NEVER_STARTED, type Started, stateOf, type Wants } fr
 import { type GestureCallbacks, gestureCallbacksOf, inViewOptionsOf, wantsFocus, wantsFocusWithin, wantsHover, wantsInView, wantsPan, wantsPress } from "../gesture-callbacks.ts"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import type * as VariableValues from "@wardic/core/unstable/VariableValues"
-import { runWatch, useBuiltProjection, useElementFeatures, useFeatureRegistry, useWardicAppear, useWardicDefaultTransition, useWardicGate, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
+import { runWatch, useBuiltProjection, useElementFeatures, useFeatureRegistry, useWardicAppear, useWardicDefaultTransition, useWardicGate, useWardicNoscript, useWardicValueReads, useWardicPositionalKeys, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations } from "./provider.tsx"
 import { useWardicConfig } from "./wardic-config.tsx"
 import type { WardicRuntime } from "../runtime.ts"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
@@ -1093,8 +1093,11 @@ export function createWardWith(config: WardConfig.WardConfig | Accessor<WardConf
   const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
   const projectStarting = Bool.match(hydrating, { onTrue: () => DomRenderer.project, onFalse: () => project })
+  // While hydrating a page with `noscript` (#1111), the Starting style as the server wrote it, which Solid 1
+  // writes again as it hydrates, so the look is the same and its first write after takes the switch off.
+  const noscript = Bool.match(hydrating, { onTrue: useWardicNoscript, onFalse: constUndefined })
   const startingWith = (routed: Values.Values): Renderer.Patch =>
-    Svg.splitPatchForTag(internal.tag, projectStarting(ElementSetup.drawnAtRest({ ...routed, ...initialValues }, layoutNode, initialConfig.transformTemplate))).style
+    Style.forNoscript(Svg.splitPatchForTag(internal.tag, projectStarting(ElementSetup.drawnAtRest({ ...routed, ...initialValues }, layoutNode, initialConfig.transformTemplate))).style, noscript)
 
   // A drag element's defaults (ADR-0019 *Amendment (Reorder)*), under the user's
   // style: `drag` is static, so they're chosen once.
@@ -1107,7 +1110,7 @@ export function createWardWith(config: WardConfig.WardConfig | Accessor<WardConf
   let lastUserProps: WardUserProps = NO_USER_PROPS
   const elementStyle = createElementStyle({
     userStyle: () => lastUserProps.style,
-    starting: seed.style,
+    starting: Style.forNoscript(seed.style, noscript),
     startingWith,
     live,
     defaults: dragDefaults,
@@ -1249,6 +1252,8 @@ const serverWard = (config: WardConfig.WardConfig | Accessor<WardConfig.WardConf
     <WardicVariantContext.Provider value={appear.provided}>{props.children}</WardicVariantContext.Provider>
   )
   const read = (value: unknown): unknown => readServerStyle(value)
+  // A page's `noscript` (#1111): its Starting style behind the page's switch.
+  const noscript = useWardicNoscript()
   let lastStyle: WardUserProps["style"]
   const ward = Object.assign(
     (userProps: WardUserProps = NO_USER_PROPS): WardProps => {
@@ -1262,6 +1267,7 @@ const serverWard = (config: WardConfig.WardConfig | Accessor<WardConfig.WardConf
         ref: UndefinedOr.match(userProps.ref, { onUndefined: () => noRef, onDefined: identity }),
         style: pipe(
           ElementSetup.serverStartingStyle(internal.tag, seed.style, initialValues, parts.routed, layoutNode, untrack, c.transformTemplate),
+          Style.forNoscript(noscript),
           Style.over(parts.css),
           Style.over(UndefinedOr.match(internal.baseStyle, { onUndefined: constUndefined, onDefined: (base) => base() })),
           Style.over(dragDefaults),

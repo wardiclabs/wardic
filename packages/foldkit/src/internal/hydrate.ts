@@ -13,6 +13,8 @@
  * @module
  */
 import * as Appear from "@wardic/dom/Appear"
+import * as Style from "@wardic/dom/Style"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as FoldkitRuntime from "foldkit/runtime"
 import { hydrationStarts, type State } from "./services.ts"
@@ -25,5 +27,8 @@ export const hydrateOf =
     // `appear: false`, nothing that plays) names no slot, and its hydration render must name none either.
     hydrationStarts(state, Predicate.isNotNull(document.querySelector(`style[${Appear.CHUNK_ATTRIBUTE}]`)))
     Appear.adoptChunks(document)
+    // A page's `noscript` rule (#1111), rendered first among the Provider element's children as the chunk is:
+    // into the head too, so the children the view renders are the server's.
+    Iter.forEach(document.querySelectorAll(`style[${Style.NOSCRIPT_ATTRIBUTE}]`), (style) => document.head.append(style))
     FoldkitRuntime.hydrate(program, options)
   }

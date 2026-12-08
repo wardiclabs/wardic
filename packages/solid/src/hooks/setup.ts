@@ -23,11 +23,13 @@ import { getHydrationWriter, type HeadTag, isServer, useHead } from "@solidjs/we
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import { DomLive } from "@wardic/dom"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
+import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constUndefined, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { DEV, getOwner } from "solid-js"
-import { appearStyle, pageContextOf, setPageContext } from "../provider.tsx"
+import { appearStyle, noscriptTags, pageContextOf, setPageContext } from "../provider.tsx"
 import { setPageConfig } from "../wardic-config.tsx"
 import { type WardicContextValue, whenIdle } from "../runtime.ts"
 import { warnWithoutSpans } from "../spans-check.ts"
@@ -38,7 +40,7 @@ import { warnWithoutSpans } from "../spans-check.ts"
  */
 export type PageOptions = Omit<Parameters<typeof pageContextOf>[0], "features">
 
-/** One server render's context, and what registers its Appear `<style>` where it's asked from. */
+/** One server render's context, and what registers its head's `<style>`s where it's asked from. */
 interface Render {
   readonly value: WardicContextValue
   readonly register: () => void
@@ -46,18 +48,22 @@ interface Render {
 
 const NO_TAGS: Array<HeadTag> = []
 
-/** A server render's context: its Appear `<style>` registered by each owner that reads it, written once. */
+/**
+ * A server render's context: its Appear `<style>`, and its `noscript` rule (#1111), registered by each owner
+ * that reads it, written once.
+ */
 const renderOf = (options: PageOptions): Render => {
   const value = pageContextOf(options)
   const appear = value.appear
-  if (Predicate.isUndefined(appear)) return { value, register: constVoid }
-  const style = appearStyle(() => appear.css(), options.nonce)
+  const noscript = noscriptTags(options.noscript, options.nonce)
+  if (Bool.and(Predicate.isUndefined(appear), Arr.isArrayEmpty(noscript))) return { value, register: constVoid }
+  const style = UndefinedOr.match(appear, { onUndefined: () => () => NO_TAGS, onDefined: (made) => appearStyle(() => made.css(), options.nonce) })
   // Written by the first registration the server commits; the rest give nothing.
   let written = false
   const once = (): Array<HeadTag> => {
     if (written) return NO_TAGS
     written = true
-    return style()
+    return [...style(), ...noscript]
   }
   let last: unknown
   return {

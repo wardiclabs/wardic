@@ -75,6 +75,45 @@ A Batch's entrance plays from the first paint when it asks, with `appear: true` 
 
 [Its entrance from the first paint](/reference/solid/animation/create-batch#its-entrance-from-the-first-paint) has the rest, and what thousands of members cost as the page hydrates.
 
+## Without JavaScript
+
+With the JavaScript off, nothing takes an element over: one that doesn't play its entrance from the first paint stays at its starting style, and a toggle's thumb stays where the server drew it, whatever its checkbox says. `noscript: "css"` in the page's setup shows what your CSS gives each element instead, so a page without JavaScript reads as it would without Wardic. With the JavaScript on, the page is the same either way.
+
+```tsx solid2
+import { createWard, setupWard } from "@wardic/solid/hooks"
+
+setupWard({ noscript: "css" })
+
+// With no script, the thumb follows its checkbox through its class.
+const thumb = createWard({ initial: false, animate: () => ({ x: on() ? 20 : 0 }) })
+<input type="checkbox" class="peer" checked={on()} />
+<span {...thumb} class="thumb" />
+```
+
+```css
+/* With no script, this moves the thumb. With one, Wardic's own transform wins over it. */
+.peer:checked + .thumb { transform: translateX(20px) }
+```
+
+On Solid 1, it's the `WardicProvider`'s `noscript`; on Foldkit, `Wardic.make({ noscript: "css" })`.
+
+Each key Wardic draws reads its value through a custom property on the element, `--wardic-js`, which one rule in the page's head makes invalid under `@media (scripting: none)`. The key then falls back to your classes, in a layer, as Tailwind's are, or not. The keys of your own `style` stay as you wrote them, and the rule carries your `nonce`.
+
+- **Your classes set what Wardic draws:** a class's `transform` gives way to Wardic's while scripts run. `translate`, `scale` and `rotate`, which Tailwind 4's `translate-x-*` and its kin set, add to Wardic's `transform` instead, so give those only under `@media (scripting: none)` (Tailwind's `noscript:` variant). A `transition` on a key Wardic draws runs on every frame it writes, too.
+- **An entrance that plays from the first paint** still plays, and holds its target. Through a stagger's delay, it shows its first frame.
+- **A custom property Wardic animates** keeps its starting value: Firefox gives no class's value back to one. Give it yours under the same media query, with `!important` to win over the element's own style:
+
+  ```css
+  @media (scripting: none) {
+    .switch { --eased: 0 !important }
+  }
+  ```
+
+- **A page whose JavaScript fails** before the page hydrates still has scripting on, so its elements stay at their starting style, as without the option.
+- **A browser that doesn't know the `scripting` media feature** shows the starting style, as without the option.
+- **On SVG,** an attribute Wardic draws (`r`, `cx`, an inner element's `opacity`) already gives way to your CSS, with or without the option.
+- **In the page,** about 75 bytes more for each key on each element (`opacity`, `transform`), and 14 for the element, before compression.
+
 ## On the server
 
 Hooks give their server values, which the page keeps until it mounts:

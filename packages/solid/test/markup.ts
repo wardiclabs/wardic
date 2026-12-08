@@ -24,3 +24,15 @@ export const tagsOf = (html: string): ReadonlyArray<Tag> =>
     )
     return { name: name!, attrs, style }
   })
+
+/**
+ * `key` at `value` behind a page's `noscript: "css"` switch (#1111), as `tagsOf` parses it: its own custom
+ * property and the key reading it, as dom's NS1 writes them. The switch itself parses as `"--wardic-js": ""`.
+ */
+export const switched = (key: string, value: string): Readonly<Record<string, string>> => ({
+  [`--wardic-s-${key}`]: `var(--wardic-js) ${value}`,
+  [key]: `var(--wardic-s-${key}, revert-layer)`,
+})
+
+/** The `<style>`s carrying a page's `noscript` rule in `html` (#1111), whole. */
+export const noscriptStylesOf = (html: string): ReadonlyArray<string> => [...html.matchAll(/<style data-wardic-noscript[^>]*>[\s\S]*?<\/style>/g)].map((m) => m[0])

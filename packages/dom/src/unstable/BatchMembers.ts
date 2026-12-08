@@ -58,6 +58,8 @@ import { delayedBy, INSTANT, isFirstStop, isPair, type KeyPlan, memberTransition
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import * as TransformKeys from "../internal/transform-keys.ts"
+// #1111: here, not through `Style`, which a member's own style type shadows.
+import { clearSwitch, forNoscript, type Noscript } from "../internal/noscript.ts"
 
 /** The keys a Batch's members animate on the DOM: the transforms and `opacity`, as numbers. */
 // #887: the element's own depth, and `scaleZ`, which #883 drew but never typed.
@@ -927,15 +929,17 @@ const keyedInitialOf = (config: KeyedBatchConfig<unknown>, item: unknown, i: num
  * over its own `style` less the properties the Batch draws (`drawn`). The client draws the same values as
  * the member arrives, so its element doesn't move at hydration. Its element's own `style` is the handle's:
  * a `style` beside the spread is replaced by the one it carries, as Solid's spread lets the later win.
+ * Behind the page's switch, with its `noscript: "css"` (#1111).
  */
 const serverMemberOf = <E extends Element, Style>(
   start: Readonly<Record<string, number>> | undefined,
   drawn: ReadonlySet<string>,
   props: MemberProps<E, Style> | undefined,
+  noscript: Noscript | undefined,
   appear: ServerMemberAppear = NO_MEMBER_APPEAR,
 ): Member<E, Style> => {
   const own = ownStyleOf(UndefinedOr.map(props, (given) => given.style), drawn)
-  const started = UndefinedOr.match(start, { onUndefined: () => NO_STYLE, onDefined: DomBatch.styleOf })
+  const started = forNoscript(UndefinedOr.match(start, { onUndefined: () => NO_STYLE, onDefined: DomBatch.styleOf }), noscript)
   /** The member's handle, its own style under what the Batch writes. */
   const writing = (written: Readonly<Record<string, string>>): Member<E, Style> => {
     if (Bool.and(Predicate.isUndefined(own), Rec.isEmptyRecord(written))) return { ref: noop }
@@ -995,18 +999,29 @@ export interface BatchServerAppear {
   readonly skipped: boolean
   /** Its nearest `WardicConfig`'s transition, for a Batch with none of its own. */
   readonly configTransition: WardConfig.WardicTransition | undefined
+  /** The page's `noscript` (#1111): its members' starts behind the page's switch with `"css"`. */
+  readonly noscript: Noscript | undefined
 }
 
-/** A server Batch's read of its provider's Appear animations and its nearest `WardicConfig` (#706): each binding's hooks give them. */
-export const batchServerAppearOf = (state: AppearAnimations.ServerAppear | undefined, config: WardicConfigValue.WardicConfigValue | undefined, skipped: boolean): BatchServerAppear => ({
+/**
+ * A server Batch's read of its provider's Appear animations and `noscript`, and its nearest `WardicConfig`
+ * (#706, #1111): each binding's hooks give them.
+ */
+export const batchServerAppearOf = (
+  state: AppearAnimations.ServerAppear | undefined,
+  config: WardicConfigValue.WardicConfigValue | undefined,
+  skipped: boolean,
+  noscript: Noscript | undefined,
+): BatchServerAppear => ({
   state,
   setting: WardicConfigValue.settingOf(config),
   skipped,
   configTransition: configTransitionOf(config)(),
+  noscript,
 })
 
 /** No Appear animations: a server render's Batch that's given none. */
-export const NO_SERVER_APPEAR: BatchServerAppear = { state: undefined, setting: undefined, skipped: false, configTransition: undefined }
+export const NO_SERVER_APPEAR: BatchServerAppear = { state: undefined, setting: undefined, skipped: false, configTransition: undefined, noscript: undefined }
 
 /** The DOM's Positional keys, which a server's reduced rule snaps, as an element's (ADR-0029). */
 const SERVER_POSITIONAL: ReducedMotion.PositionalKeys["Service"] = { isPositional: DomPositionalKeys.isPositional }
@@ -1262,7 +1277,7 @@ export const serverHandlesOf = <Style>(config: BatchConfig, server: BatchServerA
   const members = serverMembersOf(server, config, keys, config.count, memberAt, indexName)
   return <E extends Element>(i: number, props?: MemberProps<E, Style>): Member<E, Style> => {
     if (!isMember(i, config.count)) return noMember(i, config.count)
-    return serverMemberOf(members.memberAt(i).start, drawn, props, members.appearOf(i))
+    return serverMemberOf(members.memberAt(i).start, drawn, props, server.noscript, members.appearOf(i))
   }
 }
 
@@ -1304,10 +1319,10 @@ export const serverKeyedHandlesOf = <Style>(config: KeyedBatchConfig<unknown>, p
   const members = serverMembersOf(server, config, keys, items.length, (i) => memberAt(i, false), nameOf)
   return <E extends Element>(key: unknown, props?: MemberProps<E, Style>): Member<E, Style> => {
     const i = indexOfKey.get(key)
-    if (Predicate.isUndefined(i)) return serverMemberOf(undefined, drawn, props)
+    if (Predicate.isUndefined(i)) return serverMemberOf(undefined, drawn, props, server.noscript)
     // `<AnimatePresence initial={false}>`'s first render (Q46): at its targets, whatever `initial` says.
-    if (PresenceRecord.presenceBlocksInitial(presenceOf())) return serverMemberOf(memberAt(i, true).start, drawn, props)
-    return serverMemberOf(members.memberAt(i).start, drawn, props, members.appearOf(i))
+    if (PresenceRecord.presenceBlocksInitial(presenceOf())) return serverMemberOf(memberAt(i, true).start, drawn, props, server.noscript)
+    return serverMemberOf(members.memberAt(i).start, drawn, props, server.noscript, members.appearOf(i))
   }
 }
 
@@ -2628,6 +2643,10 @@ export const bindBatch = (env: BatchEnv, config: BatchConfig | KeyedBatchConfig<
       style.setProperty("transform-origin", "50% 50%")
     }
     write(el, Float64Array.from(values), 0)
+    // A member hydrating a page with `noscript: "css"` (#1111): the server's switch taken off, now its keys are
+    // drawn, as a ward's first commit does. Its client renders no Starting style that could. Nothing to take on a
+    // client render.
+    if (env.hydrating === true) clearSwitch((el as Element & ElementCSSInlineStyle).style, drawn)
   }
 
   /** `el` no longer known to `animate` as member `i`'s element, unless another member has it now. */

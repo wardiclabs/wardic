@@ -7,7 +7,7 @@
  *
  * **`makeWard(options)` is for a page that gives its Features at once,** in its own bundle, with
  * nothing loaded later, and with them its own Environment or a setting a `<WardicProvider>` took
- * (`strict`, `reducedMotion`, `appear`, `nonce`, `scaleCorrectors`). It returns `createWard` and
+ * (`strict`, `reducedMotion`, `appear`, `nonce`, `noscript`, `scaleCorrectors`). It returns `createWard` and
  * `createWards` bringing those Features, the layout hooks with `layout`, and `w` when it's given
  * {@link elements}. `createPresence` brings no Features of its own, so it's imported by name, as the
  * page with nothing set up does.
@@ -98,6 +98,7 @@ const pageOf = (options: MakeWardSettings): PageOptions => ({
   env: UndefinedOr.match(options.env, { onUndefined: () => DomLive, onDefined: identity }),
   appear: options.appear,
   nonce: options.nonce,
+  noscript: options.noscript,
   scaleCorrectors: options.scaleCorrectors,
   strict: options.strict,
   get reducedMotion() {

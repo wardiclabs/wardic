@@ -32,6 +32,8 @@ export {
   without,
   heldTouches,
 } from "./internal/starting-style.ts"
+// #1111: a page's `noscript: "css"`.
+export { forNoscript, type Noscript, NOSCRIPT_ATTRIBUTE, NOSCRIPT_RULE } from "./internal/noscript.ts"
 export {
   dragDefaultStyle as dragDefaults,
   type DragDefaultStyle as DragDefaults,

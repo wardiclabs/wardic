@@ -23,6 +23,7 @@ import * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as FlushGate from "@wardic/dom/FlushGate"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
 import * as Report from "@wardic/dom/Report"
+import type * as Style from "@wardic/dom/Style"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
@@ -190,10 +191,14 @@ export const flushPresences = (state: State): void => {
   Iter.forEach(state.presences, (presence) => presence.flush())
 }
 
-/** What a Handle renders a server's Appear animations with (ADR-0044; #794): `Wardic.make`'s `appear` and `nonce`. */
+/**
+ * What a Handle renders a server's Appear animations with (ADR-0044; #794): `Wardic.make`'s `appear` and
+ * `nonce`; and its `noscript` (#1111), which every render's Starting style follows.
+ */
 export interface ServerOptions {
   readonly appear: boolean | "explain" | undefined
   readonly nonce: string | undefined
+  readonly noscript: Style.Noscript | undefined
 }
 
 /**
@@ -311,7 +316,7 @@ export const makeState = (options: MakeOptions<Feature.InstanceFeaturesProp>): S
   deferred: Deferred.makeUnsafe<Provider>(),
   live: undefined,
   building: false,
-  server: { appear: options.appear, nonce: options.nonce },
+  server: { appear: options.appear, nonce: options.nonce, noscript: options.noscript },
   render: undefined,
   said: new Set(),
   hydrating: false,

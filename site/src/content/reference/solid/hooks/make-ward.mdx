@@ -65,6 +65,7 @@ And the page's settings, below. Its Features are asked for, not left out for the
 | `reducedMotion` | `"user"` (the default) follows the visitor's setting, `"always"` reduces motion, `"never"` doesn't. A getter given for it is followed, as a provider's prop is. |
 | `appear` | `false`: on a server-rendered page, entrances wait for the JavaScript. `"explain"` plays them, and logs on the server why each one that can't play waits. |
 | `nonce` | The nonce your page's Content Security Policy gives inline styles: the `<style>` a server render writes for its entrances carries it. |
+| `noscript` | What a server-rendered page shows without JavaScript: each element's starting style (`"starting"`, the default), or what your CSS gives it (`"css"`). The same with JavaScript either way. See [Server rendering](/guides/server-rendering#without-javascript). |
 | `scaleCorrectors` | Your own corrections of values a layout animation's scale would distort, by key: Motion's `addScaleCorrector`, given here. |
 | `transition` | The Config transition of every ward on the page that gives none of its own. A value or an accessor, read at each animation's start. |
 | `skipAnimations` | Every animation on the page lands at its end on the next frame: for end-to-end and visual tests. A value or an accessor, read at each animation's start. |
