@@ -9,6 +9,14 @@ import type * as Diagnostic from "../unstable/Diagnostic.ts"
 
 export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
+    code: "WARDIC_RUNE_WITH_INVALID",
+    group: "Follow, variants and config",
+    summary: "`Rune.withApi(rune, api)`, or Solid's `createRuneWith(rune, api)`, was given something it can't carry: a rune that already carries an API, an API member named `pipe` or like one of the rune's keys, or, on Solid, a bare function.",
+    why: "A rune that carries an API is one value that's both: a rune where a ward is given it, and an API where the app calls it. A second API would hide the first; an API member named like a rune key would hide that key from the ward, and one named `pipe` the rune's own `pipe`; a bare function isn't a rune a ward can read. `Rune.withApi` refuses each in every build, `createRuneWith` in development too.",
+    repair: "Give it the rune as written, with one API that has every member. Give an API member that clashes another name. On Solid, write a behaviour as `createRune((ward) => …)`.",
+    notes: ["ADR-0078 decision 7 (#1124)"],
+  },
+  {
     code: "WARDIC_CANT_BLEND",
     group: "Style",
     summary: "Two values an animation moves between can't be blended, so the value switches to the target at the first frame instead of moving.",

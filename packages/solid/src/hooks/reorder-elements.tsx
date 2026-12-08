@@ -28,7 +28,7 @@ import { $PROXY, type Component, createContext, createMemo, createRoot, isHydrat
 import { createGrip, type DraggingWard } from "./drag.ts"
 import type { HookWardOf } from "./ward.ts"
 import type { ReorderList, ReorderSource } from "./reorder.ts"
-import type { Rune, RuneConfig } from "./rune.ts"
+import type { AnyRune, RuneConfig } from "./rune.ts"
 import { misuse } from "../diagnostics.ts"
 
 /** What makes a group's list: `createReorder`, as an app has it. */
@@ -162,7 +162,7 @@ const readInto = (into: Record<string, unknown>, props: Readonly<Record<string, 
 }
 
 /** An item's props, the ones it has as it's made, as its row's rune: its motion props, and its keyboard attributes as the rune's `props`. */
-const itemRuneOf = (props: Readonly<Record<string, unknown>>): Rune => {
+const itemRuneOf = (props: Readonly<Record<string, unknown>>): AnyRune => {
   const rune: Record<string, unknown> = {}
   const proxied = $PROXY in props
   Arr.forEach(ITEM_MOTION_KEYS, (key) => {
@@ -173,7 +173,7 @@ const itemRuneOf = (props: Readonly<Record<string, unknown>>): Rune => {
     if (key in props) readInto(own, props, key, proxied)
   })
   if (Bool.not(Rec.isEmptyRecord(own))) rune["props"] = own
-  return rune as Rune
+  return rune as AnyRune
 }
 
 /** A variant name, or a list of them. */

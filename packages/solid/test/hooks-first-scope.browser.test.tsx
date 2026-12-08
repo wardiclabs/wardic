@@ -37,7 +37,7 @@ import { createBatch, domAnimation, layout } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
 import { createEffect, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it, vi } from "vitest"
-import { createPresence, createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type Rune } from "../src/hooks/index.ts"
+import { createPresence, createPresenceScope, createRune, type HookWard, makeWard, Presence, type PresenceScope, type AnyRune } from "../src/hooks/index.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -185,7 +185,7 @@ describe("createPresenceScope (probe: hooks-first)", () => {
   })
 
   /** A router-like switch under `<Presence>`, each page's ward, of `fade` and `runes`, handed out as the page makes it. */
-  const mountPages = (...runes: ReadonlyArray<Rune>) => {
+  const mountPages = (...runes: ReadonlyArray<AnyRune>) => {
     const [tab, setTab] = createSignal("a")
     const wards = new Map<string, HookWard>()
     const HandedPage = (props: { readonly name: string }): JSX.Element => {

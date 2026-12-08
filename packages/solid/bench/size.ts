@@ -321,14 +321,19 @@ const GATE = 1.01
 // the base app in its place; `t2-features` is the same scene on `@wardic/solid/three`, its ward attached. Each at its
 // size as it ships with the same room: `t2-attach` and `t2-attach-features` lowered to 260.0 and 265.0, 0.4 and 0.5
 // smaller (259.9 and 264.9) with the Scene object's side out of every Stage ward's path and the members out of the
-// hooks' Stage module; `t2-features` 266.5 (266.4), where it was 266.8.
+// hooks' Stage module; `t2-features` 266.5 (266.4), where it was 266.8. Core's runes (#1124's PR 2, the owner's word
+// at its size check), each by what it grew over `origin/solid-next` (cacad0cb), to the nearest 0.1 KB, rounded up
+// where it had no room left: `s2-slim` by 0.9, `t2-attach`, `t2-features` and `t2-attach-features` by 0.5, 0.5 and
+// 0.5 (0.4, 0.5 and 0.4 to one place): core's `Rune`, whose rules the hooks'
+// join reads, with the DOM's words beside them, and `Rune.withApi`, whose refusals hold in every build, which a config
+// scope's rune carries (the scene apps reach no config scope).
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
-  "s2-slim": 143.9,
+  "s2-slim": 144.8,
   "f-slim": 206.1,
-  "t2-attach": 260.0,
-  "t2-features": 266.5,
-  "t2-attach-features": 265.0,
+  "t2-attach": 260.5,
+  "t2-features": 267.0,
+  "t2-attach-features": 265.5,
 }
 
 /**
@@ -377,18 +382,21 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * presence's `inert`, a leaving row's or value's element made inert and given back. #1111 (the owner's word in its
  * grill, Q14), each by what it grew over `origin/solid-next` (2d90047e), to the nearest 0.1 KB: 0.2 to 0.3 for all
  * nine, 0.18 to 0.31 to two places: a page's `noscript`, which a hydrating ward reads to render its Starting style
- * behind the page's switch.
+ * behind the page's switch. #1124's PR 2 (the owner's word at its size check), each by what it grew over
+ * `origin/solid-next` (cacad0cb), to the nearest 0.1 KB, rounded up where it had no room left: 0.8 to 1.0 for all
+ * nine, `s2-scroll` by 0.9: core's runes, whose rules the hooks' join reads, the DOM's words, and `Rune.withApi`,
+ * whose refusals hold in every build, which a config scope's rune carries.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 148.5,
-  "s2-layout": 167.1,
-  "s2-hover": 149.0,
-  "s2-drag": 155.7,
-  "s2-dom-animation": 150.6,
-  "s2-dom-max": 185.1,
-  "s2-scroll": 152.5,
-  "s2-reorder": 192.1,
-  "s2-routes": 156.9,
+  "s2-colors": 149.4,
+  "s2-layout": 168.0,
+  "s2-hover": 149.9,
+  "s2-drag": 156.6,
+  "s2-dom-animation": 151.6,
+  "s2-dom-max": 186.0,
+  "s2-scroll": 153.4,
+  "s2-reorder": 193.1,
+  "s2-routes": 157.7,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

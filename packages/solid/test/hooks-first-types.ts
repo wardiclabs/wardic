@@ -13,7 +13,8 @@ import type { Accessor } from "solid-js"
 import { createDragControls } from "@wardic/dom/unstable/DragControls"
 import { createConfigScope, createGrip, createLayoutGroup, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
-import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
+import * as CoreRune from "@wardic/core/unstable/Rune"
+import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type AnyRune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
 import type { SceneRuneOf, SceneRuneWithOf, SceneWard, SceneWardOf, WardFor } from "../src/hooks/scene.ts"
 import type { SceneAttachOf, ScenePresenceOf, SceneWardsOf } from "../src/hooks/scene-lists.ts"
 import type { StageHookWard, StageRune } from "../src/hooks/stage.ts"
@@ -82,7 +83,7 @@ type NotALeaderName<N> = `"${N & string}" is not a name this ward's leader hands
 type CheckedVariants<V, Names> = { readonly [N in keyof V]: N extends Names ? V[N] : NotALeaderName<N> }
 
 /** One rune, its variants' names checked: the rune itself when every name is its leader's. */
-type CheckedRune<Rune, Names> = Rune extends { readonly variants: infer V } ? Omit<Rune, "variants"> & { readonly variants: CheckedVariants<V, Names> } : Rune
+type CheckedRune<R, Names> = R extends { readonly variants: infer V } ? Omit<R, "variants"> & { readonly variants: CheckedVariants<V, Names> } : R
 
 /** `P` with each variant's name checked against its leader's names; itself, with no leader. */
 type Following<P extends ReadonlyArray<unknown>> = [LeaderOf<P>] extends [never] ? P : { readonly [I in keyof P]: CheckedRune<P[I], NamesOf<LeaderOf<P>>> }
@@ -188,7 +189,14 @@ declare const typeOf: <T>() => T
 // every other key is as a rune types it. (The whole of it was the literal's own type at first, which
 // lost the check inside a key's value, below; then every key as a rune types it, which lost the names.)
 const lifts = createRune({ whileHover: { y: -4 }, transition: { type: "spring", stiffness: 400, damping: 28 }, custom: 2 })
-export const liftsKeys: "whileHover" | "transition" | "custom" = "whileHover" as keyof typeof lifts
+// Its keys and no others, beside a rune's own members (`pipe`), which a ward never reads (#1124: one of core's).
+export const liftsKeys: "whileHover" | "transition" | "custom" = "whileHover" as keyof CoreRune.KeysOf<typeof lifts>
+export const liftsPipes: CoreRune.Rune<object> = lifts
+// A spread of runes `createRune` made is a config: their own members (`pipe`), which a spread types and never
+// copies, are no keys of it (#1124's PR 2; the storefront's `modal` spreads two).
+export const spreadRunes: object = createRune({ ...lifts, ...createRune({ whileTap: { scale: 0.9 } }) })
+// @ts-expect-error a key no ward takes is still refused beside them.
+export const spreadStray: object = createRune({ ...lifts, whileHovr: { y: 1 } })
 export const liftsType: Pick<RuneConfig, "whileHover" | "transition" | "custom"> = lifts
 export const liftsHover: typeof lifts.whileHover = typeOf<{ y: number }>()
 export const liftsHoverBack: { y: number } = lifts.whileHover
@@ -238,6 +246,12 @@ scene.createWard(popsOut)
 scene.createWard(fades, popsAndFades)
 // @ts-expect-error nor in a rune written there.
 scene.createWard({ pop: true, exit: { opacity: 0 } })
+// A rune core joined fits as its keys do (#1124): the page takes it, and a scene refuses a page key in it.
+export const joinedOnThePage: HookWard = createWard(CoreRune.join(fades, lifts))
+// @ts-expect-error "pop" isn't a key a scene's ward takes, in a rune core joined either.
+scene.createWard(CoreRune.join(fades, popsOut))
+// @ts-expect-error a key no ward on the page takes, in a rune core made, is refused where the ward is given it.
+export const strayCore = createWard(CoreRune.make({ whileHovr: { y: 1 } }))
 // The page's own settings for a ward, a config scope's rune keys (the scopes round's Q23): none a Stage's.
 // @ts-expect-error "skipAnimations" isn't a key a ward on a Stage takes.
 scene.createWard({ skipAnimations: true })
@@ -348,9 +362,9 @@ export const bareFunction = createWard(() => ({ animate: { opacity: 1 } }))
 export const whyNotBare: "a function isn't a config" = typeOf<Parameters<typeof createWard<[() => { animate: { opacity: number } }]>>[0]>()
 // A hook of an app's own passes runes on, taken as `Rune`: one, many, or either of two. (Taken as a
 // type parameter, `<P extends Rune>(rune: P)`, it can't: the checker doesn't know that rune's keys yet.)
-export const passesOne = (rune: Rune): HookWard => createWard(lifts, rune)
+export const passesOne = (rune: AnyRune): HookWard => createWard(lifts, rune)
 export const passesConfig = (rune: RuneConfig): HookWard => createWard(lifts, rune)
-export const passesMany = (...runes: ReadonlyArray<Rune>): HookWard => createWard(lifts, ...runes)
+export const passesMany = (...runes: ReadonlyArray<AnyRune>): HookWard => createWard(lifts, ...runes)
 declare const oneOrTheOther: typeof lifts | typeof popsAndFades
 export const passesEither: HookWard = createWard(oneOrTheOther)
 export const passesNone: ReadonlyArray<HookWard> = [createWard(), createWard({})]

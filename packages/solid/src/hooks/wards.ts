@@ -57,7 +57,7 @@ import { lifecycleOf, sensedOf } from "../ward.tsx"
 import { serverWhen, type Waitable, whenOf } from "../waiters.ts"
 import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
-import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type Rune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
+import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
@@ -148,7 +148,7 @@ export type RowTagGiven<A extends ReadonlyArray<unknown>> = [RowTagIn<A[number]>
  * hook of an app's own takes to pass on to a list. `P` is a rune where its wards are: the page's,
  * unless a Stage's hooks say theirs.
  */
-export type RowRune<T, P = Rune> = P | ((row: Row<T>) => P)
+export type RowRune<T, P = AnyRune> = P | ((row: Row<T>) => P)
 
 /**
  * One of a list's runes as it's given, where `Taken` is: a function of the row checked by the rune it
@@ -243,7 +243,7 @@ export interface Keeping<T> {
 }
 
 /** A row's own rune: what a function among the runes gives of it, or the rune as it is. A Reorder list's row made by hand takes its runes so too (`createReorder`'s `row`). */
-export const runeFor = <T>(rune: RowRune<T>, row: Row<T>): Rune => {
+export const runeFor = <T>(rune: RowRune<T>, row: Row<T>): AnyRune => {
   if (Predicate.isFunction(rune)) return rune(row)
   return rune
 }
@@ -276,7 +276,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     return own(item)
   }
   /** What every row's ward takes of the list's own: where it was, if it pops, and no entrance for the first list's. */
-  const listRune = (first: boolean, popped: Kept<T>["popped"]): Rune => {
+  const listRune = (first: boolean, popped: Kept<T>["popped"]): AnyRune => {
     const own: { enter?: false; popBox: () => PopBox | undefined } = { popBox: () => popped.box }
     if (first && keeping.initial === false) own.enter = false
     return own

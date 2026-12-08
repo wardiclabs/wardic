@@ -43,7 +43,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - [`WARDIC_FOLLOW_LEADER_UNNAMED`](/diagnostics/wardic_follow_leader_unnamed): A ward follows a leader that names no states.
 - [`WARDIC_KEY_LOADING_AT_SETUP`](/diagnostics/wardic_key_loading_at_setup): A key was still loading when its ward was made.
 - [`WARDIC_PARENT_WITHOUT_VARIANTS`](/diagnostics/wardic_parent_without_variants): `ward(config, { parent })` named a parent that carries no variants.
-- [`WARDIC_RUNE_WITH_INVALID`](/diagnostics/wardic_rune_with_invalid): `createRuneWith(rune, api)` was given something it can't carry: a rune that already carries an API, a bare function, or an API member named like one of the rune's keys.
+- [`WARDIC_RUNE_WITH_INVALID`](/diagnostics/wardic_rune_with_invalid): `Rune.withApi(rune, api)`, or Solid's `createRuneWith(rune, api)`, was given something it can't carry: a rune that already carries an API, an API member named `pipe` or like one of the rune's keys, or, on Solid, a bare function.
 
 ## Grips and reorder
 

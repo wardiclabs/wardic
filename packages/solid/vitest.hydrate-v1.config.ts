@@ -149,6 +149,7 @@ export default defineConfig({
       "effect/RcRef",
       "effect/reactivity",
       "effect/Record",
+      "effect/Reducer",
       "effect/References",
       "effect/Result",
       "effect/Scheduler",

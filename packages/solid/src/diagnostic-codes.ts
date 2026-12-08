@@ -224,13 +224,6 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Give the key an async memo, `key: createMemo(() => …)`, which fetches once and holds the value it resolves to.",
   },
   {
-    code: "WARDIC_RUNE_WITH_INVALID",
-    group: "Follow, variants and config",
-    summary: "`createRuneWith(rune, api)` was given something it can't carry: a rune that already carries an API, a bare function, or an API member named like one of the rune's keys.",
-    why: "`createRuneWith` joins one rune and one API into a value that's both. A second API would hide the first, a bare function isn't a rune a ward can read, and an API member named like a rune key would hide that key from the ward.",
-    repair: "Give it the rune as written, with one API that has every member. Write a behaviour as `createRune((ward) => …)`. Give an API member that clashes another name.",
-  },
-  {
     code: "WARDIC_REORDER_REF_NOT_FUNCTION",
     group: "Grips and reorder",
     summary: "`<Reorder.Group>`'s `groupRef` or `<Reorder.Item>`'s `wardRef` was given a group or ward made beforehand.",

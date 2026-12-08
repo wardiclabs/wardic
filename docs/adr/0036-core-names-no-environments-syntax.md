@@ -187,3 +187,11 @@ Behaviour is unchanged; the renames are internal.
 7. **Two PRs** (Q7): the names (#1057), then the prose with the guard.
 
 The renames changed no bytes: the size gate read ±0.0% for every app, no package's minified bytes moved.
+
+## Amendment (#1124, 2026-12-08): the layer's keys are core's words, and a lint guard for them
+
+ADR-0075 decision 4 asked that the layer under every binding prove it isn't the DOM's, partly by extending `wardic/core-doc-words` from core's JSDoc to the layer's key names and types. Core's runes (`@wardic/core/unstable/Rune`, ADR-0078) are the first of the layer to land.
+
+**Decided** (#1124's PR 2):
+1. **The layer's modules name no Environment's own word as a key.** Core's runes hold core's words and their rules; the page's own (`style`, `props`, `layout`, `layoutId`, `pop`, `viewport`, `tag`) are in the DOM's declaration, `@wardic/dom/unstable/DomWords`, which lays them over core's.
+2. **The guard:** `eslint.config.js`' `wardic/layer-words` reads the layer's modules (`LAYER_FILES`: `unstable/Rune.ts`, and `unstable/Ward.ts` once it lands) and rejects one of those words as a string, an object's key or a type's member. `core-doc-words` still reads their doc comments. A word both Environments take (`subject`, `drag`) is neither core's nor the page's alone, and passes.

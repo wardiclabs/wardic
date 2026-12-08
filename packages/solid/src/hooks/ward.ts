@@ -56,7 +56,7 @@ import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
-import { asReadOf, type DragsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type Rune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -1487,14 +1487,14 @@ const poppedOf = (
 }
 
 /** A rune that's a config as it's written: not a `createRune(fn)`, whose config isn't known until it has run. */
-const isWrittenConfig = (rune: Rune): rune is RuneConfig => !isFunctionRune(rune)
+const isWrittenConfig = (rune: AnyRune): rune is RuneConfig => !isFunctionRune(rune)
 
 /**
  * `key` as the runes written as configs give it, the last of them that gives one, as a later rune's
  * wins when they join: what's known of it before a `createRune(fn)` among them has run, whose ward is
  * made before its config is known.
  */
-const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyArray<Rune>, key: K): RuneConfig[K] | undefined =>
+const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyArray<AnyRune>, key: K): RuneConfig[K] | undefined =>
   // Found from the last rune back, with no list made on the way. Read untracked, as the ward's made:
   // a getter's is read for what it is now, not followed.
   untrack(() =>
@@ -1552,7 +1552,7 @@ const gesturelessKind = (kind: WardInternals): WardInternals => {
 }
 
 /** The ward's `follow`, as the runes written as configs give it: a function rune's ward is made under it. */
-const followOf = (runes: ReadonlyArray<Rune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
+const followOf = (runes: ReadonlyArray<AnyRune>): RuneConfig["follow"] => knownBeforeFunctionRunes(runes, "follow")
 
 /** A follower's options: the ward it follows, its variant parent. */
 const parentOptions = <P>(parent: P): { readonly parent: P } => ({ parent })
@@ -2487,7 +2487,7 @@ export const whenLeft = (ward: object, then: () => void, ends: () => boolean): b
  * through as they are (`joinedOver`), one of them the config itself and the rest fixed over it. A
  * rune that follows, times its followers or carries timing in its variants is joined, key by key.
  */
-const joinedOf = (begun: Begun, runes: ReadonlyArray<Rune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined =>
+const joinedOf = (begun: Begun, runes: ReadonlyArray<AnyRune>, configs: ReadonlyArray<RuneConfig>, wired: (all: Joined) => Shown | undefined): Joined =>
   madeBy(throughOf(begun, runes, Arr.some(runes, isFunctionRune)), configs, wired)
 
 /** A ward's runes as its one config: read through as they're written where they were found to be (`through`), else joined key by key. */
@@ -2503,7 +2503,7 @@ const madeBy = (through: ReadThrough | undefined, configs: ReadonlyArray<RuneCon
  * it adds to the config it's given (a Reorder row's `value`), so that's a config of its own, and not
  * the rune.
  */
-const throughOf = (begun: Begun, runes: ReadonlyArray<Rune>, anyFunction: boolean): ReadThrough | undefined => {
+const throughOf = (begun: Begun, runes: ReadonlyArray<AnyRune>, anyFunction: boolean): ReadThrough | undefined => {
   if (anyFunction) return undefined
   if (Predicate.isNotUndefined(begun.make)) return undefined
   return readThroughOf(runes as ReadonlyArray<RuneConfig>)
@@ -2554,7 +2554,7 @@ const exits = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs,
 const isAnExit: Predicate.Predicate<unknown> = /*#__PURE__*/ Predicate.and(Predicate.isNotUndefined, (exit: unknown) => exit !== false)
 
 /** Whether a rune written as a config gives an `exit` of its own: a follower's that its leader runs (Q12). */
-const ownExit = (rune: Rune): boolean => {
+const ownExit = (rune: AnyRune): boolean => {
   if (isFunctionRune(rune)) return false
   return isAnExit((rune as RuneConfig).exit)
 }
@@ -2599,11 +2599,13 @@ const warnIfFollowingNothing = (leader: object | undefined): void => {
  */
 const warnsFollowingNothing = (make: WardMaker): WardMaker => {
   if (!DEV) return make
-  return ((...written: ReadonlyArray<Rune>) => {
+  return ((...written: ReadonlyArray<AnyRune>) => {
+    // Read as the ward reads them, a rune core joined as its parts (#1124).
+    const parts = partsGiven(written)
     // A follower with variants of its own, none of which can be chosen (Q12): one with none follows only to leave with it.
-    if (hasOwnVariants(written)) warnIfFollowingNothing(knownBeforeFunctionRunes(written, "follow"))
-    const ward = (make as (...runes: ReadonlyArray<Rune>) => HookWard)(...written)
-    if (namesNothing(written)) NAMING_NOTHING.add(ward)
+    if (hasOwnVariants(parts)) warnIfFollowingNothing(knownBeforeFunctionRunes(parts, "follow"))
+    const ward = (make as (...runes: ReadonlyArray<AnyRune>) => HookWard)(...written)
+    if (namesNothing(parts)) NAMING_NOTHING.add(ward)
     return ward
   }) as WardMaker
 }
@@ -2624,10 +2626,10 @@ const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(wa
  */
 const ownerChecked = (make: WardMaker): WardMaker => {
   if (!DEV) return make
-  return ((...runes: ReadonlyArray<Rune>) => {
+  return ((...runes: ReadonlyArray<AnyRune>) => {
     if (Predicate.isNull(getOwner())) throw misuse("WARDIC_WARD_WITHOUT_OWNER", WITHOUT_OWNER)
-    Arr.forEach(runes, refuseStageSubject)
-    return (make as (...given: ReadonlyArray<Rune>) => HookWard)(...runes)
+    Arr.forEach(partsGiven(runes), refuseStageSubject)
+    return (make as (...given: ReadonlyArray<AnyRune>) => HookWard)(...runes)
   }) as WardMaker
 }
 
@@ -2659,10 +2661,12 @@ const wardMakerOf =
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
     // here: a tag types its runes' `ref` and `props` for its caller alone.
-    const runes = fixedRunes(written as ReadonlyArray<Rune>)
+    // A rune core joined is its parts, in its place (#1124): what reads the runes as they're written reads those.
+    const writtenParts = partsGiven(written as ReadonlyArray<AnyRune>)
+    const runes = fixedRunes(writtenParts)
     // The Layout group it's in, where a rune is one (the scopes round's Q44): found among its runes as
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
-    const group = layoutGroupIn(written)
+    const group = layoutGroupIn(writtenParts)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -2708,7 +2712,7 @@ const wardMakerOf =
     if (runes.length === 0 && plainKind) return plain(begun.made(checked(wardWith(NO_CONFIG, gesturelessKind(kind)))), undefined, undefined)
     // One plain rune is the ward's config as it is.
     if (runes.length === 1 && plainKind) {
-      const only = runes[0] as Rune
+      const only = runes[0] as AnyRune
       // Its runes are joined only if a presence takes it.
       // One that drags goes the way below, which gives it grips (probe: behaviour-runes).
       // One that gives settings of its own goes that way too, which lays them over the config around it,

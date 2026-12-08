@@ -54,6 +54,24 @@ A ward's runes join key by key, a later rune winning:
 
 Give each key in one rune: a key several runes give is merged each time it changes.
 
+## Joining and deriving: `Rune`
+
+`Rune` (from `@wardic/solid/hooks`) is core's module of runes, the same in every binding. Join runes with it, never with a spread: `{ ...dialog, ...closesOnEscape(close) }` drops a key both give where `Rune.join` merges it, and drops every `ref` but the last.
+
+```tsx solid2
+import { createRune, Rune } from "@wardic/solid/hooks"
+
+const risesIn = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } })
+const modal = risesIn.pipe(Rune.join(closesOnEscape(close)))                // two runes as one
+const softRise = risesIn.pipe(Rune.transition({ type: "spring", bounce: 0 })) // a transition laid over
+const risesWithMenu = risesIn.pipe(Rune.named({ initial: "closed", animate: "open" })) // a follower's
+```
+
+- **`Rune.join(a, b)`, `Rune.joinAll(runes)`:** joined as a ward joins them, the later winning a key; a ward given the joined rune reads it as the runes given apart.
+- **`Rune.transition(t)`:** the rune with `t` laid over its `transition`.
+- **`Rune.named({ initial, animate })`:** its targets moved under a leader's variant names, for a ward that follows it, in place of the same targets written again under those names.
+- **`Rune.withApi(api)`:** `createRuneWith` as a pipe, last in it.
+
 ## Function runes
 
 `createRune((ward) => config)` is a hook's body for each ward it's given to: called once for that ward, as it's made and under its owner, and returning that ward's config.

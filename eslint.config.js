@@ -68,6 +68,43 @@ const coreDocWords = {
   }),
 }
 
+/**
+ * The page's own words, which the layer under every binding never names as a key (#1124; ADR-0075 decision 4,
+ * ADR-0036 *Amendment (#1124)*): a core word's meaning names no Environment's thing, so its runes' keys are
+ * core's, and these are in the DOM's declaration (`@wardic/dom/unstable/DomWords`).
+ */
+const PAGE_WORDS = new Set(["style", "props", "layout", "layoutId", "pop", "viewport", "tag"])
+
+/** The layer's modules in core: their keys and the strings they hold are core's words. */
+const LAYER_FILES = ["packages/core/src/unstable/Rune.ts"]
+
+/** A key or a string in the layer's modules that's one of the page's own words. */
+const layerWords = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      page: "The layer's modules name no Environment's own word: \"{{word}}\" is the page's, in the DOM's declaration (@wardic/dom/unstable/DomWords), not core's (ADR-0075 decision 4, ADR-0036 Amendment (#1124)).",
+    },
+  },
+  create: (context) => {
+    const report = (node, word) => context.report({ node, messageId: "page", data: { word } })
+    const keyOf = (node) => {
+      if (node.type === "Identifier" && PAGE_WORDS.has(node.name)) report(node, node.name)
+    }
+    return {
+      Literal: (node) => {
+        if (typeof node.value === "string" && PAGE_WORDS.has(node.value)) report(node, node.value)
+      },
+      Property: (node) => keyOf(node.key),
+      TSPropertySignature: (node) => keyOf(node.key),
+    }
+  },
+}
+
+/** Wardic's own rules, one plugin for every block that uses them. */
+const wardicPlugin = { rules: { "core-doc-words": coreDocWords, "layer-words": layerWords } }
+
 /** A `no-restricted-syntax` entry whose message points at the rules page. */
 const restrict = (selector, message) => ({ selector, message: `${message} (${PAGE}).` })
 
@@ -314,7 +351,7 @@ export default defineConfig([
   {
     files: ["packages/core/src/**/*.ts"],
     languageOptions: { parser: tseslint.parser },
-    plugins: { "@typescript-eslint": tseslint.plugin, wardic: { rules: { "core-doc-words": coreDocWords } } },
+    plugins: { "@typescript-eslint": tseslint.plugin, wardic: wardicPlugin },
     rules: {
       "no-ternary": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
@@ -327,6 +364,10 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": ["error", ...CORE_KEEPS_LOOPS],
     },
+  },
+  {
+    files: LAYER_FILES,
+    rules: { "wardic/layer-words": "error" },
   },
   {
     files: PER_FRAME_READS,
