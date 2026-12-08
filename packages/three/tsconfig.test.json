@@ -8,15 +8,11 @@
     "noEmit": true,
     "composite": false,
     "rootDir": "../..",
-    // `@wardic/three/solid`'s tests (#885): Solid 2's JSX, and Solid as packages/solid has it, as the
-    // scene lab's typecheck maps it; `@wardic/solid` as its built declarations (`tsconfig.json`'s note).
+    // The bench's Solid workloads (#885's PR 6) read `@wardic/solid/three`'s types from its source: Solid 2's
+    // JSX, and Solid as packages/solid has it, as the scene lab's typecheck maps it.
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
     "paths": {
-      "@wardic/solid": ["../solid/dist/solid/index.d.ts"],
-      // The hooks' types (probe: hooks-first), built beside it: their entry isn't one of the package's own yet.
-      "@wardic/solid/hooks/index": ["../solid/dist/solid/hooks/index.d.ts"],
-      "@wardic/solid/hooks/stage": ["../solid/dist/solid/hooks/stage.d.ts"],
       "solid-js": ["../solid/node_modules/solid-js/types/index.d.ts"],
       "@solidjs/web": ["../solid/node_modules/@solidjs/web/types/index.d.ts"],
       "@solidjs/web/jsx-runtime": ["../solid/node_modules/@solidjs/web/types/jsx.d.ts"],

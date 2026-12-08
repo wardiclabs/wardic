@@ -14,13 +14,15 @@ import { createDragControls } from "@wardic/dom/unstable/DragControls"
 import { createConfigScope, createGrip, createLayoutGroup, createPresence, createPresenceScope, createReorder, createWard, createWards, type HookWard, type PresenceProps, type PresenceScope, type PresenceScopeOptions, type RowRune } from "../src/hooks/index.ts"
 import type { JSX } from "@solidjs/web"
 import { createRune, createRuneWith, type Followers, type GivenRune, type OnThePage, type Rune, type RuneConfig, type RuneWard } from "../src/hooks/rune.ts"
-import type { stageHooksOf, StageHookWard, StageRune } from "../src/hooks/stage.ts"
+import type { SceneRuneOf, SceneRuneWithOf, SceneWard, SceneWardOf, WardFor } from "../src/hooks/scene.ts"
+import type { SceneAttachOf, ScenePresenceOf, SceneWardsOf } from "../src/hooks/scene-lists.ts"
+import type { StageHookWard, StageRune } from "../src/hooks/stage.ts"
 import type { StageSubject } from "../src/stage.ts"
 import type { AnyWard, Ward, WardConfig, WardRead } from "../src/ward.tsx"
 import type { WardicMotion } from "../src/element.tsx"
 import type { WardKey, WardValueOf } from "../src/ward-keys.ts"
 
-// A scene's own key, for T8, as an Environment adds its own: `@wardic/three/solid`'s is this one, a plane.
+// A scene's own key, for T8, as an Environment adds its own: `@wardic/solid/three`'s is this one, a plane.
 declare module "@wardic/solid" {
   interface StageDragConfig {
     readonly dragPlane?: "ground" | "wall" | undefined
@@ -208,28 +210,41 @@ export const misspeltInFollowers = createRune({ followers: { staggr: 2 } })
 export const misspeltInACall = createWard(lifts, { transition: { type: "spring", stiffnes: 400 } })
 // A rune of Wardic's keys alone fits every Environment's ward, whichever `createRune` wrote it: one a
 // scene's wrote fits the page, and one the page's wrote fits a scene.
-declare const scene: ReturnType<typeof stageHooksOf>
+// A made-up Environment's scene, wards first (the Stage API rethink): its hooks typed by its Stage, as
+// `@wardic/solid/three` types its own by three's, and its Stage's `attach`, where a ward meets its Subject.
+interface PropStage {
+  readonly attach: SceneAttachOf<PropStage, undefined>
+}
+declare const scene: {
+  readonly createRune: SceneRuneOf<PropStage>
+  readonly createRuneWith: SceneRuneWithOf<PropStage>
+  readonly createWard: SceneWardOf<PropStage>
+  readonly createWards: SceneWardsOf<PropStage>
+  readonly createPresence: ScenePresenceOf
+}
+declare const stage: PropStage
 declare const crate: StageSubject
 const fades = scene.createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
 export const fadesOnThePage: HookWard = createWard(fades, lifts)
-export const fadesInAScene: StageHookWard = scene.createWard(crate, fades, lifts)
+export const fadesInAScene: StageHookWard = scene.createWard(fades, lifts)
+stage.attach(scene.createWard(fades, lifts), crate)
 // A key that's only the page's is an error at the scene's `createWard` that takes it, and the error
 // names the key: alone, beside keys a scene's ward does take, and written in the call.
 const popsOut = createRune({ pop: true })
 const popsAndFades = createRune({ pop: "bottom-right", exit: { opacity: 0 } })
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes.
-export const popsInAScene = scene.createWard(crate, popsOut)
+scene.createWard(popsOut)
 // @ts-expect-error nor beside `exit`, which is one.
-export const popsAndFadesInAScene = scene.createWard(crate, fades, popsAndFades)
+scene.createWard(fades, popsAndFades)
 // @ts-expect-error nor in a rune written there.
-export const popsWrittenThere = scene.createWard(crate, { pop: true, exit: { opacity: 0 } })
+scene.createWard({ pop: true, exit: { opacity: 0 } })
 // The page's own settings for a ward, a config scope's rune keys (the scopes round's Q23): none a Stage's.
 // @ts-expect-error "skipAnimations" isn't a key a ward on a Stage takes.
-export const skipsInAScene = scene.createWard(crate, { skipAnimations: true })
+scene.createWard({ skipAnimations: true })
 // @ts-expect-error nor "reducedMotion".
-export const reducesInAScene = scene.createWard(crate, { reducedMotion: "always" })
+scene.createWard({ reducedMotion: "always" })
 // @ts-expect-error nor "transformPagePoint".
-export const mapsInAScene = scene.createWard(crate, { transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
+scene.createWard({ transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
 // On the page, each is a ward's key.
 export const skipsOnThePage: HookWard = createWard({ skipAnimations: true, reducedMotion: "always", transformPagePoint: (point: { readonly x: number; readonly y: number }) => point })
 // A config scope and a layout group are the page's too, given as runes (the scopes round's Q23): a
@@ -237,47 +252,47 @@ export const skipsOnThePage: HookWard = createWard({ skipAnimations: true, reduc
 const calm = createConfigScope({ skipAnimations: true })
 const tabs = createLayoutGroup("tabs")
 // @ts-expect-error a config scope is the page's.
-export const scopedInAScene = scene.createWard(crate, calm)
+scene.createWard(calm)
 // @ts-expect-error and a layout group.
-export const groupedInAScene = scene.createWard(crate, fades, tabs)
+scene.createWard(fades, tabs)
 export const scopedOnThePage: HookWard = createWard(calm, tabs, fades)
-// @ts-expect-error nor with its Subject given as a rune's.
-export const popsBySubject = scene.createWard({ subject: crate }, popsAndFades)
+// @ts-expect-error nor does a scene's ward take a `subject`: its Stage gives it one, where it's attached.
+scene.createWard({ subject: crate }, fades)
 // @ts-expect-error and a scene's own `createRune` says so where the rune is written.
 export const popsAsASceneRune = scene.createRune({ pop: true, exit: { opacity: 0 } })
 // @ts-expect-error as it does for a key misspelt inside a key's value.
 export const misspeltInASceneRune = scene.createRune({ transition: { type: "spring", stiffnes: 400 } })
 // The keys a scene's ward has nothing for are errors where they're given, each one.
 // @ts-expect-error a scene tells of no focus.
-export const focusInAScene = scene.createWard(crate, createRune({ whileFocus: { scale: 1.1 }, animate: { opacity: 1 } }))
+scene.createWard(createRune({ whileFocus: { scale: 1.1 }, animate: { opacity: 1 } }))
 // @ts-expect-error nor of what's in view.
-export const viewInAScene = scene.createWard(crate, createRune({ whileInView: { opacity: 1 }, animate: { opacity: 1 } }))
+scene.createWard(createRune({ whileInView: { opacity: 1 }, animate: { opacity: 1 } }))
 // @ts-expect-error its variants pass down its graph, so it follows no ward.
-export const followInAScene = scene.createWard(crate, createRune({ follow: shown, animate: { opacity: 1 } }))
+scene.createWard(createRune({ follow: shown, animate: { opacity: 1 } }))
 // @ts-expect-error and times no followers.
-export const followersInAScene = scene.createWard(crate, createRune({ followers: { stagger: 0.1 }, animate: { opacity: 1 } }))
-// A ward on a Stage is given something: with nothing, it has no Subject.
-// @ts-expect-error no Subject, and no rune to give one.
-export const nothingInAScene = scene.createWard()
+scene.createWard(createRune({ followers: { stagger: 0.1 }, animate: { opacity: 1 } }))
+// A scene's ward of no runes is a ward, as the page's is: its Stage gives it its Subject.
+export const nothingInAScene: StageHookWard = scene.createWard()
 // A rune with no keys fits both, as one of Wardic's keys does.
 const saysNothing = createRune({})
-export const nothingFits: ReadonlyArray<HookWard | StageHookWard> = [createWard(saysNothing), scene.createWard(crate, saysNothing)]
+export const nothingFits: ReadonlyArray<HookWard | StageHookWard> = [createWard(saysNothing), scene.createWard(saysNothing)]
 // What the error says, read off the hook's own type for that rune: the key, and whose ward it isn't.
-export const whyNotPop: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<StageSubject, [typeof popsOut]>>[1]>["pop"]>()
-// What a scene's ward does take still checks, its Subject first or a rune's.
-export const fadesBySubject: StageHookWard = scene.createWard({ subject: crate }, fades, { transition: { type: "spring", stiffness: 300 } })
-// An accessor of its Subject is a rune's `subject`: given first, the hooks would read it as a rune.
-export const fadesByAccessor: StageHookWard = scene.createWard({ subject: () => crate }, fades)
-// @ts-expect-error so its types take a Subject first, and no accessor of one.
-export const accessorFirst = scene.createWard(() => crate, fades)
+export const whyNotPop: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<[typeof popsOut]>>[0]>["pop"]>()
+// What a scene's ward does take still checks, beside a rune written there.
+export const fadesAndSprings: StageHookWard = scene.createWard(fades, { transition: { type: "spring", stiffness: 300 } })
+// Its Subject is its attach's: itself, or an accessor of it.
+stage.attach(scene.createWard(fades), crate)
+stage.attach(scene.createWard(fades), () => crate)
+// @ts-expect-error what's attached comes first: a Subject there is neither a ward nor a list's rows.
+stage.attach(crate, scene.createWard(fades))
 // A function rune is made for the wards it's handed (the Stage round's Q14): the page's isn't a Stage's,
 // whose `ward.drag` has `onSample` and `onPress` alone, and its types say so where one is given.
 // @ts-expect-error the page's function rune isn't a Stage's.
-export const dimsInAScene = scene.createWard(crate, dimsOnHover)
-export const whyNotDims: "a ward on a Stage takes no function rune made for a ward on the page" = typeOf<Parameters<typeof scene.createWard<StageSubject, [typeof dimsOnHover]>>[1]>()
+scene.createWard(dimsOnHover)
+export const whyNotDims: "a ward on a Stage takes no function rune made for a ward on the page" = typeOf<Parameters<typeof scene.createWard<[typeof dimsOnHover]>>[0]>()
 // A scene's `createRune` makes a Stage's, handed a Stage's ward, which its ward and its rows take.
 const dimsInSceneRune = scene.createRune((ward) => ({ animate: () => ({ opacity: [1, 0.5][Number(ward.hovering())] as number }) }))
-export const sceneDims: StageHookWard = scene.createWard(crate, dimsInSceneRune)
+export const sceneDims: StageHookWard = scene.createWard(dimsInSceneRune)
 export const dragsInSceneRune = scene.createRune((ward) => {
   ward.drag.onSample((sample) => void sample.offset)
   ward.drag.onPress(() => undefined)
@@ -293,19 +308,21 @@ export const sceneDimsOnThePage = createWard(dimsInSceneRune)
 export const whyNotSceneDims: "a ward on the page takes no function rune made for a ward on a Stage" = typeOf<Parameters<typeof createWard<[typeof dimsInSceneRune]>>[0]>()
 // @ts-expect-error a misspelt key in what it gives is told, as a config's is.
 export const misspeltInSceneRune = scene.createRune(() => ({ animat: { opacity: 1 } }))
-// A scene's rows are a scene's runes too: its list and its presence take what its ward takes.
+// A scene's rows are a scene's runes too: its list takes what its ward takes, each row given its Subject
+// where the rows are attached; and its presence is one ward's, a value at a time.
 declare const crates: Accessor<ReadonlyArray<StageSubject>>
-export const deepRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), fades)
-export const deepOne = scene.createPresence(() => crate, { subject: crate, drag: "z" }, fades)
+export const deepRows = scene.createWards(crates, { drag: "z" }, fades)
+stage.attach(deepRows, (row) => row.item)
+export const deepOne = scene.createPresence(scene.createWard({ drag: "z" }, fades), () => crate)
 // @ts-expect-error `pop` is no key of a scene's row.
-export const poppedRows = scene.createWards(crates, (row) => ({ subject: row.item }), { pop: true })
+export const poppedRows = scene.createWards(crates, { pop: true })
 // @ts-expect-error and a row carries no function rune of the page's.
-export const dimmedRows = scene.createWards(crates, (row) => ({ subject: row.item }), dimsOnHover)
-// @ts-expect-error nor does its presence.
-export const dimmedOne = scene.createPresence(() => crate, { subject: crate }, dimsOnHover)
+export const dimmedRows = scene.createWards(crates, dimsOnHover)
 // A Stage's own, each does.
-export const sceneDimmedRows = scene.createWards(crates, (row) => ({ subject: row.item }), dimsInSceneRune)
-export const sceneDimmedOne = scene.createPresence(() => crate, { subject: crate }, dimsInSceneRune)
+export const sceneDimmedRows = scene.createWards(crates, dimsInSceneRune)
+export const sceneDimmedOne = scene.createPresence(scene.createWard(dimsInSceneRune), () => crate)
+// @ts-expect-error a list's rows are each given a Subject by a function of the row, not one Subject.
+stage.attach(deepRows, crate)
 // A key that's only a scene's is an error at the page's `createWard` that takes it, the same way.
 const onTheGround = scene.createRune({ dragPlane: "ground" })
 const dragsOnTheGround = scene.createRune({ drag: true, dragPlane: "ground", whileDrag: { scale: 1.1 } })
@@ -320,11 +337,11 @@ const dragsDeep = scene.createRune({ drag: "z", whileDrag: { scale: 1.1 } })
 export const deepOnThePage = createWard(dragsDeep)
 // @ts-expect-error nor is a Stage's `drag: "x"` the page's, its type being a Stage's drag.
 export const stageDragOnThePage = createWard(scene.createRune({ drag: "x" }))
-export const pageDragInAScene: StageHookWard = scene.createWard(crate, createRune({ drag: "x" }))
+export const pageDragInAScene: StageHookWard = scene.createWard(createRune({ drag: "x" }))
 // What a target may animate is a Stage's own there (T11): an element's `width` is no value of one's.
 // It was taken until the values' names were split as the keys had been.
 // @ts-expect-error "width" isn't a value a ward on a Stage animates.
-export const widthInAScene: HookWard = scene.createWard(crate, { animate: { width: 100 } })
+scene.createWard({ animate: { width: 100 } })
 // A bare function is still no rune, as it wasn't: a rune is a config, or `createRune(fn)`.
 // @ts-expect-error a function isn't a config.
 export const bareFunction = createWard(() => ({ animate: { opacity: 1 } }))
@@ -346,20 +363,16 @@ export const asBefore: HookWard = createWard(lifts, popsAndFades, dimsOnHover, {
 // one plain type.
 declare const tab: Accessor<{ readonly id: string } | undefined>
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes.
-export const poppedConstantRows = scene.createWards(crates, (row) => ({ subject: row.item }), popsAndFades)
+export const poppedConstantRows = scene.createWards(crates, popsAndFades)
 // @ts-expect-error nor `follow`, which compiled beside `animate` and then threw as each row's ward was made.
-export const followingRows = scene.createWards(crates, (row) => ({ subject: row.item }), createRune({ follow: shown, animate: { opacity: 1 } }))
-// @ts-expect-error nor in what a function of the row gives, beside its Subject.
-export const poppedByRow = scene.createWards(crates, (row) => ({ subject: row.item, pop: true }))
+export const followingRows = scene.createWards(crates, createRune({ follow: shown, animate: { opacity: 1 } }))
+// @ts-expect-error nor in what a function of the row gives.
+export const poppedByRow = scene.createWards(crates, (row) => ({ custom: row.index(), pop: true }))
 // @ts-expect-error and a function rune is still no row's on a Stage, given by a function as it is given as it is.
-export const dimmedByRow = scene.createWards(crates, (row) => ({ subject: row.item }), () => dimsOnHover)
+export const dimmedByRow = scene.createWards(crates, () => dimsOnHover)
 // What the error says, read off the hook's own type as a ward's is: the key, and whose ward it isn't.
 export const whyNotPoppedRows: '"pop" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWards<StageSubject, [typeof popsAndFades]>>[1]>["pop"]>()
-// A Stage's presence takes a row's runes, checked the same way.
-// @ts-expect-error "pop" again, in a constant.
-export const poppedOne = scene.createPresence(() => crate, { subject: crate }, popsAndFades)
-// @ts-expect-error and in what a function of the row gives.
-export const poppedOneByRow = scene.createPresence(() => crate, (row) => ({ subject: row.item, pop: true }))
+// A scene's presence is one ward's, a value at a time: what it's made of is checked as a ward's is, above.
 // The page's rows: one of a Stage's keys beside keys the page takes.
 const groundedAndScaled = scene.createRune({ dragPlane: "ground", whileDrag: { scale: 1.1 } })
 // @ts-expect-error "dragPlane" isn't a key a ward on the page takes.
@@ -395,7 +408,8 @@ export const keyedRows = createWards({ each: pieces, key: (piece) => piece.id, i
 // Over one value its rows carry the value when there is one, and so does what it's matched by.
 export const valueRows = createWards({ value: tab, key: (now) => now.id, initial: false }, lifts, (row) => ({ custom: row.item.id }))
 export const valueRowItem: { readonly id: string } = typeOf<ReturnType<typeof valueRows>[number]["item"]>()
-export const sceneRows = scene.createWards(crates, (row) => ({ subject: row.item, drag: "z" }), lifts, fades, { whileHover: { scale: 1.1 } })
+export const sceneRows = scene.createWards(crates, (row) => ({ custom: row.index(), drag: "z" }), lifts, fades, { whileHover: { scale: 1.1 } })
+stage.attach(sceneRows, (row) => row.item)
 // A hook of an app's own passes a list's runes on, taken as `RowRune`.
 export const passesRowsOn = (...runes: ReadonlyArray<RowRune<{ readonly id: string }>>): Accessor<ReadonlyArray<HookWard>> => createWards(pieces, ...runes)
 
@@ -432,13 +446,21 @@ declare const spin: (subject: StageSubject) => void
 export const stageRef: RefOf<StageSubject> = typeOf<StageRune["ref"]>()
 export const stageRefBack: StageRune["ref"] = typeOf<RefOf<StageSubject>>()
 const spins = scene.createRune({ ref: (subject) => spin(subject) })
-export const spinsInAScene: StageHookWard = scene.createWard(crate, spins, fades, { ref: (subject) => spin(subject) })
-export const sceneRowRefs = scene.createWards(crates, (row) => ({ subject: row.item, ref: (subject) => spin(subject) }))
+export const spinsInAScene: StageHookWard = scene.createWard(spins, fades, { ref: (subject) => spin(subject) })
+export const sceneRowRefs = scene.createWards(crates, (row) => ({ custom: row.index(), ref: (subject) => spin(subject) }))
+// In a scene it's handed its Stage after its Subject (the rethink's Q4).
+export const reachesItsStage = scene.createRune({
+  ref: (subject, given) => {
+    const its: PropStage = given
+    void its
+    spin(subject)
+  },
+})
 // A rune's `ref` is its Environment's: one written for an element isn't a Stage's, nor a Stage's the page's.
 // @ts-expect-error a Stage's Subject is no element.
-export const closesInAScene = scene.createWard(crate, closesOnEscape)
+scene.createWard(closesOnEscape)
 // @ts-expect-error nor in a Stage's row.
-export const closesInASceneRow = scene.createWards(crates, (row) => ({ subject: row.item }), closesOnEscape)
+export const closesInASceneRow = scene.createWards(crates, closesOnEscape)
 // @ts-expect-error and an element is no Subject of a Stage's.
 export const spinsOnThePage = createWard(spins)
 // What it returns is nothing, or the function that undoes it.
@@ -511,119 +533,123 @@ type ToldUnder<Given, Key extends string, Name extends string> = Given extends {
 /** Of one value a rune's `animate` names. */
 type ToldOf<Given, Name extends string> = ToldUnder<Given, "animate", Name>
 
-// A ward on a Stage names what its Subject's Environment animates, and nothing of the page's.
-export const lampGlows = scene.createWard(lamp, { initial: { brightness: 0 }, animate: { brightness: 2, tint: "#fff", x: 1 }, exit: { opacity: 0 } })
+// A scene's ward names what a Stage's Subjects animate, and nothing of the page's; what its own Subject
+// takes is checked on the line that attaches it, where its Subject is first known (the rethink's Q9).
+stage.attach(scene.createWard({ initial: { brightness: 0 }, animate: { brightness: 2, tint: "#fff", x: 1 }, exit: { opacity: 0 } }), lamp)
 // @ts-expect-error "border-radius" isn't a value a ward on a Stage animates.
-export const lampRounds = scene.createWard(lamp, { animate: { "border-radius": 8 } })
-export const whyNotRounds: '"border-radius" isn\'t a value a ward on a Stage animates' = typeOf<ToldOf<Parameters<typeof scene.createWard<Lamp, [{ animate: { "border-radius": number } }]>>[1], "border-radius">>()
+scene.createWard({ animate: { "border-radius": 8 } })
+export const whyNotRounds: '"border-radius" isn\'t a value a ward on a Stage animates' = typeOf<ToldOf<Parameters<typeof scene.createWard<[{ animate: { "border-radius": number } }]>>[0], "border-radius">>()
 // Checked against its own Subject: a weight has a heft and no brightness.
-export const weightSinks = scene.createWard(weight, { animate: { heft: 4, y: -1 } })
+stage.attach(scene.createWard({ animate: { heft: 4, y: -1 } }), weight)
 // @ts-expect-error "brightness" isn't a value this Subject animates.
-export const weightGlows = scene.createWard(weight, { animate: { brightness: 2 } })
-export const whyNotGlows: '"brightness" isn\'t a value this Subject animates' = typeOf<ToldOf<Parameters<typeof scene.createWard<Weight, [{ animate: { brightness: number } }]>>[1], "brightness">>()
-// Its Subject as a rune's `subject`, itself or an accessor of it, is checked the same.
-export const lampBySubject = scene.createWard({ subject: lamp, animate: { brightness: 1 } })
-export const lampByAccessor = scene.createWard({ subject: () => lamp }, { animate: { brightness: 1 } })
-// @ts-expect-error a weight given as a rune's `subject` has no brightness either.
-export const weightBySubject = scene.createWard({ subject: weight }, { animate: { brightness: 1 } })
+stage.attach(scene.createWard({ animate: { brightness: 2 } }), weight)
+/** What the attach's line says of a ward its Subject refuses: the ward, and the text of why in its place. */
+type Refused<Runes extends ReadonlyArray<unknown>, Why extends string> = SceneWard<Runes, PropStage> & Why
+export const whyNotGlows: Refused<[{ animate: { brightness: number } }], '"brightness" isn\'t a value this Subject animates'> = typeOf<WardFor<[{ animate: { brightness: number } }], Weight, PropStage>>()
+// Its Subject given by an accessor is checked the same.
+stage.attach(scene.createWard({ animate: { brightness: 1 } }), () => lamp)
+// @ts-expect-error a weight an accessor gives has no brightness either.
+stage.attach(scene.createWard({ animate: { brightness: 1 } }), () => weight)
 // A Subject whose type doesn't say which kind it is takes any name its Environment has.
-export const propGlows = scene.createWard(prop, { animate: { brightness: 2, heft: 1 } })
+stage.attach(scene.createWard({ animate: { brightness: 2, heft: 1 } }), prop)
 // @ts-expect-error but still none of the page's.
-export const propWidens = scene.createWard(prop, { animate: { width: 100 } })
+stage.attach(scene.createWard({ animate: { width: 100 } }), prop)
 // One that may be either kind takes only what both do.
-export const eitherMoves = scene.createWard(either, { animate: { y: 1, opacity: 0.5 } })
+stage.attach(scene.createWard({ animate: { y: 1, opacity: 0.5 } }), either)
 // @ts-expect-error it may be the weight, which has no brightness.
-export const eitherGlows = scene.createWard(either, { animate: { brightness: 2 } })
-// A Subject no Environment gives a name isn't checked: any name goes.
-export const bareAnything = scene.createWard(bare, { animate: { anything: 1, "border-radius": 2 }, transition: { type: "tween", duration: 0.1 } })
+stage.attach(scene.createWard({ animate: { brightness: 2 } }), either)
 // Each value is typed, and takes its Keyframes.
-export const lampTints = scene.createWard(lamp, { animate: { tint: ["#fff", null, 0xff0000], brightness: [0, 1] } })
+stage.attach(scene.createWard({ animate: { tint: ["#fff", null, 0xff0000], brightness: [0, 1] } }), lamp)
 // @ts-expect-error a brightness is a number.
-export const lampTooBright = scene.createWard(lamp, { animate: { brightness: "high" } })
+stage.attach(scene.createWard({ animate: { brightness: "high" } }), lamp)
 // The same rule wherever a value is named.
-export const everywhere = scene.createWard(lamp, {
-  initial: { brightness: 0 },
-  animate: () => ({ brightness: 1 }),
-  exit: { brightness: 0 },
-  whileHover: { brightness: 2 },
-  whileTap: { tint: "red" },
-  whileDrag: { x: 1 },
-  variants: { lit: { brightness: 2, transitionEnd: { tint: "white" }, transition: { brightness: { duration: 0.2 } } }, dim: (level: number) => ({ brightness: level }) },
-  transition: { type: "spring", brightness: { duration: 0.2 }, default: { duration: 0.1 } },
-})
+stage.attach(
+  scene.createWard({
+    initial: { brightness: 0 },
+    animate: () => ({ brightness: 1 }),
+    exit: { brightness: 0 },
+    whileHover: { brightness: 2 },
+    whileTap: { tint: "red" },
+    whileDrag: { x: 1 },
+    variants: { lit: { brightness: 2, transitionEnd: { tint: "white" }, transition: { brightness: { duration: 0.2 } } }, dim: (level: number) => ({ brightness: level }) },
+    transition: { type: "spring", brightness: { duration: 0.2 }, default: { duration: 0.1 } },
+  }),
+  lamp,
+)
 // @ts-expect-error in `initial`.
-export const inInitial = scene.createWard(lamp, { initial: { heft: 1 } })
+stage.attach(scene.createWard({ initial: { heft: 1 } }), lamp)
 // @ts-expect-error in what an accessor gives.
-export const inAccessor = scene.createWard(lamp, { animate: () => ({ heft: 1 }) })
+stage.attach(scene.createWard({ animate: () => ({ heft: 1 }) }), lamp)
 // @ts-expect-error in a gesture's target.
-export const inGesture = scene.createWard(lamp, { whileHover: { heft: 1 } })
+stage.attach(scene.createWard({ whileHover: { heft: 1 } }), lamp)
 // @ts-expect-error in a variant.
-export const inVariant = scene.createWard(lamp, { variants: { lit: { heft: 1 } } })
+stage.attach(scene.createWard({ variants: { lit: { heft: 1 } } }), lamp)
 // @ts-expect-error in what a dynamic variant gives.
-export const inResolver = scene.createWard(lamp, { variants: { lit: (level: number) => ({ heft: level }) } })
+stage.attach(scene.createWard({ variants: { lit: (level: number) => ({ heft: level }) } }), lamp)
 // @ts-expect-error in a Transition end.
-export const inEnd = scene.createWard(lamp, { animate: { brightness: 1, transitionEnd: { heft: 1 } } })
+stage.attach(scene.createWard({ animate: { brightness: 1, transitionEnd: { heft: 1 } } }), lamp)
 // @ts-expect-error in a transition's entry for one value.
-export const inEntry = scene.createWard(lamp, { transition: { heft: { duration: 1 } } })
+stage.attach(scene.createWard({ transition: { heft: { duration: 1 } } }), lamp)
 // @ts-expect-error and in a target's own transition's.
-export const inOwnEntry = scene.createWard(lamp, { animate: { brightness: 1, transition: { heft: { duration: 1 } } } })
+stage.attach(scene.createWard({ animate: { brightness: 1, transition: { heft: { duration: 1 } } } }), lamp)
 // A rune written alone by a Stage's `createRune` may name what any Stage's Subject takes, and nothing of the page's.
 const glows = scene.createRune({ animate: { brightness: 2 } })
 const sinks = scene.createRune({ animate: { heft: 4 } })
 const eases = scene.createRune({ transition: { heft: { duration: 0.2 }, y: { duration: 0.1 } } })
 // @ts-expect-error "width" isn't a value a ward on a Stage animates.
 export const widensInAScene = scene.createRune({ animate: { width: 100 } })
-// It's checked again where it's given, by that ward's Subject.
-export const lampTakesGlows = scene.createWard(lamp, glows)
-export const weightTakesSinks = scene.createWard(weight, sinks)
+// It's checked again where its ward is attached, by that ward's Subject.
+stage.attach(scene.createWard(glows), lamp)
+stage.attach(scene.createWard(sinks), weight)
 // @ts-expect-error a weight has no brightness, so the rune that names it doesn't fit.
-export const weightTakesGlows = scene.createWard(weight, glows)
+stage.attach(scene.createWard(glows), weight)
 // @ts-expect-error nor does a lamp take one that names a heft.
-export const lampTakesSinks = scene.createWard(lamp, sinks)
+stage.attach(scene.createWard(sinks), lamp)
 // A transition's entries are checked the same in a rune kept in a constant.
-export const weightTakesEases = scene.createWard(weight, eases)
+stage.attach(scene.createWard(eases), weight)
 // @ts-expect-error a lamp has no heft to give an entry.
-export const lampTakesEases = scene.createWard(lamp, eases)
+stage.attach(scene.createWard(eases), lamp)
 // A value named as one of a transition's own keys stays the transition's there, and has no entry: a
 // lamp's `power` animates, and an inertia's `power` is still the inertia's. (A spring's `mass` is
 // why the made-up value above is a `heft`.)
-export const lampPowers = scene.createWard(lamp, { animate: { power: 2 }, transition: { type: "inertia", power: 0.8 } })
+stage.attach(scene.createWard({ animate: { power: 2 }, transition: { type: "inertia", power: 0.8 } }), lamp)
 export const anyPowers = scene.createRune({ whileHover: { power: 2 }, transition: { type: "inertia", power: 0.8 } })
 // What only the names' check can tell, where nothing is written in place for the checker's own
 // "may only specify known properties": a name its Subject hasn't, beside one it has.
 const movesAndSinks = scene.createRune({ animate: { y: 1, heft: 4 } })
 // @ts-expect-error in a rune kept in a constant.
-export const lampMovesAndSinks = scene.createWard(lamp, movesAndSinks)
+stage.attach(scene.createWard(movesAndSinks), lamp)
 // @ts-expect-error in what an accessor gives.
-export const lampAccessorSinks = scene.createWard(lamp, { animate: () => ({ y: 1, heft: 4 }) })
+stage.attach(scene.createWard({ animate: () => ({ y: 1, heft: 4 }) }), lamp)
 // @ts-expect-error in what a dynamic variant gives.
-export const lampResolverSinks = scene.createWard(lamp, { variants: { lit: (level: number) => ({ y: level, heft: 4 }) } })
+stage.attach(scene.createWard({ variants: { lit: (level: number) => ({ y: level, heft: 4 }) } }), lamp)
 const fadesAndRounds = createRune({ animate: { opacity: 1, "border-radius": 8 } })
 // @ts-expect-error and in one the page's `createRune` wrote, given to a Stage's ward.
-export const lampFadesAndRounds = scene.createWard(lamp, fadesAndRounds)
+scene.createWard(fadesAndRounds)
 // A rune typed as wide as a Stage's rune itself, with no literal behind it, says nothing of which
 // values it names: it fits by its types alone, as one typed `Rune` does on the page.
-declare const anyStageRune: StageRune
-export const wideOnALamp = scene.createWard(lamp, anyStageRune)
-// A rune that gives its Subject keeps which: what's given beside it is checked by that Subject.
-const onTheLamp = scene.createRune({ subject: lamp })
-export const litBeside = scene.createWard(onTheLamp, { animate: { brightness: 1 } })
-// @ts-expect-error the lamp it carries has no heft.
-export const sunkBeside = scene.createWard(onTheLamp, { animate: { heft: 1 } })
+declare const anyStageRune: Omit<StageRune, "ref" | "subject">
+stage.attach(scene.createWard(anyStageRune), lamp)
+// A ward whose type has forgotten its runes attaches unchecked, as one typed `HookWard` is taken on the page.
+declare const anyWardInAScene: SceneWard<ReadonlyArray<unknown>, PropStage>
+stage.attach(anyWardInAScene, lamp)
+// A Subject no Environment gives a name isn't checked: whatever a scene's ward names goes on it.
+stage.attach(scene.createWard({ animate: { brightness: 1, heft: 1 }, transition: { heft: { duration: 0.2 } } }), bare)
+// A limit, not a rule (found at the rethink's step 8, the owner's to settle): a rune is written with no
+// Subject known, so a name no Environment declares is refused where it's written. A member's ward, its
+// Subject given as it was made, took any name on a Subject no Environment gave one.
+// @ts-expect-error `anything` is no value any Stage's Subject declares.
+scene.createWard({ animate: { anything: 1 } })
 // One that may be either kind takes, for a name both have, only what both take for it.
-export const eitherTints = scene.createWard(either, { animate: { tint: 0xff0000 } })
+stage.attach(scene.createWard({ animate: { tint: 0xff0000 } }), either)
 // @ts-expect-error a weight's tint is a number, and it may be the weight.
-export const eitherTintsByName = scene.createWard(either, { animate: { tint: "red" } })
-// A Subject that takes any name takes any in a transition's entries too.
-export const bareEntry = scene.createWard(bare, { animate: { spin: 1 }, transition: { type: "tween", duration: 0.1, spin: { duration: 0.2 } } })
-// @ts-expect-error and a transition's own key misspelt there reads as a value's entry, which a number isn't.
-export const bareMisspelt = scene.createWard(bare, { transition: { type: "spring", stiffnes: 400 } })
+stage.attach(scene.createWard({ animate: { tint: "red" } }), either)
 // A variant's `followers` is no more a Stage's than a ward's own: its variants pass down its scene's graph.
 // @ts-expect-error written in place.
-export const variantFollowersInAScene = scene.createWard(lamp, { variants: { lit: { brightness: 1, followers: { stagger: 0.1 } } } })
+scene.createWard({ variants: { lit: { brightness: 1, followers: { stagger: 0.1 } } } })
 const litWithFollowers = createRune({ variants: { lit: { opacity: 1, followers: { stagger: 0.1 } } } })
 // @ts-expect-error or in a rune the page's `createRune` wrote.
-export const constantFollowersInAScene = scene.createWard(lamp, litWithFollowers)
+scene.createWard(litWithFollowers)
 // The page's `createRune` takes the page's names alone, as a ward's own call does.
 // @ts-expect-error "brightness" isn't a value a ward on the page animates.
 export const glowsOnThePage = createRune({ animate: { brightness: 2 } })
@@ -633,33 +659,42 @@ export const whyNotOnThePage: '"brightness" isn\'t a value a ward on the page an
 // A rune for both names what both animate, whichever `createRune` wrote it.
 const fadesAndRises = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } })
 const fadesInAScene2 = scene.createRune({ initial: { opacity: 0 }, animate: { opacity: 1 } })
-export const risesOnBoth: ReadonlyArray<HookWard | StageHookWard<Lamp> | StageHookWard<Weight>> = [createWard(fadesAndRises), scene.createWard(lamp, fadesAndRises), createWard(fadesInAScene2), scene.createWard(weight, fadesInAScene2)]
+export const risesOnBoth: ReadonlyArray<HookWard | StageHookWard> = [createWard(fadesAndRises), scene.createWard(fadesAndRises), createWard(fadesInAScene2), scene.createWard(fadesInAScene2)]
+stage.attach(scene.createWard(fadesAndRises), lamp)
+stage.attach(scene.createWard(fadesInAScene2), weight)
 // One that names a value of the page's alone doesn't fit a Stage's ward, and the other way round.
 const rounds = createRune({ animate: { "border-radius": 8 } })
 // @ts-expect-error "border-radius" isn't a value a ward on a Stage animates.
-export const roundsInAScene = scene.createWard(lamp, rounds)
+scene.createWard(rounds)
 // @ts-expect-error "brightness" isn't a value a ward on the page animates.
 export const glowsGivenToThePage = createWard(glows)
 // Nor one whose value isn't what the other takes: the page's `x` may be a string, a Stage's is a number.
 const halfway = createRune({ animate: { x: "50%" } })
 // @ts-expect-error a Stage's `x` is a number.
-export const halfwayInAScene = scene.createWard(lamp, halfway)
-// A list's rows and a presence's value are checked by their Subject too: what a function of the row
-// gives as its `subject`, or a rune's own.
+scene.createWard(halfway)
+// A list's rows are checked by their Subject too, on the line that attaches them: what a function of the
+// row gives, and a rune beside it.
 declare const lamps: Accessor<ReadonlyArray<Lamp>>
-export const lampRows = scene.createWards(lamps, (row) => ({ subject: row.item, animate: { brightness: 1 } }), glows)
+export const lampRows = scene.createWards(lamps, (row) => ({ custom: row.index(), animate: { brightness: 1 } }), glows)
+stage.attach(lampRows, (row) => row.item)
+const lampRowsSink = scene.createWards(lamps, (row) => ({ custom: row.index(), animate: { heft: 1 } }))
 // @ts-expect-error a lamp has no heft, in what a function of the row gives.
-export const lampRowsSink = scene.createWards(lamps, (row) => ({ subject: row.item, animate: { heft: 1 } }))
+stage.attach(lampRowsSink, (row) => row.item)
+const lampRowsTakeSinks = scene.createWards(lamps, sinks)
 // @ts-expect-error nor in a rune beside it.
-export const lampRowsTakeSinks = scene.createWards(lamps, (row) => ({ subject: row.item }), sinks)
-export const lampPresence = scene.createPresence(() => lamp, { subject: lamp, animate: { brightness: 1 } }, glows)
-// @ts-expect-error nor does a presence's.
-export const lampPresenceSinks = scene.createPresence(() => lamp, { subject: lamp }, sinks)
+stage.attach(lampRowsTakeSinks, (row) => row.item)
+// A presence is one ward's, a value at a time, checked by the Subject its attach gives it.
+const lampSwaps = scene.createWard({ animate: { brightness: 1 } }, glows)
+export const lampPresence = scene.createPresence(lampSwaps, () => lamp)
+stage.attach(lampSwaps, () => lamp)
+const lampSwapsSink = scene.createWard(sinks)
+export const lampPresenceSinks = scene.createPresence(lampSwapsSink, () => lamp)
+// @ts-expect-error nor does a presence's ward.
+stage.attach(lampSwapsSink, () => lamp)
 // With no Subject in their types, rows take what any Stage's Subject does, as a rune written alone.
 export const anyRows = scene.createWards(lamps, glows, sinks)
-// What a transition's entry is told for a value its Subject hasn't, read off the hook's own type.
-type ToldOfEntry<Given, Name extends string> = ToldUnder<Given, "transition", Name>
-export const whyNotAnEntry: '"heft" isn\'t a transition\'s key, nor a value this Subject animates' = typeOf<ToldOfEntry<Parameters<typeof scene.createWard<Lamp, [{ transition: { heft: { duration: number } } }]>>[1], "heft">>()
+// What the attach's line says of a transition's entry for a value its Subject hasn't.
+export const whyNotAnEntry: Refused<[{ transition: { heft: { duration: number } } }], '"heft" isn\'t a transition\'s key, nor a value this Subject animates'> = typeOf<WardFor<[{ transition: { heft: { duration: number } } }], Lamp, PropStage>>()
 
 // T12: a rune's `props`: what it sets on its Subject beside moving it (the `props` grill, 2026-11-26).
 //
@@ -745,10 +780,10 @@ export const reorderProps = createWards(pieces, (row) => reordered.item(row.item
 // @ts-expect-error "props" isn't a key a ward on a Stage takes.
 export const propsInAScene = scene.createRune({ props: { role: "dialog" } })
 // @ts-expect-error nor in a rune the page's `createRune` wrote, given to a Stage's ward.
-export const modalInAScene = scene.createWard(crate, modal)
+scene.createWard(modal)
 // @ts-expect-error nor in a Stage's row.
-export const propsInASceneRow = scene.createWards(crates, (row) => ({ subject: row.item, props: { "data-id": 1 } }))
-export const whyNotInAScene: '"props" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<StageSubject, [typeof modal]>>[1]>["props"]>()
+export const propsInASceneRow = scene.createWards(crates, (row) => ({ custom: row.index(), props: { "data-id": 1 } }))
+export const whyNotInAScene: '"props" isn\'t a key a ward on a Stage takes' = typeOf<Required<Parameters<typeof scene.createWard<[typeof modal]>>[0]>["props"]>()
 // No attribute's name is one of a ward's own members: a ward carries its runes' props as keys of its own.
 export const noMemberIsAnAttribute: never = typeOf<Extract<keyof NonNullable<RuneConfig["props"]>, keyof HookWard>>()
 
@@ -843,7 +878,7 @@ export const stillPresence = createPresence(someWard, { value: () => "a", affect
 // @ts-expect-error a Stage's list doesn't take it.
 export const stillOnAStage = scene.createWards({ each: pieces, affectsLayout: false })
 // @ts-expect-error nor a Stage's presence.
-export const stillPresenceOnAStage = scene.createPresence({ value: () => "a", affectsLayout: false })
+export const stillPresenceOnAStage = scene.createPresence(scene.createWard(), { value: () => "a", affectsLayout: false })
 
 // T18: `tag` (the gap grill's Q22): a rune's `ref` and `props` typed by the element its own tag names,
 // any element's, HTML's too; and a ward's spread typed for the element the last rune to name one
@@ -958,6 +993,7 @@ export const clashingBehaviour = createRuneWith(createRune(() => ({ drag: "x" as
 // A Stage's: checked by a Stage's keys, and given to a Stage's ward.
 const spinner = scene.createRuneWith({ animate: { opacity: 1 } }, { spin: (): void => undefined })
 export const spinnerSpins: void = spinner.spin()
-export const spinnerInAScene: StageHookWard = scene.createWard(crate, spinner)
+export const spinnerInAScene: StageHookWard = scene.createWard(spinner)
+stage.attach(scene.createWard(spinner), crate)
 // @ts-expect-error "pop" isn't a key a ward on a Stage takes, where it's written.
 export const popsWithApiInAScene = scene.createRuneWith({ pop: true }, { spin: (): void => undefined })

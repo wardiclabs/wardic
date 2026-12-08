@@ -22,7 +22,7 @@ export const isStageBatch = (config: object): boolean => Predicate.hasProperty(c
 
 /** No Stage above that makes Batches. */
 const NO_STAGE_BATCH =
-  "createBatch({ object | instances }): no Stage above it makes a scene's Batches: put it under a <WardicStage value={stage}> whose Stage has `batch`. With `@wardic/three/solid`, give `createStage` the feature: `createStage({ …, features: [stageBatches] })`."
+  "createBatch({ object | instances }): no Stage above it makes a scene's Batches: put it under a <WardicStage value={stage}> whose Stage has `batch`. With `@wardic/solid/three`, give `createStage` the feature: `createStage({ …, features: [stageBatches] })`."
 
 /** The gesture each event is: what asking for one watches. */
 const GESTURE_OF: Readonly<Record<keyof StageBatchEvents, "hover" | "press" | undefined>> = {

@@ -1,7 +1,7 @@
 ---
 title: Presence
 description: What leaves, on the hooks. createPresence(ward, value) for one value at a time, and <Presence> or a presence scope for what someone else takes away, heard by createPresenceRef.
-api: [createPresenceScope, createPresenceRef, PresenceRef, PresenceScope, PresenceScopeOptions, PresenceSource, StagePresenceSource, HookPresenceOf, PresenceProps]
+api: [createPresenceScope, createPresenceRef, PresenceRef, PresenceScope, PresenceScopeOptions, PresenceSource, HookPresenceOf, PresenceProps]
 ---
 
 # Presence
@@ -138,6 +138,5 @@ const presence = createPresenceRef()
 - **`PresenceScopeOptions`:** what `createPresenceScope` takes: the props above, less `children`, `ref` and `scope`.
 - **`PresenceScope`:** a presence scope: a `PresenceRef`, with `within`.
 - **`PresenceRef`:** a presence's exits, heard: the handle above, the main entry's `Presence` type.
-- **`PresenceSource<T>`:** the value `createPresence` takes, with how it's matched: `{ value, key }`.
-- **`StagePresenceSource<T>`:** the value a Stage's `createPresence` takes: a `PresenceSource` with `initial: false`, since a Stage's presence makes a ward for each value and so can say how the first starts.
+- **`PresenceSource<T>`:** the value `createPresence` takes, with how it's matched: `{ value, key }`. A scene's `createPresence` takes the same ([`stage.attach`](/reference/solid/scenes/attach#one-value-at-a-time)).
 - **`HookPresenceOf`:** `createPresence`'s type: `(ward, value)`, returning the value on the page, with its exits (`Leaving`, on [`createWards`](/reference/solid/hooks/create-wards)).

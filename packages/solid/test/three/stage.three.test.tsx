@@ -9,6 +9,8 @@
 //   as the canvas is made. `canvas()` is its renderer's, once that's made.
 // - CS4: `{ wardic: made }` adopts a runtime: a ward attached runs on it, and the Stage runs no loop of its own.
 // - CS5: the Stage ends with its owner: the loop stops and the runtime is disposed.
+// - CS7: under a `<WardicStage>`, `@wardic/solid`'s own `ward(mesh, config)` and `createHover(mesh)`, the
+//   main entry's 2.x forms, find a wards-first Stage and run on it.
 // - CS8: an accessor Subject's colour is split on the Subject it gives, read untracked: no Solid diagnostic
 //   (the development build's gate).
 // - CS9: demand draws the frame a Frame effect applies in, with nothing moving: an app's own write to the
@@ -19,14 +21,15 @@
 //   whose leave throws reported, and the rest of its end still runs (#979, #981).
 // - CS13: a render that throws is reported once until one draws, and the loop goes on (#979).
 import * as InputSource from "@wardic/core/InputSource"
-import { createFrameEffect, createStage, createWard, type ThreeStage } from "@wardic/solid/three"
+import { createHover, ward as pageWard } from "@wardic/solid"
+import { createFrameEffect, createStage, createWard, type ThreeStage, WardicStage } from "@wardic/solid/three"
 import * as WardicThree from "@wardic/three/WardicThree"
 import { createSignal, Errored, flush } from "solid-js"
 import { BoxGeometry, Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three"
 import { describe, expect, it } from "vitest"
 import { reportsDuring } from "../../../object/test/reports.ts"
 import { lateInput } from "../../src/three/host.ts"
-import { later, mounted, mountTree } from "./harness.tsx"
+import { later, mounted, mountTree, stageOf } from "./harness.tsx"
 
 /**
  * A renderer standing in for three's: a canvas that hears nothing, its loop the test's to run, its renders
@@ -358,5 +361,27 @@ describe("@wardic/solid/three's Stage, its host (#885's PR 1)", () => {
       await stand.frames(3)
     })
     expect(reports).toEqual(["wardic.stage: a render failed", "wardic.stage: a render failed"])
+  })
+
+  it("CS7: under a <WardicStage>, `@wardic/solid`'s own `ward(mesh, config)` and `createHover(mesh)` find a wards-first Stage", async () => {
+    const { mesh, stage, frames } = stageOf()
+    let over!: () => boolean
+    const Crate = () => {
+      over = createHover(mesh)
+      return pageWard(mesh, { initial: { x: 0 }, animate: { x: 1 }, whileHover: { y: 0.5 }, transition: LINEAR }).held
+    }
+    mountTree(() => (
+      <WardicStage value={stage}>
+        <Crate />
+      </WardicStage>
+    ))
+    await frames(14)
+    expect(mesh.position.x, "the main entry's ward moved the mesh").toBeCloseTo(1)
+    stage.pointer.over(mesh)
+    // The hover is told at a frame's raycast, and the run it starts begins a task later.
+    await frames(1)
+    await frames(14)
+    expect(over(), "its sensor reads the scene's hover").toBe(true)
+    expect(mesh.position.y, "and its `whileHover` plays").toBeCloseTo(0.5)
   })
 })

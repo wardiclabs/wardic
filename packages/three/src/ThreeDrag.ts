@@ -16,7 +16,7 @@
  *
  * Its moves are written through `animate`, a 0 s change each: a ward on the object takes them as the
  * Stage's `animate` (#433), holding `x`, `y` and `z` where the drag leaves them until its own target
- * for one changes. `@wardic/three/solid`'s Stage drags with it.
+ * for one changes. `@wardic/solid/three`'s Stage drags with it.
  *
  * @module
  */

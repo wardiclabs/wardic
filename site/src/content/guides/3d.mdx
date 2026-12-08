@@ -1,43 +1,54 @@
 ---
 title: 3D scenes
-description: Wardic's motion on a three.js scene from Solid 2, with no component to add. Wards on meshes and materials, the pointer through the scene's raycast, objects that enter and leave, and Batches of thousands.
+description: Wardic's motion on a three.js scene from Solid 2, with no component to add. Wards made as data and attached to meshes and materials, the pointer through the scene's raycast, objects that enter and leave, and Batches of thousands.
 ---
 
 # 3D scenes
 
-`@wardic/three/solid` brings Wardic's hooks to a three.js scene. `ward`, the sensors, `createBatch` and `createFrameEffect` are the hooks you know from the page, given a scene's object instead of an element. There's no canvas component and no renderer of Wardic's own. You make the scene, its camera and its renderer with three.js, and a **Stage** runs Wardic on them. Solid 2 only, from Wardic 1.3.
+> **The hooks' API, a prerelease.** This is `@wardic/solid/three`, in `@wardic/solid@next`: npm's `next` tag, built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch. It may still change.
+
+`@wardic/solid/three` brings Wardic's hooks to a three.js scene. A ward, a rune, a list's rows and a presence are the hooks you know from the page, made the same way: as data, with no scene in sight. A **Stage** runs Wardic on your scene, and its `attach` is where each ward meets the object it moves. There's no canvas component and no renderer of Wardic's own: you make the scene, its camera and its renderer with three.js. Solid 2 only.
 
 ```sh
-bun add @wardic/three three
+bun add @wardic/solid@next @wardic/three@next three
 ```
 
 ## A Stage
 
 ```tsx solid2
-import { createStage, WardicStage } from "@wardic/three/solid"
+import { createStage, createWard } from "@wardic/solid/three"
 import * as THREE from "three"
 
-const scene = new THREE.Scene()
-const camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.1, 50)
-const stage = createStage({
-  renderer: () => new THREE.WebGLRenderer({ antialias: true, alpha: true }),
-  scene,
-  camera,
-  frameloop: "demand",
-})
+declare const crate: THREE.Mesh
 
-<WardicStage value={stage}>
-  <div class="scene" ref={stage} />
-  <Crate />
-</WardicStage>
+function Scene() {
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.1, 50)
+  scene.add(crate)
+
+  // What moves, as data: no Stage and no mesh yet.
+  const rises = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, whileHover: { y: 0.3 } })
+
+  const stage = createStage({
+    renderer: () => new THREE.WebGLRenderer({ antialias: true, alpha: true }),
+    scene,
+    camera,
+    frameloop: "demand",
+  })
+  // Where the ward meets its Subject.
+  stage.attach(rises, crate)
+
+  return <div class="scene" ref={stage} />
+}
 ```
 
 - **`ref={stage}`** mounts the renderer's canvas in the element, kept at its size. `resize: false` leaves the size to you.
-- **`renderer`** is a function the browser calls once the page has settled. On the server a Stage is inert: its element renders empty, so hydration matches, and its hooks animate nothing.
+- **`renderer`** is a function the browser calls once the page has settled. On the server a Stage is inert: its element renders empty, its `attach` attaches nothing, and the component hydrates.
 - **`frameloop: "demand"`** draws a frame only when something moves: a ward, a Batch, a Frame effect's write, the pointer. For a change Wardic didn't make, call `stage.invalidate()`. `"always"` draws every frame.
 - **`features`** are what a Stage does beyond a ward's motion: `stageDrag` drags a scene's objects, and `stageBatches` makes Batches of them. Each one's code ships only where it's given.
+- **`stage.attach(ward, subject)`** gives a ward its Subject, at once and until the component ends. One Subject a ward, and one ward a Subject.
 
-Under `<WardicStage>`, the hooks run in its scene: a ward's frame is the Stage's, and a sensor hears the pointer through the scene's raycast. Import them from `@wardic/three/solid`, which carries none of the page's code. `@wardic/solid`'s own `ward` takes a mesh too, for a page that has both ([`WardicStage`](/reference/solid/provider/wardic-stage)).
+Import the hooks from `@wardic/solid/three`, which carries none of the page's code. A scene's ward needs no provider and no context.
 
 ## A ward on a mesh
 
@@ -45,58 +56,67 @@ Under `<WardicStage>`, the hooks run in its scene: a ward's frame is the Stage's
 
 <CodeTabs sample="scene-turn" />
 
-`ward(mesh, config)` takes a ward's `initial`, `animate`, `transition`, `variants`, `whileHover`, `whileTap` and `custom`. A key of the page's alone (`whileInView`, `layout`, `style`) is an error in development that names it.
+`createWard(...runes)` takes a scene's keys: `initial`, `animate`, `exit`, `show`, `transition`, `variants`, `whileHover`, `whileTap`, `whileDrag` and `custom`. A key of the page's alone (`whileInView`, `layout`, `props`) is a type error that names it.
 
-- **Its keys** are the object's:
+- **Its values** are its Subject's:
   - the transforms (`x`, `y`, `z`, `rotateX`, `scale` and the rest), in degrees for a turn;
-  - its own numbers: a light's `intensity`, a camera's `fov`, a number on an object of your own;
+  - its own numbers: a light's `intensity`, a camera's `fov`;
   - its material's: `roughness`, `clearcoat`, `emissive`;
   - its vectors' axes: `positionX`.
 
-  A misspelt one is a type error that names it.
+  A misspelt one is a type error where it's written. One its Subject doesn't have, a light's `roughness`, is a type error on the line that attaches it.
 - **A colour blends in linear light**, as three.js draws it, so a white glaze turning cobalt doesn't pass through grey. Give it as a string, or animate its channels: `colorR`, `colorG` and `colorB`.
-- **`read(key)`** is the object's value as Wardic draws it, at its type: `ward(turntable, {}).read("rotateY")` is an `Accessor<number>`. A key the ward hasn't moved reads what the object holds.
-- **`held`** renders nothing. Return it from a component that renders nothing else, and a `<Loading>` above it waits for a ward still loading its object or its config.
-- **`stage.animate(object, target, options)`** is Motion's `animate`, on a scene's object. A ward on that object takes the key back at its next change. The demo's turn is one per drag sample, and the release is an `inertia` transition at the pointer's speed.
+- **`read(key)`** is its Subject's value as Wardic draws it: `turns.read("rotateY")`. A key the ward hasn't moved reads what the object holds. Before its attach it reads its `initial`.
+- **`animate(ward, target, options)`** is Motion's `animate`, on a ward's Subject. The ward takes the key back at its next change. A mesh that's only ever animated from code still gets a ward, an empty one: `createWard()`.
+- **A behaviour is a rune.** The demo's turn is `turnsByPan(turns)`, a function rune given to the vase's ward: it hears a pan on the vase, `ward.when("pan")`, and turns the turntable's ward by it, then hands the release's speed to an `inertia` transition.
 
 ## The pointer
 
-`createHover(mesh)`, `createPress(mesh)` and `createDrag(mesh)` hear the pointer through the scene's raycast. Each returns an accessor and moves nothing, as the page's sensors do. A ward's `whileHover` and `whileTap` lift or press an object under it, and its `when("tap")` hears each tap.
+A ward hears the pointer on its Subject through the scene's raycast. Its `whileHover` and `whileTap` lift or press the object, `hovering()` and `pressing()` read it, and `when("tap")` hears each tap. A pan, `when("pan")`, is a press and a move that moves nothing itself.
 
-With `stageDrag` among the Stage's features, a ward drags its object itself:
+With `stageDrag` among the Stage's features, a ward drags its Subject:
 
 ```tsx solid2
-const stage = createStage({ renderer, scene, camera, features: [stageDrag] })
+import { createStage, createWard, stageDrag } from "@wardic/solid/three"
+import * as THREE from "three"
 
-ward(crate, {
-  drag: true, // on the plane through the point grabbed, facing the camera
-  dragConstraints: { x: [-2, 2], z: [-2, 2] },
-  dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), // or across the ground
-})
+declare const crate: THREE.Mesh
+
+const stage = createStage({ renderer, scene, camera, features: [stageDrag] })
+stage.attach(
+  createWard({
+    drag: true, // on the plane through the point grabbed, facing the camera
+    dragConstraints: { x: [-2, 2], z: [-2, 2] },
+    dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), // or across the ground
+  }),
+  crate,
+)
 ```
 
-`drag` takes `"x"`, `"y"` or `"z"` for one axis of its parent's space. `dragElastic`, `dragMomentum`, `dragTransition` and `dragSnapToOrigin` are the page's.
+`drag` takes `"x"`, `"y"` or `"z"` for one axis of its parent's space. `dragElastic`, `dragMomentum`, `dragTransition` and `dragSnapToOrigin` are the page's. A grip, `createGrip(row)`, starts a ward's drag from another mesh: a handle on a crate ([Stage features](/reference/solid/scenes/stage-features#grips)).
 
 ## Frame effects
 
-Under a Stage, `createFrameEffect(compute, apply)` runs in its Host loop, after Wardic's writes and before the scene is drawn. What it writes is drawn in the frame that moved it:
+`createFrameEffect(compute, apply)` runs in the Host loop of the Stage of the ward it reads, after Wardic's writes and before the scene is drawn. What it writes is drawn in the frame that moved it:
 
 ```tsx solid2
-import { createFrameEffect, ward } from "@wardic/three/solid"
+import { createFrameEffect, createStage, createWard } from "@wardic/solid/three"
 import type * as THREE from "three"
 
 declare const piece: THREE.Mesh
 declare const shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
 
-const vase = ward(piece, { whileHover: { y: 0.12 } })
+const vase = createWard({ whileHover: { y: 0.12 } })
+const stage = createStage({ renderer, scene, camera })
+stage.attach(vase, piece)
 // Its shadow under it, smaller and fainter the higher it lifts.
 createFrameEffect(vase.read("y"), (y) => {
-  shadow.scale.setScalar(1 - y * 0.9)
-  shadow.material.opacity = 1 - y * 3
+  shadow.scale.setScalar(1 - (y as number) * 0.9)
+  shadow.material.opacity = 1 - (y as number) * 3
 })
 ```
 
-A label pinned over an object is the same: read its `x`, `y` and `z` in compute, and in apply project its place through the camera onto the page.
+One that reads no ward names its Stage first: `createFrameEffect(stage, compute, apply)`. A label pinned over an object is the same: read its ward's `x`, `y` and `z` in compute, and in apply project its place through `stage.camera()` onto the page.
 
 ## Objects that enter and leave
 
@@ -104,14 +124,16 @@ A label pinned over an object is the same: read its `x`, `y` and `z` in compute,
 
 <CodeTabs sample="scene-objects" />
 
-`createSceneObject(object, config)` is an object's membership of the scene, with a ward for its motion:
+`stage.attach`'s third argument says where a Subject sits in the scene while its ward has it on show:
 
-- **It joins** once its ward can start, so its first frame is its `initial`.
-- **It leaves** when its owner ends, after playing its `exit`, from where it is and at the speed it has.
-- **Its parent** is `parent`, else the one it already has, else the Stage's scene.
+- **`parent`:** the object it joins as it comes on show, so its first frame is its `initial`, and leaves once its `exit` has landed.
 - **`dispose: true`** disposes its geometries and materials once it has left.
+- **With neither,** the scene's graph is left alone, and a Subject that goes is hidden, `visible = false`, once its exit has landed.
 
-Given an accessor, it follows each object the accessor gives: the next one enters as the last one exits. Its handle is its ward's, with `exitStart` and `exitComplete` among its events.
+What takes a Subject off show is the hooks': a ward's `show`, a list's row that goes, or a presence's next value.
+
+- **A list** is `createWards(list, ...runes)`, with the page's arguments. `stage.attach(rows, (row) => subject, { parent })` gives each row its Subject as the row is made: the demo makes each block's mesh there.
+- **One value at a time** is `createPresence(ward, value)`: the last value leaves before the next one comes, and what it returns is the value on show, for the ward's Subject to follow.
 
 ## Many objects at once
 
@@ -119,7 +141,7 @@ Given an accessor, it follows each object the accessor gives: the next one enter
 
 <CodeTabs sample="scene-batch" />
 
-With `stageBatches` among the Stage's features, `createBatch` animates a scene's objects as one run, as a [Batch](/guides/batches) does a page's elements:
+With `stageBatches` among the Stage's features, `createBatch` animates a scene's objects as one run, as a [Batch](/guides/batches) does a page's elements. A Batch is made under its Stage's context, `<WardicStage value={stage}>`:
 
 - **`instances`:** an `InstancedMesh`'s instances, each a member, `count` of them. That's one draw call. Each frame Wardic writes the matrices of the instances that moved, and uploads only that span.
 - **`object`:** a three.js object per member, keyed by `each` and `key`. Each joins the scene as it enters and leaves once its `exit` has landed, as the [storefront's shelf](https://solid2.wardic.dev/scenes/the-shelf) filters its pieces.
@@ -130,33 +152,54 @@ A new shape is one change of what `animate` reads, each member from where it is 
 
 ## Variants down the scene
 
-A ward with `variants` and no `animate` of its own follows the nearest ward above its object in the scene's graph, as an element follows its parent on the page. Its stagger slot is its place among that ward's object's children:
+A ward with `variants` and no `animate` of its own follows the nearest ward above its Subject in the scene's graph, as an element follows its parent on the page. Its stagger slot is its place among that ward's Subject's children:
 
 ```tsx solid2
+import { createStage, createWard } from "@wardic/solid/three"
+import type * as THREE from "three"
+
+declare const card: THREE.Group
+declare const open: () => boolean
+
 const CARD = { closed: { transition: { staggerChildren: 0.06 } }, open: { transition: { staggerChildren: 0.08 } } }
 const PIP = { closed: { scale: 0.2 }, open: { scale: 1 } }
+const NAME = { true: "open", false: "closed" } as const
 
-createSceneObject(card, { variants: CARD, initial: "closed", animate: () => (open() ? "open" : "closed") })
+const stage = createStage({ renderer, scene, camera })
+stage.attach(createWard({ variants: CARD, initial: "closed", animate: () => NAME[`${open()}`] }), card)
 // Each pip is a child of the card in three's graph: it follows the card's variant.
-for (const pip of card.children) createSceneObject(pip, { variants: PIP })
+for (const pip of card.children) stage.attach(createWard({ variants: PIP }), pip)
 ```
 
 ## A sequence as an action
 
-`stage.animate`'s controls are a promise of its landing, so a Solid 2 `action` can `yield` each step. Each step starts as the last one lands:
+`animate`'s controls are a promise of its landing, so a Solid 2 `action` can `yield` each step. Each step starts as the last one lands:
 
 ```tsx solid2
+import { animate, createStage, createWard } from "@wardic/solid/three"
+import { action } from "solid-js"
+import type * as THREE from "three"
+
+declare const lid: THREE.Mesh
+declare const glaze: THREE.MeshStandardMaterial
+
+const lidTurns = createWard()
+const glows = createWard()
+const stage = createStage({ renderer, scene, camera })
+stage.attach(lidTurns, lid)
+stage.attach(glows, glaze)
+
 const fire = action(function* () {
   setStep("closing") // a `createOptimistic` signal: it shows at once, and goes back as the action ends
-  yield stage.animate(lid, { rotateX: 0 }, { type: "spring", bounce: 0.2 })
+  yield animate(lidTurns, { rotateX: 0 }, { type: "spring", bounce: 0.2 })
   setStep("heating")
-  yield stage.animate(kiln, { heat: 1240 }, { duration: 5 })
+  yield animate(glows, { emissiveIntensity: 4 }, { duration: 5 })
   setStep("cooling")
-  yield stage.animate(kiln, { heat: 20 }, { duration: 4.5, ease: "easeOut" })
+  yield animate(glows, { emissiveIntensity: 0 }, { duration: 4.5, ease: "easeOut" })
 })
 ```
 
-The action holds its other writes until its last step has landed ([Sequences as actions](/guides/actions)). The [storefront's kiln](https://solid2.wardic.dev/scenes/fire-the-kiln) fires this way. The heat is a number on the kiln's own object, and a Frame effect turns it into the glow and the controller's figures.
+The action holds its other writes until its last step has landed ([Sequences as actions](/guides/actions)). The [storefront's kiln](https://solid2.wardic.dev/scenes/fire-the-kiln) fires this way: its heat is a number on the kiln's own object, and a Frame effect turns it into the glow and the controller's figures.
 
 ## Loading
 
@@ -168,40 +211,47 @@ three.js is most of a scene's weight, so a page can show something lighter first
 4. **With no WebGL,** the photo stays.
 
 ```tsx solid2
+import { createWard } from "@wardic/solid/hooks"
+import { createSignal } from "solid-js"
+
 const [drawn, setDrawn] = createSignal(false)
 vase.onAfterRender = () => {
   vase.onAfterRender = () => {}
   setDrawn(true)
 }
-<w.div class="scene" animate={{ opacity: Number(drawn()) }}>…</w.div>
+// The page's own ward, on the element the canvas is in.
+const fadesIn = createWard({ initial: { opacity: 0 }, animate: () => ({ opacity: Number(drawn()) }) })
+<div class="scene" {...fadesIn}>…</div>
 ```
 
 ## Reduced motion
 
-Under reduced motion, a scene's transforms snap, and so do a camera's `fov` and `zoom`: an infinite turn holds still. A colour, an opacity and a material's numbers still animate, since they don't move anything.
+Under reduced motion, a scene's transforms snap, and so do a camera's `fov` and `zoom`: an infinite turn holds still. A colour, an opacity and a material's numbers still animate, since they don't move anything. A leave holds its position where it is while the rest of its exit plays.
 
 ## Testing
 
 `TestStage` runs a Stage in Node, with no DOM and no WebGL. You step its frames, and its pointer goes through the same raycast a canvas's would:
 
 ```tsx solid2
-import { createHover, TestStage, WardicStage } from "@wardic/three/solid"
-import { flush } from "solid-js"
+import { createWard, TestStage } from "@wardic/solid/three"
+import { createRoot, flush } from "solid-js"
 
 const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 } })
-let hovered!: () => boolean
-const Probe = () => {
-  hovered = createHover(mesh)
-  return null
-}
-// Mounted as an app mounts it: <WardicStage value={stage}><Probe /></WardicStage>
+// Under an owner, as a component's body is: the attach ends with it.
+const dispose = createRoot((end) => {
+  stage.attach(createWard({ whileHover: { y: 0.3 }, transition: { duration: 0 } }), mesh)
+  return end
+})
+flush()
 stage.pointer.over(mesh)
+stage.frame() // the raycast finds the mesh under the pointer
+await new Promise((resolve) => setTimeout(resolve, 0)) // the run a hover starts begins a task later
 stage.frame()
-flush() // the sensor's signal, written in the frame, read now
-expect(hovered()).toBe(true)
+expect(mesh.position.y).toBeCloseTo(0.3)
+dispose()
 ```
 
-`stage.pointer` also has `at(x, y)`, `down()` and `up()`, and `stage.frame()` steps the scene by one frame, its wards' and Batches' motion with it.
+`stage.pointer` also has `at(x, y)`, `down()` and `up()`, and `stage.frame()` steps the scene by one frame, its wards' and Batches' motion with it ([`TestStage`](/reference/solid/scenes/test-stage)).
 
 ## What a scene ships
 
@@ -210,10 +260,11 @@ Gzipped, for an app built for production:
 | App | KB |
 | --- | --- |
 | three.js alone, a mesh drawn | 134.8 |
-| a `createStage` scene with one `ward(mesh, …)` | 243.2 |
-| the same, with `stageDrag`, `stageBatches` and a Batch | 250.9 |
+| a `createStage` scene with one ward attached | 259.9 |
+| the same, with `stageDrag`, `stageBatches` and a Batch | 266.4 |
+| a scene with `stageDrag`, a grip, a list's rows and a presence | 264.9 |
 
-Import the hooks from `@wardic/three/solid`. `@wardic/solid`'s `ward` is the page's Complete ward, which brings every one of the page's Features, 57.6 KB more.
+Lists, a presence, Frame effects and `animate` are imports, so a scene carries the code of those it uses.
 
 ## In the storefront
 

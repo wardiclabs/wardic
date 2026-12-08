@@ -1,0 +1,115 @@
+---
+title: stage.attach
+description: Where a scene's ward meets its Subject. A ward is made as data, with no Stage and no Subject, and its Stage's attach gives it both; a list's rows are attached the same way.
+api: [AttachOf, AttachOptions, animate]
+---
+
+# stage.attach
+
+> **The hooks' API, a prerelease.** This is `@wardic/solid/three`, in `@wardic/solid@next`: npm's `next` tag, built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch. It may still change.
+
+A scene's wards and runes are data, made with no Stage and no Subject, as a page's are. `stage.attach(ward, subject)` is the one place a ward meets its Subject: a three.js object or a material. From `@wardic/solid/three`, on Solid 2.
+
+```tsx solid2
+import { createFrameEffect, createRune, createStage, createWard } from "@wardic/solid/three"
+
+const lifts = createRune({ whileHover: { y: 0.12 }, transition: { type: "spring", bounce: 0.3 } })
+
+function Scene(props: { readonly glaze: string }) {
+  const vase = createWard(lifts, { animate: () => ({ color: props.glaze }) })
+  const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera })
+  stage.attach(vase, piece)
+  // In the Stage's frame, after Wardic's writes and before the render.
+  createFrameEffect(vase.read("y"), (y) => {
+    shadow.scale.setScalar(1 - (y as number))
+  })
+  return <div class="viewport" ref={stage} />
+}
+```
+
+- **At once, until its owner ends.** The ward moves its Subject from the call, and the attach ends with the owner it's called under: the Subject is free for another ward, and the ward for another Subject.
+- **One Subject a ward, one ward a Subject.** A second attach of a ward, or a second ward on a Subject, throws and says which.
+- **An accessor Subject** is followed: `stage.attach(ward, () => active())`. The next one starts as the ward did, and `undefined` leaves it with none.
+- **It returns nothing,** and a server's Stage attaches nothing.
+
+## Coming and going
+
+A ward with a `show`, a list's row or a presence's ward takes its Subject off show once its exit has landed. What that does to the scene is `attach`'s third argument, `AttachOptions`:
+
+- **With no options** the scene's graph is left alone. A Subject that goes is hidden, `visible = false`, once its exit has landed, and shown again as it comes back. `visible` is written at those two moments alone: a Subject that never leaves is never touched, and nothing is written as its component ends. A ward whose `show` is off from the start has its Subject hidden at once.
+- **`parent`:** the object its Subject joins while it's on show, and leaves once its exit has landed. A list's rows each join it as they're made.
+- **`dispose: true`:** its geometries and materials, and its descendants', are disposed once it has left. Without it they're yours.
+
+```tsx solid2
+const lid = createWard({ show: () => props.open, initial: { y: 1 }, animate: { y: 0 }, exit: { y: 1 } })
+stage.attach(lid, mesh, { parent: kiln })
+```
+
+In development, a Subject attached in no scene with no `parent` is said so: nothing would draw it. A camera draws from outside one, and a material joins nothing.
+
+## A list's rows
+
+[`createWards`](/reference/solid/hooks/create-wards) takes the page's arguments, and `attach` gives each row its Subject, by a function of the row:
+
+```tsx solid2
+import { createWards } from "@wardic/solid/three"
+
+const rows = createWards(
+  () => props.crates,
+  (row) => ({ animate: () => ({ x: row.index() * 1.2 }) }),
+  { initial: { scale: 0 }, exit: { scale: 0 } },
+)
+stage.attach(rows, (row) => meshOf(row.item), { parent: shelf, dispose: true })
+```
+
+A list has no rows until it's attached, and its rows are attached once at a time. Each row's ward is a scene's ward, attached under its row, so it ends as the row goes: an item taken out stays among the rows until its exit has landed.
+
+## One value at a time
+
+`createPresence(ward, value)` shows one value at a time on one ward: the last one leaves before the next one comes. It returns the value on show, for the ward's Subject to follow:
+
+```tsx solid2
+import { createPresence, createWard } from "@wardic/solid/three"
+
+const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
+const shown = createPresence(swaps, () => props.shape)
+stage.attach(swaps, () => SHAPES[shown()], { parent: shapes })
+```
+
+Its second argument is a value's accessor, or `{ value, key }`: a value made again under its `key` is the same value, and nothing leaves. Its ward has no `show` of its own, and is given to the presence before it's attached.
+
+## Before a ward is attached
+
+Nothing moves. A `read` gives its runes' `initial` for that name, else the key's identity (0 for `x`, 1 for `scale`), else `undefined`. `next`, `each`, `when` and `on` wait, and hear what comes after the attach. `ward.stage()` is `undefined`. `animate(ward, …)` starts nothing, resolves at once, and says so once in development.
+
+Read a ward where it's followed: in a target's accessor, a memo, an effect or a Frame effect. A ward read bare in its component's body before its attach is safe, and reads as above.
+
+## Its hooks
+
+Each is an import from `@wardic/solid/three`, with the page's hook's name and no feature to give for it. A scene carries the code of those it imports.
+
+- **`createWard(...runes)`** makes a scene's ward. It takes a scene's keys: `initial`, `animate`, `exit`, `show`, `enter`, `transition`, `variants`, `custom`, `inherit`, `whileHover`, `whileTap`, `whileDrag` and the [drag keys](/reference/solid/scenes/stage-features). It takes no `subject`, `follow`, `props` or `tag`, and none of the page's focus and viewport keys. A ward with `variants` and no names of its own follows the nearest ward above its Subject in the scene's graph.
+- **`createRune(config)`** and **`createRune((ward) => config)`** make a rune once, as on the page. A rune's `ref` is handed its Subject while that's on show, then its Stage: `ref: (subject, stage) => …`, and what it returns undoes it. A function rune is called as its ward is made, and what it takes of its ward in its body (`ward.on`, `ward.when`, `ward.next`, `ward.read`, `ward.stage()`, `ward.drag.onSample`, `ward.drag.onPress`) is the ward's own once it's attached.
+- **`createRuneWith(rune, api)`** is a rune carrying an API, as on the page.
+- **`createFrameEffect(compute, apply)`** runs `apply` in the frame of the Stage of the ward `compute` reads, after Wardic's writes and before the render, each time its value is new. One that reads no ward names its Stage first: `createFrameEffect(stage, compute, apply)`. A Stage's Frame effects run in the order they were made, whichever ward was attached first.
+- **`animate(ward, target, options?)`** runs a ward's Subject to a target on its Stage, and `animate(sequence, options?)` a sequence whose steps are wards, `[ward, target, options?]`. Either returns its playback controls. A Subject as it is isn't a step: give it a ward, `createWard()` will do.
+- **`createGrip(row)`** is a rune for a grip's own ward: a press on its Subject starts `row`'s drag ([Stage features](/reference/solid/scenes/stage-features#grips)).
+
+## What its types check
+
+A rune names what any scene Subject animates: three's transforms, a material's `roughness` and `color`, a light's `intensity`, a camera's `fov`. A name no Subject has, `roughnes`, is an error where it's written. A name its own Subject doesn't take is an error on the line that attaches it:
+
+```tsx solid2
+const glazed = createRune({ animate: { roughness: 0.2 } })
+stage.attach(createWard(glazed), mesh)
+// A light has no `roughness`: the error is on this line, and names it.
+stage.attach(createWard(glazed), light)
+```
+
+A rune is written with no Subject known, so a name that's none of three's own, a `ShaderMaterial`'s uniform or a number of your object's own, isn't taken by `createRune`, `createWard` or `animate`'s types. The Stage's runtime takes it all the same: cast that one target.
+
+## Types
+
+- **`AttachOf`:** `attach`'s signature: what's attached first, a ward or a list's rows, then its Subject or a function of the row giving it, then its options.
+- **`AttachOptions`:** `parent` and `dispose`.
+- **`StageWard`:** a scene's ward, for a hook or a rune of your own that takes one: `const turnsByPan = (turns: StageWard) => createRune(…)`. A ward typed so has forgotten its runes, and attaches unchecked.

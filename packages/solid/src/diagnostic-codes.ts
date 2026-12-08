@@ -53,12 +53,12 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
     code: "WARDIC_STAGE_SUBJECT_ON_THE_PAGE",
     group: "Refs and spread",
-    summary: "A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.",
-    why: "The page's hooks and `animate` move elements on the page. A Stage's Subject is its app's own object, drawn by its Stage, and its ward is the Stage's: the page has nothing of either to move, so it would move nothing. Development tells a Stage's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).",
-    repair: "Use the Stage's own member: `stage.createWard(mesh, …)` for its ward, `stage.animate(ward, target)` for a run, and `stage.createPresence` and `stage.createGrip`, which the Stage's features bring.",
+    summary: "A page hook or the page's `animate` was given a scene's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward a scene's `createWard` made.",
+    why: "The page's hooks and `animate` move elements on the page. A scene's Subject is its app's own object, drawn by its Stage, and its ward is a scene's: the page has nothing of either to move, so it would move nothing. Development tells a scene's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).",
+    repair: "Use the scene's own hook of the same name, from the entry for its Environment (`@wardic/solid/three`, for three.js): its `createWard`, attached with `stage.attach(ward, mesh)`; `animate(ward, target)` for a run; and its `createPresence` and `createGrip`.",
     example: {
       before: 'import { createWard } from "@wardic/solid/hooks"\n\nconst crate = createWard(mesh, lift)',
-      after: 'import { createStage } from "@wardic/three/solid"\n\nconst stage = createStage({ renderer, scene, camera })\nconst crate = stage.createWard(mesh, lift)',
+      after: 'import { createStage, createWard } from "@wardic/solid/three"\n\nconst crate = createWard(lift)\nconst stage = createStage({ renderer, scene, camera })\nstage.attach(crate, mesh)',
     },
     notes: ["The Stage round's Q21"],
   },

@@ -216,11 +216,11 @@ A function rune used a member of its ward in the rune's body, before the ward wa
 
 ### WARDIC_STAGE_SUBJECT_ON_THE_PAGE
 
-A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.
+A page hook or the page's `animate` was given a scene's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward a scene's `createWard` made.
 
-**Why:** The page's hooks and `animate` move elements on the page. A Stage's Subject is its app's own object, drawn by its Stage, and its ward is the Stage's: the page has nothing of either to move, so it would move nothing. Development tells a Stage's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).
+**Why:** The page's hooks and `animate` move elements on the page. A scene's Subject is its app's own object, drawn by its Stage, and its ward is a scene's: the page has nothing of either to move, so it would move nothing. Development tells a scene's Subject by an own `is…` key set `true` (`isObject3D`, `isMaterial`).
 
-**Fix:** Use the Stage's own member: `stage.createWard(mesh, …)` for its ward, `stage.animate(ward, target)` for a run, and `stage.createPresence` and `stage.createGrip`, which the Stage's features bring.
+**Fix:** Use the scene's own hook of the same name, from the entry for its Environment (`@wardic/solid/three`, for three.js): its `createWard`, attached with `stage.attach(ward, mesh)`; `animate(ward, target)` for a run; and its `createPresence` and `createGrip`.
 
 **Before:**
 
@@ -233,10 +233,11 @@ const crate = createWard(mesh, lift)
 **After:**
 
 ```tsx solid2
-import { createStage } from "@wardic/three/solid"
+import { createStage, createWard } from "@wardic/solid/three"
 
+const crate = createWard(lift)
 const stage = createStage({ renderer, scene, camera })
-const crate = stage.createWard(mesh, lift)
+stage.attach(crate, mesh)
 ```
 
 ### WARDIC_STYLE_BESIDE_SPREAD

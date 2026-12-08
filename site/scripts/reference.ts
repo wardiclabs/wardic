@@ -60,7 +60,7 @@ const PACKAGES = [
   {
     dir: "three",
     name: "@wardic/three",
-    about: "Wardic for three.js: Motion's `animate` on a scene's meshes, materials, cameras, lights and uniforms, Batches of its objects and of an `InstancedMesh`'s instances, and the pointer through its raycast. Its Solid hooks, `@wardic/three/solid`, are in the Solid reference.",
+    about: "Wardic for three.js: Motion's `animate` on a scene's meshes, materials, cameras, lights and uniforms, Batches of its objects and of an `InstancedMesh`'s instances, and the pointer through its raycast. A scene's Solid hooks are `@wardic/solid/three`, in the Solid reference.",
     external: [...CORE_EXTERNAL, ...OBJECT_EXTERNAL],
   },
 ] as const

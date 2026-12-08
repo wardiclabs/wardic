@@ -50,36 +50,29 @@ wardic.press(swarm, (event) => (end, { success }) => {
 
 ## With Solid 2
 
-`@wardic/three/solid` runs a scene for a component: `createStage` mounts the canvas, keeps it sized and runs the Host loop, and under `<WardicStage>` its hooks work on the scene's objects. `solid-js`, `@solidjs/web` and `@wardic/solid` are optional peers, needed only for this subpath.
+A scene's Solid hooks are `@wardic/solid/three`, in `@wardic/solid`, which takes this package and `three` as optional peers. A ward is made as data, `createStage` mounts the canvas, keeps it sized and runs the Host loop, and `stage.attach(ward, subject)` is where a ward meets its object. `@wardic/three/solid`, this package's own entry until 2.0, is gone.
 
 ```tsx
-import { createFrameEffect, createSceneObject, createStage, stageDrag, ward, WardicStage } from "@wardic/three/solid"
+import { createFrameEffect, createStage, createWard, stageDrag } from "@wardic/solid/three"
 
-const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera, frameloop: "demand" })
-
-const Crate = (props: { mesh: Mesh }) => {
-  const crate = ward(props.mesh, { initial: { scale: 0 }, animate: { scale: 1 }, whileHover: { y: 0.3, color: "#4fd1c5" }, drag: true })
+function Scene() {
+  const crate = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, whileHover: { y: 0.3, color: "#4fd1c5" }, drag: true })
+  const stage = createStage({ renderer: () => new WebGLRenderer({ antialias: true }), scene, camera, frameloop: "demand", features: [stageDrag] })
+  stage.attach(crate, mesh)
   // In the Host loop, after Wardic's writes and before the render: the crate's shadow shrinks as it rises.
-  createFrameEffect(() => crate.read("y")(), (y) => {
-    shadow.scale.setScalar(1 - y / 2)
+  createFrameEffect(crate.read("y"), (y) => {
+    shadow.scale.setScalar(1 - (y as number) / 2)
   })
-  return crate.held
+  return <div class="viewport" ref={stage} />
 }
-
-<WardicStage value={stage}>
-  <div class="viewport" ref={stage} />
-  <Crate mesh={crate} />
-</WardicStage>
 ```
 
 - **`createStage`** takes a renderer or a function making one (called once the page has settled, so a server never does), a scene and a camera. `frameloop: "demand"` draws only while something moves, a Frame effect applies, or after `invalidate()`. `{ wardic }` adopts a runtime made outside Solid, whose maker pumps its frames.
-- **`ward(mesh, config)`** under the Stage takes `initial`, `animate`, `transition`, `variants`, `whileHover` and `whileTap`. A ward with variants and no names of its own follows the nearest ward above its object in three's graph, not Solid's tree. `read(key)` gives the object's keys at their types, a number on it as an `Accessor<number>`, from its own value until the ward moves it.
-- **`createSceneObject(mesh, config)`** adds an object to the scene as its ward starts (its `parent`, else the one it has, else the scene) and removes it once its `exit` lands. `dispose: true` disposes its geometries and materials then.
-- **Drag and Batches are features,** each code only a scene that uses it carries: `createStage({ …, features: [stageDrag, stageBatches] })`. `ward(mesh, { drag })` drags on the plane facing the camera, a `dragPlane`, or an axis; `createBatch({ object, … })` or `createBatch({ instances, … })` animates meshes or an `InstancedMesh`'s instances as one run.
-- **The sensors** take a scene's object: `createHover(mesh)`, `createPress(mesh)`, `createDrag(mesh)`.
-- **A scene's hooks alone:** `ward`, `createBatch` and the sensors from here are `@wardic/solid`'s for a scene's objects, without the page's code. A three.js scene and one ward come to 243 KB gzipped this way, against 300 through `@wardic/solid`'s `ward`, which takes a page's element too. A page with both can use either.
-- **Tests:** `@wardic/three/solid`'s `TestStage.make` is a Stage too, so a component's hooks run in Node with no renderer.
+- **`createWard(...runes)`** takes `initial`, `animate`, `transition`, `variants`, `whileHover`, `whileTap` and `drag`, written with no Stage and no Subject. A ward with variants and no names of its own follows the nearest ward above its object in three's graph, not Solid's tree. `read(key)` gives its object's value for a key, from the object's own until the ward moves it.
+- **`stage.attach(ward, subject, { parent, dispose })`** gives a ward its Subject, an object or an accessor of one. Given `parent`, the object joins it while its ward is on show and leaves once its `exit` has landed, and `dispose: true` then disposes its geometries and materials. `stage.attach(rows, (row) => subject)` attaches a list's rows, `createWards`'.
+- **Drag and Batches are features,** each code only a scene that uses it carries: `createStage({ …, features: [stageDrag, stageBatches] })`. A ward's `drag` drags on the plane facing the camera, a `dragPlane`, or an axis; `createBatch({ object, … })` or `createBatch({ instances, … })`, under a `<WardicStage>`, animates meshes or an `InstancedMesh`'s instances as one run.
+- **Tests:** `@wardic/solid/three`'s `TestStage.make` is a Stage too, so a component's hooks run in Node with no renderer.
 
-The [3D guide](https://wardic.dev/guides/3d) shows it with live scenes; the [three.js reference](https://wardic.dev/reference/three) has every module, and `@wardic/three/solid`'s hooks are in the [Solid reference](https://wardic.dev/reference/solid/scenes/create-stage).
+The [3D guide](https://wardic.dev/guides/3d) shows it with live scenes; the [three.js reference](https://wardic.dev/reference/three) has every module, and a scene's hooks are in the [Solid reference](https://wardic.dev/reference/solid/scenes/create-stage).
 
-Shipped from Wardic 1.3 (#564), versioned with `@wardic/core`, `@wardic/dom`, `@wardic/test`, `@wardic/foldkit` and `@wardic/object`. `@wardic/three/solid` runs on the app's own `@wardic/solid`, 2.1 or a later 2.x.
+Shipped from Wardic 1.3 (#564), and versioned through 1.x with `@wardic/core`, `@wardic/dom`, `@wardic/test`, `@wardic/foldkit` and `@wardic/object`. From 2.0 it has its own version: three.js's Environment alone, the Solid hooks `@wardic/solid`'s.

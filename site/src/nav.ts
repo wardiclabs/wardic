@@ -127,11 +127,11 @@ export const NAV: ReadonlyArray<NavSection> = [
         ],
       },
       {
-        // `@wardic/three/solid`'s own (#564): its hooks are `@wardic/solid`'s Stage halves, on WardicStage's page.
+        // A scene's entry, `@wardic/solid/three` (#564; the Stage API rethink): its Stage, its attach and its hooks.
         title: "Scenes",
         pages: [
           { path: "/reference/solid/scenes/create-stage", title: "createStage" },
-          { path: "/reference/solid/scenes/create-scene-object", title: "createSceneObject" },
+          { path: "/reference/solid/scenes/attach", title: "stage.attach" },
           { path: "/reference/solid/scenes/stage-features", title: "Stage features" },
           { path: "/reference/solid/scenes/test-stage", title: "TestStage" },
         ],

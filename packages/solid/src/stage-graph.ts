@@ -28,7 +28,7 @@ import { type Accessor, createSignal } from "solid-js"
 
 /**
  * A scene's graph, as a Stage ward reads it: what an Environment with one gives its Stage
- * (`@wardic/three/solid` gives three.js's).
+ * (`@wardic/solid/three` gives three.js's).
  */
 export interface StageGraph {
   /** `subject`'s parent in the graph: none at its root, or for a Subject outside it. */
@@ -145,14 +145,7 @@ export class GraphParent implements VariantTree.WardicVariantContextValue {
   private readonly forwarded: Forwarded
   private readonly registry: Registry
 
-  /**
-   * `joinsUnder` is the parent a Subject will join, before it has (a Scene object's): where it looks first,
-   * at its setup and its mount, which come before its join. Else the parent it has.
-   */
-  constructor(
-    private readonly graph: StageGraph,
-    private readonly joinsUnder: ((subject: object) => object | undefined) | undefined,
-  ) {
+  constructor(private readonly graph: StageGraph) {
     // Written as it follows another ward: at a component's setup too, an owned scope (#257's audit).
     const [seen, see] = createSignal(0, { ownedWrite: true })
     this.seen = seen
@@ -226,26 +219,21 @@ export class GraphParent implements VariantTree.WardicVariantContextValue {
     Arr.forEach(followers.slice(at + 1), (after) => after.forwarded.moveTo(provided.context.register()))
   }
 
-  /** The parent `subject` is joining, else the one it has. */
-  private joiningOf(subject: object): object | undefined {
-    return UndefinedOr.match(this.joinsUnder, { onUndefined: () => this.graph.parentOf(subject), onDefined: (under) => under(subject) })
-  }
-
-  /** At its setup, its Subject a value: the ward above the parent it's joining. */
+  /** At its setup, its Subject a value: the ward above the parent it has, which it has joined by then. */
   early(subject: object): void {
     this.subject = subject
-    this.follow(nearestFrom(this.graph, this.registry, this.joiningOf(subject)))
+    this.follow(nearestFrom(this.graph, this.registry, this.graph.parentOf(subject)))
   }
 
   /**
-   * On `subject`, as it mounts, before it joins: the ward above the parent it's joining; then, as it's
-   * moved or a ward above it changes, the ward above the parent it has. Until the next, or `release`.
+   * On `subject`, as it mounts: the ward above the parent it has, and again as it's moved or a ward above
+   * it changes. Until the next, or `release`.
    */
   attach(subject: object): void {
     this.detach()
     this.subject = subject
     const resolve = (): void => this.follow(nearestFrom(this.graph, this.registry, this.graph.parentOf(subject)))
-    this.follow(nearestFrom(this.graph, this.registry, this.joiningOf(subject)))
+    resolve()
     this.registry.resolvers.set(subject, resolve)
     const stop = this.graph.onMoved(subject, resolve)
     this.detach = () => {

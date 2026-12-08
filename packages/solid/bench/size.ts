@@ -10,14 +10,12 @@
  *   that never uses it fails the gate. An app the base can't build, its API new, is reported as new and not gated.
  *   And the Foldkit binding's (#795, ADR-0071 decision 38): `f-plain`, Foldkit alone with one `h.div`
  *   and an opacity style, and `f-slim`, one `w.div` fading in under `w.Provider()` on a Handle with no
- *   Features, the binding's Slim app, with a budget of its own. And `@wardic/three/solid`'s (#885,
- *   ADR-0073 *Amendment (#885)* Q12): `t2-three`, three.js alone with a mesh drawn, and `t2-stage`, a
- *   `createStage` scene and one `ward(mesh, …)` under `<WardicStage>`, with a budget of its own; and
- *   `t2-features` (PR 5), a Stage given `stageDrag` and `stageBatches`, a ward dragging and a Batch of meshes.
- *   Beside them until `@wardic/three/solid` goes, a scene wards first on `@wardic/solid/three` (the Stage API
- *   rethink's Q35), each with a budget of its own: `t2-attach`, one `createWard` attached to its mesh, and
- *   `t2-attach-features`, a Stage given `stageDrag`, a ward dragging by its grip, a list's rows joining the
- *   scene, and a presence.
+ *   Features, the binding's Slim app, with a budget of its own. And a three.js scene's, on
+ *   `@wardic/solid/three` (#885, ADR-0073 *Amendment (#885)* Q12; the Stage API rethink's Q35), each with a
+ *   budget of its own: `t2-three`, three.js alone with a mesh drawn; `t2-attach`, a `createStage` scene and
+ *   one `createWard` attached to its mesh; `t2-features` (PR 5), a Stage given `stageDrag` and
+ *   `stageBatches`, a ward dragging and a Batch of meshes; and `t2-attach-features`, a Stage given
+ *   `stageDrag`, a ward dragging by its grip, a list's rows joining the scene, and a presence.
  * - **Each side is built as an app ships it** (`sides.ts`): a Vite app build, production mode,
  *   minified, tree-shaken, for the browsers an app ships to by default (`APP_TARGET`, #525); Solid 1
  *   through vite-plugin-solid, Solid 2 through the repo's `solid2({ dev: false })`, Foldkit as plain
@@ -318,15 +316,19 @@ const GATE = 1.01
 // made. No other app grew. Merged with #1107 to #1111 (291ebe97), each of the four is #1111's budget and that growth.
 // A scene wards first (the rethink's step 8, Q35): `t2-attach` and `t2-attach-features` take the members' apps' place,
 // `t2-members` and `t2-members-features` gone with their budgets (260.0 and 264.5), each at its size as it ships on
-// `@wardic/three`'s runtime alone, 260.3 and 265.4, with `t2-stage`'s room, 0.1.
+// `@wardic/three`'s runtime alone, 260.3 and 265.4, with `t2-stage`'s room, 0.1. `@wardic/three/solid` gone (the
+// rethink's step 7): `t2-stage`, its ward under a `<WardicStage>`, goes with it and its budget (260.2), `t2-attach`
+// the base app in its place; `t2-features` is the same scene on `@wardic/solid/three`, its ward attached. Each at its
+// size as it ships with the same room: `t2-attach` and `t2-attach-features` lowered to 260.0 and 265.0, 0.4 and 0.5
+// smaller (259.9 and 264.9) with the Scene object's side out of every Stage ward's path and the members out of the
+// hooks' Stage module; `t2-features` 266.5 (266.4), where it was 266.8.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
   "s2-slim": 143.9,
   "f-slim": 206.1,
-  "t2-stage": 260.2,
-  "t2-features": 266.8,
-  "t2-attach": 260.4,
-  "t2-attach-features": 265.5,
+  "t2-attach": 260.0,
+  "t2-features": 266.5,
+  "t2-attach-features": 265.0,
 }
 
 /**
@@ -736,7 +738,7 @@ const wardic = Wardic.make({ env: DomLive })
 }`,
   )
 
-/** three.js alone (#885): a mesh in a scene, drawn by a WebGL renderer into the page. The `t2-stage` app's baseline. */
+/** three.js alone (#885): a mesh in a scene, drawn by a WebGL renderer into the page. The `t2-attach` app's baseline. */
 const threePlain = (): string => `import { render } from "@solidjs/web"
 import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
 const scene = new Scene()
@@ -748,28 +750,11 @@ render(() => <div ref={(el) => el.append(renderer.domElement)} />, document.body
 `
 
 /**
- * `@wardic/three/solid`'s base app (#885, ADR-0073 *Amendment (#885)* Q12): a `createStage` scene on
- * a WebGL renderer, and one `ward(mesh, …)` rising the mesh in under `<WardicStage>`, every import
- * `@wardic/three/solid`'s, as a scene with no page wards writes it (#927). A budget of its own.
+ * A Stage's features (#885's PR 5), on `@wardic/solid/three`: `stageDrag` and `stageBatches` given, a ward
+ * that drags, attached to its mesh, and a keyed Batch of meshes under its `<WardicStage>`.
  */
-const threeStage = (): string => `import { render } from "@solidjs/web"
-import { createStage, ward, WardicStage } from "@wardic/three/solid"
-import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
-const scene = new Scene()
-const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
-scene.add(mesh)
-const camera = new PerspectiveCamera(45, 1, 0.1, 100)
-const Crate = () => ward(mesh, { initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } }).held
-const App = () => {
-  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
-  return <WardicStage value={stage}><div ref={stage} /><Crate /></WardicStage>
-}
-render(() => <App />, document.body)
-`
-
-/** A Stage's features (#885's PR 5): `stageDrag` and `stageBatches` given, a ward that drags and a keyed Batch of meshes. */
 const threeFeatures = (): string => `import { render } from "@solidjs/web"
-import { createBatch, createStage, stageBatches, stageDrag, ward, WardicStage } from "@wardic/three/solid"
+import { createBatch, createStage, createWard, stageBatches, stageDrag, WardicStage } from "@wardic/solid/three"
 import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
 const scene = new Scene()
 const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
@@ -777,12 +762,12 @@ scene.add(mesh)
 const camera = new PerspectiveCamera(45, 1, 0.1, 100)
 const items = [{ id: 1 }, { id: 2 }, { id: 3 }]
 const Pieces = () => {
-  ward(mesh, { drag: true })
   createBatch({ each: () => items, key: "id", object: () => new Mesh(new BoxGeometry(), new MeshStandardMaterial()), initial: { scale: 0 }, animate: (_, i) => ({ x: i, scale: 1 }), exit: { scale: 0 } })
   return null
 }
 const App = () => {
   const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera, features: [stageDrag, stageBatches] })
+  stage.attach(createWard({ drag: true }), mesh)
   return <WardicStage value={stage}><div ref={stage} /><Pieces /></WardicStage>
 }
 render(() => <App />, document.body)
@@ -910,10 +895,9 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "f-plain", binding: "foldkit", source: foldkitPlain() },
   { name: "f-slim", binding: "foldkit", source: foldkitSlim() },
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
-  { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
-  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
-  // A scene, wards first (the Stage API rethink's Q35), in the members' apps' place.
+  // A scene, wards first (the Stage API rethink's Q35): `t2-attach` in `t2-stage`'s place and the members' apps'.
   { name: "t2-attach", binding: "three-solid2", source: threeAttach(), notBundled: SCENE_NOT_BUNDLED },
+  { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
   { name: "t2-attach-features", binding: "three-solid2", source: threeAttachFeatures(), notBundled: SCENE_NOT_BUNDLED },
 ]
 

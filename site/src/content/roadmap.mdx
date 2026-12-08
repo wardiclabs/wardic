@@ -57,11 +57,11 @@ Three.js scenes, animated with Wardic's springs, variants and gestures. You make
   - colours blended in linear light;
   - a pointer's hover and press, found by raycasting the whole scene.
 - **Many objects as one Batch,** an `InstancedMesh`'s instances among them, as `createBatch` moves many elements on the page. Ten thousand instances cost 0.64 ms a frame.
-- **Hooks for Solid 2,** in `@wardic/three/solid`, with no component to add, and none of the page's code:
+- **Hooks for Solid 2,** in `@wardic/solid/three`, with no component to add, and none of the page's code:
   - `createStage` runs the canvas and its loop;
-  - `ward(mesh, config)` gives an object a `w.div`'s targets, variants and transitions, and reads its keys at their types;
-  - `createHover`, `createPress` and `createDrag` hear the pointer through the scene's raycast;
-  - `createSceneObject` adds an object to the scene and plays its exit before it leaves;
+  - `createWard(...runes)` is an object's targets, variants and transitions, made as data, and `stage.attach(ward, mesh)` gives it its object;
+  - a ward hears the pointer through the scene's raycast: its hovers, its presses, its drags and its pans;
+  - `stage.attach(ward, mesh, { parent })` adds an object to the scene while its ward shows it, and takes it out once its exit has landed;
   - `createFrameEffect` runs your own code in the frame, before it's drawn.
 
 The [3D guide](/guides/3d) shows each, with live scenes, and its hooks are in the Solid reference's Scenes pages, beginning with [`createStage`](/reference/solid/scenes/create-stage). The storefront has four scenes, live at [solid2.wardic.dev](https://solid2.wardic.dev), each with its code:

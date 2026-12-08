@@ -84,27 +84,13 @@ const effectsHere = (): Pick<FrameEffects.FrameEffects, "add" | "request"> => {
   return domEffects()
 }
 
-/** `createFrameEffect`'s signature: a Stage's member has it too. */
-export type FrameEffectOf = <T>(compute: () => T, apply: (value: T) => void | (() => void)) => void
-
 /** Runs `apply` in Wardic's frame, after its writes and before the frame is drawn, each time `compute`'s value is new. */
-export const createFrameEffect: FrameEffectOf = (compute, apply) => {
+export const createFrameEffect = <T,>(compute: () => T, apply: (value: T) => void | (() => void)): void => {
   if (isServer) return
   // Under a Stage, its Host loop's (#884's PR 3); else the DOM provider's.
   const effects = effectsHere()
   frameEffectIn(effects, compute, apply, effects.add)
 }
-
-/**
- * `createFrameEffect` on `stage`'s own Frame effects, found by no context: a Stage's member, its Host loop's
- * (the Stage round's Q10).
- */
-export const stageFrameEffect =
-  (stage: Pick<Stage, "frameEffects">): FrameEffectOf =>
-  (compute, apply) => {
-    if (isServer) return
-    frameEffectIn(stage.frameEffects, compute, apply, stage.frameEffects.add)
-  }
 
 /**
  * A Frame effect on `stage`'s own Frame effects, in its place among them by when it was made, `made`: one

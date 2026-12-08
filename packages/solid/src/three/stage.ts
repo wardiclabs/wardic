@@ -35,40 +35,20 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
 import type { Camera, Object3D } from "three"
-import { attachRows, type AttachStage, attachWard, comesAndGoes, isRows, type SceneRef, type SceneWard, type WardFor } from "../hooks/scene.ts"
-import type { RowsFor, SceneRows } from "../hooks/scene-lists.ts"
+import { attachRows, type AttachStage, attachWard, comesAndGoes, isRows, type SceneRef } from "../hooks/scene.ts"
+import type { SceneAttachOf } from "../hooks/scene-lists.ts"
 import { ON_SHOW } from "../hooks/stage.ts"
-import type { Row } from "../hooks/wards.ts"
 import { CLIENT_ONLY, withOwnIds } from "../solid-reactivity.ts"
-import type { StageSubject } from "../stage.ts"
 import { type AdoptOptions, cameraNow, type Host, hostFor, type StageOptions } from "./host.ts"
 import { type AttachOptions, isObject3D, joining } from "./joining.ts"
 
 export type { AttachOptions } from "./joining.ts"
 
-/** What `attach` is told where it's given neither a ward nor a list's rows: where what's attached was. */
-type NotAttached = "attach takes a ward `createWard` made, or the rows `createWards` gave"
-
-/**
- * What's attached, checked by the Subject `S` it's given (Q9, Q26): a list's rows as rows are, a ward as a
- * ward is. A name `S` doesn't take is that name's text in its place, so the error is on what's attached.
- */
-type Attached<X, S> =
-  X extends SceneRows<infer T, infer A extends ReadonlyArray<unknown>, ThreeStage>
-    ? RowsFor<T, A, S, ThreeStage>
-    : X extends SceneWard<infer A extends ReadonlyArray<unknown>, ThreeStage>
-      ? WardFor<A, S, ThreeStage>
-      : NotAttached
-
-/** Where what's attached goes: for a list's rows, a function of the row giving its Subject; for a ward, its Subject or an accessor of it. */
-type SubjectFor<X, S> = X extends SceneRows<infer T, ReadonlyArray<unknown>, ThreeStage> ? (row: Row<T>) => S : S | Accessor<S | undefined>
-
 /**
  * `stage.attach` (Q2, Q6, Q9): a ward to its Subject, or a list's rows each to its own, what's attached
- * first. One signature, not an overload each: TypeScript reports only the last overload's error, which
- * blamed a list's Subject for a name its rows took. A row is typed by the rows written before it.
+ * first, typed by three's Stage and what its attach takes beside (`SceneAttachOf`).
  */
-export type AttachOf = <S extends StageSubject, X>(attached: X & Attached<X, S>, subject: SubjectFor<X, S>, options?: AttachOptions) => void
+export type AttachOf = SceneAttachOf<ThreeStage, AttachOptions>
 
 /** A three.js Stage, wards first (Q10): what an element's `ref` takes, `attach`, and its scene, camera and canvas. */
 export interface ThreeStage {

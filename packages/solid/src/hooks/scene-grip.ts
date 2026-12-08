@@ -17,7 +17,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import type { Accessor } from "solid-js"
 import { GRIPS } from "../stage-ward.tsx"
 import { type AttachStage, internalOf, type SceneRef } from "./scene.ts"
-import { ON_SHOW, stageGripsOf } from "./stage.ts"
+import { ON_SHOW, stageGrip } from "./stage.ts"
 
 const GRIP_ROW_UNATTACHED = "createGrip(row): row isn't attached yet, so a press on this grip has no drag to start. Attach the row before its grips."
 
@@ -26,7 +26,7 @@ export const createSceneGrip = (row: object): { readonly ref: SceneRef<AttachSta
   ref: (subject, stage) => {
     const to = UndefinedOr.map(internalOf(row), (internal) => internal.now())
     if (Predicate.isUndefined(to)) throw new Error(GRIP_ROW_UNATTACHED)
-    const grip = stageGripsOf(stage).createGrip(grippedOf(to.ward, to.onShow) as never)
+    const grip = stageGrip(stage, grippedOf(to.ward, to.onShow))
     return UndefinedOr.map(grip.ref, (ref) => ref(subject) as (() => void) | undefined)
   },
 })

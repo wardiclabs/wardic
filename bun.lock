@@ -293,17 +293,9 @@
         "three": "0.187.0",
       },
       "peerDependencies": {
-        "@solidjs/web": ">=2.0.1",
         "@types/three": ">=0.160.0",
-        "@wardic/solid": "workspace:^2.2.0 || ^3.0.0-0",
-        "solid-js": ">=2.0.1",
         "three": ">=0.160.0",
       },
-      "optionalPeers": [
-        "@solidjs/web",
-        "@wardic/solid",
-        "solid-js",
-      ],
     },
     "site": {
       "name": "@wardic/site",

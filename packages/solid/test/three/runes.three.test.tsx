@@ -5,7 +5,8 @@
 // - S4: a function rune is called as its ward is made, with the ward itself: its `on`, `when`, `next`, `read`
 //   and `stage()` taken in its body are the ward's own once it's attached, and its `drag.onPress` hears a
 //   press on its Subject. What it reads in its body it reads where it's followed.
-import { createRune, createWard, type ThreeStage } from "@wardic/solid/three"
+// - S4: a rune carrying an API (`createRuneWith`) is a rune, its API read live.
+import { createRune, createRuneWith, createWard, type ThreeStage } from "@wardic/solid/three"
 import { createEffect, createSignal } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { LINEAR, mounted, stageOf } from "./harness.tsx"
@@ -80,5 +81,32 @@ describe("a rune reaches its Stage (S4)", () => {
     expect(told).toContain("when pan")
     expect(told).toContain("next panEnd")
     expect(calls, "called once").toBe(1)
+  })
+
+  it("S4: a rune carrying an API moves its Subject as its API says, read live", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const [to, setTo] = createSignal(0)
+    const pusher = createRuneWith(
+      {
+        get animate() {
+          return { x: to() }
+        },
+        transition: LINEAR,
+      },
+      {
+        push: (): void => {
+          setTo(1)
+        },
+      },
+    )
+    mounted(() => {
+      stage.attach(createWard(pusher), mesh)
+    })
+    await frames(14)
+    expect(mesh.position.x, "where its getter says first").toBe(0)
+    pusher.push()
+    await frames(14)
+    expect(mesh.position.x, "where its API sent it, read live").toBeCloseTo(1)
+    expect(Object.keys({ ...pusher }), "a spread of it: its rune's keys alone").toEqual(["animate", "transition"])
   })
 })

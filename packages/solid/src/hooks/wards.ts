@@ -47,7 +47,7 @@
 import { type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -125,11 +125,6 @@ export interface LeavesInert {
   readonly inert?: boolean | undefined
 }
 
-/** A value for a Stage's `createPresence`, which makes a ward for each value and so can say how the first starts. */
-export interface StagePresenceSource<T> extends PresenceSource<T> {
-  /** `false`: the value there at first has no entrance. */
-  readonly initial?: false | undefined
-}
 
 /** What a row's function is handed: its item, and its place. */
 export interface Row<T> {
@@ -581,23 +576,6 @@ const listOfOne =
     return []
   }
 
-/**
- * `source`'s value as a list of one, over the wards `ward` makes of `runes`: each new value's row waits
- * for the last one's to go. A Stage's presence (`stage.ts`), whose ward moves its Subject from the
- * moment it's made, so each value has a ward of its own, and no row pops. The page's presence takes one
- * ward instead ({@link hookPresence}).
- */
-export const oneAtATime = <T>(ward: HookWardOf, source: Accessor<T> | StagePresenceSource<T>, runes: ReadonlyArray<RowRune<NonNullable<T>>>): Accessor<ReadonlyArray<RowWard<NonNullable<T>>>> => {
-  const { options, value } = stagePresenceOf(source)
-  return rowsOf(ward, listOfOne(value), { key: keyOf(options.key), initial: options.initial, waits: true }, runes, constUndefined)
-}
-
-/** A Stage's presence source as its options and its value: none of the first for one given as its value alone. */
-const stagePresenceOf = <T>(source: Accessor<T> | StagePresenceSource<T>): { readonly options: Partial<StagePresenceSource<T>>; readonly value: Accessor<T> } => {
-  if (Predicate.isFunction(source)) return { options: {}, value: source }
-  return { options: source, value: source.value }
-}
-
 const NOT_MADE =
   "createPresence(ward, value): its ward is one `createWard` made, with no `show` of its own, and not a list's row. Make a ward for the presence alone, and let the presence show it, not a `show`."
 
@@ -628,7 +606,7 @@ const sourceOf = <T>(source: Accessor<T> | PresenceSource<T>): { readonly value:
  */
 export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accessor<T> | (PresenceSource<T> & AffectsLayout & LeavesInert)): Accessor<NonNullable<T> | undefined> & Leaving => {
   const taken = takenOf(given)
-  // A Stage's ward (the Stage round's Q21): development points at the Stage's own presence.
+  // A scene's ward (the Stage round's Q21): development points at the scene's own presence.
   if (DEV && Predicate.isUndefined(taken) && isStageWard(given)) throw misuse("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", PRESENCE_ON_THE_PAGE)
   if (Predicate.isUndefined(taken)) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", NOT_MADE)
   const { value, key } = sourceOf(source)

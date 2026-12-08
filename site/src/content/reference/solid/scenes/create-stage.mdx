@@ -1,28 +1,30 @@
 ---
 title: createStage
-description: A Stage that runs a three.js scene for its owner, its Host loop, its pointer input and its canvas's size, which the hooks under a WardicStage run in.
-api: [createStage, StageOptions, AdoptOptions, ThreeStage, RendererLike, isThreeSubject, StageMembers, StageListMembers, StageHookWard, StageRowWard, stageMembersOf, stageListsOf, createRuneOnStage, createRuneWithOnStage, ThreeStageMembers, StageMemberOf, StageMemberConfig, StageMemberRune]
+description: A Stage that runs a three.js scene for its owner, its Host loop, its pointer input and its canvas's size, and attaches each ward to its Subject.
+api: [createStage, StageOptions, AdoptOptions, ThreeStage, RendererLike]
 ---
 
 # createStage
 
-A Stage that runs a three.js scene for its owner: its Host loop, its pointer input and its canvas's size. Under a [`<WardicStage>`](/reference/solid/provider/wardic-stage) the hooks run in its scene. From `@wardic/three/solid`, on Solid 2.
+> **The hooks' API, a prerelease.** This is `@wardic/solid/three`, in `@wardic/solid@next`: npm's `next` tag, built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch. It may still change.
+
+A Stage that runs a three.js scene for its owner: its Host loop, its pointer input and its canvas's size. Its [`attach`](/reference/solid/scenes/attach) is where each ward meets its Subject. From `@wardic/solid/three`, on Solid 2, with `@wardic/three` and `three` installed beside it.
 
 ```tsx solid2
-import { createStage, WardicStage } from "@wardic/three/solid"
+import { createStage, createWard } from "@wardic/solid/three"
 import * as THREE from "three"
 
-const stage = createStage({
-  renderer: () => new THREE.WebGLRenderer({ antialias: true }),
-  scene,
-  camera,
-  frameloop: "demand",
-})
-
-<WardicStage value={stage}>
-  <div class="viewport" ref={stage} />
-  <Crate />
-</WardicStage>
+function Scene() {
+  const crate = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, whileHover: { y: 0.3 } })
+  const stage = createStage({
+    renderer: () => new THREE.WebGLRenderer({ antialias: true }),
+    scene,
+    camera,
+    frameloop: "demand",
+  })
+  stage.attach(crate, mesh)
+  return <div class="viewport" ref={stage} />
+}
 ```
 
 Make it in a component's body. It ends with its owner: its loop, its input and its runtime stop, and the renderer, the scene and the camera stay yours. The [3D guide](/guides/3d) shows it at work.
@@ -48,23 +50,24 @@ Under `frameloop: "demand"`, a frame is drawn when a ward or a Batch moves, a Fr
 
 ## The Stage it returns
 
-A `ThreeStage`: the `Stage` the hooks find, and its own calls.
+A `ThreeStage`:
 
 - **As a ref,** `ref={stage}`, an element mounts the renderer's canvas and keeps it sized: `setSize`, and a perspective camera's `aspect`.
+- **`attach(ward, subject, options?)`** gives a ward its Subject, and `attach(rows, (row) => subject, options?)` a list's rows each their own ([`stage.attach`](/reference/solid/scenes/attach)).
 - **`invalidate()`** draws a frame under `frameloop: "demand"`, for a change Wardic didn't make.
+- **`scene()`**, **`camera()`** and **`canvas()`** read the scene it draws, the camera it draws with now, and its canvas once its renderer is made. What a rune's `ref` or a function rune's `ward.stage()` is handed is this Stage, so a rune reaches them.
 - **`wardic`** is its runtime, for code outside Solid: `stage.wardic.batch(…)`, `stage.wardic.hover(…)`. `undefined` on a server.
 
 ## A runtime made outside Solid
 
-`createStage({ wardic, features })` (`AdoptOptions`) adopts a [`WardicThree`](/reference/three/wardic-three) runtime that its maker pumps and draws: a game loop's, an XR session's. The Stage adds no loop of its own. With no view of its own, it drags nothing.
+`createStage({ wardic, features })` (`AdoptOptions`) adopts a [`WardicThree`](/reference/three/wardic-three) runtime that its maker pumps and draws: a game loop's, an XR session's. The Stage adds no loop of its own. With no view of its own it drags nothing, and its `scene()`, `camera()` and `canvas()` give `undefined`.
 
 ## On a server
 
-A Stage does nothing on a server. Its element renders empty, so hydration matches, and the hooks under it animate nothing. A ward's `read` gives its object's own values.
+A Stage does nothing on a server: its element renders empty, its `attach` attaches nothing, and a Frame effect isn't made. A scene's component hydrates, what its Stage and its attaches make in a browser taking none of its component's hydration ids. A ward stays as it was made, [as before its attach](/reference/solid/scenes/attach#before-a-ward-is-attached).
 
 ## Types
 
 - **`StageOptions`**, **`AdoptOptions`:** its two forms' options.
 - **`ThreeStage`:** what it returns.
 - **`RendererLike`:** what a renderer needs for a Stage to drive it.
-- **`isThreeSubject(value)`:** whether a value is one of a scene's Subjects, an `Object3D` or a `Material`, by three's own flags.

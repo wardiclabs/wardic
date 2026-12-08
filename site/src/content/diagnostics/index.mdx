@@ -28,7 +28,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - [`WARDIC_REF_NOT_CALLED`](/diagnostics/wardic_ref_not_called): A ward was spread on a component that never called its `ref`, so no element is its Subject.
 - [`WARDIC_REF_NOT_FORWARDED`](/diagnostics/wardic_ref_not_forwarded): A component wrapped by `w.create` or `wardic.create` didn't forward its `ref`.
 - [`WARDIC_RUNE_READ_TOO_EARLY`](/diagnostics/wardic_rune_read_too_early): A function rune used a member of its ward in the rune's body, before the ward was made.
-- [`WARDIC_STAGE_SUBJECT_ON_THE_PAGE`](/diagnostics/wardic_stage_subject_on_the_page): A page hook or the page's `animate` was given a Stage's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward its Stage made.
+- [`WARDIC_STAGE_SUBJECT_ON_THE_PAGE`](/diagnostics/wardic_stage_subject_on_the_page): A page hook or the page's `animate` was given a scene's Subject or ward: an object with an `is…` flag, as three.js's are, or a ward a scene's `createWard` made.
 - [`WARDIC_STYLE_BESIDE_SPREAD`](/diagnostics/wardic_style_beside_spread): A ward was handed an element that never read its `style`: a `style` beside its spread replaced it, a component didn't pass `props.style` on, or the ward was called with the element and not spread.
 - [`WARDIC_SUBJECT_NOT_ONE_ELEMENT`](/diagnostics/wardic_subject_not_one_element): A rune's `subject` didn't resolve to one element.
 - [`WARDIC_WARD_MADE_IN_SPREAD`](/diagnostics/wardic_ward_made_in_spread): `ward(config)` was called inside a spread, so a new ward was made each time the element's props ran.

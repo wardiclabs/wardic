@@ -35,7 +35,7 @@ const translateXOf = (el: Element): number => {
 
 const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
 
-// The fake Stage's Subjects, as an Environment adds its own (`@wardic/three/solid`'s three.js objects).
+// The fake Stage's Subjects, as an Environment adds its own (`@wardic/solid/three`'s three.js objects).
 declare module "@wardic/solid" {
   interface StageSubjects {
     readonly thing: { readonly isThing: true }

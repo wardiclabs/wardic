@@ -309,7 +309,7 @@ export interface WardicThree extends Omit<WardicObject.WardicObject, "animate" |
   readonly press: (subject: object, onStart: ThreeInput.PressStart) => () => void
   /**
    * The scene's pointer input, as core's `InputSource`, for a binding's gestures: `undefined` with no
-   * canvas. Unstable: what `@wardic/three/solid`'s Stage hands its hooks.
+   * canvas. Unstable: what `@wardic/solid/three`'s Stage hands its hooks.
    */
   // #885's PR 1 (ADR-0073, *Amendment (#885)*, Q3): a Stage adopting a runtime made outside Solid reads it.
   readonly input: InputSource.InputSource["Service"] | undefined

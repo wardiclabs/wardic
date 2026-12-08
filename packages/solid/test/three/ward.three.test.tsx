@@ -169,6 +169,37 @@ describe("attach's rules (S2)", () => {
     })
   })
 
+  it("S2: what a scene's ward doesn't carry is refused as it's attached: `follow`, `props`, `tag`, and in development the page's focus and viewport keys", () => {
+    const { stage } = stageOf()
+    mounted(() => {
+      const leader = createWard({ animate: { x: 1 } })
+      expect(() => stage.attach(createWard({ follow: leader } as never), meshOf()), "follow").toThrow(/`follow` isn't carried/)
+      expect(() => stage.attach(createWard({ props: { role: "dialog" } } as never), meshOf()), "props").toThrow(/`props` isn't carried/)
+      expect(() => stage.attach(createWard({ tag: "circle" } as never), meshOf()), "tag").toThrow(/`tag` isn't carried/)
+      // Every key of Wardic's a scene's rune may have, its Stage's ward takes.
+      const every = createWard({
+        initial: { x: 0 },
+        animate: { x: 1 },
+        exit: { x: 0 },
+        variants: { on: { x: 1 } },
+        transition: LINEAR,
+        custom: 1,
+        inherit: false,
+        whileHover: { x: 2 },
+        whileTap: { x: 3 },
+        whileDrag: { x: 4 },
+        show: () => true,
+        enter: false,
+      })
+      expect(() => stage.attach(every, meshOf()), "its own keys").not.toThrow()
+      if (!DEV) return
+      // What its types leave out, its Stage's ward throws for in development: a scene has no focus and no viewport.
+      expect(() => stage.attach(createWard({ whileFocus: { x: 1 } } as never), meshOf()), "whileFocus").toThrow(/the page's/)
+      expect(() => stage.attach(createWard({ whileFocusWithin: { x: 1 } } as never), meshOf()), "whileFocusWithin").toThrow(/the page's/)
+      expect(() => stage.attach(createWard({ whileInView: { x: 1 } } as never), meshOf()), "whileInView").toThrow(/the page's/)
+    })
+  })
+
   it("S2: what's attached comes first: a Subject there, its ward after it, is refused", () => {
     const { mesh, stage } = stageOf()
     mounted(() => {
@@ -263,6 +294,21 @@ describe("coming and going (S3)", () => {
     setOpen(true)
     await frames(3)
     expect(mesh.visible, "shown as it comes back").toBe(true)
+  })
+
+  it("S3: a leave is its exit laid over its animate: a key its exit doesn't name keeps its shown value", async () => {
+    const { mesh, stage, frames } = stageOf()
+    const [open, setOpen] = createSignal(true)
+    mounted(() => {
+      stage.attach(createWard({ show: open, initial: { x: 0, y: 0 }, animate: { x: 1, y: 0.5 }, exit: { x: 0 }, transition: LINEAR }), mesh)
+    })
+    await frames(14)
+    expect(mesh.position.x).toBeCloseTo(1)
+    expect(mesh.position.y).toBeCloseTo(0.5)
+    setOpen(false)
+    await frames(3)
+    expect(mesh.position.x, "x on its way out").toBeLessThan(1)
+    expect(mesh.position.y, "y kept at its shown value, not taken back to its initial").toBeCloseTo(0.5)
   })
 
   it("S3: `visible` is the app's at the attach and at the component's end", async () => {

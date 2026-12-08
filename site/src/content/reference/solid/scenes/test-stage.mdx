@@ -6,28 +6,35 @@ api: [TestStage]
 
 # TestStage
 
-A Stage for tests: a scene on frames the test steps, with no renderer and no page, that is also the `Stage` the hooks under it find. Its pointer hits objects through three's own raycast. It runs in Node. From `@wardic/three/solid`, on Solid 2.
+> **The hooks' API, a prerelease.** This is `@wardic/solid/three`, in `@wardic/solid@next`: npm's `next` tag, built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch. It may still change.
+
+A Stage for tests: a scene on frames the test steps, with no renderer and no page, that attaches wards as [`createStage`](/reference/solid/scenes/create-stage)'s does. Its pointer hits objects through three's own raycast. It runs in Node. From `@wardic/solid/three`, on Solid 2.
 
 ```tsx solid2
-import { createHover, TestStage, WardicStage } from "@wardic/three/solid"
-import { flush } from "solid-js"
+import { createWard, TestStage } from "@wardic/solid/three"
+import { createRoot, flush } from "solid-js"
 
 const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 } })
-let hovered!: () => boolean
-const Probe = () => {
-  hovered = createHover(crate)
-  return null
-}
-// Mounted as an app mounts it: <WardicStage value={stage}><Probe /></WardicStage>
-stage.pointer.over(crate)
-stage.frame()
+// Under an owner, as a component's body is: the attach ends with it.
+const dispose = createRoot((end) => {
+  stage.attach(createWard({ whileHover: { scale: 1.08 }, transition: { duration: 0 } }), crate)
+  return end
+})
 flush()
-expect(hovered()).toBe(true)
+stage.pointer.over(crate)
+// The hover is told at a frame's raycast, and the run it starts begins a task later.
+stage.frame()
+await new Promise((resolve) => setTimeout(resolve, 0))
+stage.frame()
+expect(crate.scale.x).toBeCloseTo(1.08)
+dispose()
 ```
 
 - **`TestStage.make({ scene, camera, size, features })`** makes one, its canvas a stand-in of `size`. `features` are a Stage's: `stageDrag`, `stageBatches`.
+- **`attach`**, **`scene()`** and **`camera()`** are a Stage's ([`stage.attach`](/reference/solid/scenes/attach)); its `canvas()` gives `undefined`, there being no renderer.
 - **`frame(ms?)`** runs one frame, 1/60 s on by default: the raycast, Wardic's writes and Frame effects, then the scene's matrices made current, as a render makes them.
 - **`pointer`** moves a mouse over the stand-in canvas: `over(object)` to where it's drawn, `at(x, y)`, `down()`, `up()`, `cancel()` and `leave()`. The next frame finds what's under it, as on a page.
-- **`dispose()`** ends it, landing any exit still in flight.
+- **`dispose()`** ends it, taking out each Subject that joined its scene.
+- **Under a `<WardicStage value={stage}>`** a scene's `createBatch` finds it, as it finds an app's Stage.
 
-Without Solid, `@wardic/three`'s [`TestStage`](/reference/three/test-stage) is the same scene for a runtime alone.
+Solid applies a change at its next flush, so `flush()` before the frame that should see it. Without Solid, `@wardic/three`'s [`TestStage`](/reference/three/test-stage) is the same scene for a runtime alone.

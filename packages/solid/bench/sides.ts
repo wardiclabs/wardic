@@ -130,7 +130,7 @@ const solidModuleOf = (root: string, sub: string | undefined): string => {
 export const bindingPluginsOf = (v2: boolean): PluginOption =>
   Bool.match(v2, { onTrue: () => solid2({ dev: false }), onFalse: () => [solid1(), solid()] })
 
-/** The bindings an app is built on (#795): the two Solid ones, Foldkit's, and `@wardic/three/solid` on Solid 2 (#885). */
+/** The bindings an app is built on (#795): the two Solid ones, Foldkit's, and a three.js scene's on Solid 2, `@wardic/solid/three` (#885). */
 export type Binding = "solid1" | "solid2" | "foldkit" | "three-solid2"
 
 /** What an app's build takes from its binding: its compile plugins, the package whose dependencies resolve its own bare imports, and its entry's extension. */

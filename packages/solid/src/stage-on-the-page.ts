@@ -1,7 +1,7 @@
 /**
- * A Stage's Subject or ward handed to the page's hooks or `animate` (the Stage round's Q21): what
- * development says of it, pointing at the Stage's own member. Called under `DEV` alone, so a build
- * drops it and its messages.
+ * A scene's Subject or ward handed to the page's hooks or `animate` (the Stage round's Q21): what
+ * development says of it, pointing at the scene's own hook, the one of that name from the entry its
+ * `createWard` came from. Called under `DEV` alone, so a build drops it and its messages.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ const flagged =
 
 /**
  * Whether `value` carries a three.js-style flag, an own `is…` key set `true`: a scene's Subject, which a
- * Stage moves. A page's hooks are most often handed one by mistake, as a Stage's `createWard` takes it first.
+ * Stage moves. A page's hooks are handed one by mistake where a scene's were meant.
  */
 export const isSceneSubject = (value: unknown): boolean => {
   if (Bool.not(Predicate.isObject(value))) return false
@@ -40,20 +40,20 @@ export const isStageWard: Predicate.Predicate<unknown> = Predicate.and(
 
 /** A page `createWard`'s rune that's a scene's Subject. */
 export const RUNE_ON_THE_PAGE =
-  "createWard: a rune is a scene's Subject (an object with an `is…` flag, as three.js's are), which the page's hooks don't move. Make its ward on its Stage, where its Subject comes first: `stage.createWard(mesh, …)`."
+  "createWard: a rune is a scene's Subject (an object with an `is…` flag, as three.js's are), which the page's hooks don't move. Make its ward with its scene's own `createWard` (`@wardic/solid/three`'s, for three.js), and give it its Subject where it's attached: `stage.attach(ward, mesh)`."
 
 /** A page ward's `subject` that's a scene's Subject. */
 export const SUBJECT_ON_THE_PAGE =
-  "createWard: its `subject` is a scene's Subject (an object with an `is…` flag, as three.js's are), not an element. Make its ward on its Stage: `stage.createWard(mesh, …)`, or a list's rows with `stage.createWards(list, …)`."
+  "createWard: its `subject` is a scene's Subject (an object with an `is…` flag, as three.js's are), not an element. Make its ward with its scene's own `createWard` (`@wardic/solid/three`'s, for three.js), which takes no `subject`, and attach it: `stage.attach(ward, mesh)`, or a list's rows with `stage.attach(rows, (row) => mesh)`."
 
 /** A page presence given a Stage's ward. */
 export const PRESENCE_ON_THE_PAGE =
-  "createPresence(ward, value): its ward is a Stage's, which the page's presence doesn't show. Use its Stage's own, `stage.createPresence(value, ...runes)`, which makes a ward for each value: the Stage's lists feature brings it."
+  "createPresence(ward, value): its ward is a scene's, which the page's presence doesn't show. Use its scene's own `createPresence(ward, value)`, from the entry its `createWard` came from (`@wardic/solid/three`, for three.js)."
 
 /** A page grip of a Stage's ward. */
 export const GRIP_ON_THE_PAGE =
-  "createGrip(row): its row is a Stage's ward, which a page grip can't drag. Use its Stage's own, `stage.createGrip(row)`, which the Stage's drag feature brings."
+  "createGrip(row): its row is a scene's ward, which a page grip can't drag. Use its scene's own `createGrip(row)`, from the entry its `createWard` came from (`@wardic/solid/three`, for three.js)."
 
 /** The page's `animate` given a scene's Subject or a Stage's ward. */
 export const RUN_ON_THE_PAGE =
-  "animate: it was given a scene's Subject (an object with an `is…` flag, as three.js's are) or a ward a Stage made, which the page's `animate` doesn't move, so the run starts nothing. Run it with its Stage's own: `stage.animate(subject, target)`."
+  "animate: it was given a scene's Subject (an object with an `is…` flag, as three.js's are) or a scene's ward, which the page's `animate` doesn't move, so the run starts nothing. Run its ward with its scene's own `animate(ward, target)`, from the entry its `createWard` came from (`@wardic/solid/three`, for three.js)."

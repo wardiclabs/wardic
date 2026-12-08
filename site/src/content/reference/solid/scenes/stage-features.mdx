@@ -1,26 +1,46 @@
 ---
 title: Stage features
 description: What a Stage does beyond a ward's motion, each given to createStage for what the scene uses. stageDrag drags a scene's objects, and stageBatches makes Batches of them.
-api: [stageDrag, stageBatches, stageLists, StageFeature, StageParts, StageView, StageGripMembers, StageGripOf, StageGripRune, stageGripsOf]
+api: [stageDrag, stageBatches, StageFeature, StageParts, StageView, StageGripRune]
 ---
 
 # Stage features
 
-What a Stage does beyond a ward's motion, each given to `createStage`'s `features` for what the scene uses, as a page's Features are given to its provider. A scene that uses neither carries neither's code. From `@wardic/three/solid`, on Solid 2.
+> **The hooks' API, a prerelease.** This is `@wardic/solid/three`, in `@wardic/solid@next`: npm's `next` tag, built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch. It may still change.
+
+What a Stage does beyond a ward's motion, each given to `createStage`'s `features` for what the scene uses, as a page's Features are given to its provider. A scene that uses neither carries neither's code. From `@wardic/solid/three`, on Solid 2.
 
 ```tsx solid2
-import { createStage, stageBatches, stageDrag } from "@wardic/three/solid"
+import { createStage, createWard, stageBatches, stageDrag } from "@wardic/solid/three"
 
 const stage = createStage({ renderer, scene, camera, features: [stageDrag, stageBatches] })
+stage.attach(createWard({ drag: true }), crate)
 ```
 
-- **`stageDrag`** drags a ward's object, `ward(mesh, { drag: true })`, on the Stage's camera and canvas: on the plane through the point grabbed, facing the camera, or along one axis (`"x"`, `"y"`, `"z"`). It also takes `dragConstraints` per axis in its parent's space, `dragElastic`, `dragMomentum`, `dragTransition`, `dragSnapToOrigin`, and `dragPlane`, a fixed plane to drag on, such as the ground's. A Stage adopting a runtime has no view of its own, and drags nothing.
-- **`stageBatches`** makes `createBatch`'s scene Batches: `instances`, an `InstancedMesh`'s instances as members, or `object`, a three.js object per member ([3D scenes](/guides/3d#many-objects-at-once)).
+- **`stageDrag`** drags a ward's Subject, `createWard({ drag: true })`, on the Stage's camera and canvas: on the plane through the point grabbed, facing the camera, or along one axis (`"x"`, `"y"`, `"z"`). It also takes `dragConstraints` per axis in its parent's space, `dragElastic`, `dragMomentum`, `dragTransition`, `dragSnapToOrigin`, and `dragPlane`, a fixed plane to drag on, such as the ground's. A Stage adopting a runtime has no view of its own, and drags nothing.
+- **`stageBatches`** makes `createBatch`'s scene Batches, under a [`<WardicStage>`](/reference/solid/provider/wardic-stage): `instances`, an `InstancedMesh`'s instances as members, or `object`, a three.js object per member ([3D scenes](/guides/3d#many-objects-at-once)).
 
 A ward's `drag`, or a scene's `createBatch`, on a Stage without its feature is an error in development that names it.
+
+A scene's lists, its presence, its Frame effects and `animate` need no feature: each is an import, and a scene carries the code of those it imports ([`stage.attach`](/reference/solid/scenes/attach#its-hooks)).
+
+## Grips
+
+`createGrip(row)` is a rune for a grip's own ward, an import as the page's is. A press on its Subject starts `row`'s drag, and while a grip is on show `row` drags from its grips alone. Its Subject is `row`'s or below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a handle.
+
+```tsx solid2
+import { createGrip, createWard } from "@wardic/solid/three"
+
+const crate = createWard({ drag: "x" })
+stage.attach(crate, mesh)
+stage.attach(createWard(createGrip(crate)), handle)
+```
+
+Attach the row before its grips. In development, a grip of a ward that doesn't drag, and one whose Subject is outside its row's, are each said so.
 
 ## Types
 
 - **`StageFeature`:** a feature, the drag it gives or the Batches it makes, from the Stage's parts.
 - **`StageParts`:** what a feature builds on: the Stage's runtime, its view and its scene.
 - **`StageView`:** a Stage's camera and its canvas, what a drag casts through. A Stage adopting a runtime has none.
+- **`StageGripRune`:** a grip, as a rune: its `ref`, which puts its Subject among its row's grips while it's on show.

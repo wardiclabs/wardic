@@ -556,7 +556,7 @@ const notDragging = (row: unknown): RuneConfig => {
   return NO_GRIP
 }
 
-/** Development's word on a grip of `row`, which doesn't drag: a Stage's ward's points at the Stage's own grip (the Stage round's Q21). */
+/** Development's word on a grip of `row`, which doesn't drag: a scene's ward's points at the scene's own grip (the Stage round's Q21). */
 const reportNotDragging = (row: unknown): void => {
   if (isStageWard(row)) return report("WARDIC_STAGE_SUBJECT_ON_THE_PAGE", GRIP_ON_THE_PAGE)
   report("WARDIC_GRIP_ROW_DOESNT_DRAG", NOT_DRAGGING)

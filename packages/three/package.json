@@ -75,21 +75,7 @@
   },
   "peerDependencies": {
     "@types/three": ">=0.160.0",
-    "three": ">=0.160.0",
-    "@wardic/solid": "workspace:^2.2.0 || ^3.0.0-0",
-    "@solidjs/web": ">=2.0.1",
-    "solid-js": ">=2.0.1"
-  },
-  "peerDependenciesMeta": {
-    "@wardic/solid": {
-      "optional": true
-    },
-    "@solidjs/web": {
-      "optional": true
-    },
-    "solid-js": {
-      "optional": true
-    }
+    "three": ">=0.160.0"
   },
   "devDependencies": {
     "@solidjs/web": "2.0.1",

@@ -29,7 +29,8 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js"
 import type { RunesTaken } from "./rune.ts"
-import { type AttachingRows, createSceneWard, followedButByMaker, internalOf, type OnAScene, ROWS, type SceneWard, type ToldBy } from "./scene.ts"
+import type { StageSubject } from "../stage.ts"
+import { type AttachingRows, createSceneWard, followedButByMaker, internalOf, type OnAScene, ROWS, type SceneWard, type ToldBy, type WardFor } from "./scene.ts"
 import type { OnAStage, OnAStageOf, StageRowWard } from "./stage.ts"
 import type { HookWardOf } from "./ward.ts"
 import { hookWardsOf, isShown, type PresenceSource, type Row, type RowDragsGiven, type RowRunesGiven, type WardsSource, type WardsValue } from "./wards.ts"
@@ -72,6 +73,27 @@ type ToldOfRows<A extends ReadonlyArray<unknown>, Taken extends RunesTaken> = { 
  */
 export type RowsFor<T, A extends ReadonlyArray<unknown>, S, St> = SceneRows<T, A, St> &
   ([ToldOfRows<A, OnAScene<OnAStageOf<S>, St>>] extends [never] ? { readonly [ROW_RUNES]?: RowRunesGiven<T, A, OnAScene<OnAStageOf<S>, St>> } : ToldOfRows<A, OnAScene<OnAStageOf<S>, St>>)
+
+/** What `attach` is told where it's given neither a ward nor a list's rows: where what's attached was. */
+type NotAttached = "attach takes a ward `createWard` made, or the rows `createWards` gave"
+
+/**
+ * What's attached, checked by the Subject `S` it's given (Q9, Q26): a list's rows as rows are, a ward as a
+ * ward is. A name `S` doesn't take is that name's text in its place, so the error is on what's attached.
+ */
+export type Attached<X, S, St> =
+  X extends SceneRows<infer T, infer A extends ReadonlyArray<unknown>, St> ? RowsFor<T, A, S, St> : X extends SceneWard<infer A extends ReadonlyArray<unknown>, St> ? WardFor<A, S, St> : NotAttached
+
+/** Where what's attached goes: for a list's rows, a function of the row giving its Subject; for a ward, its Subject or an accessor of it. */
+export type SubjectFor<X, S, St> = X extends SceneRows<infer T, ReadonlyArray<unknown>, St> ? (row: Row<T>) => S : S | Accessor<S | undefined>
+
+/**
+ * A Stage's `attach` (Q2, Q6, Q9), typed by its Environment's Stage `St` and its own options `O`: a ward to
+ * its Subject, or a list's rows each to its own, what's attached first. One signature, not an overload
+ * each: TypeScript reports only the last overload's error, which blamed a list's Subject for a name its
+ * rows took. A row is typed by the rows written before it.
+ */
+export type SceneAttachOf<St, O> = <S extends StageSubject, X>(attached: X & Attached<X, S, St>, subject: SubjectFor<X, S, St>, options?: O) => void
 
 /** `createPresence(ward, value)` in a scene (Q14): the page's arguments, a value or `{ value, key }`; the value on show, the last one until its exit has landed. */
 export type ScenePresenceOf = <T, A extends ReadonlyArray<unknown>, St>(ward: SceneWard<A, St>, source: Accessor<T> | PresenceSource<T>) => Accessor<NonNullable<T> | undefined>

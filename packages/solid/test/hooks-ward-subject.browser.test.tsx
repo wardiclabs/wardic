@@ -27,7 +27,7 @@
 //   once for each, pointing at the Stage's `animate`.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
-import { createAnimate, createScroll, type Stage, stageMembersOf, stageWard, type WardicPlaybackControls } from "@wardic/solid"
+import { createAnimate, createScroll, type Stage, stageWard, type WardicPlaybackControls } from "@wardic/solid"
 import { TestInput } from "@wardic/test"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -37,6 +37,7 @@ import { type Accessor, createSignal, type DiagnosticEvent, flush, For, OBSERVE,
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { commands } from "vitest/browser"
 import { createRune, createWard, createWards } from "../src/hooks/index.ts"
+import { attachWard, createSceneWard } from "../src/hooks/scene.ts"
 import "./browser-commands.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
@@ -358,7 +359,9 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     let runs!: () => ReadonlyArray<WardicPlaybackControls>
     const reported = await codesDuring(code, async () => {
       mount(() => {
-        const ward = stageMembersOf(objectStage()).createWard({ isBox: true, x: 0 } as never)
+        // A scene's ward, attached on its Stage as an Environment's `attach` does it.
+        const ward = createSceneWard()
+        attachWard(objectStage(), ward, { isBox: true, x: 0 }, [])
         const [, animate] = createAnimate()
         runs = () => [animate(box as never, { x: 100 }, LINEAR), animate(box as never, { x: 50 }, LINEAR), animate([[ward as never, { x: 100 }, LINEAR]])]
         return <div>scene</div>
@@ -372,7 +375,7 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
   })
 })
 
-/** A Stage over `@wardic/object`, as `hooks-first.stage.test.tsx` makes one: its wards a Stage's, to hand the page. */
+/** A Stage over `@wardic/object`, as `scene-hooks.stage.test.tsx` makes one: its wards a Stage's, to hand the page. */
 const objectStage = (): Stage => {
   const wardic = WardicObject.make()
   const pushed = Effect.runSync(TestInput.pushable())

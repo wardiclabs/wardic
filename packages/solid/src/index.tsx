@@ -102,10 +102,6 @@ export type {
 } from "./ward-first.ts"
 /** A Stage (#884, ADR-0073 decisions 12 and 20): what runs a scene, found through its own Solid context. */
 export {
-  type SceneObjectEvent,
-  type SceneObjectEvents,
-  type SceneObjectExit,
-  type SceneWard,
   type Stage,
   type StageBatch,
   type StageBatchBinding,
@@ -140,25 +136,13 @@ export {
   type StageWardConfigValues,
   WardicStage,
 } from "./stage.ts"
-export { stageSceneObject, type StageMembership, stageWard, type StageWardEnvironment } from "./stage-ward.tsx"
-// A Stage's hooks alone (#927), for an Environment's binding to re-export under the hooks' own names.
-export { createBatchOnStage, createDragOnStage, createHoverOnStage, createPressOnStage, wardOnStage } from "./stage-hooks.ts"
-// A scene's hooks as its Stage's members (the Stage round, Q10, Q19), for an Environment's Stage to give as its
-// own; its runes, for its binding to re-export under the hooks' own names.
-export {
-  createRuneOnStage,
-  createRuneWithOnStage,
-  type StageGripMembers,
-  type StageGripOf,
-  type StageGripRune,
-  stageGripsOf,
-  type StageHookWard,
-  type StageListMembers,
-  stageListsOf,
-  type StageMembers,
-  stageMembersOf,
-  type StageRowWard,
-} from "./hooks/stage.ts"
+// What a Stage's ward is made over, for an Environment's Stage to hand out as its own (the Stage contract, `stage.ts`).
+export { stageWard, type StageWardEnvironment } from "./stage-ward.tsx"
+// A Stage's Batch alone (#927), for an Environment's entry to re-export under the hook's own name.
+export { createBatchOnStage } from "./stage-hooks.ts"
+// A scene's runes and its hook ward's types, for an Environment's entry to re-export under the hooks' own names.
+// Its wards-first hooks and its `attach`'s building blocks (`hooks/scene.ts`) aren't exports yet (the rethink's Q20).
+export { createRuneOnStage, createRuneWithOnStage, type StageGripRune, type StageHookWard, type StageRowWard } from "./hooks/stage.ts"
 export type { StageGraph } from "./stage-graph.ts"
 export type { WardDragEndInfo, WardDragInfo, WardElement, WardEvent, WardEvents, WardFocusInfo, WardGestures, WardPoint, WardPointInfo, WardPressInfo, WardSettled } from "./lifecycle.ts"
 export type { WardicAnimationDefinition } from "@wardic/dom/unstable/WardConfig"

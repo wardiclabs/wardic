@@ -1,16 +1,23 @@
 /**
  * A Stage, as the shared hooks find it (ADR-0073 decisions 11, 12 and 20): what runs a scene for its
- * owner, through a Solid context, `WardicStage`, which is its own provider. It names no three.js code:
- * `@wardic/three/solid`'s `createStage` fills it for a three.js scene, and another Environment (Pixi, a
- * terminal) would fill the same interface.
+ * owner. It names no three.js code: `@wardic/solid/three`'s `createStage` fills it for a three.js scene,
+ * and another Environment (Pixi, a terminal) would fill the same interface.
  *
- * Under a `WardicStage`, `ward(mesh, config)` hands a Subject the Stage says is its own to the Stage's
- * ward, an accessor of one too, and `createFrameEffect` runs in the Stage's Host loop, before it renders.
+ * - **The contract** is {@link Stage}: its Subjects, its ward (`stageWard` makes one over an
+ *   Environment's own), its `animate`, its Frame effects, its input, and what drags and what makes its
+ *   Batches. An Environment adds its Subjects and what each takes by declaration merging
+ *   ({@link StageSubjects}, {@link StageValues}, {@link StageTargetValues}, {@link StageReads}).
+ * - **A scene's hooks are wards first** (the Stage API rethink): a ward is made with no Stage, and its
+ *   Stage's `attach` gives it its Subject. An Environment's entry builds its `attach` and its hooks over
+ *   this contract, from `hooks/scene.ts` and its neighbours, as `@wardic/solid/three` does; those aren't
+ *   the package's exports yet, so that entry is the one Environment wards first today.
+ * - **Its context,** `WardicStage`, is its own provider. A scene's Batches are made under one, and
+ *   `@wardic/solid`'s own `ward(mesh, config)`, sensors and `createFrameEffect` find their Stage by it.
  *
  * @example
- * const stage = createStage({ renderer, scene, camera })
+ * const stage = createStage({ renderer, scene, camera, features: [stageBatches] })
  * <WardicStage value={stage}>
- *   <Card />
+ *   <Shards />
  * </WardicStage>
  *
  * @module
@@ -35,9 +42,9 @@ import type { WardCheckedConfig, WardKey, WardValueOf } from "./ward-keys.ts"
 
 /**
  * The Subjects a Stage takes, by the Environment that fills one, for `ward`'s types:
- * `@wardic/three/solid` adds three.js's objects, as `declare module "@wardic/solid" { interface
- * StageSubjects { three: Object3D | Material } }` does. None until one does, so a config is never taken
- * for a Subject.
+ * `@wardic/solid/three` adds three.js's objects, and another Environment's package its own as `declare
+ * module "@wardic/solid" { interface StageSubjects { three: Object3D | Material } }` does. None until one
+ * does, so a config is never taken for a Subject.
  */
 // #884's PR 3: by declaration merging, so `@wardic/solid` names no three.js type.
 export interface StageSubjects {}
@@ -54,7 +61,7 @@ export type StageDragTransition = Omit<Config.WardicInertia, "type" | "velocity"
 /**
  * A scene's drag keys (#885's PR 4; ADR-0070 decision 9, kept by ADR-0073 decision 18), in a Stage ward's
  * config in the page's drag keys' place. An Environment adds its own by declaration merging:
- * `@wardic/three/solid` adds `dragPlane`.
+ * `@wardic/solid/three` adds `dragPlane`.
  */
 export interface StageDragConfig {
   /**
@@ -86,7 +93,7 @@ export type StageWardChecked<C> = WardCheckedConfig<C, PerKeyApart<StageWardConf
 /**
  * The values a Stage's Subjects take beyond an element's, by name, for a ward's config on one: an
  * Environment adds its own by declaration merging, as it adds its Subjects to {@link StageSubjects}.
- * `@wardic/three/solid` adds three.js's: a material's `roughness` and `emissive`, a light's
+ * `@wardic/solid/three` adds three.js's: a material's `roughness` and `emissive`, a light's
  * `intensity`, a camera's `fov`. A name in neither an element's values nor these is an error naming it.
  * Each entry's type is what its value takes in a target (a number, a colour): `ward(subject, config)`
  * reads the names alone, and the hooks read the types too, for a rune written with no Subject
@@ -112,7 +119,7 @@ export interface StageTargetValues<S> extends Record<never, S> {}
 
 /**
  * What each key of a Stage's Subject `S` reads as, by the Environment that fills one: a ward's `read` takes
- * its Subject's keys at these types. `@wardic/three/solid` adds three.js's, as `declare module
+ * its Subject's keys at these types. `@wardic/solid/three` adds three.js's, as `declare module
  * "@wardic/solid" { interface StageReads<S> { three: SceneReads<S> } }` does: a scene object's numbers,
  * its material's and its vectors' axes, each a number. None until one does.
  */
@@ -329,33 +336,6 @@ export interface StageWard<C = StageWardConfig, S = StageSubject> {
   readonly atom: (key: string) => Atom.Atom<unknown>
 }
 
-/** An event a Scene object tells beside its ward's: its exit's start, and its landing, once the Subject has left. */
-export type SceneObjectEvent = StageEvent | "exitStart" | "exitComplete"
-
-/** A Scene object's exit: the Subject leaving, as `element`, as a Stage ward's events carry it. */
-export interface SceneObjectExit {
-  readonly element: object
-}
-
-/** Each {@link SceneObjectEvent}'s info. */
-export type SceneObjectEvents = StageEvents & { readonly exitStart: SceneObjectExit; readonly exitComplete: SceneObjectExit }
-
-/**
- * A Scene object's handle (ADR-0073 decision 15): its ward, with its membership's events, `exitStart` and
- * `exitComplete`, which only this handle has. `next("exitComplete")` resolves after its owner has ended.
- */
-export interface SceneWard<C = StageWardConfig, S = StageSubject> extends Omit<StageWard<C, S>, "next" | "each" | "on"> {
-  /** The next `name`: a ward's event, or its exit's. */
-  readonly next: <E extends SceneObjectEvent>(name: E) => Promise<SceneObjectEvents[E]>
-  /** Every `name` from now on. */
-  readonly each: <E extends SceneObjectEvent>(name: E) => AsyncIterable<SceneObjectEvents[E]>
-  /**
-   * Every `name` from the call on, to `fn` as it's told: its exits too, which outlive its owner, so they're
-   * heard here, or by `next` and `each`, and not by `when`, whose effect ends with that owner.
-   */
-  readonly on: <E extends SceneObjectEvent>(name: E, fn: (value: SceneObjectEvents[E]) => void) => () => void
-}
-
 /** What runs a scene for its owner, as the shared hooks read it: its Subjects, its ward, `animate`, its Frame effects and its input. */
 export interface Stage {
   /** Whether `value` is one of its Environment's Subjects: a three.js object, by its `is*` flags. */
@@ -363,8 +343,8 @@ export interface Stage {
   /** A ward on `subject`, one of its Subjects or an accessor of one: what `ward(subject, config)` hands it. */
   readonly ward: (subject: unknown, config: StageWardConfig, options?: WardOptions) => StageWard
   /**
-   * Motion's `animate`, on its Subjects. The Stage's member of that name (the Stage round's Q12) takes its
-   * place on the Stage, which takes its hook wards too, so it has the member's type.
+   * Motion's `animate`, on its Subjects. A scene's `animate(ward, …)` runs it with the ward's Subject in the
+   * ward's place (the Stage round's Q12), so its type takes a hook ward too.
    */
   readonly animate: StageAnimateOf
   /**
