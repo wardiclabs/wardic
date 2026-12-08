@@ -1,4 +1,4 @@
-import { createBatch, createRune, createStage, stageBatches, WardicStage } from "@wardic/three/solid"
+import { createBatch, createRune, createStage, createWard, stageBatches, WardicStage } from "@wardic/solid/three"
 import { type Accessor, createEffect, createSignal } from "solid-js"
 import * as THREE from "three"
 import { contactShadow, lightStudio } from "~/lib/pottery.ts"
@@ -49,6 +49,9 @@ function Scene(props: { readonly phase: Accessor<Phase>; readonly poses: () => R
   scene.add(shards, seams, foot, contactShadow(1.1))
   onFirstDraw(shards, props.onDrawn)
 
+  // What shows through the cracks follows the bowl's phase: a ward, as data, with no Stage and no Subject yet.
+  const cracks = createWard(cracked, { animate: () => props.phase() })
+
   const stage = createStage({
     renderer: () => {
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -63,10 +66,10 @@ function Scene(props: { readonly phase: Accessor<Phase>; readonly poses: () => R
     features: [stageBatches],
   })
 
-  // What shows through the cracks follows the bowl's phase: a ward the Stage hands out.
-  stage.createWard(seams, cracked, { animate: () => props.phase() })
+  // Where the ward meets its Subject: the layer the cracks show.
+  stage.attach(cracks, seams)
 
-  // A scene's Batch is still its Stage's own half, under <WardicStage>, until Batches have their round.
+  // A scene's Batch is made under a <WardicStage>, until Batches have their round.
   const Bowl = () => {
     // Every shard, one Batch: a break or a mend is one change of what `animate` reads, each shard
     // leaving or coming home after a delay its distance from the strike sets.

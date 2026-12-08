@@ -1,12 +1,12 @@
 /**
- * The Solid hooks' seventh card (#885's PR 6; the Stage round, step 10): a pan on a mesh. The dial's own
- * `stage.createWard(dial)` hears a pan on it, which moves nothing: the app turns the dial itself, in a
- * Frame effect over `dial.when("pan")`, as the pointer goes round its centre. The ward's `hovering()` and
- * `pressing()` tell the pointer over it and down on it.
+ * The Solid hooks' seventh card (#885's PR 6; the Stage API rethink's step 8): a pan on a mesh. The dial's
+ * own ward hears a pan on it, which moves nothing: the app turns the dial itself, in a Frame effect over
+ * `turner.when("pan")`, as the pointer goes round its centre. The ward's `hovering()` and `pressing()`
+ * tell the pointer over it and down on it.
  *
  * @module
  */
-import { createStage } from "@wardic/three/solid"
+import { createFrameEffect, createStage, createWard } from "@wardic/solid/three"
 import { createEffect, createSignal, onSettled, Show } from "solid-js"
 import * as THREE from "three"
 
@@ -63,13 +63,14 @@ export const PanCard = () => {
   }
 
   // The dial's own ward: it hears the pointer on the dial, and a pan moves nothing.
-  const turner = stage.createWard(dial)
+  const turner = createWard()
+  stage.attach(turner, dial)
   // Where the pan is: none yet, moving, or ended.
   const [phase, setPhase] = createSignal<"none" | "move" | "end">("none")
   // The app's own turn, from the pan: the dial turns as the pointer goes round its centre, from where the
   // pan went down. Where the pointer was around it at the last move, through the pan.
   let last: number | undefined
-  stage.createFrameEffect(turner.when("pan"), (info) => {
+  createFrameEffect(turner.when("pan"), (info) => {
     // The pan's first move: from its down, where `point` less `offset` was.
     if (last === undefined) last = aroundDial(info.point.x - info.offset.x, info.point.y - info.offset.y)
     const now = aroundDial(info.point.x, info.point.y)
@@ -85,7 +86,7 @@ export const PanCard = () => {
   // The pan over, in the Stage's frame too, and made after the turn: Frame effects run in the order they're
   // made, so a pan that ends before the frame after its last move still turns the dial by that move first.
   // An effect would clear it at once, and that frame's turn would start from the pan's down again.
-  stage.createFrameEffect(turner.when("panEnd"), () => {
+  createFrameEffect(turner.when("panEnd"), () => {
     last = undefined
   })
   createEffect(turner.when("pan"), () => {
@@ -100,8 +101,8 @@ export const PanCard = () => {
       <header>
         <h2>A pan on a mesh</h2>
         <p>
-          The dial's own <code>stage.createWard(dial)</code> hears a pan on it through the scene's raycast, and a pan moves nothing: the app turns the dial in a Frame effect
-          over <code>dial.when("pan")</code>, as the pointer goes round its centre. The ward's <code>hovering()</code> and <code>pressing()</code> tell the pointer over it
+          The dial's own ward, attached with <code>stage.attach(turner, dial)</code>, hears a pan on it through the scene's raycast, and a pan moves nothing: the app turns
+          the dial in a Frame effect over <code>turner.when("pan")</code>, as the pointer goes round its centre. The ward's <code>hovering()</code> and <code>pressing()</code> tell the pointer over it
           and down on it.
         </p>
       </header>

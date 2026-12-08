@@ -28,7 +28,7 @@ export const App = () => (
     <header class="page">
       <h2>Solid hooks</h2>
       <p>
-        <code>@wardic/three/solid</code>: each card a Solid component, its scene run by <code>createStage</code> and moved by the Stage's own hooks.
+        <code>@wardic/solid/three</code>: each card a Solid component, its scene run by <code>createStage</code> and moved by wards the Stage attaches.
       </p>
     </header>
     <section class="cards">

@@ -1,5 +1,5 @@
 import { stagger } from "@wardic/solid"
-import { createBatch, createStage, stageBatches, ward, WardicStage } from "@wardic/three/solid"
+import { createBatch, createStage, createWard, stageBatches, WardicStage } from "@wardic/solid/three"
 import { createSignal, For } from "solid-js"
 import * as THREE from "three"
 
@@ -42,6 +42,10 @@ function Scene(props: { readonly shape: Shape }) {
   // A scene's Batches are a feature of its Stage: `stageBatches` brings them.
   const stage = createStage({ renderer: () => new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene, camera, frameloop: "demand", features: [stageBatches] })
 
+  // The whole turns slowly: a ward attached to the group, a transform, which reduced motion holds still.
+  stage.attach(createWard({ animate: { rotateY: 360 }, transition: { duration: 40, ease: "linear", repeat: Infinity } }), turning)
+
+  // A scene's Batch is made under its <WardicStage>.
   const Cubes = () => {
     // Each instance a member: a new shape is one change of what `animate` reads, each cube from where it is.
     createBatch({
@@ -51,8 +55,6 @@ function Scene(props: { readonly shape: Shape }) {
       whileHover: { scale: 2.4 },
       transition: { type: "spring", bounce: 0.2, visualDuration: 0.8, delay: stagger(0.0012) },
     })
-    // The whole turns slowly: a transform, which reduced motion holds still.
-    ward(turning, { animate: { rotateY: 360 }, transition: { duration: 40, ease: "linear", repeat: Infinity } })
     return null
   }
 

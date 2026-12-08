@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Client-only Vite + Solid 2 lab for @wardic/three: a page of cards, each a scene of its own exercising one part of it (transforms, colours, a camera, a Batch, an InstancedMesh swarm, hover and press), and the Solid hooks of @wardic/three/solid, a card each.",
+  "description": "Client-only Vite + Solid 2 lab for @wardic/three: a page of cards, each a scene of its own exercising one part of it (transforms, colours, a camera, a Batch, an InstancedMesh swarm, hover and press), and the Solid hooks of @wardic/solid/three, a card each.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -1,13 +1,13 @@
 /**
- * The Solid hooks' third card (#885's PR 3; the Stage round, step 10): variants down three's graph. Two
- * cards, each a ward of the Stage's whose `animate` names a variant; the pips on them have variants and no
+ * The Solid hooks' third card (#885's PR 3; the Stage API rethink's step 8): variants down three's graph.
+ * Two cards, each attached a ward whose `animate` names a variant; the pips on them have variants and no
  * `animate`, so each follows the card above it in the graph, staggered in the order of the card's
  * `children`. A pip moved to the other card follows that card from then on. All of them are in the scene
- * from the first, so none is given `stage.member()`.
+ * from the first, so none is attached with a `parent`.
  *
  * @module
  */
-import { createStage } from "@wardic/three/solid"
+import { createStage, createWard } from "@wardic/solid/three"
 import { createSignal, onSettled } from "solid-js"
 import * as THREE from "three"
 
@@ -87,17 +87,17 @@ export const GraphVariantsCard = () => {
     return () => clearInterval(timer)
   })
 
-  stage.createWard(left, { variants: CARD, initial: "closed", animate: nameOf(leftOpen) })
-  stage.createWard(right, { variants: CARD, initial: "closed", animate: nameOf(rightOpen) })
+  stage.attach(createWard({ variants: CARD, initial: "closed", animate: nameOf(leftOpen) }), left)
+  stage.attach(createWard({ variants: CARD, initial: "closed", animate: nameOf(rightOpen) }), right)
   // Variants and no `animate`: each pip follows the card above it in the graph.
-  for (const pip of pips) stage.createWard(pip, { variants: PIP, transition: SPRING })
+  for (const pip of pips) stage.attach(createWard({ variants: PIP, transition: SPRING }), pip)
 
   return (
     <article class="card" data-scenario="graph-variants">
       <header>
         <h2>Variants down the graph</h2>
         <p>
-          Each card's <code>stage.createWard</code> names a variant in its <code>animate</code>; its pips' wards have <code>variants</code> and no <code>animate</code>, so they
+          Each card's ward names a variant in its <code>animate</code>; its pips' wards have <code>variants</code> and no <code>animate</code>, so they
           follow the card above them in three's graph, staggered in the order of its <code>children</code>. A pip moved to the other card follows that card from then on.
         </p>
       </header>

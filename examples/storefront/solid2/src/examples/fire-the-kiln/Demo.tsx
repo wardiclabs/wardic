@@ -1,5 +1,5 @@
 import { createRune, createWard } from "@wardic/solid/hooks"
-import { createRune as createStageRune, createStage } from "@wardic/three/solid"
+import { animate, createFrameEffect, createRune as createStageRune, createStage, createWard as createStageWard } from "@wardic/solid/three"
 import { type Accessor, action, createOptimistic, createSignal, onSettled, Show } from "solid-js"
 import * as THREE from "three"
 import { pieceOf } from "~/lib/pieces.ts"
@@ -41,6 +41,12 @@ const viewed = createStageRune({ variants: VIEWS, transition: { type: "spring", 
 
 /** How far behind the kiln's walls its pieces are, in °C: thick ware takes the heat in later. */
 const LAG = 70
+
+/**
+ * The kiln's heat as a ward's target. Its heat is a number of the kiln's own, not one of three's, and a
+ * ward made before its Subject can't know it by name, so its type is let through here.
+ */
+const heatAt = (heat: number) => ({ heat }) as {}
 
 /** How bright the room is: dimmed as the kiln glows, as a camera's exposure comes down for a fire. */
 const ROOM_LIGHT = { environment: 0.6, key: 1.2 }
@@ -94,11 +100,20 @@ function Scene(props: { readonly step: Accessor<Step>; readonly gauge: () => HTM
     frameloop: "demand",
   })
 
-  // The kiln's heat, read each frame it moves through its ward, one the Stage hands out: one number,
-  // written as the glow of everything in the kiln, the room's light, the controller's figures and the
-  // page's, in the frame it moved in.
-  const heat = stage.createWard(kiln)
-  stage.createFrameEffect(heat.read("heat"), (now) => {
+  // What a firing moves, each a ward with nothing of its own to do until the firing animates it: the kiln's
+  // heat, its lid, and the pieces' raw coat.
+  const heat = createStageWard()
+  const lidTurns = createStageWard()
+  const coat = createStageWard()
+  stage.attach(heat, kiln)
+  stage.attach(lidTurns, lid)
+  stage.attach(coat, raw)
+
+  // The kiln's heat, read each frame it moves through its ward: one number, written as the glow of
+  // everything in the kiln, the room's light, the controller's figures and the page's, in the frame it
+  // moved in.
+  createFrameEffect(heat.read("heat"), (read) => {
+    const now = read as number
     glowAt(now, glow)
     glowAt(now + 160, elements)
     glowAt(now - LAG, ware)
@@ -111,26 +126,26 @@ function Scene(props: { readonly step: Accessor<Step>; readonly gauge: () => HTM
   })
 
   // The camera draws in once the lid is shut, and back as it opens: the step the action says it's on.
-  stage.createWard(camera, viewed, { animate: () => VIEW_OF[props.step()] })
+  stage.attach(createStageWard(viewed, { animate: () => VIEW_OF[props.step()] }), camera)
 
-  // The firing, each step an animation on the scene, which the action waits for.
+  // The firing, each step an animation of one of its wards, which the action waits for.
   const firing: Firing = function* (say) {
     // Fired before: a fresh coat of raw glaze first.
     if (raw.opacity < RAW) {
       say("coating")
-      yield stage.animate(raw, { opacity: RAW }, { duration: 0.6 })
+      yield animate(coat, { opacity: RAW }, { duration: 0.6 })
     }
     say("closing")
-    yield stage.animate(lid, { rotateX: SHUT }, LID)
+    yield animate(lidTurns, { rotateX: SHUT }, LID)
     say("heating")
-    yield stage.animate(kiln, { heat: PEAK }, { duration: 5, ease: "easeInOut" })
+    yield animate(heat, heatAt(PEAK), { duration: 5, ease: "easeInOut" })
     // At the top the glaze melts: the chalky coat clears to the glaze under it, though the glow hides it.
     say("soaking")
-    yield stage.animate(raw, { opacity: 0 }, { duration: 1.4, ease: "easeInOut" })
+    yield animate(coat, { opacity: 0 }, { duration: 1.4, ease: "easeInOut" })
     say("cooling")
-    yield stage.animate(kiln, { heat: ROOM }, { duration: 4.5, ease: "easeOut" })
+    yield animate(heat, heatAt(ROOM), { duration: 4.5, ease: "easeOut" })
     say("opening")
-    yield stage.animate(lid, { rotateX: OPEN }, LID)
+    yield animate(lidTurns, { rotateX: OPEN }, LID)
   }
   onSettled(() => {
     props.onReady(firing)

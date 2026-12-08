@@ -10,10 +10,10 @@
  *   hover watched and the pointer still over the scene.
  * - **Empty Frame effects:** a hundred times N `afterWrites` effects that do nothing, nothing moving: an
  *   effect's cost a frame, about a nanosecond, whose target is no bytes.
- * - **The Solid hooks** (`@wardic/three/solid`, #885's PR 6), each under a Stage over a runtime the bench
- *   pumps (`createStage({ wardic })`): N meshes each a bare `ward(mesh, …)`, against N each a
- *   `createSceneObject(mesh, …)` joining the scene, for what a Scene object's membership costs; and a
- *   hundred times N empty `createFrameEffect`s, nothing moving, whose target is no bytes a frame.
+ * - **The Solid hooks** (`@wardic/solid/three`, #885's PR 6; the Stage API rethink's step 8), each on a
+ *   Stage over a runtime the bench pumps (`createStage({ wardic })`): N meshes each attached a ward, against
+ *   N each attached with a `parent`, joining the scene, for what joining costs; and a hundred times N
+ *   empty `createFrameEffect`s that name the Stage, nothing moving, whose target is no bytes a frame.
  *
  * A workload under 0.1 ms a frame at N runs at ten times N (`x10`), as bench:core's do (#545), or a hundred.
  *
@@ -22,20 +22,18 @@
  */
 // ADR-0073 decision 27 and *Amendment (#883)*, PR 5's Q7. The driver and its gate are bench:core's
 // (`packages/core/bench/driver.ts`). The Solid hooks' cases are *Amendment (#885)*'s Q13: the driver
-// gives them a side's own `@wardic/three/solid` and `@wardic/solid` (`run.ts`'s `modules`).
-import type * as SolidModule from "@wardic/solid"
-import { children, createComponent, createRenderEffect, createRoot, flush } from "solid-js"
+// gives them a side's own `@wardic/solid/three` (`run.ts`'s `modules`).
+import { createRoot, flush } from "solid-js"
 import * as THREE from "three"
 import type { Options, WorkloadResult } from "../../core/bench/harness.ts"
+import type * as SceneModule from "../../solid/src/three/index.ts"
 import type * as ThreeModule from "../src/index.ts"
-import type * as StageModule from "../src/solid.ts"
 
 type Three = typeof ThreeModule
 
-/** A side's Solid hooks, where it has them: its `@wardic/three/solid` and its `@wardic/solid`. */
+/** A side's Solid hooks, where it has them: its `@wardic/solid/three`. */
 interface Hooks {
-  readonly stage?: typeof StageModule
-  readonly solid?: typeof SolidModule
+  readonly scene?: typeof SceneModule
 }
 
 /** A host hook for allocations: Node with `--expose-gc` (core's `one.mjs`). */
@@ -140,27 +138,15 @@ const instanceBatch = (three: Three, n: number): Scenario => {
   return scenarioOf(wardic)
 }
 
-const hasHooks = (_three: Three, hooks: Hooks): boolean => hooks.stage !== undefined && hooks.solid !== undefined
+const hasHooks = (_three: Three, hooks: Hooks): boolean => hooks.scene !== undefined
 
-/** `n` of `Item`'s components, each given its index, under a Stage over a runtime the bench pumps, mounted and flushed. */
-const staged = (three: Three, hooks: Hooks, n: number, Item: (props: { readonly i: number }) => null): Scenario => {
-  const { stage: kit } = hooks as Required<Hooks>
+/** `each` run `n` times, given the Stage and its index, in one owner as a scene's component is: a Stage over a runtime the bench pumps, flushed. */
+const staged = (three: Three, hooks: Hooks, n: number, each: (stage: SceneModule.ThreeStage, i: number) => void): Scenario => {
+  const { scene: kit } = hooks as Required<Hooks>
   const wardic = three.WardicThree.make()
   const unmount = createRoot((dispose) => {
     const stage = kit.createStage({ wardic })
-    // `<WardicStage value={stage}>{indices.map((i) => <Item i={i} />)}</WardicStage>`, compiled by hand.
-    const tree = children(() =>
-      createComponent(kit.WardicStage, {
-        value: stage,
-        get children() {
-          return Array.from({ length: n }, (_, i) => createComponent(Item, { i }))
-        },
-      }),
-    )
-    createRenderEffect(
-      () => tree(),
-      () => undefined,
-    )
+    for (let i = 0; i < n; i++) each(stage, i)
     return dispose
   })
   flush()
@@ -227,30 +213,25 @@ const WORKLOADS: ReadonlyArray<Workload> = [
     },
   },
   {
-    // A bare ward on each of N meshes in the scene: what a Scene object's membership is measured against.
+    // A ward attached to each of N meshes in the scene: what joining the scene is measured against.
     name: "stage/ward",
     runsOn: hasHooks,
     make: (three, n, hooks) => {
-      const { solid } = hooks as Required<Hooks>
+      const { scene: kit } = hooks as Required<Hooks>
       const meshes = meshesIn(new THREE.Scene(), n)
-      return staged(three, hooks, n, (props) => {
-        solid.ward(meshes[props.i]!, MOVING)
-        return null
-      })
+      return staged(three, hooks, n, (stage, i) => stage.attach(kit.createWard(MOVING), meshes[i]!))
     },
   },
   {
-    // N Scene objects, each joining the scene as its ward starts.
+    // N meshes, each attached with a `parent`: it joins the scene as its ward starts. The name is the
+    // workload's since #885, when a Scene object did this.
     name: "stage/sceneObject",
     runsOn: hasHooks,
     make: (three, n, hooks) => {
-      const { stage } = hooks as Required<Hooks>
+      const { scene: kit } = hooks as Required<Hooks>
       const scene = new THREE.Scene()
       const meshes = meshesIn(new THREE.Scene(), n)
-      return staged(three, hooks, n, (props) => {
-        stage.createSceneObject(meshes[props.i]!, { parent: scene, ...MOVING })
-        return null
-      })
+      return staged(three, hooks, n, (stage, i) => stage.attach(kit.createWard(MOVING), meshes[i]!, { parent: scene }))
     },
   },
   {
@@ -259,14 +240,14 @@ const WORKLOADS: ReadonlyArray<Workload> = [
     scale: 100,
     runsOn: hasHooks,
     make: (three, n, hooks) => {
-      const { solid } = hooks as Required<Hooks>
-      return staged(three, hooks, n, () => {
-        solid.createFrameEffect(
+      const { scene: kit } = hooks as Required<Hooks>
+      return staged(three, hooks, n, (stage) =>
+        kit.createFrameEffect(
+          stage,
           () => undefined,
           () => undefined,
-        )
-        return null
-      })
+        ),
+      )
     },
   },
 ]

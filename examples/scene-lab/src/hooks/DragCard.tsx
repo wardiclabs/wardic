@@ -1,12 +1,12 @@
 /**
- * The Solid hooks' fourth card (#885's PR 4; the Stage round, step 10): drag in 3D, as a Stage ward's
+ * The Solid hooks' fourth card (#885's PR 4; the Stage API rethink's step 8): drag in 3D, as a ward's
  * config. A knob slides along its rail's x within its range, a crate drags on the plane facing the camera
  * and goes back where it was picked up, and a puck slides on the ground, gliding on at the speed it's let
  * go, kept on the board.
  *
  * @module
  */
-import { createStage, stageDrag } from "@wardic/three/solid"
+import { createStage, createWard, stageDrag } from "@wardic/solid/three"
 import { createSignal, onSettled } from "solid-js"
 import * as THREE from "three"
 
@@ -60,16 +60,16 @@ export const DragCard = () => {
     return () => clearInterval(timer)
   })
 
-  stage.createWard(knob, { drag: "x", dragConstraints: { x: [-1.5, 1.5] }, dragElastic: 0.2, whileDrag: { scale: 1.15 }, transition: { type: "spring", bounce: 0.3, visualDuration: 0.25 } })
-  stage.createWard(crate, { drag: true, dragSnapToOrigin: true, whileDrag: { scale: 1.1, rotateY: 20 }, transition: { type: "spring", bounce: 0.3, visualDuration: 0.3 } })
-  stage.createWard(puck, { drag: true, dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -(GROUND + 0.08)), dragConstraints: { x: [-3.5, 3.5], z: [-2.5, 2.5] } })
+  stage.attach(createWard({ drag: "x", dragConstraints: { x: [-1.5, 1.5] }, dragElastic: 0.2, whileDrag: { scale: 1.15 }, transition: { type: "spring", bounce: 0.3, visualDuration: 0.25 } }), knob)
+  stage.attach(createWard({ drag: true, dragSnapToOrigin: true, whileDrag: { scale: 1.1, rotateY: 20 }, transition: { type: "spring", bounce: 0.3, visualDuration: 0.3 } }), crate)
+  stage.attach(createWard({ drag: true, dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -(GROUND + 0.08)), dragConstraints: { x: [-3.5, 3.5], z: [-2.5, 2.5] } }), puck)
 
   return (
     <article class="card" data-scenario="drag">
       <header>
         <h2>Drag in 3D</h2>
         <p>
-          <code>stage.createWard(mesh, {"{"} drag {"}"})</code>, cast into the scene: the knob slides along its rail's <code>x</code> within <code>dragConstraints</code>, the
+          <code>createWard({"{"} drag {"}"})</code>, attached to a mesh and cast into the scene: the knob slides along its rail's <code>x</code> within <code>dragConstraints</code>, the
           crate drags on the plane facing the camera and goes back with <code>dragSnapToOrigin</code>, and the puck slides on the ground's <code>dragPlane</code>, gliding on
           as it's let go.
         </p>

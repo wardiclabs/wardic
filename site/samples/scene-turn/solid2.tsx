@@ -1,4 +1,4 @@
-import { createDrag, createFrameEffect, createStage, ward, WardicStage } from "@wardic/three/solid"
+import { animate, createFrameEffect, createRune, createStage, createWard, type StageWard } from "@wardic/solid/three"
 import { createSignal, For } from "solid-js"
 import * as THREE from "three"
 
@@ -21,6 +21,31 @@ const PROFILE = new THREE.SplineCurve(
 /** Degrees the vase turns a pixel the pointer moves. */
 const TURN = 0.5
 
+/**
+ * Turning `turns` by a pan on its own Subject, which moves nothing itself: a behaviour, as a rune. Each
+ * move turns it by how far the pointer has gone since the pan began, and the release glides on at the
+ * pointer's speed. Both in its Stage's frame, the end after the last move, so a quick flick lands in order.
+ */
+const turnsByPan = (turns: StageWard) =>
+  createRune((ward) => {
+    // The turn it has, read as a number: what a pan starts from.
+    const turned = turns.read("rotateY")
+    let from: number | undefined
+    const turnedBy = (offset: number): number => {
+      if (from === undefined) from = turned() as number
+      return from + offset * TURN
+    }
+    createFrameEffect(ward.when("pan"), (pan) => {
+      void animate(turns, { rotateY: turnedBy(pan.offset.x) }, { duration: 0 })
+    })
+    createFrameEffect(ward.when("panEnd"), (end) => {
+      const rotateY = turnedBy(end.offset.x)
+      from = undefined
+      void animate(turns, { rotateY }, { type: "inertia", velocity: end.velocity.x * TURN, timeConstant: 700 })
+    })
+    return {}
+  })
+
 /** A vase on a turntable: hover lifts it, a drag turns it, and its glaze is the colour picked. */
 function Scene(props: { readonly colour: string }) {
   const scene = new THREE.Scene()
@@ -37,41 +62,27 @@ function Scene(props: { readonly colour: string }) {
   turntable.add(vase)
   scene.add(turntable)
 
-  // The scene's Stage: its renderer, made in the browser, and a frame drawn only when something moves.
-  const stage = createStage({ renderer: () => new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene, camera, frameloop: "demand" })
-
-  const Vase = () => {
-    // A ward on the mesh: lifted under the pointer, its glaze springing to the colour picked, in linear light.
-    const lifted = ward(vase, {
+  // What moves, as data, with no Stage and no Subject yet: the turntable's turn; and the vase, lifted under
+  // the pointer, its glaze springing to the colour picked in linear light, and turning the turntable by a
+  // pan on it.
+  const turns = createWard()
+  const lifted = createWard(
+    {
       whileHover: { y: 0.15 },
       animate: () => ({ color: props.colour }),
       transition: { type: "spring", bounce: 0.3, visualDuration: 0.4 },
-    })
-    // The turntable's angle, read as a number: what a drag starts from.
-    const angle = ward(turntable, {}).read("rotateY")
-    // The drag's samples, through the scene's raycast: each turns the turntable by how far the pointer has
-    // gone, and the release glides on at the pointer's speed.
-    const drag = createDrag(vase)
-    let from = 0
-    createFrameEffect(drag, (sample) => {
-      if (sample === null) return
-      if (sample.phase === "start") from = angle()
-      const rotateY = from + sample.offset.x * TURN
-      if (sample.phase === "end") {
-        void stage.animate(turntable, { rotateY }, { type: "inertia", velocity: sample.velocity.x * TURN, timeConstant: 700 })
-        return
-      }
-      void stage.animate(turntable, { rotateY }, { duration: 0 })
-    })
-    return lifted.held
-  }
-
-  return (
-    <WardicStage value={stage}>
-      <div class="sample-scene" ref={stage} />
-      <Vase />
-    </WardicStage>
+    },
+    turnsByPan(turns),
   )
+
+  // The scene's Stage: its renderer, made in the browser, and a frame drawn only when something moves.
+  const stage = createStage({ renderer: () => new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene, camera, frameloop: "demand" })
+
+  // Where each ward meets its Subject.
+  stage.attach(turns, turntable)
+  stage.attach(lifted, vase)
+
+  return <div class="sample-scene" ref={stage} />
 }
 
 export default function TurnIt() {

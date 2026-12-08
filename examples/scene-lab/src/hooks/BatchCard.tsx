@@ -6,7 +6,7 @@
  * @module
  */
 import { stagger } from "@wardic/solid"
-import { createBatch, createStage, stageBatches, WardicStage } from "@wardic/three/solid"
+import { createBatch, createStage, stageBatches, WardicStage } from "@wardic/solid/three"
 import { createSignal, onSettled } from "solid-js"
 import * as THREE from "three"
 

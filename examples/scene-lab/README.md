@@ -11,17 +11,17 @@
 | 10,000 instances | an `InstancedMesh`'s Batch: positions, rotations and instance colour; the readout is Wardic's frame time |
 | Hover and press | `hover` and `press` on meshes, and on an `InstancedMesh`'s instances by their `instanceId` |
 
-Its "Solid hooks" section (#885) runs each card on a Stage from `@wardic/three/solid`'s `createStage`, its scene moved by `@wardic/solid`'s hooks:
+Its "Solid hooks" section (#885) runs each card on a Stage from `@wardic/solid/three`'s `createStage`, its scene moved by wards the Stage attaches:
 
 | Card | What it shows |
 |---|---|
-| A Stage, and a ward on a mesh | `createStage` mounting and sizing its canvas, drawing on demand; `stage.createWard(mesh, …)` with `whileHover` and `whileTap`, read by its `hovering()` and `pressing()`; `stage.animate(ward, …)` |
-| A Stage's lists | `stage.createWards` (`stageLists`): crates joining the scene by `stage.member()`, and leaving once their exit lands; a swap by `stage.createPresence`, the next shape once the last has gone |
+| A Stage, and a ward on a mesh | `createStage` mounting and sizing its canvas, drawing on demand; a ward from `createWard(…)` with `whileHover` and `whileTap`, attached by `stage.attach(ward, mesh)` and read by its `hovering()` and `pressing()`; `animate(ward, …)` |
+| A scene's lists | `createWards`: crates joining the scene where `stage.attach(rows, (row) => row.item, { parent })` says, and leaving once their exit lands; a swap by `createPresence`, the next shape once the last has gone |
 | Variants down the graph | a card's pips following its variants through three's graph, and a pip moved to another card following that one |
-| Drag in 3D | `stage.createWard(mesh, { drag })` (`stageDrag`): along an axis within its range, on the plane facing the camera, and on the ground with momentum |
+| Drag in 3D | a ward given `drag` on a Stage given `stageDrag`: along an axis within its range, on the plane facing the camera, and on the ground with momentum |
 | Batches in a scene | `createBatch` over meshes, keyed, with an exit; and an `InstancedMesh`'s instances by count, under `<WardicStage>` until the Batch round |
-| A Frame effect | `stage.createFrameEffect` pinning an HTML label to a moving moon, in the Stage's Host loop before the render |
-| A pan on a mesh | `stage.createWard(dial)` hearing a pan, the app turning the dial in a Frame effect over `when("pan")`; its `hovering()` and `pressing()` |
+| A Frame effect | `createFrameEffect` pinning an HTML label to a moving moon, in the Stage's Host loop before the render |
+| A pan on a mesh | a ward attached to the dial hearing a pan, the app turning the dial in a Frame effect over `when("pan")`; its `hovering()` and `pressing()` |
 
 ```sh
 bun run dev         # Vite, Solid 2

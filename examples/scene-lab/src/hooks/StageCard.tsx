@@ -1,11 +1,11 @@
 /**
- * The Solid hooks' first card (#885's PR 1; the Stage round, step 10): a Stage from `createStage`, and a
- * crate its own `stage.createWard(mesh, …)` moves, read by the ward's own `hovering()` and `pressing()`.
+ * The Solid hooks' first card (#885's PR 1; the Stage API rethink's step 8): a Stage from `createStage`, and
+ * a crate a ward moves once the Stage attaches it, read by the ward's own `hovering()` and `pressing()`.
  * The Stage draws on demand: only while something moves, or the pointer does.
  *
  * @module
  */
-import { createStage } from "@wardic/three/solid"
+import { animate, createStage, createWard } from "@wardic/solid/three"
 import { createEffect, createSignal, Show } from "solid-js"
 import * as THREE from "three"
 
@@ -35,13 +35,14 @@ export const StageCard = () => {
     frameloop: "demand",
   })
   // The crate: risen in as it mounts, lifted and tinted under the pointer, squashed while it's pressed, its taps counted.
-  const crate = stage.createWard(mesh, {
+  const crate = createWard({
     initial: { scale: 0, rotateY: -90 },
     animate: { scale: 1, rotateY: 30, y: 0 },
     whileHover: { scale: 1.2, y: 0.3, color: "#4fd1c5" },
     whileTap: { scale: 0.9 },
     transition: SPRING,
   })
+  stage.attach(crate, mesh)
   const [taps, setTaps] = createSignal(0)
   createEffect(crate.when("tap"), () => {
     setTaps((n) => n + 1)
@@ -51,14 +52,15 @@ export const StageCard = () => {
       <header>
         <h2>A Stage, and a ward on a mesh</h2>
         <p>
-          <code>createStage</code> runs the scene for its component: it mounts the canvas, keeps it sized and draws on demand. Its own <code>stage.createWard(mesh, …)</code>{" "}
-          moves the crate, and the ward's <code>hovering()</code> and <code>pressing()</code> read the pointer through the scene's raycast.
+          <code>createStage</code> runs the scene for its component: it mounts the canvas, keeps it sized and draws on demand. A ward from <code>createWard(…)</code> moves the
+          crate once <code>stage.attach(crate, mesh)</code> gives it its Subject, and the ward's <code>hovering()</code> and <code>pressing()</code> read the pointer through the
+          scene's raycast.
         </p>
       </header>
       <div class="viewport" ref={stage} />
       <div class="controls">
-        <button type="button" onClick={() => void stage.animate(crate, { rotateY: mesh.rotation.y * (180 / Math.PI) + 180 }, SPRING)}>
-          Spin it (stage.animate)
+        <button type="button" onClick={() => void animate(crate, { rotateY: mesh.rotation.y * (180 / Math.PI) + 180 }, SPRING)}>
+          Spin it (animate)
         </button>
       </div>
       <output data-taps={taps()}>

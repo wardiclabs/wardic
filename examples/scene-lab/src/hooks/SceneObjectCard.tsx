@@ -1,13 +1,12 @@
 /**
- * The Solid hooks' second card (#885's PR 2; the Stage round, step 10): a Stage's lists and its
- * membership. Crates in a row, a row each of `stage.createWards`: one added drops in, one removed plays
- * its exit before it leaves the scene, and the rest move up. A swap, a `stage.createPresence`, plays the
- * last shape's exit before the next one enters. `stage.member()` joins each to the scene while it's on
- * show.
+ * The Solid hooks' second card (#885's PR 2; the Stage API rethink's step 8): a scene's lists, and joining
+ * the scene. Crates in a row, a row each of `createWards`: one added drops in, one removed plays its exit
+ * before it leaves the scene, and the rest move up. A swap, a `createPresence`, plays the last shape's
+ * exit before the next one enters. Attached with a `parent`, each joins the scene while it's on show.
  *
  * @module
  */
-import { createStage, stageLists } from "@wardic/three/solid"
+import { createPresence, createStage, createWard, createWards } from "@wardic/solid/three"
 import { createSignal, onSettled } from "solid-js"
 import * as THREE from "three"
 
@@ -44,7 +43,6 @@ export const SceneObjectCard = () => {
     scene,
     camera,
     frameloop: "demand",
-    features: [stageLists],
   })
 
   const [crates, setCrates] = createSignal<ReadonlyArray<THREE.Mesh>>([crateMesh(), crateMesh(), crateMesh()])
@@ -61,36 +59,41 @@ export const SceneObjectCard = () => {
   })
 
   // A crate: drops in at its place in the row, moves when the row does, and sinks away as it leaves.
-  const rows = stage.createWards(
-    crates,
-    (row) => ({ subject: row.item, animate: () => ({ scale: 1, y: 0, x: (row.index() - (crates().length - 1) / 2) * GAP }) }),
-    stage.member({ parent: row, dispose: true }),
-    { initial: { scale: 0, y: 1.5 }, exit: EXIT, transition: SPRING },
-  )
+  const rows = createWards(crates, (each) => ({ animate: () => ({ scale: 1, y: 0, x: (each.index() - (crates().length - 1) / 2) * GAP }) }), {
+    initial: { scale: 0, y: 1.5 },
+    exit: EXIT,
+    transition: SPRING,
+  })
+  // Each row's ward to its crate, which joins the row while it's on show and is disposed once it has left.
+  stage.attach(rows, (each) => each.item, { parent: row, dispose: true })
   // The shape there: the next one enters once the last has gone. Both are kept, so neither is disposed.
-  const current = stage.createPresence(
-    shape,
-    (row) => {
-      if (row.item === "box") return { subject: box }
-      return { subject: ball }
+  const swaps = createWard({ initial: { scale: 0, rotateY: -90 }, animate: { scale: 1, rotateY: 0 }, exit: { scale: 0, rotateY: 90 }, transition: SPRING })
+  const current = createPresence(swaps, shape)
+  const SHAPES = { box, ball }
+  // The one ward's Subject follows the shape on show: the one leaving, until it has gone.
+  stage.attach(
+    swaps,
+    () => {
+      const now = current()
+      if (now === undefined) return undefined
+      return SHAPES[now]
     },
-    stage.member({ parent: shapes }),
-    { initial: { scale: 0, rotateY: -90 }, animate: { scale: 1, rotateY: 0 }, exit: { scale: 0, rotateY: 90 }, transition: SPRING },
+    { parent: shapes },
   )
-  // The shape whose ward is there: the one leaving, until it has gone.
   const shown = () => {
-    const ward = current()
-    if (ward === undefined) return "none"
-    return ward.item
+    const now = current()
+    if (now === undefined) return "none"
+    return now
   }
 
   return (
     <article class="card" data-scenario="scene-objects">
       <header>
-        <h2>A Stage's lists: joining and leaving</h2>
+        <h2>A scene's lists: joining and leaving</h2>
         <p>
-          <code>stage.createWards(crates, …)</code> makes a ward for each crate, and <code>stage.member()</code> joins it to the row while it's on show: when its item goes,
-          its <code>exit</code> plays before it leaves the scene. The shape above is a <code>stage.createPresence</code>: the next shape enters once the last has gone.
+          <code>createWards(crates, …)</code> makes a ward for each crate, and <code>stage.attach(rows, (row) =&gt; row.item, {"{"} parent {"}"})</code> joins each to the row
+          while it's on show: when its item goes, its <code>exit</code> plays before it leaves the scene. The shape above is a <code>createPresence</code>: the next shape
+          enters once the last has gone.
         </p>
       </header>
       <div class="viewport" ref={stage} />

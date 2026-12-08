@@ -2,7 +2,7 @@ import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { stagger } from "@wardic/solid"
 import { createRune, createWard } from "@wardic/solid/hooks"
-import { createBatch, createRune as createStageRune, createStage, stageBatches, WardicStage } from "@wardic/three/solid"
+import { createBatch, createRune as createStageRune, createStage, createWard as createStageWard, stageBatches, WardicStage } from "@wardic/solid/three"
 import { type Accessor, createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
 import { wordOf } from "~/lib/words.ts"
 import * as THREE from "three"
@@ -96,12 +96,12 @@ function Scene(props: { readonly shown: Accessor<ReadonlyArray<Product>>; readon
     return angleOf(props.shown().findIndex((product) => product.id === focused?.id), props.shown().length)
   })
 
-  // The display turns the piece looked at to the front, and the camera draws in to it: each a ward the
-  // Stage hands out, between its variants.
-  stage.createWard(display, turnsToFocus, { custom: focusedAngle, animate: mode })
-  stage.createWard(camera, drawsIn, { animate: mode })
+  // The display turns the piece looked at to the front, and the camera draws in to it: each a ward between
+  // its variants, attached to its Subject.
+  stage.attach(createStageWard(turnsToFocus, { custom: focusedAngle, animate: mode }), display)
+  stage.attach(createStageWard(drawsIn, { animate: mode }), camera)
 
-  // A scene's Batch is still its Stage's own half, under <WardicStage>, until Batches have their round.
+  // A scene's Batch is made under a <WardicStage>, until Batches have their round.
   const Shelf = () => {
     // The pieces, one Batch keyed by product: a change of category is one change of what `each` gives.
     // Those that go sink through the display, the rest slide round to close the gaps, and newcomers drop in.

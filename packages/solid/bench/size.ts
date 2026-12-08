@@ -14,9 +14,10 @@
  *   ADR-0073 *Amendment (#885)* Q12): `t2-three`, three.js alone with a mesh drawn, and `t2-stage`, a
  *   `createStage` scene and one `ward(mesh, …)` under `<WardicStage>`, with a budget of its own; and
  *   `t2-features` (PR 5), a Stage given `stageDrag` and `stageBatches`, a ward dragging and a Batch of meshes.
- *   Beside them until the cut (the Stage round's Q18), a scene's hooks as its Stage's members: `t2-members`,
- *   one `stage.createWard(mesh, …)`, and `t2-members-features`, a Stage given `stageDrag` and `stageLists`,
- *   a ward dragging by its grip, a list's rows joining the scene, and a presence.
+ *   Beside them until `@wardic/three/solid` goes, a scene wards first on `@wardic/solid/three` (the Stage API
+ *   rethink's Q35), each with a budget of its own: `t2-attach`, one `createWard` attached to its mesh, and
+ *   `t2-attach-features`, a Stage given `stageDrag`, a ward dragging by its grip, a list's rows joining the
+ *   scene, and a presence.
  * - **Each side is built as an app ships it** (`sides.ts`): a Vite app build, production mode,
  *   minified, tree-shaken, for the browsers an app ships to by default (`APP_TARGET`, #525); Solid 1
  *   through vite-plugin-solid, Solid 2 through the repo's `solid2({ dev: false })`, Foldkit as plain
@@ -315,15 +316,17 @@ const GATE = 1.01
 // 0.1, 0.15, 0.19, 0.13 and 0.15 to two places, `t2-stage`'s and `t2-members-features`' 0.15 taken as the tenth below,
 // which held each: a Stage's ward taking a lifecycle made before it, and core's Frame effects placed by when they were
 // made. No other app grew. Merged with #1107 to #1111 (291ebe97), each of the four is #1111's budget and that growth.
-// `t2-attach` and `t2-attach-features`, a scene wards first, have none yet: theirs are set as the members' apps go (Q35).
+// A scene wards first (the rethink's step 8, Q35): `t2-attach` and `t2-attach-features` take the members' apps' place,
+// `t2-members` and `t2-members-features` gone with their budgets (260.0 and 264.5), each at its size as it ships on
+// `@wardic/three`'s runtime alone, 260.3 and 265.4, with `t2-stage`'s room, 0.1.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
   "s2-slim": 143.9,
   "f-slim": 206.1,
   "t2-stage": 260.2,
   "t2-features": 266.8,
-  "t2-members": 260.0,
-  "t2-members-features": 264.5,
+  "t2-attach": 260.4,
+  "t2-attach-features": 265.5,
 }
 
 /**
@@ -785,53 +788,9 @@ const App = () => {
 render(() => <App />, document.body)
 `
 
-/** A scene's hooks as its Stage's members (the Stage round's Q18): one `stage.createWard(mesh, …)`, no `<WardicStage>`; `t2-stage`'s counterpart until the cut. */
-const threeMembers = (): string => `import { render } from "@solidjs/web"
-import { createStage } from "@wardic/three/solid"
-import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
-const scene = new Scene()
-const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
-scene.add(mesh)
-const camera = new PerspectiveCamera(45, 1, 0.1, 100)
-const App = () => {
-  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera })
-  stage.createWard(mesh, { initial: { scale: 0 }, animate: { scale: 1 }, transition: { duration: 0.3 } })
-  return <div ref={stage} />
-}
-render(() => <App />, document.body)
-`
-
-/**
- * The members a Stage's features bring (the Stage round's Q18, Q19): `stageDrag` and `stageLists` given, a
- * ward that drags by its grip, a list's rows joining the scene by `stage.member()`, and a presence;
- * `t2-features`' counterpart until the cut, without its Batch, which is the Batch round's.
- */
-const threeMembersFeatures = (): string => `import { render } from "@solidjs/web"
-import { createStage, stageDrag, stageLists } from "@wardic/three/solid"
-import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from "three"
-const scene = new Scene()
-const piece = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: "#ff8a3d" }))
-const crate = piece()
-const handle = piece()
-crate.add(handle)
-scene.add(crate)
-const camera = new PerspectiveCamera(45, 1, 0.1, 100)
-const items = [piece(), piece(), piece()]
-const App = () => {
-  const stage = createStage({ renderer: () => new WebGLRenderer(), scene, camera, features: [stageDrag, stageLists] })
-  const dragged = stage.createWard(crate, { drag: "x" })
-  stage.createWard(handle, stage.createGrip(dragged))
-  const rows = stage.createWards(() => items, (row) => ({ subject: row.item }), stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
-  const label = piece()
-  const shown = stage.createPresence(() => 1, { subject: label }, stage.member(), { initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
-  return <div ref={stage}>{rows().length}{String(Boolean(shown()))}</div>
-}
-render(() => <App />, document.body)
-`
-
 /**
  * A scene, wards first (the Stage API rethink's Q35): `@wardic/solid/three`'s `createWard` and
- * `stage.attach`, one ward on its mesh. `t2-members`' counterpart, which takes its place once the members go.
+ * `stage.attach`, one ward on its mesh, no `<WardicStage>`. `t2-stage`'s counterpart on the entry that lives on.
  */
 const threeAttach = (): string => `import { render } from "@solidjs/web"
 import { createStage, createWard } from "@wardic/solid/three"
@@ -849,8 +808,8 @@ render(() => <App />, document.body)
 `
 
 /**
- * A scene's lists, presence, drag and grip, wards first: `t2-members-features`' counterpart. Its lists and
- * its grip are imports, and its drag the Stage's `stageDrag`, the one feature it gives.
+ * A scene's lists, presence, drag and grip, wards first: `t2-features`' counterpart, without its Batch, which is
+ * the Batch round's. Its lists and its grip are imports, and its drag the Stage's `stageDrag`, the one feature it gives.
  */
 const threeAttachFeatures = (): string => `import { render } from "@solidjs/web"
 import { createGrip, createPresence, createStage, createWard, createWards, stageDrag } from "@wardic/solid/three"
@@ -891,8 +850,8 @@ const PLAIN_OBJECTS_SOURCES: ReadonlyArray<string> = ["packages/object/src/Objec
  */
 const PAGE_POP_SOURCES: ReadonlyArray<string> = ["packages/dom/src/unstable/PresenceController.ts", "packages/dom/src/internal/layout-box.ts", "packages/dom/src/internal/appear-slot.ts"]
 
-/** What a scene's members apps must not ship: plain objects' renderer, and the page's pop measuring. */
-const MEMBERS_NOT_BUNDLED: ReadonlyArray<string> = [...PLAIN_OBJECTS_SOURCES, ...PAGE_POP_SOURCES]
+/** What a scene's wards-first apps must not ship: plain objects' renderer, and the page's pop measuring. */
+const SCENE_NOT_BUNDLED: ReadonlyArray<string> = [...PLAIN_OBJECTS_SOURCES, ...PAGE_POP_SOURCES]
 
 /**
  * The hooks' own sources, which an app that uses neither the hooks nor the main entry's `w.<tag>` (their
@@ -953,11 +912,9 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "t2-three", binding: "three-solid2", source: threePlain() },
   { name: "t2-stage", binding: "three-solid2", source: threeStage(), notBundled: PLAIN_OBJECTS_SOURCES },
   { name: "t2-features", binding: "three-solid2", source: threeFeatures(), notBundled: PLAIN_OBJECTS_SOURCES },
-  { name: "t2-members", binding: "three-solid2", source: threeMembers(), notBundled: MEMBERS_NOT_BUNDLED },
-  { name: "t2-members-features", binding: "three-solid2", source: threeMembersFeatures(), notBundled: MEMBERS_NOT_BUNDLED },
-  // A scene, wards first (the Stage API rethink's Q35): beside the members' until they go, with no budget yet.
-  { name: "t2-attach", binding: "three-solid2", source: threeAttach(), notBundled: MEMBERS_NOT_BUNDLED },
-  { name: "t2-attach-features", binding: "three-solid2", source: threeAttachFeatures(), notBundled: MEMBERS_NOT_BUNDLED },
+  // A scene, wards first (the Stage API rethink's Q35), in the members' apps' place.
+  { name: "t2-attach", binding: "three-solid2", source: threeAttach(), notBundled: SCENE_NOT_BUNDLED },
+  { name: "t2-attach-features", binding: "three-solid2", source: threeAttachFeatures(), notBundled: SCENE_NOT_BUNDLED },
 ]
 
 // `--only a,b` (probe: hooks-first): build those apps alone, for a question about a few of them. Not the gate.

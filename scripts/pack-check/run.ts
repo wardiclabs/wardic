@@ -21,8 +21,8 @@
  *    - `object-vite`: a plain object on frames the page pumps (#882);
  *    - `three-vite`: a mesh's shared material faded on them, its production build checked for no dev-only
  *      code, the shared-material warning (#883);
- *    - `three-solid`: `@wardic/three/solid` in a Solid 2 app, a Stage, a ward and a Frame effect, on the
- *      one `@wardic/solid` it takes as a peer (1.3, #564).
+ *    - `three-solid`: `@wardic/solid/three` in a Solid 2 app, a Stage, a ward attached and a Frame effect, on
+ *      the one `@wardic/three` it takes as a peer (1.3, #564; the Stage API rethink's step 8).
  *    `solid2-start` and `three-vite` list only the `@wardic/*` package they use, as an app does, and no
  *    `effect`: the rest reach them as that package's dependencies (#1066). `solid2-start` is installed by npm,
  *    pnpm, yarn (which installs no peers) and bun, `three-vite` by npm and yarn. `solid2-compiled` and
@@ -176,9 +176,9 @@ const ALL: ReadonlyArray<Fixture> = [
   { name: "object-vite", installs: ["core", "object"], ssr: false, drag: false },
   THREE_VITE,
   { ...THREE_VITE, name: "three-vite-yarn", source: THREE_VITE.name, manager: "yarn" },
-  // `@wardic/three/solid` in a Solid 2 app on Vite (1.3, #564): a ward on a mesh, under a Stage on a stand-in renderer, faded
-  // onto `#enter` by a Frame effect; `@wardic/solid` the app's own, through `@wardic/three`'s peer. Its `effect` too, one
-  // copy with both packages' (#1066).
+  // `@wardic/solid/three` in a Solid 2 app on Vite (1.3, #564; the Stage API rethink's step 8): a ward attached to a mesh
+  // on a Stage over a stand-in renderer, faded onto `#enter` by a Frame effect; `@wardic/three` the app's own, through
+  // `@wardic/solid`'s peer. Its `effect` too, one copy with both packages' (#1066).
   { name: "three-solid", installs: ["core", "dom", "solid", "object", "three"], lists: ["solid", "three"], oneEffect: true, ssr: false, drag: false, devOnly: "other meshes share" },
 ]
 
