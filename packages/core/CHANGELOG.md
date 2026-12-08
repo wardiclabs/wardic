@@ -1,5 +1,17 @@
 # @wardic/core
 
+## 1.5.0-next.7
+
+### Minor Changes
+
+- d162d64: Focus within. `Recognizer.focus` takes `within: true`, which counts a focus on the target or on anything inside it. A move between two elements inside it stays focused: the feed's blur says so (`FocusLikeEvent.staysWithin`), and the focus after it decides. A new gesture layer, `whileFocusWithin` (`VariantTree.GestureLayer`'s `focusedWithin`), sits just under `whileFocus`, which wins a key both set. Variant children take its label as they take `whileFocus`'s. Motion has no focus within: it's Wardic's own.
+
+### Patch Changes
+
+- 7acda54: `@wardic/core/unstable/DiscretePairs`, a binding's teller of a key's Discrete pair: a pair no kind reads both ends of, which switches to its target at the first frame. A leg's planner and a Key rule's `next` tell it, with the key and the registry's `resolve`, so the teller can ask which ends a kind reads on its own (`DiscretePairs.isDiscrete`). It has no teller by default, so a binding gives one in development alone. The spine passes on the one its `diagnostics` hold (`SpineDiagnostics.discretePairs`), and so does a presence record's exit (`PresenceRecord.discretePairs`). `WARDIC_CANT_BLEND`'s entry in the diagnostics reference now covers both of its causes: units or shapes that differ, and no interpolator that reads both ends.
+- aa185b0: Under reduced motion, a leave can hold its positional keys where they are. A reduced-motion snap leg now says where it lands (`RetargetLegs.Snap.reducedEnd`), and `RetargetLegs.heldOnLeave` splits a leave's legs into those snaps and the legs that move the rest. The spine's new `leaving` option, read at each Retarget, holds the snaps and lands them as the leave's other keys land, so the run still ends where its target says. A variant context's new `leaving` tells a Variant child its parent is leaving (`VariantTree.leavingWith`), so a child that takes the parent's names holds its keys too. A leave of positional keys alone lands at once, as before. Motion's exits snap as any run does: this is Wardic's own.
+- 89653b4: `@wardic/core/unstable/VariableValues` takes an Environment's `isUnread`: a value it can't read yet, but will once something it loads arrives. A change with such a value at either end runs through its Subject's Key rule, as one with a Variable value does (#1106).
+
 ## 1.5.0-next.6
 
 ## 1.5.0-next.5
