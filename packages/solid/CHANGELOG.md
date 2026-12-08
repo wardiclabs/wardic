@@ -1,5 +1,91 @@
 # @wardic/solid
 
+## 3.0.0-next.8
+
+### Major Changes
+
+- cacd8d3: A Stage's members and a Stage's hooks alone are gone: a scene is wards first, on `@wardic/solid/three` (solid-next, a prerelease to try; the Stage API rethink).
+
+  - **Removed from `@wardic/solid`,** and from its deprecated alias `@wardic/solid/unstable/v2`: `stageMembersOf`, `stageListsOf` and `stageGripsOf`, with `StageMembers`, `StageListMembers`, `StageGripMembers` and `StageGripOf`; `wardOnStage`, `createHoverOnStage`, `createPressOnStage` and `createDragOnStage`; `stageSceneObject`, with `StageMembership`, `SceneWard`, `SceneObjectEvent`, `SceneObjectEvents` and `SceneObjectExit`. From `@wardic/solid/hooks`, the type `StagePresenceSource`.
+  - **What a scene uses:** `@wardic/solid/three`'s `createWard` and `stage.attach(ward, subject, { parent, dispose })`, with its `createWards`, `createPresence`, `createGrip`, `createFrameEffect` and `animate`.
+  - **What stays for another Environment's package:** the `Stage` interface and its types, `stageWard` and `StageWardEnvironment`, `StageGraph`, `WardicStage`, `createBatchOnStage`, `createRuneOnStage` and `createRuneWithOnStage`. What a wards-first Stage's `attach` is built from isn't exported yet, so `@wardic/solid/three` is the one Environment wards first.
+  - **`@wardic/solid`'s own `ward(subject, config)`, `createHover`, `createPress`, `createDrag` and `createFrameEffect`** still take a Stage's Subject under a `<WardicStage>`, a wards-first Stage's too.
+  - **Development's messages** for a scene's Subject or ward handed to the page's hooks point at the scene's own hook of the same name, and a scene's grip's say `createGrip(row)`.
+
+### Minor Changes
+
+- cbd3bbb: A scene's misuses have diagnostic codes, and `@wardic/solid` ships a skill for a three.js scene (solid-next, a prerelease to try; the Stage API rethink).
+
+  - **Twelve codes,** each with a page on next.wardic.dev and a section in the `wardic-diagnostics` skill, under "Scenes": `WARDIC_NOT_A_SCENE_WARD`, `WARDIC_WARD_ATTACHED_TWICE`, `WARDIC_SUBJECT_HAS_A_WARD`, `WARDIC_SCENE_KEY_NOT_CARRIED`, `WARDIC_PRESENCE_AFTER_ATTACH`, `WARDIC_ATOM_BEFORE_ATTACH`, `WARDIC_FRAME_EFFECT_WITHOUT_STAGE`, `WARDIC_FRAME_EFFECT_TWO_STAGES`, `WARDIC_GRIP_ROW_NOT_ATTACHED`, `WARDIC_SUBJECT_IN_NO_SCENE`, `WARDIC_STAGE_DRAG_NOT_GIVEN` and `WARDIC_SUBJECT_NOWHERE_TO_JOIN`. A scene's presence given a ward with a `show` is `WARDIC_PRESENCE_WARD_HAS_SHOW`, the page's code. In development each error's message is as it was, with its code first, and it's on Solid's diagnostics channel; a production build throws the message alone, as before, so a scene's bundle is no larger.
+  - **A Subject attached in no scene** is reported on Solid's diagnostics channel as the others are, where it was a bare `console.warn`.
+  - **`wardic-solid-three`,** in `node_modules/@wardic/solid/skills/`: a scene's words, its rules, each with what catches it, and the steps of writing one. `wardic-migrate` gains a section mapping a 2.x scene (`@wardic/three/solid`, `ward(mesh, config)`, `createSceneObject`, a Stage's members) to it, and `wardic-solid` points at it.
+
+- 4fe5535: `@wardic/solid/three`, a new entry: a three.js scene for Solid 2's hooks, wards first. A scene's ward is made as a page's is, with no Stage and no Subject, and its Stage's `attach` gives it both:
+
+  ```tsx
+  import { createStage, createWard } from "@wardic/solid/three";
+
+  const vase = createWard({ whileHover: { y: 0.12 } });
+  const stage = createStage({ renderer, scene, camera });
+  stage.attach(vase, piece);
+  ```
+
+  - **`createWard(...runes)`** and `createRune`, as on the page. Before a ward is attached nothing moves: a read gives its runes' `initial` for that name, else the key's identity, else `undefined`; `next`, `each`, `when` and `on` wait; and `animate(ward, …)` starts nothing, resolves at once and says so once in development.
+  - **`stage.attach(ward, subject, options?)`** is the only way a ward gets its Subject, what's attached first: at once, until the owner it's called under ends. One Subject a ward and one ward a Subject; the Subject may be an accessor.
+  - **Coming and going:** a `show` ward's Subject is hidden (`visible = false`) once its exit has landed and shown again as it comes back; one whose `show` is off from the start is hidden at once. `visible` is otherwise the app's: it isn't written as a ward is attached, nor as its component ends. Given `parent`, it joins that object while it's on show and leaves once its exit has landed; `dispose: true` then disposes its geometries and materials.
+  - **The Stage:** the ref that mounts its canvas, `attach`, `invalidate`, `wardic`, and `scene()`, `camera()` and `canvas()`.
+  - **`animate(ward, target, options?)`**, or a sequence whose steps are wards.
+
+  `@wardic/three` and `three` are optional peers: an app with no scene installs neither. `@wardic/three/solid` and its Stage's members stay as they are for now.
+
+### Patch Changes
+
+- 6fccc97: `@wardic/solid/three`'s drag and grips.
+
+  - **A ward given `drag` drags on a Stage given `stageDrag`:** `createStage({ …, features: [stageDrag] })`, which the entry exports. A scene that drags nothing carries none of drag's code. On a Stage given none, attaching a ward that drags is an error in development, naming the feature.
+  - **`createGrip(row)`** is an import: a rune for the grip's own ward. A press on its Subject starts `row`'s drag, and while it's on show `row` drags from its grips alone.
+
+- 343f894: `@wardic/solid/three`'s `createFrameEffect`, and a Stage's Frame effects in the order they were made.
+
+  - **`createFrameEffect(compute, apply)`** is an import, and runs in the frame of the Stage of the ward `compute` reads: `createFrameEffect(vase.read("y"), …)`, or a compute that reads one. Its wards are found once, as it's made, and any read of a ward counts, its state's too (`vase.hovering()`). One that reads no ward names its Stage first, `createFrameEffect(stage, compute, apply)`; one whose wards are on two Stages is an error, at the attach that makes it so. One whose owner has ended before its ward is attached is never made.
+  - **A Stage's Frame effects run in the order they were made,** whichever wards they read and whenever each ward was attached: one made before its ward had a Stage takes its place among the others as that ward is attached.
+  - **`animate`** takes a sequence whose steps are wards, and refuses a Subject as it is, as a step or alone: a mesh that's only animated gets a ward, `createWard()`, attached.
+
+  In core, `FrameEffects` gains `addMade(effect, made)`, for an effect added later than it was made: `made` says when that was, by a count its adder keeps, and the effect runs after every one made before it and before every one made after, however late it's added. `add(effect)` is as it was, in what it takes and what it costs: its effects run after every one `addMade` took, in the order added. A Stage's Frame effects carry `addMade` beside `add` and `request` (`@wardic/object`'s Stage Environment, `@wardic/three`'s Stage, and the Stage contract in `@wardic/solid`), so a Stage of your own adds it.
+
+- 64184d2: `@wardic/solid/three`: a scene's component hydrates.
+
+  - **A scene rendered on a server and hydrated left what came after it dead.** Solid matches a server's element to its component by an id counted off its owner, and a memo, an effect or a root made under that owner each takes one. A server's scene makes none of them; a browser's Stage (its wait for the page to settle), a ward with a `show`, a list's rows and a presence each made some, so every element after the scene's hooks asked for an id the server never wrote: a hydration error where the Stage's renderer is a factory, and elsewhere "Hydration key miss", the scene's canvas mounted in a copy off the page and a button after it taking no clicks. What a Stage and an attach make in a browser is made under an owner that counts ids of its own, so a scene's hooks take the ids a server's do, and the page is claimed.
+  - **`createFrameEffect` runs nothing on a server.** Its compute was run once there, to find its wards.
+
+- 3a6f05c: `@wardic/solid/three`: a ward that follows the one above its Subject by variants finds that ward from the attach when its Subject comes on show later (`stage.attach(ward, subject, { parent })` with the ward's `show` off at first). It followed no one until its Subject had joined the scene, so it was drawn a frame at its own values before it moved to the name handed down, and a development build reported `EFFECT_RELAY_TEAR`.
+- fc5cdb2: `@wardic/solid/three`'s lists and presence, with the page's arguments.
+
+  - **`createWards(list, ...runes)`** makes a row's ward for each item, and **`stage.attach(rows, (row) => subject, options?)`**, the call a ward is attached by, gives each its Subject as the row is made: with `parent`, the row's Subject joins it and leaves once its exit has landed; without, a row that goes is hidden. A row's ward has its `stage()`. Before the attach the list has no rows.
+  - **`createPresence(ward, value)`** shows one value at a time on one ward: the last value's Subject leaves before the next one's enters. It returns the value on show, for the ward's Subject to follow: `stage.attach(ward, () => SHAPES[shown()], { parent })`. It takes a value, or `{ value, key }`: a value made again under its key is the same value, and nothing leaves. Call it before the ward is attached, on a ward with no `show` of its own, once: anything else is an error.
+  - A list's rows are attached once at a time, and again once their attach has ended. A row's ward that drags is one `createGrip(row)` takes.
+  - Neither needs a feature given to `createStage`: a scene with no list carries none of the lists' code.
+  - A list's rows are checked by the Subject each row is given, as a ward's runes are: a name a light doesn't take is an error on the `attach` line, on the rows.
+
+- 50850bb: `@wardic/solid/three`'s runes, and what a ward's Subject takes checked where it's attached.
+
+  - **A rune's `ref` is handed its Stage after its Subject:** `ref: (mesh, stage) => …`, run once its Subject is on show and undone once it isn't.
+  - **`createRuneWith(rune, api)`** takes a scene's rune's keys: its `ref` is handed its Stage, and it takes no `subject`.
+  - **A function rune is called as its ward is made,** with the ward itself: its `when`, `on`, `next`, `read` and `stage()` taken in its body are the ward's own once it's attached, and its `drag.onSample` and `drag.onPress` hear its Subject's drag and press. Read what it gives where it's followed (an effect, a memo, a target's accessor): a rune's body is its component's.
+  - **A target's names are checked on the attach line.** A rune written alone names any scene value; `stage.attach(ward, light)` is an error when the ward's runes name a value a light doesn't take, and the error's last line is the name: `"roughness" isn't a value this Subject animates`.
+  - **A function rune's names are checked too,** by the config its function gives, on a Stage's ward as on a scene's. A light given a function rune that names `roughness` was taken without a word; it's a type error now.
+
+- 2c6c494: `@wardic/solid/three` stands on `@wardic/three`'s runtime alone, and carries a scene's Batches.
+
+  - **Its Stage is its own.** `createStage`'s Host loop, its pointer input and its canvas, `TestStage`, and `stageDrag` are this entry's now, built on `@wardic/three`'s runtime, input, drag and test Stage; it no longer goes through `@wardic/three/solid`.
+  - **A scene's Batches:** `createBatch({ object | instances, … })`, `stageBatches` and `<WardicStage value={stage}>`, as they were in `@wardic/three/solid`. A `<WardicStage>` is for a scene's Batches alone here: a scene's wards need none.
+  - **Types:** `StageFeature`, `StageParts`, `StageView`, `StageOptions`, `AdoptOptions` and `RendererLike`. A feature gives a drag or Batches; a scene's lists, presence and grips are imports. Importing the entry types three's objects as a Stage's Subjects.
+  - **A Subject given `parent` joins before its ward starts,** where its ward has it on show from the start. A ward with variants that follows the ward above its Subject found none there, joining after it had started, and skipped the name that ward's `initial` hands down: a child began at its own values and not at the parent's starting variant.
+
+- Updated dependencies [343f894]
+  - @wardic/core@1.5.0-next.8
+  - @wardic/dom@1.5.0-next.8
+
 ## 3.0.0-next.7
 
 ### Minor Changes

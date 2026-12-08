@@ -1,6 +1,6 @@
 {
   "name": "@wardic/foldkit",
-  "version": "1.5.0-next.7",
+  "version": "1.5.0-next.8",
   "description": "Wardic for Foldkit: Motion's animations on Foldkit's views, as Effect.",
   "keywords": [
     "animation",

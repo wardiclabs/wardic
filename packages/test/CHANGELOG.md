@@ -1,5 +1,12 @@
 # @wardic/test
 
+## 1.5.0-next.8
+
+### Patch Changes
+
+- Updated dependencies [343f894]
+  - @wardic/core@1.5.0-next.8
+
 ## 1.5.0-next.7
 
 ### Patch Changes

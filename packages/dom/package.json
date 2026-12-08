@@ -1,6 +1,6 @@
 {
   "name": "@wardic/dom",
-  "version": "1.5.0-next.7",
+  "version": "1.5.0-next.8",
   "description": "The browser environment for Wardic: its clock, renderer, input, probe and projection system, as Effect Layers.",
   "keywords": [
     "animation",
