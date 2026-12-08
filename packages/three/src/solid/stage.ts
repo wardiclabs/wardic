@@ -333,7 +333,7 @@ export const inertStage = (features: ReadonlyArray<StageFeature<object>> = []): 
       animate: (): never => {
         throw new Error("A Stage animates nothing on a server: call animate in the browser, in an event or once the page has settled.")
       },
-      frameEffects: { add: () => constVoid, request: constVoid },
+      frameEffects: { add: () => constVoid, addMade: () => constVoid, request: constVoid },
       input: NO_INPUT,
       invalidate: constVoid,
       wardic: undefined,

@@ -218,29 +218,63 @@ it("FE10: an effect that throws every frame is reported once a run, again after 
 it("FE11: an effect told when it was made runs after those made before it, however late it's added; one told nothing, after them all", () => {
   const { effects } = counted()
   const heard: Array<string> = []
-  effects.add(() => void heard.push("made 2"), 2)
-  effects.add(() => void heard.push("made 5"), 5)
+  effects.addMade(() => void heard.push("made 2"), 2)
+  effects.addMade(() => void heard.push("made 5"), 5)
   effects.add(() => void heard.push("told nothing"))
-  effects.add(() => void heard.push("made 1, added late"), 1)
-  effects.add(() => void heard.push("made 3"), 3)
+  effects.addMade(() => void heard.push("made 1, added late"), 1)
+  effects.addMade(() => void heard.push("made 3"), 3)
   effects.add(() => void heard.push("told nothing, later"))
   effects.run(0)
   expect(heard).toEqual(["made 1, added late", "made 2", "made 3", "made 5", "told nothing", "told nothing, later"])
 })
 
+it("FE14: `add` reads its effect alone: handed more, as a list's `forEach` hands it, it's the order added", () => {
+  const { effects } = counted()
+  const heard: Array<string> = []
+  effects.add(() => void heard.push("first"))
+  // A list's own walk hands each callback its index and the list beside the item.
+  const each: ReadonlyArray<(time: number) => void> = [() => void heard.push("second"), () => void heard.push("third")]
+  each.forEach(effects.add)
+  effects.run(0)
+  expect(heard).toEqual(["first", "second", "third"])
+})
+
 it("FE12: one made early and added during a run waits for the next, and takes its place then; a removed one leaves the rest in order", () => {
   const { effects } = counted()
   const heard: Array<string> = []
-  effects.add(() => {
+  effects.addMade(() => {
     heard.push("made 2")
-    if (heard.length === 1) effects.add(() => void heard.push("made 1, added in the run"), 1)
+    if (heard.length === 1) effects.addMade(() => void heard.push("made 1, added in the run"), 1)
   }, 2)
-  const removeThree = effects.add(() => void heard.push("made 3"), 3)
-  effects.add(() => void heard.push("made 4"), 4)
+  const removeThree = effects.addMade(() => void heard.push("made 3"), 3)
+  effects.addMade(() => void heard.push("made 4"), 4)
   effects.run(0)
   expect(heard, "the run it was added in goes on as it was").toEqual(["made 2", "made 3", "made 4"])
   heard.length = 0
   removeThree()
   effects.run(16)
   expect(heard).toEqual(["made 1, added in the run", "made 2", "made 4"])
+})
+
+it("FE13: a run that removes one and takes others in settles both at its end; one added and removed in the same run never runs", () => {
+  const { effects } = counted()
+  const heard: Array<string> = []
+  let removeFour: () => void = () => undefined
+  effects.addMade(() => {
+    heard.push("made 2")
+    if (heard.length !== 1) return
+    removeFour()
+    effects.addMade(() => void heard.push("made 1, added in the run"), 1)
+    const removeGone = effects.addMade(() => void heard.push("made 0, added and removed in the run"), 0)
+    removeGone()
+    effects.add(() => void heard.push("told nothing, added in the run"))
+  }, 2)
+  effects.addMade(() => void heard.push("made 3"), 3)
+  removeFour = effects.addMade(() => void heard.push("made 4"), 4)
+  effects.add(() => void heard.push("told nothing"))
+  effects.run(0)
+  expect(heard, "the run goes on, without the one removed before its turn").toEqual(["made 2", "made 3", "told nothing"])
+  heard.length = 0
+  effects.run(16)
+  expect(heard).toEqual(["made 1, added in the run", "made 2", "made 3", "told nothing", "told nothing, added in the run"])
 })

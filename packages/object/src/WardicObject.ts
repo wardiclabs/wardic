@@ -224,8 +224,8 @@ export interface Options {
 export interface StageEnvironment extends Imperative.AnimateEnv {
   /** Where each key of a Subject starts: its Environment's Base-value links. */
   readonly startLinksOf: (subject: object) => Spine.StartLinks
-  /** Its Frame effects: what `afterWrites` adds to, and how one asks for a frame. */
-  readonly frameEffects: Pick<FrameEffects.FrameEffects, "add" | "request">
+  /** Its Frame effects: what `afterWrites` adds to, how one made earlier than it's added takes its place (`addMade`), and how one asks for a frame. */
+  readonly frameEffects: Pick<FrameEffects.FrameEffects, "add" | "addMade" | "request">
 }
 
 /** A runtime: what animates objects on one Host loop. */

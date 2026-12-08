@@ -367,8 +367,12 @@ export interface Stage {
    * place on the Stage, which takes its hook wards too, so it has the member's type.
    */
   readonly animate: StageAnimateOf
-  /** Its Frame effects: run in its Host loop after Wardic's writes, before it renders; `request` asks a loop that draws on demand for a frame. */
-  readonly frameEffects: Pick<FrameEffects.FrameEffects, "add" | "request">
+  /**
+   * Its Frame effects: run in its Host loop after Wardic's writes, before it renders; `request` asks a loop
+   * that draws on demand for a frame. `addMade` is for one added later than it was made, a scene's, made
+   * before its ward had a Stage.
+   */
+  readonly frameEffects: Pick<FrameEffects.FrameEffects, "add" | "addMade" | "request">
   /** Its pointer input, for a sensor given one of its Subjects. */
   readonly input: InputSource.InputSource["Service"]
   /** What it drags its Subjects with: a ward's `drag` with none is an error in development. */

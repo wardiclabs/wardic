@@ -1,5 +1,7 @@
 ---
 "@wardic/core": patch
+"@wardic/object": patch
+"@wardic/three": patch
 "@wardic/solid": patch
 ---
 
@@ -9,4 +11,4 @@
 - **A Stage's Frame effects run in the order they were made,** whichever wards they read and whenever each ward was attached: one made before its ward had a Stage takes its place among the others as that ward is attached.
 - **`animate`** takes a sequence whose steps are wards, and refuses a Subject as it is, as a step or alone: a mesh that's only animated gets a ward, `createWard()`, attached.
 
-In core, `FrameEffects.add(effect, made?)` takes when the effect was made, by a count its adder keeps: it runs after every effect made before it and before every one made after, however late it's added. One told nothing runs after every one that was, in the order added, as before.
+In core, `FrameEffects` gains `addMade(effect, made)`, for an effect added later than it was made: `made` says when that was, by a count its adder keeps, and the effect runs after every one made before it and before every one made after, however late it's added. `add(effect)` is as it was, in what it takes and what it costs: its effects run after every one `addMade` took, in the order added. A Stage's Frame effects carry `addMade` beside `add` and `request` (`@wardic/object`'s Stage Environment, `@wardic/three`'s Stage, and the Stage contract in `@wardic/solid`), so a Stage of your own adds it.

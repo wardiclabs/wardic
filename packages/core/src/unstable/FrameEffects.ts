@@ -1,8 +1,8 @@
 /**
  * An Environment's **Frame effects** (CONTEXT.md): an app's own code, run at the end of each frame the
  * Environment draws, after Wardic's writes for it, in the order the effects were added: or, for one
- * added later than it was made, in the order they were made, where its adder says when that was. A scene
- * runs them in its Host loop before it renders; `@wardic/dom`, before its frame is drawn. The Environment
+ * added later than it was made (`addMade`), in the order they were made, its adder saying when that was. A
+ * scene runs them in its Host loop before it renders; `@wardic/dom`, before its frame is drawn. The Environment
  * calls {@link FrameEffects.run} at its frame's end, and gives `make` its way to ask for a frame, so an
  * effect whose inputs changed is run on a frame nothing else asked for.
  *
@@ -22,6 +22,7 @@
 // while an animation runs, and the gate flushes only what was written, so a frame where an effect's only
 // input moved (`createTime()`, an every-frame `controls.update()`) has neither.
 import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Clock from "../Clock.ts"
 import * as FrameLoop from "../FrameLoop.ts"
@@ -40,14 +41,15 @@ export interface FrameEffectsOptions {
 
 /** An Environment's Frame effects: an ordered list it runs at each frame's end. */
 export interface FrameEffects {
+  /** Run `effect` at the end of each frame from now on, after those added before it. Returns its remover. */
+  readonly add: (effect: (time: number) => void) => () => void
   /**
-   * Run `effect` at the end of each frame from now on, after those added before it. Returns its remover.
-   *
-   * `made` says when it was made, by a count its adder keeps, for an effect added later than it was
-   * made: it runs after every effect made before it and before every one made after, however late it's
-   * added. One told nothing runs after every one that was, in the order added.
+   * `add`, for an effect added later than it was made: `made` says when that was, by a count its adder
+   * keeps. It runs after every effect made before it and before every one made after, however late it's
+   * added, and before every one `add` took, which run after them all in the order added. A method of its
+   * own, so `add` is the push it always was, whoever calls it and with whatever beside its effect.
    */
-  readonly add: (effect: (time: number) => void, made?: number) => () => void
+  readonly addMade: (effect: (time: number) => void, made: number) => () => void
   /** Ask for a frame whose end runs the effects, though nothing else asks for one: an input of one changed. */
   readonly request: () => void
   /** Whether a frame is asked for: a `request()` since the last `run`. */
@@ -56,11 +58,12 @@ export interface FrameEffects {
   readonly run: (time: number) => void
 }
 
-/** An effect in the list, and whether it's still in it. */
+/**
+ * An effect in the list, and whether it's still in it. These two and no more: the frame's loop reads
+ * every entry, and a third field, a number told to few, cost it 30% to 90% a frame (see `madeAt`).
+ */
 interface Entry {
   readonly effect: (time: number) => void
-  /** When it was made, by its adder's count: after every count where it was told none. */
-  readonly made: number
   live: boolean
 }
 
@@ -74,7 +77,9 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
   // In order: the per-frame path, a plain array and loops, nothing allocated a frame.
   const entries: Array<Entry> = []
   let running = false
-  let removedInRun = 0
+  // What a run leaves to do once it's over: an entry removed in it, and one waiting on its end. One count
+  // for both, so the frame's path checks once: a second check there cost 5% to 10% a frame.
+  let unsettled = 0
   let asked = false
   // #979 group I, row 22 (ADR-0074 decision 3): a run of throws is reported once, at its first. A throw is
   // its run's first unless the entry threw at the run before, so a frame it returns from ends the run. The
@@ -83,6 +88,11 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
   // on the entry written in the catch 3% (group I's microbench); this one nothing.
   let runs = 0
   const threwAt = new Map<Entry, number>()
+  // When each was made, for those told: kept here and off the entry, read as one is added and never in a
+  // frame. On the entry it made every entry a size larger, and the loop over a hundred thousand empty
+  // effects 30% to 90% slower in Bun, told or not (bench:three's `afterWrites x100`; the same field on
+  // the entries of the code before it, alone, cost as much).
+  const madeAt = new Map<Entry, number>()
 
   /** The entries no longer live taken out, in place, keeping the rest's order. */
   const compact = (): void => {
@@ -94,42 +104,69 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
     entries.length = kept
   }
 
-  /** `entry` in its place: after every one made before it or with it, so those told nothing keep the order added. */
-  const place = (entry: Entry): void => {
+  /** When `entry` was made: after every count where it was told none. */
+  const madeOf = (entry: Entry): number => {
+    const made = madeAt.get(entry)
+    if (Predicate.isUndefined(made)) return Number.POSITIVE_INFINITY
+    return made
+  }
+
+  /** `entry`, made at `made`, in its place: after every one made before it or with it. */
+  const place = (entry: Entry, made: number): void => {
     let at = entries.length
-    while (at > 0 && entries[at - 1].made > entry.made) at--
-    if (at === entries.length) {
-      entries.push(entry)
-      return
-    }
+    while (at > 0 && madeOf(entries[at - 1]) > made) at--
     entries.splice(at, 0, entry)
   }
-  // Those added in a run with a place before its end: placed once it's over, the run going on as it was.
+  // Those told when they were made and added in a run: placed once it's over, the run going on as it was.
   const waiting: Array<Entry> = []
 
-  /** `entry` taken in: placed now, or once the run it was added in is over where its place is before that run's end. */
-  const enter = (entry: Entry): void => {
-    // One whose place is the end is past the run's count already, and waits for the next as it is.
-    if (running && entries.length > 0 && entries[entries.length - 1].made > entry.made) {
+  /** `entry`, told it was made at `made`, taken in: placed now, or once the run it's added in is over. */
+  const enter = (entry: Entry, made: number): void => {
+    madeAt.set(entry, made)
+    if (running) {
       waiting.push(entry)
+      unsettled++
       return
     }
-    place(entry)
+    place(entry, made)
   }
 
-  const add: FrameEffects["add"] = (effect, made = Number.POSITIVE_INFINITY) => {
-    const entry: Entry = { effect, made, live: true }
-    enter(entry)
-    return () => {
-      if (!entry.live) return
-      entry.live = false
-      threwAt.delete(entry)
-      if (running) {
-        removedInRun++
-        return
-      }
-      compact()
+  /** A run's end: the entries removed in it taken out, then those that waited on it placed. */
+  const settle = (): void => {
+    unsettled = 0
+    compact()
+    for (let i = 0; i < waiting.length; i++) {
+      const entry = waiting[i]
+      if (entry.live) place(entry, madeOf(entry))
     }
+    waiting.length = 0
+  }
+
+  /** `entry` out of the list: at once, or as the run it's removed in ends. Twice is nothing. */
+  const remove = (entry: Entry): void => {
+    if (!entry.live) return
+    entry.live = false
+    threwAt.delete(entry)
+    madeAt.delete(entry)
+    if (running) {
+      unsettled++
+      return
+    }
+    compact()
+  }
+
+  // The push it was before an effect could be told when it was made: an argument beside its effect read
+  // here, and one check of it, cost 18% an add (a hundred thousand of them, Bun), so that has `addMade`.
+  const add: FrameEffects["add"] = (effect) => {
+    const entry: Entry = { effect, live: true }
+    entries.push(entry)
+    return () => remove(entry)
+  }
+
+  const addMade: FrameEffects["addMade"] = (effect, made) => {
+    const entry: Entry = { effect, live: true }
+    enter(entry, made)
+    return () => remove(entry)
   }
 
   const request: FrameEffects["request"] = () => {
@@ -157,21 +194,11 @@ export const make = (options: FrameEffectsOptions): FrameEffects => {
       }
     } finally {
       running = false
-      if (removedInRun > 0) {
-        removedInRun = 0
-        compact()
-      }
-      if (waiting.length > 0) {
-        for (let i = 0; i < waiting.length; i++) {
-          const entry = waiting[i]
-          if (entry.live) place(entry)
-        }
-        waiting.length = 0
-      }
+      if (unsettled > 0) settle()
     }
   }
 
-  return { add, request, requested: () => asked, run }
+  return { add, addMade, request, requested: () => asked, run }
 }
 
 /**

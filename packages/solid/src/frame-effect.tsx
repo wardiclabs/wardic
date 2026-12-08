@@ -91,7 +91,8 @@ export type FrameEffectOf = <T>(compute: () => T, apply: (value: T) => void | ((
 export const createFrameEffect: FrameEffectOf = (compute, apply) => {
   if (isServer) return
   // Under a Stage, its Host loop's (#884's PR 3); else the DOM provider's.
-  frameEffectIn(effectsHere(), compute, apply)
+  const effects = effectsHere()
+  frameEffectIn(effects, compute, apply, effects.add)
 }
 
 /**
@@ -100,20 +101,25 @@ export const createFrameEffect: FrameEffectOf = (compute, apply) => {
  */
 export const stageFrameEffect =
   (stage: Pick<Stage, "frameEffects">): FrameEffectOf =>
-  (compute, apply) =>
-    stageFrameEffectMade(stage, compute, apply, undefined)
+  (compute, apply) => {
+    if (isServer) return
+    frameEffectIn(stage.frameEffects, compute, apply, stage.frameEffects.add)
+  }
 
 /**
  * A Frame effect on `stage`'s own Frame effects, in its place among them by when it was made, `made`: one
  * made before its ward had a Stage, and added as its ward is attached (the Stage API rethink's Q25).
  */
-export const stageFrameEffectMade = <T,>(stage: Pick<Stage, "frameEffects">, compute: () => T, apply: (value: T) => void | (() => void), made: number | undefined): void => {
+export const stageFrameEffectMade = <T,>(stage: Pick<Stage, "frameEffects">, compute: () => T, apply: (value: T) => void | (() => void), made: number): void => {
   if (isServer) return
-  frameEffectIn(stage.frameEffects, compute, apply, made)
+  frameEffectIn(stage.frameEffects, compute, apply, (run) => stage.frameEffects.addMade(run, made))
 }
 
-/** A Frame effect on `effects`: `apply` run in their frame each time `compute`'s value is new. `made`, when it was made, where it's added later. */
-const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "request">, compute: () => T, apply: (value: T) => void | (() => void), made?: number): void => {
+/** How a Frame effect's run joins its Frame effects, giving its remover: their `add`, or their `addMade` with when it was made. */
+type Adding = (run: (time: number) => void) => () => void
+
+/** A Frame effect on `effects`, joined by `add`: `apply` run in their frame each time `compute`'s value is new. */
+const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "request">, compute: () => T, apply: (value: T) => void | (() => void), add: Adding): void => {
   let due = false
   let value: T
   let cleanup: (() => void) | undefined
@@ -131,7 +137,7 @@ const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "req
     },
     CLIENT_ONLY,
   )
-  const remove = effects.add(() => {
+  const remove = add(() => {
     // What this frame moved, a Live value's signal among it, given to Solid now (see the header).
     flush()
     if (!due) return
@@ -148,7 +154,7 @@ const frameEffectIn = <T,>(effects: Pick<FrameEffects.FrameEffects, "add" | "req
       failing = true
       throw defect
     }
-  }, made)
+  })
   onCleanup(() => {
     remove()
     const ending = cleanup

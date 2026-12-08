@@ -60,6 +60,7 @@ const fakeStage = () => {
         effects.push(effect)
         return () => void effects.splice(effects.indexOf(effect), 1)
       },
+      addMade: () => () => undefined,
       request: () => void requests++,
     },
     input: {} as InputSource.InputSource["Service"],

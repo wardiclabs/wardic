@@ -372,7 +372,7 @@ describe("sensors on Solid 2: refs that are their readings", () => {
         throw new Error("SN12 wards nothing")
       },
       animate: () => undefined as never,
-      frameEffects: { add: () => () => undefined, request: () => undefined },
+      frameEffects: { add: () => () => undefined, addMade: () => () => undefined, request: () => undefined },
       input,
     }
     let breaks = true
