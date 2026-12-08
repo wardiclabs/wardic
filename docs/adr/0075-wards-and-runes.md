@@ -123,3 +123,13 @@ This ADR records Q1, Q2, Q7 to Q11, and Q19 of #1038's grill. ADR-0076 records t
 - #966's other open questions (the names; `show` against presence; the follow rule; `exit`'s default; Features fetched on first use) belong to the Solid 2 rework's grill;
 - the modules' names;
 - `@wardic/object`'s declaration, which comes with the layer's build.
+
+## Amendment (#1124, 2026-12-08): the layer is core's Rune and Ward, built from the Effect UI session
+
+The layer decision 7 gave the Solid session never reached core: solid-next's hooks hold the join and the ward (`packages/solid/src/hooks/rune.ts`, `ward.ts`). With the hooks largely done, the owner moved it into core from the Effect UI session, shaped as Effect shapes its own data types. #1124's grill (2026-12-08, Q1–Q25) is ADR-0078. What changes here:
+
+- **Decision 2:** a rune holding an accessor or a getter is no longer Solid's alone. A key's value in core's `Rune` may be a value, a `Reactivity.Accessor` or a getter, read through each binding's Reactivity: Solid tracks it, Effect UI reads it again after each patch (ADR-0078 decision 5). Still Solid's: a signal made in a rune's body, the function rune, and the spread.
+- **Decision 5:** a ward's reads come tracked through the binding's Reactivity (`ward.hovering()`), so no binding wraps them; its events are still Input feeds each binding wraps, now in three forms, `Ward.on`, `Ward.listen` and `Ward.events` (ADR-0078 decisions 10 and 11).
+- **Decision 6:** a behaviour's rune fills its place in the join when the behaviour returns, `Rune.empty` until then; one that returns without waiting is in the first frame, and Solid's function runes use the same places (ADR-0078 decision 6).
+- **Decision 7:** the Effect UI session builds the layer (#1124), on solid-next, and Solid's page wards move onto it in the same series; the Stage's ward follows in #1125. The rule that only an amendment here changes the layer stands: ADR-0078 is that amendment's record.
+- **Decision 8:** a rune is a Pipeable data type that a caller may also write as a literal, not a plain shape: `Rune.make(config)` keeps the config's keys as its own fields, and a literal is still a rune (ADR-0078 decision 2). The modules start in `unstable/`, `@wardic/core/unstable/Rune` and `unstable/Ward`, re-exported by each binding (ADR-0078 decision 14). The modules' names, left open above, are those.
