@@ -1,7 +1,7 @@
 ---
 title: createWards
 description: A ward for each item of a list, each kept on the page until its exit has landed; over one value, the value now and the one it replaced.
-api: [createWards, Row, RowRune, RowWard, HookWardsOf, WardsSource, WardsValue, AffectsLayout, Leaving]
+api: [createWards, Row, RowRune, RowWard, HookWardsOf, WardsSource, WardsValue, AffectsLayout, LeavesInert, Leaving]
 ---
 
 # createWards
@@ -53,6 +53,7 @@ The first argument is the list: an accessor, or an object that says how its item
 | `initial` | `false`: the rows of the first list have no entrance. What comes later enters from its `initial`. |
 | `wait` | `true`: while a row is leaving, a new item waits off the page, and comes once the last has gone: a set swapped for another, the old rows leaving before the new ones enter. Left out, a new item enters at once, beside the rows leaving. |
 | `affectsLayout` | `false`: a `layout` ward beside the list moves at once as its rows come, pop and go, where it would move into the space by animation. Left out, or `true`, it animates. |
+| `inert` | `true`: a row that leaves is inert while its exit runs: no clicks, which pass to what's beneath it, no focus, and not read out. Its item back mid-exit, it's as it was, an `inert` of your own kept. Return the focus yourself. |
 
 ```tsx solid2
 import { createWards } from "@wardic/solid/hooks"
@@ -62,7 +63,7 @@ const rows = createWards({ each: () => props.todos, key: (todo: { id: string }) 
 
 ## One value
 
-`{ value }` in place of `each`: the list of what's on the page for one value, the value now and the one it took the place of, until that one has gone. Both are there at once, as a list's rows are. A value of `undefined`, `null` or `false` is nothing on the page. It takes `key`, `initial: false` and `affectsLayout` as a list does.
+`{ value }` in place of `each`: the list of what's on the page for one value, the value now and the one it took the place of, until that one has gone. Both are there at once, as a list's rows are. A value of `undefined`, `null` or `false` is nothing on the page. It takes `key`, `initial: false`, `affectsLayout` and `inert` as a list does.
 
 ```tsx solid2
 import { createWards } from "@wardic/solid/hooks"
@@ -101,5 +102,6 @@ createEffect(rows.when("exitComplete"), () => restoreFocus())
 - **`WardsSource<T>`:** a list, with how its items match: `{ each, key, initial, wait }`.
 - **`WardsValue<T>`:** one value, as the list of what's on the page for it: `{ value, key, initial }`.
 - **`AffectsLayout`:** `{ affectsLayout }`, which a list, a value and a presence take beside their own keys.
+- **`LeavesInert`:** `{ inert }`, which a list, a value and `createPresence` take beside their own keys.
 - **`Leaving`:** `next` and `when`, the exits of a list or of a presence.
 - **`HookWardsOf`:** `createWards`'s type, its rows' runes checked as a ward's are on the page. A [`makeWard`](/reference/solid/hooks/make-ward)'s `createWards` is one.

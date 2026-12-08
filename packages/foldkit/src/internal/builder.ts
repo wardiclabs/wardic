@@ -9,6 +9,7 @@
  * @module
  */
 import * as Appear from "@wardic/dom/Appear"
+import * as Style from "@wardic/dom/Style"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import { constFalse, identity } from "effect/Function"
@@ -117,7 +118,7 @@ const configOf = (folded: Folded<never>): Config => {
  */
 const wardAttributes = <Message>(state: State, h: HtmlBuilder<Message>, tag: string | undefined, folded: Folded<Message>): ReadonlyArray<Attribute<Message> | ChildAttribute> => {
   const config = configOf(folded as Folded<never>)
-  const starting = startingStyleOf(tag, config, registryOf(state))
+  const starting = startingStyleOf(tag, config, registryOf(state), state.server.noscript)
   return [
     ...folded.rest,
     h.Style(stringified(starting)),
@@ -144,20 +145,23 @@ const elementOf = <Message>(state: State, h: HtmlBuilder<Message>, tag: string, 
   if (Bool.and(Predicate.isNotUndefined(folded.provider), Predicate.isNotNull(node))) {
     const view = node as unknown as ViewNode
     const css = walkProvider(view, state)
-    if (Str.isNonEmpty(css)) prependChunk(h, view, css, state.server.nonce)
+    if (Str.isNonEmpty(css)) prependStyle(h, view, Appear.CHUNK_ATTRIBUTE, css, state.server.nonce)
+    // A page's `noscript: "css"` (#1111): its rule on a server, which `wardic.hydrate` moves into the head as it does the chunk.
+    if (IS_SERVER && state.server.noscript === "css") prependStyle(h, view, Style.NOSCRIPT_ATTRIBUTE, Style.NOSCRIPT_RULE, state.server.nonce)
   }
   return node
 }
 
 /**
- * The chunk `<style>` with the render's Appear rules (ADR-0044 *Amendment (#245)*; #794, Q4), put first
- * among the Provider element's children: Foldkit serialises a `<style>`'s text verbatim, and the
- * client moves the chunk into the head before it hydrates (PR 3). With a `nonce`, it carries it.
+ * A `<style>` carrying `attribute` and `css`, put first among the Provider element's children: the chunk with
+ * the render's Appear rules (ADR-0044 *Amendment (#245)*; #794, Q4), and a page's `noscript` rule (#1111).
+ * Foldkit serialises a `<style>`'s text verbatim, and the client moves each into the head before it hydrates
+ * (PR 3). With a `nonce`, it carries it.
  */
-const prependChunk = <Message>(h: HtmlBuilder<Message>, node: ViewNode, css: string, nonce: string | undefined): void => {
-  const attributes = [h.Attribute(Appear.CHUNK_ATTRIBUTE, ""), ...UndefinedOr.match(nonce, { onUndefined: () => [], onDefined: (value) => [h.Attribute("nonce", value)] })]
-  const chunk = h.style(attributes, [css]) as unknown as ViewNode
-  node.children = Arr.prepend(UndefinedOr.match(node.children, { onUndefined: (): ReadonlyArray<ViewNode | string> => [], onDefined: identity }), chunk)
+const prependStyle = <Message>(h: HtmlBuilder<Message>, node: ViewNode, attribute: string, css: string, nonce: string | undefined): void => {
+  const attributes = [h.Attribute(attribute, ""), ...UndefinedOr.match(nonce, { onUndefined: () => [], onDefined: (value) => [h.Attribute("nonce", value)] })]
+  const style = h.style(attributes, [css]) as unknown as ViewNode
+  node.children = Arr.prepend(UndefinedOr.match(node.children, { onUndefined: (): ReadonlyArray<ViewNode | string> => [], onDefined: identity }), style)
 }
 
 /** Whether `key` names one of `h`'s element factories: a lowercase name, a function, and neither `keyed` nor `submodel`. */
@@ -225,6 +229,7 @@ export const builderOf = <Message>(state: State, h: HtmlBuilder<Message>): objec
   w.OnTap = (handler: Ward.GestureHandler<Message, Ward.PressEvent, Ward.PressInfo>) => attribute("onTap", handler)
   w.OnTapCancel = (handler: Ward.GestureHandler<Message, Ward.PressEvent, Ward.PressInfo>) => attribute("onTapCancel", handler)
   w.WhileFocus = (value: Ward.Config["whileFocus"]) => attribute("whileFocus", value)
+  w.WhileFocusWithin = (value: Ward.Config["whileFocusWithin"]) => attribute("whileFocusWithin", value)
   w.WhileInView = (value: Ward.Config["whileInView"]) => attribute("whileInView", value)
   w.Viewport = (options: Ward.ViewportOptions) => attribute("viewport", options)
   w.OnViewportEnter = (handler: Ward.Handler<Message, IntersectionObserverEntry>) => attribute("onViewportEnter", handler)

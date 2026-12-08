@@ -47,15 +47,15 @@ export const LINEAR = { type: "tween", duration: 0.2, ease: "linear" } as const
 
 export const meshOf = (): Mesh<BoxGeometry, MeshBasicMaterial> => new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial())
 
-/** A scene with a mesh in it, on a wards-first `TestStage`, and its frames. */
-export const stageOf = (features?: Parameters<typeof TestStage.make>[0]["features"]) => {
+/** A scene with a mesh in it, on a wards-first `TestStage`, and its frames. `more`: what else its Stage is given. */
+export const stageOf = (features?: Parameters<typeof TestStage.make>[0]["features"], more?: Pick<Parameters<typeof TestStage.make>[0], "reducedMotion">) => {
   const scene = new Scene()
   const camera = new PerspectiveCamera(45, 800 / 600, 0.1, 100)
   camera.position.set(0, 0, 8)
   camera.updateMatrixWorld()
   const mesh = meshOf()
   scene.add(mesh)
-  const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 }, features })
+  const stage = TestStage.make({ scene, camera, size: { width: 800, height: 600 }, features, ...more })
   disposers.push(() => stage.dispose())
   /** `n` frames of the Host loop, Solid's updates applied before each, and the promises they settle after. */
   const frames = async (n: number): Promise<void> => {

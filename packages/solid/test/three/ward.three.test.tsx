@@ -14,11 +14,11 @@
 //   comes back, `visible` untouched at the attach and at the component's end, and hidden at once where its
 //   `show` is off from the start; given `parent`, it joins and leaves the scene, disposed after with `dispose`.
 import { animate, createWard, type StageWard } from "@wardic/solid/three"
-import { createEffect, createRoot, createSignal, DEV, untrack } from "solid-js"
+import { createEffect, createRoot, createSignal, DEV, flush, untrack } from "solid-js"
 import { Group } from "three"
 import { describe, expect, it, vi } from "vitest"
 import { allowDiagnostic } from "../diagnostics.ts"
-import { LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
+import { later, LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
 
 describe("a ward before and after its attach (S1)", () => {
   it("S1: before its attach nothing moves, and a read gives its initial, else the key's identity, else nothing", async () => {
@@ -293,6 +293,29 @@ describe("coming and going (S3)", () => {
     setOpen(true)
     await frames(3)
     expect(mesh.visible, "shown as it comes").toBe(true)
+  })
+
+  it("S3: under reduced motion, a leave holds its Positional keys where they are while the rest of its exit plays (#1108)", async () => {
+    const { mesh, stage, frames } = stageOf(undefined, { reducedMotion: "always" })
+    mesh.material.transparent = true
+    const [open, setOpen] = createSignal(true)
+    mounted(() => {
+      stage.attach(createWard({ show: open, initial: { x: 1, opacity: 0 }, animate: { x: 1, opacity: 1 }, exit: { x: -1, opacity: 0 }, transition: LINEAR }), mesh)
+    })
+    await frames(14)
+    expect(mesh.material.opacity, "shown").toBeCloseTo(1, 3)
+    setOpen(false)
+    flush()
+    await later()
+    const seen: Array<{ readonly x: number; readonly opacity: number }> = []
+    for (let i = 0; i < 16; i++) {
+      flush()
+      stage.frame()
+      seen.push({ x: mesh.position.x, opacity: mesh.material.opacity })
+    }
+    const visible = seen.filter((frame) => frame.opacity > 0.01)
+    expect(visible.some((frame) => frame.opacity < 0.8), "the fade played").toBe(true)
+    expect(visible.map((frame) => frame.x), "x held where it stood").toEqual(visible.map(() => 1))
   })
 
   it("S3: given `parent`, it joins the scene while it's on show, leaves once its exit has landed, and joins again", async () => {

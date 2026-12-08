@@ -1,7 +1,7 @@
 ---
 title: Ward events
 description: On Solid 2, a ward tells its element's animations and gestures as events, to await, iterate or run an effect on.
-api: [WardEvents, WardEvent, WardSettled, WardGestures, WardElement, WardPoint, WardPointInfo, WardPressInfo, WardDragInfo, WardDragEndInfo]
+api: [WardEvents, WardEvent, WardSettled, WardGestures, WardElement, WardPoint, WardPointInfo, WardPressInfo, WardDragInfo, WardDragEndInfo, WardFocusInfo]
 ---
 
 # Ward events
@@ -49,6 +49,7 @@ for await (const info of card.each("drag")) console.log(info.offset)
 | `dragTransitionEnd` | The element comes to rest after it's let go. | `onDragTransitionEnd` |
 | `panSessionStart`, `panStart`, `pan`, `panEnd` | A pan's pointer goes down, it starts, moves, and ends. | `onPan…` |
 | `viewportEnter`, `viewportLeave` | The element comes into view, and leaves it. | `onViewportEnter`, `onViewportLeave` |
+| `focusStart`, `focusEnd` | Its focus look comes on, and goes: a keyboard's focus on the element, or, with `whileFocusWithin`, on it or inside it. A move between two inside tells nothing. Each says `within` and the element `focused`. | None: Wardic's own |
 | `layoutStart`, `layoutComplete` | A layout animation starts moving, and lands. | `onLayoutAnimationStart`, `onLayoutAnimationComplete` |
 
 A gesture's events need its [Feature](/guides/features), as its `while*` prop does.
@@ -57,6 +58,7 @@ A gesture's events need its [Feature](/guides/features), as its `while*` prop do
 
 - **`WardEvents`:** what each event resolves to, by name; **`WardEvent`**, a name.
 - **`WardSettled`:** a landing.
+- **`WardFocusInfo`:** a focus event's `element`, `within` and `focused`.
 - **`WardGestures`:** the gesture layers on during an animation: hover's, tap's and drag's.
 - **`WardElement`:** the element an event happened on.
 - **`WardPoint`:** a point in the viewport, as `clientX` and `clientY` measure it.

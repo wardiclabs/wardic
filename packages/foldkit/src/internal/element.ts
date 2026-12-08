@@ -96,19 +96,67 @@ const devDiagnostics = (): Spine.SpineDiagnostics | undefined => {
  * child's inherited `initial` comes with `inherited`, the context its ancestor provides, and a child a
  * `w.Presence({ initial: false })` holds at its `Animate` with `held` (#134): the walk at the
  * `w.Provider()` element's build gives both (#794, Q7), and its Mount writes them for an element with
- * no Provider element above.
+ * no Provider element above. Behind the page's switch with `Wardic.make({ noscript: "css" })` (#1111).
  */
-export const startingStyleOf = (tag: string | undefined, config: Config, registry: () => AtomRegistry.AtomRegistry, inherited?: VariantTree.WardicVariantContextValue, held = false): Style.Style => {
+export const startingStyleOf = (
+  tag: string | undefined,
+  config: Config,
+  registry: () => AtomRegistry.AtomRegistry,
+  noscript: Style.Noscript | undefined,
+  inherited?: VariantTree.WardicVariantContextValue,
+  held = false,
+): Style.Style => {
   const start = Spine.startOf(AnimationControls.uncontrolledOf(config), inherited, held, reactivity.untrack)
   // A server renders it once: a variant that throws is logged there, its values left out of the markup.
   // A client's mount reports it instead, since each render resolves it again (#979).
   if (IS_SERVER && Option.isSome(start.failure)) Spine.variantFailedOnServer(start.failure.value)
-  return startingStyleFrom(tag, config, registry, start)
+  return startingStyleFrom(tag, config, registry, start, noscript)
 }
 
-/** The element's Starting style (above) drawn from `start`, its own: what the walk draws beside its Appear entry, which reads `start` too (#794, PR 2). */
-export const startingStyleFrom = (tag: string | undefined, config: Config, registry: () => AtomRegistry.AtomRegistry, start: Spine.Start): Style.Style =>
-  Style.starting(tag, ElementSetup.drawnAtRest({ ...(liveValuesOf(config.style, registry) as Values.Values), ...start.initialValues }, false, config.transformTemplate)).style
+/**
+ * The element's Starting style (above) drawn from `start`, its own: what the walk draws beside its Appear
+ * entry, which reads `start` too (#794, PR 2). With `noscript: "css"`, Wardic's keys behind the page's
+ * switch in every render, a client's too (#1111): Foldkit's style module rewrites a key whenever the view's
+ * value for it changes, so one form a render keeps the frames Wardic writes.
+ */
+export const startingStyleFrom = (tag: string | undefined, config: Config, registry: () => AtomRegistry.AtomRegistry, start: Spine.Start, noscript: Style.Noscript | undefined): Style.Style => {
+  const style = Style.starting(tag, ElementSetup.drawnAtRest({ ...(liveValuesOf(config.style, registry) as Values.Values), ...start.initialValues }, false, config.transformTemplate)).style
+  if (noscript !== "css") return style
+  return behindSwitch(style, appKeysOf(config.style, start.initialValues))
+}
+
+/**
+ * The keys of the app's own `style` that Wardic doesn't draw (#1111): none routed (`LiveStyle.isRouted`), and
+ * none `initial` sets. A Solid ward lays the same under its Starting style, outside the page's switch.
+ */
+const appKeysOf = (style: Config["style"], initial: Values.Values): ReadonlySet<string> => {
+  const record = styleRecordOf(style)
+  return new Set(Arr.filter(Rec.keys(record), (key) => Bool.and(Bool.not(LiveStyle.isRouted(record[key], key)), Bool.not(Object.hasOwn(initial, key)))))
+}
+
+/** `style` behind the page's switch (#1111), but for the app's own keys, `app`, as they are. */
+const behindSwitch = (style: Style.Style, app: ReadonlySet<string>): Style.Style => {
+  if (app.size === 0) return Style.forNoscript(style, "css")
+  return { ...Style.forNoscript(Rec.filter(style, (_, key) => Bool.not(app.has(key))), "css"), ...Rec.filter(style, (_, key) => app.has(key)) }
+}
+
+/**
+ * The keys an element's first commit switches to the user's style (ADR-0034): its Starting style's, drawn
+ * from `start`; with `noscript: "css"`, Wardic's keys behind the page's switch as the view rendered them,
+ * so the switch goes with them (#1111).
+ */
+const startingKeysOf = (
+  tag: string,
+  config: Config,
+  registry: () => AtomRegistry.AtomRegistry,
+  start: Spine.Start,
+  starting: Style.Style,
+  noscript: Style.Noscript | undefined,
+): ReadonlyArray<string> => {
+  if (noscript !== "css") return Rec.keys(starting)
+  const app = appKeysOf(config.style, start.initialValues)
+  return Arr.filter(Rec.keys(startingStyleFrom(tag, config, registry, start, noscript)), (key) => Bool.not(app.has(key)))
+}
 
 /** The user's `style` with each Live value read now (#130): what a Starting style is projected from. */
 const liveValuesOf = (style: Config["style"], registry: () => AtomRegistry.AtomRegistry): Readonly<Record<string, unknown>> =>
@@ -372,7 +420,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
       // Provider element's build, #794), where only the presence's first render starts it there (#134).
       const starting = Style.starting(tag, ElementSetup.drawnAtRest(start.initialValues, false, templateAtMount)).style
       if (Bool.or(Predicate.isNotUndefined(inherited), UndefinedOr.match(presence, { onUndefined: constFalse, onDefined: (p) => p.holds() }))) writeStartingStyle(element, starting)
-      const startingKeys = Rec.keys(starting)
+      const startingKeys = startingKeysOf(tag, config, registryNow, start, starting, state.server.noscript)
       // Its Appear animation, when it hydrates one the server rendered (ADR-0044 decision 6; #794, Q10):
       // found by the slot its inline `animation` names, which the hydration render kept, taken over by its
       // first Retarget that starts, as far in as the CSS has got, and removed in its first commit, the
@@ -410,7 +458,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
       // it takes over from a leaver under its key (#286).
       const exitConfig = { current: Spine.exitConfigOf(view, inherited) }
       const record = UndefinedOr.map(context, (ctx) => {
-        const rec = Spine.presenceRecordOf(element, start, (custom, inheritedNames) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inheritedNames), links, Spine.presenceTreeOf(view), snapshot, reducedMotion, skipAnimations)
+        const rec = Spine.presenceRecordOf(element, start, (custom, inheritedNames) => Spine.exitTargetOf(exitConfig.current, custom, snapshot, inheritedNames), links, Spine.presenceTreeOf(view), snapshot, reducedMotion, skipAnimations, devDiagnostics())
         unregisterRecord = ctx.register(rec)
         return rec
       })

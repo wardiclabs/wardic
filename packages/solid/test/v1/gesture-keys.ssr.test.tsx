@@ -5,10 +5,10 @@
 // - GK2: a config with every other motion key and none of GESTURE_KEYS turns none on.
 import { describe, expect, it } from "vitest"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
-import { GESTURE_KEYS, wantsFocus, wantsHover, wantsInView, wantsPan, wantsPress } from "../../src/gesture-callbacks.ts"
+import { GESTURE_KEYS, wantsFocus, wantsFocusWithin, wantsHover, wantsInView, wantsPan, wantsPress } from "../../src/gesture-callbacks.ts"
 import { MOTION_PROPS } from "../../src/motion-props.ts"
 
-const wantsAny = (config: WardConfig.WardConfig): boolean => [wantsHover, wantsPress, wantsPan, wantsInView, wantsFocus].some((wants) => wants(config))
+const wantsAny = (config: WardConfig.WardConfig): boolean => [wantsHover, wantsPress, wantsPan, wantsInView, wantsFocus, wantsFocusWithin].some((wants) => wants(config))
 const GIVEN = (): void => {}
 
 describe("GESTURE_KEYS (#525)", () => {

@@ -31,6 +31,7 @@ import * as Appear from "@wardic/dom/Appear"
 import * as Report from "@wardic/dom/Report"
 import type * as FlushGate from "@wardic/dom/FlushGate"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
+import * as Style from "@wardic/dom/Style"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import * as Context from "effect/Context"
 import * as Feature from "@wardic/dom/unstable/Feature"
@@ -125,6 +126,12 @@ export function WardicProvider(props: {
    */
   readonly nonce?: string | undefined
   /**
+   * What a server-rendered page shows without JavaScript: each element's starting look (`"starting"`,
+   * the default), or what your CSS gives it (`"css"`), so a switch's thumb follows its checkbox's
+   * `:checked` style. With JavaScript, the page is the same either way. Read once.
+   */
+  readonly noscript?: Style.Noscript | undefined
+  /**
    * Your own corrections of a value a layout animation's scale would distort, by the key each corrects:
    * Motion's `addScaleCorrector`, given here. Read once.
    */
@@ -148,7 +155,10 @@ export function WardicProvider(props: {
     // Starting style, as they would without it.
     const appear = AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce)
     if (Predicate.isNotUndefined(appear)) useAssets(() => appearStyle(appear))
-    const value = serverContext(props.env, WAITING_ENV_FIX, appear, () => untrack(() => props.reducedMotion))
+    // A page's `noscript: "css"` (#1111): its rule in the head too, so the same render with no `</head>` keeps
+    // each element at its Starting style, as it would without it. One a provider, as its Appear rules are.
+    if (props.noscript === "css") useAssets(() => headStyle(Style.NOSCRIPT_ATTRIBUTE, Style.NOSCRIPT_RULE, props.nonce))
+    const value = serverContext(props.env, WAITING_ENV_FIX, appear, () => untrack(() => props.reducedMotion), props.noscript)
     onCleanup(() => void value.features.dispose())
     sections.set(value, sectionOf(value, Feature.ROOT, props))
     return <WardicContext.Provider value={value}>{props.children}</WardicContext.Provider>
@@ -171,6 +181,7 @@ export function WardicProvider(props: {
     // Tracked, for `createReducedMotionConfig` (#584).
     () => props.reducedMotion,
     untrack(() => props.scaleCorrectors),
+    untrack(() => props.noscript),
   )
   // Its Features end first, then the runtime they stand on (#511).
   onCleanup(() => void value.features.dispose())
@@ -317,11 +328,23 @@ export function useWardicAppear(): AppearAnimations.ServerAppear | undefined {
   return UndefinedOr.match(useContext(WardicContext), { onUndefined: constUndefined, onDefined: (value) => value.appear })
 }
 
-/** The head's `<style>` for a render's Appear animations, or nothing when no element plays one. */
-const appearStyle = (appear: AppearAnimations.ServerAppear): JSX.Element => {
-  const css = appear.css()
-  return Bool.match(css === "", { onTrue: () => undefined, onFalse: () => <style data-wardic-appear nonce={appear.nonce} innerHTML={css} /> })
+/**
+ * The provider's `noscript` (#1111): what a server writes each Starting style for, and a hydrating client
+ * renders the same. `undefined` outside a provider, or for the default. Internal.
+ */
+export function useWardicNoscript(): Style.Noscript | undefined {
+  return UndefinedOr.match(useContext(WardicContext), { onUndefined: constUndefined, onDefined: (value) => value.noscript })
 }
+
+/** The head's `<style>` for a render's Appear animations, or nothing when no element plays one. */
+const appearStyle = (appear: AppearAnimations.ServerAppear): JSX.Element => headStyle("data-wardic-appear", appear.css(), appear.nonce)
+
+/**
+ * A head `<style>` carrying `attribute` and `css`, with the `nonce` when there's one: an Appear rules', or a
+ * page's `noscript` rule (#1111). Nothing for no CSS. A server's alone.
+ */
+const headStyle = (attribute: string, css: string, nonce: string | undefined): JSX.Element =>
+  Bool.match(css === "", { onTrue: () => undefined, onFalse: () => <style {...{ [attribute]: "" }} nonce={nonce} innerHTML={css} /> })
 
 /**
  * The nearest `WardicProvider`'s Effect runtime, for running Effect code on Wardic's services: its

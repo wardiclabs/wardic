@@ -33,7 +33,7 @@ const shown = createPresence(panel, tab)
 The ward given is what's spread, and `shown()` is the value on the page. It's the one ward throughout: the presence takes it, and says when its value is on the page, so it leaves as a `show` ward does, and the next value's Subject, a new one, enters afresh from its `initial`. A value that comes back before its exit has landed turns the ward round. A sensor or a listener made on the ward hears every value's Subject.
 
 - **The ward** is one `createWard` made, with no `show` of its own, and not a list's row: any other throws. It's made before its presence is, so it says how it starts itself: `enter: false` gives the value there at first no entrance. A value that isn't there as the page opens enters when it comes, whatever `enter: false` says.
-- **The value** is an accessor, or `{ value, key, affectsLayout }`. `key` is what a value is matched by when it's made again (a refetch), the value itself if left out: a value made again under the same key is shown without leaving. `affectsLayout: false` is a list's: see [`createWards`](/reference/solid/hooks/create-wards).
+- **The value** is an accessor, or `{ value, key, affectsLayout, inert }`. `key` is what a value is matched by when it's made again (a refetch), the value itself if left out: a value made again under the same key is shown without leaving. `affectsLayout: false` and `inert: true` are a list's too: see [`createWards`](/reference/solid/hooks/create-wards).
 - **Its exits are its ward's.** `shown.next(name)` and `shown.on(name, fn)` are the ward's own `next` and `on`, of `"exitStart"` and `"exitComplete"`; `shown.when(name)` is a memo of them for an effect made where the presence is, which its values' leaves don't end.
 
 ```tsx solid2
@@ -71,6 +71,7 @@ A ward made inside what it takes away hears its own exit after Solid has ended i
 | `custom` | What a leaving child's dynamic `exit` resolves with: it has left, and can't be handed anything new. |
 | `propagate` | Inside another boundary's child: as that child leaves, this one's children leave too, each by its exit. |
 | `affectsLayout` | `false`: its children's coming and going moves no `layout` ward around them. |
+| `inert` | `true`: each child that leaves is inert while its exit runs: it takes no clicks, which pass to what's beneath it, no focus, and isn't read out. Return the focus yourself, as a dialog does to the button that opened it. HTML's `inert`: an `<svg>` child takes clicks all the same. |
 | `ref` | Its exits, heard: a `createPresenceRef()` handle, or a callback handed the boundary's own. Read once. |
 | `scope` | A scope made elsewhere, a module's for one: this boundary is its `within`, and its options are its own, so the ones here go unread. Read once. |
 

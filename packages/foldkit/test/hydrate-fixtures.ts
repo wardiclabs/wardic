@@ -62,6 +62,8 @@ export type Make = () => Fixture
 const makeHandle = (): Wardic.Handle<readonly [typeof Features.layout]> => Wardic.make({ env: DomLive, features: [Features.layout] })
 /** A Handle whose server renders no Appear animation (H5). */
 const makeHandleOff = (): Wardic.Handle => Wardic.make({ env: DomLive, appear: false })
+/** A Handle whose page shows its CSS without JavaScript (#1111, NHF1). */
+const makeHandleNoscript = (): Wardic.Handle => Wardic.make({ env: DomLive, noscript: "css" })
 
 /** A fixture's view: the Model, Foldkit's builder and the Handle's `w`, with the Handle's Features `F`. */
 type View<F> = (model: Model, h: HtmlBuilder<Message>, w: Wardic.Html<Message, F>) => Html
@@ -111,6 +113,9 @@ export const LIST: Make = fixture(makeHandle, (_model, h, w) =>
       w.li([h.Attribute("data-k", "i2"), w.Variants(ITEM), h.Style({ height: "10px" })]),
     ]),
   ]))
+
+/** The card after a heading on a Handle with `noscript: "css"` (#1111, NHF1): its Starting style behind the page's switch. */
+export const NOSCRIPT: Make = fixture(makeHandleNoscript, (_model, h, w) => w.div([h.Id("root"), w.Provider()], [h.h1([], ["hydrate"]), card(w, h)]))
 
 /** The card on a Handle with `appear: false` (H5): no Appear animation on the server. */
 export const OFF: Make = fixture(makeHandleOff, (_model, h, w) => w.div([h.Id("root"), w.Provider()], [card(w, h)]))

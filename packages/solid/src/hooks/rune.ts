@@ -167,7 +167,7 @@ export type RunePropsOf<Tag> = { readonly [K in Exclude<keyof AttributesOf<Tag>,
 export type RuneVariant = (Config.WardicVariant & { readonly followers?: Followers | undefined }) | Config.WardicVariantResolver
 
 /** Wardic's keys a ward's config already has. */
-type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
+type WardicConfigKey = "initial" | "animate" | "exit" | "transition" | "custom" | "inherit" | "whileHover" | "whileTap" | "whileFocus" | "whileFocusWithin" | "whileInView" | "whileDrag"
 
 /**
  * Wardic's keys (probe: hooks-first): what a rune says of motion, whatever it moves. Every
@@ -573,7 +573,7 @@ export type DragsGiven<A extends ReadonlyArray<unknown>> = [DragIn<A[number]>] e
 export type NotAKey<Key, Whose extends string> = `"${Key & string}" isn't a key ${Whose} takes`
 
 /** A rune's keys that take a target: its values, each under its name. */
-type TargetKey = "initial" | "animate" | "exit" | "whileHover" | "whileTap" | "whileFocus" | "whileInView" | "whileDrag"
+type TargetKey = "initial" | "animate" | "exit" | "whileHover" | "whileTap" | "whileFocus" | "whileFocusWithin" | "whileInView" | "whileDrag"
 
 /** A rune's keys that name values: a target, each variant, and a transition's entry for one value. */
 type ValuedKey = TargetKey | "variants" | "transition"
@@ -1173,7 +1173,7 @@ const carrierOf: (rune: object) => (members: PropertyDescriptorMap) => object = 
 type Loose = Readonly<Record<string, unknown>>
 
 /** The keys whose values are targets: two objects merge their keys. */
-const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"])
+const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"])
 /** The keys whose objects merge their keys. */
 const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
 /** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
@@ -1321,7 +1321,7 @@ const setsVariants = (rune: Rune): boolean => {
 export const hasOwnVariants = (runes: ReadonlyArray<Rune>): boolean => Arr.some(runes, setsVariants)
 
 /** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
-const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileInView", "whileDrag"]
+const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"]
 
 /** Whether `key` is a gesture's. */
 const isGestureKey = (key: string): boolean => Arr.contains(GESTURE_KEYS, key)

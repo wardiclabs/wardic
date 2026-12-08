@@ -32,12 +32,13 @@ import type * as OwnValues from "@wardic/core/unstable/OwnValues"
 import * as Report from "@wardic/core/unstable/Report"
 import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
+import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as Option from "effect/Option"
@@ -95,6 +96,23 @@ export interface StageMembership {
    * (*Amendment (#885)* Q5). The call returned says it has landed.
    */
   readonly exiting: (land: () => void) => () => void
+}
+
+/**
+ * Development's diagnostics for a Stage's spine: the word on a key's Discrete pair, as an element's has, and
+ * none of the DOM's others, with no Handoff and no Base-value log on a Stage.
+ */
+// #1107. Given under Solid's `DEV` alone ({@link devStageDiagnostics}), so a production build drops it.
+const STAGE_DIAGNOSTICS: Spine.SpineDiagnostics = {
+  checkHandoff: constVoid,
+  baseLog: () => Effect.void,
+  discretePairs: ElementSetup.tellDiscretePair,
+}
+
+/** A Stage's spine's development diagnostics: under Solid's `DEV` alone. */
+const devStageDiagnostics = (): Spine.SpineDiagnostics | undefined => {
+  if (DEV) return STAGE_DIAGNOSTICS
+  return undefined
 }
 
 /** The keys a ward on a Stage's Subject takes: any other is the page's, or a Scene object's (decision 5). */
@@ -165,6 +183,23 @@ const lateOf = (options: unknown): LateWard | undefined => {
 }
 
 /**
+ * A Stage hook ward's word on whether it's leaving, a mark on the config it's made of: its `show`, off
+ * with its exit running. Under reduced motion, a leave's Positional keys hold where they are, and land as
+ * its other keys land. A mark by a symbol, as the Stage's `ward` takes no internals of its own, and its
+ * Environment's split of a config's colours carries one as it is.
+ */
+// #1108, ADR-0029 *Amendment (#1108)*.
+export const LEAVING: unique symbol = Symbol("wardic.leaving")
+
+/** Marks `config` with how the Stage ward made of it knows it's leaving ({@link LEAVING}). */
+export const markLeaving = (config: object, leaving: () => boolean): void => {
+  Object.defineProperty(config, LEAVING, { value: leaving, configurable: true })
+}
+
+/** A Stage hook ward's word on whether it's leaving, where its config carries one. */
+const leavingMarkOf = (config: object): (() => boolean) | undefined => (config as { readonly [LEAVING]?: () => boolean })[LEAVING]
+
+/**
  * Whether `down` starts a drag whose grips on show are `grips`: any down with none, else one on a grip or
  * below one. Once an input event: statements, its hit looked for only once there are grips.
  */
@@ -180,7 +215,7 @@ const gripListen =
   }
 
 /** A key of the page's alone: a scene has no focus or viewport. */
-const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileInView", "viewport"])
+const PAGE_ONLY: ReadonlySet<string> = new Set(["whileFocus", "whileFocusWithin", "whileInView", "viewport"])
 
 /** Animation controls given as its `animate`, which a ward on a Stage's Subject doesn't follow. */
 const NO_CONTROLS = "ward(subject, config): a ward on a Stage's Subject doesn't follow Animation controls. Give its `animate` a target, or call the Stage's `animate`."
@@ -197,7 +232,7 @@ const checkKeys = (config: StageWardConfig, scene: boolean): void =>
   })
 
 /** No gesture on: what a Scene object's exit resolves with. */
-const NOTHING_ACTIVE: Spine.Active = { inView: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
+const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
 /** A Scene object's own events: its exit's. */
 type ExitEvents = Pick<SceneObjectEvents, "exitStart" | "exitComplete">
@@ -467,6 +502,8 @@ const wardOn = (
 ): SceneWard => {
     const scene = Predicate.isNotUndefined(sideOf)
     if (DEV) checkKeys(config, scene)
+    // A hook ward's word on whether it's leaving, resolved once: never, for any other.
+    const hookLeaving: () => boolean = UndefinedOr.match(leavingMarkOf(config as object), { onUndefined: () => constFalse, onDefined: identity })
     const { runtime, gate } = environment
     const owner = getOwner()
     const registry = Spine.registryOf(runtime)
@@ -552,7 +589,7 @@ const wardOn = (
       () => {
         const g = gestures()
         // `dragging` stays off: a scene's drag holds its keys as the Stage's `animate` does (#433), `z` among them.
-        return Spine.keptOf(variantFailures, Spine.resolutionOf(cfg(), node.inherited, start.initialLink, { inView: false, focused: false, hovered: g.hovered, pressed: g.pressed, dragged: g.dragged, dragging: false }, snapshot, undefined))
+        return Spine.keptOf(variantFailures, Spine.resolutionOf(cfg(), node.inherited, start.initialLink, { inView: false, focusedWithin: false, focused: false, hovered: g.hovered, pressed: g.pressed, dragged: g.dragged, dragging: false }, snapshot, undefined))
       },
       { equals: sameTarget, transparent: true },
     )
@@ -642,6 +679,11 @@ const wardOn = (
       // Its `initial`, written before its first frame is drawn (ADR-0070 decision 5).
       if (Bool.not(Rec.isEmptyRecord(begun.initialValues))) gate.write(mountId, begun.initialValues)
       let exiting: (() => void) | undefined
+      // Leaving (#1108): a Scene object's exit running, else a hook ward's `show` that says so.
+      const leaving = (): boolean => {
+        if (Predicate.isNotUndefined(exiting)) return true
+        return hookLeaving()
+      }
       const spine = Spine.makeSubjectSpine({
         runtime,
         gate,
@@ -655,6 +697,7 @@ const wardOn = (
         byName: node.names,
         onFrame: node.onFrame,
         reducedMotion: environment.reducedMotion,
+        leaving,
         skipAnimations: environment.skipAnimations,
         positionalKeys: environment.positionalKeys,
         defaultTransition: environment.defaultTransition,
@@ -672,6 +715,7 @@ const wardOn = (
         dragAxis: undefined,
         handoff: undefined,
         animation: UndefinedOr.match(side, { onUndefined: (): Spine.AnimationHooks => lifecycle, onDefined: (s) => s.hooks(() => exiting) }),
+        diagnostics: devStageDiagnostics(),
       })
       // The Stage's `animate` on its Subject goes through its spine while it's on it (#433).
       let unregisterAnimatable: () => void = Imperative.registerAnimatable(subject, spine)

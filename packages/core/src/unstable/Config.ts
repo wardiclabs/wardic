@@ -337,6 +337,12 @@ export interface SpineConfig {
   readonly whileHover?: WardicVariant | WardicVariantLabels
   readonly whileTap?: WardicVariant | WardicVariantLabels
   readonly whileFocus?: WardicVariant | WardicVariantLabels
+  /**
+   * While a visible focus is on the Subject or on anything inside it, as a keyboard's is. A move from one place
+   * inside it to another keeps it on. Under `whileFocus`, which wins a key both set.
+   */
+  // #1110: Wardic's own; Motion has no focus within.
+  readonly whileFocusWithin?: WardicVariant | WardicVariantLabels
   readonly whileInView?: WardicVariant | WardicVariantLabels
   readonly whileDrag?: WardicVariant | WardicVariantLabels
   readonly layout?: boolean | "position" | "size" | "preserve-aspect" | "x" | "y"

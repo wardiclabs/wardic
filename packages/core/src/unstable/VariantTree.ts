@@ -106,11 +106,15 @@ export interface WardicStaggerConfig {
  * Designed to extend without breaking: 21b adds optional `registry` / `stagger`
  * / `when` members; readers consume only the fields they know.
  */
-/** A gesture layer, in Motion's priority, lowest first (#291): `whileInView` … `whileDrag`. */
-export type GestureLayer = "inView" | "focused" | "hovered" | "pressed" | "dragged"
+/**
+ * A gesture layer, in Motion's priority, lowest first: `whileInView` … `whileDrag`, with Wardic's
+ * `whileFocusWithin` just under `whileFocus`, a focus on the Subject itself the closer one.
+ */
+// #291; #1110: focus within.
+export type GestureLayer = "inView" | "focusedWithin" | "focused" | "hovered" | "pressed" | "dragged"
 
-/** The gesture layers in Motion's priority, lowest first. */
-export const GESTURE_LAYERS: ReadonlyArray<GestureLayer> = ["inView", "focused", "hovered", "pressed", "dragged"]
+/** The gesture layers in that priority, lowest first. */
+export const GESTURE_LAYERS: ReadonlyArray<GestureLayer> = ["inView", "focusedWithin", "focused", "hovered", "pressed", "dragged"]
 
 /** The variant names a Subject hands its Variant children for its active gestures (#291): a name or a list each (#297). */
 export type GestureNames = Readonly<Partial<Record<GestureLayer, Config.WardicVariantLabels | undefined>>>
@@ -126,7 +130,7 @@ export const sameGestureNames = (a: GestureNames, b: GestureNames): boolean =>
 export type GestureStates = Readonly<Record<GestureLayer, boolean>>
 
 /** No gesture on. */
-export const NO_GESTURE_STATES: GestureStates = { inView: false, focused: false, hovered: false, pressed: false, dragged: false }
+export const NO_GESTURE_STATES: GestureStates = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false }
 
 /**
  * What a Subject hands its Variant children for its gestures (#291, Motion's `setActive` and variant
@@ -157,6 +161,7 @@ export const handDownFrom = (context: WardicVariantContextValue | undefined): Ge
 /** The gesture props a variant node reads (#291). */
 export interface GestureConfig {
   readonly whileInView?: object | Config.WardicVariantLabels | undefined
+  readonly whileFocusWithin?: object | Config.WardicVariantLabels | undefined
   readonly whileFocus?: object | Config.WardicVariantLabels | undefined
   readonly whileHover?: object | Config.WardicVariantLabels | undefined
   readonly whileTap?: object | Config.WardicVariantLabels | undefined
@@ -166,6 +171,7 @@ export interface GestureConfig {
 /** Each gesture on: its own, or its provider's. */
 export const gesturesOn = (own: GestureStates, above: GestureStates): GestureStates => ({
   inView: Bool.or(own.inView, above.inView),
+  focusedWithin: Bool.or(own.focusedWithin, above.focusedWithin),
   focused: Bool.or(own.focused, above.focused),
   hovered: Bool.or(own.hovered, above.hovered),
   pressed: Bool.or(own.pressed, above.pressed),
@@ -183,6 +189,7 @@ export const handDownOf = (config: GestureConfig, own: GestureStates, above: Ges
   on: gesturesOn(own, above.on),
   names: {
     inView: labelOf(config.whileInView, above.names.inView),
+    focusedWithin: labelOf(config.whileFocusWithin, above.names.focusedWithin),
     focused: labelOf(config.whileFocus, above.names.focused),
     hovered: labelOf(config.whileHover, above.names.hovered),
     pressed: labelOf(config.whileTap, above.names.pressed),
@@ -193,6 +200,7 @@ export const handDownOf = (config: GestureConfig, own: GestureStates, above: Ges
 /** The name each gesture's layer resolves while it's on (#291): its label then; off, none. */
 export const activeNamesOf = (handDown: GestureHandDown): GestureNames => ({
   inView: activeName(handDown, "inView"),
+  focusedWithin: activeName(handDown, "focusedWithin"),
   focused: activeName(handDown, "focused"),
   hovered: activeName(handDown, "hovered"),
   pressed: activeName(handDown, "pressed"),
@@ -268,7 +276,11 @@ export const topGestureName = (names: GestureNames): Config.WardicVariantLabels 
         onUndefined: () =>
           UndefinedOr.match(names.hovered, {
             onDefined: identity,
-            onUndefined: () => UndefinedOr.match(names.focused, { onDefined: identity, onUndefined: () => names.inView }),
+            onUndefined: () =>
+              UndefinedOr.match(names.focused, {
+                onDefined: identity,
+                onUndefined: () => UndefinedOr.match(names.focusedWithin, { onDefined: identity, onUndefined: () => names.inView }),
+              }),
           }),
       }),
   })
@@ -322,6 +334,12 @@ export interface WardicVariantContextValue {
    * since its list last changed. Optional: left out, always.
    */
   readonly mayStartFor?: (name: string) => boolean
+  /**
+   * Whether the parent is leaving now: a Variant child that takes its names leaves with it, and under
+   * reduced motion holds its Positional keys as the parent's own leave does. Optional: left out, never.
+   */
+  // #1108, ADR-0029 *Amendment (#1108)*: a hook ward's follower.
+  readonly leaving?: (() => boolean) | undefined
   /** The parent's `when` mode, or `undefined` (default concurrent); a list's names have each their own. */
   readonly when: Reactivity.Accessor<"beforeChildren" | "afterChildren" | undefined>
   /**
@@ -391,6 +409,7 @@ export const namesOwnVariants = (config: VariantConfig): boolean =>
   VariantTarget.isLabels(config.initial) ||
   VariantTarget.isLabels(config.animate) ||
   VariantTarget.isLabels(config.whileInView) ||
+  VariantTarget.isLabels(config.whileFocusWithin) ||
   VariantTarget.isLabels(config.whileFocus) ||
   VariantTarget.isLabels(config.whileHover) ||
   VariantTarget.isLabels(config.whileTap) ||
@@ -686,6 +705,24 @@ export const passedThrough = (
   config: VariantConfig,
   parent: WardicVariantContextValue | undefined,
 ): WardicVariantContextValue | undefined => Bool.match(config.inherit === false, { onTrue: constUndefined, onFalse: () => parent })
+
+/**
+ * Whether a Subject is leaving now: its own word, or the one of the parent whose names it takes, so a
+ * Variant child leaves with the parent it follows, and a follower of a follower with theirs. Built once;
+ * none where neither says.
+ */
+// #1108, ADR-0029 *Amendment (#1108)*: under reduced motion, a leave holds its Positional keys.
+export const leavingWith = (own: (() => boolean) | undefined, parent: WardicVariantContextValue | undefined): (() => boolean) | undefined => {
+  let theirs: (() => boolean) | undefined
+  if (Predicate.isNotUndefined(parent)) theirs = parent.leaving
+  if (Predicate.isUndefined(own)) return theirs
+  if (Predicate.isUndefined(theirs)) return own
+  const parents = theirs
+  return () => {
+    if (own()) return true
+    return parents()
+  }
+}
 
 /** A registration that does nothing: a server render has no orchestration to join. */
 export const INERT_REGISTRATION: WardicChildRegistration = Object.freeze({

@@ -21,7 +21,7 @@ import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import type { WardicRuntime } from "./runtime.ts"
 
 // The wanted-gesture predicates and the keys they read are dom's (#793): every binding's gesture start reads them.
-export { GESTURE_KEYS, wantsFocus, wantsHover, wantsInView, wantsPan, wantsPress } from "@wardic/dom/unstable/GestureFeatures"
+export { GESTURE_KEYS, wantsFocus, wantsFocusWithin, wantsHover, wantsInView, wantsPan, wantsPress } from "@wardic/dom/unstable/GestureFeatures"
 
 /** Motion's `viewport` as core's in-view options (#273): its root read now, when the recognizer starts. dom's, over Solid's accessor root. */
 export const inViewOptionsOf = (viewport: WardConfig.WardicViewport | undefined): Recognizer.InViewOptions => GestureFeatures.inViewOptionsOf(viewport)

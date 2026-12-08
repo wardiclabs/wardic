@@ -89,6 +89,13 @@ export interface AnimatePresenceProps {
    * once.
    */
   readonly propagate?: boolean
+  /**
+   * `true`: each child that leaves is inert while its exit runs, so it takes no clicks, which pass to what's
+   * beneath it, no focus, and isn't read out. Return the focus to where it belongs yourself, as a dialog
+   * does to the button that opened it. Read as each child leaves.
+   */
+  // #1109: Wardic's own; Motion's `AnimatePresence` sets nothing.
+  readonly inert?: boolean | undefined
 }
 
 /**
@@ -127,6 +134,7 @@ export function AnimatePresence(props: AnimatePresenceProps): JSX.Element {
     anchorX: () => untrack(() => props.anchorX),
     anchorY: () => untrack(() => props.anchorY),
     presenceAffectsLayout: () => untrack(() => props.presenceAffectsLayout),
+    inert: () => untrack(() => props.inert),
     // #987 (ADR-0048, *Amendment (#987)*): a release made inside `present` (a leaver with nothing to play
     // goes at once there, or a take-over cuts the last exit short) is in the effect below, whose source
     // `shown` reads `released`. Set there, the effect re-ran on its own write (EFFECT_WRITES_OWN_SOURCE),

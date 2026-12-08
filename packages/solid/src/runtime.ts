@@ -40,6 +40,7 @@ import * as Keys from "@wardic/dom/unstable/features/Keys"
 import * as Instant from "@wardic/dom/unstable/Instant"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import type * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
+import type * as Style from "@wardic/dom/Style"
 
 /**
  * The full Wardic environment a `WardicProvider` requires: core's service contracts but the
@@ -159,6 +160,11 @@ export interface WardicContextValue {
   readonly renderer: Renderer.Renderer["Service"]
   /** A server render's Appear animations (#48, ADR-0044); none on the client, or with `appear={false}`. */
   readonly appear?: AppearAnimations.ServerAppear | undefined
+  /**
+   * What a page without JavaScript shows of its server render's elements (#1111): a server writes each
+   * Starting style for it, and a hydrating client renders the same. `undefined` is the default, `"starting"`.
+   */
+  readonly noscript: Style.Noscript | undefined
   /** Whether its animations are instant now (#443, an Instant change's); never on a server. */
   readonly instant: Instant.InstantAnimations
   /**
@@ -206,7 +212,8 @@ export const clientContext = (
   batch: (apply: () => void) => void,
   reducedMotion: () => ReducedMotion.Config | undefined,
   reducedMotionSetting: () => ReducedMotion.Config | undefined,
-  scaleCorrectors?: ProjectionSystem.Options["scaleCorrectors"],
+  scaleCorrectors: ProjectionSystem.Options["scaleCorrectors"],
+  noscript: Style.Noscript | undefined,
   fail: Misuse = asLine,
 ): WardicContextValue => {
   let built: Built | undefined
@@ -258,6 +265,7 @@ export const clientContext = (
     instant,
     features,
     prepare,
+    noscript,
     get gate() {
       return build().gate
     },
@@ -319,6 +327,7 @@ export const serverContext = (
   waiting: string,
   appear: AppearAnimations.ServerAppear | undefined,
   reducedMotion: () => ReducedMotion.Config | undefined,
+  noscript: Style.Noscript | undefined,
   fail: Misuse = asLine,
 ): WardicContextValue => {
   const runtime = ManagedRuntime.make(builtAtOnce(env, waiting, fail))
@@ -340,6 +349,7 @@ export const serverContext = (
     // None: a server's elements fall back to the DOM's (#672, PR2-Q4).
     valueReads: NO_VALUE_READS,
     appear,
+    noscript,
     instant: Instant.NO_INSTANT,
   }
 }

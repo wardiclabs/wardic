@@ -55,6 +55,7 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as WardConfig from "./WardConfig.ts"
 import type * as CorePresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as DiscretePairs from "@wardic/core/unstable/DiscretePairs"
 import * as RetargetLegs from "@wardic/core/unstable/RetargetLegs"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as Spine from "@wardic/core/unstable/Spine"
@@ -174,10 +175,13 @@ const exitRunOf = (
   el: Element,
   commitFrame: FrameLoop.Sink<Frame.Frame<Values.Values>>,
   velocities: Record<string, number>,
+  discretePairs: DiscretePairs.Tell | undefined,
 ): Effect.Effect<unknown, never, WardicServices.WardicServices> => {
   if (leg._tag === "Blend") {
-    return Effect.suspend(leg.machine).pipe(
-      InterpolatorRegistry.withKeyRules([Variables.values(el)]),
+    // #1107: told of a Discrete pair its legs meet, as its spine's legs are, in development.
+    let built = InterpolatorRegistry.withKeyRules(Effect.suspend(leg.machine), [Variables.values(el)])
+    if (Predicate.isNotUndefined(discretePairs)) built = Effect.provideService(built, DiscretePairs.DiscretePairs, discretePairs)
+    return built.pipe(
       Effect.map(measuredInto(velocities)),
       Effect.flatMap(Machine.run(commitFrame)),
     )
@@ -205,6 +209,29 @@ const exitRunOf = (
     velocities[key] = 0
   })
   return Effect.suspend(() => leg.machine().pipe(Machine.run(commitFrame)))
+}
+
+/** Every leg a leave under reduced motion doesn't hold (#1108): built once. */
+const isMovingLeg: Predicate.Predicate<RetargetLegs.Leg> = Predicate.not(RetargetLegs.isHeld)
+
+/**
+ * An exit's held snaps under reduced motion (#1108): its Positional keys' snaps, and how many of its runs,
+ * a list's names each one, have still to land their other legs.
+ */
+interface Holding {
+  readonly held: Array<RetargetLegs.Snap>
+  left: number
+}
+
+/**
+ * One of an exit's runs has landed its other legs (#1108): once the last has, each held key lands where
+ * reduced motion lands it, at rest. An exit that turns round first never lands them: they stayed where
+ * they were.
+ */
+const landWhenLast = (holding: Holding, commitFrame: FrameLoop.Sink<Frame.Frame<Values.Values>>): void => {
+  holding.left--
+  if (holding.left > 0) return
+  Arr.forEach(holding.held, (snap) => commitFrame({ value: UndefinedOr.getOrThrow(snap.reducedEnd), done: true }, 0))
 }
 
 /** A Numbers leg's Frame's velocities written into `into`: a spring's by index (#663), as it writes no velocity record. */
@@ -620,6 +647,13 @@ export interface PresenceOptions {
    * animates into or out of the space. Left out, or `undefined`, `true`.
    */
   readonly presenceAffectsLayout?: (() => boolean | undefined) | undefined
+  /**
+   * Its `inert` prop, read as each child leaves: `true` makes each leaving child inert as its leave starts,
+   * so while its exit runs it takes no clicks, which pass to what's beneath it, no focus, and isn't read out.
+   * It's removed once its exit lands, still inert. Left out, or `undefined`, nothing is set.
+   */
+  // #1109.
+  readonly inert?: (() => boolean | undefined) | undefined
   /**
    * The children `mode="wait"` held may go on the page now: the binding renders its children again,
    * through {@link PresenceController.shown}. Left out, a held child stays held. It can be called inside
@@ -1233,7 +1267,46 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
           (group: CorePresenceRecord.ExitGroup) => RetargetLegs.legsOf(from, group.values, RetargetLegs.delayedBy(group.transition, delay(group.name)), reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured),
         ),
     })
-    return Effect.all(Arr.map(legs, (leg) => exitRunOf(leg, el, commitFrame, velocities)), { concurrency: "unbounded", discard: true })
+    const runAll = (some: ReadonlyArray<RetargetLegs.Leg>) => Effect.all(Arr.map(some, (leg) => exitRunOf(leg, el, commitFrame, velocities, rec.discretePairs)), { concurrency: "unbounded", discard: true })
+    // Under reduced motion, its Positional keys hold where they are, and land as its other keys land
+    // (#1108, ADR-0029 *Amendment (#1108)*): asked only under it. A list's names hold theirs together,
+    // decided over all its names, and land them once the last name's other legs have.
+    let holding: Holding | undefined
+    if (reduce) {
+      holding = holdingOf(exit, () =>
+        UndefinedOr.match(exit.groups, {
+          onUndefined: () => legs,
+          onDefined: (groups) => Arr.flatMap(groups, (group) => RetargetLegs.legsOf(from, group.values, group.transition, reduce, skipped, positionalKeys, defaultTransition, moving, undefined, stops, measured)),
+        }))
+    }
+    if (Predicate.isUndefined(holding)) return runAll(legs)
+    const held = holding
+    // Held, its keys stand still: a child back under its key starts them at rest.
+    Arr.forEach(Arr.filter(legs, RetargetLegs.isHeld), (snap) => {
+      held.held.push(snap)
+      Arr.forEach(snap.keys, (key) => {
+        velocities[key] = 0
+      })
+    })
+    return Effect.andThen(runAll(Arr.filter(legs, isMovingLeg)), Effect.sync(() => landWhenLast(held, commitFrame)))
+  }
+
+  // Each exit's held snaps under reduced motion (#1108), decided once though a list's names run its keys
+  // apart: `false` for one that holds none.
+  const holdings = new WeakMap<CorePresenceRecord.PresenceExit, Holding | false>()
+
+  /** `exit`'s held snaps, where under reduced motion it holds some beside keys that move: decided over `whole`, its every leg. */
+  const holdingOf = (exit: CorePresenceRecord.PresenceExit, whole: () => ReadonlyArray<RetargetLegs.Leg>): Holding | undefined => {
+    const known = holdings.get(exit)
+    if (known === false) return undefined
+    if (Predicate.isNotUndefined(known)) return known
+    if (Predicate.isUndefined(RetargetLegs.heldOnLeave(whole()))) {
+      holdings.set(exit, false)
+      return undefined
+    }
+    const made: Holding = { held: [], left: UndefinedOr.match(exit.groups, { onUndefined: () => 1, onDefined: (groups) => groups.length }) }
+    holdings.set(exit, made)
+    return made
   }
 
   // Each exit's start, made once though a list's names run its keys apart (#297's PR 2).
@@ -1422,6 +1495,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     }
     if (Bool.or(exiting.has(el), pending.has(el))) return
     leaveStarts(el)
+    // Inert while it leaves (#1109): it's removed once its exit lands, a turned leave on a fresh element.
+    if (inertNow()) el.toggleAttribute("inert", true)
     // RE-INSERT: Solid's branch disposal may have already removed the node. Put it back, so the
     // parent-driven exit has a mounted node to animate: at `back`, moved there if Solid left it in.
     UndefinedOr.map(back.parent, (parent) => reinsert(el, parent, back.next))
@@ -1723,6 +1798,9 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
 
   /** Whether the projection is told when its children move (#442, `presenceAffectsLayout`): unless the prop says `false`. */
   const affectsLayout = (): boolean => UndefinedOr.map(options.presenceAffectsLayout, (affects) => affects()) !== false
+
+  /** Whether a leaving child is made inert (#1109, `inert`): only where the prop says `true`. */
+  const inertNow = (): boolean => UndefinedOr.map(options.inert, (inert) => inert()) === true
 
   /**
    * Whether an entering child waits (#277): under `mode="wait"`, while a child exits, or one shown at

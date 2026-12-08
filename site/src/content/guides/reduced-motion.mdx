@@ -27,9 +27,22 @@ It's read as each animation starts, so a change applies from the next one, and a
 - **Every other key animates as it would:** opacity, colours, filters and shadows.
 - **Where it lands** is where the animation would end: a spring's or tween's target, keyframes' last stop, where an `inertia` glide would rest, and with a `repeat`, where its last run would finish. A key that repeats forever lands where its first run ends, and the keys that still animate repeat on.
 - **Layout animations** land on the new box at once, and a `layoutId` crossfade switches at once. Its ward's `layoutStart` and `layoutComplete` both fire in that frame (on Solid 1, `onLayoutAnimationStart` and `onLayoutAnimationComplete` are called).
-- **Exits** are reduced the same way.
+- **A leaving element holds still:** as it leaves, the keys that would move or resize it stay where they are while the rest plays, and land as it goes. That's a ward under `<Presence>` playing its `exit`, a `show` ward hiding, a list's row whose item has gone, a `createPresence` value that's gone, the wards that follow one of these, and a Stage's object leaving. An exit made only of such keys lands at once, and the element goes. Motion's exits snap as any animation does: this one is Wardic's own.
 - **Drag isn't reduced:** the element follows the pointer, and on release it glides on, or springs back, as Motion's does. It's the visitor's own gesture carrying on, not motion they didn't ask for.
 - **Live values aren't reduced:** `createSpring` and `createFollowValue` follow their source as they would, and a scroll value is the scroll. To calm one, read the setting, below.
+
+So one `exit` works with the setting on or off. This toast slides up as it arrives and down as it leaves. With motion reduced, it fades in and out where it stands, its `y` set while it's still transparent on the way in, and left alone on the way out:
+
+```tsx solid2
+import { createRune } from "@wardic/solid/hooks"
+
+const toast = createRune({
+  variants: { hidden: { opacity: 0, y: 8 }, shown: { opacity: 1, y: 0 } },
+  initial: "hidden",
+  animate: "shown",
+  exit: "hidden",
+})
+```
 
 To keep one animation moving whatever the setting, give its transition `respectReducedMotion: false`, as for a spinner, which says something is happening:
 

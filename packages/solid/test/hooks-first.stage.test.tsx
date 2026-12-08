@@ -250,6 +250,8 @@ describe("the hooks over a Stage's ward (probe: hooks-first)", () => {
       // What its types leave out, its ward throws for: the check above isn't passing for want of one.
       // @ts-expect-error a Stage's rune has no `whileFocus`.
       expect(() => hooks.createWard(box("focus"), { whileFocus: { x: 1 } }), "whileFocus").toThrow(/the page's/)
+      // @ts-expect-error nor a `whileFocusWithin` (#1110).
+      expect(() => hooks.createWard(box("within"), { whileFocusWithin: { x: 1 } }), "whileFocusWithin").toThrow(/the page's/)
       // @ts-expect-error nor a `whileInView`.
       expect(() => hooks.createWard(box("view"), { whileInView: { x: 1 } }), "whileInView").toThrow(/the page's/)
       dispose()

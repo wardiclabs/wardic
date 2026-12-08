@@ -60,7 +60,7 @@ import {
 } from "@wardic/core/unstable/Imperative"
 import type { Stage, StageDragConfig, StageEvent, StageEvents, StageSubject, StageSubjectOf, StageTargetValues, StageValues, StageWard, StageWardConfig } from "../stage.ts"
 import { lifecycleOf, type Ward } from "../ward.tsx"
-import { GRIPS } from "../stage-ward.tsx"
+import { GRIPS, markLeaving } from "../stage-ward.tsx"
 import type { Lifecycle } from "../lifecycle.ts"
 import type { Drags } from "./drag.ts"
 import { report } from "../diagnostics.ts"
@@ -103,7 +103,7 @@ export type HookStage = Pick<Stage, "ward" | "isSubject">
  * the keys its ward takes (`stage-ward.tsx`'s), and the three the hooks read for it: `exit`, `show`
  * and `enter`.
  */
-type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileInView" | "follow" | "followers">
+type CarriedKey = Exclude<keyof WardicKeys, "whileFocus" | "whileFocusWithin" | "whileInView" | "follow" | "followers">
 
 /**
  * A Stage's own keys, beside Wardic's: a scene's drag and how that's set, in the page's place, with
@@ -554,6 +554,9 @@ export const joinedOnStage = (runes: ReadonlyArray<RuneConfig>, state: ShowState
   if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
   if (made.has("props")) throw new Error(NO_PROPS)
   if (made.has("tag")) throw new Error(NO_TAG)
+  // Whether it's leaving, read by its spine as each target is run (#1108): here, so a ward made before its
+  // Stage carries it as a Stage's own does.
+  if (Predicate.isNotUndefined(made.show)) markLeaving(made.config, () => state.leaving())
   return made
 }
 

@@ -34,6 +34,7 @@ import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import type * as Renderer from "@wardic/core/Renderer"
 import type * as FlushGate from "@wardic/dom/FlushGate"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
+import * as Style from "@wardic/dom/Style"
 import { type HeadTag, isServer, type JSX, useHead } from "@solidjs/web"
 import { DEV, flush, getOwner, isHydrating, onCleanup, onSettled, runWithOwner, untrack, useContext } from "solid-js"
 import { WardicContext } from "./wardic-context.ts"
@@ -129,7 +130,11 @@ const reportingIn = (env: WardicEnv): WardicEnv => Layer.merge(reporterLayer, en
  * gzipped in every Solid 2 app). `env` and `appear` are read once, as the provider's docs say.
  */
 const contextOf = (given: ScopeProps): WardicContextValue => {
-  if (isServer) return serverContext(reportingIn(given.env), WAITING_ENV_FIX, serverAppearOf(given.appear, given.reducedMotion, given.nonce), () => untrack(() => given.reducedMotion), misuse)
+  if (isServer) {
+    const appear = serverAppearOf(given.appear, given.reducedMotion, given.nonce)
+    registerNoscript(given.noscript, given.nonce)
+    return serverContext(reportingIn(given.env), WAITING_ENV_FIX, appear, () => untrack(() => given.reducedMotion), given.noscript, misuse)
+  }
   return clientContext(
     reportingIn(given.env),
     waitingEnvMessage(),
@@ -138,6 +143,7 @@ const contextOf = (given: ScopeProps): WardicContextValue => {
     // The provider's setting, tracked too: `createReducedMotionConfig` reads it where it tracks (#584).
     () => given.reducedMotion,
     untrack(() => given.scaleCorrectors),
+    untrack(() => given.noscript),
     misuse,
   )
 }
@@ -170,6 +176,12 @@ export interface ScopeProps {
    * writes for its entrances carries it, a streamed chunk's too. Motion's `MotionConfig` `nonce`.
    */
   readonly nonce?: string | undefined
+  /**
+   * What a server-rendered page shows without JavaScript: each element's starting look (`"starting"`,
+   * the default), or what your CSS gives it (`"css"`), so a switch's thumb follows its checkbox's
+   * `:checked` style. With JavaScript, the page is the same either way. Read once.
+   */
+  readonly noscript?: Style.Noscript | undefined
   /**
    * Your own corrections of a value a layout animation's scale would distort, by the key each corrects:
    * Motion's `addScaleCorrector`, given here. Read once.
@@ -351,7 +363,7 @@ export const pageContextOf = (props: ScopeProps): WardicContextValue => {
 /** {@link pageContextOf}'s value: a plain `if`, so a client build drops the server's half (#518). */
 const pageValueOf = (props: ScopeProps): WardicContextValue => {
   // eslint-disable-next-line solid/reactivity -- a server renders once: its props read as its context is made
-  if (isServer) return serverContext(reportingIn(props.env), WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion), misuse)
+  if (isServer) return serverContext(reportingIn(props.env), WAITING_ENV_FIX, AppearAnimations.serverAppearUnder(props.appear, props.reducedMotion, props.nonce), () => untrack(() => props.reducedMotion), props.noscript, misuse)
   return contextOf(props)
 }
 
@@ -375,20 +387,49 @@ const serverAppearOf = (appear: boolean | "explain" | undefined, reducedMotion: 
 export const appearStyle = (css: () => string, nonce: string | undefined): (() => Array<HeadTag>) => {
   let tags: Array<HeadTag> | undefined
   return () => {
-    if (Predicate.isUndefined(tags)) tags = styleTags(css(), nonce)
+    if (Predicate.isUndefined(tags)) tags = styleTags("data-wardic-appear", css(), nonce)
     return tags
   }
 }
 
-const styleTags = (css: string, nonce: string | undefined): Array<HeadTag> => {
+/**
+ * A `<style>` head tag carrying `attribute` and `css`, with the `nonce` when there's one: an Appear rules', or
+ * the `noscript` rule's (#1111), which is `key`ed. None for no CSS.
+ */
+const styleTags = (attribute: string, css: string, nonce: string | undefined, key?: string): Array<HeadTag> => {
   if (css === "") return []
-  if (Predicate.isUndefined(nonce)) return [{ tag: "style", props: { "data-wardic-appear": "", children: css } }]
-  return [{ tag: "style", props: { "data-wardic-appear": "", nonce, children: css } }]
+  const props = { [attribute]: "", ...UndefinedOr.match(nonce, { onUndefined: () => ({}), onDefined: (given) => ({ nonce: given }) }), children: css }
+  if (Predicate.isUndefined(key)) return [{ tag: "style", props }]
+  return [{ tag: "style", key, props }]
+}
+
+/**
+ * The head tag for a page's `noscript: "css"` (#1111): its rule, with the `nonce` when there's one, keyed so a
+ * second scope's or ward's registration gives the same tag and the head keeps one. None for the default.
+ * Internal: the provider's, and a page's (`hooks/setup.ts`).
+ */
+export const noscriptTags = (noscript: Style.Noscript | undefined, nonce: string | undefined): Array<HeadTag> => {
+  if (noscript !== "css") return []
+  return styleTags(Style.NOSCRIPT_ATTRIBUTE, Style.NOSCRIPT_RULE, nonce, Style.NOSCRIPT_ATTRIBUTE)
+}
+
+/** The head's `noscript` tag registered on a server (#1111), where a scope is made: nothing for the default. */
+const registerNoscript = (noscript: Style.Noscript | undefined, nonce: string | undefined): void => {
+  const tags = noscriptTags(noscript, nonce)
+  if (tags.length > 0) useHead(tags)
 }
 
 /** A server render's Appear animations; `undefined` on the client, or with `appear={false}`. Internal. */
 export function useWardicAppear(): AppearAnimations.ServerAppear | undefined {
   return UndefinedOr.match(contextValue(), { onUndefined: constUndefined, onDefined: (value) => value.appear })
+}
+
+/**
+ * The page's `noscript` (#1111): what a server writes each Starting style for, and a hydrating client
+ * renders the same. `undefined` outside a provider and a page's setup, or for the default. Internal.
+ */
+export function useWardicNoscript(): Style.Noscript | undefined {
+  return UndefinedOr.match(contextValue(), { onUndefined: constUndefined, onDefined: (value) => value.noscript })
 }
 
 /**

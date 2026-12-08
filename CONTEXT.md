@@ -53,7 +53,7 @@ A key that moves or resizes the Subject: a transform (`x`, `scale`, `rotate`, �
 _Avoid_: layout key (a layout animation is the projection's), geometry.
 
 **Snap**:
-Under reduced motion, a run's Positional keys landing where the run would end, in one Frame, after the Hold their leg would have had (`ReducedMotion.snap`, ADR-0029). The run's other keys animate as they would, and a layout animation lands on its new box at once.
+Under reduced motion, a run's Positional keys landing where the run would end, in one Frame, after the Hold their leg would have had (`ReducedMotion.snap`, ADR-0029). The run's other keys animate as they would, and a layout animation lands on its new box at once. A leave's (an **Exit**'s) Positional keys don't move while it plays: they hold where they are, and land where the run would end as its other keys land, so nothing jumps before a fade (`RetargetLegs.heldOnLeave`, ADR-0029 *Amendment (#1108)*, a departure from Motion).
 _Avoid_: jump, skip, instant animation (Motion's `type: false`).
 
 **Frame loop**:
@@ -151,7 +151,7 @@ How an `ease` names its Easing, as Motion's do: one of Motion's names (`"easeOut
 _Avoid_: easing type, timing function (CSS's word).
 
 **Discrete pair**:
-A `from`/`to` pair no Interpolator can blend (`"auto"` → `"none"`, two complex values with different counts of colours, a path into a longer one, two lengths in different units like `"10px"` → `"1em"`). It switches to its target at its leg's first frame; a `display` or `visibility` pair turning to `none` or `hidden` switches at the leg's last frame instead (ADR-0024). A positional key's pair is a **Measured pair** instead (#430).
+A `from`/`to` pair no Interpolator can blend (`"auto"` → `"none"`, two complex values with different counts of colours, a path into a longer one, two lengths in different units like `"10px"` → `"1em"`). It switches to its target at its leg's first frame; a `display` or `visibility` pair turning to `none` or `hidden` switches at the leg's last frame instead (ADR-0024). A positional key's pair is a **Measured pair** instead (#430). Wardic says so (`WARDIC_CANT_BLEND`) of a pair an Interpolator reads but can't blend; and, in development, of one no Interpolator reads both ends of, once per key and pair, when one reads either end on its own (`"auto"` → `"10px"`, `currentColor` → `#f00`). A pair neither end of which is read (`"flex"` → `"grid"`) switches by design, with no word (#1107).
 _Avoid_: instant animation (Motion's), snap.
 
 **Measured pair**:
@@ -191,7 +191,7 @@ An ordered set of partial, optionally-active value-maps that resolve to a single
 _Avoid_: **layer** (collides with Effect/Environment Layer — never reuse it here), variant stack, state stack.
 
 **Gesture layer**:
-A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileInView`) sets while the gesture is on, over the Subject's base entry and below any gesture that ranks higher. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
+A gesture's entry in the **Override stack**: the values its `while*` (`whileHover`, `whileTap`, `whileDrag`, `whileFocus`, `whileFocusWithin`, `whileInView`) sets while the gesture is on, over the Subject's base entry and below any gesture that ranks higher. Lowest first: `whileInView`, `whileFocusWithin` (a focus on the Subject or inside it, Wardic's own, #1110), `whileFocus`, `whileHover`, `whileTap`, `whileDrag`. The one compound that keeps "layer", as Motion's word for it; an entry on its own, or the base one, is an *entry*.
 _Avoid_: gesture state, layer (alone).
 
 **Imperative animation**:
@@ -499,7 +499,7 @@ How a Frame stream renders outside a binding (canvas, native, tests): pushed thr
 _Avoid_: manual path; reactive path (gone with #79: no Frame reaches an element through JSX).
 
 **Starting style**:
-A Subject's style before its first Frame: `project(resolveInitial(config))`, computed purely with no runtime (ADR-0003). A **Variant child** with no `initial` of its own resolves its ancestor's `initial` name (#50). With `initial={false}` it is the Subject's `animate`, resolved once (a **Variant child** with no `animate` of its own: its ancestor's `animate` name), so the Subject starts at its target and nothing animates at mount (#134, Motion's). It is the server's markup, the style the hydration render keeps, and the animation's `from`. A binding's element receives it through `style` until its first frame is committed (ADR-0021, #79).
+A Subject's style before its first Frame: `project(resolveInitial(config))`, computed purely with no runtime (ADR-0003). A **Variant child** with no `initial` of its own resolves its ancestor's `initial` name (#50). With `initial={false}` it is the Subject's `animate`, resolved once (a **Variant child** with no `animate` of its own: its ancestor's `animate` name), so the Subject starts at its target and nothing animates at mount (#134, Motion's). It is the server's markup, the style the hydration render keeps, and the animation's `from`. A binding's element receives it through `style` until its first frame is committed (ADR-0021, #79). Under a page's `noscript: "css"`, the server writes each of its keys behind a switch the page's rule turns off under `@media (scripting: none)`, so a page with no script shows what the app's CSS gives the element instead, and a hydrating client renders the same (#1111, ADR-0021 *Amendment (#1111)*).
 _Avoid_: initial style (`initial` is its input, not its projected result), SSR seed.
 
 **Hydration hold**:
@@ -559,7 +559,7 @@ How a Subject leaves: by its `exit` target, else, for a ward a hook shows, its `
 _Avoid_: unmount animation, out transition.
 
 **Presence**:
-The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid 2 it's the hooks' `<Presence>` (its mode `wait` or `pop`) or a presence scope, `<AnimatePresence>`'s export deleted there; on Solid 1, `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29). Its `mode="wait"` release that throws (a held child's start) is reported, and the presence goes on (#983).
+The parent-driven exit before removal (ADR-0007; Motion's `AnimatePresence`): a parent that keeps each child dropping out of its children on the page, at its place in Motion's order, while the child's exit plays, and removes it once every exit inside it has landed. Its mode says what the others do meanwhile: an entering child beside the leaver at once (`sync`), the leaver popped out of the flow where it was (`popLayout`), or the entering child held off the page until the last leaver is gone (`wait`). On Solid 2 it's the hooks' `<Presence>` (its mode `wait` or `pop`) or a presence scope, `<AnimatePresence>`'s export deleted there; on Solid 1, `<AnimatePresence>`; on Foldkit, `w.Presence` on the parent (ADR-0071, decision 29). Its `mode="wait"` release that throws (a held child's start) is reported, and the presence goes on (#983). With `inert` (#1109), each leaving child is inert while its exit runs, taking no clicks or focus, as a list's rows and a presence's values are with theirs.
 _Avoid_: exit group, transition group (solid-transition-group's), presence component (it's the concept; the component is one binding's).
 
 **Presence child**:
@@ -718,4 +718,4 @@ _Avoid_: logger (Effect's), channel (Solid's), sink.
 - **"easing" vs "interpolator"** — distinct: Easing reshapes *time*; an Interpolator blends *values by type*. Not interchangeable.
 - **A colour's midpoint differs by Environment** — Resolved (ADR-0069): the DOM blends colours in sRGB, as CSS and WAAPI do (ADR-0024); a scene blends them in linear light, as three's own `Color.lerp` and animation clips do. Red to blue passes `#800080` on a div and `#bc00bc` on a mesh. Motion's gamma-2 mix (`#b400b4`) is neither.
 - **"color string"** (what the DOM's color Interpolator decodes; core has none) — Resolved: a string is a color iff culori's `parse` accepts it, trimmed. CSS keywords like `"auto"`, `"none"`, `"inherit"` are **not** colors, and neither is a string culori rejects (`"#zzz"`, `"rgb(var(--x))"`) or throws on (`"blur(4px)"`, #154): paired with a color, they make a **Discrete pair**.
-- **Reduced-motion policy ownership** — Resolved (#98, ADR-0029, replacing an earlier resolution that nothing applied): core's `ReducedMotion` holds the DOM-free policy (`Config`, `applies`, `split`, `endOf`, `snap`), and the bindings apply it when each run starts. It's on by default (the provider's `reducedMotion`, `"user"`; a `WardicConfig`'s sets it for the Subjects below it, #434, as Motion's `MotionConfig`), and reaches the spine's legs, presence's exit and layout animations, never drag's release. Only Positional keys Snap; the rest animate. A transition opts out with `respectReducedMotion: false`.
+- **Reduced-motion policy ownership** — Resolved (#98, ADR-0029, replacing an earlier resolution that nothing applied): core's `ReducedMotion` holds the DOM-free policy (`Config`, `applies`, `split`, `endOf`, `snap`), and the bindings apply it when each run starts. It's on by default (the provider's `reducedMotion`, `"user"`; a `WardicConfig`'s sets it for the Subjects below it, #434, as Motion's `MotionConfig`), and reaches the spine's legs, presence's exit and layout animations, never drag's release. Only Positional keys Snap; the rest animate. A leave's hold where they are until its other keys land (#1108, its *Amendment*). A transition opts out with `respectReducedMotion: false`.

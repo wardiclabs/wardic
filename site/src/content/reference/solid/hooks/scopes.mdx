@@ -145,6 +145,7 @@ Its options, a `WardicScopeOptions`:
 | `reducedMotion` | How animations honour the visitor's reduced-motion setting: `"user"` follows it (the default), `"always"` reduces motion, `"never"` doesn't. Read as each animation starts, so a getter given for it is followed. |
 | `appear` | On a server-rendered page, entrances play from the first paint, before the JavaScript has loaded (the default, `true`). `false` makes them wait for the JavaScript; `"explain"` plays them, and logs on the server why each one that can't play waits. |
 | `nonce` | The nonce your page's Content Security Policy gives inline styles: the `<style>` a server render writes for its entrances carries it. |
+| `noscript` | What a server-rendered page shows without JavaScript: each element's starting style (`"starting"`, the default), or what your CSS gives it (`"css"`). The same with JavaScript either way. Read once. See [Server rendering](/guides/server-rendering#without-javascript). |
 | `scaleCorrectors` | Your own corrections of a value a layout animation's scale would distort, by the key each corrects. Read once. |
 | `strict` | In development, a `wardic.*` element in it throws, so every element ships only its Features. |
 | `transition` | The default transition of every ward in it that gives none of its own: a value or an accessor. |

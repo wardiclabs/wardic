@@ -120,6 +120,21 @@ Its other props:
 - `propagate` plays the exits of nested presences when their parent leaves.
 - A ward made inside what it takes away hears its own exit after Solid has ended its component, below. The boundary hears every child's: once every leaving child has gone, `presence.next("exitComplete")` resolves, from a [`createPresenceRef()`](/reference/solid/hooks/presence#createpresenceref) given as `<Presence ref={presence}>`; on Solid 1, `onExitComplete` is called.
 
+## While it leaves: `inert`
+
+A leaving copy still takes clicks and focus until its exit lands: a dismissed dialog's buttons can be pressed again, and a screen reader reads it out. `inert` makes each child inert as it starts to leave, as the browser's `inert` does: it takes no focus and isn't read out, and a click on it lands on what's beneath it.
+
+```tsx solid2
+import type { JSX } from "@solidjs/web"
+import { Presence } from "@wardic/solid/hooks"
+
+function Dialogs(props: { children: JSX.Element }) {
+  return <Presence inert>{props.children}</Presence>
+}
+```
+
+`createWards` and `createPresence` take `inert: true` beside their own keys, for their rows and values. A row whose item comes back mid-exit is given back as it was, an `inert` of your own kept. A `show` ward on its own sets it from its state: `<div {...panel} inert={panel.exiting()} />`. Wardic moves no focus: return it where it belongs yourself, as a dialog does to the button that opened it. `inert` is HTML's: an `<svg>` that leaves on its own, with no HTML element round it, takes clicks and focus all the same, so wrap it in one. Motion has no such option: it's Wardic's own.
+
 ## Your own exit
 
 A child's exit can be taken over from the code: it stays on the page until you say it can go.

@@ -160,7 +160,7 @@ export {
   type StageRowWard,
 } from "./hooks/stage.ts"
 export type { StageGraph } from "./stage-graph.ts"
-export type { WardDragEndInfo, WardDragInfo, WardElement, WardEvent, WardEvents, WardGestures, WardPoint, WardPointInfo, WardPressInfo, WardSettled } from "./lifecycle.ts"
+export type { WardDragEndInfo, WardDragInfo, WardElement, WardEvent, WardEvents, WardFocusInfo, WardGestures, WardPoint, WardPointInfo, WardPressInfo, WardSettled } from "./lifecycle.ts"
 export type { WardicAnimationDefinition } from "@wardic/dom/unstable/WardConfig"
 export type { AnimatedKey, WardKey, WardValueOf } from "./ward-keys.ts"
 

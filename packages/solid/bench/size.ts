@@ -295,20 +295,35 @@ const GATE = 1.01
 // `origin/solid-next` (80c62d63), to the nearest 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.3 and 0.2, 0.21,
 // 0.29 and 0.19 to two places; the four Stage apps by 0.1, 0.03 to 0.08, `t2-stage`'s 0.03 rounded up past the 0.02 it
 // had left: a hook ward's ask starting its load, and a colour the page can't read yet told from any end, read off the
-// page too, and held while `colors` loads. Wards first on a Stage (the Stage API rethink, the owner's word at its
-// size check), each by what it grew over `origin/solid-next` (49c25f9d), to the nearest 0.1 KB: the four Stage apps by
-// 0.1, 0.2, 0.1 and 0.1, 0.15, 0.19, 0.13 and 0.15 to two places, `t2-stage`'s and `t2-members-features`' 0.15 taken as
-// the tenth below, which holds each: a Stage's ward taking a lifecycle made before it, and core's Frame effects placed
-// by when they were made. No other app grew. `t2-attach` and `t2-attach-features`, a scene wards first, have none yet:
-// theirs are set as the members' apps go (Q35), at 260.5 and 265.5 now, 0.6% and 0.8% over the members' two.
+// page too, and held while `colors` loads. #1107 (the owner's word in its grill, Q14), each by what it grew over
+// `origin/solid-next` (2d6ac645), to the nearest 0.1 KB: `s1-slim` and `f-slim` by 0.2 and 0.3, 0.24 and 0.25 to two
+// places; the four Stage apps by 0.2 to 0.3, 0.18 to 0.26: a key's Discrete pair told to the binding's teller in
+// development, core marking the pair and passing a teller on when one is given; `s2-slim` holds. #1108 (the owner's
+// word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB: `s1-slim`,
+// `s2-slim` and `f-slim` by 0.3, 0.5 and 0.4, 0.32, 0.47 and 0.38 to two places; the four Stage apps by 0.4 to 0.5,
+// 0.41 to 0.48: a leave's Positional keys held under reduced motion, the spine holding a leave's snaps as it holds a
+// Transition end, a hook ward's and its followers' word that they're leaving, and a presence's exit landing them last.
+// #1110 (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
+// 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.6 and 0.2, 0.15, 0.61 and 0.23 to two places; the four Stage apps
+// by 0.2 to 0.3, 0.23 to 0.29: a sixth gesture layer, focus within, in core's resolution, the page's ward watching it,
+// and Solid 2's `focusing` options and focus events. #1111 (the owner's word in its grill, Q14), each by what it grew
+// over `origin/solid-next` (2d90047e), to the nearest 0.1 KB: `s1-slim`, `s2-slim` and `f-slim` by 0.2, 0.2 and 0.3,
+// 0.24, 0.22 and 0.34 to two places; the four Stage apps hold, 0.11 to 0.16 smaller: a page's `noscript`, which a
+// hydrating ward reads to render its Starting style behind the page's switch (dom's `forNoscript`), and Foldkit's
+// view in every render. Wards first on a Stage (the Stage API rethink, the owner's word at its size check), each by
+// what it grew over `origin/solid-next` (49c25f9d), to the nearest 0.1 KB: the four Stage apps by 0.1, 0.2, 0.1 and
+// 0.1, 0.15, 0.19, 0.13 and 0.15 to two places, `t2-stage`'s and `t2-members-features`' 0.15 taken as the tenth below,
+// which held each: a Stage's ward taking a lifecycle made before it, and core's Frame effects placed by when they were
+// made. No other app grew. Merged with #1107 to #1111 (291ebe97), each of the four is #1111's budget and that growth.
+// `t2-attach` and `t2-attach-features`, a scene wards first, have none yet: theirs are set as the members' apps go (Q35).
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 101.5,
-  "s2-slim": 142.6,
-  "f-slim": 204.9,
-  "t2-stage": 259.3,
-  "t2-features": 265.8,
-  "t2-members": 259.1,
-  "t2-members-features": 263.4,
+  "s1-slim": 102.4,
+  "s2-slim": 143.9,
+  "f-slim": 206.1,
+  "t2-stage": 260.2,
+  "t2-features": 266.8,
+  "t2-members": 260.0,
+  "t2-members-features": 264.5,
 }
 
 /**
@@ -344,18 +359,31 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * telling its own exits. `ward.on` (the callback-form grill, the owner's word), each by what it grew over #1099's
  * fix, to the nearest 0.1 KB: 0.6 to 0.7, 0.58 to 0.68 to two places. #1106 (the owner's word in its grill),
  * each by what it grew over `origin/solid-next` (80c62d63), to the nearest 0.1 KB: 0.2 to 0.3, 0.16 to 0.29 to
- * two places, a colour the page can't read yet told from any end and held while `colors` loads.
+ * two places, a colour the page can't read yet told from any end and held while `colors` loads. #1107 (the owner's
+ * word in its grill, Q14), each by what it grew over `origin/solid-next` (2d6ac645), to the nearest 0.1 KB: 0.2 to
+ * 0.3 for all nine, 0.21 to 0.29 to two places. A key's Discrete pair told to the
+ * binding's teller in development, core marking the pair and passing a teller on when one is given. #1108 (the
+ * owner's word in its grill, Q10), each by what it grew over `origin/solid-next` (f55998dc), to the nearest 0.1 KB:
+ * 0.3 to 0.5 for all nine, 0.33 to 0.50 to two places: a leave's Positional keys held under reduced motion. #1110
+ * (the owner's word in its grill, Q17), each by what it grew over `origin/solid-next` (cf75f4f9), to the nearest
+ * 0.1 KB: 0.5 to 0.7 for all nine, 0.53 to 0.72 to two places: focus within's layer, watch, reads and events. #1109
+ * (the owner's word in its grill, Q13), by what each grew over `origin/solid-next` (59a52207), to the nearest 0.1
+ * KB, rounded up where it had no room left: `s2-colors` and `s2-routes` by 0.1, 0.10 and 0.03 to two places: a
+ * presence's `inert`, a leaving row's or value's element made inert and given back. #1111 (the owner's word in its
+ * grill, Q14), each by what it grew over `origin/solid-next` (2d90047e), to the nearest 0.1 KB: 0.2 to 0.3 for all
+ * nine, 0.18 to 0.31 to two places: a page's `noscript`, which a hydrating ward reads to render its Starting style
+ * behind the page's switch.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 147.0,
-  "s2-layout": 165.6,
-  "s2-hover": 147.4,
-  "s2-drag": 154.1,
-  "s2-dom-animation": 149.1,
-  "s2-dom-max": 183.4,
-  "s2-scroll": 151.1,
-  "s2-reorder": 190.6,
-  "s2-routes": 155.2,
+  "s2-colors": 148.5,
+  "s2-layout": 167.1,
+  "s2-hover": 149.0,
+  "s2-drag": 155.7,
+  "s2-dom-animation": 150.6,
+  "s2-dom-max": 185.1,
+  "s2-scroll": 152.5,
+  "s2-reorder": 192.1,
+  "s2-routes": 156.9,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */

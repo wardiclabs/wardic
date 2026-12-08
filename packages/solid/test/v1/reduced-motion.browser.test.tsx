@@ -1,7 +1,8 @@
 // Reduced motion in the binding (ADR-0029), end to end in a real browser: Playwright emulates
 // `prefers-reduced-motion`, DomLive's Probe reads it from the real `matchMedia`, and the provider's
 // `reducedMotion` and a transition's `respectReducedMotion` decide what each animation does.
-// Under it, the positional keys (here `x`, and a layout move) snap and opacity still animates.
+// Under it, the positional keys (here `x`, and a layout move) snap and opacity still animates; a leave's
+// hold where they are while it fades (#1108, ADR-0029 *Amendment (#1108)*).
 //
 // Every assertion reads what was painted: each sample is taken just after a frame's paint (the
 // `paintedFrames` method), so a snap shows as a jump between two painted frames, with nothing
@@ -212,7 +213,7 @@ describe("the spine's legs", () => {
     expect(frames.filter((f) => f.width > 55 && f.width < 245).length, "width grows").toBeGreaterThan(3)
   })
 
-  it("RM-S10: a presence exit snaps the Environment's Positional keys too: naming only opacity, it vanishes at once and width grows", async () => {
+  it("RM-S10: a presence exit holds the Environment's Positional keys too (#1108): naming only opacity, it stays while width grows", async () => {
     const opacityOnly = Layer.merge(DomLive, Layer.succeed(ReducedMotion.PositionalKeys, { isPositional: (key: string) => key === "opacity" }))
     const [shown, setShown] = createSignal(true)
     const { container } = render(() => (
@@ -234,13 +235,14 @@ describe("the spine's legs", () => {
     await raf()
     setShown(false)
     const frames = await widthAndOpacity(box, 10)
-    frames.forEach((f, i) => expect(f.opacity, `frame ${i}`).toBeCloseTo(0, 2))
+    // A leave holds its Positional keys where they are while the rest plays (#1108): it vanished at once.
+    frames.forEach((f, i) => expect(f.opacity, `frame ${i}`).toBeCloseTo(1, 2))
     expect(frames.filter((f) => f.width > 55 && f.width < 245).length, "width grows").toBeGreaterThan(3)
   })
 })
 
 describe("presence's exit", () => {
-  it("RM-P1: the exit's x snaps to its target while its fade runs, then the node goes", async () => {
+  it("RM-P1: the exit's x holds where it is while its fade runs, then the node goes (#1108)", async () => {
     await commands.emulateReducedMotion(true)
     const [visible, setVisible] = createSignal(true)
     const { container } = render(() => (
@@ -259,9 +261,10 @@ describe("presence's exit", () => {
     await raf()
     const base = leftOf(box)
     setVisible(false)
-    const samples = await paintedSamples(box, 6)
-    expect(onlyAt(samples, base, base + 100), "x never paints between its ends").toBe(true)
-    expect(samples.at(-1)!.left).toBeCloseTo(base + 100, 0)
+    const samples = await paintedSamples(box, 30)
+    // It snapped to base + 100 at its first frame, then faded there (#1108). Off the page, it's faded out.
+    const seen = samples.filter((s) => s.opacity > 0.01)
+    expect(seen.every((s) => Math.abs(s.left - base) < 0.5), "x held where it was while it faded").toBe(true)
     expect(samples.some((s) => s.opacity > 0.02 && s.opacity < 0.98), "the fade runs").toBe(true)
     await until(() => !box.isConnected)
     expect(box.isConnected, "removed once the fade settles").toBe(false)

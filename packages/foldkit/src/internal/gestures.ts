@@ -77,18 +77,23 @@ export interface Gestures {
   readonly dispose: () => void
 }
 
-/** A gesture the element may want: its Feature's name. */
-type Gesture = "hover" | "press" | "focus" | "inView" | "pan"
+/** A gesture the element may want. */
+type Gesture = "hover" | "press" | "focus" | "focusWithin" | "inView" | "pan"
 
 /** A gesture's recognizer, as the element starts it: whether its config wants it, and its watch, `undefined` without its Feature. */
 interface Recognizer {
   readonly name: Gesture
+  /** Its Feature's name: focus within's is `focus`'s (#1110). */
+  readonly feature: keyof typeof GestureFeatures.GESTURE_WORDS
   readonly wants: (config: GestureFeatures.GestureWants) => boolean
   readonly start: () => Scope.Closeable | undefined
 }
 
 /** Focus as the browser shows it (`:focus-visible`, Motion's `whileFocus`): a keyboard's, not a click's. */
 const VISIBLE_FOCUS: Recognizer.FocusOptions = { visible: true }
+
+/** Focus on the element or inside it, as the browser shows it (`:has(:focus-visible)`, `whileFocusWithin`, #1110). */
+const VISIBLE_FOCUS_WITHIN: Recognizer.FocusOptions = { visible: true, within: true }
 
 /** A recognizer's end that failed, at the element's release. */
 const END_FAILED = "wardic.gesture: a recognizer's end failed"
@@ -138,6 +143,7 @@ export const gesturesOf = ({ provider, element, config, dispatch, onChange, id, 
   /** Whether its presses reach its pressable ancestors (#439): its `propagate`, read at each press's start. */
   const propagates = (): boolean => Press.tapPropagates(config().propagate)
   const focused = (has: boolean): void => flip({ focused: has })
+  const focusedWithin = (has: boolean): void => flip({ focusedWithin: has })
   const viewed = (edge: Recognizer.ViewEdge): void => {
     teller.viewed(edge)
     flip({ inView: edge.active })
@@ -156,18 +162,19 @@ export const gesturesOf = ({ provider, element, config, dispatch, onChange, id, 
   // `viewport` says, read as it starts (Motion's), over the Environment's Probe. A pan (Q9) moves
   // nothing: its samples to the pan callbacks, its points through the nearest `transformPagePoint`.
   const recognizers: ReadonlyArray<Recognizer> = [
-    { name: "hover", wants: GestureFeatures.wantsHover, start: () => UndefinedOr.map(featureIn(provider, Keys.HoverGesture), (hover) => run(hover.watch(element, { on: hovered, onDefect }))) },
-    { name: "press", wants: GestureFeatures.wantsPress, start: () => UndefinedOr.map(featureIn(provider, Keys.PressGesture), (press) => run(press.watch(element, { on: pressed, onDefect }, keysTaken(), propagates))) },
-    { name: "focus", wants: GestureFeatures.wantsFocus, start: () => UndefinedOr.map(featureIn(provider, Keys.FocusGesture), (focus) => run(focus.watch(element, VISIBLE_FOCUS, { on: focused, onDefect }))) },
-    { name: "inView", wants: GestureFeatures.wantsInView, start: () => UndefinedOr.map(featureIn(provider, Keys.InViewGesture), (inView) => run(inView.watch(element, GestureFeatures.inViewOptionsOf(config().viewport), { on: viewed, onDefect }))) },
-    { name: "pan", wants: GestureFeatures.wantsPan, start: () => UndefinedOr.map(featureIn(provider, Keys.PanGesture), (pan) => run(pan.watch(element, { on: teller.panned, onDefect }, { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) }))) },
+    { name: "hover", feature: "hover", wants: GestureFeatures.wantsHover, start: () => UndefinedOr.map(featureIn(provider, Keys.HoverGesture), (hover) => run(hover.watch(element, { on: hovered, onDefect }))) },
+    { name: "press", feature: "press", wants: GestureFeatures.wantsPress, start: () => UndefinedOr.map(featureIn(provider, Keys.PressGesture), (press) => run(press.watch(element, { on: pressed, onDefect }, keysTaken(), propagates))) },
+    { name: "focus", feature: "focus", wants: GestureFeatures.wantsFocus, start: () => UndefinedOr.map(featureIn(provider, Keys.FocusGesture), (focus) => run(focus.watch(element, VISIBLE_FOCUS, { on: focused, onDefect }))) },
+    { name: "focusWithin", feature: "focus", wants: GestureFeatures.wantsFocusWithin, start: () => UndefinedOr.map(featureIn(provider, Keys.FocusGesture), (focus) => run(focus.watch(element, VISIBLE_FOCUS_WITHIN, { on: focusedWithin, onDefect }))) },
+    { name: "inView", feature: "inView", wants: GestureFeatures.wantsInView, start: () => UndefinedOr.map(featureIn(provider, Keys.InViewGesture), (inView) => run(inView.watch(element, GestureFeatures.inViewOptionsOf(config().viewport), { on: viewed, onDefect }))) },
+    { name: "pan", feature: "pan", wants: GestureFeatures.wantsPan, start: () => UndefinedOr.map(featureIn(provider, Keys.PanGesture), (pan) => run(pan.watch(element, { on: teller.panned, onDefect }, { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) }))) },
   ]
   const check = (): void => {
     const c = config()
-    Arr.forEach(recognizers, ({ name, wants, start }) => {
+    Arr.forEach(recognizers, ({ name, feature, wants, start }) => {
       if (started.has(name)) return
       if (Bool.not(wants(c))) return
-      UndefinedOr.match(start(), { onUndefined: () => warnMissing(provider, name, GestureFeatures.GESTURE_WORDS[name]), onDefined: (scope) => started.set(name, scope) })
+      UndefinedOr.match(start(), { onUndefined: () => warnMissing(provider, feature, GestureFeatures.GESTURE_WORDS[feature]), onDefined: (scope) => started.set(name, scope) })
     })
   }
   return {

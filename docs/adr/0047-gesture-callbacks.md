@@ -306,3 +306,18 @@ ADR-0074's decision 3 for an element's gesture callbacks: #979's row 26. ADR-007
 - **Before:** dom's teller had two guards. `perMove`, for `onDrag` and `onPan`, reported a run of throws once (#257 item 4). `once`, for every other callback, reported every throw, though a hover's, a tap's and a pan's callbacks are called again at each gesture.
 - **Now** they're one guard: each element and callback name has its own run, reported at its first throw and ended by that callback's next call that returns. The names are kept in dom's `internal/failing.ts`, made at the first throw. The messages (`wardic.gesture: onTap failed`, and so on) are unchanged.
 - **Pinned by** the gesture callbacks' hover test in Solid 1's `error-reporting.browser.test.tsx` (two elements, `onHoverStart` and `onHoverEnd` each its own run), and G19 on Foldkit.
+
+## Amendment (#1110, 2026-12-07): focus within
+
+A sixth gesture layer, `whileFocusWithin`, sits just under `whileFocus`. The order, lowest first, is now: base, `whileInView`, `whileFocusWithin`, `whileFocus`, `whileHover`, `whileTap`, `whileDrag`. It applies while a focus the Environment shows is on the Subject or on anything inside it, as `:has(:focus-visible)` matches on the page. A focus on the Subject itself is the closer one, so `whileFocus` wins a key both set. Motion has no focus within: it's Wardic's own.
+
+- **Core** names a focus inside the Subject, never a CSS selector:
+  - `Recognizer.focus`'s `within` option counts it.
+  - A blur that moves focus from one place inside the Subject to another stays focused: the feed's blur says so (`FocusLikeEvent.staysWithin`), and the focus after it decides.
+- **dom** fills `staysWithin` from the `focusout`'s `relatedTarget`. A Subject that is itself inside a shadow root sees `relatedTarget` as that root's host, outside it (the page listens on its window), so there a move between two places inside it reads as a leave and a return.
+- **Variant children** take its label as they take `whileFocus`'s (`VariantTree.GestureLayer`'s `focusedWithin`).
+- **Bindings:**
+  - Solid 2, Solid 1 and Foldkit each run the within watch for it, on the `focus` Feature.
+  - On Solid 2, a ward's `focusing(options?)` takes `{ within, visible }`.
+  - Its `focusStart` and `focusEnd` events follow its focus look: within with `whileFocusWithin`, else its own visible focus. They carry `WardFocusInfo { element, within, focused }`.
+  - A Stage's ward refuses it, as it refuses `whileFocus`.

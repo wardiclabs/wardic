@@ -16,6 +16,7 @@
 //   outer one's `WhileTap` stays off and it hears nothing; read at each press, so a render that drops
 //   it presses both again.
 // - G7: `WhileFocus` at a keyboard's focus (`:focus-visible`), not a pointer's click.
+// - G7b (#1110): `WhileFocusWithin` at a keyboard's focus on a checkbox inside a label, not a pointer's click.
 // - G8: `WhileInView` applies once the element scrolls into view, and leaves as it scrolls out.
 // - G9: `Viewport`'s `root` as a selector, resolved under the view (#793, Q16), and `once`: in view of
 //   a scrolling container, from its first entry on.
@@ -284,6 +285,27 @@ describe("the gestures on a w.* element (#793)", () => {
     }
     expect(document.activeElement, "focused by the keyboard").toBe(box)
     await landsAt(box, 1, "focus-visible")
+  })
+
+  it("G7b: WhileFocusWithin at a keyboard's focus inside, not a pointer's click", async () => {
+    const held = embedBox((_model, w, h) =>
+      w.label([h.Id("box"), w.Initial({ opacity: 0.2 }), w.Animate({ opacity: 0.2 }), w.WhileFocusWithin({ opacity: 1 }), w.Transition(FAST), h.Style({ ...BOX, display: "block" })], [h.input([h.Id("check"), h.Type("checkbox")])]),
+    )
+    app = held
+    const box = await settledBox(held)
+    const check = held.container.querySelector<HTMLInputElement>("#check")!
+    await mouse.down(centreOf(check))
+    await mouse.up(centreOf(check))
+    await until(() => document.activeElement === check, 2000, "the checkbox, by the click")
+    expect(await waitAtMost(300, () => opacityOf(box) > 0.2), "not :focus-visible").toBe(false)
+    check.blur()
+    await mouse.move(PARK)
+    for (let i = 0; i < 5; i++) {
+      if (document.activeElement === check) break
+      await commands.realKey("press", "Tab")
+    }
+    expect(document.activeElement, "the checkbox, by the keyboard").toBe(check)
+    await landsAt(box, 1, "focus-visible inside")
   })
 
   it("G8: WhileInView applies once the element scrolls into view, and leaves as it scrolls out", async () => {
