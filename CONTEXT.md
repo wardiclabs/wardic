@@ -555,7 +555,7 @@ A **Subject** a scene holds for its owner while its **Ward** has it on show: it 
 _Avoid_: entity, presence child (the DOM's), node, `createSceneObject` (2.x's hook for one, gone).
 
 **Attach**:
-Where a scene's **Ward** meets its **Subject**: `stage.attach(ward, subject)`, the one way a scene's Ward gets one, a scene having no markup to spread a Ward on. A Ward is made with no **Stage** and no Subject, as a page's is, and moves nothing until it's attached; from then it moves its Subject until the owner the attach was called under ends. One Subject a Ward, and one Ward a Subject. A list's rows are attached by the same call, each to the Subject a function of its row gives. Said where its Subject joins the scene, it makes a **Scene object**; said nothing, it leaves the scene's graph alone, and a Subject that goes is hidden.
+Where a scene's **Ward** meets its **Subject**: `stage.attach(ward, subject)`, the one way a scene's Ward gets one (ADR-0077), a scene having no markup to spread a Ward on. A Ward is made with no **Stage** and no Subject, as a page's is, and moves nothing until it's attached; from then it moves its Subject until the owner the attach was called under ends. One Subject a Ward, and one Ward a Subject. A list's rows are attached by the same call, each to the Subject a function of its row gives. Said where its Subject joins the scene, it makes a **Scene object**; said nothing, it leaves the scene's graph alone, and a Subject that goes is hidden.
 _Avoid_: bind, mount (a Subject's coming on show), member (a Stage's own hooks, the Stage round's, gone).
 
 **Exit**:

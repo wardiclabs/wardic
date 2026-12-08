@@ -1,5 +1,7 @@
 # `@wardic/three/solid` is hooks: a Stage in context, `ward` on any Subject, Scene objects by accessor, and Frame effects
 
+*Superseded on Solid's side by ADR-0077 (2026-12-08), wards first: a scene's ward is made with no Stage and no Subject, `stage.attach(ward, subject)` gives it one, and a scene's hooks are `@wardic/solid/three`'s. Each decision it replaces is marked below, and what the amendments built of them goes with them: `createSceneObject`, `held` on a scene hook's handle, and the `@wardic/three/solid` subpath. The Stage, variants down three's graph, `TestStage` and `bench:three` stand.*
+
 *Amended for #881 (2026-11-22), step 0's probes: a scene component joins its `<Loading>` and `<Reveal>` by returning its hook's `held`; a Scene object joins its scene once its ward can start; Solid's own effect, measured, lands a frame late in the Host loop; `TestStage` runs on Solid's client build (*Amendment (#881)*). Amended for #882 (2026-11-22), step 1's build: the Imperative track and Motion's defaults by key move into core, and the Frame effects' slot is a core list each Environment runs at its frame's end (*Amendment (#882)*). Amended for #883 (2026-11-22), step 2's build: `@wardic/three` on `@wardic/object`'s runtime, in five PRs, linear colours after a probe, and core's `UnitScale` and `scaleZ` first (*Amendment (#883)*).*
 
 ADR-0070 gave a scene's Solid 2 binding components: `<WardicScene>` hosts the canvas and provides the runtime, and `<SceneObject>` carries one object's motion props, the scene's Wardic element. None of it is built. Core's Batch and the DOM's `createBatch` shipped (#665, #712), and the spine and the Flush gate are in core (#672).
@@ -67,7 +69,7 @@ function Crate(props: { open: boolean }) {
 3. **One set of primitives for any Subject, scenes first** (Q3). They're designed to take any Subject. Scenes use them first, and the DOM gains them as additions. `w.div`, the `ward(config)` spread and `<AnimatePresence>` stay as they are. A hook given an element can't write the server's HTML; only a spread or a component can.
    - Rejected: the rethink for scenes only; replacing `w.div` and `<AnimatePresence>` too.
 4. **"3D" means three.js scenes** (Q4). The DOM's 3D gaps, `scaleZ` (ADR-0069's step 1) and Motion's `transformPerspective`, are key additions, not API design, so they go in one DOM issue of their own. *`scaleZ` done in #883, `transformPerspective` in #887 (*Amendment (#887)*).*
-5. **Hooks are the whole of `@wardic/three/solid` v1** (Q5). Components can come later as thin sugar over the hooks, if users ask. Nothing forces a Wardic component, and nothing rules one out.
+5. **Hooks are the whole of `@wardic/three/solid` v1** (Q5). Components can come later as thin sugar over the hooks, if users ask. Nothing forces a Wardic component, and nothing rules one out. *Superseded by ADR-0077 decision 13: the entry is `@wardic/solid/three`, still hooks alone.*
 6. **Solid 2 only** (Q34). `@wardic/solid/v1` gains none of the new hooks:
    - `ward(subject, config)`;
    - `createFrameEffect`;
@@ -92,6 +94,7 @@ function Crate(props: { open: boolean }) {
      - values out alone (`bind(mesh, { y, scale })`): a run per value, a hover's return left to the app's own ternary, and no variants, staggers, exits or `settled()` across keys;
      - `bind` as a name: it isn't Solid's word, and it has no room for the app's own code and its cleanup, which a Frame effect has (decision 19).
 8. **The hook is `ward` itself, its Subject first** (Q11, and the review's follow-up), as core's `dual` operations are (ADR-0028):
+   - *Superseded by ADR-0077 decisions 1 and 2: a scene's ward is `createWard(...runes)`, made with no Subject, and `stage.attach(ward, subject)` gives it one. The main entry's `ward(subject, config)` stays until 3.0 (its decision 17).*
    ```ts
    const tile = ward({ whileHover: { scale: 1.05 } }); <div {...tile} />   // the DOM, data-last, as today
    const card = ward(mesh, { whileHover: { scale: 1.08 } })                  // a scene, data-first
@@ -132,6 +135,7 @@ function Crate(props: { open: boolean }) {
     - **Disposed with its owner:** the loop and the input stop, and the runtime is disposed. The renderer, scene and camera stay the app's.
     - Rejected: `createWardicScene`, after ADR-0070's `<WardicScene>`, and long; `createHostLoop` (the existing term, but a Stage does more than the loop).
 12. **A hook finds its Stage through a Solid context, and an explicit call goes through the Stage** (Q13):
+    - *Superseded by ADR-0077 decision 8: a ward finds no Stage through a context, its Stage being the one that attached it. `<WardicStage>` stays for a scene's Batches, and for the main entry's 2.x forms until 3.0.*
     ```tsx
     <WardicStage value={createStage({ renderer, scene, camera })}>   // Solid 2's own provider: no Wardic component
       <Card />                                                        // ward(mesh, …) in it finds the Stage with useContext
@@ -156,6 +160,7 @@ function Crate(props: { open: boolean }) {
 ### Scene objects
 
 14. **Two hooks: `ward` for motion, `createSceneObject` for membership** (Q15):
+    - *Superseded by ADR-0077 decision 4: joining and leaving is the attach's, said by its `parent` and `dispose`. There's no `createSceneObject`.*
     ```ts
     ward(camera, { animate: () => VIEWS[props.view] })     // motion only: a camera, a material, a uniform, a pass
     const card = createSceneObject(mesh, {                  // membership, with a ward for its motion
@@ -168,6 +173,7 @@ function Crate(props: { open: boolean }) {
     - **Its parent** is the one it's given, else the parent it already has (a node of a loaded model stays where it is, and its exit removes it from there), else the Stage's scene. ADR-0070 decision 5's "the nearest `<SceneObject>` above it" needed a component to provide a context, and a hook can't provide one to its children.
     - Rejected: one hook with a join option, `ward(mesh, { join: group, exit })`.
 15. **`createSceneObject` returns one handle: its ward, plus the membership's events** (Q25):
+    - *Superseded by ADR-0077 decision 4: there's no handle, the ward being the one attached.*
     ```ts
     const card = createSceneObject(mesh, { whileTap: { scale: 0.95 }, exit: { scale: 0 } })
     createEffect(card.when("tap"), () => props.onPick())     // the ward's events
@@ -176,6 +182,7 @@ function Crate(props: { open: boolean }) {
     Its type is a ward with `exitStart` and `exitComplete` added. ADR-0068 decision 10's concern, that exit events would grow every binding's `WardEvents`, still holds: only this handle has them.
     - Rejected: `card.ward.when("tap")` beside `card.next("exitComplete")`.
 16. **Lists: `<For>` for tens to hundreds, `createBatch` for many, and no third hook** (Q17):
+    - *Superseded by ADR-0077 decision 3: a list's rows are `createWards(list, ...runes)`, attached by one call, and one value at a time is `createPresence`. `createBatch` for many stands.*
     ```tsx
     <For each={cards()} keyed={(c) => c.id}>{(card) => <Card card={card()} />}</For>
     function Card(props: { card: CardData }) {
@@ -207,6 +214,7 @@ function Crate(props: { open: boolean }) {
 ### Gestures
 
 18. **Drag is `ward` config, and sensors take their Subject first** (Q19, Q20):
+    - *Superseded by ADR-0077 decisions 12 and 17: drag is a rune's key on a Stage given `stageDrag`, a grip is `createGrip(row)`, and the sensors stay on the main entry until 3.0, a ward's own reads taking their place.*
     ```ts
     ward(piece, { drag: "x", dragConstraints: { x: [-2, 2] } })                // along its parent's x axis
     ward(token, { drag: true, dragPlane: new Plane(new Vector3(0, 1, 0), 0) }) // on the ground
@@ -227,6 +235,7 @@ function Crate(props: { open: boolean }) {
 ### Frame effects
 
 19. **`createFrameEffect(compute, apply)` runs the app's own code in Wardic's frame** (Q7, Q10, Q21). It's a **Frame effect**:
+    - *Amended by ADR-0077 decision 10: a scene's is `@wardic/solid/three`'s own import, and runs on the Stage of the ward it reads, or the Stage named first. What a Frame effect is stands.*
     ```ts
     ward(camera, { animate: () => VIEWS[props.view] })                       // Wardic moves the camera...
     createFrameEffect(() => focus(), (p) => {                                // ...then the app aims it, before render
@@ -248,6 +257,7 @@ function Crate(props: { open: boolean }) {
 ### Where things live
 
 20. **The shared hooks in `@wardic/solid`, the scene's own in `@wardic/three/solid`** (Q22):
+    - *Superseded by ADR-0077 decisions 13 and 16: a scene's hooks are `@wardic/solid/three`'s, with a `createWard` of their own, and `@wardic/three` has no Solid entry. `@wardic/solid` still keeps the `Stage` contract a future Environment fills.*
 
     | Package | Exports | Why |
     |---|---|---|
@@ -294,7 +304,7 @@ function Crate(props: { open: boolean }) {
     ```
     That's one walk per material a ward writes, in dev only; production carries none of it. three has no link from a material back to its meshes.
     - Rejected: cloning the material on the first write, which reassigns `mesh.material` in the app's scene; dropping the lookup, which leaves a mesh's exit unable to fade it.
-24. **ADR-0069 decision 12's `animate(subject, target, options)`, the framework-free form** (Q28). With the hooks, Solid code rarely calls it. It's for actions (8a), `stage.animate` (this ADR's decision 12) and code outside Solid.
+24. **ADR-0069 decision 12's `animate(subject, target, options)`, the framework-free form** (Q28). With the hooks, Solid code rarely calls it. It's for actions (8a), `stage.animate` (this ADR's decision 12) and code outside Solid. *`stage.animate` is superseded by ADR-0077 decision 11: Solid code calls `animate(ward, …)`, an import. The framework-free form stands.*
     - Rejected: a game engine's fluent builder (PlayCanvas's `entity.tween(v).to(…).start()`, Godot's `create_tween()`, DOTween's chains), a third way to sequence beside `animate(sequence)` and actions.
 25. **ADR-0069 decision 22's `stage.hover(subject, onStart)` and `stage.press(subject, onStart)`** (Q29), for code outside Solid; Solid code uses the sensors and a ward's events.
     - Rejected: r3f's named events (`onPointerOver`, `onClick`), a prop vocabulary with no props to hang it on; streams, which are 8n's.
@@ -318,7 +328,7 @@ function Crate(props: { open: boolean }) {
     - an empty Frame effect's cost a frame. Its target is zero bytes a frame, in `bench:solid`'s GC mode.
 
     Each case runs on the bench box, and gains a gate of head against base once its package is on main. The gate is `bench:core`'s rule: fail when the median passes +5% and the 25th percentile is above 0%. Steps 2 and 4 each add their own cases.
-28. **The new packages join the fixed group and ship at 1.3.0** (Q35), as `@wardic/foldkit` joined it at 1.2.0 (ADR-0071, decision 5). This answers ADR-0068's "decided when the first one is published".
+28. **The new packages join the fixed group and ship at 1.3.0** (Q35), as `@wardic/foldkit` joined it at 1.2.0 (ADR-0071, decision 5). This answers ADR-0068's "decided when the first one is published". *Superseded for `@wardic/three` by ADR-0077 decision 15: it leaves the fixed group and goes to 2.0 on its own.*
     - **`@wardic/object` and `@wardic/three`** publish first at 1.3.0, matching core. `@wardic/solid` stays outside the group on exact pins (ADR-0071, *Amendment (#566)*).
     - **1.3.0 waits for** steps 1–4 below and the scene lab's cards.
     - **GPU springs** (ADR-0069, decision 20) are a sub-issue of #564 outside the 1.3 milestone. They ship in whichever minor follows once they're measured.

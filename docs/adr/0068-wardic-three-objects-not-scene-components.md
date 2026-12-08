@@ -35,7 +35,7 @@ What they found that decides the shape:
 
 ### The Ward and its Subjects
 
-3. **One `ward()` and one `createAnimate` for every Environment** (Q2). The Environment decides what its **Subjects** are, through what it already provides plus an is-Subject check: Own values and the Renderer. That replaces the `nodeType` checks in `ward.tsx` and `imperative.ts`. `ward(config)(mesh)` and `animate(mesh, …)` then work in a scene as on the DOM, and an object handed to either is no longer silently ignored.
+3. **One `ward()` and one `createAnimate` for every Environment** (Q2). The Environment decides what its **Subjects** are, through what it already provides plus an is-Subject check: Own values and the Renderer. That replaces the `nodeType` checks in `ward.tsx` and `imperative.ts`. `ward(config)(mesh)` and `animate(mesh, …)` then work in a scene as on the DOM, and an object handed to either is no longer silently ignored. *Superseded for Solid 2's hooks by ADR-0077 decision 13: the page's `createWard` and `animate` and a scene's are two, each typed by what it edits.*
    - Rejected: a separate `objectWard()` / `animateObject()`, which means two APIs to learn and keep in step.
 4. **A Ward binds a Subject** (Q7). A **Subject** is what an Environment draws and a Ward binds: in the DOM an element, in a scene an object (a mesh, a camera, a material, a uniforms object). It's Motion's word for what `animate(subject, …)` takes. DOM-facing names (**Wardic element**) stay. `CONTEXT.md` has **Subject**, and **Ward** reworded.
    - Rejected: *target*, which `CONTEXT.md` uses for an animation's target values; widening *element*, which no scene developer says.
