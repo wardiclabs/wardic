@@ -21,7 +21,7 @@
 // ADR-0078 (#1124): decisions 2 to 8. PR 2's build (B1, B2, B4): a joined rune keeps its flattened
 // parts, so the join is associative where a fold of merged objects isn't ({x}, "open", {y}); core's
 // words' rules here, an Environment's in its declaration; `withApi`'s refusals throw in every build,
-// as core has no development mode. `behaviour` comes with the ward (PR 3, B3).
+// as core has no development mode. `behaviour` came with the ward (3a, B3).
 import * as Arr from "effect/Array"
 import { identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
@@ -30,9 +30,12 @@ import { type Pipeable, pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
 import * as ReducerModule from "effect/Reducer"
+import type * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
 import type { Covariant } from "effect/Types"
 import { dual } from "../internal/dual.ts"
 import * as Diagnostic from "./Diagnostic.ts"
+import type * as Ward from "./Ward.ts"
 
 // --- The data type -----------------------------------------------------------
 
@@ -468,3 +471,29 @@ export const withApi: {
     [API]: { value: true },
   })
 })
+
+// --- A behaviour ---------------------------------------------------------------------
+
+/** Where a behaviour rune keeps its function: read by a ward as it's made. Not enumerable. */
+const BEHAVIOUR: unique symbol = Symbol.for("@wardic/core/Rune/behaviour")
+
+/**
+ * A rune that needs its ward: `f` is run once for each ward it's given to, as the ward is made, in the
+ * ward's Scope, handed the ward itself, and the rune it returns fills its place among the ward's runes, so
+ * a later rune still wins a key. One that returns at once is in the ward's first frame; one that waits,
+ * later, its keys starting from `initial` meanwhile. Its `R` is the ward's to be given. None runs on a server.
+ *
+ * @example
+ * const fromTheme = Rune.behaviour(Effect.fnUntraced(function* (ward) {
+ *   const theme = yield* Theme
+ *   yield* Ward.listen(ward, "settled", () => theme.landed())
+ *   return Rune.make({ animate: { x: theme.offset }, transition: theme.transition })
+ * }))
+ */
+// ADR-0075 decision 6, ADR-0078 decision 6.
+export const behaviour = <R = never>(f: (ward: Ward.Ward) => Effect.Effect<object, never, Scope.Scope | R>): Rune<object, Exclude<R, Scope.Scope>> =>
+  madeOf({ [BEHAVIOUR]: { value: f } }) as Rune<object, Exclude<R, Scope.Scope>>
+
+/** A behaviour rune's function, where `part` is one ({@link behaviour}): what a ward runs as it's made. */
+export const behaviourOf = (part: object): ((ward: Ward.Ward) => Effect.Effect<object, never, Scope.Scope>) | undefined =>
+  (part as { readonly [BEHAVIOUR]?: (ward: Ward.Ward) => Effect.Effect<object, never, Scope.Scope> })[BEHAVIOUR]

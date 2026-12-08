@@ -747,11 +747,11 @@ stage.attach(createWard({ drag: true }), crate)
 
 ### WARDIC_SUBJECT_HAS_A_WARD
 
-A scene's Subject was attached a second ward while the first still has it.
+A Subject was attached a second ward while the first still has it.
 
-**Why:** Two wards on one Subject would each write its values and each hear its pointer: what a frame shows would be whichever wrote last.
+**Why:** Two wards on one Subject would each write its values and each hear its input: what a frame shows would be whichever wrote last. A ward has one Subject at a time, and a Subject one ward. Checked in development builds alone: a scene's attach throws it, and a ward of core's reports it where its binding gives it its checks.
 
-**Fix:** Give one ward the runes of both: `createWard(lifts, glazed)`. A material is a Subject of its own, so a mesh and its material can each have a ward.
+**Fix:** Give one ward the runes of both (`createWard(lifts, glazed)`, or `Rune.join(lifts, glazed)`), or attach the second once the first is detached. A part of a Subject that's a Subject of its own, as a scene's material is of its mesh, can have a ward of its own.
 
 **Before:**
 

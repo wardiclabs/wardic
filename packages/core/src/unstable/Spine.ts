@@ -1964,6 +1964,29 @@ export interface StartLinks {
 }
 
 /**
+ * `links` with each key's Own value read once, before a ward first moves it: what a key a gesture moved
+ * returns to once no entry sets it, as Motion's base value is. For an Environment whose Subject's value
+ * read again is where the ward left it, so a gesture would have nothing to return to.
+ */
+// The Stage's ward's (`@wardic/solid`'s `stage-ward.tsx`, ADR-0022's Own value), shared with core's ward over
+// `@wardic/object` (#1124's 3a).
+export const heldOnce = (links: StartLinks, ownValues: OwnValues.Shape): StartLinks => {
+  const first = new Map<string, Option.Option<number | string>>()
+  const ownValue = (key: string): Option.Option<number | string> => {
+    const known = first.get(key)
+    if (Predicate.isNotUndefined(known)) return known
+    const read = links.ownValue(key)
+    first.set(key, read)
+    return read
+  }
+  const linksFor = (like: number | string): ReturnType<StartLinks["linksFor"]> => ({
+    style: links.linksFor(like).style,
+    own: (key) => Option.flatMap(ownValue(key), (raw) => ownValues.valueLike(raw, like)),
+  })
+  return { ownValue, linksFor, startLinkOf: (key, like) => BaseValue.start(key, linksFor(like)) }
+}
+
+/**
  * A Subject's presence record (ADR-0007 exit): seeded with its Starting values, so an exit that
  * fires before any frame still has a `from`, and its `exit` ref, which the ward keeps current. An exit key with no value starts
  * from its Base value's start links (ADR-0022), read from the Subject kept at the exit.
