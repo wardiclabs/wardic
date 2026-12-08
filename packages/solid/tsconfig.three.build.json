@@ -10,7 +10,6 @@
     // `@wardic/three`'s modules as its built declarations: resolved to their source through `@wardic/source`, a
     // referenced project's source fails tsgo's output check (TS6305), as packages/three/tsconfig.json notes.
     "paths": {
-      "@wardic/three/solid": ["../three/dist/solid.d.ts"],
       "@wardic/three/*": ["../three/dist/*.d.ts"]
     }
   },

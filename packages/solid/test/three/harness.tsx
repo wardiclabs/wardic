@@ -11,8 +11,8 @@ afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose()
 })
 
-/** What a renderer does with the tree: read it inside a root, tracked. */
-const mountTree = (tree: () => JSX.Element): (() => void) =>
+/** What a renderer does with the tree: read it inside a root, tracked. What it returns ends it. */
+export const mountTree = (tree: () => JSX.Element): (() => void) =>
   createRoot((dispose) => {
     const resolved = children(tree)
     createRenderEffect(

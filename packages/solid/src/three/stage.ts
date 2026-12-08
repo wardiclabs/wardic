@@ -24,12 +24,13 @@
  * - **On a server** it attaches nothing, and its component hydrates: what a Stage and an attach make in a
  *   browser takes none of its component's hydration ids, a server having made none of it (`withOwnIds`).
  *
- * Its loop, its input and its canvas are `@wardic/three/solid`'s `createStage`'s until that entry is deleted.
+ * Its Host loop, its input and its canvas are its host's (`./host.ts`), and where a Subject joins the scene
+ * `./joining.ts`'s.
  *
  * @module
  */
-import { type AdoptOptions, createStage as createThreeStage, type StageOptions, type ThreeStage as RoundStage } from "@wardic/three/solid"
 import { isServer } from "@solidjs/web"
+import type * as WardicThree from "@wardic/three/WardicThree"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, DEV, untrack } from "solid-js"
@@ -40,14 +41,10 @@ import { ON_SHOW } from "../hooks/stage.ts"
 import type { Row } from "../hooks/wards.ts"
 import { CLIENT_ONLY, withOwnIds } from "../solid-reactivity.ts"
 import type { StageSubject } from "../stage.ts"
+import { type AdoptOptions, cameraNow, type Host, hostFor, type StageOptions } from "./host.ts"
+import { type AttachOptions, isObject3D, joining } from "./joining.ts"
 
-/** Where an attached Subject sits in the scene (Q3, Q5). */
-export interface AttachOptions {
-  /** The object its Subject joins while it's on show, and leaves once its exit has landed. Without it, the scene's graph is left alone, and a Subject that goes is hidden. */
-  readonly parent?: Object3D | undefined
-  /** Dispose its geometries and materials, and its descendants', once it has left. */
-  readonly dispose?: boolean | undefined
-}
+export type { AttachOptions } from "./joining.ts"
 
 /** What `attach` is told where it's given neither a ward nor a list's rows: where what's attached was. */
 type NotAttached = "attach takes a ward `createWard` made, or the rows `createWards` gave"
@@ -81,8 +78,8 @@ export interface ThreeStage {
   readonly attach: AttachOf
   /** Draw a frame under `frameloop: "demand"`: the scene changed in a way Wardic didn't. */
   readonly invalidate: () => void
-  /** The runtime, for code outside Solid. */
-  readonly wardic: RoundStage["wardic"]
+  /** The runtime, for code outside Solid: `stage.wardic.batch(…)`, `stage.wardic.hover(…)`. None on a server. */
+  readonly wardic: WardicThree.WardicThree | undefined
   /** The scene it draws: none on a Stage adopting a runtime. */
   readonly scene: () => Object3D | undefined
   /** The camera it draws with now: none on a Stage adopting a runtime. */
@@ -93,9 +90,6 @@ export interface ThreeStage {
 
 const NOT_IN_A_SCENE =
   "[wardic] stage.attach(ward, subject): this Subject is in no scene, so nothing draws it. Add it to the Stage's scene first, or say where it joins: `stage.attach(ward, subject, { parent })`."
-
-/** Whether `value` is an object in three's graph: what joins a scene and can be hidden. */
-const isObject3D = (value: unknown): value is Object3D => Predicate.isObject(value) && (value as { readonly isObject3D?: unknown }).isObject3D === true
 
 /** The Subject `given` is now: itself, or what its accessor gives. */
 const subjectNow = (given: unknown): unknown => {
@@ -121,10 +115,11 @@ const checkInScene = (subject: unknown, scene: Object3D | undefined, options: At
 const joins = (options: AttachOptions | undefined): options is AttachOptions =>
   UndefinedOr.match(options, { onUndefined: () => false, onDefined: (given) => Predicate.isNotUndefined(given.parent) || given.dispose === true })
 
-/** What joins a Subject to the scene while it's on show and takes it out after (Q5): none where `options` name no `parent` and no `dispose`. */
-const joiningOf = (stage: Pick<RoundStage, "member">, options: AttachOptions | undefined): ReadonlyArray<SceneRef<AttachStage>> => {
-  if (!joins(options)) return []
-  return [stage.member(options).ref as unknown as SceneRef<AttachStage>]
+/** What joins a Subject to `scene` while it's on show and takes it out after (Q5): none where `options` name no `parent` and no `dispose`. */
+const joinOf = (host: Host, scene: Object3D | undefined, options: AttachOptions | undefined): ((subject: unknown) => () => void) | undefined => {
+  if (!joins(options)) return undefined
+  // A leave that throws (an app's `removed` or `dispose` listener) is reported, and the rest of the frame goes on (#981).
+  return joining(scene, options, (defect) => host.report("wardic.stage: a Subject's leave failed", defect))
 }
 
 /** `subject` hidden, and kept as one this attach hid: what it shows again as it comes back. */
@@ -164,11 +159,23 @@ export interface Viewing {
   readonly canvas: () => HTMLCanvasElement | undefined
 }
 
-/** `made`, one of `@wardic/three/solid`'s Stages, wards first: `attach`, and its scene, camera and canvas. */
-export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewing: Viewing): M & Pick<ThreeStage, "attach" | "scene" | "camera" | "canvas"> => {
+/**
+ * `host`'s Stage, wards first: `attach`, and its scene, camera and canvas. The Stage an app holds is its
+ * host's own object, so what a rune's `ref` is handed, what `ward.stage()` gives and what a `<WardicStage>`
+ * takes for a scene's Batches are one.
+ */
+export const wardsFirst = <S extends object>(host: Omit<Host, "stage"> & { readonly stage: S }, viewing: Viewing): S & Pick<ThreeStage, "attach" | "scene" | "camera" | "canvas"> => {
+  const made = host.stage
   /** One ward to its Subject. */
   const attachOne = (ward: unknown, subject: unknown, options: AttachOptions | undefined): void => {
-    attachWard(made as unknown as AttachStage, ward, subject, joiningOf(made, options))
+    const join = joinOf(host as Host, viewing.scene(), options)
+    const refs: ReadonlyArray<SceneRef<AttachStage>> = UndefinedOr.match(join, { onUndefined: () => [], onDefined: (joined) => [joined as SceneRef<AttachStage>] })
+    attachWard(made as unknown as AttachStage, ward, subject, refs, (shown) => {
+      // On show from the start, its Subject joins before its ward is made: a ward that follows the one above
+      // its Subject in the graph finds it there as it starts, and takes the name that ward's `initial` hands
+      // down. Its `ref` finds it joined, and keeps its leave. One off show from the start joins as it first comes.
+      if (shown && Predicate.isNotUndefined(join)) join(subjectNow(subject))
+    })
     // With nowhere to join, a Subject that goes is hidden, where it is.
     if (!joins(options) && comesAndGoes(ward)) hiding(ward as { readonly [ON_SHOW]: Accessor<object | undefined> }, subject)
     if (DEV) checkInScene(subjectNow(subject), viewing.scene(), options)
@@ -186,45 +193,19 @@ export const wardsFirst = <M extends Pick<RoundStage, "member">>(made: M, viewin
   return Object.assign(made, { attach: attach as AttachOf, scene: viewing.scene, camera: viewing.camera, canvas: viewing.canvas })
 }
 
-/** The camera now: one given, or the one a function gives. */
-export const cameraNow = (camera: Camera | (() => Camera)): Camera => {
-  if (Predicate.isFunction(camera)) return (camera as () => Camera)()
-  return camera
-}
-
-/**
- * `@wardic/three/solid`'s Stage for `options`. In a browser it's made under an owner of its own hydration
- * ids, as an attach is: its wait for the page to settle is an effect, and a server's Stage, which runs
- * nothing, makes none.
- */
-const stageFor = (options: StageOptions | AdoptOptions): RoundStage => {
-  if (isServer) return createThreeStage(options) as RoundStage
-  return withOwnIds(() => createThreeStage(options) as RoundStage)
-}
+/** No canvas: a Stage adopting a runtime, or a server's. */
+const NO_CANVAS = (): undefined => undefined
 
 /**
  * A Stage that runs `options.scene` for its owner, wards first: make it in a component's body, give it to
  * an element's `ref`, and `attach` each ward to its Subject. See the module.
  */
 export const createStage = (options: StageOptions | AdoptOptions): ThreeStage => {
-  if ("wardic" in options) return wardsFirst(stageFor(options), { scene: () => undefined, camera: () => undefined, canvas: () => undefined }) as unknown as ThreeStage
-  let canvas: HTMLCanvasElement | undefined
-  /** The renderer, its canvas kept for `canvas()`. */
-  const rendering = (given: StageOptions["renderer"]): StageOptions["renderer"] => {
-    if (!Predicate.isFunction(given)) {
-      canvas = given.domElement
-      return given
-    }
-    return () => {
-      const made = given()
-      canvas = made.domElement
-      return made
-    }
-  }
-  const made = stageFor({ ...options, renderer: rendering(options.renderer) })
-  return wardsFirst(made, {
+  const host = hostFor(options)
+  if ("wardic" in options) return wardsFirst(host, { scene: () => undefined, camera: () => undefined, canvas: NO_CANVAS }) as unknown as ThreeStage
+  return wardsFirst(host, {
     scene: () => options.scene,
     camera: () => untrack(() => cameraNow(options.camera)),
-    canvas: () => canvas,
+    canvas: UndefinedOr.match(host.canvas, { onUndefined: () => NO_CANVAS, onDefined: (canvas) => canvas }),
   }) as unknown as ThreeStage
 }

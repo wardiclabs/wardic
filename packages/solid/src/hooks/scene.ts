@@ -177,8 +177,13 @@ interface Bound {
 export interface SceneInternal {
   /** Its binding as it is now. */
   readonly now: () => Bound | undefined
-  /** Attaches it: on `stage`, to `subject` (or what gives it), its Stage's own `refs` run beside its runes'. */
-  readonly attach: (stage: AttachStage, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>) => void
+  /**
+   * Attaches it: on `stage`, to `subject` (or what gives it), its Stage's own `refs` run beside its runes'.
+   * `first` is run once the attach is sure to go on and before the Stage's ward is made, told whether it has
+   * its Subject on show from the start: where its Stage puts that Subject in its graph, so a ward that
+   * follows the one above its Subject finds it as it starts.
+   */
+  readonly attach: (stage: AttachStage, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>, first?: (shown: boolean) => void) => void
   /** `run` once it's attached: now where it is, in the order asked otherwise. */
   readonly whenAttached: (run: (bound: Bound) => void) => void
   /** A rune added to it after it was made, before it's attached: a presence's `show`. */
@@ -356,11 +361,13 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       if (Predicate.isUndefined(bound)) return void waiting.push(run)
       run(bound)
     },
-    attach: (stage, subject, refs) => {
+    attach: (stage, subject, refs, first) => {
       if (Predicate.isNotUndefined(bound)) throw new Error(ATTACHED_TWICE)
       claim(subject)
       const made = joinedOnStage(called, state)
       if (made.has("subject")) throw new Error(SUBJECT_KEY)
+      // Before its Stage's ward is made, which reads the graph above its Subject as it starts.
+      if (Predicate.isNotUndefined(first)) first(untrack(state.shown))
       const real = stage.ward(subject, made.config as StageWardConfig, { [LATE]: late } as never)
       if (Predicate.isNotUndefined(made.show)) {
         createEffect(lifecycle.when("settled"), state.landed)
@@ -489,11 +496,13 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
 /**
  * `attach`'s own half (Q2): `ward` attached on `stage` to `subject`, with what its Stage runs on its Subject
  * beside its runes' `ref`s (`refs`: where it joins the scene). At once, until the owner it's called under ends.
+ * `first` is run before the Stage's ward is made, told whether the ward has its Subject on show from the
+ * start (`SceneInternal.attach`).
  */
-export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>): void => {
+export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>, first?: (shown: boolean) => void): void => {
   const internal = internalOf(ward)
   if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
-  internal.attach(stage, subject, refs)
+  internal.attach(stage, subject, refs, first)
 }
 
 /** Where a list's rows keep how they're attached (`scene-lists.ts`): here, so a Stage attaches rows with none of the lists' code. */
