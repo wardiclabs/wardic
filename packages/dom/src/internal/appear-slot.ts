@@ -11,7 +11,8 @@
 export const PREFIX = "wardic-"
 
 /** What a slot's inline `animation` starts with: `var(--wardic-a`. */
-const SLOT_PREFIX = `var(--${PREFIX}a`
+// #1111: and what a page's `noscript` rule finds an Appear element by.
+export const SLOT_PREFIX = `var(--${PREFIX}a`
 
 /**
  * Whether `element`'s Appear animation is running, not yet handed over: its inline style still names its

@@ -248,3 +248,32 @@ Pinned by `features-layout.browser.test.tsx`'s **FL6** and Solid 2's **FLV6** (a
 ## Note (#618, 2026-11-05): decision 7's message names today's Layers
 
 Decision 7's message named `ClockDomLive`, `InputDomLive` and `ProbeDomLive`, which ADR-0041 renamed, and cited ADR-0003, which a reader can't act on. It now names the Layer as an app knows it, with where it comes from, and the rule without the ADR: "`DomClock.layer` (DomLive's) needs `requestAnimationFrame`: Wardic's runtime is client-only, never built during a server render." Every app ships it, so it's short: a longer first wording put the Slim element over its budget (ADR-0067). `DomInput.layer` is "a gesture's", since `DomLive` builds no input (ADR-0067 decision 14). `requireGlobal`'s `layer` is a union of the four names, so a rename can't leave it behind.
+
+## Amendment (#1111, 2026-12-08): the Starting style only where scripts run, with `noscript: "css"`
+
+Decision 1's Starting style is the element's inline style. With the JavaScript off, nothing takes it over, so an element that plays no Appear animation stays at its starting look. A switch's thumb stays where the server drew it, though its CSS (`peer-checked:`) would move it. An app undid it by hand with `!important` variants under `@media (scripting: none)`, one for each key on each control.
+
+A page's `noscript` setting changes the form of decision 1's markup, not its values. ADR-0003 is unchanged: the Starting style is still `project(resolveInitial(config))`.
+
+- **Opt-in, page-wide:** `noscript: "starting"` (the default, today's) or `"css"`. It's set where `nonce` and `appear` are: Solid 2's provider, scope, `makeWard` and `setupWard`; Solid 1's `WardicProvider`; Foldkit's `Wardic.make`. No ward sets it alone.
+- **Each key behind a switch** (dom's `Style.forNoscript`): `--wardic-js:;--wardic-s-<key>:var(--wardic-js) <value>;<key>:var(--wardic-s-<key>, revert-layer)`. One static rule, `@media (scripting: none){*{--wardic-js:initial!important}…}`, makes the switch invalid. The key then falls back to `revert-layer`: the app's own classes, unlayered or in a layer, as Tailwind's are.
+  - With scripts, the inline style wins as it does today.
+  - Where the rule never arrives, or the browser doesn't know the `scripting` media feature, the switch stays on: today's look.
+  - Probed in Chromium, Firefox and WebKit. A head rule per element (`!important`) and per-element head variables also worked, but needed a rule for each element, streamed with the `nonce`. Keeping the inline style and adding `revert-layer !important` under the media query gave the browser's default, not the class.
+- **Which keys:** every key of the Starting style, routed keys among them. Left as they are:
+  - a custom property, since Firefox gives no class's value back through a `var()` fallback in one;
+  - `transform-box` and `transform-origin`;
+  - SVG presentation attributes, which give way to the app's CSS anyway;
+  - the app's own `style`, its drag defaults and a Reorder group's `overflow-anchor`.
+- **The rule:** its own `<style data-wardic-noscript>`, with the `nonce`, by the path Appear's rules take:
+  - Solid 2's head, keyed, so a page's scopes and wards write one;
+  - Solid 1's `useAssets`, one a provider, as its Appear rules are, so nested providers write the same rule twice;
+  - first in Foldkit's Provider element, which `wardic.hydrate` moves into the head with the chunk.
+- **An Appear element** is switched too, and plays as before. The rule also gives it `animation-fill-mode: both` under the same media query, so through a stagger's delay, which its rule fills forwards only (ADR-0044), it shows its first frame rather than the app's CSS. The grill's first answer left Appear elements plain, but Foldkit renders a Starting style in every render, and its client knows which elements appear only while it hydrates. A plain form flipping to the switched one after that would have rewritten a key over Wardic's frame.
+- **Decision 2's Hydration hold** renders the same switched form, so the markup matches. Solid 2 writes no style while it hydrates; Solid 1 writes it again, with the same look; Foldkit compares it whole. Each binding's first commit after hydration takes the switch off with the rest of the Starting style. Foldkit's view renders the switched form in every render, a client-only one's too, for the reason above. A Batch's member, whose client renders no Starting style, has the switch taken off once its first draw has written its keys (dom's `clearSwitch`).
+- **What it can't cover:** a page whose script runs but fails before it hydrates has scripting on, so it shows the starting look, as without the option.
+- **Pinned by:**
+  - dom's NS1–NS4;
+  - Solid 2's NR1–NR7 (server), NB1–NB5 (a script-less sandboxed `<iframe>`, where `scripting` is `none`) and NH1–NH3 (hydration: an element, an Appear element, a Batch's member);
+  - Solid 1's NR1-v1, NR4-v1, NH1-v1 and NH2-v1;
+  - Foldkit's NRF1, NRF2 and NHF1.

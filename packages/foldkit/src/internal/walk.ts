@@ -38,6 +38,7 @@ import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import * as Appear from "@wardic/dom/Appear"
+import * as Style from "@wardic/dom/Style"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Arr from "effect/Array"
@@ -104,10 +105,19 @@ const heldUnder = (config: Config, above: boolean): boolean => UndefinedOr.match
 /** A child's index path under the Provider element (Q9): its parent's path and its index among its parent's children, the Provider element's own "". */
 const pathOf = (parent: string, index: number): string => Bool.match(Str.isEmpty(parent), { onTrue: () => String(index), onFalse: () => `${parent}-${index}` })
 
-/** Whether a node is a chunk `<style>` a Provider element under this one rendered (the builder's `prependChunk`). */
+/**
+ * Whether a node is a `<style>` a Provider element under this one rendered on a server (the builder's
+ * `prependStyle`): its chunk, or its `noscript` rule (#1111), neither of which a client renders.
+ */
 const isChunk = (node: ViewNode | string): boolean => {
   if (Predicate.isString(node)) return false
-  return Bool.and(node.sel === "style", UndefinedOr.match(UndefinedOr.map(node.data, (data) => data.attrs), { onUndefined: constFalse, onDefined: (attrs) => Object.hasOwn(attrs, Appear.CHUNK_ATTRIBUTE) }))
+  return Bool.and(
+    node.sel === "style",
+    UndefinedOr.match(UndefinedOr.map(node.data, (data) => data.attrs), {
+      onUndefined: constFalse,
+      onDefined: (attrs) => Bool.or(Object.hasOwn(attrs, Appear.CHUNK_ATTRIBUTE), Object.hasOwn(attrs, Style.NOSCRIPT_ATTRIBUTE)),
+    }),
+  )
 }
 
 /**
@@ -161,7 +171,7 @@ export const walkProvider = (root: ViewNode, state: State): string => {
     const config = AnimationControls.uncontrolledOf(configOf(carried))
     const variant = VariantTree.serverVariantNode(config, above.provided)
     const start = Spine.startOf(config, variant.inherited, above.held, reactivity.untrack)
-    if (Bool.or(Predicate.isNotUndefined(variant.inherited), above.held)) writeStyle(node, startingStyleFrom(node.sel, config, registry, start))
+    if (Bool.or(Predicate.isNotUndefined(variant.inherited), above.held)) writeStyle(node, startingStyleFrom(node.sel, config, registry, start, state.server.noscript))
     const configValue = UndefinedOr.match(config.config, { onUndefined: () => above.config, onDefined: (own) => configValueUnder(() => own, above.config) })
     const provided = UndefinedOr.match(appear, {
       onUndefined: () => variant.provided,

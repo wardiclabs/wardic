@@ -116,6 +116,7 @@ import { followAtom } from "./bridge.tsx"
 import {
   appearStyle,
   useWardicAppear,
+  useWardicNoscript,
   useWardicGate,
   useWardicValueReads,
   useWardicPositionalKeys,
@@ -1386,6 +1387,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const startingPatch = Bool.match(hydrating, { onTrue: () => DomRenderer.project(drawnStart), onFalse: () => projected })
   if (hydrating) ElementSetup.flagStartingStyle(runtime, id, startingPatch, projected)
   const seed = Svg.splitPatchForTag(internal.tag, startingPatch)
+  // While hydrating a page with `noscript` (#1111), the Starting style as the server wrote it: Solid writes
+  // none while it hydrates, and its first write after, at the first commit, takes the switch off with it.
+  const noscript = Bool.match(hydrating, { onTrue: useWardicNoscript, onFalse: constUndefined })
 
   // Its drag axis and a drag element's defaults (ADR-0004, ADR-0019 *Amendment (Reorder)*), under
   // the user's style: `drag` is read once, as on the Solid 1 binding.
@@ -1408,9 +1412,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   const userStyle = (): WardStyle | string | undefined => withStyleOver(cfg().style, given.style)
   const elementStyle = createElementStyle({
     userStyle,
-    starting: seed.style,
+    starting: Style.forNoscript(seed.style, noscript),
     startingWith: (routed: Values.Values): Renderer.Patch =>
-      Svg.splitPatchForTag(internal.tag, projectStarting(ElementSetup.drawnAtRest({ ...routed, ...start.initialValues }, layoutNode, initialConfig.transformTemplate))).style,
+      Style.forNoscript(Svg.splitPatchForTag(internal.tag, projectStarting(ElementSetup.drawnAtRest({ ...routed, ...start.initialValues }, layoutNode, initialConfig.transformTemplate))).style, noscript),
     live,
     defaults: dragDefaults,
     base: internal.baseStyle,
@@ -2613,12 +2617,15 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
   // base style, a drag element's defaults, then its Appear slot go under the user's style. A user
   // style with its own `animation` keeps it, over the slot, and the slot is left undefined.
   const dragDefaults = DragDefaults.dragDefaultsOf(c, internal)
+  // A page's `noscript` (#1111): its Starting style behind the page's switch.
+  const noscript = useWardicNoscript()
   // The element's style for its user style: the config's, or a `.with()` style over it (#264).
   const styleFor = (user: WardStyle | string | undefined): JSX.CSSProperties => {
     const parts = LiveStyle.split(user, ownValues)
     if (AppearAnimations.setsAnimation(parts.css)) appear.veto(AppearAnimations.OWN_ANIMATION)
     return pipe(
       ElementSetup.serverStartingStyle(internal.tag, seed.style, initialValues, parts.routed, layoutNode, untrack, c.transformTemplate),
+      Style.forNoscript(noscript),
       Style.over(parts.css),
       Style.over(UndefinedOr.match(internal.baseStyle, { onUndefined: constUndefined, onDefined: (base) => base() })),
       Style.over(dragDefaults),

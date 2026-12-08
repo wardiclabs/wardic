@@ -447,3 +447,7 @@ Decision 6 had each element find its animation with a `getAnimations()` of its o
 
 **Cost:** `bun run size`: every Solid and three app 88–93 B minified, between +2 and +31 B gzip, the spine's; `f-slim` 143 B minified and 48 B gzip, within its budget, as is every app's. The spine's check is two guards: as one `Bool.and` over a named flag it measured 73–110 B minified, its gzip swinging from −50 to +102 B as the code moved, and put `s1-slim` and `f-slim` over their budgets. The mount's bench is ADR-0022's amendment's.
 
+## Note (#1111, 2026-12-08): with `noscript: "css"`, a page with no script fills backwards
+
+The rule still fills forwards only. A page with `noscript: "css"` (ADR-0021 *Amendment (#1111)*) writes an element's inline Starting style behind a switch, which shows the app's CSS where no script runs. So its rule also gives every element with a slot (`[style*="var(--wardic-a"]`) `animation-fill-mode: both !important` under `@media (scripting: none)`: through a stagger's delay, the element shows its first frame rather than the app's CSS. With a script, nothing changes, and the reduced rule's snap through a delay is the client's, as above.
+

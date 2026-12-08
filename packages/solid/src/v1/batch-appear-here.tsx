@@ -8,12 +8,13 @@
 import { DEV } from "solid-js"
 import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import * as BatchMembers from "@wardic/dom/unstable/BatchMembers"
-import { useWardicAppear, useWardicSkipAnimations } from "./provider.tsx"
+import { useWardicAppear, useWardicNoscript, useWardicSkipAnimations } from "./provider.tsx"
 import { isHydrating } from "./server.ts"
 import { useWardicConfig } from "./wardic-config.tsx"
 
-/** A Batch's server plan for its members' Appear animation, under the provider and config around it. */
-export const batchServerAppearHere = (): BatchMembers.BatchServerAppear => BatchMembers.batchServerAppearOf(useWardicAppear(), useWardicConfig(), useWardicSkipAnimations()())
+/** A Batch's server plan for its members' Appear animation and `noscript` (#1111), under the provider and config around it. */
+export const batchServerAppearHere = (): BatchMembers.BatchServerAppear =>
+  BatchMembers.batchServerAppearOf(useWardicAppear(), useWardicConfig(), useWardicSkipAnimations()(), useWardicNoscript())
 
 /**
  * A Batch's Handoff's part of its env: whether it hydrates, and, in development alone, the key each

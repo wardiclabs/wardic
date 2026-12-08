@@ -12,7 +12,7 @@ import { untrack } from "solid-js"
 import { createWardicScope, type WardicScopeOptions } from "./wardic-scope.tsx"
 
 /** `<WardicProvider>`'s props: a Wardic scope's options as a provider took them, and what it's around. */
-export interface WardicProviderProps extends Pick<WardicScopeOptions, "reducedMotion" | "appear" | "nonce" | "scaleCorrectors" | "features" | "strict"> {
+export interface WardicProviderProps extends Pick<WardicScopeOptions, "reducedMotion" | "appear" | "nonce" | "noscript" | "scaleCorrectors" | "features" | "strict"> {
   /**
    * The Environment Wardic runs in: `DomLive` in a browser, from `@wardic/dom`, with Effect's own Layers merged beside it, and
    * `WardicSpans` for Wardic's spans. Read once, and built at once: a Layer that waits as it builds fails it.
@@ -38,6 +38,7 @@ export function WardicProvider(props: WardicProviderProps): JSX.Element {
       env: props.env,
       appear: props.appear,
       nonce: props.nonce,
+      noscript: props.noscript,
       scaleCorrectors: props.scaleCorrectors,
       features: props.features,
       strict: props.strict,

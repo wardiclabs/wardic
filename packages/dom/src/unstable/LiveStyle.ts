@@ -183,10 +183,14 @@ export const readLive = (value: unknown, registry: () => AtomRegistry.AtomRegist
   return value
 }
 
-/** Whether a style's `key` is routed: its value is live, it's a transform key with a value, or a number on a length. */
+/**
+ * Whether a style's `key` is routed: its value is live, it's a transform key with a value, or a number on a
+ * length. Wardic draws a routed key; any other is the app's own CSS.
+ */
 // #887 (ADR-0073, *Amendment (#887)*): `style={{ width: 200 }}` typechecks (#522), but Solid writes "200",
-// which a browser drops, so nothing was drawn; the renderer writes "200px".
-const isRouted = (value: unknown, key: string): boolean =>
+// which a browser drops, so nothing was drawn; the renderer writes "200px". #1111: exported, for Foldkit's
+// Starting style, which projects the app's style with it, to leave the app's own keys out of `noscript`'s switch.
+export const isRouted = (value: unknown, key: string): boolean =>
   Bool.and(Predicate.isNotNullish(value), Bool.or(Bool.or(isLive(value), isTransformKey(key)), Bool.and(Predicate.isNumber(value), LENGTH_KEY_SET.has(key))))
 
 /** A user's style split: what its binding's `style` carries, and the routed keys' sources. */
