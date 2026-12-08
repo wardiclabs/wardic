@@ -7,7 +7,7 @@
  *     stage.attach(rows, (row) => row.item, { parent: shelf })
  *
  *     const shown = createPresence(swaps, () => props.shape)
- *     stage.attach(swaps, () => SHAPES[shown()], { parent: shapes })
+ *     stage.attach(swaps, () => meshOf(shown()), { parent: shapes })
  *
  * - **A list's rows are made as they're attached:** each a scene's ward of its own (`scene.ts`), with its
  *   `stage()`, attached to its Subject under its row's owner, so its attach ends as the row goes. Before
@@ -116,8 +116,10 @@ export const createSceneWards = (source: unknown, ...runes: ReadonlyArray<unknow
   }
   const attach: AttachingRows = (subjectOf, attachOne) => {
     // Coded in development alone, as a scene's misuses are (`scene.ts`).
-    if (DEV && Predicate.isNotUndefined(real)) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ROWS_ATTACHED_TWICE)
-    if (Predicate.isNotUndefined(real)) throw new Error(ROWS_ATTACHED_TWICE)
+    if (Predicate.isNotUndefined(real)) {
+      if (DEV) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ROWS_ATTACHED_TWICE)
+      throw new Error(ROWS_ATTACHED_TWICE)
+    }
     // A row's ward: a scene's, of the row's runes, attached to the Subject its row carries, under the row's owner.
     const make = ((...given: ReadonlyArray<object>) => {
       const ward = createSceneWard(...Arr.filter(given, (rune) => !carries(rune)))
@@ -145,18 +147,24 @@ const sourceOf = <T,>(source: Accessor<T> | PresenceSource<T>): { readonly value
 
 /**
  * `createPresence(ward, value)` in a scene: `ward` shows one value at a time, the last one's Subject gone
- * before the next one's enters. What it returns is the value on show, for the ward's Subject to follow:
- * `stage.attach(ward, () => SHAPES[shown()])`. Call it before the ward is attached, on a ward with no
+ * before the next one's enters. What it returns is the value on show, `undefined` while nothing is, for
+ * the ward's Subject to follow: `stage.attach(ward, () => meshOf(shown()))`. Call it before the ward is attached, on a ward with no
  * `show` of its own, once.
  */
 export const createScenePresence = (<T,>(ward: object, source: Accessor<T> | PresenceSource<T>): Accessor<T | undefined> => {
   const internal = internalOf(ward)
-  if (DEV && Predicate.isUndefined(internal)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
-  if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
-  if (DEV && internal.comesAndGoes()) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", HAS_SHOW)
-  if (internal.comesAndGoes()) throw new Error(HAS_SHOW)
-  if (DEV && Predicate.isNotUndefined(internal.now())) throw misuse("WARDIC_PRESENCE_AFTER_ATTACH", PRESENCE_AFTER_ATTACH)
-  if (Predicate.isNotUndefined(internal.now())) throw new Error(PRESENCE_AFTER_ATTACH)
+  if (Predicate.isUndefined(internal)) {
+    if (DEV) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
+    throw new Error(NOT_A_WARD)
+  }
+  if (internal.comesAndGoes()) {
+    if (DEV) throw misuse("WARDIC_PRESENCE_WARD_HAS_SHOW", HAS_SHOW)
+    throw new Error(HAS_SHOW)
+  }
+  if (Predicate.isNotUndefined(internal.now())) {
+    if (DEV) throw misuse("WARDIC_PRESENCE_AFTER_ATTACH", PRESENCE_AFTER_ATTACH)
+    throw new Error(PRESENCE_AFTER_ATTACH)
+  }
   const { value, keyOf } = sourceOf(source)
   /** Whether `a` and `b` are one value: each something to show, under one key. */
   const same = (a: unknown, b: unknown): boolean => isShown(a) && isShown(b) && Object.is(keyOf(a), keyOf(b))

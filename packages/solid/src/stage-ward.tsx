@@ -147,6 +147,11 @@ export interface LateWard {
   readonly lifecycle: Lifecycle
   /** Takes what starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */
   readonly onWant: (start: () => void) => void
+  /**
+   * The parent its Subject joins in its Stage's graph, before it has: where a ward that follows the one
+   * above its Subject looks. None: the parent it has.
+   */
+  readonly joinsUnder?: ((subject: object) => object | undefined) | undefined
 }
 
 /** The lifecycle a ward's options carry, of one made before its Stage: none for any other. */
@@ -292,12 +297,16 @@ const wardOn = (environment: StageWardEnvironment, given: unknown, config: Stage
     if (DEV && Predicate.isNotUndefined(AnimationControls.controlsOf(setup.config.animate))) throw new Error(NO_CONTROLS)
     const initialConfig = configAtSetup(setup)
     // Variants down a scene's graph (decision 17): a Variant child follows the nearest ward above its
-    // Subject. A value Subject finds it now, from the parent it has, so it registers for its stagger
+    // Subject. A value Subject finds it now, from the parent it joins, so it registers for its stagger
     // slot before any Retarget reads one, as a ward on the page registers in its component's body.
     const graph = environment.graph
     const follower = UndefinedOr.match(graph, {
       onUndefined: (): GraphParent | undefined => undefined,
-      onDefined: (on) => Bool.match(VariantTree.isVariantChild(initialConfig), { onTrue: (): GraphParent | undefined => new GraphParent(on), onFalse: constUndefined }),
+      onDefined: (on) =>
+        Bool.match(VariantTree.isVariantChild(initialConfig), {
+          onTrue: (): GraphParent | undefined => new GraphParent(on, UndefinedOr.map(late, (made) => made.joinsUnder)),
+          onFalse: constUndefined,
+        }),
     })
     // A variant that throws is this Subject's alone (#979): its failures, which its spine keeps and its
     // orchestration reports to, once.

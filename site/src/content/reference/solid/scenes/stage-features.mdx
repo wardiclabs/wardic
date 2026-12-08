@@ -26,14 +26,14 @@ A scene's lists, its presence, its Frame effects and `animate` need no feature: 
 
 ## Grips
 
-`createGrip(row)` is a rune for a grip's own ward, an import as the page's is. A press on its Subject starts `row`'s drag, and while a grip is on show `row` drags from its grips alone. Its Subject is `row`'s or below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a handle.
+`createGrip(row)` is a rune for a grip's own ward, an import as the page's is. A press on its Subject starts `row`'s drag, and while a grip is on show `row` drags from its grips alone. Its Subject is `row`'s or below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a knob.
 
 ```tsx solid2
 import { createGrip, createWard } from "@wardic/solid/three"
 
 const crate = createWard({ drag: "x" })
 stage.attach(crate, mesh)
-stage.attach(createWard(createGrip(crate)), handle)
+stage.attach(createWard(createGrip(crate)), knob)
 ```
 
 Attach the row before its grips. In development, a grip of a ward that doesn't drag, and one whose Subject is outside its row's, are each said so.

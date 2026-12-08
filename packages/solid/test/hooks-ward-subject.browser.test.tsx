@@ -361,7 +361,7 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
       mount(() => {
         // A scene's ward, attached on its Stage as an Environment's `attach` does it.
         const ward = createSceneWard()
-        attachWard(objectStage(), ward, { isBox: true, x: 0 }, [])
+        attachWard(objectStage(), ward, { isBox: true, x: 0 })
         const [, animate] = createAnimate()
         runs = () => [animate(box as never, { x: 100 }, LINEAR), animate(box as never, { x: 50 }, LINEAR), animate([[ward as never, { x: 100 }, LINEAR]])]
         return <div>scene</div>

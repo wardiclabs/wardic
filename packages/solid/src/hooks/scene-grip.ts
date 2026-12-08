@@ -27,8 +27,10 @@ export const createSceneGrip = (row: object): { readonly ref: SceneRef<AttachSta
   ref: (subject, stage) => {
     const to = UndefinedOr.map(internalOf(row), (internal) => internal.now())
     // Coded in development alone, as a scene's misuses are (`scene.ts`).
-    if (DEV && Predicate.isUndefined(to)) throw misuse("WARDIC_GRIP_ROW_NOT_ATTACHED", GRIP_ROW_UNATTACHED)
-    if (Predicate.isUndefined(to)) throw new Error(GRIP_ROW_UNATTACHED)
+    if (Predicate.isUndefined(to)) {
+      if (DEV) throw misuse("WARDIC_GRIP_ROW_NOT_ATTACHED", GRIP_ROW_UNATTACHED)
+      throw new Error(GRIP_ROW_UNATTACHED)
+    }
     const grip = stageGrip(stage, grippedOf(to.ward, to.onShow))
     return UndefinedOr.map(grip.ref, (ref) => ref(subject) as (() => void) | undefined)
   },

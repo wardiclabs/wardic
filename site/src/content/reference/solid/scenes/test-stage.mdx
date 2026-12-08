@@ -34,7 +34,7 @@ dispose()
 - **`attach`**, **`scene()`** and **`camera()`** are a Stage's ([`stage.attach`](/reference/solid/scenes/attach)); its `canvas()` gives `undefined`, there being no renderer.
 - **`frame(ms?)`** runs one frame, 1/60 s on by default: the raycast, Wardic's writes and Frame effects, then the scene's matrices made current, as a render makes them.
 - **`pointer`** moves a mouse over the stand-in canvas: `over(object)` to where it's drawn, `at(x, y)`, `down()`, `up()`, `cancel()` and `leave()`. The next frame finds what's under it, as on a page.
-- **`dispose()`** ends it, taking out each Subject that joined its scene.
+- **`dispose()`** ends its runtime and its input. A Subject that joined its scene is taken out as the owner its attach was made under ends, as on an app's Stage.
 - **Under a `<WardicStage value={stage}>`** a scene's `createBatch` finds it, as it finds an app's Stage.
 
 Solid applies a change at its next flush, so `flush()` before the frame that should see it. Without Solid, `@wardic/three`'s [`TestStage`](/reference/three/test-stage) is the same scene for a runtime alone.

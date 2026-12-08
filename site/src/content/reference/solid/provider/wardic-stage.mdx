@@ -26,14 +26,15 @@ function Scene() {
 }
 ```
 
-`WardicStage` is Solid 2's own provider, `<WardicStage value={stage}>`; read it with `useContext(WardicStage)`, which is `null` outside one. A scene's `createBatch` with no Stage above it that makes Batches is an error in development that says so. Solid 2 only.
+`WardicStage` is Solid 2's own provider, `<WardicStage value={stage}>`; read it with `useContext(WardicStage)`, which is `null` outside one. `@wardic/solid/three` exports the same context typed for a scene's Stage, the one `createStage` gives: import it from there in a scene. The main entry's is typed by the Stage contract below. A scene's `createBatch` with no Stage above it that makes Batches is an error in development that says so. Solid 2 only.
 
 ## The main entry's own hooks under one
 
 `@wardic/solid`'s own `ward(subject, config)`, `createHover`, `createPress` and `createDrag` take a Stage's Subject under a `<WardicStage>`, and its `createFrameEffect` runs in that Stage's Host loop. They're 2.x's forms, deprecated with the rest of it, and each brings the page's half with it: a scene written today uses [`@wardic/solid/three`'s hooks](/reference/solid/scenes/attach#its-hooks), wards first.
 
 ```tsx solid2
-import { ward, WardicStage } from "@wardic/solid"
+import { ward } from "@wardic/solid"
+import { WardicStage } from "@wardic/solid/three"
 
 <WardicStage value={stage}>
   <Crate mesh={crate} />

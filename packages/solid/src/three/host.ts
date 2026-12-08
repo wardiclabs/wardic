@@ -126,13 +126,13 @@ export const lateInput = (): { readonly source: InputSource.InputSource["Service
 }
 
 /**
- * `subject`, a Subject or an accessor of one, as the Subject now: an accessor read untracked, since the
- * colour split only looks up which keys are a colour on it, often in the component's body, and the ward
- * follows the Subject itself.
+ * The Subject `given` is now: itself, or what its accessor gives, read untracked. What looks a Subject up
+ * once, often in a component's body, goes by it: the colour split, which only asks which keys are a colour
+ * on it, and an attach, which joins or hides the one its ward has now. The ward follows the Subject itself.
  */
-const subjectNowOf = (subject: unknown): (() => unknown) => {
-  if (Predicate.isFunction(subject)) return () => untrack(subject as () => unknown)
-  return () => subject
+export const subjectNow = (given: unknown): unknown => {
+  if (Predicate.isFunction(given)) return untrack(given as () => unknown)
+  return given
 }
 
 /** A Subject's parent in three's graph: an object's, none for a material or at the root. */
@@ -184,7 +184,7 @@ const firstOf = <A,>(features: ReadonlyArray<StageFeature>, pick: (feature: Stag
   Option.getOrUndefined(Option.flatMap(Arr.findFirst(features, (feature) => Predicate.isNotUndefined(pick(feature))), (feature) => Option.fromUndefinedOr(pick(feature))))
 
 /** A Stage over a runtime, and what reports for it: a Subject's leave that throws is told there. */
-export interface Over {
+export interface StageOver {
   readonly stage: Stage
   /** Reports `defect`, with `what` failed, on the Stage's runtime. */
   readonly report: (what: string, defect: unknown) => void
@@ -202,12 +202,12 @@ export const stageOver = (
   scene: Object3D | undefined,
   view: StageView | undefined,
   features: ReadonlyArray<StageFeature> = [],
-): Over => {
+): StageOver => {
   const parts = { runtime, view, scene }
   const drag = UndefinedOr.match(firstOf(features, (feature) => feature.drag), { onUndefined: (): StageDrag | undefined => undefined, onDefined: (make) => make(parts) })
   const environment: StageWardEnvironment = { ...runtime.stageEnvironment, input, graph: THREE_GRAPH, drag }
   const ward = stageWard(environment)
-  const split = <C,>(subject: unknown, config: C): C => ThreeColours.splitConfig(subjectNowOf(subject), config as Readonly<Record<string, unknown>>) as C
+  const split = <C,>(subject: unknown, config: C): C => ThreeColours.splitConfig(() => subjectNow(subject), config as Readonly<Record<string, unknown>>) as C
   const stage: Stage = {
     isSubject: isThreeSubject,
     ward: (subject, config, options) => ward(subject, split(subject, config), options),
@@ -241,8 +241,8 @@ const INERT_WARD: StageWard = {
   atom: () => Atom.make<unknown>(undefined),
 }
 
-/** The Subject `given` is now: itself, or what its accessor gives. */
-const subjectNow = (given: unknown): unknown => Bool.match(Predicate.isFunction(given), { onTrue: () => (given as () => unknown)(), onFalse: () => given })
+/** The Subject `given` is as it's read: itself, or what its accessor gives, followed by what reads it. */
+const subjectFollowed = (given: unknown): unknown => Bool.match(Predicate.isFunction(given), { onTrue: () => (given as () => unknown)(), onFalse: () => given })
 
 /**
  * A ward on `given` that does nothing: a server's. Its `read` gives its Subject's own value, as a ward's
@@ -252,14 +252,11 @@ export const inertWardOn = (given: unknown): StageWard => ({
   ...INERT_WARD,
   read: ((key: string) => () =>
     Option.getOrUndefined(
-      Option.flatMap(Option.liftPredicate(subjectNow(given), Predicate.isObject), (subject) =>
+      Option.flatMap(Option.liftPredicate(subjectFollowed(given), Predicate.isObject), (subject) =>
         Option.flatten(Option.liftThrowable(() => ThreeValues.startLinksOf(subject).ownValue(key))()),
       ),
     )) as unknown as StageWard["read"],
 })
-
-/** A host with nothing to report on: a server's, which runs nothing. */
-const NO_REPORT = (): void => undefined
 
 /** A host on a server: its ref renders nothing, it animates nothing, and it runs no loop. */
 // ADR-0073 decision 13: the host `<div>` renders empty, so hydration matches.
@@ -275,7 +272,8 @@ const inertHost = (): Host => ({
     invalidate: constVoid,
     wardic: undefined,
   }) as HostStage,
-  report: NO_REPORT,
+  // Nothing to report on: a server's host runs nothing.
+  report: constVoid,
 })
 
 /** `options.renderer`'s renderer, made: a factory is called, an instance is itself. */
@@ -291,7 +289,7 @@ export const cameraNow = (camera: Camera | (() => Camera)): Camera => {
 }
 
 /** A Stage's host, and what reports for it. `canvas`: its renderer's, once that's made. */
-export interface Host extends Omit<Over, "stage"> {
+export interface Host extends Omit<StageOver, "stage"> {
   readonly stage: HostStage
   readonly canvas?: (() => HTMLCanvasElement | undefined) | undefined
 }

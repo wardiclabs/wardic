@@ -29,7 +29,7 @@ import { createPresence, createWard } from "@wardic/solid/three"
 
 const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
 const shown = createPresence(swaps, () => props.shape)
-stage.attach(swaps, () => SHAPES[shown()])
+stage.attach(swaps, () => meshOf(shown()))
 ```
 
 [Every diagnostic](/diagnostics)

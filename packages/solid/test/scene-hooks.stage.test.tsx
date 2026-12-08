@@ -87,7 +87,7 @@ const makeStage = () => {
     input,
   }
   // One object: what a ward's `stage()` gives and what a rune's `ref` is handed is the Stage that attached it.
-  const attachOne = (ward: unknown, subject: unknown): void => attachWard(stage, ward, subject, [])
+  const attachOne = (ward: unknown, subject: unknown): void => attachWard(stage, ward, subject)
   const attach = (attached: unknown, subject: unknown): void => {
     if (isRows(attached)) return attachRows(attached, subject as (row: never) => unknown, attachOne)
     attachOne(attached, subject)

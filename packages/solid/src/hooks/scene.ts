@@ -91,6 +91,22 @@ declare const RUNES: unique symbol
 /** A rune's `ref` in a scene (Q4): its Subject while that's on show, then its Stage. What it returns undoes it. */
 export type SceneRef<St> = (subject: StageSubject, stage: St) => void | (() => void)
 
+/** Where an attach puts its ward's Subject in the scene: its Stage's to say, an Environment's own (three's joins its graph). */
+export interface AttachPlace {
+  /**
+   * Joins its Subject to the scene, and returns what takes it out. Run as its Subject comes on show, after
+   * its runes' `ref`s, what it returns run as that goes. For a ward on show from the start it's run at the
+   * call too, before its Stage's ward is made: a Subject with nowhere to join is refused on the line that
+   * attaches it, and its `ref` finds it joined and keeps its leave.
+   */
+  readonly join: (subject: unknown) => () => void
+  /**
+   * The parent `subject` joins, before it has: a Subject that comes on show later joins after its ward
+   * mounts it, and a ward that follows the one above its Subject looks here to find it from its start.
+   */
+  readonly under: (subject: object) => object | undefined
+}
+
 /** What a scene's ward takes: a Stage's rune, its `ref` handed its Stage too, and no `subject` (Q2: `attach` gives it). */
 export type OnAScene<Taken extends RunesTaken, St> = Omit<Taken, "config"> & {
   readonly config: Omit<Taken["config"], "ref" | "subject"> & { readonly ref?: SceneRef<St> | undefined }
@@ -177,13 +193,8 @@ interface Bound {
 export interface SceneInternal {
   /** Its binding as it is now. */
   readonly now: () => Bound | undefined
-  /**
-   * Attaches it: on `stage`, to `subject` (or what gives it), its Stage's own `refs` run beside its runes'.
-   * `first` is run once the attach is sure to go on and before the Stage's ward is made, told whether it has
-   * its Subject on show from the start: where its Stage puts that Subject in its graph, so a ward that
-   * follows the one above its Subject finds it as it starts.
-   */
-  readonly attach: (stage: AttachStage, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>, first?: (shown: boolean) => void) => void
+  /** Attaches it: on `stage`, to `subject` (or what gives it), its Subject put in the scene as `place` says, left where it is with none. */
+  readonly attach: (stage: AttachStage, subject: unknown, place: AttachPlace | undefined) => void
   /** `run` once it's attached: now where it is, in the order asked otherwise. */
   readonly whenAttached: (run: (bound: Bound) => void) => void
   /** A rune added to it after it was made, before it's attached: a presence's `show`. */
@@ -200,11 +211,12 @@ export const INTERNAL: unique symbol = Symbol("wardic.scene")
 /** Where a ward's own accessor keeps the ward it reads: what a Frame effect finds its Stage by (Q7). */
 export const WARD_OF: unique symbol = Symbol("wardic.scene.wardOf")
 
-// A scene's misuses, each thrown twice over: in development with its code (`misuse`, on Solid's channel), in
-// production its message alone, as it was before it had one. Written as two checks, not one helper given the
-// code, so a production bundle drops the first and its code's name with it: a helper's argument stayed, and
-// took the scene's apps past budgets a tenth of a KB wide. Whether a scene's production errors should carry
-// their codes, as the page's do, is the owner's to say (the Stage API rethink's step 9).
+// A scene's misuses are coded in development alone: there each is `misuse`'s, on Solid's channel with its code;
+// in production its message alone, as it was before it had one. Written as a throw under `if (DEV)` inside its
+// check, not as one helper given the code, so a production bundle drops that throw and its code's name with
+// it: a helper's argument stayed, and took the scene's apps past budgets a tenth of a KB wide. Whether a
+// scene's production errors should carry their codes, as the page's do, is the owner's to say (the Stage API
+// rethink's step 9).
 const NOT_A_WARD = "attach(ward, subject): give it a ward `createWard` made, or the rows `createWards` gave, then where each goes."
 const ATTACHED_TWICE = "attach(ward, subject): this ward has a Subject already. A ward moves one Subject at a time: make another ward for another Subject."
 const SUBJECT_TAKEN = "attach(ward, subject): this Subject has a ward already. Two wards on one Subject would move the same values: give that ward the runes of both."
@@ -309,8 +321,10 @@ const dragOn = (lifecycle: Lifecycle): StageWardDrag => {
 /** `subject` taken, one ward a Subject (Q2), until the owner that attached it ends. An accessor's Subjects aren't counted. */
 const claim = (subject: unknown): void => {
   if (Predicate.isFunction(subject) || !Predicate.isObject(subject)) return
-  if (DEV && TAKEN.has(subject)) throw misuse("WARDIC_SUBJECT_HAS_A_WARD", SUBJECT_TAKEN)
-  if (TAKEN.has(subject)) throw new Error(SUBJECT_TAKEN)
+  if (TAKEN.has(subject)) {
+    if (DEV) throw misuse("WARDIC_SUBJECT_HAS_A_WARD", SUBJECT_TAKEN)
+    throw new Error(SUBJECT_TAKEN)
+  }
   TAKEN.add(subject)
   onCleanup(() => void TAKEN.delete(subject))
 }
@@ -326,11 +340,9 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
   let start: () => void = constVoid
   const lifecycle = new Lifecycle(owner, () => start())
   if (Predicate.isNotNull(owner)) onCleanup(() => lifecycle.dispose())
-  const late: LateWard = {
-    lifecycle,
-    onWant: (given) => {
-      start = given
-    },
+  /** Takes what starts a gesture's recognizer: its Stage's ward's, while it's on one. */
+  const onWant = (given: () => void): void => {
+    start = given
   }
 
   // Its binding: followed by what reads it, but for what it was made in (Q24).
@@ -367,24 +379,32 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       if (Predicate.isUndefined(bound)) return void waiting.push(run)
       run(bound)
     },
-    attach: (stage, subject, refs, first) => {
-      if (DEV && Predicate.isNotUndefined(bound)) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ATTACHED_TWICE)
-      if (Predicate.isNotUndefined(bound)) throw new Error(ATTACHED_TWICE)
+    attach: (stage, subject, place) => {
+      if (Predicate.isNotUndefined(bound)) {
+        if (DEV) throw misuse("WARDIC_WARD_ATTACHED_TWICE", ATTACHED_TWICE)
+        throw new Error(ATTACHED_TWICE)
+      }
       claim(subject)
       const made = joinedOnStage(called, state)
-      if (DEV && made.has("subject")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", SUBJECT_KEY)
-      if (made.has("subject")) throw new Error(SUBJECT_KEY)
-      // Before its Stage's ward is made, which reads the graph above its Subject as it starts.
-      if (Predicate.isNotUndefined(first)) first(untrack(state.shown))
-      const real = stage.ward(subject, made.config as StageWardConfig, { [LATE]: late } as never)
+      if (made.has("subject")) {
+        if (DEV) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", SUBJECT_KEY)
+        throw new Error(SUBJECT_KEY)
+      }
+      const onShow = subjectOnShow(subject, state)
+      // On show from the start, its Subject joins the scene at the call, before its Stage's ward is made
+      // (`AttachPlace`'s `join`): its Subject as it is now, an accessor's read untracked.
+      if (Predicate.isNotUndefined(place) && untrack(state.shown)) place.join(untrack(onShow))
+      // Its lifecycle, made before its Stage, and where its Subject joins, handed to its Stage's ward.
+      const real = stage.ward(subject, made.config as StageWardConfig, { [LATE]: { lifecycle, onWant, joinsUnder: UndefinedOr.map(place, (at) => at.under) } satisfies LateWard } as never)
       if (Predicate.isNotUndefined(made.show)) {
         createEffect(lifecycle.when("settled"), state.landed)
         // Its exits, told as a page's ward tells them.
         tellingExits(ward as unknown as Ward, state)
       }
       // Each rune's `ref`, then its Stage's own, handed its Subject while that's on show, and its Stage (Q4).
-      const onShow = subjectOnShow(subject, state)
-      const handed = Arr.map(Arr.appendAll(runeRefsOf(called) as unknown as ReadonlyArray<SceneRef<AttachStage>>, refs), (ref) => (given: StageSubject) => ref(given, stage))
+      const refs = runeRefsOf(called) as unknown as ReadonlyArray<SceneRef<AttachStage>>
+      const all = UndefinedOr.match(place, { onUndefined: () => refs, onDefined: (at) => Arr.append(refs, at.join) })
+      const handed = Arr.map(all, (ref) => (given: StageSubject) => ref(given, stage))
       attending(handed as never, onShow)
       const to: Bound = { stage, ward: real, onShow }
       bound = to
@@ -446,8 +466,10 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
     },
     atom: (key: string) => {
       const to = untrack(boundNow)
-      if (DEV && Predicate.isUndefined(to)) throw misuse("WARDIC_ATOM_BEFORE_ATTACH", NO_ATOM)
-      if (Predicate.isUndefined(to)) throw new Error(NO_ATOM)
+      if (Predicate.isUndefined(to)) {
+        if (DEV) throw misuse("WARDIC_ATOM_BEFORE_ATTACH", NO_ATOM)
+        throw new Error(NO_ATOM)
+      }
       return (to.ward.atom as unknown as (key: string) => unknown)(key)
     },
     stage: () => UndefinedOr.map(boundNow(), (to) => to.stage),
@@ -503,16 +525,16 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
 }
 
 /**
- * `attach`'s own half (Q2): `ward` attached on `stage` to `subject`, with what its Stage runs on its Subject
- * beside its runes' `ref`s (`refs`: where it joins the scene). At once, until the owner it's called under ends.
- * `first` is run before the Stage's ward is made, told whether the ward has its Subject on show from the
- * start (`SceneInternal.attach`).
+ * `attach`'s own half (Q2): `ward` attached on `stage` to `subject`, its Subject put in the scene as `place`
+ * says, left where it is with none. At once, until the owner it's called under ends.
  */
-export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, refs: ReadonlyArray<SceneRef<AttachStage>>, first?: (shown: boolean) => void): void => {
+export const attachWard = (stage: AttachStage, ward: unknown, subject: unknown, place?: AttachPlace): void => {
   const internal = internalOf(ward)
-  if (DEV && Predicate.isUndefined(internal)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
-  if (Predicate.isUndefined(internal)) throw new Error(NOT_A_WARD)
-  internal.attach(stage, subject, refs, first)
+  if (Predicate.isUndefined(internal)) {
+    if (DEV) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_WARD)
+    throw new Error(NOT_A_WARD)
+  }
+  internal.attach(stage, subject, place)
 }
 
 /** Where a list's rows keep how they're attached (`scene-lists.ts`): here, so a Stage attaches rows with none of the lists' code. */
@@ -553,8 +575,10 @@ export interface SceneAnimateOf {
 /** The ward `given` is, for a run: anything else is refused, a Subject as it is among it (Q8). */
 const wardGiven = (given: unknown): SceneInternal => {
   const ward = internalOf(given)
-  if (DEV && Predicate.isUndefined(ward)) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_SCENE_WARD)
-  if (Predicate.isUndefined(ward)) throw new Error(NOT_A_SCENE_WARD)
+  if (Predicate.isUndefined(ward)) {
+    if (DEV) throw misuse("WARDIC_NOT_A_SCENE_WARD", NOT_A_SCENE_WARD)
+    throw new Error(NOT_A_SCENE_WARD)
+  }
   return ward
 }
 

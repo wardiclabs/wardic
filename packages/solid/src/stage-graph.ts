@@ -9,7 +9,8 @@
  * A Variant child follows the ward it finds:
  * - **at its setup,** from the parent it will join, when its Subject is a value, so it registers before
  *   any Retarget reads a stagger slot, as a ward on the page registers in its component's body;
- * - **at its mount,** from its Subject's parent then;
+ * - **at its mount,** from the parent it joins then: a Subject that comes and goes joins the scene after
+ *   its ward mounts it, so its Stage says where (`joinsUnder`), and it enters from the name handed down;
  * - **when its Subject is moved,** added to a parent or removed from one;
  * - **when a ward with variants starts or stops providing above it.**
  *
@@ -145,7 +146,14 @@ export class GraphParent implements VariantTree.WardicVariantContextValue {
   private readonly forwarded: Forwarded
   private readonly registry: Registry
 
-  constructor(private readonly graph: StageGraph) {
+  /**
+   * `joinsUnder` gives the parent a Subject joins, before it has: where it looks first, at its setup and as
+   * its Subject mounts, which both come before a Subject that comes and goes has joined. Else the parent it has.
+   */
+  constructor(
+    private readonly graph: StageGraph,
+    private readonly joinsUnder: ((subject: object) => object | undefined) | undefined,
+  ) {
     // Written as it follows another ward: at a component's setup too, an owned scope (#257's audit).
     const [seen, see] = createSignal(0, { ownedWrite: true })
     this.seen = seen
@@ -219,20 +227,26 @@ export class GraphParent implements VariantTree.WardicVariantContextValue {
     Arr.forEach(followers.slice(at + 1), (after) => after.forwarded.moveTo(provided.context.register()))
   }
 
-  /** At its setup, its Subject a value: the ward above the parent it has, which it has joined by then. */
+  /** The parent `subject` joins, where its Stage says one, else the one it has. */
+  private joiningOf(subject: object): object | undefined {
+    if (Predicate.isUndefined(this.joinsUnder)) return this.graph.parentOf(subject)
+    return this.joinsUnder(subject)
+  }
+
+  /** At its setup, its Subject a value: the ward above the parent it joins. */
   early(subject: object): void {
     this.subject = subject
-    this.follow(nearestFrom(this.graph, this.registry, this.graph.parentOf(subject)))
+    this.follow(nearestFrom(this.graph, this.registry, this.joiningOf(subject)))
   }
 
   /**
-   * On `subject`, as it mounts: the ward above the parent it has, and again as it's moved or a ward above
+   * On `subject`, as it mounts: the ward above the parent it joins, and again as it's moved or a ward above
    * it changes. Until the next, or `release`.
    */
   attach(subject: object): void {
     this.detach()
     this.subject = subject
-    const resolve = (): void => this.follow(nearestFrom(this.graph, this.registry, this.graph.parentOf(subject)))
+    const resolve = (): void => this.follow(nearestFrom(this.graph, this.registry, this.joiningOf(subject)))
     resolve()
     this.registry.resolvers.set(subject, resolve)
     const stop = this.graph.onMoved(subject, resolve)

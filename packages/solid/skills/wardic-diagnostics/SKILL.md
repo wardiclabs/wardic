@@ -624,7 +624,7 @@ A scene's grip came on show before the row it grips was attached.
 import { createGrip, createWard } from "@wardic/solid/three"
 
 const crate = createWard({ drag: "x" })
-stage.attach(createWard(createGrip(crate)), handle)
+stage.attach(createWard(createGrip(crate)), knob)
 stage.attach(crate, mesh)
 ```
 
@@ -635,7 +635,7 @@ import { createGrip, createWard } from "@wardic/solid/three"
 
 const crate = createWard({ drag: "x" })
 stage.attach(crate, mesh)
-stage.attach(createWard(createGrip(crate)), handle)
+stage.attach(createWard(createGrip(crate)), knob)
 ```
 
 ### WARDIC_NOT_A_SCENE_WARD
@@ -690,7 +690,7 @@ import { createPresence, createWard } from "@wardic/solid/three"
 
 const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
 const shown = createPresence(swaps, () => props.shape)
-stage.attach(swaps, () => SHAPES[shown()])
+stage.attach(swaps, () => meshOf(shown()))
 ```
 
 ### WARDIC_SCENE_KEY_NOT_CARRIED

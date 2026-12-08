@@ -65,8 +65,10 @@ export const createSceneFrameEffect = (first: unknown, second: unknown, third?: 
   const apply = second as (value: unknown) => void
   const wards = wardsOf(compute)
   // Coded in development alone, as a scene's misuses are (`scene.ts`).
-  if (DEV && Arr.isReadonlyArrayEmpty(wards)) throw misuse("WARDIC_FRAME_EFFECT_WITHOUT_STAGE", NO_WARD_READ)
-  if (Arr.isReadonlyArrayEmpty(wards)) throw new Error(NO_WARD_READ)
+  if (Arr.isReadonlyArrayEmpty(wards)) {
+    if (DEV) throw misuse("WARDIC_FRAME_EFFECT_WITHOUT_STAGE", NO_WARD_READ)
+    throw new Error(NO_WARD_READ)
+  }
   // Its own owner's, wherever its ward is attached: it ends with what made it, and one ended by then is never made.
   const owner = getOwner()
   let ended = false
@@ -85,8 +87,10 @@ export const createSceneFrameEffect = (first: unknown, second: unknown, third?: 
         const other = each.now()
         return Predicate.isNotUndefined(other) && other.stage !== to.stage
       })
-      if (DEV && elsewhere) throw misuse("WARDIC_FRAME_EFFECT_TWO_STAGES", TWO_STAGES)
-      if (elsewhere) throw new Error(TWO_STAGES)
+      if (elsewhere) {
+        if (DEV) throw misuse("WARDIC_FRAME_EFFECT_TWO_STAGES", TWO_STAGES)
+        throw new Error(TWO_STAGES)
+      }
       if (began) return
       began = true
       runWithOwner(owner, () => stageFrameEffectMade(to.stage, compute, apply, at))

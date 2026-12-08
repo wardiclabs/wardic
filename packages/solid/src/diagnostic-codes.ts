@@ -336,7 +336,7 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     example: {
       before: 'import { createPresence } from "@wardic/solid/three"\n\nstage.attach(swaps, SHAPES.cube)\nconst shown = createPresence(swaps, () => props.shape)',
       after:
-        'import { createPresence, createWard } from "@wardic/solid/three"\n\nconst swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })\nconst shown = createPresence(swaps, () => props.shape)\nstage.attach(swaps, () => SHAPES[shown()])',
+        'import { createPresence, createWard } from "@wardic/solid/three"\n\nconst swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })\nconst shown = createPresence(swaps, () => props.shape)\nstage.attach(swaps, () => meshOf(shown()))',
     },
     notes: ["The Stage API rethink's Q30"],
   },
@@ -379,8 +379,8 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     why: "A grip starts its row's drag: a press on the grip's Subject is one its row's drag hears. A row that isn't attached has no Subject, and no drag to start.",
     repair: "Attach the row before its grips.",
     example: {
-      before: 'import { createGrip, createWard } from "@wardic/solid/three"\n\nconst crate = createWard({ drag: "x" })\nstage.attach(createWard(createGrip(crate)), handle)\nstage.attach(crate, mesh)',
-      after: 'import { createGrip, createWard } from "@wardic/solid/three"\n\nconst crate = createWard({ drag: "x" })\nstage.attach(crate, mesh)\nstage.attach(createWard(createGrip(crate)), handle)',
+      before: 'import { createGrip, createWard } from "@wardic/solid/three"\n\nconst crate = createWard({ drag: "x" })\nstage.attach(createWard(createGrip(crate)), knob)\nstage.attach(crate, mesh)',
+      after: 'import { createGrip, createWard } from "@wardic/solid/three"\n\nconst crate = createWard({ drag: "x" })\nstage.attach(crate, mesh)\nstage.attach(createWard(createGrip(crate)), knob)',
     },
     notes: ["The Stage API rethink's Q15"],
   },

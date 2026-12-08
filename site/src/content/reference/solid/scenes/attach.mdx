@@ -28,7 +28,7 @@ function Scene(props: { readonly glaze: string }) {
 ```
 
 - **At once, until its owner ends.** The ward moves its Subject from the call, and the attach ends with the owner it's called under: the Subject is free for another ward, and the ward for another Subject.
-- **One Subject a ward, one ward a Subject.** A second attach of a ward, or a second ward on a Subject, throws and says which.
+- **One Subject a ward, one ward a Subject.** A second attach of a ward, or a second ward on a Subject, throws and says which. The Subjects an accessor gives aren't counted: keep each to one ward yourself.
 - **An accessor Subject** is followed: `stage.attach(ward, () => active())`. The next one starts as the ward did, and `undefined` leaves it with none.
 - **It returns nothing,** and a server's Stage attaches nothing.
 
@@ -36,9 +36,9 @@ function Scene(props: { readonly glaze: string }) {
 
 A ward with a `show`, a list's row or a presence's ward takes its Subject off show once its exit has landed. What that does to the scene is `attach`'s third argument, `AttachOptions`:
 
-- **With no options** the scene's graph is left alone. A Subject that goes is hidden, `visible = false`, once its exit has landed, and shown again as it comes back. `visible` is written at those two moments alone: a Subject that never leaves is never touched, and nothing is written as its component ends. A ward whose `show` is off from the start has its Subject hidden at once.
-- **`parent`:** the object its Subject joins while it's on show, and leaves once its exit has landed. A list's rows each join it as they're made.
-- **`dispose: true`:** its geometries and materials, and its descendants', are disposed once it has left. Without it they're yours.
+- **With no options** the scene's graph is left alone. A Subject that goes is hidden, `visible = false`, once its exit has landed, and shown again as it comes back. `visible` is written as it goes and as it comes back, and once more for a ward whose `show` is off from the start: its Subject is hidden at once. A Subject that never leaves is never touched, and nothing is written as its component ends.
+- **`parent`:** the object its Subject joins while it's on show, and leaves once its exit has landed. A list's rows each join it as they're made. A ward that follows the one above its Subject by variants follows the one above `parent` from the attach, joined or not. With a `show` and no `initial` of its own it has nothing to rest at, so it moves with that ward while it's off show and comes on show where that ward's name puts it.
+- **`dispose: true`:** its geometries and materials, and its descendants', are disposed once it has left. Without it they're yours. Given with no `parent`, its Subject joins the parent it has, else the scene.
 
 ```tsx solid2
 const lid = createWard({ show: () => props.open, initial: { y: 1 }, animate: { y: 0 }, exit: { y: 1 } })
@@ -73,8 +73,10 @@ import { createPresence, createWard } from "@wardic/solid/three"
 
 const swaps = createWard({ initial: { scale: 0 }, animate: { scale: 1 }, exit: { scale: 0 } })
 const shown = createPresence(swaps, () => props.shape)
-stage.attach(swaps, () => SHAPES[shown()], { parent: shapes })
+stage.attach(swaps, () => meshOf(shown()), { parent: shapes })
 ```
+
+The value on show is `undefined` while nothing is, so what gives its Subject takes that too: here `meshOf` gives no mesh for it.
 
 Its second argument is a value's accessor, or `{ value, key }`: a value made again under its `key` is the same value, and nothing leaves. Its ward has no `show` of its own, and is given to the presence before it's attached.
 

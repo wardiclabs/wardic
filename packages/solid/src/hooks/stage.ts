@@ -316,11 +316,12 @@ export const subjectOnShow =
     return given as object
   }
 
-/** In development: a key a scene's ward doesn't carry, refused with its code. A production build throws its message alone. */
-const refuseUncarried = (made: ReturnType<typeof joined>): void => {
-  if (Predicate.isNotUndefined(made.follow)) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_FOLLOW)
-  if (made.has("props")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_PROPS)
-  if (made.has("tag")) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", NO_TAG)
+/** What's said of the first key among `made`'s that a scene's ward doesn't carry: `follow`, `props` or `tag`. None where it has none. */
+const uncarriedIn = (made: ReturnType<typeof joined>): string | undefined => {
+  if (Predicate.isNotUndefined(made.follow)) return NO_FOLLOW
+  if (made.has("props")) return NO_PROPS
+  if (made.has("tag")) return NO_TAG
+  return undefined
 }
 
 /**
@@ -338,11 +339,12 @@ export const joinedOnStage = (runes: ReadonlyArray<RuneConfig>, state: ShowState
     },
     OMITTED,
   )
-  // Coded in development alone, as a scene's misuses are (`scene.ts`).
-  if (DEV) refuseUncarried(made)
-  if (Predicate.isNotUndefined(made.follow)) throw new Error(NO_FOLLOW)
-  if (made.has("props")) throw new Error(NO_PROPS)
-  if (made.has("tag")) throw new Error(NO_TAG)
+  // What a scene's ward doesn't carry, refused: coded in development alone, as a scene's misuses are (`scene.ts`).
+  const uncarried = uncarriedIn(made)
+  if (Predicate.isNotUndefined(uncarried)) {
+    if (DEV) throw misuse("WARDIC_SCENE_KEY_NOT_CARRIED", uncarried)
+    throw new Error(uncarried)
+  }
   // Whether it's leaving, read by its spine as each target is run (#1108): here, so a ward made before its
   // Stage carries it as a Stage's own does.
   if (Predicate.isNotUndefined(made.show)) markLeaving(made.config, () => state.leaving())
@@ -433,7 +435,7 @@ const checkUnder = (stage: Pick<Stage, "drag">, row: object, subject: object): v
 /**
  * A grip of `row` on `stage` (Q15): a rune for the grip's own ward, as the page's is. A press on its Subject
  * starts `row`'s drag, and while it's on show `row` drags from its grips alone. Its Subject is `row`'s or
- * below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a handle. What a
+ * below it in the scene's graph, so a press on it is one on `row`'s too: a child mesh, a knob. What a
  * scene's `createGrip` puts its grip's Subject among (`scene-grip.ts`).
  */
 export const stageGrip = (stage: Pick<Stage, "drag">, row: object): StageGripRune => {

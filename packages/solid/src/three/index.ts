@@ -120,7 +120,8 @@ export const createWards = createSceneWards as unknown as SceneWardsOf<ThreeStag
 
 /**
  * `createPresence(ward, value)`: one value at a time on `ward`, the last one gone before the next one comes.
- * It returns the value on show, for the ward's Subject to follow: `stage.attach(ward, () => SHAPES[shown()])`.
+ * It returns the value on show, `undefined` while nothing is, for the ward's Subject to follow:
+ * `stage.attach(ward, () => meshOf(shown()))`.
  */
 export const createPresence: ScenePresenceOf = createScenePresence
 
