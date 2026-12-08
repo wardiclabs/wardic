@@ -1,6 +1,6 @@
 {
   "name": "@wardic/solid",
-  "version": "3.0.0-next.6",
+  "version": "3.0.0-next.7",
   "description": "Wardic's hooks for Solid 2, and Solid 1's binding at @wardic/solid/v1: elements, gestures, layout and presence animations.",
   "keywords": [
     "animation",

@@ -1,5 +1,15 @@
 # @wardic/object
 
+## 1.5.0-next.7
+
+### Patch Changes
+
+- Updated dependencies [7acda54]
+- Updated dependencies [d162d64]
+- Updated dependencies [aa185b0]
+- Updated dependencies [89653b4]
+  - @wardic/core@1.5.0-next.7
+
 ## 1.5.0-next.6
 
 ### Patch Changes

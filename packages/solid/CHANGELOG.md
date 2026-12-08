@@ -1,5 +1,73 @@
 # @wardic/solid
 
+## 3.0.0-next.7
+
+### Minor Changes
+
+- 76abf88: `noscript: "css"`: a server-rendered page without JavaScript shows what its CSS gives each element, not the element's starting look, which nothing takes over with no script. A switch's thumb follows its checkbox's `:checked` style, and an entrance that waits for the JavaScript shows as the CSS draws it. With JavaScript, the page is the same either way. Opt-in: `"starting"`, today's, is the default.
+
+  - **Where:**
+    - Solid 2: the page's `setupWard` and `makeWard`, `createWardicScope` and `<WardicProvider>`;
+    - Solid 1: `<WardicProvider noscript>`;
+    - Foldkit: `Wardic.make({ noscript })`.
+  - **How:** each key Wardic draws reads its value through a switch, which one rule in the page's head turns off under `@media (scripting: none)`. The key then falls back to the app's classes, layered or not. The rule carries the page's `nonce`. The app's own `style` keys stay as written. A Batch's members are switched too.
+  - **Appear animations** still play with no script. Through a stagger's delay, they show their first frame.
+  - **Not covered:**
+    - a custom property Wardic animates, which keeps its starting value (Firefox can't give a class's back);
+    - a page whose script fails before it hydrates;
+    - a browser without the `scripting` media feature, which shows the starting look as before.
+  - **dom:** `Style.forNoscript`, `Style.NOSCRIPT_RULE`, `Style.NOSCRIPT_ATTRIBUTE` and the `Style.Noscript` type, for binding authors; `LiveStyle.isRouted`; and a server Batch's `noscript`.
+
+- e7a66ce: `ward.on(name, fn)`'s listener can write the app's state. Each call runs with no owner, as an event handler does. Solid 2's development build refuses a write under an owner (`REACTIVE_WRITE_IN_OWNED_SCOPE`), so a listener such as `ward.on("exitComplete", () => setRaised(false))` used to throw, and Wardic reported `WARDIC_CALLBACK_THREW` and dropped the write. A function the listener returns is that call's cleanup, run as the next call begins and once the listener ends. This holds for every `on`: a hooks ward's, a function rune's ward's, a Stage ward's and a Scene object's, the list `createWards` returns, `createPresence`'s value, and a presence handle or scope.
+
+  **Breaking, for anyone on 3.0.0-next.6:** an effect or an `onCleanup` made inside a listener is no longer owned, and Solid says so (`NO_OWNER_EFFECT`, `NO_OWNER_CLEANUP`, or `PRIMITIVE_IN_EFFECT_CALLBACK` for an event told while it runs its effects). Return the cleanup instead of calling `onCleanup`. For an effect, make it in the component, over a signal the listener writes.
+
+- 90c8e5c: `inert` on a presence: each child that leaves is inert while its exit runs. It takes no clicks, which pass to what's beneath it, takes no focus, and isn't read out, so a dismissed dialog's buttons can't be pressed again on its way out. Opt-in. Motion's `AnimatePresence` sets nothing, so this one is Wardic's own.
+
+  - **Solid 2:**
+    - `<Presence inert>`, and `createPresenceScope({ inert })`, which a `<Presence scope>` follows.
+    - `createWards({ each, key, inert: true })` for its rows, and `createPresence(ward, { value, inert: true })` for its values. These are given back as they were if an item returns mid-exit, so an `inert` of the app's own stays.
+  - **Solid 1:** `<AnimatePresence inert>`.
+  - **Foldkit:** `w.Presence({ inert: true })`.
+  - **dom:** the presence controller's `inert` option.
+
+  Wardic moves no focus: return it yourself, as a dialog does to the button that opened it.
+
+- d162d64: `whileFocusWithin`: where a ward animates while the keyboard's focus is on its element or on anything inside it, as `:has(:focus-visible)` matches. A chip's label can light while its checkbox is tabbed to, with no `focusin` listener of the app's own. Tabbing between two controls inside keeps it on, and `whileFocus` wins a key both set. It works on Solid 2's wards and elements and on Solid 1's `wardic.*`, on the `focus` Feature a ward brings as it uses the key.
+
+  On Solid 2:
+
+  - `ward.focusing(options?)` takes `{ within, visible }`: a focus inside its element too, and only one the browser shows. With no options it reads as before.
+  - New events `focusStart` and `focusEnd` follow a ward's focus look: within with `whileFocusWithin`, else a visible focus on its element. Each carries `WardFocusInfo { element, within, focused }`.
+
+  A Stage's ward refuses `whileFocusWithin`, as it does `whileFocus`.
+
+### Patch Changes
+
+- ca3b851: A hook ward that asks for `colors` as it first meets a colour only that Feature reads, given by a `var()` or shown later by an accessor, now loads it, whether or not anything listens to the ward (#1106). The load waited on another read of the ward's Features, such as a `when("ready")` or a gesture's, so a ward that only eased colours never loaded it, and switched them in one frame on every change.
+- 89653b4: A colour only the `colors` Feature reads that an animation reads off the page as it starts, such as a Tailwind 4 class's `oklch()`, now brings `colors` to a hook ward, as one written out or given by a `var()` does (#1106). The animation that first meets such a colour on a hook ward holds it at its start while `colors` loads: it eases from where it has got to once `colors` is there, or switches after 100 ms if it isn't, where it used to switch at once. On a ward whose Features were chosen, development's `WARDIC_FEATURE_MISSING` now names such a colour too. `@wardic/dom/unstable/Feature`'s `TellUnreadColor` is told the key, the colour and the end as written, and says whether `colors` is on its way.
+- 7acda54: A value that switches at the first frame because nothing reads it beside its other end now says so in development, as `WARDIC_CANT_BLEND`. Examples: `margin-left` from `auto` to `10px`, `color` from `currentColor` to a hex, a `color-mix()` beside a plain colour, or a `calc()` beside a length. The warning names the key and both ends, and says what to do: write both ends the same way, or give the key `duration: 0` where switching is meant. It's said once per key and pair on the page, for an element's animations and its exit under `<Presence>` alike. A pair neither end of which Wardic reads, such as `display` from `flex` to `grid`, switches by design and says nothing. On Solid 2, Solid 1 and Foldkit; production builds carry none of it.
+- aa185b0: Under reduced motion, a leaving element no longer jumps before it fades. The keys that move or resize it (transforms, `width`, `height`, `top`, `left`, `right`, `bottom`) stay where they are while the rest of its exit plays, and land as it goes. So one `exit` such as `{ opacity: 0, y: 8 }` fades in place with the setting on or off, with no second exit variant for reduced motion. That covers:
+
+  - an exit under `<Presence>`, on Solid 2, Solid 1 and Foldkit;
+  - a `show` ward hiding, a list's row, and a `createPresence` value, with the wards that follow them;
+  - a Stage's Scene object or hook ward leaving.
+
+  An exit made only of such keys lands at once, as before. Any animation that isn't a leave still lands them at once, and `respectReducedMotion: false` still animates them. Motion's exits snap as any animation does: this is Wardic's own.
+
+- Updated dependencies [89653b4]
+- Updated dependencies [7acda54]
+- Updated dependencies [d162d64]
+- Updated dependencies [aa185b0]
+- Updated dependencies [89653b4]
+- Updated dependencies [7acda54]
+- Updated dependencies [d162d64]
+- Updated dependencies [76abf88]
+- Updated dependencies [90c8e5c]
+- Updated dependencies [aa185b0]
+  - @wardic/dom@1.5.0-next.7
+  - @wardic/core@1.5.0-next.7
+
 ## 3.0.0-next.6
 
 ### Minor Changes
