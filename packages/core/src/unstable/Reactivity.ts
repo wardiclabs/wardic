@@ -19,7 +19,11 @@ import * as UndefinedOr from "effect/UndefinedOr"
 /** A value read through a function: a signal, a memo, a getter. */
 export type Accessor<A> = () => A
 
-/** A change notice: the computation that calls `track` re-runs on each `notify`. */
+/**
+ * A change notice: the computation that calls `track` re-runs on each `notify`. Each is called on the trigger,
+ * never handed on alone: a binding's may be a method.
+ */
+// #1124's PR 4, the third speed pass (Q29): Solid's `notify` is a method, no closure made for each trigger.
 export interface Trigger {
   readonly track: () => void
   readonly notify: () => void

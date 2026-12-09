@@ -43,10 +43,28 @@ const SLOW = { type: "tween", duration: 1, ease: "linear" } as const
 /** A task: what the runtime's scheduler starts a run in. */
 const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
+/**
+ * A trigger whose members are its methods, each reading the trigger it's called on, as a binding's may be:
+ * one handed on alone and called throws.
+ */
+// #1124's PR 4, the third speed pass (Q29): Solid's `notify` is a method.
+class CountedTrigger implements Reactivity.Trigger {
+  private readonly counted: { notices: number; tracks: number }
+  constructor(counted: { notices: number; tracks: number }) {
+    this.counted = counted
+  }
+  track(): void {
+    this.counted.tracks += 1
+  }
+  notify(): void {
+    this.counted.notices += 1
+  }
+}
+
 /** A Reactivity with no graph: a watch re-reads its accessor at each `recheck`, and a trigger counts its notices. */
 export const testReactivity = () => {
   const watches = new Set<{ readonly accessor: () => unknown; readonly onChange: (value: unknown) => void; last: unknown }>()
-  let notices = 0
+  const counted = { notices: 0, tracks: 0 }
   const recheck = (): void => {
     for (const watch of [...watches]) {
       const now = watch.accessor()
@@ -57,12 +75,7 @@ export const testReactivity = () => {
   }
   const reactivity: Reactivity.Reactivity = {
     untrack: (fn) => fn(),
-    trigger: () => ({
-      track: () => undefined,
-      notify: () => {
-        notices += 1
-      },
-    }),
+    trigger: () => new CountedTrigger(counted),
     watch: (accessor, onChange) => {
       const watch = { accessor, onChange: onChange as (value: unknown) => void, last: accessor() as unknown }
       watches.add(watch)
@@ -71,7 +84,7 @@ export const testReactivity = () => {
       }
     },
   }
-  return { reactivity, recheck, notices: () => notices }
+  return { reactivity, recheck, notices: () => counted.notices }
 }
 
 /** What a binding gives once, for every Environment it runs: its Reactivity, and in development its checks. */
@@ -311,6 +324,41 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect(moving).toBeGreaterThan(0)
         await frames(5)
         expect(notices()).toBe(moving)
+      })
+
+      // #1124's PR 4, the third speed pass (Q29): Solid's trigger keeps its `notify` on its prototype.
+      it("each trigger is called on itself, a binding's members its methods: its reads, its motion, a fill and its show", async () => {
+        // Each trigger made, with its own count: a notice handed on alone throws, and that trigger counts none.
+        const made: Array<{ notices: number; tracks: number }> = []
+        const counting = (reactivity: Reactivity.Reactivity): Reactivity.Reactivity => ({
+          ...reactivity,
+          trigger: () => {
+            const counted = { notices: 0, tracks: 0 }
+            made.push(counted)
+            return new CountedTrigger(counted)
+          },
+        })
+        const { make, attach, frames, recheck } = harness(form, undefined, counting)
+        const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+        let on = true
+        const ward = make(Rune.joinAll([{ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, slot]))
+        expect([ward.read("x"), ward.animating(), ward.shown()]).toEqual([0, false, true])
+        attach(ward, subject())
+        await frames(3)
+        expect(ward.animating()).toBe(true)
+        Ward.fill(ward, slot, { animate: { x: 20 } })
+        await frames(20)
+        on = false
+        recheck()
+        await frames(20)
+        expect([ward.animating(), ward.shown()]).toEqual([false, false])
+        // Its changes, its show, its motion and its read of `x`: each noticed, and each tracked.
+        expect(made.map((counted) => [counted.notices > 0, counted.tracks > 0])).toEqual([
+          [true, true],
+          [true, true],
+          [true, true],
+          [true, true],
+        ])
       })
     })
 

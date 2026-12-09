@@ -20,7 +20,7 @@
  */
 import * as Bool from "effect/Boolean"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { createEffect, createMemo, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, untrack } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, type Setter, untrack } from "solid-js"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 
 /**
@@ -125,12 +125,24 @@ const signalIn =
 
 /**
  * A trigger: a signal that's never the same. Written where a ward's own code tells it, an owned scope among
- * them, a ward made in a root and attached as its element is made there: so said.
+ * them, a ward made in a root and attached as its element is made there: so said. Its `notify` is a method,
+ * called on it, so none is made for each trigger.
  */
-const triggerOf = (): Reactivity.Trigger => {
-  const [track, notify] = createSignal<undefined>(undefined, { equals: false, ownedWrite: true })
-  return { track, notify: () => void notify(undefined) }
+// #1124's PR 4, the third speed pass (Q29): a closure a trigger, four a hooks ward, kept for its life.
+class SolidTrigger implements Reactivity.Trigger {
+  readonly track: () => undefined
+  private readonly write: Setter<undefined>
+  constructor() {
+    const [track, write] = createSignal<undefined>(undefined, { equals: false, ownedWrite: true })
+    this.track = track
+    this.write = write
+  }
+  notify(): void {
+    void this.write(undefined)
+  }
 }
+
+const triggerOf = (): Reactivity.Trigger => new SolidTrigger()
 
 /**
  * A watch in a root of its own under `owner`. What its `onChange` reads isn't followed, as a watch's never
