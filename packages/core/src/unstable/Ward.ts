@@ -26,7 +26,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
@@ -38,6 +38,7 @@ import * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as BaseValue from "../BaseValue.ts"
+import * as RefreshFrameSource from "../RefreshFrameSource.ts"
 import * as InputFeed from "../InputFeed.ts"
 import type * as Values from "../Values.ts"
 import { dual } from "../internal/dual.ts"
@@ -115,6 +116,11 @@ export interface SetupAt {
   readonly id: string
   /** Its presence's record told a frame written past its spine, a drag's: nothing with no presence. */
   readonly recordFrame: (values: Values.Values) => void
+  /**
+   * A hold on the leave under way, the Environment's own: its `exitComplete` waits until it's released.
+   * Nothing, taken while it isn't leaving.
+   */
+  readonly hold: () => () => void
 }
 
 /**
@@ -144,6 +150,11 @@ export interface SubjectSetup {
    * translate keys still the ward's, and its followers handed the drag. A keyboard reorder's lift.
    */
   readonly lifted?: Reactivity.Accessor<boolean> | undefined
+  /**
+   * Whether a leave of its Subject can still turn round, read as its `show` comes back on while it leaves:
+   * one past its turning runs on to its end, and its ward comes back on show then. Always, where none is given.
+   */
+  readonly turnable?: (() => boolean) | undefined
   /** Its undoing, at the detach. */
   readonly stop?: (() => void) | undefined
 }
@@ -448,6 +459,8 @@ interface Attached {
   readonly unsubscribe: () => void
   /** Whether a lift holds it, tracked: its setup's, none where its setup gives none. */
   readonly lifted: Reactivity.Accessor<boolean> | undefined
+  /** Whether a leave of it can still turn round: its setup's, always where it gives none. */
+  readonly turnable: () => boolean
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
   readonly gestures: Map<Word, () => void>
   /** Its `ref`s' undoing, while they've run: none while it's off show. */
@@ -486,6 +499,16 @@ interface State {
   snapshot: Spine.Snapshot
   shown: boolean
   exiting: boolean
+  /** Its leaves so far, turned round or not: a hold is the leave's it's taken in. */
+  leave: number
+  /** Its holds on the leave under way: that leave is over once none is left. */
+  holds: number
+  /** Whether its own exit has landed in the leave under way: a leader's counted two frames on. */
+  ownLanded: boolean
+  /** Whether it comes back on show as the leave under way is over: shown again past its turning. */
+  comesBack: boolean
+  /** Its wait for its followers' leaves, while one is on: its stop. */
+  waiting: (() => void) | undefined
   mounted: boolean
   animating: boolean
   /** The change on its way: a landing told for any other is one a later change took over. */
@@ -702,7 +725,7 @@ const exitTargetOf = (state: State): unknown => {
   return Option.getOrElse(VariantTarget.exitOver(leave as VariantTarget.Leave, shown as VariantTarget.Shown), () => leave)
 }
 
-/** Its leave landed: off show, its Subject's leave told, its `ref`s undone. */
+/** Its leave over: off show, its Subject's leave told, its `ref`s undone; on show again where it came back past its turning. */
 const exitLanded = (state: State, attached: Attached): void => {
   state.exiting = false
   state.mounted = false
@@ -711,16 +734,127 @@ const exitLanded = (state: State, attached: Attached): void => {
   attached.exiting(false)
   tell(state, "exitComplete", attached.told)
   undoRefsOf(attached)
+  if (!state.comesBack) return
+  state.comesBack = false
+  showTurned(state, true)
+}
+
+/** Whether it leads followers: a ward with an orchestration of its own, whose followers' leaves its own waits for. */
+const leads = (state: State): boolean => Predicate.isNotUndefined(state.node.handsDown)
+
+/** Whether its followers have all landed: true for a ward that leads none. */
+const followersLanded = (state: State): boolean => {
+  if (!leads(state)) return true
+  return UndefinedOr.match(state.node.provided, { onUndefined: constTrue, onDefined: (own) => own.allChildrenSettled() })
+}
+
+/** Its wait for its followers' leaves, ended. */
+const stopWaiting = (state: State): void => {
+  const waiting = state.waiting
+  state.waiting = undefined
+  if (Predicate.isNotUndefined(waiting)) waiting()
+}
+
+/** A new leave, or a turn round: what held the last one lets go, and its own exit hasn't landed in this one. */
+const nextLeave = (state: State): void => {
+  state.leave += 1
+  state.holds = 0
+  state.ownLanded = false
+  stopWaiting(state)
+}
+
+/**
+ * Its leave over, where it is: its own exit landed, every hold let go, and its followers' leaves landed,
+ * waited for as they land.
+ */
+const leaveOver = (state: State, attached: Attached): void => {
+  if (!state.exiting) return
+  if (!state.ownLanded) return
+  if (state.holds > 0) return
+  if (followersLanded(state)) {
+    stopWaiting(state)
+    exitLanded(state, attached)
+    return
+  }
+  if (Predicate.isNotUndefined(state.waiting)) return
+  state.waiting = state.environment.reactivity.watch(
+    () => followersLanded(state),
+    (landed) => {
+      if (!landed) return
+      stopWaiting(state)
+      leaveOver(state, attached)
+    },
+  )
+}
+
+/**
+ * Its own exit landed, or failed: its leave is over once its holds and its followers let it go. A leader's
+ * counts two frames on, as its followers say they're moving as their spines are stepped, the frame after
+ * they're told to leave: one with nothing of its own to move would go before any of them moved.
+ */
+const ownExitLanded = (state: State, attached: Attached): void => {
+  if (state.ownLanded) return
+  if (!leads(state)) {
+    state.ownLanded = true
+    leaveOver(state, attached)
+    return
+  }
+  const leave = state.leave
+  // Called detached, as the spine calls it: the Environment's frames.
+  const { requestFrame } = state.environment.runtime.runSync(RefreshFrameSource.RefreshFrameSource)
+  requestFrame(() =>
+    requestFrame(() => {
+      if (state.leave !== leave) return
+      if (state.attached !== attached) return
+      state.ownLanded = true
+      leaveOver(state, attached)
+    }),
+  )
+}
+
+/** A hold on its leave under way, its release handed back: nothing, where it isn't leaving. */
+const holdOf = (state: State): (() => void) => {
+  if (!state.exiting) return constVoid
+  const leave = state.leave
+  state.holds += 1
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    // A hold of a leave since turned round: that leave let it go.
+    if (state.leave !== leave) return
+    state.holds -= 1
+    const attached = state.attached
+    if (Predicate.isUndefined(attached)) return
+    leaveOver(state, attached)
+  }
+}
+
+/** Whether a leave of it would turn round now: not where its Subject's setup says it's past its turning. */
+const turnsRound = (state: State): boolean => {
+  if (!state.exiting) return true
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return true
+  return attached.turnable()
 }
 
 /** Its `show` turned. */
 const showTurned = (state: State, on: boolean): void => {
+  if (!on) state.comesBack = false
   if (on === state.shown) return
+  // Past its turning, its leave runs on to its end, and it comes back on show then.
+  if (on) {
+    if (!turnsRound(state)) {
+      state.comesBack = true
+      return
+    }
+  }
   state.shown = on
   const attached = state.attached
   if (on) {
     const wasOff = !state.mounted
     const wasLeaving = state.exiting
+    if (wasLeaving) nextLeave(state)
     state.exiting = false
     state.mounted = true
     state.changes.notify()
@@ -740,6 +874,7 @@ const showTurned = (state: State, on: boolean): void => {
     return
   }
   state.exitTarget = exitTargetOf(state)
+  nextLeave(state)
   state.exiting = true
   state.changes.notify()
   tell(state, "exitStart", attached.told)
@@ -749,7 +884,7 @@ const showTurned = (state: State, on: boolean): void => {
   const moved = retargetTo(attached, state.environment.reactivity.untrack(() => targetOf(state)))
   if (moved) return
   if (state.animating) return
-  exitLanded(state, attached)
+  ownExitLanded(state, attached)
 }
 
 /** Whether anything hears `name`: a listener, or a callback its Environment calls for it. */
@@ -789,7 +924,7 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     const attached = state.attached
     if (Predicate.isUndefined(attached)) return
     if (heard(state, "settled")) tell(state, "settled", landingOf(attached.subject, resolution, previous))
-    if (state.exiting) exitLanded(state, attached)
+    if (state.exiting) ownExitLanded(state, attached)
   },
   failed: (resolution, failure) => {
     if (resolution !== state.flying) return
@@ -800,7 +935,7 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     tell(state, "error", { subject: UndefinedOr.map(attached, (a) => a.subject), failure })
     // A leave that can't land is over all the same: its Subject goes off show (ADR-0074).
     if (Predicate.isUndefined(attached)) return
-    if (state.exiting) exitLanded(state, attached)
+    if (state.exiting) ownExitLanded(state, attached)
   },
 })
 
@@ -1002,6 +1137,11 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     reuse: Spine.makeReuse(),
     shown: true,
     exiting: false,
+    leave: 0,
+    holds: 0,
+    ownLanded: false,
+    comesBack: false,
+    waiting: undefined,
     mounted: true,
     animating: false,
     flying: undefined,
@@ -1120,6 +1260,7 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.stopSetup()
   attached.unhold()
   attached.unsubscribe()
+  stopWaiting(state)
   attached.unregister()
   attached.release()
   // Its lift was its Subject's: what its node hands its followers is read again without it.
@@ -1186,6 +1327,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     parent: state.parent,
     id: state.id,
     recordFrame: (values) => recordFrame.current(values),
+    hold: () => holdOf(state),
   })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
@@ -1278,6 +1420,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     unhold,
     unsubscribe,
     lifted: setup.lifted,
+    turnable: UndefinedOr.match(setup.turnable, { onUndefined: () => constTrue, onDefined: identity }),
     gestures: new Map(),
     undoRefs: undefined,
     last: undefined,
@@ -1334,6 +1477,22 @@ export const attach: {
     ),
   ),
 )
+
+// --- Holding its leave -------------------------------------------------------------
+
+/**
+ * A hold on `ward`'s leave under way: its Subject stays on show and its `exitComplete` untold, its exit
+ * landed or not, until the release it hands back is called. For what isn't Wardic's to run: a save, another
+ * library's exit. Nothing, taken while it isn't leaving; a turn round lets every hold go, so a release from
+ * an earlier leave does nothing. Releasing twice is releasing once.
+ *
+ * @example
+ * Ward.on(ward, "exitStart", () => {
+ *   const release = Ward.hold(ward)
+ *   saveDraft().then(release)
+ * })
+ */
+export const hold = (ward: Any): (() => void) => holdOf(stateOf(ward))
 
 // --- Filling its slots -------------------------------------------------------------
 

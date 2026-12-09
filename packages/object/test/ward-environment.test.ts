@@ -467,6 +467,124 @@ describe("G14: Animation controls", () => {
   })
 })
 
+/** A ward's own Environment over object's runtime, its setup laid over by `setup`, its frames pumped, and its events logged. */
+const leaving = (setup: (at: Ward.SetupAt) => Partial<Ward.SubjectSetup> = () => ({})) => {
+  const { reactivity, recheck } = testReactivity()
+  const wardic = WardicObject.make()
+  const own = ObjectWard.make(wardic, { reactivity })
+  const shape: Ward.EnvironmentShape = { ...own, setup: (subject, at) => ({ ...own.setup(subject, at), ...setup(at) }) }
+  const context = Context.make(Ward.Environment, shape)
+  const told: Array<string> = []
+  let time = 0
+  const frames = async (n: number): Promise<void> => {
+    recheck()
+    await later()
+    for (let i = 0; i < n; i++) {
+      time += FRAME
+      wardic.frame(time)
+      recheck()
+    }
+    await later()
+  }
+  const make = (rune: object, options?: Ward.MakeOptions): Ward.Ward => {
+    const ward = Ward.makeUnsafe(rune, context, options)
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    return ward
+  }
+  const logged = (ward: Ward.Ward, name: string): Ward.Ward => {
+    Ward.on(ward, "exitStart", () => told.push(`${name} exitStart`))
+    Ward.on(ward, "exitComplete", () => told.push(`${name} exitComplete`))
+    return ward
+  }
+  return { frames, make, logged, told }
+}
+
+describe("G15: a leave's holds", () => {
+  it("a hold keeps the leave on past its exit's landing, until it's released; twice is once, and a hold off a leave holds nothing", async () => {
+    const { frames, make, logged, told } = leaving()
+    let on = true
+    const ward = logged(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), "a")
+    await frames(10)
+    expect(Ward.hold(ward)(), "taken while it's shown: nothing").toBeUndefined()
+    on = false
+    await frames(1)
+    const release = Ward.hold(ward)
+    await frames(10)
+    expect(told).toEqual(["a exitStart"])
+    expect(ward.exiting()).toBe(true)
+    release()
+    release()
+    await frames(1)
+    expect(told).toEqual(["a exitStart", "a exitComplete"])
+  })
+
+  it("a turn round lets every hold go: a release from the leave before does nothing to the next", async () => {
+    const { frames, make, logged, told } = leaving()
+    let on = true
+    const ward = logged(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), "a")
+    await frames(10)
+    on = false
+    await frames(1)
+    const before = Ward.hold(ward)
+    on = true
+    await frames(2)
+    on = false
+    await frames(12)
+    expect(told).toEqual(["a exitStart", "a exitStart", "a exitComplete"])
+    before()
+  })
+
+  it("its Environment holds it through its setup: the leave is over once that's let go", async () => {
+    let release: () => void = constVoid
+    const { frames, make, logged, told } = leaving((at) => ({
+      exiting: (now) => {
+        if (now) release = at.hold()
+      },
+    }))
+    let on = true
+    logged(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), "a")
+    await frames(10)
+    on = false
+    await frames(12)
+    expect(told).toEqual(["a exitStart"])
+    release()
+    await frames(1)
+    expect(told).toEqual(["a exitStart", "a exitComplete"])
+  })
+})
+
+describe("G16: a leader's leave", () => {
+  it("lands only once its followers' leaves have landed", async () => {
+    const { frames, make, logged, told } = leaving()
+    let on = true
+    const leader = logged(make({ show: () => on, variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open", exit: "closed", transition: LINEAR }), "leader")
+    make({ variants: { open: { y: 10 }, closed: { y: 0 } }, transition: { type: "tween", duration: 0.4, ease: "linear" } }, { follow: leader })
+    await frames(30)
+    on = false
+    await frames(12)
+    expect(told, "its own exit landed, its follower still leaving").toEqual(["leader exitStart"])
+    await frames(20)
+    expect(told).toEqual(["leader exitStart", "leader exitComplete"])
+  })
+})
+
+describe("G17: a leave past turning", () => {
+  it("runs on to its end where its setup says it can't turn round, and comes back on show then", async () => {
+    const { frames, make, logged, told } = leaving(() => ({ turnable: () => false }))
+    let on = true
+    const ward = logged(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), "a")
+    await frames(10)
+    on = false
+    await frames(2)
+    on = true
+    await frames(1)
+    expect(ward.exiting(), "still leaving").toBe(true)
+    await frames(12)
+    expect(told).toEqual(["a exitStart", "a exitComplete"])
+    expect([ward.shown(), ward.exiting(), ward.mounted()]).toEqual([true, false, true])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()
