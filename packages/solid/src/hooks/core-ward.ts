@@ -12,7 +12,8 @@
  * - **On a server** no ward is made: its look is `DomWard.starting`'s, written into the markup, which the
  *   browser's ward hydrates over.
  *
- * Which wards come here is `ward.ts`'s to say, as each is made.
+ * Every ward `createWard` and `createWards` make comes here (`ward.ts`); a `w.<tag>` element's and the components'
+ * Reorder's stay `wardWith`'s.
  *
  * @module
  */

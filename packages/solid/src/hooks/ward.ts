@@ -2737,69 +2737,6 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
   return { ...internal, layoutGroup: group }
 }
 
-/**
- * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
- * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, its own
- * settings, its layout, its scroll, its root, its anchor, its crossfade and its measures, its drag and its lift,
- * whether it inherits, its `onUpdate` and `transformTemplate`, whether it enters, whether it appears from a server's
- * paint, whether its press reaches the wards around it, and its presence's `key`. A ward with any other goes through
- * `wardWith`, until its step moves it.
- */
-const ON_CORE: ReadonlySet<string> = new Set([
-  "initial",
-  "animate",
-  "exit",
-  "transition",
-  "variants",
-  "custom",
-  "show",
-  "style",
-  "whileHover",
-  "whileTap",
-  "whileFocus",
-  "whileFocusWithin",
-  "whileInView",
-  "viewport",
-  "ref",
-  "followers",
-  "follow",
-  "pop",
-  "props",
-  "subject",
-  "tag",
-  "reducedMotion",
-  "skipAnimations",
-  "transformPagePoint",
-  "layout",
-  "layoutId",
-  "layoutDependency",
-  "drag",
-  "whileDrag",
-  "dragConstraints",
-  "dragElastic",
-  "dragMomentum",
-  "dragSnapToOrigin",
-  "dragTransition",
-  "dragPropagation",
-  "dragDirectionLock",
-  "onMeasureDragConstraints",
-  "lifted",
-  "inherit",
-  "onUpdate",
-  "transformTemplate",
-  "onBeforeLayoutMeasure",
-  "onLayoutMeasure",
-  "enter",
-  "layoutScroll",
-  "layoutRoot",
-  "layoutAnchor",
-  "layoutCrossfade",
-  "appear",
-  "propagate",
-  "key",
-  "popBox",
-])
-
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
 const handedOnCore = (element: HTMLElement, ward: object): void => {
   WARD_ON.set(element, ward as Ward)
@@ -3017,31 +2954,8 @@ const followersLeaveWith = (leader: object, shown: Accessor<boolean>, hold: () =
   })
 }
 
-/** Whether core's ward runs a ward of `rune`: a function rune (Q4's step 3), or one written as a config of keys it takes so far. */
-const runsOnCoreRune = (rune: AnyRune): boolean => {
-  if (isFunctionRune(rune)) return true
-  return Arr.every(Object.keys(rune), (key) => ON_CORE.has(key))
-}
-
 /** Whether a rune gives the ward its own `show`. */
 const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).show)
-
-/**
- * Whether core's ward runs a ward of `runes`, as it's made: every rune a function rune (step 3) or written as
- * a config of keys it takes so far. One whose written runes give it a `show` of its own (Q4's step 1); and
- * one with none, which a presence may take (step 2), under a boundary or not, following a ward or not (step 6).
- * On a server and while the page hydrates as in a browser (step 5): a server's renders its look, which the
- * browser's hydrates over.
- */
-const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => Arr.every(runes, runsOnCoreRune)
-
-/**
- * Whether a ward no presence may take, made of `runes`, runs on core's ward: a list's row, whose `show` is its
- * list's (Q4's step 4), its function runes' (Q12 (a)) and a follower's (Q11 (c)) among them.
- */
-// #1124's PR 4: a row that follows with an `exit` it names takes its leader's names on core's ward too, its
-// own names read as their values as `wardWith` read them (`core-ward.ts`'s `followerViewOf`, HP24).
-const rowOnCore = (runes: ReadonlyArray<AnyRune>): boolean => Arr.some(runes, givesShow)
 
 /** The last of `configs` to give `key`, read untracked, as the ward's made: none where none gives it. */
 const lastGiven = <K extends "tag" | "subject" | "pop">(configs: ReadonlyArray<RuneConfig>, key: K): RuneConfig[K] | undefined =>
@@ -3264,10 +3178,9 @@ const wardMakerOf =
     // The Layout group it's in, where a rune is one (the scopes round's Q44): found among its runes as
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
     const group = layoutGroupIn(writtenParts)
-    // A ward core's ward runs (#1124's PR 4), as it's made: the rest go on through `wardWith` below.
-    if (Bool.and(core, Bool.or(open, rowOnCore(runes)))) {
-      if (runsOnCore(runes)) return onCore(begin, runes, group)
-    }
+    // Every hooks ward is core's ward's (#1124's PR 4): a `w.<tag>` element's and the components' Reorder's go on
+    // through `wardWith` below (Q10 (b)).
+    if (core) return onCore(begin, runes, group)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
