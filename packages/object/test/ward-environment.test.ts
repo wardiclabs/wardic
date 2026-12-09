@@ -230,6 +230,26 @@ describe("G6: under a presence", () => {
   })
 })
 
+describe("G7: following", () => {
+  it("a ward made to follow another takes its names, and follows them as they change", async () => {
+    const { make, box, frames } = environment()
+    let name = "open"
+    const leader = make({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: () => name, transition: LINEAR })
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const led = box("a")
+    const following = box("b")
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(10)
+    expect([led.x, following.y]).toEqual([10, 5])
+    name = "closed"
+    await frames(10)
+    expect([led.x, following.y]).toEqual([0, 0])
+    // What each hands its own followers: the leader its name, the follower, with variants of its own, the name it takes.
+    expect([Ward.provided(leader)?.variant(), Ward.provided(follower)?.variant()]).toEqual(["closed", "closed"])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

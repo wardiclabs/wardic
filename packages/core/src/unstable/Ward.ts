@@ -50,6 +50,7 @@ import type * as Reactivity from "./Reactivity.ts"
 import * as Report from "./Report.ts"
 import * as Rune from "./Rune.ts"
 import * as Spine from "./Spine.ts"
+import * as VariantNode from "./VariantNode.ts"
 import * as VariantTarget from "./VariantTarget.ts"
 import type * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
@@ -319,7 +320,9 @@ export type Ward<T extends Takes = Base> = Any & Intersected<Reads[T["words"]]> 
 
 /** What a ward's maker gives it: what only the binding knows of it. */
 export interface MakeOptions {
-  /** Its variant parent: the leader whose names it takes, from the binding's tree. */
+  /** The ward it follows: whose names it takes, its stagger and its `when`, where the binding names one. */
+  readonly follow?: Any | undefined
+  /** Its variant parent, from the binding's tree, where it follows no ward of its own. */
   readonly parent?: VariantTree.WardicVariantContextValue | undefined
   /** Its gate id, the same on a server and a client: a count where none is given. */
   readonly id?: string | undefined
@@ -335,6 +338,9 @@ export interface AttachOptions {
 
 /** Whether `u` is a ward. */
 export const isWard = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId)
+
+/** What a ward hands the wards that follow it, for a binding to give its tree: none where it leads none. */
+export const provided = (ward: Any): VariantTree.WardicVariantContextValue | undefined => stateOf(ward).node.provided
 
 /** `ward` typed with the Environment it's of, `T`: what an Environment's own `make` hands out. */
 export const typed = <T extends Takes>(ward: Any): Ward<T> => ward as unknown as Ward<T>
@@ -377,7 +383,10 @@ interface Attached {
 interface State {
   readonly environment: EnvironmentShape
   readonly id: string
-  readonly parent: VariantTree.WardicVariantContextValue | undefined
+  /** The context it inherits names and its default transition from: its node's. */
+  parent: VariantTree.WardicVariantContextValue | undefined
+  /** Its place in variant orchestration. */
+  node: VariantNode.VariantNode
   readonly presence: PresenceRecord.PresenceContextValue | undefined
   readonly parts: ReadonlyArray<object>
   readonly fills: Map<object, object>
@@ -670,6 +679,13 @@ const trackedRead = (state: State, key: string): Tracked => {
   return made
 }
 
+/** Its gestures' states, tracked: what its node hands its followers. */
+const gestureStatesOf = (state: State): VariantTree.GestureStates => {
+  state.changes.track()
+  const active = state.active
+  return { inView: active.inView, focusedWithin: active.focusedWithin, focused: active.focused, hovered: active.hovered, pressed: active.pressed, dragged: active.dragged }
+}
+
 /** A read of its gestures' state, tracked. */
 const activeRead = (ward: Any, on: (active: Spine.Active) => boolean): boolean => {
   const state = stateOf(ward)
@@ -788,7 +804,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   const state = {
     environment,
     id: UndefinedOr.match(options.id, { onUndefined: () => `wardic-ward-${wardIds++}`, onDefined: identity }),
-    parent: options.parent,
+    parent: undefined,
     presence: options.presence,
     parts,
     fills: new Map(),
@@ -817,6 +833,13 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   state.view = viewOf(state)
   state.hooks = hooksOf(state)
   state.feed = { tell: (name, event) => turned(state, name, event) }
+  // Its place among the wards it leads and follows: the ward it follows', else its tree's.
+  const parent = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: (leader) => stateOf(leader).node.provided })
+  state.node = VariantNode.make(environment.reactivity, { config: () => state.view, at: state.view, parent, failures: state.failures, leaving: () => state.exiting })
+  state.parent = state.node.inherited
+  // What it hands its followers for its gestures follows its own: bound before any follower reads it.
+  const bindGestures = state.node.bindGestures
+  if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
   const ward = Object.create(Proto) as Ward
   Object.defineProperty(ward, STATE, { value: state })
   runBehaviours(ward, state, context as Context.Context<never>)
@@ -839,6 +862,7 @@ export const endUnsafe = (ward: Any): void => {
   detachFrom(state)
   Arr.forEach(state.stops, (stop) => stop())
   Iter.forEach(state.reads.values(), (read) => read.stop())
+  state.node.dispose()
   const scope = state.behaviours
   const run = state.run
   if (Predicate.isUndefined(scope)) return
@@ -956,9 +980,10 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
         tag: undefined,
         config: () => state.view,
         parent: state.parent,
-        canStart: undefined,
-        extraDelay: undefined,
-        onFrame: undefined,
+        canStart: state.node.canStart,
+        extraDelay: state.node.extraDelay,
+        onFrame: state.node.onFrame,
+        byName: state.node.names,
         reducedMotion: environment.reducedMotion,
         leaving: () => state.exiting,
         skipAnimations: environment.skipAnimations,

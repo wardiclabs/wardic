@@ -15,7 +15,9 @@
  *
  * @module
  */
-import { createEffect, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, untrack } from "solid-js"
+import * as Bool from "effect/Boolean"
+import * as UndefinedOr from "effect/UndefinedOr"
+import { createEffect, createMemo, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, untrack } from "solid-js"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 
 /**
@@ -85,9 +87,26 @@ export const withOwnIds = <A>(make: () => A): A => createRoot(make, { id: `wardi
  */
 export const untracked = <A>(read: () => A): (() => A) => () => untrack(read)
 
+/**
+ * Solid 2's `createSignal` of a value: a first value that's a function would make a derived signal, and
+ * none of the binding-free modules' signals starts at one.
+ */
+const valueSignal = createSignal as unknown as <A>(value: A, options: { readonly ownedWrite: true }) => readonly [() => A, (next: () => A) => unknown]
+
 /** Solid 2's reactive primitives, a watch made under `owner`. */
 export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
   untrack,
+  // As the variant node made its own (#1124's 3b, Q8): client-only, under `owner`, `sync` where it says so.
+  memo: (compute, options = {}) => {
+    const base = Bool.match(options.sync === true, { onTrue: () => CLIENT_ONLY_SYNC, onFalse: () => CLIENT_ONLY })
+    const made = UndefinedOr.match(options.equals, { onUndefined: () => base, onDefined: (equals) => ({ ...base, equals }) })
+    return runWithOwner(owner, () => createMemo(compute, made))
+  },
+  // Written where a ward's setup writes it, in a component's body: an owned scope, so said (#257's audit).
+  signal: (initial) => {
+    const [read, write] = runWithOwner(owner, () => valueSignal(initial, { ownedWrite: true }))
+    return [read, (value) => void write(() => value)]
+  },
   trigger: () => {
     const [track, notify] = createSignal<undefined>(undefined, { equals: false })
     return { track, notify: () => void notify(undefined) }
