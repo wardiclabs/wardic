@@ -1013,6 +1013,20 @@ const targetedOf =
     servicesOf(page, "colors", reactivity, own)
   }
 
+/** No `initial`: core's read has given its own already. */
+const NO_INITIAL: Values.Values = {}
+
+/**
+ * A key's value at rest from a ward's `style`, a Live value read as it is now: what a read gives before
+ * anything is drawn, past its `initial`.
+ */
+// #1124's PR 4, Q36 (ADR-0078 decision 10): the hooks' read before its element is drawn.
+const restOfIn = (page: Page, reactivity: Reactivity.Reactivity) => {
+  const registry = Spine.registryOf(page.runtime)
+  const read = (raw: unknown): unknown => LiveStyle.readLive(raw, registry, reactivity.untrack)
+  return (key: string, config: object): unknown => ElementSetup.restingOf(key, NO_INITIAL, (config as PageConfig).style, read)
+}
+
 /** What "on show again" restores: the `display` each element had as it left. */
 // Module state (#460, Q7): held weakly by each element.
 const DISPLAYS = new WeakMap<object, string>()
@@ -1060,6 +1074,7 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
     targeted: targetedOf(page, options.reactivity),
     callbacks: CALLBACKS,
     animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
+    restOf: restOfIn(page, options.reactivity),
     leave,
     enter,
     diagnostics: options.diagnostics,

@@ -201,7 +201,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 
     - **The data type:** `TypeId` `"~@wardic/core/Ward"`, a prototype holding the reads and `pipe`, no `Equal` or `Hash`, `Ward.isWard` (pipeable.md rule 2).
     - **Before the attach** (P5), `read(key)` gives the key's rest value: its `initial`, else what the Environment gives at rest (the page, its `style`), else the key's identity. `atom(key)` is a Live value made at once and fed once a Subject is drawn.
-      - 3b built the `initial` and the identity. The Environment's rest value is one of PR 4's first seams (3b's Q36): an optional `restOf(key, config)` on the Environment, which `DomWard` answers from `style`.
+      - 3b built the `initial` and the identity. The Environment's rest value is one of PR 4's first seams (3b's Q36): an optional `restOf(key, config)` on the Environment, read past the Snapshot and before the identity, which `DomWard` answers from `style`, a Live value read as it is now (`ElementSetup.restingOf`). `@wardic/object` gives none.
 
     - **How a read is tracked:** on its first read it makes a `Reactivity.trigger()`; each read calls `track()`, and a change calls `notify()`.
       - On Solid, `ward.hovering()` is a tracked read with no memo around it.

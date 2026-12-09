@@ -871,6 +871,19 @@ describe("G27: a ward's own reactivity", () => {
   })
 })
 
+describe("G28: a read at rest", () => {
+  it("before anything is drawn, a key with no `initial` reads what its Environment gives at rest, else its identity", () => {
+    const base = ObjectWard.make(WardicObject.make(), { reactivity: testReactivity().reactivity })
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      restOf: (key, config) => (config as { readonly rest?: Readonly<Record<string, number>> }).rest?.[key],
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const ward = Ward.makeUnsafe({ initial: { x: 4 }, rest: { x: 9, y: 7 } }, context)
+    expect([ward.read("x"), ward.read("y"), ward.read("scale"), ward.read("opacity")]).toEqual([4, 7, 1, undefined])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

@@ -216,6 +216,11 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly callbacks?: ReadonlyArray<Callback> | undefined
   /** A Subject animated from code, through its ward's spine while it has one. */
   readonly animate: (subject: object, values: Values.Values, transition?: Config.WardicTransition) => Imperative.WardicPlaybackControls
+  /**
+   * A key's value at rest, from a ward's config: what a read gives before anything is drawn, past its
+   * `initial` and before the key's identity. `@wardic/dom`'s is its `style`. None, where none is given.
+   */
+  readonly restOf?: ((key: string, config: Config.SpineConfig) => unknown) | undefined
   /** What "off show" means for a Subject: none, where a Subject off show is still drawn. */
   readonly leave?: ((subject: object) => void) | undefined
   /** What "on show again" means for a Subject a leave took off show. */
@@ -355,7 +360,7 @@ export interface Any extends Pipeable, Inspectable.Inspectable {
   readonly animating: () => boolean
   /**
    * A key's value: as drawn while it has a Subject, else where it was last drawn, else where it starts (its
-   * `initial`), else the key's identity.
+   * `initial`), else its value at rest as its Environment gives it (`@wardic/dom`'s, its `style`), else the key's identity.
    */
   readonly read: (key: string) => unknown
   /** A key's value as a Live value, made at once and fed once a Subject is drawn. */
@@ -784,6 +789,12 @@ const Proto = {
     // Where it was last drawn: its Snapshot, carried to its next Subject, its start's values until it's drawn.
     const last = state.snapshot.values[key]
     if (Predicate.isNotUndefined(last)) return last
+    // Never drawn: its value at rest, as its Environment gives it (the page's `style`), else its identity.
+    const restOf = state.environment.restOf
+    if (Predicate.isNotUndefined(restOf)) {
+      const rest = restOf(key, state.view)
+      if (Predicate.isNotUndefined(rest)) return rest
+    }
     return Option.getOrUndefined(BaseValue.transformIdentity(key))
   },
   atom(this: Any, key: string): Atom.Atom<unknown> {

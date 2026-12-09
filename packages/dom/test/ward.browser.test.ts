@@ -1011,3 +1011,12 @@ describe("D26: a ward's own reactivity", () => {
     expect(told).toEqual(["ready"])
   })
 })
+
+describe("D27: a read at rest", () => {
+  it("before anything is drawn, a key with no `initial` reads its `style`, a Live value's as it is now", () => {
+    const { context } = harness()
+    const lifted = () => 12
+    const ward = DomWard.makeUnsafe({ initial: { x: 4 }, style: { opacity: 0.4, x: 9, y: lifted } }, context)
+    expect([ward.read("opacity"), ward.read("x"), ward.read("y"), ward.read("scale")]).toEqual([0.4, 4, 12, 1])
+  })
+})
