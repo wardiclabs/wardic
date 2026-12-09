@@ -107,17 +107,14 @@ export interface Heard {
   readonly lifecycle: Pick<Lifecycle, "listen" | "listenSamples">
 }
 
-/** No drag samples: a ward core's ward runs tells its drag through its events alone. */
-const NO_SAMPLES = (): (() => void) => constVoid
-
 /**
- * What a sensor hears of `ward`: its lifecycle's, a ward `wardWith` runs; its events', one core's ward runs
- * (#1124's PR 4), whose drag gives no samples yet; none on a server.
+ * What a sensor hears of `ward`: its lifecycle's, a ward `wardWith` runs; its events' and its drag's samples,
+ * one core's ward runs (#1124's PR 4); none on a server.
  */
 const heardOf = (ward: AnyWard): Heard | undefined => {
   const sensed = sensedOf(ward)
   if (Predicate.isNotUndefined(sensed)) return sensed
-  return UndefinedOr.map(coreSensedOf(ward), (core): Heard => ({ lifecycle: { listen: core.listen, listenSamples: NO_SAMPLES } }))
+  return UndefinedOr.map(coreSensedOf(ward), (core): Heard => ({ lifecycle: { listen: core.listen, listenSamples: core.listenSamples } }))
 }
 
 /** A sensor of a ward: its reading, set by `listen` from the ward's own events (#884's PR 2). */

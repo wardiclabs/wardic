@@ -36,7 +36,9 @@ import { createElementStyle } from "@wardic/dom/unstable/ElementStyle"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import type * as WardConfig from "@wardic/dom/unstable/WardConfig"
 import * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
+import type * as Drag from "@wardic/core/Drag"
 import * as Arr from "effect/Array"
+import * as Iter from "effect/Iterable"
 import * as Bool from "effect/Boolean"
 import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
@@ -106,6 +108,15 @@ export interface CoreDrag {
 
 /** No drag's pieces: a ward's that doesn't drag. */
 const NO_DRAG: CoreDrag["given"] = {}
+
+/** Its drag's samples, each told to its grips' site where it drags, then to each drag sensor given it (`createDrag(ward)`). */
+const samplesTo = (drag: CoreDrag | undefined, sensors: ReadonlySet<(sample: Drag.Sample) => void>): ((sample: Drag.Sample) => void) => {
+  const site = UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.onDragSample })
+  return (sample) => {
+    if (Predicate.isNotUndefined(site)) site(sample)
+    Iter.forEach(sensors, (sensor) => sensor(sample))
+  }
+}
 
 /** A handle's state, kept on it under {@link HELD}: what its members read. */
 interface Held {
@@ -561,6 +572,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     reactivity,
   })
 
+  // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells.
+  const samples = new Set<(sample: Drag.Sample) => void>()
   const core = runWithOwner(owner, () =>
     DomWard.makeUnsafe(rune, context, {
       follow,
@@ -573,6 +586,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       reactivity,
       given: {
         ...UndefinedOr.match(drag, { onUndefined: () => NO_DRAG, onDefined: (on) => on.given }),
+        onDragSample: samplesTo(drag, samples),
         transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
         layoutGroup,
         elementStyle,
@@ -763,6 +777,10 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // What a sensor or a scroll given it reads: its events, with the hooks' payloads, and its element.
   const sensed: CoreSensed = {
     listen: (name, listener) => onCore(core, name, (event) => listener.next(payloadOf(name, event) as never)),
+    listenSamples: (sensor) => {
+      samples.add(sensor)
+      return () => void samples.delete(sensor)
+    },
     element,
   }
   Object.defineProperties(self, {

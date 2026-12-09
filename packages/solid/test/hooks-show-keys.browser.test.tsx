@@ -51,13 +51,15 @@
 //   to another element.
 // - SO27: a sensor given a `show` ward reads its gestures on the element it's on: `createHover`, `createPress` and
 //   `createFocus`.
+// - SO28: `createDrag` given a `show` ward that drags reads its drag's samples as it's dragged.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createSignal, flush, For, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
+import type * as Drag from "@wardic/core/Drag"
+import { createDrag, createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
 import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
 import { isCoreHookWard } from "../src/hooks/core-ward.ts"
 import { w } from "../src/w.tsx"
@@ -1159,6 +1161,41 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     await until(focused, 2000, "focused")
     piece.blur()
     await until(() => !focused(), 2000, "blurred")
+    unmount()
+  })
+
+  it("SO28: createDrag given a `show` ward that drags reads its drag's samples", async () => {
+    let sample!: Accessor<Drag.Sample | null>
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard({ show: () => true, drag: "x", dragElastic: 0, dragMomentum: false })
+      // A hooks ward is one of createDrag's targets at runtime; its overloads name the 2.x ward's type.
+      sample = (createDrag as unknown as (target: HookWard) => Accessor<Drag.Sample | null>)(ward)
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    await ward.next("ready")
+    expect(sample(), "none before a drag").toBeNull()
+    const from = centreOf(piece)
+    await mouse.move(from)
+    await mouse.down(from)
+    await glide(from, add(from, 40, 0), 6)
+    await until(
+      () => {
+        const now = sample()
+        return now !== null && now.offset.x >= 30
+      },
+      2000,
+      "its drag's offset read",
+    )
+    await mouse.up(add(from, 40, 0))
+    await settle()
     unmount()
   })
 })

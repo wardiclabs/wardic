@@ -6,6 +6,7 @@
  * @module
  */
 // #1124's PR 4: `sensedOf`'s (`ward.tsx`) for core's wards. With step 6 every hooks ward's is this one.
+import type * as Drag from "@wardic/core/Drag"
 import * as Predicate from "effect/Predicate"
 import type { Accessor } from "solid-js"
 import type { WardEvent, WardEvents } from "../lifecycle.ts"
@@ -18,6 +19,8 @@ export const CORE_SENSED: unique symbol = Symbol("wardic.hooks.core.sensed")
 export interface CoreSensed {
   /** `listener` told each `name` from now on, until the stop it hands back: the gesture it's of watched from now on. */
   readonly listen: <E extends WardEvent>(name: E, listener: Listener<WardEvents[E]>) => () => void
+  /** `listener` told each sample its drag tells from now on, until the stop it hands back: none for one that doesn't drag. */
+  readonly listenSamples: (listener: (sample: Drag.Sample) => void) => () => void
   /** The element it's on, followed: none before its first. */
   readonly element: Accessor<HTMLElement | undefined>
 }
