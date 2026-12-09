@@ -99,6 +99,13 @@ export interface State {
   current: ReadonlyArray<object>
   view: Config.SpineConfig
   readonly changes: Reactivity.Trigger
+  /**
+   * Its `show`'s state, `shown`, `exiting` and `mounted`, told apart from its config's `changes`: its `show`'s
+   * watch tells it, and reads its config alone, so its own write never runs it again.
+   */
+  readonly showing: Reactivity.Trigger
+  /** Whether a change of its target is running, told apart: its spine tells it as its target's watch Retargets. */
+  readonly motion: Reactivity.Trigger
   readonly failures: ReturnType<typeof Spine.variantFailuresOf>
   readonly reuse: ReturnType<typeof Spine.makeReuse>
   /** Its start and its Snapshot from there, worked out at its first need: read only past it. */

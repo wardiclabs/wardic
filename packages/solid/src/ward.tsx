@@ -936,7 +936,7 @@ export const shareOf = (value: unknown): WardShare | undefined => {
 }
 
 /** A ward driving an element while another is: a ward drives one element at a time (#349's Q5). */
-const secondElement = (name: string): string =>
+export const secondElement = (name: string): string =>
   `${name}: this ward is already on another element. A ward drives one element at a time: make one for each element, ` +
   "in the <For> callback or a component of its own, rather than giving or spreading the same one twice."
 

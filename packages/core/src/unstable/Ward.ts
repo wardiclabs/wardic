@@ -537,6 +537,8 @@ const beginFresh = (state: State): void => {
 /** Its target: its config resolved, its gestures' entries on, followed where the binding tracks. */
 const targetOf = (state: State): Spine.Resolution => {
   state.changes.track()
+  // Off show, it goes where its leave goes (`viewKey`).
+  state.showing.track()
   return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, activeOf(state), state.snapshot, state.change()))
 }
 
@@ -606,7 +608,7 @@ const exitTargetOf = (state: State): unknown => {
 const exitLanded = (state: State, attached: Attached): void => {
   state.exiting = false
   state.mounted = false
-  state.changes.notify()
+  state.showing.notify()
   leaveOf(state, attached.subject)
   attached.exiting(false)
   tell(state, "exitComplete", attached.told)
@@ -635,7 +637,7 @@ const showTurned = (state: State, on: boolean): void => {
     if (wasLeaving) nextLeave(state)
     state.exiting = false
     state.mounted = true
-    state.changes.notify()
+    state.showing.notify()
     if (Predicate.isUndefined(attached)) return
     // Turned round as it left: its leave is over, landed or not.
     if (wasLeaving) attached.exiting(false)
@@ -648,13 +650,13 @@ const showTurned = (state: State, on: boolean): void => {
   }
   if (Predicate.isUndefined(attached)) {
     state.mounted = false
-    state.changes.notify()
+    state.showing.notify()
     return
   }
   state.exitTarget = exitTargetOf(state)
   nextLeave(state)
   state.exiting = true
-  state.changes.notify()
+  state.showing.notify()
   tell(state, "exitStart", attached.told)
   attached.exiting(true)
   // A leave with nowhere to go, its exit where it's shown already, lands at once: nothing will settle it. One
@@ -691,14 +693,14 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     state.flying = resolution
     if (state.animating) return
     state.animating = true
-    state.changes.notify()
+    state.motion.notify()
   },
   settled: (resolution, previous) => {
     // Told after its flush, a landing a later change took over is no landing.
     if (resolution !== state.flying) return
     state.flying = undefined
     state.animating = false
-    state.changes.notify()
+    state.motion.notify()
     const attached = state.attached
     if (Predicate.isUndefined(attached)) return
     if (heard(state, "settled")) tell(state, "settled", landingOf(attached.subject, resolution, previous))
@@ -708,7 +710,7 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     if (resolution !== state.flying) return
     state.flying = undefined
     state.animating = false
-    state.changes.notify()
+    state.motion.notify()
     const attached = state.attached
     tell(state, "error", { subject: UndefinedOr.map(attached, (a) => a.subject), failure })
     // A leave that can't land is over all the same: its Subject goes off show (ADR-0074).
@@ -746,22 +748,22 @@ const Proto = {
   },
   shown(this: Any): boolean {
     const state = stateOf(this)
-    state.changes.track()
+    state.showing.track()
     return state.shown
   },
   exiting(this: Any): boolean {
     const state = stateOf(this)
-    state.changes.track()
+    state.showing.track()
     return state.exiting
   },
   mounted(this: Any): boolean {
     const state = stateOf(this)
-    state.changes.track()
+    state.showing.track()
     return state.mounted
   },
   animating(this: Any): boolean {
     const state = stateOf(this)
-    state.changes.track()
+    state.motion.track()
     return state.animating
   },
   hovering(this: Any): boolean {
@@ -923,6 +925,8 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     fills: new Map(),
     current: parts,
     changes: reactivity.trigger(),
+    showing: reactivity.trigger(),
+    motion: reactivity.trigger(),
     failures: Spine.variantFailuresOf(environment.runtime),
     reuse: Spine.makeReuse(),
     shown: true,
@@ -1074,13 +1078,24 @@ const withExtras = (options: Spine.SubjectSpineOptions, extras: Spine.SubjectExt
 }
 
 /** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
+/**
+ * What a presence above it leaves it by: its exit config, with no `exit` of its own where it has a `show` of
+ * its own, which it leaves by alone. A name its leader hands down is still its to take.
+ */
+// #1124's PR 4: the hooks' `show` wards, which a boundary above runs no exit for (their HP30).
+const presenceExitOf = (state: State): Spine.ExitConfig => {
+  const config = Spine.exitConfigOf(state.view, state.parent)
+  if (Predicate.isUndefined(across(state, "show"))) return config
+  return { ...config, exit: undefined }
+}
+
 const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, subject: object, links: Spine.StartLinks): PresenceRecord.PresenceRecord => {
   const environment = state.environment
   const tree = Spine.presenceTreeOf(state.view)
   const record = Spine.presenceRecordOf(
     subject,
     state.begun,
-    (custom, inherited) => Spine.exitTargetOf(Spine.exitConfigOf(state.view, state.parent), custom, state.snapshot, inherited),
+    (custom, inherited) => Spine.exitTargetOf(presenceExitOf(state), custom, state.snapshot, inherited),
     links,
     tree,
     state.snapshot,

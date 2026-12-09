@@ -117,14 +117,17 @@ const triggerOf = (): Reactivity.Trigger => {
   return { track, notify: () => void notify(undefined) }
 }
 
-/** A watch in a root of its own under `owner`. */
+/**
+ * A watch in a root of its own under `owner`. What its `onChange` reads isn't followed, as a watch's never
+ * is: read untracked, so said (Solid 2's dev build warns of a reactive read in an effect's apply).
+ */
 const watchIn =
   (owner: Owner | null): Reactivity.Reactivity["watch"] =>
   (accessor, onChange) =>
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         createEffect(accessor, (value) => {
-          onChange(value)
+          untrack(() => onChange(value))
         }, CLIENT_ONLY_DEFERRED)
         return dispose
       }, CLIENT_ONLY))

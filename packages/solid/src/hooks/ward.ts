@@ -36,12 +36,12 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, isHydrating, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
 import * as Report from "@wardic/dom/Report"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
-import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
@@ -55,6 +55,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
+import { coreWardOf, isCoreHookWard } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -2145,6 +2146,8 @@ const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Ar
   Iter.forEach(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
+      // One core's ward runs has a `show` of its own (#1124's PR 4), and keeps what's inside it.
+      if (isCoreHookWard(found)) return
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
         if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return
@@ -2249,6 +2252,8 @@ const leavesInside = (el: Element, self: Ward): boolean =>
   Iter.some(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
+      // One core's ward runs has a `show` of its own (#1124's PR 4), and keeps what's inside it.
+      if (isCoreHookWard(found)) return false
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
         if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
@@ -2617,6 +2622,110 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
   return { ...internal, layoutGroup: group }
 }
 
+/**
+ * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
+ * its gestures' and its `ref`s. A ward with any other goes through `wardWith`, until its step moves it.
+ */
+const ON_CORE: ReadonlySet<string> = new Set([
+  "initial",
+  "animate",
+  "exit",
+  "transition",
+  "variants",
+  "custom",
+  "show",
+  "style",
+  "whileHover",
+  "whileTap",
+  "whileFocus",
+  "whileFocusWithin",
+  "whileInView",
+  "viewport",
+  "ref",
+  "followers",
+])
+
+/** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
+const handedOnCore = (element: HTMLElement, ward: object): void => {
+  WARD_ON.set(element, ward as Ward)
+  if (DEV) HANDED.add(ward)
+}
+
+/** Told, in development, that an element's props read the `style` of a ward core's ward runs. */
+const styledOnCore = (ward: object): void => void STYLE_READ.add(ward)
+
+/**
+ * In development, a ward core's ward runs that starts to leave by an `exit` of its own written in another form
+ * than its `animate`, a values map under a name or the other way round: `WARDIC_EXIT_FORM_MIXED`, once a leave,
+ * as a `show` ward's. None in a production build.
+ */
+const mixedExitCheck = (exit: unknown, animate: unknown): void => {
+  if (!DEV) return
+  if (Predicate.isUndefined(exit) || exit === false) return
+  if (Predicate.isUndefined(animate)) return
+  if (Option.isSome(VariantTarget.exitOver(exit as VariantTarget.Leave, animate as VariantTarget.Shown))) return
+  report("WARDIC_EXIT_FORM_MIXED", EXIT_FORM_MIXED)
+}
+
+// Module state (#460, Q7): the followers each leader core's ward runs has taken, each once, held weakly by the leader.
+const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
+
+/**
+ * `leader`'s followers with an `exit` of their own, taken as it starts to leave (Q12), as a `show` ward's are:
+ * its leave held from now, and each one it takes holding it until its own exit has landed. Taken a microtask
+ * on, out of the effect phase its leave starts in, where Solid makes nothing.
+ */
+// #1124's PR 4: a leader core's ward runs, its followers `wardWith`'s.
+const followersLeaveWith = (leader: object, shown: Accessor<boolean>, hold: () => () => void): void => {
+  const all = FOLLOWERS.get(leader)
+  if (Predicate.isUndefined(all)) return
+  if (!Iter.some(all, (follower) => follower.exits)) return
+  const holding = hold()
+  queueMicrotask(() => {
+    if (!untrack(shown)) {
+      let took = TOOK.get(leader)
+      if (Predicate.isUndefined(took)) {
+        took = new WeakMap()
+        TOOK.set(leader, took)
+      }
+      const into: Array<ShowState> = []
+      followersLeaving(leader as Ward, shown, took, into)
+      Arr.forEach(into, (inner) => {
+        if (!untrack(inner.leaves)) return
+        inner.gone = hold()
+      })
+    }
+    holding()
+  })
+}
+
+/** Whether core's ward runs a ward of `rune`: one written as a config, of keys it takes so far. */
+const runsOnCoreRune = (rune: AnyRune): boolean => {
+  if (isFunctionRune(rune)) return false
+  return Arr.every(Object.keys(rune), (key) => ON_CORE.has(key))
+}
+
+/** Whether a rune gives the ward its own `show`. */
+const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).show)
+
+/**
+ * Whether core's ward runs a ward of `runes`, as it's made (Q4's step 1): in a browser, not while the page
+ * hydrates, with a `show` of its own, which no presence takes, and every rune written as a config of keys it
+ * takes so far.
+ */
+const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
+  if (isServer) return false
+  if (isHydrating()) return false
+  if (!Arr.some(runes, givesShow)) return false
+  return Arr.every(runes, runsOnCoreRune)
+}
+
+/** A `makeWard`'s Features, which its wards read first: none for `createWard`'s, whose ward brings its own. */
+const ownFeaturesOf = (begin: () => Begun): Feature.FeatureSection | undefined => {
+  if (begin === auto) return undefined
+  return UndefinedOr.map(begin().kind.instance, (instance) => useElementFeatures({ instance }))
+}
+
 /** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
 const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open)))
 
@@ -2668,6 +2777,10 @@ const wardMakerOf =
     // The Layout group it's in, where a rune is one (the scopes round's Q44): found among its runes as
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
     const group = layoutGroupIn(writtenParts)
+    // A ward core's ward runs (#1124's PR 4), as it's made: the rest go on through `wardWith` below.
+    if (Bool.and(open, Predicate.isUndefined(group))) {
+      if (runsOnCore(runes)) return checked(coreWardOf(runes, { features: ownFeaturesOf(begin), handed: handedOnCore, styled: styledOnCore, leaving: followersLeaveWith, exitChecked: mixedExitCheck }) as Ward) as HookWard
+    }
     const begun = begin()
     const kind = begun.kind
     const state = showState()
