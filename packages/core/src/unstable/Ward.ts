@@ -26,7 +26,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constVoid, identity } from "effect/Function"
+import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
@@ -41,12 +41,13 @@ import * as BaseValue from "../BaseValue.ts"
 import * as InputFeed from "../InputFeed.ts"
 import type * as Values from "../Values.ts"
 import { dual } from "../internal/dual.ts"
+import * as AnimationControls from "./AnimationControls.ts"
 import type * as Config from "./Config.ts"
 import * as Diagnostic from "./Diagnostic.ts"
 import type * as FlushGate from "./FlushGate.ts"
 import * as Imperative from "./Imperative.ts"
 import * as PresenceRecord from "./PresenceRecord.ts"
-import type * as Reactivity from "./Reactivity.ts"
+import * as Reactivity from "./Reactivity.ts"
 import * as Report from "./Report.ts"
 import * as Rune from "./Rune.ts"
 import * as Spine from "./Spine.ts"
@@ -411,6 +412,9 @@ export const typed = <T extends Takes>(ward: Any): Ward<T> => ward as unknown as
 
 // --- What a ward works with --------------------------------------------------------------
 
+/** No Animation controls: no change, ever. */
+const NO_CHANGE: readonly [Reactivity.Accessor<AnimationControls.ControlsChange | undefined>, (change: AnimationControls.ControlsChange) => void] = [constUndefined, constVoid]
+
 /** No gesture on. */
 const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
@@ -440,6 +444,8 @@ interface Attached {
   readonly exiting: (on: boolean) => void
   /** Its presence's hold let go: a `wait` presence's, until the leaver it waits for has gone. */
   readonly unhold: () => void
+  /** Its Animation controls' reach of it ended: none without them. */
+  readonly unsubscribe: () => void
   /** Whether a lift holds it, tracked: its setup's, none where its setup gives none. */
   readonly lifted: Reactivity.Accessor<boolean> | undefined
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
@@ -460,6 +466,11 @@ interface State {
   readonly presence: PresenceRecord.PresenceContextValue | undefined
   /** Whether reduced motion applies, and whether its animations are skipped: its own, else its Environment's. */
   readonly reducedMotion: () => boolean
+  /** Its Animation controls, read once from its joined `animate` as it's made: none where it has none. */
+  readonly controls: Config.WardicAnimationControls | undefined
+  /** The change its controls made last, its `animate` entry: tracked, none before the first. */
+  readonly change: Reactivity.Accessor<AnimationControls.ControlsChange | undefined>
+  readonly setChange: (change: AnimationControls.ControlsChange) => void
   readonly skipAnimations: () => boolean
   /** What its binding gave it of its Environment's own. */
   readonly given: unknown
@@ -558,25 +569,47 @@ const isSlot = (part: object): boolean => {
   return Rec.isEmptyRecord(part as Readonly<Record<string, unknown>>)
 }
 
-/** Its config, read across its runes at each read, its `animate` its leave's while it's off show. */
+/** Its `animate` while it's shown: its controls' last change's entry under Animation controls, else its runes'. */
+const animateOf = (state: State): unknown => {
+  if (Predicate.isUndefined(state.controls)) return across(state, "animate")
+  return UndefinedOr.map(state.change(), (change) => change.definition)
+}
+
+/**
+ * `key` as its config reads it: its `animate` its leave's while it's off show, and its controls' change's
+ * under Animation controls, which mark it controlled, so it names its own variants (Motion's
+ * `isControllingVariants`).
+ */
+const viewKey = (state: State, key: string): unknown => {
+  if (key === "animate") {
+    // Off show, leaving or left, it stays where its leave goes: none for one never shown, at its `initial`.
+    if (!state.shown) return state.exitTarget
+    return animateOf(state)
+  }
+  if (key === "controlled") {
+    if (Predicate.isNotUndefined(state.controls)) return true
+  }
+  return across(state, key)
+}
+
+/** Its config, read across its runes at each read: {@link viewKey}'s. */
 const viewOf = (state: State): Config.SpineConfig =>
   new Proxy({} as Config.SpineConfig, {
     get: (_target, key) => {
       if (!Predicate.isString(key)) return undefined
-      // Off show, leaving or left, it stays where its leave goes: none for one never shown, at its `initial`.
-      if (key === "animate") {
-        if (!state.shown) return state.exitTarget
-      }
-      return across(state, key)
+      return viewKey(state, key)
     },
     has: (_target, key) => {
       if (!Predicate.isString(key)) return false
+      if (key === "controlled") {
+        if (Predicate.isNotUndefined(state.controls)) return true
+      }
       return Arr.some(state.current, (part) => Object.prototype.propertyIsEnumerable.call(part, key))
     },
     ownKeys: () => Arr.dedupe(Arr.flatMap(state.current, (part) => Object.keys(part))),
     getOwnPropertyDescriptor: (_target, key) => {
       if (!Predicate.isString(key)) return undefined
-      return { enumerable: true, configurable: true, value: across(state, key) }
+      return { enumerable: true, configurable: true, value: viewKey(state, key) }
     },
   })
 
@@ -618,7 +651,7 @@ const activeOf = (state: State): Spine.Active => {
 /** Its target: its config resolved, its gestures' entries on, followed where the binding tracks. */
 const targetOf = (state: State): Spine.Resolution => {
   state.changes.track()
-  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, activeOf(state), state.snapshot, undefined))
+  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, activeOf(state), state.snapshot, state.change()))
 }
 
 /** Retarget toward `resolution` where it's a new target: whether it was. */
@@ -664,7 +697,7 @@ const shownNow = (state: State): boolean => {
 /** Its exit, laid over where it was shown: `exit`, else `initial`, over `animate`. */
 const exitTargetOf = (state: State): unknown => {
   const leave = UndefinedOr.match(across(state, "exit"), { onUndefined: () => across(state, "initial"), onDefined: identity })
-  const shown = across(state, "animate")
+  const shown = animateOf(state)
   if (Predicate.isUndefined(shown)) return leave
   return Option.getOrElse(VariantTarget.exitOver(leave as VariantTarget.Leave, shown as VariantTarget.Shown), () => leave)
 }
@@ -987,12 +1020,26 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   } as unknown as State
   // What reads the state itself, made once it's there; its start once its behaviours have had their first
   // say, since a start reads the runes they fill.
+  // Its Animation controls (#433), read once as it's made: each change they make is its `animate` entry.
+  const controls = AnimationControls.controlsOf(environment.reactivity.untrack(() => across(state, "animate")))
+  const [change, setChange] = UndefinedOr.match(controls, {
+    onUndefined: () => NO_CHANGE,
+    onDefined: () => Reactivity.signalOf(environment.reactivity)<AnimationControls.ControlsChange | undefined>(undefined),
+  })
+  Object.assign(state, { controls, change, setChange })
   state.view = viewOf(state)
   state.hooks = hooksOf(state)
   state.feed = { tell: (name, event) => turned(state, name, event) }
   // Its place among the wards it leads and follows: the ward it follows', else its tree's.
   const parent = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: (leader) => stateOf(leader).node.provided })
-  state.node = VariantNode.make(environment.reactivity, { config: () => state.view, at: state.view, parent, failures: state.failures, leaving: () => state.exiting })
+  state.node = VariantNode.make(environment.reactivity, {
+    config: () => state.view,
+    at: state.view,
+    parent,
+    controls: UndefinedOr.map(controls, () => change),
+    failures: state.failures,
+    leaving: () => state.exiting,
+  })
   state.parent = state.node.inherited
   // What it hands its followers for its gestures follows its own: bound before any follower reads it.
   const bindGestures = state.node.bindGestures
@@ -1072,6 +1119,7 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.spine.dispose()
   attached.stopSetup()
   attached.unhold()
+  attached.unsubscribe()
   attached.unregister()
   attached.release()
   // Its lift was its Subject's: what its node hands its followers is read again without it.
@@ -1208,6 +1256,15 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   if (Predicate.isNotUndefined(seed)) spine.seed(seed)
   // An animation of its Subject from code goes through its spine while it's on it.
   const unregisterAnimatable = Imperative.registerAnimatable(subject, spine)
+  // Its Animation controls reach it while it's on its Subject: each change its `animate` entry.
+  const unsubscribe = UndefinedOr.match(state.controls, {
+    onUndefined: () => constVoid,
+    onDefined: (controls) =>
+      AnimationControls.subscribe(
+        controls,
+        AnimationControls.controlledSubject(state.setChange, { custom: () => environment.reactivity.untrack(() => state.view.custom), snapshot: state.snapshot }, spine.stop),
+      ),
+  })
   const attached: Attached = {
     subject,
     told: { subject },
@@ -1219,6 +1276,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     stopSetup: UndefinedOr.match(setup.stop, { onUndefined: () => constVoid, onDefined: identity }),
     exiting: UndefinedOr.match(setup.exiting, { onUndefined: () => constVoid, onDefined: identity }),
     unhold,
+    unsubscribe,
     lifted: setup.lifted,
     gestures: new Map(),
     undoRefs: undefined,

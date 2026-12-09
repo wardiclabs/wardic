@@ -1,5 +1,6 @@
 import * as ObjectWard from "@wardic/object/ObjectWard"
 import * as WardicObject from "@wardic/object/WardicObject"
+import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
@@ -434,6 +435,35 @@ describe("G13: a landing", () => {
     feed("hover", "a").tell("hoverStart", pointer(subject))
     await frames(10)
     expect(told.at(-1)).toEqual({ subject, definition: { x: 10, y: 4 }, target: { x: 10, y: 4 }, gestures: { hover: true, press: false, focus: false, inView: false, drag: false } })
+  })
+})
+
+describe("G14: Animation controls", () => {
+  it("a ward given controls as its `animate` follows each change they make, its followers with it, and a `start` resolves as it lands", async () => {
+    const { make, box, frames } = environment()
+    const controls = AnimationControls.createAnimationControls()
+    const leader = make({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: controls, transition: LINEAR })
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const led = box("a")
+    const following = box("b")
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(2)
+    expect([led.x, following.y]).toEqual([0, 0])
+    let landed = false
+    void controls.start("open").then(() => {
+      landed = true
+    })
+    await frames(12)
+    expect([led.x, following.y]).toEqual([10, 5])
+    expect(landed).toBe(true)
+    // A change's transition beats its followers' own: they snap with it.
+    void controls.start("closed", { type: "tween", duration: 0 })
+    await frames(2)
+    expect([led.x, following.y]).toEqual([0, 0])
+    controls.set("open")
+    await frames(2)
+    expect(led.x, "set: at once").toBe(10)
   })
 })
 
