@@ -961,7 +961,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // `wardWith` ward's function runes' don't.
   const leader = made.follow
   const follow = coreOf(leader)
-  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
+  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided() })
 
   // Read once its function runes have filled their slots: its own settings, whether it enters, and what its
   // drag and its element's style are given. None is read before.
@@ -986,9 +986,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       parent,
       presence: presence as Ward.MakeOptions["presence"],
       // Read at its first need, once its function runes have run (Q8, step 3).
-      get enter() {
-        return enter
-      },
+      enter: () => enter,
       reducedMotion: () => reducedMotion(),
       skipAnimations: () => skipAnimations(),
       id,
@@ -1022,10 +1020,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   let attributes: PropertyDescriptorMap = {}
 
   // What a component given it reads (a hooks ward's word: never driven), and what a ward that follows it takes.
-  const share = Object.defineProperty({ internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup }, "provided", {
-    enumerable: true,
-    get: () => Ward.provided(core as Ward.Any),
-  })
+  const share = { internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup, provided: () => Ward.provided(core as Ward.Any) }
   const held: Held = {
     core,
     owner,
@@ -1645,7 +1640,7 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
   let now = partsWith(parts)
   const config = configOf(() => now)
   const leader = untrack(() => config.follow)
-  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
+  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided() })
 
   const place: Place = {
     core: undefined,
@@ -1675,7 +1670,7 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
   let withGiven: WardWithProps = {}
   // What it hands its followers: its variant node's, with its Appear group where it leads one, once it's worked out.
   const provided = (): VariantTree.WardicVariantContextValue | undefined => UndefinedOr.match(starting, { onUndefined: () => parent, onDefined: (made) => made.appear.provided })
-  const share = Object.defineProperty({ internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup }, "provided", { enumerable: true, get: provided })
+  const share = { internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup, provided }
   let spread: WardProps | undefined
   const self = ((): WardProps | undefined => {
     if (Predicate.isUndefined(spread)) spread = spreadPropsOf({ ref: { value: constUndefined, enumerable: true }, style: styleKey, ...attributes })

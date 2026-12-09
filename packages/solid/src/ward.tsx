@@ -904,8 +904,11 @@ export interface WardShare {
    * props, where it renders or under the chosen parent.
    */
   readonly carries: boolean
-  /** What its `.Provider` hands down: a child's `parent` given as this ward. */
-  readonly provided: VariantTree.WardicVariantContextValue | undefined
+  /**
+   * What its `.Provider` hands down: a child's `parent` given as this ward. A function, so a hooks ward's is
+   * worked out at its first need with no getter on its share (#1124's PR 4, the speed pass).
+   */
+  readonly provided: () => VariantTree.WardicVariantContextValue | undefined
   /** The **Layout group** it was made in (#432): its `layoutId`'s namespace, on whatever element it's given to. */
   readonly layoutGroup: string | undefined
   /** Its variant node, on the client: a driving ward's. */
@@ -1119,7 +1122,7 @@ const variantParentOf = (internal: WardInternals): VariantTree.WardicVariantCont
   const parent = shareOf(internal.parent)
   if (Predicate.isNotUndefined(parent)) {
     if (Bool.not(parent.carries)) throw misuse("WARDIC_PARENT_WITHOUT_VARIANTS", LISTENING_PARENT)
-    return parent.provided
+    return parent.provided()
   }
   return useVariantContext()
 }
@@ -2384,7 +2387,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       parent,
       chosen: Predicate.isNotUndefined(internal.parent),
       carries: carriesFor(internal, initialConfig),
-      provided: node.provided,
+      provided: Spine.fixedRead(node.provided),
       layoutGroup,
       node,
       lifecycle,
@@ -2656,7 +2659,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: carriesFor(internal, atSetup),
-    provided: appear.provided,
+    provided: Spine.fixedRead(appear.provided),
     layoutGroup: groupOf(internal),
     node: undefined,
     lifecycle: undefined,
@@ -2825,7 +2828,7 @@ const clientHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: false,
-    provided: undefined,
+    provided: constUndefined,
     layoutGroup,
     node: undefined,
     lifecycle,
@@ -2922,7 +2925,7 @@ const serverHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: false,
-    provided: undefined,
+    provided: constUndefined,
     layoutGroup,
     node: undefined,
     lifecycle: undefined,

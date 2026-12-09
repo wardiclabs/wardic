@@ -2388,10 +2388,10 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
 }
 
 /** What `ward` hands the wards that follow it, where it leads any: whether they've all landed is read of it. */
-const providedBy = (ward: Ward): NonNullable<ReturnType<typeof shareOf>>["provided"] => {
+const providedBy = (ward: Ward): ReturnType<NonNullable<ReturnType<typeof shareOf>>["provided"]> => {
   const share = shareOf(ward)
   if (Predicate.isUndefined(share)) return undefined
-  return share.provided
+  return share.provided()
 }
 
 /**

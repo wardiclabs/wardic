@@ -439,9 +439,11 @@ export interface MakeOptions {
    * `false`: it has no entrance. Its first Subject starts where its `animate` is, as one a presence holds at
    * its first render does, with its `initial` still where it leaves to and enters from as it's shown again.
    * A `fresh` attach starts from its `initial`. Read at its first need, as its start is worked out, so a
-   * binding may give it from what fills its slots.
+   * binding may give it from what fills its slots: a function is called then.
    */
-  readonly enter?: boolean | undefined
+  // #1124's PR 4, the speed pass: a function where a binding gave a getter, which gave each ward's options a
+  // shape of its own, kept for the ward's life.
+  readonly enter?: boolean | (() => boolean | undefined) | undefined
 }
 
 /** What an attach says. */
@@ -954,6 +956,13 @@ const settle = (state: State): void => {
   state.reactivity.untrack(() => settleNow(state))
 }
 
+/** Its maker's `enter`, read now: a function's called. */
+const enterOf = (state: State): boolean | undefined => {
+  const enter = state.entry.enter
+  if (Predicate.isFunction(enter)) return enter()
+  return enter
+}
+
 const settleNow = (state: State): void => {
   const reactivity = state.reactivity
   // Its Animation controls (#433), read once: each change they make is its `animate` entry.
@@ -966,7 +975,7 @@ const settleNow = (state: State): void => {
   }
   // With no entrance (#1124's PR 4, Q8), its first start is at its `animate`, as a presence's blocked first
   // render's: its maker's word read now, so one its function runes give, filled after the make, counts (step 3).
-  if (state.entry.enter === false) state.blocked = true
+  if (enterOf(state) === false) state.blocked = true
   // Its place among the wards it leads and follows, joined with the place it took as it was made.
   const joined = state.joined
   state.joined = undefined
