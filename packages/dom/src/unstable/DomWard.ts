@@ -68,7 +68,6 @@ import type * as ProjectionSystem from "../ProjectionSystem.ts"
 import * as AppearAnimations from "./AppearAnimations.ts"
 import * as DomWords from "./DomWords.ts"
 import * as DragDefaults from "./DragDefaults.ts"
-import * as DragTrack from "./DragTrack.ts"
 import * as DragTransition from "./DragTransition.ts"
 import type * as ElementStyle from "./ElementStyle.ts"
 import * as ElementSetup from "./ElementSetup.ts"
@@ -81,6 +80,7 @@ import * as OwnerScope from "./OwnerScope.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Keys from "./features/Keys.ts"
+import * as DragTrackConfig from "../internal/drag-track-config.ts"
 import { isWideGamut } from "../internal/unread-color.ts"
 import { poppingOf } from "../internal/ward-pop.ts"
 
@@ -864,7 +864,7 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
 const DRAG_END_FAILED = "wardic.drag: the track's end failed"
 
 /** A track's config, with the presses its binding says start its drag where it says: over its `dragListener`. */
-const listenedOf = (config: DragTrack.DragTrackConfig, listen: Given["dragListen"]): DragTrack.DragTrackConfig =>
+const listenedOf = (config: DragTrackConfig.DragTrackConfig, listen: Given["dragListen"]): DragTrackConfig.DragTrackConfig =>
   UndefinedOr.match(listen, { onUndefined: () => config, onDefined: (asked) => ({ ...config, listen: asked }) })
 
 /** Whether an element's drag waits for its layout node: it wants one, and has none yet. */
@@ -938,7 +938,7 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
     // A drag's start turns its `style`'s will-change value on (#443).
     setDragging: ElementSetup.draggingWithWillChange(state.live, constVoid, html),
     claim: ElementSetup.claimForDrag(html),
-    config: listenedOf(DragTrack.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)), given.dragListen),
+    config: listenedOf(DragTrackConfig.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)), given.dragListen),
     // A drag on a layout node feeds the projection (ADR-0016): it follows the pointer and FLIPs to its slot on release.
     projection,
     // A Reorder item's axis, its group's, read at each drag's start.

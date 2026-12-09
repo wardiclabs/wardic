@@ -864,6 +864,13 @@ const SCENE_NOT_BUNDLED: ReadonlyArray<string> = [...PLAIN_OBJECTS_SOURCES, ...P
  */
 const HOOKS_SOURCES: ReadonlyArray<string> = ["packages/solid/src/hooks/ward.ts", "packages/solid/src/hooks/rune.ts"]
 
+/**
+ * What a hooks app that drags nothing must not ship (#1124's PR 4, Q14): the drag's track and its
+ * recognizer, which come with the `drag` Feature, a chunk a ward fetches the first time it drags, as
+ * `wardWith`'s did. Core's ward reads a drag's config from a module of its own.
+ */
+const UNDRAGGED: ReadonlyArray<string> = ["packages/dom/src/unstable/DragTrack.ts", "packages/core/src/DragRecognizer.ts"]
+
 const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
@@ -895,16 +902,16 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   // The hooks-first probe's apps: today's kept ward, on a `makeWard`'s instance now, then each piece of the hooks.
   { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
-  { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
-  { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes") },
-  { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
-  { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
-  { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
-  { name: "h2-hover", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover") },
+  { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward"), notBundled: UNDRAGGED },
+  { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes"), notBundled: UNDRAGGED },
+  { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow"), notBundled: UNDRAGGED },
+  { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show"), notBundled: UNDRAGGED },
+  { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards"), notBundled: UNDRAGGED },
+  { name: "h2-hover", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover"), notBundled: UNDRAGGED },
   // The same fade and the same hover from a `makeWard` given `domAnimation` at once, then with `elements`: what its `w` adds.
-  { name: "h2-ward-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "made") },
-  { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made") },
-  { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
+  { name: "h2-ward-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "made"), notBundled: UNDRAGGED },
+  { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made"), notBundled: UNDRAGGED },
+  { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements"), notBundled: UNDRAGGED },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid"), notBundled: HOOKS_SOURCES },
   { name: "s2-reorder", binding: "solid2", source: reorderList("@solidjs/web", "@wardic/solid") },
