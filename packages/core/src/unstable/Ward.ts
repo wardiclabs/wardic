@@ -214,10 +214,29 @@ export interface FocusEvent extends SubjectEvent {
   readonly focused: object
 }
 
+/** Which gestures were on, by their words. */
+export interface Gestures {
+  readonly hover: boolean
+  readonly press: boolean
+  readonly focus: boolean
+  readonly inView: boolean
+  readonly drag: boolean
+}
+
+/**
+ * A landing: what changed, as Motion names it (the name its `animate` changed to, else the name of a
+ * gesture that came on, else its values), the values it landed on, and the gestures on as it started.
+ */
+export interface SettledEvent extends SubjectEvent {
+  readonly definition: Spine.AnimationDefinition
+  readonly target: Values.Values
+  readonly gestures: Gestures
+}
+
 /** What every ward tells. */
 export interface CoreEvents {
-  /** A change of its target landed: every key it moved is at rest. */
-  readonly settled: SubjectEvent
+  /** A change of its target landed: every key it moved is at rest. One a later change took over tells none. */
+  readonly settled: SettledEvent
   /** It started to leave, as its `show` turned off. */
   readonly exitStart: SubjectEvent
   /** Its leave landed: it's off show now. */
@@ -458,6 +477,8 @@ interface State {
   exiting: boolean
   mounted: boolean
   animating: boolean
+  /** The change on its way: a landing told for any other is one a later change took over. */
+  flying: Spine.Resolution | undefined
   /** Which of the Override stack's entries are on: its gestures' state. */
   active: Spine.Active
   /** The gestures it watches once it has a Subject: those its runes ask for, and those its listeners have. */
@@ -698,22 +719,48 @@ const showTurned = (state: State, on: boolean): void => {
   exitLanded(state, attached)
 }
 
+/** Whether anything hears `name`: a listener, or a callback its Environment calls for it. */
+const heard = (state: State, name: string): boolean => {
+  const listeners = state.listeners.get(name)
+  if (Predicate.isNotUndefined(listeners)) {
+    if (listeners.size > 0) return true
+  }
+  return state.callbacks.has(name)
+}
+
+/** A landing's event, made only where it's heard. */
+const landingOf = (subject: object, resolution: Spine.Resolution, previous: Spine.Resolution | undefined): SettledEvent => {
+  const active = resolution.active
+  return {
+    subject,
+    definition: Spine.definitionOf(resolution, previous),
+    target: resolution.resolved,
+    gestures: { hover: active.hovered, press: active.pressed, focus: active.focused, inView: active.inView, drag: active.dragged },
+  }
+}
+
 /** What a ward's spine tells it: a change's start and its landing, and a failure. */
 const hooksOf = (state: State): Spine.AnimationHooks => ({
-  started: () => {
+  started: (resolution) => {
+    state.flying = resolution
     if (state.animating) return
     state.animating = true
     state.changes.notify()
   },
-  settled: () => {
+  settled: (resolution, previous) => {
+    // Told after its flush, a landing a later change took over is no landing.
+    if (resolution !== state.flying) return
+    state.flying = undefined
     state.animating = false
     state.changes.notify()
     const attached = state.attached
     if (Predicate.isUndefined(attached)) return
-    tell(state, "settled", attached.told)
+    if (heard(state, "settled")) tell(state, "settled", landingOf(attached.subject, resolution, previous))
     if (state.exiting) exitLanded(state, attached)
   },
-  failed: (_resolution, failure) => {
+  failed: (resolution, failure) => {
+    if (resolution !== state.flying) return
+    state.flying = undefined
     state.animating = false
     state.changes.notify()
     const attached = state.attached
@@ -924,6 +971,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     exiting: false,
     mounted: true,
     animating: false,
+    flying: undefined,
     active: NOTHING_ACTIVE,
     wanted: new Set(),
     exitTarget: undefined,

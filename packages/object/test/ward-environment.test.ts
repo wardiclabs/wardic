@@ -418,6 +418,25 @@ describe("G12: a lift its setup holds", () => {
   })
 })
 
+describe("G13: a landing", () => {
+  it("tells what landed: the name it changed to, else its values, the values, and the gestures on as it started", async () => {
+    const { make, box, frames, feed } = environment({ loaded: ["hover"] })
+    let name = "closed"
+    const ward = make({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: () => name, whileHover: { y: 4 }, transition: LINEAR })
+    const told: Array<Ward.Events<Takes>["settled"]> = []
+    Ward.on(ward, "settled", (event) => told.push(event))
+    const subject = box("a")
+    Ward.attachUnsafe(ward, subject)
+    await frames(2)
+    name = "open"
+    await frames(10)
+    expect(told.at(-1)).toEqual({ subject, definition: "open", target: { x: 10 }, gestures: { hover: false, press: false, focus: false, inView: false, drag: false } })
+    feed("hover", "a").tell("hoverStart", pointer(subject))
+    await frames(10)
+    expect(told.at(-1)).toEqual({ subject, definition: { x: 10, y: 4 }, target: { x: 10, y: 4 }, gestures: { hover: true, press: false, focus: false, inView: false, drag: false } })
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()
