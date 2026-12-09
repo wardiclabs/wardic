@@ -86,6 +86,12 @@
 //   own.
 // - SO44: a `show` ward that follows with a gesture it names takes its leader's names all the same.
 // - SO45: a list's row that follows a ward is core's ward's, one with an `exit` it names among them.
+// - SO50 (step 6): a `createWard` with no `show` of its own that follows a ward is core's ward's, one with an `exit` of
+//   its own among them.
+// - SO51: a ward with no `show` that follows a ward outside a presence's value, inside that value's element, leaves
+//   with its leader: the value's leave doesn't take it to run its own exit.
+// - SO52: a `show` ward that follows a presence's ward, inside its value's element, keeps what's inside it as the value
+//   leaves: a ward with no `show` inside it isn't taken to run its own exit.
 //
 // Under a `<Presence>` (step 6): a ward with no `show` of its own made there is core's ward's, and hears its
 // child's leave from the presence as `wardWith`'s did.
@@ -1370,6 +1376,87 @@ describe("a ward with a show of its own, as it leaves", () => {
 })
 
 describe("a ward under a <Presence>", () => {
+  it("SO51: a ward that follows a ward outside a presence's value, inside that value's element, isn't taken by the value's leave", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const SLOW_FADE = { type: "tween", duration: 0.4, ease: "linear" } as const
+    const Page = (): JSX.Element => {
+      const leader = createWard({ initial: "on", animate: "on", variants: { on: { opacity: 1 } } })
+      const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: SLOW_FADE })
+      const shown = createPresence(panel, tab)
+      const badge = createWard({ follow: leader, exit: { opacity: 0 }, transition: SLOW_FADE })
+      return (
+        <section {...leader}>
+          <Show when={shown()}>
+            <div data-part="panel" {...panel}>
+              <span data-part="badge" {...badge}>
+                !
+              </span>
+            </div>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Page />)
+    await until(() => at(host, "panel") !== null && near(at(host, "panel"), 1), 2000, "the panel in")
+    const panel = at(host, "panel")
+    const badge = at(host, "badge")
+    setTab(undefined)
+    flush()
+    let lowest = 1
+    await until(
+      () => {
+        if (panel.isConnected) lowest = Math.min(lowest, Number(getComputedStyle(badge).opacity))
+        return !panel.isConnected
+      },
+      3000,
+      "the panel gone",
+    )
+    expect(lowest, "the badge never faded by its own exit as the value left").toBeGreaterThan(0.99)
+    unmount()
+  })
+
+  it("SO52: a show ward that follows a presence's ward, inside its value's element, keeps what's inside it as the value leaves", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const SLOW_FADE = { type: "tween", duration: 0.4, ease: "linear" } as const
+    const shown = (): boolean => true
+    const Page = (): JSX.Element => {
+      const panel = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: SLOW_FADE })
+      const value = createPresence(panel, tab)
+      const follower = createWard({ follow: panel, show: shown })
+      const inner = createWard({ exit: { opacity: 0 }, transition: SLOW_FADE })
+      return (
+        <section>
+          <Show when={value()}>
+            <div data-part="panel" {...panel}>
+              <div data-part="follower" {...follower}>
+                <span data-part="inner" {...inner}>
+                  !
+                </span>
+              </div>
+            </div>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Page />)
+    await until(() => at(host, "panel") !== null && near(at(host, "panel"), 1), 2000, "the panel in")
+    const panel = at(host, "panel")
+    const inner = at(host, "inner")
+    setTab(undefined)
+    flush()
+    let lowest = 1
+    await until(
+      () => {
+        if (panel.isConnected) lowest = Math.min(lowest, Number(getComputedStyle(inner).opacity))
+        return !panel.isConnected
+      },
+      3000,
+      "the panel gone",
+    )
+    expect(lowest, "the ward inside the show follower never ran its own exit").toBeGreaterThan(0.99)
+    unmount()
+  })
+
   it("SO47: a ward under a <Presence> whose function rune gives it a show leaves by that show alone, its next and on taken in the rune's body hearing it", async () => {
     const [open, setOpen] = createSignal(true)
     const heard: Array<string> = []
@@ -1769,6 +1856,18 @@ describe("a ward made of function runes, and the keys they give it", () => {
         <Page />
       </Presence>
     ))
+    expect(wards.map(isCoreHookWard)).toEqual([true, true])
+    unmount()
+  })
+
+  it("SO50: a createWard with no show of its own that follows a ward is core's ward's, one with an exit of its own among them", () => {
+    let wards: ReadonlyArray<HookWard> = []
+    const Pieces = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      wards = [createWard({ follow: frame, variants: { closed: { opacity: 0 }, open: { opacity: 1 } } }), createWard({ follow: frame, exit: { opacity: 0 } })]
+      return <section {...frame} />
+    }
+    const { unmount } = mount(() => <Pieces />)
     expect(wards.map(isCoreHookWard)).toEqual([true, true])
     unmount()
   })

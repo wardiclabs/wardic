@@ -2183,6 +2183,14 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<
       into.push(before)
       return
     }
+    // One core's ward runs (#1124's PR 4, step 6), taken as one inside a leaving row is.
+    if (isCoreHookWard(follower.ward)) {
+      const taken = coreTakenInside(follower.ward, shown)
+      if (Predicate.isUndefined(taken)) return
+      took.set(follower.ward, taken)
+      into.push(taken)
+      return
+    }
     const kept = keptFor(follower.ward)
     if (Predicate.isUndefined(kept)) return
     const taken = takenLate(follower.ward, kept, shown)
@@ -2204,11 +2212,14 @@ const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Ar
     if (Predicate.isNotUndefined(found) && found !== self) {
       // One core's ward runs (#1124's PR 4) is taken where a presence may take it; else it has a leave of its own,
       // a `show` or a presence's, and keeps what's inside it.
+      // One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
       if (isCoreHookWard(found)) {
-        if (TWIN_WARDS.has(found)) return
-        const taken = coreTakenInside(found, shown)
-        if (Predicate.isNotUndefined(taken)) into.push(taken)
-        return
+        if (!FOLLOWING.has(found)) {
+          if (TWIN_WARDS.has(found)) return
+          const taken = coreTakenInside(found, shown)
+          if (Predicate.isNotUndefined(taken)) into.push(taken)
+          return
+        }
       }
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
@@ -2316,9 +2327,12 @@ const leavesInside = (el: Element, self: Ward): boolean =>
     if (Predicate.isNotUndefined(found) && found !== self) {
       // One core's ward runs (#1124's PR 4) is taken where a presence may take it, and holds the leave where
       // it has somewhere to leave by; else it keeps what's inside it.
+      // One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
       if (isCoreHookWard(found)) {
-        if (TWIN_WARDS.has(found)) return false
-        return coreLeaves(found)
+        if (!FOLLOWING.has(found)) {
+          if (TWIN_WARDS.has(found)) return false
+          return coreLeaves(found)
+        }
       }
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
@@ -2971,7 +2985,7 @@ const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
  * its leave held from now, and each one it takes holding it until its own exit has landed. Taken a microtask
  * on, out of the effect phase its leave starts in, where Solid makes nothing.
  */
-// #1124's PR 4: a leader core's ward runs, its followers `wardWith`'s.
+// #1124's PR 4: a leader core's ward runs, its followers `wardWith`'s or core's (step 6).
 const followersLeaveWith = (leader: object, shown: Accessor<boolean>, hold: () => () => void): void => {
   const all = FOLLOWERS.get(leader)
   if (Predicate.isUndefined(all)) return
@@ -3004,21 +3018,14 @@ const runsOnCoreRune = (rune: AnyRune): boolean => {
 /** Whether a rune gives the ward its own `show`. */
 const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).show)
 
-/** Whether a rune names a ward to follow. */
-const givesFollow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).follow)
-
 /**
  * Whether core's ward runs a ward of `runes`, as it's made: every rune a function rune (step 3) or written as
  * a config of keys it takes so far. One whose written runes give it a `show` of its own (Q4's step 1); and
- * one with none, which a presence may take (step 2), under a boundary or not (step 6), following no ward, so far.
+ * one with none, which a presence may take (step 2), under a boundary or not, following a ward or not (step 6).
  * On a server and while the page hydrates as in a browser (step 5): a server's renders its look, which the
  * browser's hydrates over.
  */
-const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
-  if (!Arr.every(runes, runsOnCoreRune)) return false
-  if (Arr.some(runes, givesShow)) return true
-  return Bool.not(Arr.some(runes, givesFollow))
-}
+const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => Arr.every(runes, runsOnCoreRune)
 
 /**
  * Whether a ward no presence may take, made of `runes`, runs on core's ward: a list's row, whose `show` is its
@@ -3140,7 +3147,20 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
   const propKeys = addedTo(ward, given)
   withCarrying(carrying(ward, propKeys), propKeys)
   if (Predicate.isNotUndefined(onto)) putOn(ward, onto, propKeys)
+  // One a presence may take that follows a ward leaves with it, and isn't one a leaving row takes as well
+  // (Q20); one with an `exit` of its own is taken by its leader as it leaves, to run it (Q12). One with a `show`
+  // of its own, its function runes' among them, comes and goes by it, and keeps what's inside it.
+  if (coreTakeable(ward)) followingOnCore(ward, runes)
   return checked(ward) as HookWard
+}
+
+/** `ward`, one core's ward runs that a presence may take, noted as its leader's follower where a written rune of `runes` names one. */
+// #1124's PR 4, step 6: `wardWith`'s `plain` notes its followers the same.
+const followingOnCore = (ward: Ward, runes: ReadonlyArray<AnyRune>): void => {
+  const leader = knownBeforeFunctionRunes(runes, "follow")
+  if (Predicate.isUndefined(leader)) return
+  FOLLOWING.add(ward)
+  followsOf(leader, { ward, exits: Arr.some(runes, ownExit) })
 }
 
 /**
