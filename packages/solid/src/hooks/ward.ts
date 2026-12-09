@@ -42,6 +42,7 @@ import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { usePresenceContext } from "../presence.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
@@ -55,7 +56,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { type CoreDrag, coreElementOf, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving } from "./core-ward.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreExits, coreFresh, coreLeaves, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -2050,11 +2051,65 @@ export interface Takeable {
  * row's, another library's), or that has a `show` of its own and comes and goes by that.
  */
 export const takenOf = (ward: object): Taken | undefined => {
+  if (isCoreHookWard(ward)) return coreTakenOf(ward)
   const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: Takeable })[TAKE])
   if (Predicate.isUndefined(take)) return undefined
   if (take.taken) throw misuse("WARDIC_PRESENCE_WARD_TAKEN", TAKEN_TWICE)
   take.taken = true
   return takenBy(take)
+}
+
+/**
+ * Takes `ward`, a hooks ward core's ward runs, for `createPresence`, once: its `show` the presence's word from its
+ * `drive`, and its reads the presence's. It's gone once its leave has landed, its followers' and what it took
+ * inside it with it, and it waits for that only while it's on an element. None for one with a `show` of its own.
+ */
+// #1124's PR 4, step 2: core's ward lays its exit over where it was shown, and lands after its followers (Q27).
+const coreTakenOf = (ward: object): Taken | undefined => {
+  if (!coreTakeable(ward)) {
+    if (Predicate.isNotUndefined(coreTakenBy(ward))) throw misuse("WARDIC_PRESENCE_WARD_TAKEN", TAKEN_TWICE)
+    return undefined
+  }
+  const state = showState()
+  state.awaited = false
+  state.sweeps = true
+  // On an element, it stays to leave by an exit of its own, or for what's inside it or following it that
+  // leaves by theirs, asked of the page as it's hidden. With neither, it's gone at once.
+  state.leaves = () => {
+    if (!coreAttached(ward)) return false
+    if (coreExits(ward)) return true
+    return untrack(() => coreWaits(ward))
+  }
+  return {
+    drive: (shown) => void coreTake(ward, shown, state, true),
+    state,
+    fresh: () => coreFresh(ward),
+  }
+}
+
+/** Whether `ward`, a hooks ward core's ward runs, waits as it leaves with no exit of its own: for its followers with one, or what's inside it. */
+const coreWaits = (ward: object): boolean => {
+  if (followerWithExit(ward)) return true
+  return UndefinedOr.match(coreElementOf(ward), {
+    onUndefined: constFalse,
+    onDefined: (element) => UndefinedOr.match(element(), { onUndefined: constFalse, onDefined: (el) => leavesInside(el, ward as Ward) }),
+  })
+}
+
+/**
+ * `found`, a hooks ward core's ward runs inside a leaving row or presence value (Q20), taken by it as it first
+ * leaves: its `show` is whether that one is `shown`, so it leaves and comes back with it. Its leaving state,
+ * which holds what took it where it has somewhere to leave by; none where it isn't the row's to take.
+ */
+const coreTakenInside = (found: object, shown: Accessor<boolean>): ShowState | undefined => {
+  if (!coreTakeable(found)) return undefined
+  const state = showState()
+  state.awaited = false
+  state.shown = shown
+  state.sweeps = true
+  state.leaves = Bool.match(coreLeaves(found), { onTrue: () => ALWAYS, onFalse: () => NEVER })
+  coreTake(found, shown, state, false)
+  return state
 }
 
 /** How `take`'s ward is taken: at once, with nowhere to leave to, else by its runes. Its refs go by its presence's word from then. */
@@ -2148,8 +2203,14 @@ const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Ar
   Iter.forEach(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      // One core's ward runs has a `show` of its own (#1124's PR 4), and keeps what's inside it.
-      if (isCoreHookWard(found)) return
+      // One core's ward runs (#1124's PR 4) is taken where a presence may take it; else it has a leave of its own,
+      // a `show` or a presence's, and keeps what's inside it.
+      if (isCoreHookWard(found)) {
+        if (TWIN_WARDS.has(found)) return
+        const taken = coreTakenInside(found, shown)
+        if (Predicate.isNotUndefined(taken)) into.push(taken)
+        return
+      }
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
         if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return
@@ -2254,8 +2315,12 @@ const leavesInside = (el: Element, self: Ward): boolean =>
   Iter.some(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      // One core's ward runs has a `show` of its own (#1124's PR 4), and keeps what's inside it.
-      if (isCoreHookWard(found)) return false
+      // One core's ward runs (#1124's PR 4) is taken where a presence may take it, and holds the leave where
+      // it has somewhere to leave by; else it keeps what's inside it.
+      if (isCoreHookWard(found)) {
+        if (TWIN_WARDS.has(found)) return false
+        return coreLeaves(found)
+      }
       const kept = keptFor(found)
       if (Predicate.isNotUndefined(kept)) {
         if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
@@ -2778,12 +2843,90 @@ const handedBack = (system: ReturnType<ReturnType<typeof useBuiltProjection>>, e
  */
 const leavingOnCore =
   (projection: ReturnType<typeof useBuiltProjection>) =>
-  (leader: object, shown: Accessor<boolean>, hold: () => () => void, el: HTMLElement | undefined): Leaving => {
+  (leader: object, shown: Accessor<boolean>, hold: () => () => void, el: HTMLElement | undefined, by: TakenState | undefined): Leaving => {
     followersLeaveWith(leader, shown, hold)
     if (Predicate.isUndefined(el)) return HANDED_NOTHING
+    // With twins of its own ended, there's no turning round: a presence has its value come back afresh.
+    if (Predicate.isNotUndefined(by)) {
+      if (Arr.some(Arr.fromIterable(TWINS), within(el))) by.committed = true
+    }
     // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
-    return untrack(() => handedBack(projection(), el, shown, hold))
+    const handed = untrack(() => handedBack(projection(), el, shown, hold))
+    if (Predicate.isUndefined(by)) return handed
+    return presenceLeaving(projection, leader, el, shown, hold, by, handed)
   }
+
+// Module state (#460, Q7): what each ward core's ward runs that a presence took swept inside the element it
+// last left from, held weakly by the ward: a leave turned round and begun again holds by what it took already.
+const SWEPT = new WeakMap<object, { readonly el: HTMLElement; readonly took: Array<ShowState> }>()
+
+/** What `leader` took inside `el`: kept from a leave there before, else none yet. */
+const sweptFrom = (leader: object, el: HTMLElement): Array<ShowState> => {
+  const known = SWEPT.get(leader)
+  if (Predicate.isNotUndefined(known)) {
+    if (known.el === el) return known.took
+  }
+  const took: Array<ShowState> = []
+  SWEPT.set(leader, { el, took })
+  return took
+}
+
+/**
+ * What else leaves with a ward core's ward runs that a presence took (`createPresence`, a leaving row or value),
+ * from `el` (`poppedOf`'s, for core's wards): it's inert while it leaves where its presence says so, the layout
+ * projection told as it goes and comes back where its presence lets it, and the wards inside its element taken
+ * to leave by their own exits (Q20), each holding it until it has landed. Taken a microtask on, out of the effect
+ * phase its leave starts in, where Solid makes nothing; held until then.
+ */
+// #1124's PR 4, step 2: `poppedOf`'s inert (#1109), `told` (the gap grill's Q14) and `leaveWithIt`; it goes with them.
+const presenceLeaving = (
+  projection: ReturnType<typeof useBuiltProjection>,
+  leader: object,
+  el: HTMLElement,
+  shown: Accessor<boolean>,
+  hold: () => () => void,
+  by: TakenState,
+  handed: Leaving,
+): Leaving => {
+  let live = true
+  let ended = false
+  const told = (): void => {
+    if (!by.affectsLayout) return
+    UndefinedOr.map(projection(), notified)
+  }
+  const inertWas = el.hasAttribute("inert")
+  if (by.inert) el.toggleAttribute("inert", true)
+  told()
+  if (by.sweeps) {
+    const holding = hold()
+    queueMicrotask(() => {
+      if (!untrack(shown)) {
+        const took = sweptFrom(leader, el)
+        sweepInside(el, leader as Ward, shown, took)
+        Arr.forEach(took, (inner) => {
+          if (!untrack(inner.leaves)) return
+          inner.gone = hold()
+        })
+      }
+      holding()
+    })
+  }
+  return {
+    // Shown again, gone, or ended: an element it made inert is as it was, and the projection is told, but as its ward ends.
+    forget: () => {
+      handed.forget()
+      if (!live) return
+      live = false
+      by.committed = false
+      if (by.inert) el.toggleAttribute("inert", inertWas)
+      if (!ended) told()
+    },
+    drop: () => {
+      ended = true
+      handed.drop()
+    },
+  }
+}
 
 // Module state (#460, Q7): the followers each leader core's ward runs has taken, each once, held weakly by the leader.
 const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
@@ -2826,16 +2969,21 @@ const runsOnCoreRune = (rune: AnyRune): boolean => {
 /** Whether a rune gives the ward its own `show`. */
 const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).show)
 
+/** Whether a rune names a ward to follow. */
+const givesFollow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).follow)
+
 /**
- * Whether core's ward runs a ward of `runes`, as it's made (Q4's step 1): in a browser, not while the page
- * hydrates, with a `show` of its own, which no presence takes, and every rune written as a config of keys it
- * takes so far.
+ * Whether core's ward runs a ward of `runes`, as it's made: in a browser, not while the page hydrates, and
+ * every rune written as a config of keys it takes so far. One with a `show` of its own (Q4's step 1); and one
+ * with none, which a presence may take (step 2), made under no boundary and following no ward, so far.
  */
 const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
   if (isServer) return false
   if (isHydrating()) return false
-  if (!Arr.some(runes, givesShow)) return false
-  return Arr.every(runes, runsOnCoreRune)
+  if (!Arr.every(runes, runsOnCoreRune)) return false
+  if (Arr.some(runes, givesShow)) return true
+  if (Predicate.isNotUndefined(usePresenceContext())) return false
+  return Bool.not(Arr.some(runes, givesFollow))
 }
 
 /** The last of `configs` to give `key`, read untracked, as the ward's made: none where none gives it. */
@@ -2901,6 +3049,8 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
     tag: tagOn(onto, configs),
     group,
     drag: UndefinedOr.map(site, (made) => coreDragOf(made, axisAt, runtime)),
+    // With no `show` of its own, a presence may take it.
+    takeable: Bool.not(Arr.some(runes, givesShow)),
   }
   // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
   const ward = wardFor(configs, () => coreWardOf(runes, options) as Ward)

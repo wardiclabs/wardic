@@ -59,6 +59,7 @@ import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
+import { coreExitsWhen, isCoreHookWard } from "./core-ward.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -677,8 +678,8 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   state.mounted = () => Predicate.isNotUndefined(on())
   // What's on the page is the value itself: one that takes another's place leaves `mounted` as it was.
   state.onPage = on
-  // Its exits, told by the presence's own word and value: after both are the state's.
-  tellingExits(given, state)
+  // Its exits, told by the presence's own word and value: after both are the state's. Core's ward tells its own (#1124).
+  if (!isCoreHookWard(given)) tellingExits(given, state)
   const onThePage = createMemo(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return undefined
@@ -705,6 +706,8 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
 const exitsWhenOf =
   (given: HookWard) =>
   <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> => {
+    // Core's ward's (#1124), heard on its own events.
+    if (isCoreHookWard(given)) return coreExitsWhen(given)(name) as Accessor<ExitEvents[E]>
     const lifecycle = lifecycleOf(given)
     if (Predicate.isUndefined(lifecycle)) return serverWhen<ExitEvents[E]>()
     return whenOf<ExitEvents, E>(lifecycle as unknown as Waitable<ExitEvents>, name)

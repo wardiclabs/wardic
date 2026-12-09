@@ -1018,7 +1018,7 @@ const devSpineDiagnostics = (): Spine.SpineDiagnostics | undefined => {
 }
 
 /** In development alone (#746), what warns once that a `transform` string gave way to `style`'s transform keys. */
-const droppedTransformWarning = (runtime: WardicRuntime, id: string): (() => void) | undefined => {
+export const droppedTransformWarning = (runtime: WardicRuntime, id: string): (() => void) | undefined => {
   if (DEV) return () => ElementSetup.warnDroppedTransform(runtime, id)
   return undefined
 }

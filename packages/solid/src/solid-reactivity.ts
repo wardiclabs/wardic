@@ -111,9 +111,12 @@ const signalIn =
     return [read, (value) => void write(() => value)]
   }
 
-/** A trigger: a signal that's never the same. */
+/**
+ * A trigger: a signal that's never the same. Written where a ward's own code tells it, an owned scope among
+ * them, a ward made in a root and attached as its element is made there: so said.
+ */
 const triggerOf = (): Reactivity.Trigger => {
-  const [track, notify] = createSignal<undefined>(undefined, { equals: false })
+  const [track, notify] = createSignal<undefined>(undefined, { equals: false, ownedWrite: true })
   return { track, notify: () => void notify(undefined) }
 }
 
