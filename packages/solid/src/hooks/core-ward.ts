@@ -224,6 +224,24 @@ interface Held extends Place {
   reads: Map<string, unknown> | undefined
   settled: Accessor<WardSettled | Failure | undefined> | undefined
   tapped: Accessor<WardPressInfo | undefined> | undefined
+  /** What it hears of its child's leave from the presence it was made under: one a presence may take, made under one. */
+  watched: Watched | undefined
+}
+
+/**
+ * What a ward made under a presence (`<Presence>`) with no leave of its own hears of its child's leave from that
+ * presence, kept past its owner's end, which comes with its child's: whether its child is still there and whether
+ * it has gone, and the presence's hold on the leave under way. Its exits are told to its own waiters, which its
+ * owner's end leaves while the watch is on. Its own until a presence of the hooks' takes it (`createPresence`, a
+ * leaving row's or value's).
+ */
+interface Watched {
+  readonly present: Accessor<boolean>
+  readonly ended: Accessor<boolean>
+  /** The presence's hold on the leave under way, from the leave to its end: none before or after. */
+  late: (() => () => void) | undefined
+  /** Whether it still hears of its child: until it has gone. */
+  on: boolean
 }
 
 /** A failed landing, as `settled()`'s memo holds it: read, it throws its error. */
@@ -398,13 +416,13 @@ const payloadOf = (name: string, event: unknown): unknown => UndefinedOr.match(P
 /** `f` told each of core's `name` on `core`, from now on: its stop handed back. */
 const onCore = (core: DomWard.DomWard, name: string, f: (event: unknown) => void): (() => void) => Ward.on(core, name as Ward.EventName<DomWard.Takes>, f)
 
-/** `held`'s waits and listeners, made at the first: gone at once if its ward is. */
+/** `held`'s waits and listeners, made at the first: gone at once if its ward is, and no presence it watches is still to tell its exits. */
 const eventsOf = (held: Held): Waiters<HookEvents> => {
   const known = held.events
   if (Predicate.isNotUndefined(known)) return known
   const made = new Waiters<HookEvents>(GONE)
   held.events = made
-  if (held.gone) made.dispose()
+  if (Bool.and(held.gone, Predicate.isUndefined(watchingNow(held)))) made.dispose()
   return made
 }
 
@@ -448,6 +466,20 @@ const readyOf = (held: Held): Promise<undefined> => {
   })
   held.readyPromise = made
   return made
+}
+
+/** What `held` heard of its child's leave from the presence it was made under, while no presence of the hooks' has taken it: what its reads read. */
+const watchOf = (held: Held): Watched | undefined => {
+  if (Predicate.isNotUndefined(byOf(held.take))) return undefined
+  return held.watched
+}
+
+/** {@link watchOf}, while it still hears of its child: until its child has gone. */
+const watchingNow = (held: Held): Watched | undefined => {
+  const watched = watchOf(held)
+  if (Predicate.isUndefined(watched)) return undefined
+  if (!watched.on) return undefined
+  return watched
 }
 
 /** A handle's events, as `next`, `each`, `when` and `on` read them. */
@@ -589,26 +621,39 @@ const readsBy = (held: Place): TakenState | undefined => {
   return take.by
 }
 
-/** `shown()`: its presence's word, where one gives its reads, else its ward's. */
+/** `shown()`: its presence's word, where one gives its reads, else its child still there, under a presence it watches, else its ward's. */
 const shownOf = (held: Held): boolean => {
   const by = readsBy(held)
-  if (Predicate.isUndefined(by)) return held.core.shown()
-  return by.shown()
+  if (Predicate.isNotUndefined(by)) return by.shown()
+  return UndefinedOr.match(watchOf(held), { onUndefined: () => held.core.shown(), onDefined: (watched) => watched.present() })
 }
 
-/** `mounted()`: its presence's value on the page, where one gives its reads, else its ward's. */
+/** `mounted()`: its presence's value on the page, where one gives its reads, else its child not gone yet, under a presence it watches, else its ward's. */
 const mountedOf = (held: Held): boolean => {
   const by = readsBy(held)
-  if (Predicate.isUndefined(by)) return held.core.mounted()
+  if (Predicate.isNotUndefined(by)) return by.mounted()
+  return UndefinedOr.match(watchOf(held), { onUndefined: () => held.core.mounted(), onDefined: (watched) => Bool.not(watched.ended()) })
+}
+
+/** `exiting()`: on the page and not shown, by its presence's word where one gives its reads, or the one it watches, else its ward's. */
+const exitingOf = (held: Held): boolean => {
+  const by = readsBy(held)
+  if (Predicate.isUndefined(by)) {
+    if (Predicate.isUndefined(watchOf(held))) return held.core.exiting()
+    if (shownOf(held)) return false
+    return mountedOf(held)
+  }
+  if (by.shown()) return false
   return by.mounted()
 }
 
-/** `exiting()`: on the page and not shown, by its presence's word where one gives its reads, else its ward's. */
-const exitingOf = (held: Held): boolean => {
-  const by = readsBy(held)
-  if (Predicate.isUndefined(by)) return held.core.exiting()
-  if (by.shown()) return false
-  return by.mounted()
+/** `hold()`: the presence's hold on its child's leave under way, under a presence it watches, else its ward's. */
+const holdOf = (held: Held): (() => void) => {
+  const watched = watchOf(held)
+  if (Predicate.isUndefined(watched)) return Ward.hold(held.core as Ward.Any)
+  const late = watched.late
+  if (Predicate.isUndefined(late)) return constVoid
+  return late()
 }
 
 /**
@@ -654,7 +699,7 @@ const MEMBERS: object = Object.create(Function.prototype, {
   shown: member("shown", (held) => (): boolean => shownOf(held)),
   mounted: member("mounted", (held) => (): boolean => mountedOf(held)),
   exiting: member("exiting", (held) => (): boolean => exitingOf(held)),
-  hold: member("hold", (held) => (): (() => void) => Ward.hold(held.core as Ward.Any)),
+  hold: member("hold", (held) => (): (() => void) => holdOf(held)),
   hovering: member("hovering", (held) => memoRead(held, () => held.core.hovering())),
   // A press a drag took over is over from the drag's start, where core's is over at its release.
   pressing: member("pressing", (held) => memoRead(held, () => Bool.and(held.core.pressing(), Bool.not(held.core.dragging())))),
@@ -957,6 +1002,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     reads: undefined,
     settled: undefined,
     tapped: undefined,
+    watched: undefined,
     take,
     row: undefined,
     letGo: () => {
@@ -1086,6 +1132,10 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     ref: { value: self, enumerable: true },
   })
 
+  // Made under a presence: it hears its child's leave from it, its owner ended by then. Before its function
+  // runes run, so what they wait for in their bodies is heard there.
+  held.watched = UndefinedOr.match(take, { onUndefined: constUndefined, onDefined: () => watchedUnder(presence, owner, held, () => untrack(element)) })
+
   // Its function runes, called with it now, each filling its slot in its place: what's read of its runes from
   // here reads them filled.
   const finished = options.finish(self, (given, filling) => {
@@ -1094,8 +1144,15 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     Ward.fill(core as Ward.Any, slot, filled)
     parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
   })
-  // One whose function runes give it a `show` of its own is one no presence takes.
-  if (Bool.not(finished.takeable)) take = undefined
+  // One whose function runes give it a `show` of its own is one no presence takes, and leaves by that `show`
+  // alone: it watches nothing.
+  if (Bool.not(finished.takeable)) {
+    take = undefined
+    UndefinedOr.map(held.watched, (watched) => {
+      watched.on = false
+    })
+    held.watched = undefined
+  }
   held.take = take
   UndefinedOr.map(take, (taking) => {
     taking.leaves = Arr.some(parts, givesLeave)
@@ -1208,15 +1265,43 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     if (untrack(() => core.shown())) moved()
   }
 
+  // Inside a child a `wait` presence holds off the page (ADR-0048), it's attached once that child is on it, its
+  // `ref`s run then, as `wardWith`'s mount waited: the presence says so, and the attach is asked again. Only
+  // under a presence: with none, nothing is made for it.
+  let ticked: () => undefined = constUndefined
+  let started: (() => void) | undefined
+  if (Predicate.isNotUndefined(presence)) {
+    const [read, tick] = runWithOwner(owner, () => createSignal<undefined>(undefined, { equals: false, ownedWrite: true }))
+    ticked = read
+    started = () => void tick(undefined)
+  }
+  let held$: (() => void) | undefined
+  const unhold = (): void => {
+    const cancel = held$
+    held$ = undefined
+    if (Predicate.isNotUndefined(cancel)) cancel()
+  }
+  /** Whether `el` waits off the page for the child it's in: its attach asked again as the presence lets it on. */
+  const heldBack = (el: HTMLElement): boolean => {
+    unhold()
+    if (Predicate.isUndefined(started)) return false
+    held$ = PresenceRecord.presenceHold(presence as Ward.MakeOptions["presence"], el, started)
+    return Predicate.isNotUndefined(held$)
+  }
+
   // Attached once its element is on the page, as `wardWith` mounts: a ref is called before.
   runWithOwner(owner, () =>
     createEffect(
-      element,
+      () => {
+        ticked()
+        return element()
+      },
       (el) => {
         if (Predicate.isUndefined(el)) return
         if (el === attachedTo) return
         // Another element it was spread on, or the one it's on, still on the page: one element at a time.
         if (Bool.or(stillOn(refdBefore, el), stillOn(attachedTo, el))) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement("ward(config)"))
+        if (heldBack(el)) return
         refdBefore = undefined
         // The element it was on, taken off the page since, let go first: its `ref`s undone before the next
         // one's run, as `wardWith`'s mount lets its last element go.
@@ -1251,10 +1336,12 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   runWithOwner(owner, () =>
     onCleanup(() => {
       held.gone = true
+      unhold()
       leave.drop()
       forgetLeave()
       Arr.forEach(held.stops.splice(0), (stop) => stop())
-      UndefinedOr.map(held.events, (events) => events.dispose())
+      // Its waits and listeners go with it, but where a presence it watches is still to tell its exits.
+      if (Predicate.isUndefined(watchingNow(held))) UndefinedOr.map(held.events, (events) => events.dispose())
       detach()
       Ward.endUnsafe(core as Ward.Any)
     }),
@@ -1264,6 +1351,58 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
   Object.defineProperties(self, { style: styleKey, ...attributes })
   return self
+}
+
+/**
+ * What `held`, a ward a presence may take, made under `presence`, hears of its child's leave from it, by a watch
+ * of its own (`wardWith`'s `watchedUnder`, the deleted `usePresence`'s): its owner has ended by then, with the
+ * child's. What still runs, an event handler, a timer, the code after an `await`, reads it leaving, `exiting()`
+ * and not `shown()`; its `next`, `each` and `on` of its exits hear them on waiters its owner's end doesn't end;
+ * and its `hold()` holds the leave under way. None under no presence, or one that watches nothing.
+ */
+// #1124's PR 4, step 6: core's ward ends with its owner, as `wardWith`'s did; the presence runs its exit from its record.
+const watchedUnder = (presence: ReturnType<typeof usePresenceContext>, owner: Owner | null, held: Held, subject: () => HTMLElement | undefined): Watched | undefined => {
+  if (Predicate.isUndefined(presence)) return undefined
+  const register = presence.watch
+  if (Predicate.isUndefined(register)) return undefined
+  const [present, setPresent] = runWithOwner(owner, () => createSignal(true, { ownedWrite: true }))
+  const [ended, setEnded] = runWithOwner(owner, () => createSignal(false, { ownedWrite: true }))
+  const watched: Watched = { present, ended, late: undefined, on: true }
+  // A presence of the hooks' that took it since says when it leaves, and when it's gone: what the boundary sees
+  // of it then is one of that presence's values' elements going, not the ward. Nor does one with a `show` of its own.
+  const taken = (): boolean => Bool.or(Predicate.isNotUndefined(byOf(held.take)), !watched.on)
+  // Gone: its waits and listeners end, its ward's owner ended by then.
+  const end = (): void => {
+    watched.late = undefined
+    watched.on = false
+    if (held.gone) UndefinedOr.map(held.events, (events) => events.dispose())
+  }
+  register({
+    subject,
+    holds: false,
+    leave: (_custom, _release, hold) => {
+      if (taken()) return
+      watched.late = hold
+      setPresent(false)
+      eventsOf(held).tell("exitStart", constUndefined)
+    },
+    gone: () => {
+      if (taken()) return
+      end()
+    },
+    interrupted: () => {
+      if (taken()) return
+      setEnded(true)
+      end()
+    },
+    ended: () => {
+      if (taken()) return
+      setEnded(true)
+      eventsOf(held).tell("exitComplete", constUndefined)
+      end()
+    },
+  })
+  return watched
 }
 
 /** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */

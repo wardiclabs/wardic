@@ -1135,7 +1135,8 @@ const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, s
   const record = Spine.presenceRecordOf(
     subject,
     state.begun,
-    (custom, inherited) => Spine.exitTargetOf(presenceExitOf(state), custom, state.snapshot, inherited),
+    // Read as its presence resolves its leave, in an effect's apply: untracked, as its own reads there are.
+    (custom, inherited) => state.reactivity.untrack(() => Spine.exitTargetOf(presenceExitOf(state), custom, state.snapshot, inherited)),
     links,
     tree,
     state.snapshot,

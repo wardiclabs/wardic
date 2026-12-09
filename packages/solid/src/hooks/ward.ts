@@ -42,7 +42,6 @@ import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
-import { usePresenceContext } from "../presence.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
@@ -3011,14 +3010,13 @@ const givesFollow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune a
 /**
  * Whether core's ward runs a ward of `runes`, as it's made: every rune a function rune (step 3) or written as
  * a config of keys it takes so far. One whose written runes give it a `show` of its own (Q4's step 1); and
- * one with none, which a presence may take (step 2), made under no boundary and following no ward, so far.
+ * one with none, which a presence may take (step 2), under a boundary or not (step 6), following no ward, so far.
  * On a server and while the page hydrates as in a browser (step 5): a server's renders its look, which the
  * browser's hydrates over.
  */
 const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
   if (!Arr.every(runes, runsOnCoreRune)) return false
   if (Arr.some(runes, givesShow)) return true
-  if (Predicate.isNotUndefined(usePresenceContext())) return false
   return Bool.not(Arr.some(runes, givesFollow))
 }
 

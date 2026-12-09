@@ -86,6 +86,14 @@
 //   own.
 // - SO44: a `show` ward that follows with a gesture it names takes its leader's names all the same.
 // - SO45: a list's row that follows a ward is core's ward's, one with an `exit` it names among them.
+//
+// Under a `<Presence>` (step 6): a ward with no `show` of its own made there is core's ward's, and hears its
+// child's leave from the presence as `wardWith`'s did.
+//
+// - SO46: a `createWard` made under a `<Presence>` is core's ward's, with no `show` of its own, and with a function
+//   rune among its runes.
+// - SO47: a ward under a `<Presence>` whose function rune gives it a `show` leaves by that `show` alone: its `next`
+//   and its `on` of its exits, taken in the rune's body, hear the leave its `show` starts, its child still there.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -1361,6 +1369,45 @@ describe("a ward with a show of its own, as it leaves", () => {
   })
 })
 
+describe("a ward under a <Presence>", () => {
+  it("SO47: a ward under a <Presence> whose function rune gives it a show leaves by that show alone, its next and on taken in the rune's body hearing it", async () => {
+    const [open, setOpen] = createSignal(true)
+    const heard: Array<string> = []
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard(
+        { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2, ease: "linear" } },
+        createRune((own) => {
+          own.on("exitStart", () => void heard.push("on: exitStart"))
+          own.next("exitComplete").then(
+            () => void heard.push("next: exitComplete"),
+            () => void heard.push("next: ended"),
+          )
+          return { show: open }
+        }),
+      )
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Presence>
+          <Piece />
+        </Presence>
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    await until(() => opacityOf(piece) > 0.99, 2000, "shown")
+    setOpen(false)
+    flush()
+    await until(() => heard.includes("next: exitComplete"), 2000, "its exit landed")
+    expect(heard, "its own leave, told once").toEqual(["on: exitStart", "next: exitComplete"])
+    expect(piece.isConnected, "its child still there").toBe(true)
+    expect([ward.shown(), ward.mounted()], "hidden by its show").toEqual([false, false])
+    unmount()
+  })
+})
+
 describe("a list's rows", () => {
   it("SO39: a list's row that pops is pinned where it was before the change that took it out, a taller row coming in above it", async () => {
     const [items, setItems] = createSignal<ReadonlyArray<string>>(["x", "a"])
@@ -1702,6 +1749,21 @@ describe("a ward made of function runes, and the keys they give it", () => {
     }
     const { unmount } = mount(() => <Pieces />)
     expect(rows.map(isCoreHookWard)).toEqual([true, true, true])
+    unmount()
+  })
+
+  it("SO46: a createWard made under a <Presence> is core's ward's, with no show of its own and with a function rune", () => {
+    let wards: ReadonlyArray<HookWard> = []
+    const Page = (): JSX.Element => {
+      wards = [createWard({ animate: { opacity: 1 } }), createWard({ exit: { opacity: 0 } }, createRune(() => ({ animate: { opacity: 1 } })))]
+      return <section />
+    }
+    const { unmount } = mount(() => (
+      <Presence>
+        <Page />
+      </Presence>
+    ))
+    expect(wards.map(isCoreHookWard)).toEqual([true, true])
     unmount()
   })
 
