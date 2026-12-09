@@ -109,6 +109,8 @@ export interface State {
   readonly fills: Map<object, object>
   /** Its parts, each slot as what filled it: the runes its config is read across. */
   current: ReadonlyArray<object>
+  /** The keys its parts give now, read once a list of them: a part's keys are its own as it's made (PR 4's Q20). */
+  keys: ReadonlySet<string>
   view: Config.SpineConfig
   readonly changes: Reactivity.Trigger
   /**
@@ -224,5 +226,8 @@ export interface FocusStates {
 /** No focus on it or inside it. */
 export const NO_FOCUS: FocusStates = { on: false, within: false, visible: false }
 
-/** `key` across the ward's runes, joined by its Environment's words. */
-export const across = (state: State, key: string): unknown => Rune.across(state.environment.words, state.current, key)
+/** `key` across the ward's runes, joined by its Environment's words: none where none of them gives it. */
+export const across = (state: State, key: string): unknown => {
+  if (!state.keys.has(key)) return undefined
+  return Rune.across(state.environment.words, state.current, key)
+}

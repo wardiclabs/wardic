@@ -263,6 +263,24 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect(valueOf(one, "x")).toBeCloseTo(20)
       })
 
+      // #1124's PR 4, Q20 (the speed pass, F4): a ward reads its keys by those its parts gave as it was made.
+      it("a part's keys are its own as it's made: one a plain part gains after isn't read, and a getter's value is read as it is now", () => {
+        const { make } = harness(form)
+        const written: Record<string, unknown> = { animate: { x: 10 } }
+        const ward = make(written)
+        written["initial"] = { x: 7 }
+        expect(ward.read("x"), "the key its part gained after the make").not.toBe(7)
+        let start = 4
+        const live = make({
+          animate: { x: 10 },
+          get initial() {
+            return { x: start }
+          },
+        })
+        start = 6
+        expect(live.read("x"), "its getter's value as it is at the read").toBe(6)
+      })
+
       it("a read is noticed as its value changes, and not once it's still", async () => {
         const { make, attach, frames, notices } = harness(form)
         const ward = make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR })

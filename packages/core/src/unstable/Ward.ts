@@ -530,22 +530,20 @@ const viewKey = (state: State, key: string): unknown => {
   if (key === "controlled") {
     if (Predicate.isNotUndefined(state.controls)) return true
   }
+  // A key none of its runes gives reads none: a part's keys are its own as it's made (PR 4's Q20).
+  if (!Rune.configGives(state.keys, key)) return undefined
   // `followers` read into `transition`, and each variant's into its own.
   return Rune.acrossConfig(state.environment.words, state.current, key)
 }
 
 /** Whether its runes give `key` as its config reads it: `transition` given by `followers` too. */
-const givesKey = (state: State, key: string): boolean => {
-  if (Arr.some(state.current, (part) => Object.prototype.propertyIsEnumerable.call(part, key))) return true
-  if (key !== "transition") return false
-  return givesKey(state, "followers")
-}
+const givesKey = (state: State, key: string): boolean => Rune.configGives(state.keys, key)
 
 /** Its config's keys: its runes' own, and `transition` where `followers` gives it. */
 const keysOf = (state: State): ReadonlyArray<string> => {
-  const keys = Arr.dedupe(Arr.flatMap(state.current, (part) => Object.keys(part)))
-  if (!Arr.contains(keys, "followers")) return keys
-  if (Arr.contains(keys, "transition")) return keys
+  const keys = Arr.fromIterable(state.keys)
+  if (!state.keys.has("followers")) return keys
+  if (state.keys.has("transition")) return keys
   return Arr.append(keys, "transition")
 }
 
@@ -888,6 +886,7 @@ const Proto = {
 const fillIn = (state: State, part: object, rune: object): void => {
   state.fills.set(part, rune)
   state.current = currentOf(state)
+  state.keys = Rune.keysGiven(state.current)
   state.changes.notify()
   if (!state.settled) startsShown(state)
 }
@@ -1007,6 +1006,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     fillsLater: Arr.some(parts, fillsLater),
     fills: new Map(),
     current: parts,
+    keys: Rune.keysGiven(parts),
     changes: reactivity.trigger(),
     showing: reactivity.trigger(),
     motion: reactivity.trigger(),

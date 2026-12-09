@@ -756,16 +756,31 @@ interface StartingConfig extends WardConfig.WardConfig {
   readonly show?: unknown
 }
 
+/** Its runes now, each slot as what filled it, and the keys they give, read once a list of them (PR 4's Q20). */
+interface Parts {
+  readonly parts: ReadonlyArray<object>
+  readonly keys: ReadonlySet<string>
+}
+
+/** `parts` and the keys they give. */
+const partsWith = (parts: ReadonlyArray<object>): Parts => ({ parts, keys: CoreRune.keysGiven(parts) })
+
+/** `key` across `now`'s parts as core reads it: none, read at once, where none of them gives it. */
+const configKey = (now: Parts, key: string): unknown => {
+  if (!CoreRune.configGives(now.keys, key)) return undefined
+  return CoreRune.acrossConfig(DomWords.words, now.parts, key)
+}
+
 /** Its runes as one config, each key read across them as core reads it: `parts` as they are now, each slot as what filled it. */
-const configOf = (parts: () => ReadonlyArray<object>): StartingConfig =>
+const configOf = (parts: () => Parts): StartingConfig =>
   new Proxy(
     {},
     {
       get: (_target, key) => {
         if (!Predicate.isString(key)) return undefined
-        return CoreRune.acrossConfig(DomWords.words, parts(), key)
+        return configKey(parts(), key)
       },
-      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(CoreRune.acrossConfig(DomWords.words, parts(), key)),
+      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(configKey(parts(), key)),
     },
   ) as StartingConfig
 
@@ -774,20 +789,21 @@ const configOf = (parts: () => ReadonlyArray<object>): StartingConfig =>
  * reader, and in flight (`latest`). One still loading reads as none, and is noted in `pending`: a read with
  * an owner would halt Solid, and one with none just throws.
  */
-const atMaking = (config: StartingConfig, pending: Set<string>): StartingConfig =>
+const atMaking = (config: StartingConfig, pending: Set<string>, parts: () => Parts): StartingConfig =>
   new Proxy(
     {},
     {
       get: (_target, key) => {
         if (!Predicate.isString(key)) return undefined
-        return readAtMaking(config, key, pending)
+        return readAtMaking(config, key, pending, parts)
       },
-      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(readAtMaking(config, key, pending)),
+      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(readAtMaking(config, key, pending, parts)),
     },
   ) as StartingConfig
 
-/** `config`'s `key`, as {@link atMaking} reads it. */
-const readAtMaking = (config: StartingConfig, key: string, pending: Set<string>): unknown => {
+/** `config`'s `key`, as {@link atMaking} reads it: none, read at once, where none of its runes gives it. */
+const readAtMaking = (config: StartingConfig, key: string, pending: Set<string>, parts: () => Parts): unknown => {
+  if (!CoreRune.configGives(parts().keys, key)) return undefined
   try {
     return runWithOwner(null, () => untrack(() => latest(() => (config as Readonly<Record<string, unknown>>)[key])))
   } catch (error) {
@@ -925,10 +941,11 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const rune = CoreRune.partsOnly(withCustomKept(withTake(withConfigTransition(read.runes, around), take), customKept))
   // Its parts as its config reads them: each slot as what filled it, once its function runes have run.
   let parts = CoreRune.partsOf(rune)
-  const config = configOf(() => parts)
+  let now = partsWith(parts)
+  const config = configOf(() => now)
   // What its making reads of its runes: a key still loading reads as none, and holds its element's render.
   const pending = new Set<string>()
-  const made = atMaking(config, pending)
+  const made = atMaking(config, pending, () => now)
   // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's. Joined as it's
   // made, so its leader counts it from its first Retarget: a function rune's `follow` joins it to none, as a
   // `wardWith` ward's function runes' don't.
@@ -1170,6 +1187,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     const filled = read.asRead(filling)
     Ward.fill(core as Ward.Any, slot, filled)
     parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
+    now = partsWith(parts)
   })
   // One whose function runes give it a `show` of its own is one no presence takes, and leaves by that `show`
   // alone: it watches nothing.
@@ -1608,7 +1626,8 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
   // A follower's own names read as their values (Q11 (c)), as in a browser.
   const read = readPartsOf(runes, () => config)
   let parts = withTake(withConfigTransition(read.runes, around), take)
-  const config = configOf(() => parts)
+  let now = partsWith(parts)
+  const config = configOf(() => now)
   const leader = untrack(() => config.follow)
   const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
 
@@ -1695,6 +1714,7 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
     const slot = read.slotOf(given)
     const filled = read.asRead(filling)
     parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
+    now = partsWith(parts)
   })
   if (Bool.not(finished.takeable)) take = undefined
   place.take = take

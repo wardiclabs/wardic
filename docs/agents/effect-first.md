@@ -116,6 +116,7 @@ Code that runs **once per Subject as it mounts** follows the hot path's rules, b
 - `@wardic/dom`'s Keyboard press check (`internal/keyboard-press.ts`, #709): `takesFocus` and `makeFocusable`, per pressable element as it mounts (ADR-0025, *Amendment (#709)*).
 - solid's `Reorder.BatchItem` on Solid 1 (`batch-reorder-group.tsx`, #712): its element made as `<Dynamic>` makes one, and its style, tab stop and `aria-describedby` written on it directly, the group's shared by every item (ADR-0025, *Amendment (#712)*).
 - core's blend and keyframes records (`seededRecordOf`, `Machine.ts`, a per-frame file lint already lets loop; #1031): each run's record made with its keys at its start, a mount's and every Retarget's (ADR-0030, *Amendment (#1031)*).
+- core's read of a key across a ward's runes (`Rune.across`) and the keys they give (`Rune.keysGiven`), each of a ward's keys at its make and at each Retarget (#1124's PR 4, the speed pass).
 
 Measured with `bench:solid --base main`: a warm mount −3.3% on Solid 1 and −1.9% on Solid 2, cold −3.9% and −2.4%, and each element allocating 5.0% and 4.1% less a round.
 

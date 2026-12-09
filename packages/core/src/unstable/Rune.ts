@@ -290,14 +290,42 @@ const gives = (rune: object, key: string): boolean => Object.prototype.propertyI
  * `key` across `runes`, read and joined by `words`: each rune that gives it, in order, a later one's
  * value joined over what came before. What a ward reads of a key its runes give.
  */
+// Per read, each of a ward's keys at its make and at each Retarget (#1124's PR 4, the speed pass, F4): a loop.
 export const across = (words: Words, runes: ReadonlyArray<object>, key: string): unknown => {
   const rule = ruleOf(words, key)
-  return Arr.reduce(runes, undefined as unknown, (value, rune) => {
-    if (!gives(rune, key)) return value
-    const next = readOne(words, rune, key)
-    if (Predicate.isUndefined(next)) return value
-    return rule.join(value, next)
-  })
+  const accessor = rule.read === "accessor"
+  let value: unknown = undefined
+  for (const rune of runes) {
+    if (!gives(rune, key)) continue
+    let next = (rune as Readonly<Record<string, unknown>>)[key]
+    if (accessor) {
+      if (Predicate.isFunction(next)) next = (next as () => unknown)()
+    }
+    if (Predicate.isUndefined(next)) continue
+    value = rule.join(value, next)
+  }
+  return value
+}
+
+/**
+ * The keys `runes` give a ward, read once: each one's own, as {@link across} finds them. A part's keys are its
+ * own as it's made, each value read live (an accessor's, a getter's, a store's): what a ward that holds its
+ * runes reads a key by, reading none none of them gives.
+ */
+// #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts. Per ward at make: a loop.
+export const keysGiven = (runes: ReadonlyArray<object>): ReadonlySet<string> => {
+  const keys = new Set<string>()
+  for (const rune of runes) {
+    for (const key of Object.keys(rune)) keys.add(key)
+  }
+  return keys
+}
+
+/** Whether `keys`, those runes give ({@link keysGiven}), give a config's `key`: `transition` given by `followers` too ({@link acrossConfig}). */
+export const configGives = (keys: ReadonlySet<string>, key: string): boolean => {
+  if (keys.has(key)) return true
+  if (key !== "transition") return false
+  return keys.has("followers")
 }
 
 /** `rune`'s value for `key` as a ward reads it by `words`: a joined rune's across its parts. */
