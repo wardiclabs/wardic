@@ -585,6 +585,29 @@ describe("G17: a leave past turning", () => {
   })
 })
 
+describe("G18: focus", () => {
+  it("its focus moves, as its Environment tells them, are what `focusing` reads: on it, inside it, and shown", () => {
+    const { make, box, feed } = environment({ loaded: ["focus"] })
+    const one = box("a")
+    const ward = make({})
+    Ward.attachUnsafe(ward, one)
+    const read = () => [ward.focusing(), ward.focusing({ within: true }), ward.focusing({ visible: true }), ward.focusing({ within: true, visible: true })]
+    // Its first read asks for its focus: the watcher's on.
+    expect(read()).toEqual([false, false, false, false])
+    const focus = feed("focus", "a")
+    const move = (type: "focus" | "blur", fromTarget: boolean, visible: boolean, staysWithin: boolean) => focus.tell("focusMove", { subject: one, type, fromTarget, visible, staysWithin })
+    // A click's focus on it: on it, not shown.
+    move("focus", true, false, false)
+    expect(read()).toEqual([true, true, false, false])
+    // On to something inside it, by a key: inside it, shown.
+    move("blur", true, false, true)
+    move("focus", false, true, false)
+    expect(read()).toEqual([false, true, false, true])
+    move("blur", false, true, false)
+    expect(read()).toEqual([false, false, false, false])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

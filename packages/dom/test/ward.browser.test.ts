@@ -21,6 +21,7 @@ import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import { drag } from "@wardic/dom/unstable/features/Drag"
+import { focus } from "@wardic/dom/unstable/features/Focus"
 import { hover } from "@wardic/dom/unstable/features/Hover"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
 import { layout } from "@wardic/dom/unstable/features/Layout"
@@ -699,6 +700,27 @@ describe("D15: a Reorder item", () => {
     expect(ward.dragging()).toBe(false)
     window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
     await frames(1)
+  })
+})
+
+describe("D18: focus", () => {
+  it("`focusing` reads the element's focus as the page moves it: on it, inside it, and whether it's shown", async () => {
+    const { context, frames } = harness([focus])
+    const element = box()
+    element.tabIndex = 0
+    const inner = document.createElement("button")
+    element.append(inner)
+    const ward = DomWard.makeUnsafe({}, context)
+    Ward.attachUnsafe(ward, element)
+    expect(ward.focusing()).toBe(false)
+    await frames(1)
+    element.focus()
+    expect([ward.focusing(), ward.focusing({ within: true })]).toEqual([true, true])
+    expect(ward.focusing({ visible: true }), "shown as the page shows it").toBe(element.matches(":focus-visible"))
+    inner.focus()
+    expect([ward.focusing(), ward.focusing({ within: true })]).toEqual([false, true])
+    inner.blur()
+    expect([ward.focusing(), ward.focusing({ within: true })]).toEqual([false, false])
   })
 })
 

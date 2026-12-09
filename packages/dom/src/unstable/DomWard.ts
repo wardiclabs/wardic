@@ -275,7 +275,19 @@ const run = (page: Page, watch: Effect.Effect<void, never, Scope.Scope | WardicS
 }
 
 /** `word`'s watcher over its Feature's service: what tells the ward its events. */
-const watcherOf = (page: Page, word: Gesture, service: unknown): Ward.Watcher => {
+/**
+ * `element`'s focus moves from the page's input, each told as its ward's `focusMove`, with whether the page
+ * shows it: a focus on it or inside it already, told first. What its ward's focus reads read (#1110's feed).
+ */
+const focusMovesOf = (input: InputSource.InputSource["Service"], element: Element, feed: Ward.Feed): (() => void) => {
+  const told = (event: InputSource.FocusLikeEvent): void =>
+    feed.tell("focusMove", { subject: element, type: event.type, fromTarget: event.fromTarget !== false, visible: event.visible !== false, staysWithin: event.staysWithin === true })
+  UndefinedOr.map(input.focusNow, (now) => Option.map(now(element), told))
+  return input.focus(element)(told, constVoid)
+}
+
+/** `word`'s watcher over its Feature's service, `input` the page's gestures' input: what tells the ward its events. */
+const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => InputSource.InputSource["Service"] | undefined): Ward.Watcher => {
   const onDefect = (cause: Cause.Cause<unknown>): void => {
     page.runtime.runFork(CoreReport.failure(HANDLER_FAILED, cause))
   }
@@ -325,7 +337,9 @@ const watcherOf = (page: Page, word: Gesture, service: unknown): Ward.Watcher =>
       const focus = service as Keys.FocusGesture["Service"]
       const within = Predicate.isNotUndefined((config() as WardConfig.WardConfig).whileFocusWithin)
       const options = Bool.match(within, { onTrue: () => VISIBLE_FOCUS_WITHIN, onFalse: () => VISIBLE_FOCUS })
-      return run(
+      // Its focus's moves, with whether each is shown: what its focus reads read.
+      const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed) })
+      const stopLook = run(
         page,
         focus.watch(element, options, {
           on: (has: boolean) => {
@@ -339,6 +353,10 @@ const watcherOf = (page: Page, word: Gesture, service: unknown): Ward.Watcher =>
           onDefect,
         }),
       )
+      return () => {
+        stopMoves()
+        stopLook()
+      }
     }
     if (word === "inView") {
       const inView = service as Keys.InViewGesture["Service"]
@@ -403,7 +421,7 @@ const gestureOf =
       return UndefinedOr.match(WATCHERS.get(service), {
         onDefined: identity,
         onUndefined: () => {
-          const made = watcherOf(page, word, service)
+          const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity), InputSource.InputSource))
           WATCHERS.set(service, made)
           return made
         },

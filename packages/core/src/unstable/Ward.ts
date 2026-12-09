@@ -21,12 +21,13 @@
 // its framework's parts (signals, an owner, a lifecycle) here the binding's Reactivity, a Scope or an end, and
 // Input feeds.
 import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
@@ -245,6 +246,24 @@ export interface SettledEvent extends SubjectEvent {
   readonly gestures: Gestures
 }
 
+/**
+ * A move of the focus on or inside a Subject, as its Environment tells it: a focus or a blur, whether it's
+ * the Subject's own or something's inside it, whether the Environment shows it (a keyboard's, not a
+ * click's), and, for a blur, whether the focus stays inside it.
+ */
+export interface FocusMoveEvent extends SubjectEvent {
+  readonly type: "focus" | "blur"
+  readonly fromTarget: boolean
+  readonly visible: boolean
+  readonly staysWithin: boolean
+}
+
+/** What a focus read counts: a focus inside its Subject too (`within`), and only one its Environment shows (`visible`). */
+export interface FocusingOptions {
+  readonly within?: boolean | undefined
+  readonly visible?: boolean | undefined
+}
+
 /** What every ward tells. */
 export interface CoreEvents {
   /** A change of its target landed: every key it moved is at rest. One a later change took over tells none. */
@@ -269,7 +288,7 @@ export interface WordEvents<X extends object> {
     readonly directionLock: SubjectEvent & { readonly axis: "x" | "y" }
     readonly dragTransitionEnd: SubjectEvent
   }
-  readonly focus: { readonly focusStart: FocusEvent; readonly focusEnd: FocusEvent }
+  readonly focus: { readonly focusStart: FocusEvent; readonly focusEnd: FocusEvent; readonly focusMove: FocusMoveEvent }
   readonly inView: { readonly viewportEnter: SubjectEvent; readonly viewportLeave: SubjectEvent }
 }
 
@@ -304,6 +323,7 @@ const EVENT_WORD: Readonly<Record<string, Word>> = {
   dragTransitionEnd: "drag",
   focusStart: "focus",
   focusEnd: "focus",
+  focusMove: "focus",
   viewportEnter: "inView",
   viewportLeave: "inView",
 }
@@ -373,8 +393,12 @@ interface Reads {
   readonly hover: { readonly hovering: () => boolean }
   /** Whether its Subject is pressed. */
   readonly press: { readonly pressing: () => boolean }
-  /** Whether its focus look is on: a focus on its Subject, or inside it where it asks. */
-  readonly focus: { readonly focusing: () => boolean }
+  /**
+   * Whether its Subject has the focus: any focus on it, with no options; `within: true` counts a focus inside
+   * it too, a move between two places inside staying `true`; `visible: true` only a focus its Environment
+   * shows, as a keyboard's is. Its first read asks for its focus.
+   */
+  readonly focus: { readonly focusing: (options?: FocusingOptions) => boolean }
   /** Whether its Subject is in view. */
   readonly inView: { readonly viewing: () => boolean }
   /** Whether its Subject is dragged. */
@@ -513,6 +537,10 @@ interface State {
   animating: boolean
   /** The change on its way: a landing told for any other is one a later change took over. */
   flying: Spine.Resolution | undefined
+  /** Its focus: on its Subject, on it or inside it, and whether the focus there is shown. */
+  focus: FocusStates
+  /** Whether its Environment tells its focus's moves: else its focus look's start and end say where its focus is. */
+  focusRaw: boolean
   /** Which of the Override stack's entries are on: its gestures' state. */
   active: Spine.Active
   /** The gestures it watches once it has a Subject: those its runes ask for, and those its listeners have. */
@@ -573,14 +601,57 @@ const callbacksOf = (environment: EnvironmentShape): ReadonlyMap<string, Readonl
   return byEvent
 }
 
-/** A gesture's event, told by its watcher: the Override stack turned where it turns it, then told. */
+/** A gesture's event, told by its watcher: the Override stack turned where it turns it, its focus moved, then told. */
 const turned = (state: State, name: string, event: object): void => {
   const turn = TURNS[name]
   if (Predicate.isNotUndefined(turn)) {
     state.active = turn(state.active, event)
     state.changes.notify()
   }
+  focusMoved(state, name, event)
   tell(state, name, event)
+}
+
+/** Where a ward's focus is. */
+interface FocusStates {
+  readonly on: boolean
+  readonly within: boolean
+  readonly visible: boolean
+}
+
+/** No focus on it or inside it. */
+const NO_FOCUS: FocusStates = { on: false, within: false, visible: false }
+
+/**
+ * Its focus after `event`, a move its Environment told: on it, its own focus's and blur's (one inside it
+ * changes nothing); on it or inside it, any focus's, and a blur's that leaves it; and shown, as the focus
+ * there is, a blur that leaves it taking it off. `Recognizer.focus`'s folds, `visible` and `within`, kept apart.
+ */
+const focusAfter = (states: FocusStates, event: FocusMoveEvent): FocusStates => {
+  const on = Bool.match(event.fromTarget, { onTrue: () => event.type === "focus", onFalse: () => states.on })
+  if (event.type === "focus") return { on, within: true, visible: event.visible }
+  if (event.staysWithin) return { ...states, on }
+  return { on, within: false, visible: false }
+}
+
+/** Its focus, as `name` moves it: a move its Environment tells, else, where it tells none, its focus look's start and end. */
+const focusMoved = (state: State, name: string, event: object): void => {
+  if (name === "focusMove") {
+    state.focusRaw = true
+    state.focus = focusAfter(state.focus, event as FocusMoveEvent)
+    state.changes.notify()
+    return
+  }
+  if (state.focusRaw) return
+  if (name === "focusStart") {
+    const focus = event as FocusEvent
+    state.focus = { on: focus.focused === focus.subject, within: true, visible: true }
+    state.changes.notify()
+    return
+  }
+  if (name !== "focusEnd") return
+  state.focus = NO_FOCUS
+  state.changes.notify()
 }
 
 /** `key` across the ward's runes, joined by its Environment's words. */
@@ -1049,8 +1120,16 @@ const Proto = {
   pressing(this: Any): boolean {
     return activeRead(this, (active) => active.pressed)
   },
-  focusing(this: Any): boolean {
-    return activeRead(this, (active) => active.focusedWithin)
+  focusing(this: Any, options?: FocusingOptions): boolean {
+    const state = stateOf(this)
+    ask(state, "focus")
+    state.changes.track()
+    const focus = state.focus
+    const within = UndefinedOr.match(options, { onUndefined: constFalse, onDefined: (given) => given.within === true })
+    const visible = UndefinedOr.match(options, { onUndefined: constFalse, onDefined: (given) => given.visible === true })
+    const has = Bool.match(within, { onTrue: () => focus.within, onFalse: () => focus.on })
+    if (!visible) return has
+    return Bool.and(has, focus.visible)
   },
   viewing(this: Any): boolean {
     return activeRead(this, (active) => active.inView)
@@ -1145,6 +1224,8 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     mounted: true,
     animating: false,
     flying: undefined,
+    focus: NO_FOCUS,
+    focusRaw: false,
     active: NOTHING_ACTIVE,
     wanted: new Set(),
     exitTarget: undefined,
@@ -1265,6 +1346,12 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.release()
   // Its lift was its Subject's: what its node hands its followers is read again without it.
   if (Predicate.isNotUndefined(attached.lifted)) state.changes.notify()
+  // Its focus was that Subject's: told again by the next.
+  state.focusRaw = false
+  if (state.focus !== NO_FOCUS) {
+    state.focus = NO_FOCUS
+    state.changes.notify()
+  }
   // A gesture on that Subject is over with it: no end will be told.
   if (state.active === NOTHING_ACTIVE) return
   state.active = NOTHING_ACTIVE
