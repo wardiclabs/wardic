@@ -465,6 +465,8 @@ const animateOf = (state: State): unknown => {
 const viewKey = (state: State, key: string): unknown => {
   if (key === "animate") {
     // Off show, leaving or left, it stays where its leave goes: none for one never shown, at its `initial`.
+    // Heard as its `show` turns, by whatever reads it: its node hands its followers its leave's names.
+    state.showing.track()
     if (!state.shown) return state.exitTarget
     return animateOf(state)
   }

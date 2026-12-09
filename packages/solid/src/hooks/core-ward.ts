@@ -50,10 +50,11 @@ import { CLIENT_ONLY, CLIENT_ONLY_SYNC, firstCallOwnerHere, reactivityIn } from 
 import { useLayoutGroupId } from "../layout.tsx"
 import { useVariantContext, WardicVariantContext } from "../variant-node.ts"
 import { eachOf, type Listener, onOf, type Waitable, Waiters, whenOf } from "../waiters.ts"
-import { secondElement, shareOf, spreadPropsOf, WARD, type WardProps, type WardWithProps } from "../ward.tsx"
+import { attributeKeysOf, secondElement, shareOf, spreadPropsOf, WARD, type WardProps, type WardWithProps } from "../ward.tsx"
 import { useWardContext } from "../ward-context.ts"
 import { useWardicConfig } from "../wardic-config.tsx"
 import type { FocusingOptions } from "./reads.ts"
+import { givesSettings, settingsOver } from "./settings.ts"
 import type { ExitEvents, HookWard } from "./ward.ts"
 
 /** What a hooks ward's `next`, `each`, `when` and `on` hear: a ward's events, its exits and its `ready`. */
@@ -74,6 +75,8 @@ export interface CoreWardOptions {
   readonly leaving: (ward: object, shown: Accessor<boolean>, hold: () => () => void) => void
   /** Told, in development, its own `exit` and its `animate` as it starts to leave: for the hooks' word on an exit that can't be laid over it. */
   readonly exitChecked?: ((exit: unknown, animate: unknown) => void) | undefined
+  /** Its Subject's tag, where it's known as it's made: an SVG element's attribute keys start as attributes. */
+  readonly tag?: string | undefined
 }
 
 /** A handle's state, kept on it under {@link HELD}: what its members read. */
@@ -457,16 +460,23 @@ const withConfigTransition = (runes: ReadonlyArray<object>, config: WardicConfig
 }
 
 /**
+ * A ward's settings: its own `reducedMotion`, `skipAnimations` and `transformPagePoint` over `around`'s, where
+ * its runes give any, each read as its runes join it; else `around`'s as they are.
+ */
+const ownSettings = (around: WardicConfigValue.WardicConfigValue | undefined, parts: ReadonlyArray<object>, config: object): WardicConfigValue.WardicConfigValue | undefined => {
+  if (!givesSettings((key) => Arr.some(parts, (part) => key in part))) return around
+  return settingsOver(around, (key) => (config as Readonly<Record<string, unknown>>)[key])
+}
+
+/**
  * A hooks ward of `runes`, run by core's ward: made in its component's body, as `createWard` is. Its Subject
  * is the element its spread is on, from the first that's on the page.
  */
 export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOptions): HookWard => {
   const { context } = useWardContext()
   const runtime = useWardicRuntime()
-  const wardicConfig = useWardicConfig()
+  const around = useWardicConfig()
   const presence = usePresenceContext()
-  const reducedMotion = useWardicReducedMotion(wardicConfig)
-  const skipAnimations = useWardicSkipAnimations(wardicConfig)
   const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
   const { project } = useWardicRenderer()
   const layoutGroup = useLayoutGroupId()
@@ -474,8 +484,13 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // Its own owner (Q35): what it makes lives under it, and ends with it, as its component's owner ends.
   const owner = firstCallOwnerHere()
   const reactivity = reactivityIn(owner)
-  const rune = CoreRune.joinAll(withConfigTransition(runes, wardicConfig))
-  const config = configOf(CoreRune.partsOf(rune))
+  const rune = CoreRune.joinAll(withConfigTransition(runes, around))
+  const parts = CoreRune.partsOf(rune)
+  const config = configOf(parts)
+  // Its own settings, where its runes give any, over the config around it (the scopes round's Q10).
+  const wardicConfig = ownSettings(around, parts, config)
+  const reducedMotion = useWardicReducedMotion(wardicConfig)
+  const skipAnimations = useWardicSkipAnimations(wardicConfig)
   // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's.
   const leader = untrack(() => config.follow)
   const follow = coreOf(leader)
@@ -485,7 +500,11 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
   const start = untrack(() => Spine.startOf(config as Config.SpineConfig, parent, presenceBlocks, untrack))
   const template = untrack(() => config.transformTemplate)
-  const startingOf = (values: Values.Values): Renderer.Patch => Svg.splitPatchForTag(undefined, project(ElementSetup.drawnAtRest(values, false, template))).style
+  // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
+  const tag = options.tag
+  const seedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, project(ElementSetup.drawnAtRest(values, false, template)))
+  const startingOf = (values: Values.Values): Renderer.Patch => seedOf(values).style
+  const seed = seedOf(start.initialValues)
   const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(config as Config.SpineConfig, parent, false, untrack).initialValues)
 
   // `.with()`'s props, the latest call's: its style over the runes', key by key.
@@ -498,7 +517,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: undefined, reactivity, ownValues: valueReads.ownValues })
   const elementStyle = createElementStyle({
     userStyle,
-    starting: startingOf(start.initialValues),
+    starting: seed.style,
     startingWith: (routed: Values.Values): Renderer.Patch => startingOf({ ...routed, ...start.initialValues }),
     live,
     defaults: undefined,
@@ -553,7 +572,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     with: (own) => {
       given = own
       setWithCalls((n) => n + 1)
-      return spreadPropsOf({ ref: { value: withRef(own.ref, self), enumerable: true }, style: styleKey })
+      return spreadPropsOf({ ref: { value: withRef(own.ref, self), enumerable: true }, style: styleKey, ...attributes })
     },
     share,
     element,
@@ -654,6 +673,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     return style as JSX.CSSProperties
   }
   const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
+  const attributes = attributeKeysOf(seed.attrs, false)
 
   let spread: WardProps | undefined
   const self = ((value?: unknown): WardProps | undefined => {
@@ -670,7 +690,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       setElement(value)
       return undefined
     }
-    if (Predicate.isUndefined(spread)) spread = spreadPropsOf({ ref: { value: self, enumerable: true }, style: styleKey })
+    if (Predicate.isUndefined(spread)) spread = spreadPropsOf({ ref: { value: self, enumerable: true }, style: styleKey, ...attributes })
     return spread
   }) as HookWard
   Object.setPrototypeOf(self, MEMBERS)
@@ -678,6 +698,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     [HELD]: { value: held },
     ref: { value: self, enumerable: true },
     style: styleKey,
+    ...attributes,
   })
   return self
 }

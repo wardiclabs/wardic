@@ -5,12 +5,54 @@
 //   and one with none; and a ward with no `show` follows a `show` leader the same.
 // - SO2: a `show` ward that pops leaves out of the flow, pinned where it was by the corner it names (its top
 //   left where it names none), what comes after it in its place at once; and it's gone once its exit lands.
+// - SO3: a `show` ward's runes' `props` are its element's attributes, an accessor's followed, carried through
+//   `ward.with()`, and on it as it's shown again.
+// - SO4: a `show` ward given `tag: "circle"` starts with its attribute keys as attributes, none in its style,
+//   and animates them as attributes.
+// - SO5: a `show` ward given its Subject, an element another renders, moves it, hides it where it is and
+//   shows it again; its `props` set on it and what it had put back as it lets go; an SVG element's attribute
+//   keys as attributes, by its own tag.
+// - SO6: a `show` ward's own settings and a config scope's: `skipAnimations` and `reducedMotion` land a move
+//   at once over its own slow tween, and its own `skipAnimations: false` beats a scope's around it.
+// - SO7: a `show` leader's followers take the name it leaves by, one with a `show` of its own and one with
+//   none, and fade by it while it's on the page.
 import type { JSX } from "@solidjs/web"
+import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import { createSignal, flush, Show, untrack } from "solid-js"
-import { describe, expect, it } from "vitest"
-import { createWard, type HookWard } from "../src/hooks/index.ts"
+import { afterEach, describe, expect, it } from "vitest"
+import { createConfigScope, createWard, type HookWard } from "../src/hooks/index.ts"
+import "./browser-commands.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { resetScene, settle, wait } from "./reorder-scene.tsx"
+
+afterEach(resetScene)
+
+const SLOW: WardicVariantTransition = { type: "tween", duration: 10, ease: "linear" }
+
+/** The x an element is drawn at, from its transform: 0 with none. */
+const xOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).m41
+
+/**
+ * A `show` ward moved to `100` once mounted: the ward `made` gives, built by `around` (`within`, or as it is),
+ * and its x read back at `after` ms.
+ */
+const movedBy = async (made: (to: () => number, shown: () => boolean) => HookWard, around: (piece: () => JSX.Element) => JSX.Element = (piece) => piece(), after = 150): Promise<number> => {
+  const [to, setTo] = createSignal(0)
+  const shown = (): boolean => true
+  const Piece = (): JSX.Element => {
+    const ward = made(to, shown)
+    return <div data-piece {...ward} />
+  }
+  const { host, unmount } = mount(() => <section>{around(() => <Piece />)}</section>)
+  await settle()
+  setTo(100)
+  flush()
+  await wait(after)
+  const x = xOf(host.querySelector<HTMLElement>("[data-piece]")!)
+  unmount()
+  return x
+}
 
 const STATE = { true: "open", false: "closed" } as const
 
@@ -51,6 +93,41 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     setOpen(false)
     flush()
     await until(() => opacityOf(at(host, "chevron")) < 0.21 && opacityOf(at(host, "arrow")) < 0.41 && opacityOf(at(host, "badge")) < 0.31, 2000, "and closed again")
+    unmount()
+  })
+
+  it("SO7: a show leader's followers take the name it leaves by: one with a show of its own and one with none fade as it does", async () => {
+    const [open, setOpen] = createSignal(true)
+    const shown = (): boolean => true
+    const Card = (): JSX.Element => {
+      const frame = createWard({ show: open, variants: { open: { opacity: 1 }, closed: { opacity: 0 } }, initial: "closed", animate: "open", exit: "closed", transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      const title = createWard({ follow: frame }, { variants: { open: { opacity: 1 }, closed: { opacity: 0 } }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      const text = createWard({ follow: frame, show: shown }, { variants: { open: { opacity: 1 }, closed: { opacity: 0 } }, transition: { type: "tween", duration: 0.4, ease: "linear" } })
+      return (
+        <Show when={frame.mounted()}>
+          <section {...frame}>
+            <h2 data-part="title" {...title} />
+            <p data-part="text" {...text} />
+          </section>
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => <Card />)
+    await until(() => at(host, "text") !== null && opacityOf(at(host, "title")) >= 0.99 && opacityOf(at(host, "text")) >= 0.99, 2000, "both followers open")
+    const title = at(host, "title")
+    const text = at(host, "text")
+    setOpen(false)
+    flush()
+    let fading = false
+    await until(
+      () => {
+        if (text.isConnected && opacityOf(title) > 0.1 && opacityOf(title) < 0.9 && opacityOf(text) > 0.1 && opacityOf(text) < 0.9) fading = true
+        return !text.isConnected
+      },
+      3000,
+      "the card gone",
+    )
+    expect(fading, "both followers fading to its exit's name while it was on the page").toBe(true)
     unmount()
   })
 
@@ -105,5 +182,112 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     expect(inItsPlace, "what's after each in its place while it fades").toBe(true)
     expect(wards.plain!.mounted(), "gone once its exit has landed").toBe(false)
     unmount()
+  })
+
+  it("SO3: a show ward's props are its element's attributes, an accessor's followed, carried through with, and on it as it's shown again", async () => {
+    const [open, setOpen] = createSignal(true)
+    const [busy, setBusy] = createSignal(false)
+    let given: HTMLElement | undefined
+    let ward!: HookWard
+    const Drawer = (): JSX.Element => {
+      ward = createWard(
+        { show: open, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.1 } },
+        { props: { role: "dialog", "aria-busy": () => String(busy()) as "true" | "false", "data-open": true, hidden: false } },
+      )
+      return <aside data-drawer {...ward.with({ ref: (element) => void (given = element), style: { color: "rgb(255, 0, 0)" } })} />
+    }
+    const { host, unmount } = mount(() => <Drawer />)
+    const drawer = host.querySelector<HTMLElement>("[data-drawer]") as HTMLElement
+    expect(given, "its own ref ran").toBe(drawer)
+    expect(drawer.style.color, "its own style is there").toBe("rgb(255, 0, 0)")
+    expect([drawer.getAttribute("role"), drawer.getAttribute("aria-busy"), drawer.getAttribute("data-open")], "its runes' props, through with").toEqual(["dialog", "false", ""])
+    expect(drawer.hasAttribute("hidden"), "`false` leaves it off").toBe(false)
+    setBusy(true)
+    flush()
+    expect(drawer.getAttribute("aria-busy"), "followed").toBe("true")
+    setOpen(false)
+    flush()
+    await until(() => !ward.mounted(), 2000, "its exit landed")
+    expect(drawer.style.display, "hidden where it is").toBe("none")
+    setOpen(true)
+    flush()
+    await until(() => drawer.style.display !== "none", 2000, "shown again")
+    expect([drawer.getAttribute("role"), drawer.getAttribute("aria-busy")], "its props still its element's").toEqual(["dialog", "true"])
+    unmount()
+  })
+
+  it("SO4: a show ward given tag circle starts with its attribute keys as attributes, none in its style, and animates them as attributes", async () => {
+    const shown = (): boolean => true
+    const Dot = (): JSX.Element => {
+      const dot = createWard({ show: shown, tag: "circle", initial: { cx: 10, r: 5 }, animate: { cx: 40 }, transition: { type: "tween", duration: 0.2 } })
+      return (
+        <svg width="100" height="100">
+          <circle {...dot} />
+        </svg>
+      )
+    }
+    const { host, unmount } = mount(() => <Dot />)
+    const dot = host.querySelector("circle")!
+    expect([dot.getAttribute("cx"), dot.getAttribute("r")], "attributes on its first render").toEqual(["10", "5"])
+    expect(dot.style.getPropertyValue("cx"), "not in its style").toBe("")
+    await until(() => dot.getAttribute("cx") === "40", 2000, "animated as an attribute")
+    expect(dot.style.getPropertyValue("cx"), "nor once it has").toBe("")
+    unmount()
+  })
+
+  it("SO5: a show ward given its Subject moves it, hides it and shows it again, sets its props on it and puts back what it had; an SVG one by its own tag", async () => {
+    const [open, setOpen] = createSignal(true)
+    let page!: HTMLElement
+    let dot!: SVGCircleElement
+    let ward!: HookWard
+    const Layout = (): JSX.Element => {
+      // Made first, as a router's outlet has it, and the ward is never spread on either.
+      page = (
+        <article data-page role="note">
+          a page
+        </article>
+      ) as HTMLElement
+      dot = (<circle r="5" />) as SVGCircleElement
+      ward = createWard(
+        { subject: page, show: open },
+        { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.1 } },
+        { props: { role: "main" } },
+      )
+      createWard({ subject: dot, show: () => true, initial: { cx: 10 }, animate: { cx: 40 }, transition: { type: "tween", duration: 0.2 } })
+      return (
+        <section>
+          {page}
+          <svg width="100" height="100">
+            {dot}
+          </svg>
+        </section>
+      )
+    }
+    const { unmount } = mount(() => <Layout />)
+    expect(page.getAttribute("role"), "its props set on the element it was given").toBe("main")
+    expect(dot.getAttribute("cx"), "an SVG one's attribute on its first frame").toBe("10")
+    expect(dot.style.getPropertyValue("cx"), "not in its style").toBe("")
+    await until(() => opacityOf(page) >= 0.99 && dot.getAttribute("cx") === "40", 2000, "both moved")
+    setOpen(false)
+    flush()
+    await until(() => !ward.mounted(), 2000, "its exit landed")
+    expect(page.style.display, "hidden where it is").toBe("none")
+    setOpen(true)
+    flush()
+    await until(() => page.style.display !== "none" && opacityOf(page) >= 0.99, 2000, "shown again")
+    unmount()
+    expect(page.getAttribute("role"), "what it had before is back").toBe("note")
+  })
+
+  it("SO6: a show ward's own settings and a config scope's land a move at once, and its own skipAnimations false beats a scope's", async () => {
+    const skipping = createConfigScope({ skipAnimations: true })
+    expect(await movedBy((to, shown) => createWard(skipping, { show: shown, animate: () => ({ x: to() }), transition: SLOW })), "a scope's, as a rune: skipped").toBeCloseTo(100, 0)
+    const reduced = createConfigScope({ reducedMotion: "always" })
+    expect(await movedBy((to, shown) => createWard(reduced, { show: shown, animate: () => ({ x: to() }), transition: SLOW })), "reduced").toBeCloseTo(100, 0)
+    expect(await movedBy((to, shown) => createWard({ show: shown, animate: () => ({ x: to() }), transition: SLOW, skipAnimations: true })), "its own").toBeCloseTo(100, 0)
+    expect(
+      await movedBy((to, shown) => createWard({ show: shown, animate: () => ({ x: to() }), transition: SLOW, skipAnimations: false }), (piece) => skipping.within(piece)),
+      "its own `skipAnimations: false`",
+    ).toBeLessThan(30)
   })
 })

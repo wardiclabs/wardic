@@ -2515,7 +2515,7 @@ const withRef = (user: WardWithProps["ref"], self: Ward): ((element: HTMLElement
  * The Starting style's attributes, and a drag element's default ones when it `drags`, as a ward's own
  * keys: enumerable, so a spread applies them. Made once a ward (#460), into one map.
  */
-const attributeKeysOf = (attrs: Readonly<Record<string, unknown>>, drags: boolean): PropertyDescriptorMap => {
+export const attributeKeysOf = (attrs: Readonly<Record<string, unknown>>, drags: boolean): PropertyDescriptorMap => {
   const keys: PropertyDescriptorMap = {}
   addAttributeKeys(keys, attrs)
   if (drags) addAttributeKeys(keys, Style.DRAG_DEFAULT_ATTRIBUTES)

@@ -1514,7 +1514,7 @@ const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyAr
  * Read untracked, as the ward's made.
  */
 const taggedOf = (internal: WardInternals, configs: ReadonlyArray<RuneConfig>): WardInternals => {
-  const tag = untrack(() => Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.isNotUndefined(config.tag)), (config) => config.tag)))
+  const tag = lastGiven(configs, "tag")
   if (Predicate.isUndefined(tag)) return internal
   return { ...internal, tag }
 }
@@ -2624,8 +2624,8 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 
 /**
  * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
- * its gestures', its `ref`s, the ward it follows and how it pops. A ward with any other goes through
- * `wardWith`, until its step moves it.
+ * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, and its
+ * own settings. A ward with any other goes through `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2646,6 +2646,12 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "followers",
   "follow",
   "pop",
+  "props",
+  "subject",
+  "tag",
+  "reducedMotion",
+  "skipAnimations",
+  "transformPagePoint",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
@@ -2723,6 +2729,40 @@ const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
   return Arr.every(runes, runsOnCoreRune)
 }
 
+/** The last of `configs` to give `key`, read untracked, as the ward's made: none where none gives it. */
+const lastGiven = <K extends "tag" | "subject">(configs: ReadonlyArray<RuneConfig>, key: K): RuneConfig[K] | undefined =>
+  untrack(() => Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.isNotUndefined(config[key])), (config) => config[key])))
+
+/** The tag its Subject's attribute keys render by: a given SVG element's own, else the one its runes name. */
+const tagOn = (onto: WardElement | undefined, configs: ReadonlyArray<RuneConfig>): string | undefined => {
+  if (onto instanceof SVGElement) return onto.localName
+  return lastGiven(configs, "tag")
+}
+
+/**
+ * A ward core's ward runs (Q4's step 1), made of `runes`: given its Subject, the one element that is, found
+ * as it's made and routed by its own tag (Q23); its runes' `props` carried on it, its spread and its `with`
+ * (`props.ts`), and set on a given Subject by the hooks themselves.
+ */
+const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>): HookWard => {
+  const configs = runes as ReadonlyArray<RuneConfig>
+  const subject = lastGiven(configs, "subject")
+  const onto = UndefinedOr.map(subject, subjectElementOf)
+  const ward = coreWardOf(runes, {
+    features: ownFeaturesOf(begin),
+    handed: handedOnCore,
+    styled: styledOnCore,
+    leaving: followersLeaveWith,
+    exitChecked: mixedExitCheck,
+    tag: tagOn(onto, configs),
+  }) as Ward
+  const given = propKeysOf(runePropsOf(configs))
+  const propKeys = addedTo(ward, given)
+  withCarrying(carrying(ward, propKeys), propKeys)
+  if (Predicate.isNotUndefined(onto)) putOn(ward, onto, propKeys)
+  return checked(ward) as HookWard
+}
+
 /** A `makeWard`'s Features, which its wards read first: none for `createWard`'s, whose ward brings its own. */
 const ownFeaturesOf = (begin: () => Begun): Feature.FeatureSection | undefined => {
   if (begin === auto) return undefined
@@ -2782,7 +2822,7 @@ const wardMakerOf =
     const group = layoutGroupIn(writtenParts)
     // A ward core's ward runs (#1124's PR 4), as it's made: the rest go on through `wardWith` below.
     if (Bool.and(open, Predicate.isUndefined(group))) {
-      if (runsOnCore(runes)) return checked(coreWardOf(runes, { features: ownFeaturesOf(begin), handed: handedOnCore, styled: styledOnCore, leaving: followersLeaveWith, exitChecked: mixedExitCheck }) as Ward) as HookWard
+      if (runsOnCore(runes)) return onCore(begin, runes)
     }
     const begun = begin()
     const kind = begun.kind
