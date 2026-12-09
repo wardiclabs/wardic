@@ -25,6 +25,11 @@
 // - SO11: a `show` ward's grip (`createGrip`): a press on it drags the ward, one elsewhere on the ward doesn't,
 //   and the grip takes the ward's axis's `touch-action`, the ward none while its grip's in use.
 // - SO12: a `show` ward given a layout group (`createLayoutGroup`) puts the group's id before its `layoutId`.
+// - SO13: a `show` ward's `onUpdate` is told each step it draws, and its `transformTemplate` writes its transform
+//   from its first render.
+// - SO14: a `show` ward with `inherit: false` takes none of its leader's names, where one without it does.
+// - SO15: a `show` ward's `lifted` has its `whileDrag` on while it's lifted.
+// - SO16: a `show` ward's layout measures call its `onBeforeLayoutMeasure`, then its `onLayoutMeasure` with its box.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -574,5 +579,123 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     const Grouped = (): JSX.Element => <Twin id="u" left={20} group={createLayoutGroup("g")} />
     expect(await swapped(() => <Grouped />, () => <Twin id="g-u" left={300} to />), "paired with g-u: flying from its place").toBeLessThan(150)
     expect(await swapped(() => <Grouped />, () => <Twin id="u" left={300} to />), "not the plain u").toBeCloseTo(300, 0)
+  })
+
+  it("SO13: a show ward's onUpdate is told each step it draws, and its transformTemplate writes its transform from its first render", async () => {
+    const shown = (): boolean => true
+    let updates = 0
+    let latestX: unknown
+    const Piece = (): JSX.Element => {
+      const piece = createWard(
+        { show: shown, initial: { x: 0 }, animate: { x: 40 }, transition: { type: "tween", duration: 0.1, ease: "linear" } },
+        {
+          onUpdate: (latest) => {
+            updates += 1
+            latestX = latest["x"]
+          },
+          transformTemplate: (_values, generated) => `${generated} rotate(0deg)`,
+        },
+      )
+      return <div class="so-piece" data-piece {...piece} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(piece.style.transform, "its template's, on its first render").toContain("rotate(0deg)")
+    await until(() => latestX === 40, 2000, "`onUpdate` told of the landing")
+    expect(updates, "told of each step").toBeGreaterThan(1)
+    expect(piece.style.transform, "and its template's as it's drawn").toContain("rotate(0deg)")
+    unmount()
+  })
+
+  it("SO14: a show ward with inherit false takes none of its leader's names, where one without it does", async () => {
+    const [open, setOpen] = createSignal(false)
+    const shown = (): boolean => true
+    const VARIANTS = { variants: { open: { opacity: 1 }, closed: { opacity: 0.2 } }, transition: { type: "tween", duration: 0.05 } } as const
+    const Parts = (): JSX.Element => {
+      const panel = createWard({ show: shown, initial: false, animate: () => nameOf(open()) })
+      const following = createWard({ follow: panel, show: shown }, VARIANTS)
+      const own = createWard({ follow: panel, show: shown, inherit: false }, VARIANTS)
+      return (
+        <section>
+          <div data-part="panel" {...panel} />
+          <div data-part="following" {...following} />
+          <div data-part="own" {...own} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Parts />)
+    const drawn = (name: string): number => Number(getComputedStyle(at(host, name)).opacity)
+    await until(() => Math.abs(drawn("following") - 0.2) < 0.01, 1000, "the one that inherits at its leader's closed")
+    expect(drawn("own"), "the one that doesn't, not").toBeCloseTo(1, 2)
+    setOpen(true)
+    flush()
+    await until(() => drawn("following") > 0.99, 1000, "the one that inherits open")
+    setOpen(false)
+    flush()
+    await until(() => Math.abs(drawn("following") - 0.2) < 0.01, 1000, "and closed again")
+    expect(drawn("own"), "the one that doesn't, as it was").toBeCloseTo(1, 2)
+    unmount()
+  })
+
+  it("SO15: a lifted show ward has its whileDrag on while it's lifted", async () => {
+    const [lifted, setLifted] = createSignal(false)
+    const shown = (): boolean => true
+    const Piece = (): JSX.Element => {
+      const piece = createWard({ show: shown, lifted, whileDrag: { opacity: 0.5 }, transition: { type: "tween", duration: 0.05 } })
+      return <div class="so-piece" data-piece {...piece} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    const drawn = (): number => Number(getComputedStyle(piece).opacity)
+    await settle()
+    expect(drawn(), "not lifted").toBeCloseTo(1, 2)
+    setLifted(true)
+    flush()
+    await until(() => drawn() < 0.51, 2000, "its whileDrag on while lifted")
+    setLifted(false)
+    flush()
+    await until(() => drawn() > 0.99, 2000, "and off once let down")
+    unmount()
+  })
+
+  it("SO16: a show ward's layout measures call its onBeforeLayoutMeasure, then its onLayoutMeasure with its box", async () => {
+    const calls: Array<string> = []
+    const [moved, setMoved] = createSignal(false)
+    const shown = (): boolean => true
+    const LEFT = { true: "200px", false: "0px" } as const
+    const Card = (): JSX.Element => {
+      const card = createWard({
+        show: shown,
+        layout: true,
+        layoutDependency: moved,
+        transition: { type: "tween", duration: 0.3, ease: "linear" },
+        onBeforeLayoutMeasure: () => void calls.push("before"),
+        onLayoutMeasure: (box) => void calls.push(`measured ${Math.round(box.x.max - box.x.min)}`),
+        style: () => ({ position: "absolute", top: "50px", left: LEFT[String(moved()) as "true" | "false"], width: "30px", height: "20px" }),
+      })
+      return <div {...card} />
+    }
+    const { unmount } = mount(() => (
+      <div style={{ position: "relative", width: "400px", height: "80px" }}>
+        <Card />
+      </div>
+    ))
+    await settle()
+    calls.length = 0
+    setMoved(true)
+    flush()
+    await until(() => calls.includes("measured 30"), 2000, "measured as it moved")
+    expect(calls.indexOf("before"), "the first before the second").toBeLessThan(calls.indexOf("measured 30"))
+    unmount()
   })
 })

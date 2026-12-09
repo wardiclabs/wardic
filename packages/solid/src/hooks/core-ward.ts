@@ -22,6 +22,7 @@ import type * as Renderer from "@wardic/core/Renderer"
 import * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as CoreRune from "@wardic/core/unstable/Rune"
 import * as Spine from "@wardic/core/unstable/Spine"
+import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import type * as Values from "@wardic/core/Values"
@@ -524,7 +525,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   // Where it starts, as core works it out: what its Starting style draws.
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
-  const start = untrack(() => Spine.startOf(config as Config.SpineConfig, parent, presenceBlocks, untrack))
+  // What it inherits names from, as its node will: its leader's or its tree's for a Variant child, else nothing.
+  const inherited = untrack(() => VariantTree.inheritedContext(config, parent))
+  const start = untrack(() => Spine.startOf(config as Config.SpineConfig, inherited, presenceBlocks, untrack))
   const template = untrack(() => config.transformTemplate)
   // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
   const tag = options.tag
@@ -534,7 +537,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // A drag element's defaults, under the user's style, where it drags: its `drag` read once, as `wardWith` reads it.
   const drag = options.drag
   const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(config, { dragAxis: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
-  const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(config as Config.SpineConfig, parent, false, untrack).initialValues)
+  const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(config as Config.SpineConfig, inherited, false, untrack).initialValues)
 
   // `.with()`'s props, the latest call's: its style over the runes', key by key.
   let given: WardWithProps = {}

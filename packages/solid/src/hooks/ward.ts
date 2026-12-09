@@ -2627,7 +2627,8 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 /**
  * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
  * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, its own
- * settings, its layout, and its drag. A ward with any other goes through `wardWith`, until its step moves it.
+ * settings, its layout and its measures, its drag and its lift, whether it inherits, and its `onUpdate` and
+ * `transformTemplate`. A ward with any other goes through `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2667,6 +2668,12 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "dragPropagation",
   "dragDirectionLock",
   "onMeasureDragConstraints",
+  "lifted",
+  "inherit",
+  "onUpdate",
+  "transformTemplate",
+  "onBeforeLayoutMeasure",
+  "onLayoutMeasure",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
