@@ -568,9 +568,9 @@ const viewOf = (state: State): Config.SpineConfig =>
     },
   })
 
-/** Its parts as its config reads them: each slot as what filled it. */
-const currentOf = (state: State): ReadonlyArray<object> =>
-  Arr.map(state.parts, (part) => UndefinedOr.match(state.fills.get(part), { onUndefined: () => part, onDefined: identity }))
+/** Its parts as its config reads them: each slot as what `fills` has filled it with. */
+const currentOf = (state: State, fills: Map<object, object>): ReadonlyArray<object> =>
+  Arr.map(state.parts, (part) => UndefinedOr.match(fills.get(part), { onUndefined: () => part, onDefined: identity }))
 
 /**
  * Its start now, read untracked, a variant that throws in it reported once: at its `animate` where
@@ -788,12 +788,18 @@ let wardIds = 0
 
 /** A read of `key`, made trackable at its first: noticed as its Atom's value changes. */
 const trackedRead = (state: State, key: string): Tracked => {
-  const known = state.reads.get(key)
+  // Made at its first read (#1124's PR 4, the speed pass): most wards read none.
+  let reads = state.reads
+  if (Predicate.isUndefined(reads)) {
+    reads = new Map()
+    state.reads = reads
+  }
+  const known = reads.get(key)
   if (Predicate.isNotUndefined(known)) return known
   const trigger = state.reactivity.trigger()
   const stop = state.registry().subscribe(state.environment.gate.valueOf(state.id, key), () => trigger.notify())
   const made: Tracked = { trigger, stop }
-  state.reads.set(key, made)
+  reads.set(key, made)
   return made
 }
 
@@ -884,8 +890,14 @@ const Proto = {
 // #1124's PR 4, step 3: a Solid function rune fills its slot in its component's body, and the binding's watch
 // of its `show` may run after its first attach, which would start a leave from a `show` it never had.
 const fillIn = (state: State, part: object, rune: object): void => {
-  state.fills.set(part, rune)
-  state.current = currentOf(state)
+  // Made at its first fill (#1124's PR 4, the speed pass): most wards fill none.
+  let fills = state.fills
+  if (Predicate.isUndefined(fills)) {
+    fills = new Map()
+    state.fills = fills
+  }
+  fills.set(part, rune)
+  state.current = currentOf(state, fills)
   state.keys = Rune.keysGiven(state.current)
   state.changes.notify()
   if (!state.settled) startsShown(state)
@@ -1004,7 +1016,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     setChange: NO_CHANGE[1],
     parts,
     fillsLater: Arr.some(parts, fillsLater),
-    fills: new Map(),
+    fills: undefined,
     current: parts,
     keys: Rune.keysGiven(parts),
     changes: reactivity.trigger(),
@@ -1030,7 +1042,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     attached: undefined,
     listeners: new Map(),
     callbacks: callbacksOf(environment),
-    reads: new Map(),
+    reads: undefined,
     registry: Spine.registryOf(environment.runtime),
     stops: [],
     behaviours: undefined,
@@ -1086,7 +1098,7 @@ export const endUnsafe = (ward: Any): void => {
   state.ended = true
   detachFrom(state)
   Arr.forEach(state.stops, (stop) => stop())
-  Iter.forEach(state.reads.values(), (read) => read.stop())
+  UndefinedOr.map(state.reads, (reads) => Iter.forEach(reads.values(), (read) => read.stop()))
   state.node.dispose()
   // A place it took with its leader as it was made, its node never worked out.
   UndefinedOr.map(state.joined, ({ registration }) => registration.dispose())

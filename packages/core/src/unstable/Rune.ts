@@ -312,14 +312,22 @@ export const across = (words: Words, runes: ReadonlyArray<object>, key: string):
  * own as it's made, each value read live (an accessor's, a getter's, a store's): what a ward that holds its
  * runes reads a key by, reading none none of them gives.
  */
-// #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts. Per ward at make: a loop.
+// #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts, a binding's config of
+// the same list sharing it. Per ward at make: a loop.
 export const keysGiven = (runes: ReadonlyArray<object>): ReadonlySet<string> => {
+  const known = KEYS_GIVEN.get(runes)
+  if (Predicate.isNotUndefined(known)) return known
   const keys = new Set<string>()
   for (const rune of runes) {
     for (const key of Object.keys(rune)) keys.add(key)
   }
+  KEYS_GIVEN.set(runes, keys)
   return keys
 }
+
+/** The keys each list of runes gives, read once a list. */
+// Module state (#460, Q7): a cache keyed by the list it's read of, held weakly.
+const KEYS_GIVEN = new WeakMap<ReadonlyArray<object>, ReadonlySet<string>>()
 
 /** Whether `keys`, those runes give ({@link keysGiven}), give a config's `key`: `transition` given by `followers` too ({@link acrossConfig}). */
 export const configGives = (keys: ReadonlySet<string>, key: string): boolean => {

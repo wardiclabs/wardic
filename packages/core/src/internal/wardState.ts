@@ -4,7 +4,6 @@
  * and its leave's holds (`wardLeave.ts`) read and turn it.
  */
 // #1124's 3b review (Q42): out of `unstable/Ward.ts`, which reads as the data type and its duals.
-import { identity } from "effect/Function"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import type * as Effect from "effect/Effect"
@@ -12,7 +11,6 @@ import type * as Fiber from "effect/Fiber"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
-import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Values from "../Values.ts"
 import type * as AnimationControls from "../unstable/AnimationControls.ts"
 import type * as Config from "../unstable/Config.ts"
@@ -106,7 +104,8 @@ export interface State {
   readonly parts: ReadonlyArray<object>
   /** Whether a slot or a behaviour among its parts fills later. */
   readonly fillsLater: boolean
-  readonly fills: Map<object, object>
+  /** What fills each slot filled so far: made at its first fill. */
+  fills: Map<object, object> | undefined
   /** Its parts, each slot as what filled it: the runes its config is read across. */
   current: ReadonlyArray<object>
   /** The keys its parts give now, read once a list of them: a part's keys are its own as it's made (PR 4's Q20). */
@@ -155,9 +154,10 @@ export interface State {
   exitTarget: unknown
   attached: Attached | undefined
   readonly listeners: Map<string, Listeners>
-  /** Its Environment's callback words, by the event each hears. */
+  /** Its Environment's callback words, by the event each hears: its Environment's own, every ward of it sharing them. */
   readonly callbacks: ReadonlyMap<string, ReadonlyArray<Callback>>
-  readonly reads: Map<string, Tracked>
+  /** Its reads made trackable: made at its first. */
+  reads: Map<string, Tracked> | undefined
   /** Its runtime's Atom registry: what its reads read the gate's outputs from. */
   readonly registry: ReturnType<typeof Spine.registryOf>
   hooks: Spine.AnimationHooks
@@ -202,10 +202,29 @@ export const called = (state: State, callback: Callback, event: unknown): void =
   }
 }
 
-/** Its Environment's callback words, by the event each hears: made once a ward. */
+/** No callback words: an Environment's that calls none. */
+const NO_CALLBACKS: ReadonlyMap<string, ReadonlyArray<Callback>> = new Map()
+
+/** Each Environment's callback words, by the event each hears. */
+// Module state (#460, Q7): a cache keyed by the Environment it's made of, held weakly. #1124's PR 4, the speed
+// pass: made once a ward, a Map of its own each, before.
+const CALLBACKS = new WeakMap<EnvironmentShape, ReadonlyMap<string, ReadonlyArray<Callback>>>()
+
+/** Its Environment's callback words, by the event each hears: made once an Environment, every ward of it sharing them. */
 export const callbacksOf = (environment: EnvironmentShape): ReadonlyMap<string, ReadonlyArray<Callback>> => {
+  const given = environment.callbacks
+  if (Predicate.isUndefined(given)) return NO_CALLBACKS
+  const known = CALLBACKS.get(environment)
+  if (Predicate.isNotUndefined(known)) return known
+  const made = byEventOf(given)
+  CALLBACKS.set(environment, made)
+  return made
+}
+
+/** `callbacks` by the event each hears. */
+const byEventOf = (callbacks: ReadonlyArray<Callback>): ReadonlyMap<string, ReadonlyArray<Callback>> => {
   const byEvent = new Map<string, Array<Callback>>()
-  Arr.forEach(UndefinedOr.match(environment.callbacks, { onUndefined: (): ReadonlyArray<Callback> => [], onDefined: identity }), (callback) => {
+  Arr.forEach(callbacks, (callback) => {
     const known = byEvent.get(callback.event)
     if (Predicate.isNotUndefined(known)) {
       known.push(callback)

@@ -171,11 +171,11 @@ export interface CoreDrag {
 const NO_DRAG: CoreDrag["given"] = {}
 
 /** Its drag's samples, each told to its grips' site where it drags, then to each drag sensor given it (`createDrag(ward)`). */
-const samplesTo = (drag: CoreDrag | undefined, sensors: ReadonlySet<(sample: Drag.Sample) => void>): ((sample: Drag.Sample) => void) => {
+const samplesTo = (drag: CoreDrag | undefined, sensors: () => ReadonlySet<(sample: Drag.Sample) => void> | undefined): ((sample: Drag.Sample) => void) => {
   const site = UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.onDragSample })
   return (sample) => {
     if (Predicate.isNotUndefined(site)) site(sample)
-    Iter.forEach(sensors, (sensor) => sensor(sample))
+    UndefinedOr.map(sensors(), (given) => Iter.forEach(given, (sensor) => sensor(sample)))
   }
 }
 
@@ -789,7 +789,12 @@ const configOf = (parts: () => Parts): StartingConfig =>
  * reader, and in flight (`latest`). One still loading reads as none, and is noted in `pending`: a read with
  * an owner would halt Solid, and one with none just throws.
  */
-const atMaking = (config: StartingConfig, pending: Set<string>, parts: () => Parts): StartingConfig =>
+/** The keys still loading as a ward was made: made at the first. */
+interface Pending {
+  keys: Set<string> | undefined
+}
+
+const atMaking = (config: StartingConfig, pending: Pending, parts: () => Parts): StartingConfig =>
   new Proxy(
     {},
     {
@@ -802,13 +807,18 @@ const atMaking = (config: StartingConfig, pending: Set<string>, parts: () => Par
   ) as StartingConfig
 
 /** `config`'s `key`, as {@link atMaking} reads it: none, read at once, where none of its runes gives it. */
-const readAtMaking = (config: StartingConfig, key: string, pending: Set<string>, parts: () => Parts): unknown => {
+const readAtMaking = (config: StartingConfig, key: string, pending: Pending, parts: () => Parts): unknown => {
   if (!CoreRune.configGives(parts().keys, key)) return undefined
   try {
     return runWithOwner(null, () => untrack(() => latest(() => (config as Readonly<Record<string, unknown>>)[key])))
   } catch (error) {
     if (!(error instanceof NotReadyError)) throw error
-    pending.add(key)
+    let keys = pending.keys
+    if (Predicate.isUndefined(keys)) {
+      keys = new Set()
+      pending.keys = keys
+    }
+    keys.add(key)
     return undefined
   }
 }
@@ -944,7 +954,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   let now = partsWith(parts)
   const config = configOf(() => now)
   // What its making reads of its runes: a key still loading reads as none, and holds its element's render.
-  const pending = new Set<string>()
+  const pending: Pending = { keys: undefined }
   const made = atMaking(config, pending, () => now)
   // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's. Joined as it's
   // made, so its leader counts it from its first Retarget: a function rune's `follow` joins it to none, as a
@@ -968,8 +978,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
   given.live = live
 
-  // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells.
-  const samples = new Set<(sample: Drag.Sample) => void>()
+  // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells: made at the first.
+  let samples: Set<(sample: Drag.Sample) => void> | undefined
   const core = runWithOwner(owner, () =>
     DomWard.makeUnsafe(rune, context, {
       follow,
@@ -1165,8 +1175,14 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const sensed: CoreSensed = {
     listen: (name, listener) => onCore(core, name, (event) => listener.next(payloadOf(name, event) as never)),
     listenSamples: (sensor) => {
-      samples.add(sensor)
-      return () => void samples.delete(sensor)
+      let sensors = samples
+      if (Predicate.isUndefined(sensors)) {
+        sensors = new Set()
+        samples = sensors
+      }
+      const given = sensors
+      given.add(sensor)
+      return () => void given.delete(sensor)
     },
     element,
   }
@@ -1247,7 +1263,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     reactivity,
   })
   Object.assign(given, UndefinedOr.match(drag, { onUndefined: () => NO_DRAG, onDefined: (on) => on.given }), {
-    onDragSample: samplesTo(drag, samples),
+    onDragSample: samplesTo(drag, () => samples),
     transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
     elementStyle: madeStyle,
   })
@@ -1256,12 +1272,12 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // The keys still loading as it was made, read where its element's style is, so the boundary it's under holds
   // it until they land, as `wardWith`'s style holds: its spread, and with it its ref and its attach, wait for
   // them. After that a refetch keeps the last value, and holds nothing.
-  const holding: () => void = Bool.match(pending.size === 0, {
-    onTrue: () => constVoid,
-    onFalse: () => {
+  const holding: () => void = UndefinedOr.match(pending.keys, {
+    onUndefined: () => constVoid,
+    onDefined: (loading) => {
       const loaded = runWithOwner(owner, () =>
         createMemo((): true => {
-          Iter.forEach(pending, (key) => void (config as Readonly<Record<string, unknown>>)[key])
+          Iter.forEach(loading, (key) => void (config as Readonly<Record<string, unknown>>)[key])
           return true
         }, CLIENT_ONLY),
       )

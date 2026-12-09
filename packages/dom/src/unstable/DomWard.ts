@@ -783,23 +783,24 @@ const liftedOf = (given: unknown): (() => boolean) | undefined => {
 const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits) => {
   const stops: Array<() => void> = []
   const own = asGiven(at.given)
-  // Its config as the projection reads it: its layout callbacks told as the ward's events too.
-  const told = new Proxy(
-    {},
-    {
-      get: (_target, key) => {
-        if (key === "onLayoutAnimationStart") return () => at.feed.tell("layoutStart", { subject: state.element })
-        if (key === "onLayoutAnimationComplete") return () => at.feed.tell("layoutComplete", { subject: state.element })
-        return Reflect.get(view(), key)
-      },
-    },
-  ) as WardConfig.WardConfig
   const join = (): void => {
     if (Predicate.isNotUndefined(state.node)) return
     if (Predicate.isUndefined(state.spine)) return
     if (!Feature.wantsLayoutNode(view())) return
     const projection = projectionOf(page, reactivity, own)
     if (Predicate.isUndefined(projection)) return
+    // Its config as the projection reads it: its layout callbacks told as the ward's events too. Made with its
+    // node (#1124's PR 4, the speed pass).
+    const told = new Proxy(
+      {},
+      {
+        get: (_target, key) => {
+          if (key === "onLayoutAnimationStart") return () => at.feed.tell("layoutStart", { subject: state.element })
+          if (key === "onLayoutAnimationComplete") return () => at.feed.tell("layoutComplete", { subject: state.element })
+          return Reflect.get(view(), key)
+        },
+      },
+    ) as WardConfig.WardConfig
     const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity, own))
     const snapshot = state.spine.host().snapshot
     const given = givenOf(state.element)
