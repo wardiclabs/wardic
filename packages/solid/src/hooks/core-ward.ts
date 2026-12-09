@@ -9,6 +9,8 @@
  *   from then (`ElementStyle`), its Live values the ones its element follows (`given.live`).
  * - **Its reads and its events** are core's, handed out as accessors that stand alone, each event's payload
  *   the hooks' own (`element` for core's `subject`), its exits `undefined`, its `ready` kept once told.
+ * - **On a server** no ward is made: its look is `DomWard.starting`'s, written into the markup, which the
+ *   browser's ward hydrates over.
  *
  * Which wards come here is `ward.ts`'s to say, as each is made.
  *
@@ -26,6 +28,8 @@ import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import type * as Values from "@wardic/core/Values"
+import * as DomRenderer from "@wardic/dom/DomRenderer"
+import * as OwnValues from "@wardic/dom/OwnValues"
 import * as Style from "@wardic/dom/Style"
 import * as Svg from "@wardic/dom/Svg"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
@@ -42,18 +46,21 @@ import * as Iter from "effect/Iterable"
 import * as Bool from "effect/Boolean"
 import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
+import * as Option from "effect/Option"
 import * as UndefinedOr from "effect/UndefinedOr"
-import type * as Atom from "effect/reactivity/Atom"
-import { type JSX } from "@solidjs/web"
-import { type Accessor, createComponent, createEffect, createMemo, createSignal, createUniqueId, DEV, getOwner, isPending, latest, NotReadyError, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import * as Atom from "effect/reactivity/Atom"
+import * as Rec from "effect/Record"
+import { type JSX, useHead } from "@solidjs/web"
+import { type Accessor, createComponent, createEffect, createMemo, createSignal, createUniqueId, DEV, getOwner, isHydrating, isPending, latest, NotReadyError, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import * as AppearAnimations from "@wardic/dom/unstable/AppearAnimations"
 import { misuse, refuseExitWhen } from "../diagnostics.ts"
 import type { WardEvents, WardPressInfo, WardSettled } from "../lifecycle.ts"
 import { usePresenceContext } from "../presence.tsx"
-import { useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations, useWardicValueReads } from "../provider.tsx"
+import { appearStyle, useWardicAppear, useWardicNoscript, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations, useWardicValueReads } from "../provider.tsx"
 import { CLIENT_ONLY, CLIENT_ONLY_SYNC, firstCallOwnerHere, reactivityIn } from "../solid-reactivity.ts"
 import { useLayoutGroupId } from "../layout.tsx"
 import { useVariantContext, WardicVariantContext } from "../variant-node.ts"
-import { eachOf, type Listener, onOf, type Waitable, Waiters, whenOf } from "../waiters.ts"
+import { eachOf, type Listener, neverLands, NO_EVENTS, NO_ON, onOf, serverWhen, type Waitable, Waiters, whenOf } from "../waiters.ts"
 import { attributeKeysOf, droppedTransformWarning, secondElement, shareOf, spreadPropsOf, WARD, type WardProps, type WardWithProps } from "../ward.tsx"
 import { useWardContext } from "../ward-context.ts"
 import { useWardicConfig } from "../wardic-config.tsx"
@@ -171,16 +178,39 @@ const samplesTo = (drag: CoreDrag | undefined, sensors: ReadonlySet<(sample: Dra
   }
 }
 
-/** A handle's state, kept on it under {@link HELD}: what its members read. */
-interface Held {
+/**
+ * What a presence or a list reads of a hooks ward core's ward runs, on a server as in a browser: how it's
+ * taken, the list whose row it is, and what it holds of its leave. Kept on it under {@link HELD}.
+ */
+interface Place {
+  /** Its core ward: none on a server, where no ward is made (ADR-0078 decision 9). */
+  readonly core: DomWard.DomWard | undefined
+  /** The element its ref was last handed, followed: none on a server, where no ref is called. */
+  readonly element: Accessor<HTMLElement | undefined>
+  /** How a presence takes it, a ward with no `show` of its own: none for one with a `show`, its function runes' among them. */
+  take: Take | undefined
+  /** The list whose row it is, which its `show` is: what's told of its leave is told to it, as to a presence that took it. */
+  row: TakenState | undefined
+  /** What it was handed on its last leave: let go of as one at its list's word. */
+  readonly letGo: () => void
+  /** Whether the next element it's handed enters afresh, from its `initial`: its presence said so, or its value went. */
+  freshNext: boolean
+  /** Whether it's on an element now. */
+  readonly attached: () => boolean
+  /** Whether it has an exit of its own to leave by, tracked: its `exit`, else its `initial`; none with `exit: false`. */
+  readonly exits: () => boolean
+  /** Its `when` of its own exits, for the presence that took it: pending on a server, where nothing leaves. */
+  readonly exitsWhen: (name: "exitStart" | "exitComplete") => Accessor<unknown>
+}
+
+/** A handle's state in a browser, kept on it under {@link HELD}: what its members read. */
+interface Held extends Place {
   readonly core: DomWard.DomWard
   readonly owner: Owner | null
   readonly provider: (props: { readonly children?: JSX.Element }) => JSX.Element
   readonly read: (key: string) => Accessor<unknown>
   readonly with: (own: WardWithProps) => WardProps
   readonly share: object
-  /** The element its ref was last handed, followed. */
-  readonly element: Accessor<HTMLElement | undefined>
   /** Its waits and listeners, made at the first, with what of core's it hears for them. */
   events: Waiters<HookEvents> | undefined
   heard: Set<string> | undefined
@@ -194,18 +224,6 @@ interface Held {
   reads: Map<string, unknown> | undefined
   settled: Accessor<WardSettled | Failure | undefined> | undefined
   tapped: Accessor<WardPressInfo | undefined> | undefined
-  /** How a presence takes it, a ward with no `show` of its own: none for one with a `show`, its function runes' among them. */
-  take: Take | undefined
-  /** The list whose row it is, which its `show` is: what's told of its leave is told to it, as to a presence that took it. */
-  row: TakenState | undefined
-  /** What it was handed on its last leave: let go of as one at its list's word. */
-  readonly letGo: () => void
-  /** Whether the next element it's handed enters afresh, from its `initial`: its presence said so, or its value went. */
-  freshNext: boolean
-  /** Whether it's on an element now. */
-  readonly attached: () => boolean
-  /** Whether it has an exit of its own to leave by, tracked: its `exit`, else its `initial`; none with `exit: false`. */
-  readonly exits: () => boolean
 }
 
 /** A failed landing, as `settled()`'s memo holds it: read, it throws its error. */
@@ -219,28 +237,31 @@ class Failure {
 /** Where a handle keeps its {@link Held}: on itself, not enumerable, so a spread never sees it. */
 const HELD: unique symbol = Symbol("wardic.hooks.core")
 
-/** A handle's {@link Held}. */
+/** A handle's {@link Held}: a browser's, whose members read it. */
 const heldOf = (ward: object): Held => (ward as { readonly [HELD]: Held })[HELD]
 
-/** Whether `ward` is a hooks ward run by core's ward: what the hooks' own glue leaves alone. */
+/** A handle's {@link Place}, on a server as in a browser. */
+const placeOf = (ward: object): Place => (ward as { readonly [HELD]: Place })[HELD]
+
+/** Whether `ward` is a hooks ward run by core's ward, a server's among them: what the hooks' own glue leaves alone. */
 export const isCoreHookWard = (ward: unknown): boolean => Predicate.hasProperty(ward, HELD)
 
 /** The element a hooks ward core's ward runs is on, followed: none for any other. */
 export const coreElementOf = (ward: unknown): Accessor<HTMLElement | undefined> | undefined => {
   if (!isCoreHookWard(ward)) return undefined
-  return heldOf(ward as object).element
+  return placeOf(ward as object).element
 }
 
-/** The core ward a hooks ward runs on, where it runs on one. */
+/** The core ward a hooks ward runs on, where it runs on one: none on a server. */
 export const coreOf = (ward: unknown): Ward.Any | undefined => {
   if (!isCoreHookWard(ward)) return undefined
-  return heldOf(ward as object).core
+  return placeOf(ward as object).core
 }
 
 /** How a presence takes `ward`, a hooks ward core's ward runs with no `show` of its own, not taken yet: none for any other. */
 const takeOf = (ward: object): Take | undefined => {
   if (!isCoreHookWard(ward)) return undefined
-  const take = heldOf(ward).take
+  const take = placeOf(ward).take
   if (Predicate.isUndefined(take)) return undefined
   if (Predicate.isNotUndefined(take.by)) return undefined
   return take
@@ -255,7 +276,7 @@ export const coreLeaves = (ward: object): boolean => UndefinedOr.match(takeOf(wa
 /** Whether a presence took `ward`, a hooks ward core's ward runs, and how: none where none has. */
 export const coreTakenBy = (ward: object): TakenState | undefined => {
   if (!isCoreHookWard(ward)) return undefined
-  return byOf(heldOf(ward).take)
+  return byOf(placeOf(ward).take)
 }
 
 /** The presence that took a ward by `take`, where one has. */
@@ -265,7 +286,7 @@ const byOf = (take: Take | undefined): TakenState | undefined => {
 }
 
 /** What `held`'s leave is told to: the presence that took it, else the list whose row it is; none for any other. */
-const takerOf = (held: Held): TakenState | undefined => UndefinedOr.match(byOf(held.take), { onUndefined: () => held.row, onDefined: identity })
+const takerOf = (held: Place): TakenState | undefined => UndefinedOr.match(byOf(held.take), { onUndefined: () => held.row, onDefined: identity })
 
 /**
  * Makes `ward`, a hooks ward core's ward runs, a list's row: what's told of its leave is told to `row`, as to a
@@ -274,14 +295,14 @@ const takerOf = (held: Held): TakenState | undefined => UndefinedOr.match(byOf(h
 // #1124's PR 4, Q4's step 4: `createWards`' rows, whose `show` is their list's.
 export const coreRow = (ward: object, row: TakenState): boolean => {
   if (!isCoreHookWard(ward)) return false
-  heldOf(ward).row = row
+  placeOf(ward).row = row
   return true
 }
 
 /** `ward`, a hooks ward core's ward runs, leaves by its own exit alone from here on: what it handed on, and what it took to leave with it, hold it no more. */
 export const coreLetGo = (ward: object): void => {
   if (!isCoreHookWard(ward)) return
-  heldOf(ward).letGo()
+  placeOf(ward).letGo()
 }
 
 /**
@@ -302,26 +323,26 @@ export const coreTake = (ward: object, word: Accessor<boolean>, by: TakenState, 
 /** Whether `ward`, a hooks ward core's ward runs, is on an element now: what a presence's value waits on as it leaves. */
 export const coreAttached = (ward: object): boolean => {
   if (!isCoreHookWard(ward)) return false
-  return heldOf(ward).attached()
+  return placeOf(ward).attached()
 }
 
 /** Whether `ward`, a hooks ward core's ward runs, has an exit of its own to leave by, tracked: none for any other. */
 export const coreExits = (ward: object): boolean => {
   if (!isCoreHookWard(ward)) return false
-  return heldOf(ward).exits()
+  return placeOf(ward).exits()
 }
 
 /** Says the next element `ward`, a hooks ward core's ward runs, is handed enters afresh, from its `initial`. */
 export const coreFresh = (ward: object): void => {
   if (!isCoreHookWard(ward)) return
-  heldOf(ward).freshNext = true
+  placeOf(ward).freshNext = true
 }
 
 /** A hooks ward's `when` of its own exits, core's ward running it, for the presence that took it: its own `when` takes none. */
 export const coreExitsWhen =
   (ward: object) =>
   <E extends "exitStart" | "exitComplete">(name: E): Accessor<HookEvents[E]> =>
-    whenOf(waitableOf(heldOf(ward)), name)
+    placeOf(ward).exitsWhen(name) as Accessor<HookEvents[E]>
 
 const GONE = "The ward went before its next event."
 
@@ -561,7 +582,7 @@ const tappedMemoOf = (held: Held): Accessor<WardPressInfo | undefined> => {
 }
 
 /** The presence whose word `held`'s reads of whether it's shown and mounted are: `createPresence`'s, once it has taken it. */
-const readsBy = (held: Held): TakenState | undefined => {
+const readsBy = (held: Place): TakenState | undefined => {
   const take = held.take
   if (Predicate.isUndefined(take)) return undefined
   if (!take.reads) return undefined
@@ -663,6 +684,7 @@ interface StartingConfig extends WardConfig.WardConfig {
   readonly style?: object | string | undefined
   readonly follow?: unknown
   readonly enter?: boolean | undefined
+  readonly show?: unknown
 }
 
 /** Its runes as one config, each key read across them as core reads it: `parts` as they are now, each slot as what filled it. */
@@ -716,6 +738,16 @@ const styleOver = (own: object | string | undefined, extra: object | string | un
 const stillOn = (other: HTMLElement | undefined, el: HTMLElement): boolean => {
   if (Predicate.isUndefined(other)) return false
   return Bool.and(other !== el, other.isConnected)
+}
+
+/** Whether a ward of `config` has an exit of its own to leave by: its `exit`, else its `initial`; none with `exit: false`. */
+const exitsBy = (config: StartingConfig): boolean => {
+  const own: unknown = config.exit
+  if (own === false) return false
+  if (Predicate.isNotUndefined(own)) return true
+  const initial = config.initial
+  if (initial === false) return false
+  return Predicate.isNotUndefined(initial)
 }
 
 /** Whether `value` is an element: a ref's call, where any other is a spread's. */
@@ -931,14 +963,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     },
     freshNext: false,
     attached: () => Predicate.isNotUndefined(attachedTo),
-    exits: () => {
-      const own: unknown = config.exit
-      if (own === false) return false
-      if (Predicate.isNotUndefined(own)) return true
-      const initial = config.initial
-      if (initial === false) return false
-      return Predicate.isNotUndefined(initial)
-    },
+    exits: () => exitsBy(config),
+    exitsWhen: (name) => whenOf(waitableOf(held), name),
   }
 
   // `"ready"`, kept from its first: a wait asked after it is resolved already (HY2).
@@ -1087,15 +1113,28 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const tag = finished.tag
   const seedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, project(ElementSetup.drawnAtRest(values, false, template)))
   const startingOf = (values: Values.Values): Renderer.Patch => seedOf(values).style
-  const seed = seedOf(start.initialValues)
+  // While the page hydrates, its Starting style is the server's (`DomWard.starting`): the DOM's own projection,
+  // a layout node's drawn at rest, behind the page's `noscript` switch. Solid writes none while it hydrates, so
+  // what's on the element is the server's until the first commit; one written before it writes the same.
+  const hydrating = isHydrating()
+  const noscript = Bool.match(hydrating, { onTrue: useWardicNoscript, onFalse: constUndefined })
+  const layoutNode = Bool.and(hydrating, untrack(() => Spine.isLayoutNode(made as Config.SpineConfig)))
+  const serverSeedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, DomRenderer.project(ElementSetup.drawnAtRest(values, layoutNode, template)))
+  const firstStartingOf = (values: Values.Values): Renderer.Patch =>
+    Bool.match(hydrating, { onTrue: () => Style.forNoscript(serverSeedOf(values).style, noscript), onFalse: () => startingOf(values) })
+  const seed = Bool.match(hydrating, { onTrue: () => serverSeedOf(start.initialValues), onFalse: () => seedOf(start.initialValues) })
+  if (hydrating) {
+    const drawn = ElementSetup.drawnAtRest(start.initialValues, layoutNode, template)
+    ElementSetup.flagStartingStyle(runtime, id, DomRenderer.project(drawn), project(drawn))
+  }
   // A drag element's defaults, under the user's style, where it drags: its `drag` read once, as `wardWith` reads it.
   const drag = finished.drag
   const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(made, { dragAxis: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
   const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(made as Config.SpineConfig, inherited, false, untrack).initialValues)
   const madeStyle = createElementStyle({
     userStyle,
-    starting: seed.style,
-    startingWith: (routed: Values.Values): Renderer.Patch => startingOf({ ...routed, ...start.initialValues }),
+    starting: firstStartingOf(start.initialValues),
+    startingWith: (routed: Values.Values): Renderer.Patch => firstStartingOf({ ...routed, ...start.initialValues }),
     live,
     defaults: dragDefaults,
     base: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.base }),
@@ -1149,6 +1188,11 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
 
 
+  // Off show as the page hydrates: the server's look hid it as its leave hides one (`display: none`), which is
+  // its leave's, not its element's own. That's its user style's, which its leave keeps for its return.
+  const hiddenByServer = Bool.and(hydrating, Bool.not(untrack(() => core.shown())))
+  const ownDisplay = (): string => Option.getOrElse(Option.map(OwnValues.styleValueOf(untrack(userStyle), "display"), String), () => "")
+
   // The first element it was attached to: its mount.
   let mountedOn: HTMLElement | undefined
   const mountTold = (): void => {
@@ -1187,6 +1231,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
         held.freshNext = false
         Bool.match(enters, { onTrue: () => madeStyle.restart(untrack(freshStarting)), onFalse: madeStyle.notFresh })
         const first = Predicate.isUndefined(mountedOn)
+        if (Bool.and(first, hiddenByServer)) el.style.display = ownDisplay()
         mountedOn = el
         attachedTo = el
         // Not untracked: core reads what's its own untracked, and its runes' `ref`s are their authors' to say.
@@ -1213,6 +1258,227 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   // Its attribute keys, an SVG element's by its tag, on it and its spread from here.
   attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
+  Object.defineProperties(self, { style: styleKey, ...attributes })
+  return self
+}
+
+// --- On a server ----------------------------------------------------------------
+
+/** How a presence takes a ward on a server: its word never given there, so its runes' `show` is its own, and it's shown. */
+const serverTake = (): Take => ({ part: {}, drive: constVoid, leaves: false, by: undefined, reads: false })
+
+/** A server's output Atom: nothing is written there, so it stays `undefined`. */
+const NO_OUTPUT: Atom.Atom<unknown> = /*#__PURE__*/ Atom.make<unknown>(undefined)
+
+/** A style value read on a server: an Atom through a server's own registry, an accessor called. */
+const readServerStyle = (value: unknown): unknown => LiveStyle.readLive(value, LiveStyle.serverRegistryOf, untrack)
+
+/** A server ward's `when`: pending, as nothing happens there, refusing its exits as a browser's does. */
+const serverWardWhen = (name: string): Accessor<unknown> => {
+  refuseExitWhen(name)
+  return serverWhen<unknown>()
+}
+
+/** A plain object: a values map, not a name, a list or a function. */
+const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => {
+  if (!Predicate.isObject(value)) return false
+  if (Array.isArray(value)) return false
+  return !Predicate.isFunction(value)
+}
+
+/**
+ * Where a ward of `config` rests while it's hidden, to enter from, as its `show`'s wiring has it: where it
+ * leaves to (its `exit`, else its `initial`), or its `initial` at once where its `exit` goes elsewhere. Its
+ * `animate` where it has nowhere to leave to.
+ */
+const restingTarget = (config: StartingConfig): unknown => {
+  const own: unknown = config.exit
+  const initial: unknown = config.initial
+  // Nowhere to leave to: `exit: false`, or neither an `exit` nor an `initial` to leave by.
+  if (own === false) return config.animate
+  const none = Bool.or(initial === false, Predicate.isUndefined(initial))
+  if (Predicate.isUndefined(own)) {
+    if (none) return config.animate
+    return initial
+  }
+  if (isPlain(initial)) return { ...initial, transition: { duration: 0 } }
+  if (none) return own
+  return initial
+}
+
+/** `style` hidden where it is: `display: none` over it. */
+const hiddenStyle = (style: object | string | undefined): object | string => {
+  if (Predicate.isString(style)) return `${style};display:none`
+  if (isPlain(style)) return { ...style, display: "none" }
+  return { display: "none" }
+}
+
+/**
+ * `parts` as one rune for a server's look, each key read across them as a ward reads it, but those `over`
+ * gives, which are its: a hidden ward's `animate` at rest, `.with()`'s style.
+ */
+const viewOf = (parts: ReadonlyArray<object>, over: Readonly<Record<string, unknown>>): object =>
+  Object.defineProperties(
+    {},
+    Rec.fromIterableWith(Arr.dedupe([...Arr.flatMap(parts, (part) => Object.keys(part)), ...Object.keys(over)]), (key): [string, PropertyDescriptor] => [
+      key,
+      {
+        enumerable: true,
+        get: () => Bool.match(Object.hasOwn(over, key), { onTrue: () => over[key], onFalse: () => CoreRune.across(DomWords.words, parts, key) }),
+      },
+    ]),
+  )
+
+/**
+ * A hooks ward core's ward runs, as a server renders it: no ward is made there (ADR-0078 decision 9). Its
+ * markup's look is `DomWard.starting`'s, from its runes once its function runes have filled their slots: its
+ * Starting style and its Appear slot, with its own style, its drag's and that slot's style over them, and
+ * hidden where its `show` is off. Its function runes are called with it, as in a browser; its reads say
+ * nothing moves, it's shown by its `show` or by the presence that took it; and it takes the hydration id a
+ * browser's takes, so the page hydrates over it.
+ */
+// #1124's PR 4, Q4's step 5: what `wardWith`'s server ward wrote (`serverWard`), the hooks' `show` wiring among it.
+export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWardOptions): HookWard => {
+  const around = useWardicConfig()
+  const presence = usePresenceContext()
+  const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
+  const layoutGroup = UndefinedOr.match(options.group, { onUndefined: useLayoutGroupId, onDefined: (group) => group.id })
+  // The one id a browser's ward takes, so every key after it is the server's.
+  createUniqueId()
+  let take = Bool.match(options.takeable === true, { onTrue: serverTake, onFalse: constUndefined })
+  let parts = withTake(withConfigTransition(runes, around), take)
+  const config = configOf(() => parts)
+  const leader = untrack(() => config.follow)
+  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
+
+  const place: Place = {
+    core: undefined,
+    element: constUndefined,
+    take,
+    row: undefined,
+    letGo: constVoid,
+    freshNext: false,
+    attached: constFalse,
+    exits: () => exitsBy(config),
+    exitsWhen: () => serverWhen<unknown>(),
+  }
+  // Shown: by the presence that took it, where one gives its reads, else by its runes' `show`, which none gives it.
+  const shown = (): boolean => {
+    const by = readsBy(place)
+    if (Predicate.isNotUndefined(by)) return by.shown()
+    const show: unknown = config.show
+    if (Predicate.isFunction(show)) return (show as () => unknown)() !== false
+    return show !== false
+  }
+  const mounted = (): boolean => UndefinedOr.match(readsBy(place), { onUndefined: shown, onDefined: (by) => by.mounted() })
+  const exiting = (): boolean => UndefinedOr.match(readsBy(place), { onUndefined: constFalse, onDefined: (by) => Bool.and(by.mounted(), !by.shown()) })
+
+  // Worked out once its function runes have run.
+  let starting: DomWard.Starting | undefined
+  let withGiven: WardWithProps = {}
+  // What it hands its followers: its variant node's, with its Appear group where it leads one, once it's worked out.
+  const provided = (): VariantTree.WardicVariantContextValue | undefined => UndefinedOr.match(starting, { onUndefined: () => parent, onDefined: (made) => made.appear.provided })
+  const share = Object.defineProperty({ internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup }, "provided", { enumerable: true, get: provided })
+  let spread: WardProps | undefined
+  const self = ((): WardProps | undefined => {
+    if (Predicate.isUndefined(spread)) spread = spreadPropsOf({ ref: { value: constUndefined, enumerable: true }, style: styleKey, ...attributes })
+    return spread
+  }) as HookWard
+  Object.defineProperties(self, {
+    [HELD]: { value: place },
+    [WARD]: { value: share },
+    ref: { value: constUndefined, enumerable: true },
+    Provider: {
+      value: (props: { readonly children?: JSX.Element }): JSX.Element =>
+        createComponent(WardicVariantContext, {
+          get value() {
+            return UndefinedOr.match(provided(), { onUndefined: () => null, onDefined: identity })
+          },
+          get children() {
+            return props.children
+          },
+        }) as JSX.Element,
+    },
+    read: { value: (key: string) => (): unknown => ElementSetup.restingOf(key, UndefinedOr.match(starting, { onUndefined: () => ({}), onDefined: (made) => made.values }), styleOver(config.style, withGiven.style as object | string | undefined), readServerStyle) },
+    atom: { value: (): Atom.Atom<unknown> => NO_OUTPUT },
+    shown: { value: shown },
+    mounted: { value: mounted },
+    exiting: { value: exiting },
+    hold: { value: () => constVoid },
+    // Nothing moves on a server: nothing hovers, presses, drags, is seen or has the focus, and nothing lands.
+    hovering: { value: constFalse },
+    pressing: { value: constFalse },
+    dragging: { value: constFalse },
+    viewing: { value: constFalse },
+    focusing: { value: constFalse },
+    animating: { value: constFalse },
+    settled: { value: constUndefined },
+    tapped: { value: constUndefined },
+    next: { value: neverLands },
+    each: { value: () => NO_EVENTS },
+    when: { value: serverWardWhen },
+    on: { value: NO_ON },
+    // Configurable, so what the hooks add to a spread is on `.with()`'s too (`props.ts`).
+    with: {
+      configurable: true,
+      value: (own: WardWithProps): WardProps => {
+        withGiven = own
+        return spreadPropsOf({ ref: { value: constUndefined, enumerable: true }, style: { value: withLook(own), enumerable: true }, ...attributes })
+      },
+    },
+  })
+
+  // Its function runes, called with it now, each filling its slot: what's read of its runes from here reads them filled.
+  const finished = options.finish(self, (slot, filled) => {
+    parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
+  })
+  if (Bool.not(finished.takeable)) take = undefined
+  place.take = take
+  UndefinedOr.map(take, (taking) => {
+    taking.leaves = Arr.some(parts, givesLeave)
+  })
+  const tag = finished.tag
+  // Hidden where its `show` is off as it renders: at rest where it leaves to, with no entrance to play.
+  const hidden = Bool.not(untrack(shown))
+  const over: Readonly<Record<string, unknown>> = Bool.match(hidden, { onTrue: () => ({ animate: untrack(() => restingTarget(config)) }), onFalse: () => ({}) })
+  const startingOptions: DomWard.StartingOptions = {
+    parent,
+    presence: presence as DomWard.StartingOptions["presence"],
+    // With no entrance (`enter: false`, Q8), at its `animate`, as core starts it.
+    enter: untrack(() => config.enter),
+    noscript: useWardicNoscript(),
+    appear: useWardicAppear(),
+    reducedMotion: WardicConfigValue.settingOf(around),
+    skipAnimations: useWardicSkipAnimations(around)(),
+  }
+  const made = untrack(() => DomWard.starting(viewOf(parts, over), tag, startingOptions))
+  starting = made
+  // A late chunk's root: the chunk's Appear rules go through the head, read once the chunk has rendered.
+  if (made.appear.chunkRoot) UndefinedOr.map(made.appear.state, (state) => useHead(appearStyle(state.chunkCss, state.nonce)))
+  const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(config, { dragAxis: UndefinedOr.match(finished.drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
+  const base = UndefinedOr.match(finished.drag, { onUndefined: constUndefined, onDefined: (on) => on.base })
+  const attributes = attributeKeysOf(made.attrs, Predicate.isNotUndefined(dragDefaults))
+
+  /** Its look for its own style `user`, from `look`, its Starting style: its own over it, its drag's, then its Appear slot's. */
+  const lookOf = (look: Readonly<Record<string, unknown>>, user: object | string | undefined): JSX.CSSProperties => {
+    const css = LiveStyle.split(Bool.match(hidden, { onTrue: () => hiddenStyle(user), onFalse: () => user }), valueReads.ownValues).css
+    // A style with its own `animation` keeps it, and its Appear slot is left out.
+    if (AppearAnimations.setsAnimation(css)) made.appear.veto(AppearAnimations.OWN_ANIMATION)
+    return Style.over(Style.over(Style.over(Style.over(look, css), UndefinedOr.match(base, { onUndefined: constUndefined, onDefined: (style) => style() })), dragDefaults), made.appear.style) as JSX.CSSProperties
+  }
+  // Worked out at its first read, a spread's: what's made after it and before its element renders counts, a grip.
+  let look: JSX.CSSProperties | undefined
+  const lookNow = (): JSX.CSSProperties => {
+    if (Predicate.isUndefined(look)) look = untrack(() => lookOf(made.style, config.style))
+    return look
+  }
+  /** `.with()`'s look: its style over the runes', its routed keys' values under its `initial`, with no Appear slot of its own. */
+  const withLook = (own: WardWithProps): JSX.CSSProperties =>
+    untrack(() => {
+      const user = styleOver(config.style, own.style as object | string | undefined)
+      return lookOf(DomWard.starting(viewOf(parts, { ...over, style: user }), tag, { ...startingOptions, appear: undefined }).style, user)
+    })
+  const styleKey: PropertyDescriptor = { get: lookNow, enumerable: true }
   Object.defineProperties(self, { style: styleKey, ...attributes })
   return self
 }

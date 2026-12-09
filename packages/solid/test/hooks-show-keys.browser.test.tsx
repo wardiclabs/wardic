@@ -73,6 +73,9 @@
 //   turn it round, and it's read again once it's shown.
 // - SO39: a list's row that pops is pinned where it was before the change that took it out, a taller row coming
 //   in above it.
+// - SO40 (a limit, step 5's edge): a list's row never on the page whose item leaves lands no exit, and its ward
+//   ends with the list's owner. `wardWith` keeps it among the list's rows as leaving and tells its `exitStart`;
+//   core's ward has it gone from the list at once and tells nothing.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -1300,6 +1303,41 @@ describe("a list's rows", () => {
     expect(getComputedStyle(a).position, "a out of the flow").toBe("absolute")
     expect(Math.abs(topIn(a) - 20), "a where it was, not below c").toBeLessThan(2)
     unmount()
+  })
+
+  // A limit, the same on both engines: `wardWith` keeps the row among the list's as leaving, and tells its
+  // `exitStart`; core's ward has it gone from the list at once, and tells nothing.
+  it("SO40: a list's row never on the page whose item leaves lands no exit, and its ward ends with the list's owner", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const heard: Array<string> = []
+    let rows!: Accessor<ReadonlyArray<HookWard & { readonly item: string }>>
+    const { unmount } = mount(() => {
+      rows = createWards(items, { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })
+      // Its rows made, and none spread on an element.
+      return <p>{rows().length}</p>
+    })
+    await raf()
+    const a = untrack(rows)[0]!
+    a.on("exitStart", () => void heard.push("exitStart"))
+    a.on("exitComplete", () => void heard.push("exitComplete"))
+    a.next("exitComplete").then(
+      () => void heard.push("next: landed"),
+      () => void heard.push("next: ended"),
+    )
+    setItems(["b"])
+    flush()
+    for (let i = 0; i < 6; i++) await raf()
+    expect(
+      untrack(rows).map((row) => row.item),
+      "b still the list's",
+    ).toContain("b")
+    expect(
+      heard.filter((name) => name !== "exitStart"),
+      "no exit landed, and its ward is there still",
+    ).toEqual([])
+    unmount()
+    await raf()
+    expect(heard.filter((name) => name !== "exitStart")).toEqual(["next: ended"])
   })
 })
 

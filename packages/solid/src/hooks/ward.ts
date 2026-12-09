@@ -36,7 +36,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, isHydrating, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
 import * as Report from "@wardic/dom/Report"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
@@ -56,7 +56,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { coreAttached, type CoreDrag, coreElementOf, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -3009,14 +3009,13 @@ const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as 
 const givesFollow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).follow)
 
 /**
- * Whether core's ward runs a ward of `runes`, as it's made: in a browser, not while the page hydrates, and
- * every rune a function rune (step 3) or written as a config of keys it takes so far. One whose written runes
- * give it a `show` of its own (Q4's step 1); and one with none, which a presence may take (step 2), made under
- * no boundary and following no ward, so far.
+ * Whether core's ward runs a ward of `runes`, as it's made: every rune a function rune (step 3) or written as
+ * a config of keys it takes so far. One whose written runes give it a `show` of its own (Q4's step 1); and
+ * one with none, which a presence may take (step 2), made under no boundary and following no ward, so far.
+ * On a server and while the page hydrates as in a browser (step 5): a server's renders its look, which the
+ * browser's hydrates over.
  */
 const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
-  if (isServer) return false
-  if (isHydrating()) return false
   if (!Arr.every(runes, runsOnCoreRune)) return false
   if (Arr.some(runes, givesShow)) return true
   if (Predicate.isNotUndefined(usePresenceContext())) return false
@@ -3042,7 +3041,9 @@ const lastGiven = <K extends "tag" | "subject" | "pop">(configs: ReadonlyArray<R
 
 /** The tag its Subject's attribute keys render by: a given SVG element's own, else the one its runes name. */
 const tagOn = (onto: WardElement | undefined, configs: ReadonlyArray<RuneConfig>): string | undefined => {
-  if (onto instanceof SVGElement) return onto.localName
+  if (Predicate.isNotUndefined(onto)) {
+    if (onto instanceof SVGElement) return onto.localName
+  }
   return lastGiven(configs, "tag")
 }
 
@@ -3096,13 +3097,15 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
     if (Predicate.isNotUndefined(behaviour)) {
       const keys = keysRuneOf(behaviour, configs)
       if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
-      // At its first settle (Q19), so a listener its runes add later is counted too.
-      if (DEV) {
+      // At its first settle (Q19), so a listener its runes add later is counted too. In a browser alone: a
+      // server's settled effect takes a hydration id the client's doesn't (KH9).
+      if (DEV && !isServer) {
         const given = configs
         onSettledClientOnly(() => warnIfUndragged(behaviour, Arr.some(given, (config) => "drag" in config)))
       }
     }
-    onto = UndefinedOr.map(lastGiven(configs, "subject"), subjectElementOf)
+    // Given its Subject, in a browser alone: a server's markup is whoever rendered it.
+    if (!isServer) onto = UndefinedOr.map(lastGiven(configs, "subject"), subjectElementOf)
     // Its `drag` given as an accessor, read at each gesture's start (Q6), and its grips' site where it drags.
     const axisAt = dragAccessorOf(configs)
     const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => lastDragOf(configs), onDefined: identity })
@@ -3131,7 +3134,11 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
     finish,
   }
   // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
-  const ward = wardFor(configs, () => coreWardOf(parts, options) as Ward)
+  // On a server, its look alone (step 5).
+  const ward = wardFor(configs, () => {
+    if (isServer) return coreServerWardOf(parts, options) as Ward
+    return coreWardOf(parts, options) as Ward
+  })
   // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
   if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
   // The edges it pops by, where it pops: what a list measures its row by as the row starts to leave.

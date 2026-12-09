@@ -1,4 +1,5 @@
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import type * as Ward from "@wardic/core/unstable/Ward"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
@@ -36,6 +37,24 @@ describe("D9: starting", () => {
     const open: PresenceRecord.PresenceContextValue = { register: () => constVoid, blocksInitial: constFalse }
     expect(String(DomWard.starting(rune, "div", { presence: held }).style["opacity"])).toBe("1")
     expect(String(DomWard.starting(rune, "div", { presence: open }).style["opacity"])).toBe("0")
+    // With no entrance of its own, as a ward made with `enter: false`, it starts there too.
+    expect(String(DomWard.starting(rune, "div", { enter: false }).style["opacity"])).toBe("1")
+    expect(String(DomWard.starting(rune, "div", { enter: true }).style["opacity"])).toBe("0")
+  })
+
+  // #1124's PR 4, step 5: what the hooks' server render reads of it, as `wardWith`'s server ward drew it.
+  it("gives an SVG element's attribute keys as attributes, and the values it starts at", () => {
+    const { style, attrs, values } = DomWard.starting({ initial: { cx: 10, opacity: 0.5 } }, "circle")
+    expect(String(attrs["cx"])).toBe("10")
+    expect(style["cx"]).toBeUndefined()
+    expect(values).toEqual({ cx: 10, opacity: 0.5 })
+  })
+
+  it("takes its leader's `initial` name as a Variant child alone: one naming states of its own starts at its own", () => {
+    const leader = VariantTree.serverVariantNode({ variants: { hidden: {}, shown: {} }, initial: "hidden", animate: "shown" }, undefined).provided
+    const variants = { hidden: { opacity: 0.25 }, shown: { opacity: 1 }, lift: { y: -8 } }
+    expect(String(DomWard.starting({ variants }, "div", { parent: leader }).style["opacity"])).toBe("0.25")
+    expect(DomWard.starting({ variants, whileHover: "lift" }, "div", { parent: leader }).style).toEqual({})
   })
 })
 
