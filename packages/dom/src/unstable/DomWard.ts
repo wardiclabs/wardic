@@ -185,6 +185,7 @@ const keysTakenOf = (element: object): boolean => UndefinedOr.match(givenOf(elem
 // --- Its gestures --------------------------------------------------------------
 
 /** Each Feature a ward may bring for itself: a bundler gives each a chunk of its own, fetched when its load first runs. */
+// Its copy in `@wardic/solid`'s hooks/auto.ts (`LOADS`) is deleted with PR 4's switch (#1124).
 const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout" | "colors", Feature.FeatureLoad>> = {
   hover: () => import("./features/Hover.ts").then((m) => m.hover),
   press: () => import("./features/Press.ts").then((m) => m.press),
@@ -294,11 +295,11 @@ const run = (page: Page, watch: Effect.Effect<void, never, Scope.Scope | WardicS
   return () => OwnerScope.close(page.runtime, scope, END_FAILED)
 }
 
-/** `word`'s watcher over its Feature's service: what tells the ward its events. */
 /**
  * `element`'s focus moves from the page's input, each told as its ward's `focusMove`, with whether the page
- * shows it: a focus on it or inside it already, told first. What its ward's focus reads read (#1110's feed).
+ * shows it: a focus on it or inside it already, told first. What its ward's focus reads read.
  */
+// #1110's feed.
 const focusMovesOf = (input: InputSource.InputSource["Service"], element: Element, feed: Ward.Feed): (() => void) => {
   const told = (event: InputSource.FocusLikeEvent): void =>
     feed.tell("focusMove", { subject: element, type: event.type, fromTarget: event.fromTarget !== false, visible: event.visible !== false, staysWithin: event.staysWithin === true })
@@ -306,130 +307,158 @@ const focusMovesOf = (input: InputSource.InputSource["Service"], element: Elemen
   return input.focus(element)(told, constVoid)
 }
 
+/** What a gesture's watch on an element is handed: the page, its Feature's service, and what it tells its ward through. */
+interface Watching {
+  readonly page: Page
+  readonly service: unknown
+  readonly element: Element
+  readonly feed: Ward.Feed
+  readonly config: () => object
+  /** The page's gestures' input, once it's there. */
+  readonly input: () => InputSource.InputSource["Service"] | undefined
+  readonly onDefect: InputFeed.OnDefect
+}
+
+/** A hover's watch: its start and its end, and each move over it a `hover`. */
+const watchHover = ({ page, service, element, feed, onDefect }: Watching): (() => void) =>
+  run(
+    page,
+    (service as Keys.HoverGesture["Service"]).watch(element, {
+      on: (edge: Recognizer.Edge) => {
+        const at = pointerOf(element, GestureInfo.pointInfoOf(edge.event).point, edge.event.raw)
+        if (edge.active) {
+          feed.tell("hoverStart", at)
+          feed.tell("hover", at)
+          return
+        }
+        feed.tell("hoverEnd", at)
+      },
+      onMove: (event: InputSource.PointerLikeEvent) => feed.tell("hover", pointerOf(element, GestureInfo.pointInfoOf(event).point, event.raw)),
+      onDefect,
+    }),
+  )
+
+/** A press's watch: its start, its tap or its cancel, and a drag's or a pan's takeover. */
+const watchPress = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) => {
+  const propagates = (): boolean => Press.tapPropagates((config() as WardConfig.WardConfig).propagate)
+  return run(
+    page,
+    (service as Keys.PressGesture["Service"]).watch(
+      element,
+      {
+        on: (event: Recognizer.PressEvent) => {
+          const info = GestureInfo.pressInfoOf(event, element)
+          const at = { ...pointerOf(element, info.point, event.event.raw), input: info.input }
+          // A press a drag or a pan took over: over, and neither a tap nor a cancel.
+          if (event.phase === "dragged") {
+            feed.tell(Ward.PRESS_TAKEN_OVER, at)
+            return
+          }
+          const name = PRESS_EVENTS[event.phase]
+          if (Predicate.isUndefined(name)) return
+          feed.tell(name, at)
+        },
+        onDefect,
+      },
+      keysTakenOf(element),
+      propagates,
+    ),
+  )
+}
+
+/** A focus's watch: its look's start and end as the page shows a focus, and its moves from the page's input. */
+const watchFocus = ({ page, service, element, feed, config, input, onDefect }: Watching): (() => void) => {
+  const within = Predicate.isNotUndefined((config() as WardConfig.WardConfig).whileFocusWithin)
+  const options = Bool.match(within, { onTrue: () => VISIBLE_FOCUS_WITHIN, onFalse: () => VISIBLE_FOCUS })
+  // Its focus's moves, with whether each is shown: what its focus reads read.
+  const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed) })
+  const stopLook = run(
+    page,
+    (service as Keys.FocusGesture["Service"]).watch(element, options, {
+      on: (has: boolean) => {
+        const focused = UndefinedOr.match(Option.getOrUndefined(Option.fromNullishOr(element.ownerDocument.activeElement)), { onUndefined: () => element, onDefined: identity })
+        if (has) {
+          feed.tell("focusStart", { subject: element, focusedWithin: within, focused })
+          return
+        }
+        feed.tell("focusEnd", { subject: element, focusedWithin: within, focused })
+      },
+      onDefect,
+    }),
+  )
+  return () => {
+    stopMoves()
+    stopLook()
+  }
+}
+
+/** An in-view watch: its entry into the viewport, and its leaving it. */
+const watchInView = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) =>
+  run(
+    page,
+    (service as Keys.InViewGesture["Service"]).watch(element, GestureFeatures.inViewOptionsOf((config() as WardConfig.WardConfig).viewport), {
+      on: (edge: Recognizer.ViewEdge) => {
+        if (edge.active) {
+          feed.tell("viewportEnter", { subject: element, event: edge.raw })
+          return
+        }
+        feed.tell("viewportLeave", { subject: element, event: edge.raw })
+      },
+      onDefect,
+    }),
+  )
+
+/** A pan's watch: its session's start, then its start, each move and its end. */
+const watchPan = ({ page, service, element, feed, onDefect }: Watching): (() => void) => {
+  // Its tree's `transformPagePoint` (Q24), read at each down.
+  const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(element).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
+  return run(
+    page,
+    (service as Keys.PanGesture["Service"]).watch(
+      element,
+      {
+        on: (sample: DragRecognizer.PanSample) => {
+          if (sample.phase === "session") {
+            feed.tell("panSessionStart", pointerOf(element, GestureInfo.pointOfSample(sample).point, sample.raw))
+            return
+          }
+          const name = PAN_EVENTS[sample.phase]
+          if (Predicate.isUndefined(name)) return
+          const info = GestureInfo.dragInfoOf(sample)
+          const at = { ...pointerOf(element, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
+          if (name === "panEnd") {
+            feed.tell(name, { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
+            return
+          }
+          feed.tell(name, at)
+        },
+        onDefect,
+      },
+      { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) },
+    ),
+  )
+}
+
+/** A drag's watch: dom's track ({@link dragOf}). */
+const watchDrag = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) => dragOf(page, service as Keys.DragGesture["Service"], element, feed, config, onDefect)
+
+/** Each gesture's watch over its Feature's service, by its word. */
+const WATCHES: Readonly<Record<Gesture, (watching: Watching) => () => void>> = {
+  hover: watchHover,
+  press: watchPress,
+  focus: watchFocus,
+  inView: watchInView,
+  pan: watchPan,
+  drag: watchDrag,
+}
+
 /** `word`'s watcher over its Feature's service, `input` the page's gestures' input: what tells the ward its events. */
 const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => InputSource.InputSource["Service"] | undefined): Ward.Watcher => {
   const onDefect = (cause: Cause.Cause<unknown>): void => {
     page.runtime.runFork(CoreReport.failure(HANDLER_FAILED, cause))
   }
-  return (subject, feed, config) => {
-    const element = subject as Element
-    if (word === "hover") {
-      const hover = service as Keys.HoverGesture["Service"]
-      return run(
-        page,
-        hover.watch(element, {
-          on: (edge: Recognizer.Edge) => {
-            const at = pointerOf(element, GestureInfo.pointInfoOf(edge.event).point, edge.event.raw)
-            if (edge.active) {
-              feed.tell("hoverStart", at)
-              feed.tell("hover", at)
-              return
-            }
-            feed.tell("hoverEnd", at)
-          },
-          onMove: (event: InputSource.PointerLikeEvent) => feed.tell("hover", pointerOf(element, GestureInfo.pointInfoOf(event).point, event.raw)),
-          onDefect,
-        }),
-      )
-    }
-    if (word === "press") {
-      const press = service as Keys.PressGesture["Service"]
-      const propagates = (): boolean => Press.tapPropagates((config() as WardConfig.WardConfig).propagate)
-      return run(
-        page,
-        press.watch(
-          element,
-          {
-            on: (event: Recognizer.PressEvent) => {
-              const info = GestureInfo.pressInfoOf(event, element)
-              const at = { ...pointerOf(element, info.point, event.event.raw), input: info.input }
-              // A press a drag or a pan took over: over, and neither a tap nor a cancel.
-              if (event.phase === "dragged") {
-                feed.tell(Ward.PRESS_TAKEN_OVER, at)
-                return
-              }
-              const name = PRESS_EVENTS[event.phase]
-              if (Predicate.isUndefined(name)) return
-              feed.tell(name, at)
-            },
-            onDefect,
-          },
-          keysTakenOf(element),
-          propagates,
-        ),
-      )
-    }
-    if (word === "focus") {
-      const focus = service as Keys.FocusGesture["Service"]
-      const within = Predicate.isNotUndefined((config() as WardConfig.WardConfig).whileFocusWithin)
-      const options = Bool.match(within, { onTrue: () => VISIBLE_FOCUS_WITHIN, onFalse: () => VISIBLE_FOCUS })
-      // Its focus's moves, with whether each is shown: what its focus reads read.
-      const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed) })
-      const stopLook = run(
-        page,
-        focus.watch(element, options, {
-          on: (has: boolean) => {
-            const focused = UndefinedOr.match(Option.getOrUndefined(Option.fromNullishOr(element.ownerDocument.activeElement)), { onUndefined: () => element, onDefined: identity })
-            if (has) {
-              feed.tell("focusStart", { subject: element, focusedWithin: within, focused })
-              return
-            }
-            feed.tell("focusEnd", { subject: element, focusedWithin: within, focused })
-          },
-          onDefect,
-        }),
-      )
-      return () => {
-        stopMoves()
-        stopLook()
-      }
-    }
-    if (word === "inView") {
-      const inView = service as Keys.InViewGesture["Service"]
-      return run(
-        page,
-        inView.watch(element, GestureFeatures.inViewOptionsOf((config() as WardConfig.WardConfig).viewport), {
-          on: (edge: Recognizer.ViewEdge) => {
-            if (edge.active) {
-              feed.tell("viewportEnter", { subject: element, event: edge.raw })
-              return
-            }
-            feed.tell("viewportLeave", { subject: element, event: edge.raw })
-          },
-          onDefect,
-        }),
-      )
-    }
-    if (word === "drag") return dragOf(page, service as Keys.DragGesture["Service"], element, feed, config, onDefect)
-    const pan = service as Keys.PanGesture["Service"]
-    // Its tree's `transformPagePoint` (Q24), read at each down.
-    const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(element).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
-    return run(
-      page,
-      pan.watch(
-        element,
-        {
-          on: (sample: DragRecognizer.PanSample) => {
-            if (sample.phase === "session") {
-              feed.tell("panSessionStart", pointerOf(element, GestureInfo.pointOfSample(sample).point, sample.raw))
-              return
-            }
-            const name = PAN_EVENTS[sample.phase]
-            if (Predicate.isUndefined(name)) return
-            const info = GestureInfo.dragInfoOf(sample)
-            const at = { ...pointerOf(element, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
-            if (name === "panEnd") {
-              feed.tell(name, { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
-              return
-            }
-            feed.tell(name, at)
-          },
-          onDefect,
-        },
-        { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) },
-      ),
-    )
-  }
+  const watch = WATCHES[word]
+  return (subject, feed, config) => watch({ page, service, element: subject as Element, feed, config, input, onDefect })
 }
 
 /** Each service's watcher, made once: a ward's watch on its code sees the same watcher until another arrives. */
@@ -592,7 +621,8 @@ const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLEle
 
 // --- Its layout ------------------------------------------------------------------
 
-/** The binding's commits: told after each render that may have moved the page's layout (Q14). */
+/** The binding's commits: told after each render that may have moved the page's layout. */
+// 3b's Q14.
 export type Commits = InputFeed.InputFeed<void>
 
 /** No commits told: a binding whose layout moves only where an element's `layoutDependency` says. */
@@ -862,7 +892,8 @@ type PopBoxOf = () => PresenceController.PopBox | undefined
  * and goes, so a `layout` element beside it moves into or out of its space by animation.
  */
 // The hooks' `popping` and `poppedOf` (`@wardic/solid`'s hooks/ward.ts), told by core as the ward's
-// `exiting` turns (#1124's 3b, 4c-2; 3a's Q6: the Environment's leave says what off show means).
+// `exiting` turns (#1124's 3b, 4c-2; 3a's Q6: the Environment's leave says what off show means). Their copy
+// there is deleted with PR 4's switch (#1124).
 const poppingOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, view: () => PageConfig) => {
   // Which leave it's in: a measure taken for a leave that's over pins nothing.
   let leave = 0
@@ -938,16 +969,31 @@ const isDragged = (drag: unknown): boolean => {
   return drag === "y"
 }
 
-/** The gestures a page ward's own words ask for, its callbacks among them: none until a key is there (Q22). */
+/** Each callback that asks for its gesture, as Motion's do: a pan's alone of its gesture's. Core's `while` keys ask for theirs. */
+const CALLBACK_ASKS: ReadonlyArray<readonly [string, Ward.Word]> = [
+  ["onHoverStart", "hover"],
+  ["onHoverEnd", "hover"],
+  ["onTapStart", "press"],
+  ["onTap", "press"],
+  ["onTapCancel", "press"],
+  ["onPanSessionStart", "pan"],
+  ["onPanStart", "pan"],
+  ["onPan", "pan"],
+  ["onPanEnd", "pan"],
+  ["onViewportEnter", "inView"],
+  ["onViewportLeave", "inView"],
+]
+
+/** The gestures a page ward's own words ask for, its callbacks and its `drag`: none until a key is there. */
+// 3b's Q22.
 const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
-  const c = config as GestureFeatures.GestureWants & { readonly drag?: unknown; readonly onDragStart?: unknown; readonly onDrag?: unknown; readonly onDragEnd?: unknown }
-  const words: Array<Ward.Word> = []
-  if (GestureFeatures.wantsHover(c)) words.push("hover")
-  if (GestureFeatures.wantsPress(c)) words.push("press")
-  if (GestureFeatures.wantsPan(c)) words.push("pan")
-  if (GestureFeatures.wantsInView(c)) words.push("inView")
-  if (isDragged(c.drag)) words.push("drag")
-  return words
+  const c = config as Readonly<Record<string, unknown>>
+  const asked = Arr.flatMap(CALLBACK_ASKS, ([key, word]): ReadonlyArray<Ward.Word> => {
+    if (Predicate.isUndefined(c[key])) return []
+    return [word]
+  })
+  if (!isDragged(c.drag)) return asked
+  return Arr.append(asked, "drag")
 }
 
 // --- The Environment -----------------------------------------------------------
@@ -978,9 +1024,9 @@ const hasColors = (page: Page, given: Given): boolean => {
 
 /**
  * A target that shows a colour only the `colors` Feature reads asks for it, the first time one does: a
- * colour an accessor gives later among them, which no check of the runes as written sees (the hooks'
- * `targeted`, #1106).
+ * colour an accessor gives later among them, which no check of the runes as written sees.
  */
+// The hooks' `targeted` (#1106).
 const targetedOf =
   (page: Page, reactivity: Reactivity.Reactivity) =>
   (values: Values.Values, given: unknown): void => {
@@ -1016,30 +1062,30 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
   // An element animated from code, on the page: through its ward's spine while it has one.
   const animate = DomImperative.scopedAnimate(page, constUndefined, UNWATCHED)
   return {
-  runtime: page.runtime,
-  gate: page.gate,
-  reducedMotion: page.reducedMotion,
-  skipAnimations: page.skipAnimations,
-  positionalKeys: page.positionalKeys,
-  defaultTransition: page.defaultTransition,
-  ownValues: page.ownValues,
-  measuredPairs: page.measuredPairs,
-  // A Variable value's colour only `colors` reads asks for it, and says it's coming: its leg holds for it (#1106).
-  variableValues: Feature.tellingUnreadColors(page.variableValues, () => {
-    servicesOf(page, "colors", options.reactivity, {})
-    return true
-  }),
-  words: DomWords.words,
-  reactivity: options.reactivity,
-  setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
-  gesture: gestureOf(page, options.reactivity),
-  wants: wantsOf,
-  targeted: targetedOf(page, options.reactivity),
-  callbacks: CALLBACKS,
-  animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
-  leave,
-  enter,
-  diagnostics: options.diagnostics,
+    runtime: page.runtime,
+    gate: page.gate,
+    reducedMotion: page.reducedMotion,
+    skipAnimations: page.skipAnimations,
+    positionalKeys: page.positionalKeys,
+    defaultTransition: page.defaultTransition,
+    ownValues: page.ownValues,
+    measuredPairs: page.measuredPairs,
+    // A Variable value's colour only `colors` reads asks for it, and says it's coming: its leg holds for it (#1106).
+    variableValues: Feature.tellingUnreadColors(page.variableValues, () => {
+      servicesOf(page, "colors", options.reactivity, {})
+      return true
+    }),
+    words: DomWords.words,
+    reactivity: options.reactivity,
+    setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
+    gesture: gestureOf(page, options.reactivity),
+    wants: wantsOf,
+    targeted: targetedOf(page, options.reactivity),
+    callbacks: CALLBACKS,
+    animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
+    leave,
+    enter,
+    diagnostics: options.diagnostics,
   }
 }
 

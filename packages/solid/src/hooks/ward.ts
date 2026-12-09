@@ -1187,6 +1187,7 @@ const popTogether = (pop: Pop): void => {
  * says so, and the layout projection told as it comes, pops and goes (a presence tells it the same,
  * `PresenceController`'s `projection.notify()`). Nothing with no `layout` Feature built, or on a server.
  */
+// Deleted with PR 4's switch (#1124), with `poppedOf`: `DomWard`'s pop (`@wardic/dom`) is their copy, which stays.
 const popping = (ward: Ward, made: Joined, state: ShowState, exits: ((now: Seen) => void) | undefined): void => {
   if (Predicate.isUndefined(made.show)) return
   const show = state.shown

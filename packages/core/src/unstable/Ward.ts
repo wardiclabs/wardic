@@ -318,6 +318,8 @@ export type EventName<T extends Takes = Base> = keyof Events<T>
 export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
 
 /** Each gesture event's word: what a listener of it asks for. */
+// A copy of `@wardic/solid`'s lifecycle.ts `GESTURE_OF`, whose use by the hooks is deleted with PR 4's switch
+// (#1124); the 2.x wards keep it.
 const EVENT_WORD: Readonly<Record<string, Word>> = {
   hoverStart: "hover",
   hover: "hover",
@@ -654,10 +656,16 @@ const NO_FOCUS: FocusStates = { on: false, within: false, visible: false }
  * there is, a blur that leaves it taking it off. `Recognizer.focus`'s folds, `visible` and `within`, kept apart.
  */
 const focusAfter = (states: FocusStates, event: FocusMoveEvent): FocusStates => {
-  const on = Bool.match(event.fromTarget, { onTrue: () => event.type === "focus", onFalse: () => states.on })
+  const on = onAfter(states, event)
   if (event.type === "focus") return { on, within: true, visible: event.visible }
   if (event.staysWithin) return { ...states, on }
   return { on, within: false, visible: false }
+}
+
+/** Whether its focus is on it after `event`: its own focus's and blur's say, and one inside it changes nothing. */
+const onAfter = (states: FocusStates, event: FocusMoveEvent): boolean => {
+  if (!event.fromTarget) return states.on
+  return event.type === "focus"
 }
 
 /** Its focus, as `name` moves it: a move its Environment tells, else, where it tells none, its focus look's start and end. */
@@ -1223,7 +1231,8 @@ const fillIn = (state: State, part: object, rune: object): void => {
   state.changes.notify()
 }
 
-/** A behaviour's failure, a defect of its own ward (ADR-0074): reported, and told as its `error`. An interruption, its ward's end, is neither. */
+/** A behaviour's failure, a defect of its own ward: reported, and told as its `error`. An interruption, its ward's end, is neither. */
+// ADR-0074.
 const behaviourFailed = Effect.fnUntraced(function* (state: State, cause: Cause.Cause<unknown>): Effect.fn.Return<void> {
   if (Cause.hasInterruptsOnly(cause)) return
   yield* Report.failure("wardic.ward: a behaviour failed", cause)

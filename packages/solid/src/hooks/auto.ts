@@ -34,6 +34,7 @@ export type AutoFeature = "hover" | "press" | "focus" | "inView" | "pan" | "drag
 const ORDER: ReadonlyArray<AutoFeature> = ["hover", "press", "focus", "inView", "pan", "drag", "layout", "colors"]
 
 /** Each Feature's module: a bundler gives each a chunk of its own, fetched when its load first runs. */
+// Deleted with PR 4's switch (#1124): `DomWard`'s `LOADS` (`@wardic/dom`) is its copy, which stays.
 const LOADS: Readonly<Record<AutoFeature, Feature.FeatureLoad>> = {
   hover: () => import("@wardic/dom/unstable/features/Hover").then((m) => m.hover),
   press: () => import("@wardic/dom/unstable/features/Press").then((m) => m.press),
