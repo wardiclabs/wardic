@@ -1031,3 +1031,86 @@ describe("types", () => {
     })
   })
 })
+
+describe("G32: its own focus beside a focus within", () => {
+  it("turns its `whileFocus` entry as its Environment tells it, and no listener hears it", async () => {
+    const { make, box, feed, frames } = environment({ loaded: ["focus"] })
+    const one = box("a")
+    const ward = make({ initial: { x: 0 }, whileFocusWithin: { x: 5 }, whileFocus: { x: 10 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "focusStart", () => heard.push("start"))
+    Ward.on(ward, "focusEnd", () => heard.push("end"))
+    Ward.attachUnsafe(ward, one)
+    const focus = feed("focus", "a")
+    // Its own focus, then its look's start within: `whileFocus` wins.
+    focus.tell(Ward.OWN_FOCUS, { subject: one, on: true })
+    focus.tell("focusStart", { subject: one, focusedWithin: true, focused: one })
+    await frames(10)
+    expect(one.x).toBeCloseTo(10)
+    // The focus moves inside it: its own goes, its look stays on, and nothing is told.
+    focus.tell(Ward.OWN_FOCUS, { subject: one, on: false })
+    await frames(10)
+    expect(one.x).toBeCloseTo(5)
+    expect(heard).toEqual(["start"])
+  })
+})
+
+describe("G33: what an attach reads", () => {
+  it("what's its own is read untracked, and its `ref`s run as its binding's reactivity finds them, theirs to say", () => {
+    const base = testReactivity().reactivity
+    let depth = 0
+    const counting: Reactivity.Reactivity = {
+      ...base,
+      untrack: (fn) => {
+        depth += 1
+        try {
+          return fn()
+        } finally {
+          depth -= 1
+        }
+      },
+    }
+    const context = Context.make(Ward.Environment, ObjectWard.make(WardicObject.make(), { reactivity: counting }))
+    const reads: Array<string> = []
+    const ward = Ward.makeUnsafe(
+      {
+        animate: () => {
+          reads.push(`animate ${depth > 0}`)
+          return { x: 10 }
+        },
+        ref: () => {
+          reads.push(`ref ${depth > 0}`)
+        },
+      },
+      context,
+    )
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    const animates = reads.filter((read) => read.startsWith("animate"))
+    expect(animates.length, "its `animate` read as it's attached").toBeGreaterThan(0)
+    expect(animates.every((read) => read === "animate true"), "its own, untracked").toBe(true)
+    expect(
+      reads.filter((read) => read.startsWith("ref")),
+      "its ref's, as found",
+    ).toEqual(["ref false"])
+  })
+})
+
+describe("G34: a leader with no entrance", () => {
+  it("hands its followers none: they start where its `animate` names, where one that enters hands its `initial`", async () => {
+    const { make, box, frames } = environment()
+    const leads = { variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open", transition: LINEAR }
+    const follows = { variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }
+    const still = make(leads, { enter: false })
+    const entering = make(leads)
+    const stillFollower = make(follows, { follow: still })
+    const enteringFollower = make(follows, { follow: entering })
+    const [a, b, c, d] = [box("a"), box("b"), box("c"), box("d")]
+    Ward.attachUnsafe(still, a)
+    Ward.attachUnsafe(stillFollower, b)
+    Ward.attachUnsafe(entering, c)
+    Ward.attachUnsafe(enteringFollower, d)
+    await frames(1)
+    expect(b.y, "at its leader's `animate` from the first frame").toBe(5)
+    expect(d.y, "its leader's `initial`, then on its way").toBeLessThan(5)
+  })
+})

@@ -8,7 +8,7 @@ import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import type * as Spine from "../unstable/Spine.ts"
 import type * as VariantTree from "../unstable/VariantTree.ts"
-import type { Word, Watcher, FocusEvent, FocusMoveEvent, Any } from "../unstable/Ward.ts"
+import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, Any } from "../unstable/Ward.ts"
 import { type Attached, type FocusStates, NO_FOCUS, type State, stateOf, tell, across } from "./wardState.ts"
 
 /** Each gesture event's word: what a listener of it asks for. */
@@ -54,6 +54,12 @@ export const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
  */
 export const PRESS_TAKEN_OVER = "pressTakenOver"
 
+/**
+ * What an Environment tells as its Subject's own focus comes or goes while its focus look follows a focus
+ * within it: its `whileFocus` entry turned, and no listener told.
+ */
+export const OWN_FOCUS = "ownFocus"
+
 /** How each gesture event turns the Override stack's entries. */
 export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
   hoverStart: (active) => ({ ...active, hovered: true }),
@@ -64,6 +70,7 @@ export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object
   [PRESS_TAKEN_OVER]: (active) => ({ ...active, pressed: false }),
   focusStart: (active, event) => ({ ...active, focusedWithin: true, focused: (event as FocusEvent).focused === (event as FocusEvent).subject }),
   focusEnd: (active) => ({ ...active, focusedWithin: false, focused: false }),
+  [OWN_FOCUS]: (active, event) => ({ ...active, focused: (event as OwnFocusEvent).on }),
   viewportEnter: (active) => ({ ...active, inView: true }),
   viewportLeave: (active) => ({ ...active, inView: false }),
   dragStart: (active) => ({ ...active, dragged: true, dragging: true }),

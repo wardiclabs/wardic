@@ -133,6 +133,11 @@ export interface Given {
    * binding's that hands a ward the Features it was made with, given at once.
    */
   readonly features?: Feature.FeatureSection | undefined
+  /**
+   * Whether its leave tells the page's layout as it pops and goes, read each time: a presence that took it
+   * and says its leaving values affect no layout tells none. Told where none is given.
+   */
+  readonly affectsLayout?: (() => boolean) | undefined
 }
 
 /** What a ward's tree gave it, as its setup and its gestures read it: nothing, where it gave nothing. */
@@ -239,9 +244,12 @@ const ASKED = new WeakMap<Feature.FeatureRegistry, Map<Loaded, Feature.Own>>()
  * provider's, else one the page's wards brought, its load started the first time one asks for it.
  */
 const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): Context.Context<never> => {
-  const its = UndefinedOr.map(given.features, (section) => section.services())
-  if (Predicate.isNotUndefined(its)) {
+  const own = given.features
+  if (Predicate.isNotUndefined(own)) {
+    const its = own.services()
     if (GestureFeatures.hasService(its, keyOf(word))) return its
+    // A load of its own section's still on its way: what it waits for, with none brought meanwhile.
+    if (own.pending()) return its
   }
   const provided = page.features.services()
   if (GestureFeatures.hasService(provided, keyOf(word))) return provided
@@ -275,8 +283,12 @@ const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity):
  */
 const arrived = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): boolean => {
   if (GestureFeatures.hasService(servicesOf(page, word, reactivity, given), keyOf(word))) return true
+  if (ownPending(given)) return false
   return !broughtOf(page, word, reactivity).pending()
 }
+
+/** Whether a load of a ward's own section is still on its way, tracked: none where it has no section of its own. */
+const ownPending = (given: Given): boolean => UndefinedOr.match(given.features, { onUndefined: constFalse, onDefined: (section) => section.pending() })
 
 /** Each gesture's Feature key. */
 const keyOf = (word: Loaded): Context.Key<unknown, unknown> => KEYS[word] as Context.Key<unknown, unknown>
@@ -325,11 +337,20 @@ const run = (page: Page, watch: Effect.Effect<void, never, Scope.Scope | WardicS
  * shows it: a focus on it or inside it already, told first. What its ward's focus reads read.
  */
 // #1110's feed.
-const focusMovesOf = (input: InputSource.InputSource["Service"], element: Element, feed: Ward.Feed): (() => void) => {
-  const told = (event: InputSource.FocusLikeEvent): void =>
+const focusMovesOf = (input: InputSource.InputSource["Service"], element: Element, feed: Ward.Feed, moved: (event: InputSource.FocusLikeEvent) => void): (() => void) => {
+  const told = (event: InputSource.FocusLikeEvent): void => {
+    moved(event)
     feed.tell("focusMove", { subject: element, type: event.type, fromTarget: event.fromTarget !== false, visible: event.visible !== false, staysWithin: event.staysWithin === true })
+  }
   UndefinedOr.map(input.focusNow, (now) => Option.map(now(element), told))
   return input.focus(element)(told, constVoid)
+}
+
+/** What has the focus in `element`'s document, or in its shadow root: `element` where nothing has. */
+const activeOn = (element: Element): Element => {
+  const active = (element.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement
+  if (Predicate.isNullish(active)) return element
+  return active
 }
 
 /** What a gesture's watch on an element is handed: the page, its Feature's service, and what it tells its ward through. */
@@ -391,29 +412,56 @@ const watchPress = ({ page, service, element, feed, config, onDefect }: Watching
   )
 }
 
-/** A focus's watch: its look's start and end as the page shows a focus, and its moves from the page's input. */
+/**
+ * A focus's watch: its look's start and end as the page shows a focus, within it where `whileFocusWithin`
+ * asks, else on it; its own focus beside a focus within, where `whileFocus` asks too; and its moves from the
+ * page's input. Its look tells each change once: a first end, a focus never shown, tells nothing.
+ */
 const watchFocus = ({ page, service, element, feed, config, input, onDefect }: Watching): (() => void) => {
-  const within = Predicate.isNotUndefined((config() as WardConfig.WardConfig).whileFocusWithin)
+  const given = config() as WardConfig.WardConfig
+  const within = Predicate.isNotUndefined(given.whileFocusWithin)
   const options = Bool.match(within, { onTrue: () => VISIBLE_FOCUS_WITHIN, onFalse: () => VISIBLE_FOCUS })
+  const focus = service as Keys.FocusGesture["Service"]
+  // What took the focus last: within it, what its look's end says had it; on it alone, itself.
+  let last: Element = element
+  const moved = (event: InputSource.FocusLikeEvent): void => {
+    if (Bool.and(within, event.type === "focus")) last = activeOn(element)
+  }
   // Its focus's moves, with whether each is shown: what its focus reads read.
-  const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed) })
+  const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed, moved) })
+  let told = false
   const stopLook = run(
     page,
-    (service as Keys.FocusGesture["Service"]).watch(element, options, {
+    focus.watch(element, options, {
       on: (has: boolean) => {
-        const focused = UndefinedOr.match(Option.getOrUndefined(Option.fromNullishOr(element.ownerDocument.activeElement)), { onUndefined: () => element, onDefined: identity })
+        if (has === told) return
+        told = has
         if (has) {
-          feed.tell("focusStart", { subject: element, focusedWithin: within, focused })
+          if (within) last = activeOn(element)
+          feed.tell("focusStart", { subject: element, focusedWithin: within, focused: last })
           return
         }
-        feed.tell("focusEnd", { subject: element, focusedWithin: within, focused })
+        feed.tell("focusEnd", { subject: element, focusedWithin: within, focused: last })
       },
       onDefect,
     }),
   )
+  // Its own focus, for `whileFocus`, where its look follows a focus within it: its entry, no listener told.
+  const stopOwn = Bool.match(Bool.and(within, Predicate.isNotUndefined(given.whileFocus)), {
+    onTrue: () =>
+      run(
+        page,
+        focus.watch(element, VISIBLE_FOCUS, {
+          on: (on: boolean) => feed.tell(Ward.OWN_FOCUS, { subject: element, on }),
+          onDefect,
+        }),
+      ),
+    onFalse: () => constVoid,
+  })
   return () => {
     stopMoves()
     stopLook()
+    stopOwn()
   }
 }
 
@@ -593,7 +641,7 @@ const setupOf =
     )
     const layout = layoutOf(page, reactivity, state, view, at, commits)
     const ready = readinessOf(page, reactivity, element, at, given, view)
-    const popping = poppingOf(page, at.reactivity, element, view)
+    const popping = poppingOf(page, at.reactivity, element, view, UndefinedOr.match(given.affectsLayout, { onUndefined: () => constTrue, onDefined: identity }))
     const stopInput = inputOf(page, reactivity, element, given, at.reactivity)
     // A keyboard lift, a Reorder item's (ADR-0037): its `whileDrag` on while a key holds it, as a drag has it.
     const lifted = liftedOf(at.reactivity.untrack(() => view().lifted))

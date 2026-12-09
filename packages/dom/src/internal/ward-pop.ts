@@ -75,17 +75,19 @@ type PopBoxOf = () => PresenceController.PopBox | undefined
 /**
  * An element's place in the page's layout as it leaves: out of the flow where its `pop` says, pinned where
  * it was until its leave is over, landed or turned round. The page's layout is told as it pops, comes back
- * and goes, so a `layout` element beside it moves into or out of its space by animation.
+ * and goes, so a `layout` element beside it moves into or out of its space by animation, where its leave
+ * affects the layout (`affectsLayout`, read each time).
  */
 // The hooks' `popping` and `poppedOf` (`@wardic/solid`'s hooks/ward.ts), told by core as the ward's
 // `exiting` turns (#1124's 3b, 4c-2; 3a's Q6: the Environment's leave says what off show means). Their copy
 // there is deleted with PR 4's switch (#1124).
-export const poppingOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, view: () => PopConfig) => {
+export const poppingOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, view: () => PopConfig, affectsLayout: () => boolean) => {
   // Which leave it's in: a measure taken for a leave that's over pins nothing.
   let leave = 0
   let pinned = false
-  // The layout code the page has built: none is brought for this.
+  // The layout code the page has built: none is brought for this. Nothing where its leave affects no layout.
   const told = (): void => {
+    if (!affectsLayout()) return
     UndefinedOr.map(Keys.projectionIn(page.registry.built()), (projection) => projection.notify())
   }
   const back = (): void => {

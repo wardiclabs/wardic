@@ -72,6 +72,11 @@ export interface Options {
    * its node joins with it, and registers no other.
    */
   readonly joined?: Joined | undefined
+  /**
+   * Whether it has an entrance: one with none, which starts where its `animate` is, hands its followers no
+   * `initial` either, so they start where its `animate` names. Yes where it isn't said.
+   */
+  readonly enters?: boolean | undefined
 }
 
 /** A follower's place with the leader it joins: the leader's context, and its registration there. */
@@ -93,6 +98,8 @@ const orchestrates = (config: VariantTree.VariantConfig): boolean => {
  */
 // #1124's PR 4, Q2: a leader's followers are counted at their first slot read (ADR-0007's snapshot).
 export const join = (config: VariantTree.VariantConfig, parent: VariantTree.WardicVariantContextValue | undefined): Joined | undefined => {
+  // With no leader, nothing to join: its config isn't read, a key of it still loading among them.
+  if (Predicate.isUndefined(parent)) return undefined
   if (!orchestrates(config)) return undefined
   return UndefinedOr.map(VariantTree.inheritedContext(config, parent), (context) => ({ context, registration: context.register() }))
 }
@@ -261,7 +268,9 @@ const ownOrchestration = (
     if (Arr.isArray(variant())) return undefined
     return UndefinedOr.map(orchestration(), (t) => t.when)
   }
-  const initial = VariantTree.handedDown<Config.WardicVariantLabels | false>(config, () => VariantTree.initialNameOf(config.initial), () => UndefinedOr.map(parent, (p) => p.initial))
+  // One with no entrance hands its followers none: they start where its `animate` names, as it does.
+  const own = (): Config.WardicVariantLabels | false | undefined => Bool.match(options.enters === false, { onTrue: (): false => false, onFalse: () => VariantTree.initialNameOf(config.initial) })
+  const initial = VariantTree.handedDown<Config.WardicVariantLabels | false>(config, own, () => UndefinedOr.map(parent, (p) => p.initial))
 
   // Each name's orchestration for its followers' keys of that name (Motion's `animateVariant` a name): its
   // own transition's, else the leader's. Kept per name until what it's resolved from changes; a key from no

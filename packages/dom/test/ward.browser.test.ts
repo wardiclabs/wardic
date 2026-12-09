@@ -1034,3 +1034,91 @@ describe("D28: callbacks off", () => {
     expect(told).toEqual(["hoverStart"])
   })
 })
+
+describe("D29: a focus look", () => {
+  it("within, tells one start and one end, each naming what had the focus: a move between two inside it tells nothing, and a first end nothing", async () => {
+    const { context, frames } = harness([focus])
+    const element = box()
+    const one = document.createElement("button")
+    const two = document.createElement("button")
+    element.append(one, two)
+    const names = new Map<object, string>([
+      [one, "one"],
+      [two, "two"],
+      [element, "itself"],
+    ])
+    const ward = DomWard.makeUnsafe({ whileFocusWithin: { opacity: 0.5 } }, context)
+    const told: Array<string> = []
+    Ward.on(ward, "focusStart", (event) => told.push(`start ${names.get(event.focused)}`))
+    Ward.on(ward, "focusEnd", (event) => told.push(`end ${names.get(event.focused)}`))
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    expect(told, "no focus, and nothing told").toEqual([])
+    one.focus()
+    two.focus()
+    two.blur()
+    await frames(1)
+    expect(told).toEqual(["start one", "end two"])
+  })
+
+  it("with `whileFocus` beside it: its own focus draws `whileFocus`'s, and a focus inside it `whileFocusWithin`'s", async () => {
+    const { context, frames } = harness([focus])
+    const element = box()
+    element.tabIndex = 0
+    const inner = document.createElement("button")
+    element.append(inner)
+    const ward = DomWard.makeUnsafe({ initial: { opacity: 0.2 }, whileFocusWithin: { opacity: 0.6 }, whileFocus: { opacity: 1 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    element.focus()
+    await frames(10)
+    expect(Number(getComputedStyle(element).opacity)).toBeCloseTo(1)
+    inner.focus()
+    await frames(10)
+    expect(Number(getComputedStyle(element).opacity)).toBeCloseTo(0.6)
+    inner.blur()
+  })
+})
+
+describe("D30: a ward's own Features on their way", () => {
+  it("are waited for, with none brought meanwhile: its hover works once its own lands", async () => {
+    const h = harness()
+    const element = box()
+    let pending = true
+    let services = Context.empty() as Context.Context<never>
+    const own: Feature.FeatureSection = { services: () => services, pending: () => pending, strict: false }
+    const ward = DomWard.makeUnsafe({ whileHover: { x: 20 } }, h.context, { given: { features: own } })
+    Ward.attachUnsafe(ward, element)
+    await h.frames(1)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await h.frames(1)
+    pointerOver(element)
+    expect(ward.hovering(), "its own still on its way, and none brought").toBe(false)
+    pointerOut(element)
+    services = h.page.registry.build([hover])
+    pending = false
+    await h.frames(1)
+    pointerOver(element)
+    expect(ward.hovering()).toBe(true)
+    pointerOut(element)
+  })
+})
+
+describe("D31: a leave that affects no layout", () => {
+  it("tells the page's layout nothing as it pops: a `layout` element beside it takes its place at once", async () => {
+    const { context, frames } = harness([layout])
+    const [, middle, last] = column()
+    let on = true
+    const ward = DomWard.makeUnsafe({ show: () => on, pop: true, exit: { opacity: 0 }, transition: { type: "tween", duration: 1, ease: "linear" } }, context, {
+      given: { affectsLayout: constFalse },
+    })
+    const beside = DomWard.makeUnsafe({ layout: true, transition: { type: "tween", duration: 0.3, ease: "linear" } }, context)
+    Ward.attachUnsafe(ward, middle)
+    Ward.attachUnsafe(beside, last)
+    await frames(2)
+    const to = drawnTop(middle)
+    on = false
+    await frames(6)
+    expect(drawnTop(last)).toBeCloseTo(to)
+  })
+})

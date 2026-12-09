@@ -97,7 +97,8 @@ export interface Base {
 /**
  * What an Environment tells its ward through: each event of a gesture, or of a word of its own, by its
  * name, as it happens. A gesture's event turns the ward's state where it turns one; so does a press a drag
- * or a pan took over ({@link PRESS_TAKEN_OVER}), which tells no listener.
+ * or a pan took over ({@link PRESS_TAKEN_OVER}), and its own focus beside a focus within it
+ * ({@link OWN_FOCUS}), which tell no listener.
  */
 export interface Feed {
   readonly tell: (name: string, event: object) => void
@@ -257,6 +258,11 @@ export interface FocusEvent extends SubjectEvent {
   readonly focused: object
 }
 
+/** Its Subject's own focus, come or gone, told beside a focus within it that its focus look follows. */
+export interface OwnFocusEvent extends SubjectEvent {
+  readonly on: boolean
+}
+
 /** Which gestures were on, by their words. */
 export interface Gestures {
   readonly hover: boolean
@@ -334,8 +340,9 @@ export type EventName<T extends Takes = Base> = keyof Events<T>
 /** Every event any ward may tell: what a listener named before its ward is checked against. */
 export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
 
-// What an Environment tells as a drag or a pan takes a press over: its gestures' module's.
-export { PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
+// What an Environment tells as a drag or a pan takes a press over, and as its Subject's own focus turns
+// beside a focus within it: its gestures' module's.
+export { OWN_FOCUS, PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
 
 // --- The data type -----------------------------------------------------------------
 
@@ -904,6 +911,7 @@ const settleNow = (state: State): void => {
     failures: state.failures,
     leaving: () => state.exiting,
     joined,
+    enters: !state.blocked,
   })
   state.parent = state.node.inherited
   // What it hands its followers for its gestures follows its own: bound before any follower reads it.
@@ -1134,9 +1142,24 @@ const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, s
  * `ref`s run while it's on show. A ward already on a Subject moves: its last Subject's spine ends, and its
  * `ref`s are undone once the new one's have run. Its motion carries on from where it is, unless `fresh`
  * says start afresh. Hands back its detach.
+ *
+ * What it reads of itself as it's attached is read untracked; its `ref`s run as its binding's reactivity
+ * finds them, a read in one theirs to say.
  */
 export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions = {}): (() => void) => {
   const state = stateOf(ward)
+  const { attached, last } = state.reactivity.untrack(() => attachOn(state, ward, subject, options))
+  if (state.mounted) attached.undoRefs = runRefs(state, subject)
+  // A moved ward's last Subject: its `ref`s undone once the new one's have run.
+  if (Predicate.isNotUndefined(last)) undoRefsOf(last)
+  return () => {
+    if (state.attached !== attached) return
+    detachFrom(state)
+  }
+}
+
+/** {@link attachUnsafe} up to its `ref`s: its Subject's setup, spine, watches and gestures, and the Subject it was on. */
+const attachOn = (state: State, ward: Any, subject: object, options: AttachOptions): { readonly attached: Attached; readonly last: Attached | undefined } => {
   // Its first attach is a first need of its controls, its node and its start.
   settle(state)
   const environment = state.environment
@@ -1288,13 +1311,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     stopGate()
   }
   Iter.forEach(state.wanted, (word) => watchWord(state, attached, word))
-  if (state.mounted) attached.undoRefs = runRefs(state, subject)
-  // A moved ward's last Subject: its `ref`s undone once the new one's have run.
-  if (Predicate.isNotUndefined(last)) undoRefsOf(last)
-  return () => {
-    if (state.attached !== attached) return
-    detachFrom(state)
-  }
+  return { attached, last }
 }
 
 /**
