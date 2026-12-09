@@ -1112,7 +1112,7 @@ export const starting = (rune: object, tag: string | undefined, options: Startin
     {
       get: (_target, key) => {
         if (!Predicate.isString(key)) return undefined
-        return Rune.across(DomWords.words, parts, key)
+        return Rune.acrossConfig(DomWords.words, parts, key)
       },
     },
   ) as PageConfig

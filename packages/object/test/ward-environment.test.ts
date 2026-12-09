@@ -791,6 +791,39 @@ describe("G25: a ward's settings, told to its setup", () => {
   })
 })
 
+describe("G26: a leader's `followers`", () => {
+  it("its stagger and where it starts from time its followers: the last first, the next a stagger on", async () => {
+    const { make, box, frames } = environment()
+    const leader = make({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open", followers: { stagger: 0.1, from: "last" }, transition: LINEAR })
+    const follows = { variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }
+    const first = make(follows, { follow: leader })
+    const second = make(follows, { follow: leader })
+    const [led, one, two] = [box("a"), box("b"), box("c")]
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(first, one)
+    Ward.attachUnsafe(second, two)
+    await frames(4)
+    expect(one.y).toBe(0)
+    expect(two.y).toBeGreaterThan(0)
+    await frames(20)
+    expect([one.y, two.y]).toEqual([5, 5])
+  })
+
+  it("a variant's own `followers` time its followers as it's named: the leader first", async () => {
+    const { make, box, frames } = environment()
+    const leader = make({ variants: { open: { x: 10, followers: { order: "leader-first" } }, closed: { x: 0 } }, initial: "closed", animate: "open", transition: LINEAR })
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const [led, following] = [box("a"), box("b")]
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(3)
+    expect(led.x).toBeGreaterThan(0)
+    expect(following.y).toBe(0)
+    await frames(20)
+    expect([led.x, following.y]).toEqual([10, 5])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

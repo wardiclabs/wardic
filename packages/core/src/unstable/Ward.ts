@@ -709,7 +709,23 @@ const viewKey = (state: State, key: string): unknown => {
   if (key === "controlled") {
     if (Predicate.isNotUndefined(state.controls)) return true
   }
-  return across(state, key)
+  // `followers` read into `transition`, and each variant's into its own.
+  return Rune.acrossConfig(state.environment.words, state.current, key)
+}
+
+/** Whether its runes give `key` as its config reads it: `transition` given by `followers` too. */
+const givesKey = (state: State, key: string): boolean => {
+  if (Arr.some(state.current, (part) => Object.prototype.propertyIsEnumerable.call(part, key))) return true
+  if (key !== "transition") return false
+  return givesKey(state, "followers")
+}
+
+/** Its config's keys: its runes' own, and `transition` where `followers` gives it. */
+const keysOf = (state: State): ReadonlyArray<string> => {
+  const keys = Arr.dedupe(Arr.flatMap(state.current, (part) => Object.keys(part)))
+  if (!Arr.contains(keys, "followers")) return keys
+  if (Arr.contains(keys, "transition")) return keys
+  return Arr.append(keys, "transition")
 }
 
 /** Its config, read across its runes at each read: {@link viewKey}'s. */
@@ -724,9 +740,9 @@ const viewOf = (state: State): Config.SpineConfig =>
       if (key === "controlled") {
         if (Predicate.isNotUndefined(state.controls)) return true
       }
-      return Arr.some(state.current, (part) => Object.prototype.propertyIsEnumerable.call(part, key))
+      return givesKey(state, key)
     },
-    ownKeys: () => Arr.dedupe(Arr.flatMap(state.current, (part) => Object.keys(part))),
+    ownKeys: () => keysOf(state),
     getOwnPropertyDescriptor: (_target, key) => {
       if (!Predicate.isString(key)) return undefined
       return { enumerable: true, configurable: true, value: viewKey(state, key) }
@@ -787,6 +803,19 @@ const retargetTo = (attached: Attached, resolution: Spine.Resolution): boolean =
   attached.targeted(resolution.resolved)
   attached.spine.retarget(resolution)
   return true
+}
+
+/**
+ * A watch of its node's `when` gate (ADR-0007): the Retarget it held, a follower's until its leader
+ * settles or a leader's until its followers have, made again as the gate opens. None for a node whose
+ * gate never shuts.
+ */
+const gateWatchOf = (state: State, start: () => void): (() => void) => {
+  const canStart = state.node.canStart
+  if (canStart === constTrue) return constVoid
+  return state.environment.reactivity.watch(canStart, (open) => {
+    if (open) start()
+  })
 }
 
 /** Its `ref`s on `subject`, their undoing handed back. */
@@ -1576,12 +1605,17 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     attached.last = undefined
     retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
   }
-  attached.stopWatch = environment.reactivity.watch(
+  const stopTarget = environment.reactivity.watch(
     () => targetOf(state),
     (resolution) => {
       retargetTo(attached, resolution)
     },
   )
+  const stopGate = gateWatchOf(state, () => waiting.start())
+  attached.stopWatch = () => {
+    stopTarget()
+    stopGate()
+  }
   Iter.forEach(state.wanted, (word) => watchWord(state, attached, word))
   if (state.mounted) attached.undoRefs = runRefs(state, subject)
   // A moved ward's last Subject: its `ref`s undone once the new one's have run.
