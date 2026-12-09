@@ -37,6 +37,15 @@ export interface Reactivity {
    */
   readonly watch: <A>(accessor: Accessor<A>, onChange: (value: A) => void) => () => void
   /**
+   * Calls `onChange` with each later value of `accessor`, not its first, for as long as the scope this
+   * reactivity is made under: with no stop and no root of its own, it ends as that scope ends, and a re-run of
+   * the computation it's made in leaves it. A ward made with a reactivity of its own (`Ward.MakeOptions`'
+   * `reactivity`) watches what it watches for its whole life with it. Omitted, {@link watchScopedOf} makes one
+   * of `watch`.
+   */
+  // #1124's PR 4, Q24: no root, and no stop kept, for each watch a ward ends only as it ends.
+  readonly watchScoped?: ScopedWatch | undefined
+  /**
    * A derived value, worked out again as what it reads changes, handed its last value, and kept where
    * `equals` says the new one is the same: a memo, read where its readers read. Omitted, {@link memoOf}
    * works it out afresh at each read.
@@ -49,6 +58,9 @@ export interface Reactivity {
    */
   readonly signal?: (<A>(initial: A) => readonly [Accessor<A>, (value: A) => void]) | undefined
 }
+
+/** A watch that ends with the scope it's made in: `onChange` called with each later value of `accessor`. */
+export type ScopedWatch = <A>(accessor: Accessor<A>, onChange: (value: A) => void) => void
 
 /** A memo's options. */
 export interface MemoOptions<A> {
@@ -104,6 +116,18 @@ export const signalOf = (reactivity: Reactivity): (<A>(initial: A) => readonly [
         ]
       },
   })
+
+/**
+ * `reactivity`'s scoped watch, else one made of its `watch`: each stop kept in `stops`, for whatever ends the
+ * scope to call.
+ */
+export const watchScopedOf = (reactivity: Reactivity, stops: Array<() => void>): ScopedWatch => {
+  const scoped = reactivity.watchScoped
+  if (Predicate.isNotUndefined(scoped)) return scoped
+  return (accessor, onChange) => {
+    stops.push(reactivity.watch(accessor, onChange))
+  }
+}
 
 /**
  * The binding's reactivity, as a service: what a binding provides once, for every Environment it runs, and

@@ -1080,24 +1080,40 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   state.joining = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: provided })
   state.joined = reactivity.untrack(() => VariantNode.join(state.view, state.joining))
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
+  const own = Predicate.isNotUndefined(options.reactivity)
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on: where one can be.
   if (asksLater(state)) {
-    state.stops.push(
-      reactivity.watch(
-        () => {
-          state.changes.track()
-          return Arr.join(askedOf(state), ",")
-        },
-        () => Arr.forEach(askedOf(state), (word) => ask(state, word)),
-      ),
+    watchForLife(
+      state,
+      own,
+      () => {
+        state.changes.track()
+        return Arr.join(askedOf(state), ",")
+      },
+      () => Arr.forEach(askedOf(state), (word) => ask(state, word)),
     )
   }
   // Its `show`: off at the start is off with no leave.
   const on = reactivity.untrack(() => shownNow(state))
   state.shown = on
   state.mounted = on
-  state.stops.push(reactivity.watch(() => shownNow(state), (now) => showTurned(state, now)))
+  watchForLife(state, own, () => shownNow(state), (now) => showTurned(state, now))
   return ward
+}
+
+/**
+ * A watch for its whole life: its own reactivity's scoped watch, which ends with it, where its maker gave it
+ * one (`own`); else a watch its end stops. Its Environment's reactivity outlives it, and so would a scoped
+ * watch of that.
+ */
+// #1124's PR 4, Q24: no root, and no stop kept, for its `show`'s and its asks' watches on the hooks. Per ward at
+// make: statements.
+const watchForLife = <A>(state: State, own: boolean, accessor: Reactivity.Accessor<A>, onChange: (value: A) => void): void => {
+  if (own) {
+    Reactivity.watchScopedOf(state.reactivity, state.stops)(accessor, onChange)
+    return
+  }
+  state.stops.push(state.reactivity.watch(accessor, onChange))
 }
 
 /** End a ward {@link makeUnsafe} made: off its Subject, its watches and its behaviours ended. */

@@ -123,7 +123,7 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
       }
       await later()
     }
-    return { context, frames, recheck, notices, offShow: runtime.offShow, ...FORMS[form](context) }
+    return { context, frames, recheck, notices, reactivity, offShow: runtime.offShow, ...FORMS[form](context) }
   }
 
   describe.each(["unsafe", "effect"] as const)("through the %s forms", (form) => {
@@ -448,6 +448,23 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect([offShow(still), offShow(bare)]).toEqual([true, true])
         expect([stays.mounted(), shows.mounted()]).toEqual([false, false])
       })
+
+      it("its own reactivity giving no scoped watch, its show is watched through `watch`, stopped as it ends", async () => {
+        const { make, attach, frames, recheck, reactivity } = harness(form)
+        let on = true
+        const log: Array<string> = []
+        const ward = make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { reactivity })
+        Ward.on(ward, "exitStart", () => log.push("exitStart"))
+        attach(ward, subject())
+        await frames(2)
+        on = false
+        await frames(1)
+        expect(log).toEqual(["exitStart"])
+        Ward.endUnsafe(ward)
+        on = true
+        recheck()
+        expect(ward.shown()).toBe(false)
+      })
     })
 
     describe("W7: events, in three forms", () => {
@@ -553,6 +570,30 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         Ward.attachUnsafe(Ward.makeUnsafe({ animate: { x: 1 } }, first), one)
         Ward.attachUnsafe(Ward.makeUnsafe({ animate: { y: 1 } }, second), one)
         expect(reported).toEqual(["WARDIC_SUBJECT_HAS_A_WARD"])
+      }),
+    )
+
+    it.effect("a ward's watches for its life are its own reactivity's scoped ones: its Environment's, which outlives it, are stopped at its end", () =>
+      Effect.gen(function* () {
+        const { reactivity, recheck } = testReactivity()
+        const scopedWatches: Array<string> = []
+        const scoped: Reactivity.Reactivity = {
+          ...reactivity,
+          watchScoped: (accessor, onChange) => {
+            scopedWatches.push("made")
+            reactivity.watch(accessor, onChange)
+          },
+        }
+        const context = yield* Layer.build(under.runtime().layer.pipe(Layer.provide(bindingOf(scoped))))
+        let on = true
+        const ownWard = Ward.makeUnsafe({ show: () => on }, context, { reactivity: scoped })
+        expect(scopedWatches).toEqual(["made"])
+        const environments = Ward.makeUnsafe({ show: () => on }, context)
+        expect(scopedWatches).toEqual(["made"])
+        Ward.endUnsafe(environments)
+        on = false
+        recheck()
+        expect([ownWard.shown(), environments.shown()]).toEqual([false, true])
       }),
     )
 

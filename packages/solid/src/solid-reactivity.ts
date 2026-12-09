@@ -12,6 +12,9 @@
  *   computation it's made in (a 1.x root outlived it), and a `style` re-run must not end a Live
  *   value's watch. Nor detached: Solid 2 refuses a root with no owner inside an effect's apply,
  *   where a ward mounts.
+ * - A scoped watch, one that lives as long as its ward, is an effect under the ward's owner itself, with
+ *   no root and no stop: a re-run of the computation it's made in leaves it, as it leaves a root, and it
+ *   ends as the ward's owner does.
  *
  * @module
  */
@@ -144,6 +147,21 @@ const watchIn =
         return dispose
       }, CLIENT_ONLY))
 
+/**
+ * A watch under `owner` itself, no root of its own, ended with it: a ward's for its life. What its `onChange`
+ * reads isn't followed, read untracked, as a watch's is.
+ */
+// #1124's PR 4, Q24: a root and its dispose a watch, kept for the ward's life, where nothing stops it sooner.
+const watchScopedIn =
+  (owner: Owner | null): Reactivity.ScopedWatch =>
+  (accessor, onChange) => {
+    runWithOwner(owner, () => {
+      createEffect(accessor, (value) => {
+        untrack(() => onChange(value))
+      }, CLIENT_ONLY_DEFERRED)
+    })
+  }
+
 /** Solid 2's reactive primitives, made under `owner`. */
 export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
   untrack,
@@ -151,6 +169,7 @@ export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
   signal: signalIn(owner),
   trigger: triggerOf,
   watch: watchIn(owner),
+  watchScoped: watchScopedIn(owner),
 })
 
 /**
