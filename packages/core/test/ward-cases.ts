@@ -488,6 +488,30 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
     })
 
     describe("W7: events, in three forms", () => {
+      it("a listener added as an event is told is told it too, beside the one told or in its place", async () => {
+        const { make, attach, frames } = harness(form)
+        let on = true
+        const log: Array<string> = []
+        const ward = make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR })
+        const later = (): number => log.push("later")
+        const instead = (): number => log.push("instead")
+        // Told `exitStart`, the first adds one beside it; told `exitComplete`, the first goes, one in its place.
+        Ward.on(ward, "exitStart", () => {
+          log.push("first")
+          Ward.on(ward, "exitStart", later)
+        })
+        const stop = Ward.on(ward, "exitComplete", () => {
+          log.push("alone")
+          stop()
+          Ward.on(ward, "exitComplete", instead)
+        })
+        attach(ward, subject())
+        await frames(2)
+        on = false
+        await frames(10)
+        expect(log).toEqual(["first", "later", "alone", "instead"])
+      })
+
       it.effect("on returns a stop; listen ends with its Scope; events is a Stream", () =>
         Effect.gen(function* () {
           const { make, attach, frames } = harness(form)

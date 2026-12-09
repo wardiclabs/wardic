@@ -58,7 +58,7 @@ import type * as WardDiagnostics from "./WardDiagnostics.ts"
 import { dual } from "../internal/dual.ts"
 import { EVENT_WORD, CORE_ASKS, turned, activeOf, gestureStatesOf, activeRead, startWord, watchCodes, ask, askedOf } from "../internal/wardGestures.ts"
 import { stopWaiting, nextLeave, ownExitLanded, holdOf, turnsRound } from "../internal/wardLeave.ts"
-import { STATE, type Listeners, type Tracked, type Attached, NO_FOCUS, type State, stateOf, tell, callbacksOf, across } from "../internal/wardState.ts"
+import { STATE, type Listener, type Tracked, type Attached, NO_FOCUS, type State, stateOf, tell, callbacksOf, across } from "../internal/wardState.ts"
 
 // --- What it takes of its Environment ------------------------------------------------------
 
@@ -734,6 +734,7 @@ const showTurned = (state: State, on: boolean): void => {
 const heard = (state: State, name: string): boolean => {
   const listeners = state.listeners.get(name)
   if (Predicate.isNotUndefined(listeners)) {
+    if (Predicate.isFunction(listeners)) return true
     if (listeners.size > 0) return true
   }
   return state.callbacks.has(name)
@@ -1485,22 +1486,41 @@ export const fill: {
 /** `f` told each `name` from now on: the gesture it's of watched from now on. Hands back its stop. */
 const onUnsafe = (self: Any, name: string, f: (event: never) => void): (() => void) => {
   const state = stateOf(self)
-  const known = state.listeners.get(name)
-  const listeners: Listeners = UndefinedOr.match(known, {
-    onUndefined: () => {
-      const made: Listeners = new Set()
-      state.listeners.set(name, made)
-      return made
-    },
-    onDefined: identity,
-  })
-  const listener = f as (event: unknown) => void
-  listeners.add(listener)
+  const listener = f as Listener
+  listenerOn(state, name, listener)
   const word = EVENT_WORD[name]
   if (Predicate.isNotUndefined(word)) ask(state, word)
-  return () => {
-    listeners.delete(listener)
+  return () => listenerOff(state, name, listener)
+}
+
+/** `listener` among `name`'s: the one alone where it's the first, a Set of them from the second (a listener given twice is one). */
+const listenerOn = (state: State, name: string, listener: Listener): void => {
+  const known = state.listeners.get(name)
+  if (Predicate.isUndefined(known)) {
+    state.listeners.set(name, listener)
+    return
   }
+  if (!Predicate.isFunction(known)) {
+    known.add(listener)
+    return
+  }
+  if (known === listener) return
+  const made: Set<Listener> = new Set()
+  made.add(known)
+  made.add(listener)
+  state.listeners.set(name, made)
+}
+
+/** `listener` no longer among `name`'s. */
+const listenerOff = (state: State, name: string, listener: Listener): void => {
+  const known = state.listeners.get(name)
+  if (known === listener) {
+    state.listeners.delete(name)
+    return
+  }
+  if (Predicate.isUndefined(known)) return
+  if (Predicate.isFunction(known)) return
+  known.delete(listener)
 }
 
 /**

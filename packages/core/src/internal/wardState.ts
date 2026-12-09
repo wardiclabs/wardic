@@ -26,8 +26,13 @@ import type { Word, Feed, Callback, EnvironmentShape, SubjectEvent, Any, Watcher
 /** Where a ward keeps what it works with: not enumerable. */
 export const STATE: unique symbol = Symbol.for("@wardic/core/Ward/state")
 
-/** One event's listeners, each called inside the ward's own dispatch. */
-export type Listeners = Set<(event: unknown) => void>
+/** A listener of one of a ward's events, called inside the ward's own dispatch. */
+export type Listener = (event: unknown) => void
+
+/** One event's listeners: the one alone until a second comes, then a Set of them, each called inside the ward's own dispatch. */
+// #1124's PR 4, the second speed pass: most of a ward's events have one listener, its binding's, and each kept a
+// Set for the ward's life.
+export type Listeners = Listener | Set<Listener>
 
 /** A read made trackable: its notice, and its stop. */
 export interface Tracked {
@@ -184,10 +189,39 @@ export const stateOf = (ward: Any): State => (ward as unknown as { readonly [STA
 /** Tell `event` to every listener of `name`, then to the callbacks its runes give for it. */
 export const tell = (state: State, name: string, event: unknown): void => {
   const listeners = state.listeners.get(name)
-  if (Predicate.isNotUndefined(listeners)) Iter.forEach(listeners, (listener) => listener(event))
+  if (Predicate.isNotUndefined(listeners)) toldTo(state, name, listeners, event)
   const callbacks = state.callbacks.get(name)
   if (Predicate.isUndefined(callbacks)) return
   Arr.forEach(callbacks, (callback) => called(state, callback, event))
+}
+
+/**
+ * `event` told to `listeners`, `name`'s, in order. Told to the one alone, it's told to each that came as it was
+ * told too, as a Set's own iteration would find them: one added beside it, or in its place.
+ */
+const toldTo = (state: State, name: string, listeners: Listeners, event: unknown): void => {
+  if (!Predicate.isFunction(listeners)) {
+    Iter.forEach(listeners, (listener) => listener(event))
+    return
+  }
+  listeners(event)
+  const now = state.listeners.get(name)
+  if (Predicate.isUndefined(now)) return
+  if (now === listeners) return
+  if (Predicate.isFunction(now)) {
+    toldTo(state, name, now, event)
+    return
+  }
+  // A Set made as it was told, of it and those that came: told to each after it, or to each where it went.
+  let first = true
+  Iter.forEach(now, (listener) => {
+    const told = first
+    first = false
+    if (told) {
+      if (listener === listeners) return
+    }
+    listener(event)
+  })
 }
 
 /** `callback` as its runes give it now, called for `event`: one that throws is reported, and the ward goes on. */
