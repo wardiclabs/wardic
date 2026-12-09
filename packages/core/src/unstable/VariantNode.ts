@@ -288,8 +288,15 @@ const ownOrchestration = (
     })
   }
 
-  // The name this leader last settled at: `MOVING` while its own animation runs.
+  // The name this leader last settled at: `MOVING` while its own animation runs. Its spine reports every
+  // frame (the per-frame path), so it's written only as it changes, through a plain copy.
   const [settledAt, setSettledAt] = signal<string | undefined | typeof MOVING>(MOVING)
+  let settledLast: string | undefined | typeof MOVING = MOVING
+  const settleAt = (at: string | undefined | typeof MOVING): void => {
+    if (at === settledLast) return
+    settledLast = at
+    setSettledAt(at)
+  }
 
   // A statement, not a `Bool.or`: what it skips it doesn't read, so it isn't a dependency.
   const childrenMayStart: Reactivity.Accessor<boolean> = () => {
@@ -322,7 +329,11 @@ const ownOrchestration = (
       return allChildrenSettled()
     },
     settled: (done) => {
-      setSettledAt(Bool.match(done, { onTrue: () => untrack(trigger), onFalse: (): typeof MOVING => MOVING }))
+      if (done) {
+        settleAt(untrack(trigger))
+        return
+      }
+      settleAt(MOVING)
     },
     bindGestures: (on) => {
       setStates(on)

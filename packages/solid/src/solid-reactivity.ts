@@ -93,30 +93,61 @@ export const untracked = <A>(read: () => A): (() => A) => () => untrack(read)
  */
 const valueSignal = createSignal as unknown as <A>(value: A, options: { readonly ownedWrite: true }) => readonly [() => A, (next: () => A) => unknown]
 
-/** Solid 2's reactive primitives, a watch made under `owner`. */
-export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
-  untrack,
-  // As the variant node made its own (#1124's 3b, Q8): client-only, under `owner`, `sync` where it says so.
-  memo: (compute, options = {}) => {
+/** Solid 2's memo under `owner`: client-only, `sync` where its options say so. */
+// As the variant node made its own (#1124's 3b, Q8).
+const memoIn =
+  (owner: Owner | null): NonNullable<Reactivity.Reactivity["memo"]> =>
+  (compute, options = {}) => {
     const base = Bool.match(options.sync === true, { onTrue: () => CLIENT_ONLY_SYNC, onFalse: () => CLIENT_ONLY })
     const made = UndefinedOr.match(options.equals, { onUndefined: () => base, onDefined: (equals) => ({ ...base, equals }) })
     return runWithOwner(owner, () => createMemo(compute, made))
-  },
-  // Written where a ward's setup writes it, in a component's body: an owned scope, so said (#257's audit).
-  signal: (initial) => {
+  }
+
+/** Solid 2's signal under `owner`, written where a ward's setup writes it, in a component's body: an owned scope, so said (#257's audit). */
+const signalIn =
+  (owner: Owner | null): NonNullable<Reactivity.Reactivity["signal"]> =>
+  (initial) => {
     const [read, write] = runWithOwner(owner, () => valueSignal(initial, { ownedWrite: true }))
     return [read, (value) => void write(() => value)]
-  },
-  trigger: () => {
-    const [track, notify] = createSignal<undefined>(undefined, { equals: false })
-    return { track, notify: () => void notify(undefined) }
-  },
-  watch: (accessor, onChange) =>
+  }
+
+/** A trigger: a signal that's never the same. */
+const triggerOf = (): Reactivity.Trigger => {
+  const [track, notify] = createSignal<undefined>(undefined, { equals: false })
+  return { track, notify: () => void notify(undefined) }
+}
+
+/** A watch in a root of its own under `owner`. */
+const watchIn =
+  (owner: Owner | null): Reactivity.Reactivity["watch"] =>
+  (accessor, onChange) =>
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         createEffect(accessor, (value) => {
           onChange(value)
         }, CLIENT_ONLY_DEFERRED)
         return dispose
-      }, CLIENT_ONLY)),
+      }, CLIENT_ONLY))
+
+/** Solid 2's reactive primitives, made under `owner`. */
+export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
+  untrack,
+  memo: memoIn(owner),
+  signal: signalIn(owner),
+  trigger: triggerOf,
+  watch: watchIn(owner),
 })
+
+/**
+ * {@link reactivityIn}'s primitives, made under the owner current at each call: for what makes its memos
+ * and signals at once, in its caller's owner, as a variant node does. One value, so a caller that makes
+ * none, a plain node, allocates nothing.
+ */
+// #1124's 3b review (Q40): the variant node's, core's node made under each element's owner.
+export const reactivityHere: Reactivity.Reactivity = {
+  untrack,
+  memo: (compute, options) => memoIn(getOwner())(compute, options),
+  signal: (initial) => signalIn(getOwner())(initial),
+  trigger: triggerOf,
+  watch: (accessor, onChange) => watchIn(getOwner())(accessor, onChange),
+}

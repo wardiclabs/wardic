@@ -1,3 +1,4 @@
+import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as VariantNode from "@wardic/core/unstable/VariantNode"
 import type * as VariantTree from "@wardic/core/unstable/VariantTree"
 import { describe, expect, it } from "@effect/vitest"
@@ -85,5 +86,45 @@ describe("V4: a leave together", () => {
     expect(follower.inherited?.leaving?.()).toBe(false)
     leaving = true
     expect(follower.inherited?.leaving?.()).toBe(true)
+  })
+})
+
+describe("V5: a settle its spine reports every frame", () => {
+  it("a leader's settle is written only as it changes, however often its spine reports it", () => {
+    const { reactivity: base } = testReactivity()
+    // A binding's signal that hears every write, the same value's too.
+    let writes = 0
+    const reactivity: Reactivity.Reactivity = {
+      ...base,
+      signal: <A>(initial: A) => {
+        const [read, write] = Reactivity.signalOf(base)(initial)
+        const counted = (value: A): void => {
+          writes += 1
+          write(value)
+        }
+        return [read, counted] as const
+      },
+    }
+    const leader = nodeOf(reactivity, () => ({ variants: VARIANTS, animate: "open", transition: { when: "beforeChildren" } }))
+    const follower = nodeOf(reactivity, () => ({ variants: VARIANTS }), leader.provided)
+    const before = writes
+    leader.onFrame(false)
+    leader.onFrame(false)
+    expect(writes).toBe(before)
+    leader.onFrame(true)
+    expect(writes).toBe(before + 1)
+    leader.onFrame(true)
+    leader.onFrame(true)
+    expect(writes).toBe(before + 1)
+    expect(follower.canStart()).toBe(true)
+  })
+
+  it("a signal made of a trigger, for a binding with none of its own, hears no write of the value it holds", () => {
+    const { reactivity, notices } = testReactivity()
+    const [read, write] = Reactivity.signalOf(reactivity)(1)
+    write(1)
+    expect(notices()).toBe(0)
+    write(2)
+    expect([read(), notices()]).toEqual([2, 1])
   })
 })

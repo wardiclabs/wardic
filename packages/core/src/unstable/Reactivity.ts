@@ -79,7 +79,10 @@ const pulled = <A>(compute: (previous: A | undefined) => A, options: MemoOptions
 export const memoOf = (reactivity: Reactivity): (<A>(compute: (previous: A | undefined) => A, options?: MemoOptions<A>) => Accessor<A>) =>
   UndefinedOr.match(reactivity.memo, { onUndefined: () => pulled, onDefined: identity })
 
-/** `reactivity`'s signal, else one made of its {@link Trigger}: read where it's read, its write seen at once. */
+/**
+ * `reactivity`'s signal, else one made of its {@link Trigger}: read where it's read, its write seen at once,
+ * and a write of the value it holds no change.
+ */
 export const signalOf = (reactivity: Reactivity): (<A>(initial: A) => readonly [Accessor<A>, (value: A) => void]) =>
   UndefinedOr.match(reactivity.signal, {
     onDefined: identity,
@@ -94,6 +97,7 @@ export const signalOf = (reactivity: Reactivity): (<A>(initial: A) => readonly [
             return holder.value
           },
           (value) => {
+            if (value === holder.value) return
             holder.value = value
             trigger.notify()
           },
