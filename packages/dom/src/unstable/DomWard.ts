@@ -22,7 +22,7 @@
  *   its leave is over, landed or turned round; the page's layout is told as it pops, comes back and goes.
  * - **A Reorder item** is joined to its group by what its binding gives it ({@link Given}): its drag's axis
  *   and samples, its layout node, its keys and presses, and which presses drag it; its rune's `lifted`
- *   raises its node while a key holds it. An element that wants a layout node drags through it once it's
+ *   raises its node while a key holds it, and has its `whileDrag` on. An element that wants a layout node drags through it once it's
  *   joined.
  * - **A server makes no ward:** {@link starting} is the look an element starts with, which a binding
  *   writes as it renders.
@@ -482,6 +482,8 @@ const setupOf =
     const layout = layoutOf(page, reactivity, state, view, at, commits)
     const popping = poppingOf(page, reactivity, element, view)
     const stopInput = inputOf(page, reactivity, element, given)
+    // A keyboard lift, a Reorder item's (ADR-0037): its `whileDrag` on while a key holds it, as a drag has it.
+    const lifted = liftedOf(reactivity.untrack(() => view().lifted))
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
@@ -493,6 +495,7 @@ const setupOf =
         layout.join()
       },
       exiting: popping.exiting,
+      lifted,
       stop: () => {
         popping.stop()
         stopInput()

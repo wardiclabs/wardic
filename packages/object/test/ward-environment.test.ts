@@ -375,6 +375,49 @@ describe("G11: a setup told its leave", () => {
   })
 })
 
+describe("G12: a lift its setup holds", () => {
+  it("has its `whileDrag` on while its setup's `lifted` says so, with no drag, and hands its followers the drag", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const own = ObjectWard.make(wardic, { reactivity })
+    // The Subject a lift holds: the leader's alone, whose followers are handed it.
+    let held: object | undefined
+    const shape: Ward.EnvironmentShape = {
+      ...own,
+      setup: (subject, at) => ({ ...own.setup(subject, at), lifted: () => held === subject }),
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const leader = Ward.typed<Takes>(
+      Ward.makeUnsafe({ variants: { rest: { x: 0 }, held: { x: 20 } }, initial: "rest", animate: "rest", whileDrag: "held", transition: LINEAR }, context),
+    )
+    const follower = Ward.makeUnsafe({ variants: { rest: { y: 0 }, held: { y: 5 } }, transition: LINEAR }, context, { follow: leader })
+    const led = { x: 0, y: 0 }
+    const following = { x: 0, y: 0 }
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    let time = 0
+    const frames = async (n: number): Promise<void> => {
+      recheck()
+      await later()
+      for (let i = 0; i < n; i++) {
+        time += FRAME
+        wardic.frame(time)
+        recheck()
+      }
+      await later()
+    }
+    await frames(2)
+    held = led
+    await frames(10)
+    // Its `whileDrag` is on, its translate keys its own: a lift is no drag.
+    expect([led.x, following.y]).toEqual([20, 5])
+    expect(leader.dragging()).toBe(false)
+    held = undefined
+    await frames(10)
+    expect([led.x, following.y]).toEqual([0, 0])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

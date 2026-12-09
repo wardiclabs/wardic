@@ -615,7 +615,7 @@ const dragDown = async (element: HTMLElement, dy: number, frames: (n: number) =>
  * item's driver through what its ward is given, as a binding joins one: the group's axis, its samples, its
  * node, its keys, and its lift through the rune's own `lifted`.
  */
-const reorderList = (h: ReturnType<typeof harness>) => {
+const reorderList = (h: ReturnType<typeof harness>, more: object = {}) => {
   const list = document.createElement("ul")
   list.style.cssText = "position:relative;margin:0;padding:0;list-style:none"
   document.body.append(list)
@@ -651,7 +651,7 @@ const reorderList = (h: ReturnType<typeof harness>) => {
       keysTaken: () => true,
     }
     // A free drag in its rune: its group's axis holds it to a column.
-    const ward = DomWard.makeUnsafe({ layout: true, drag: true, dragMomentum: false, whileTap: { scale: 0.9 }, lifted: () => lifted.get(value) === true }, h.context, { given })
+    const ward = DomWard.makeUnsafe({ layout: true, drag: true, dragMomentum: false, whileTap: { scale: 0.9 }, lifted: () => lifted.get(value) === true, ...more }, h.context, { given })
     Ward.attachUnsafe(ward, row)
     return { row, ward }
   })
@@ -699,6 +699,23 @@ describe("D15: a Reorder item", () => {
     expect(ward.dragging()).toBe(false)
     window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
     await frames(1)
+  })
+})
+
+describe("D17: a keyboard lift", () => {
+  it("has a lifted item's `whileDrag` on while a key holds it, with no drag, and off once it's let go", async () => {
+    const h = harness([drag, layout, press])
+    const { rows, wards } = reorderList(h, { whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    await h.frames(2)
+    const [first] = rows
+    first.focus()
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }))
+    await h.frames(10)
+    expect(Number(first.style.opacity)).toBeCloseTo(0.5)
+    expect(wards[0]?.dragging(), "a lift is no drag: its translate keys stay its own").toBe(false)
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }))
+    await h.frames(10)
+    expect(Number(first.style.opacity)).toBeCloseTo(1)
   })
 })
 

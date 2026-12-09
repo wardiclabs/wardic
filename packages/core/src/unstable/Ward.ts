@@ -138,6 +138,11 @@ export interface SubjectSetup {
    * as its `show` turns on again. What its Environment does with a Subject while it leaves.
    */
   readonly exiting?: ((on: boolean) => void) | undefined
+  /**
+   * Whether a lift holds its Subject, tracked: its `whileDrag` on while it does, as a drag has it, with its
+   * translate keys still the ward's, and its followers handed the drag. A keyboard reorder's lift.
+   */
+  readonly lifted?: Reactivity.Accessor<boolean> | undefined
   /** Its undoing, at the detach. */
   readonly stop?: (() => void) | undefined
 }
@@ -416,6 +421,8 @@ interface Attached {
   readonly exiting: (on: boolean) => void
   /** Its presence's hold let go: a `wait` presence's, until the leaver it waits for has gone. */
   readonly unhold: () => void
+  /** Whether a lift holds it, tracked: its setup's, none where its setup gives none. */
+  readonly lifted: Reactivity.Accessor<boolean> | undefined
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
   readonly gestures: Map<Word, () => void>
   /** Its `ref`s' undoing, while they've run: none while it's off show. */
@@ -572,10 +579,25 @@ const beginFresh = (state: State): void => {
   state.snapshot.drawnAt = {}
 }
 
+/**
+ * Its gestures' entries, the Override stack its target resolves by: with its Subject's lift, where its setup
+ * holds one, on as a drag's `whileDrag` is, its translate keys still its own. Tracked where its lift is.
+ */
+const activeOf = (state: State): Spine.Active => {
+  const active = state.active
+  if (active.dragged) return active
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return active
+  const lifted = attached.lifted
+  if (Predicate.isUndefined(lifted)) return active
+  if (!lifted()) return active
+  return { ...active, dragged: true }
+}
+
 /** Its target: its config resolved, its gestures' entries on, followed where the binding tracks. */
 const targetOf = (state: State): Spine.Resolution => {
   state.changes.track()
-  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, state.active, state.snapshot, undefined))
+  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, activeOf(state), state.snapshot, undefined))
 }
 
 /** Retarget toward `resolution` where it's a new target: whether it was. */
@@ -765,7 +787,7 @@ const trackedRead = (state: State, key: string): Tracked => {
 /** Its gestures' states, tracked: what its node hands its followers. */
 const gestureStatesOf = (state: State): VariantTree.GestureStates => {
   state.changes.track()
-  const active = state.active
+  const active = activeOf(state)
   return { inView: active.inView, focusedWithin: active.focusedWithin, focused: active.focused, hovered: active.hovered, pressed: active.pressed, dragged: active.dragged }
 }
 
@@ -1004,6 +1026,8 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.unhold()
   attached.unregister()
   attached.release()
+  // Its lift was its Subject's: what its node hands its followers is read again without it.
+  if (Predicate.isNotUndefined(attached.lifted)) state.changes.notify()
   // A gesture on that Subject is over with it: no end will be told.
   if (state.active === NOTHING_ACTIVE) return
   state.active = NOTHING_ACTIVE
@@ -1147,11 +1171,14 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     stopSetup: UndefinedOr.match(setup.stop, { onUndefined: () => constVoid, onDefined: identity }),
     exiting: UndefinedOr.match(setup.exiting, { onUndefined: () => constVoid, onDefined: identity }),
     unhold,
+    lifted: setup.lifted,
     gestures: new Map(),
     undoRefs: undefined,
     last: undefined,
   }
   state.attached = attached
+  // A lift its setup holds: what its node hands its followers is read again with it.
+  if (Predicate.isNotUndefined(setup.lifted)) state.changes.notify()
   const started = setup.started
   if (Predicate.isNotUndefined(started)) {
     started(spine, {
