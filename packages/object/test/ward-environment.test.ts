@@ -334,6 +334,47 @@ describe("G10: the context a ward inherits", () => {
   })
 })
 
+describe("G11: a setup told its leave", () => {
+  it("on as its leave starts, off as it lands, and off as it turns round", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const own = ObjectWard.make(wardic, { reactivity })
+    const told: Array<string> = []
+    const shape: Ward.EnvironmentShape = {
+      ...own,
+      setup: (subject, at) => ({ ...own.setup(subject, at), exiting: (on) => told.push(`exiting ${String(on)}`) }),
+    }
+    let on = true
+    const ward = Ward.makeUnsafe({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, Context.make(Ward.Environment, shape))
+    Ward.on(ward, "exitStart", () => told.push("exitStart"))
+    Ward.on(ward, "exitComplete", () => told.push("exitComplete"))
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    let time = 0
+    const frames = async (n: number): Promise<void> => {
+      recheck()
+      await later()
+      for (let i = 0; i < n; i++) {
+        time += FRAME
+        wardic.frame(time)
+        recheck()
+      }
+      await later()
+    }
+    await frames(10)
+    on = false
+    await frames(10)
+    expect(told).toEqual(["exitStart", "exiting true", "exiting false", "exitComplete"])
+    // Shown again from off show: no leave was under way, so none is over.
+    on = true
+    await frames(10)
+    on = false
+    await frames(1)
+    on = true
+    await frames(1)
+    expect(told.slice(4)).toEqual(["exitStart", "exiting true", "exiting false"])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

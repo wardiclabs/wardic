@@ -33,7 +33,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D13), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D14), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -500,5 +500,87 @@ describe("D13: a layout group", () => {
     }
     expect(await twin("cards")).toBeLessThan(250)
     expect(await twin("lists")).toBeCloseTo(300)
+  })
+})
+
+/** Three rows in a column of their own, each 40px tall: the middle one is the one that leaves. */
+const column = () => {
+  const list = document.createElement("div")
+  list.style.position = "relative"
+  document.body.append(list)
+  const row = (): HTMLElement => {
+    const element = document.createElement("div")
+    element.style.height = "40px"
+    element.style.width = "100px"
+    list.append(element)
+    return element
+  }
+  return [row(), row(), row()] as const
+}
+
+/** Where an element's top is drawn on the page. */
+const drawnTop = (element: HTMLElement): number => element.getBoundingClientRect().top
+
+describe("D14: `pop`", () => {
+  it("a leaving element is pinned where it was, out of the flow, and let go once it's gone", async () => {
+    const { context, frames } = harness()
+    const [, middle, last] = column()
+    let on = true
+    const ward = DomWard.makeUnsafe({ show: () => on, pop: true, exit: { opacity: 0 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, middle)
+    await frames(1)
+    const where = drawnTop(middle)
+    on = false
+    await frames(1)
+    expect(ward.exiting()).toBe(true)
+    expect(middle.style.position).toBe("absolute")
+    expect(drawnTop(middle)).toBeCloseTo(where)
+    // What came after it takes its place at once: it's out of the flow.
+    expect(drawnTop(last)).toBeCloseTo(where)
+    await frames(10)
+    expect(ward.exiting()).toBe(false)
+    expect(middle.style.display).toBe("none")
+    expect(middle.style.position).toBe("")
+    expect(middle.style.pointerEvents).toBe("")
+  })
+
+  it("one shown again as it leaves is let go at once, back in the flow; one with no `pop` stays in it", async () => {
+    const { context, frames } = harness()
+    const [first, middle] = column()
+    let on = true
+    let firstOn = true
+    const ward = DomWard.makeUnsafe({ show: () => on, pop: "bottom-right", exit: { opacity: 0 }, transition: LINEAR }, context)
+    const unpopped = DomWard.makeUnsafe({ show: () => firstOn, exit: { opacity: 0 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, middle)
+    Ward.attachUnsafe(unpopped, first)
+    await frames(1)
+    on = false
+    firstOn = false
+    await frames(2)
+    expect(middle.style.position).toBe("absolute")
+    expect(middle.style.bottom).not.toBe("")
+    expect(first.style.position).toBe("")
+    on = true
+    await frames(1)
+    expect(middle.style.position).toBe("")
+    expect(middle.style.bottom).toBe("")
+  })
+
+  it("a `layout` element beside it moves into its place by animation, the layout told as it pops", async () => {
+    const { context, frames } = harness([layout])
+    const [, middle, last] = column()
+    let on = true
+    const ward = DomWard.makeUnsafe({ show: () => on, pop: true, exit: { opacity: 0 }, transition: { type: "tween", duration: 1, ease: "linear" } }, context)
+    const beside = DomWard.makeUnsafe({ layout: true, transition: { type: "tween", duration: 0.3, ease: "linear" } }, context)
+    Ward.attachUnsafe(ward, middle)
+    Ward.attachUnsafe(beside, last)
+    await frames(2)
+    const from = drawnTop(last)
+    const to = drawnTop(middle)
+    on = false
+    await frames(6)
+    // Its layout moved it up a row at once; its projection draws it on its way there, a third of the way.
+    expect(drawnTop(last)).toBeGreaterThan(to + 5)
+    expect(drawnTop(last)).toBeLessThan(from - 3)
   })
 })

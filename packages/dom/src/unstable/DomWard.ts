@@ -18,6 +18,8 @@
  * - **A callback in its runes** (`onHoverStart`, `onTap`…) hears its gesture's events, as Motion's are
  *   called; one that throws is reported, and the gesture goes on.
  * - **Off show,** an element is `display: none`, and on show again as it was.
+ * - **`pop`:** an element that leaves pops out of the flow where its `pop` says, pinned where it was until
+ *   its leave is over, landed or turned round; the page's layout is told as it pops, comes back and goes.
  * - **A server makes no ward:** {@link starting} is the look an element starts with, which a binding
  *   writes as it renders.
  *
@@ -73,6 +75,7 @@ import * as GestureInfo from "./GestureInfo.ts"
 import * as DomImperative from "./Imperative.ts"
 import * as LiveStyle from "./LiveStyle.ts"
 import * as OwnerScope from "./OwnerScope.ts"
+import * as PresenceController from "./PresenceController.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Keys from "./features/Keys.ts"
@@ -124,9 +127,13 @@ export interface Takes {
 /** A ward of the page. */
 export type DomWard = Ward.Ward<Takes>
 
-/** A page ward's config as its setup reads it: dom's, and its `style`. */
+/** A page ward's config as its setup reads it: dom's, its `style`, and how it leaves the flow. */
 interface PageConfig extends WardConfig.WardConfig {
   readonly style?: object | string | undefined
+  /** Whether it pops out of the flow as it leaves, and by which corner. */
+  readonly pop?: unknown
+  /** Where its binding measured it before the change that took it away. */
+  readonly popBox?: unknown
 }
 
 /** What each element's tree gave its ward of the page's own, kept from its setup for its gestures. */
@@ -443,6 +450,7 @@ const setupOf =
       },
     )
     const layout = layoutOf(page, reactivity, state, view, at, commits)
+    const popping = poppingOf(page, reactivity, element, view)
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
@@ -453,7 +461,9 @@ const setupOf =
         spine.follow(now)
         layout.join()
       },
+      exiting: popping.exiting,
       stop: () => {
+        popping.stop()
         stopStyle()
         layout.stop()
         ELEMENTS.delete(element)
@@ -616,6 +626,111 @@ const dragOf = (page: Page, service: Keys.DragGesture["Service"], element: Eleme
     OwnerScope.close(page.runtime, owner, DRAG_END_FAILED)
     state.held.drag = undefined
     state.held.projected = false
+  }
+}
+
+// --- Its pop ---------------------------------------------------------------------
+
+/** An element popped by its top left. */
+const TOP_LEFT: PresenceController.PopAnchors = { x: "left", y: "top" }
+
+/** Each `pop` that pins its element, by the corner it names. */
+const ANCHORS: ReadonlyMap<unknown, PresenceController.PopAnchors> = new Map<unknown, PresenceController.PopAnchors>([
+  [true, TOP_LEFT],
+  ["top-left", TOP_LEFT],
+  ["top-right", { x: "right", y: "top" }],
+  ["bottom-left", { x: "left", y: "bottom" }],
+  ["bottom-right", { x: "right", y: "bottom" }],
+])
+
+/**
+ * The edges a `pop` pins a leaving element by: its top left for `true`, or the corner it names. None for
+ * anything else: an element that leaves in the flow.
+ */
+export const popAnchorsOf = (pop: unknown): PresenceController.PopAnchors | undefined => ANCHORS.get(pop)
+
+/** What a pin sets on a popped element, taken off again as it comes back or has gone. */
+const PINNED = ["position", "width", "height", "top", "bottom", "left", "right", "pointer-events"] as const
+
+/** A popped element back in the flow: every property its pin set, removed. */
+const unpin = (element: HTMLElement): void => Arr.forEach(PINNED, (property) => void element.style.removeProperty(property))
+
+/** An element to pop: where it is, its anchors, and what pins it once it's measured. */
+interface Pop {
+  readonly element: HTMLElement
+  readonly anchors: PresenceController.PopAnchors
+  readonly pinAt: (box: PresenceController.PopBox | undefined) => void
+}
+
+/** The elements that started to leave in this task, popped together at its end. */
+// Module state (#460, Q7): one task's leavers, emptied as they're popped.
+const leavingNow: Array<Pop> = []
+
+/**
+ * Every element that started to leave in this task: each measured where it is, then each pinned. One at a
+ * time, a pin would take its element out of the flow before the next was measured, which would then read
+ * as having moved into its place: several leaving together would all end where the first was.
+ */
+const popAll = (): void => {
+  const pops = leavingNow.splice(0)
+  const boxes = Arr.map(pops, (pop) => PresenceController.popBoxOf(pop.element, pop.anchors, undefined))
+  Arr.forEach(pops, (pop, at) => pop.pinAt(boxes[at]))
+}
+
+/** `pop`, with whatever else starts to leave in this task: at its end, before the page is drawn. */
+const popTogether = (pop: Pop): void => {
+  if (Arr.isArrayEmpty(leavingNow)) queueMicrotask(popAll)
+  leavingNow.push(pop)
+}
+
+/** A box its binding measured before the change that took the element away: a list's, for a row it took out. */
+type PopBoxOf = () => PresenceController.PopBox | undefined
+
+/**
+ * An element's place in the page's layout as it leaves: out of the flow where its `pop` says, pinned where
+ * it was until its leave is over, landed or turned round. The page's layout is told as it pops, comes back
+ * and goes, so a `layout` element beside it moves into or out of its space by animation.
+ */
+// The hooks' `popping` and `poppedOf` (`@wardic/solid`'s hooks/ward.ts), told by core as the ward's
+// `exiting` turns (#1124's 3b, 4c-2; 3a's Q6: the Environment's leave says what off show means).
+const poppingOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, view: () => PageConfig) => {
+  // Which leave it's in: a measure taken for a leave that's over pins nothing.
+  let leave = 0
+  let pinned = false
+  // The layout code the page has built: none is brought for this.
+  const told = (): void => {
+    UndefinedOr.map(Keys.projectionIn(page.registry.built()), (projection) => projection.notify())
+  }
+  const back = (): void => {
+    if (!pinned) return
+    pinned = false
+    unpin(element)
+  }
+  const popOut = (anchors: PresenceController.PopAnchors): void => {
+    const now = leave
+    const pinAt = (box: PresenceController.PopBox | undefined): void => {
+      if (Predicate.isUndefined(box)) return
+      if (now !== leave) return
+      PresenceController.pin(box)
+      pinned = true
+      told()
+    }
+    // Where it was before the change, where its binding measured it then; else where it is, measured with
+    // every other element leaving in this task, before any of them is pinned.
+    const ahead = UndefinedOr.map(reactivity.untrack(() => view().popBox) as PopBoxOf | undefined, (measured) => measured())
+    UndefinedOr.match(ahead, { onDefined: pinAt, onUndefined: () => popTogether({ element, anchors, pinAt }) })
+  }
+  return {
+    exiting: (on: boolean): void => {
+      leave += 1
+      if (on) UndefinedOr.map(popAnchorsOf(reactivity.untrack(() => view().pop)), popOut)
+      if (!on) back()
+      told()
+    },
+    stop: (): void => {
+      leave += 1
+      back()
+    },
   }
 }
 

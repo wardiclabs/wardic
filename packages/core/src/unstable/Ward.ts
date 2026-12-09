@@ -132,6 +132,12 @@ export interface SubjectSetup {
   readonly spine?: Spine.SubjectExtras | undefined
   /** Told its spine once it's made, before its first Retarget, and what the ward resolves now: for a spine's `follow`. */
   readonly started?: ((spine: Spine.SubjectSpine, now: Spine.FollowNow) => void) | undefined
+  /**
+   * Told as the ward's `exiting` turns while it's on this Subject: on as its leave starts, as its
+   * `exitStart` is told, and off as that leave is over, landed before its `exitComplete`, or turned round
+   * as its `show` turns on again. What its Environment does with a Subject while it leaves.
+   */
+  readonly exiting?: ((on: boolean) => void) | undefined
   /** Its undoing, at the detach. */
   readonly stop?: (() => void) | undefined
 }
@@ -406,6 +412,8 @@ interface Attached {
   readonly release: () => void
   /** Its setup's undoing. */
   readonly stopSetup: () => void
+  /** Its setup told its leave's start and its end. */
+  readonly exiting: (on: boolean) => void
   /** Its presence's hold let go: a `wait` presence's, until the leaver it waits for has gone. */
   readonly unhold: () => void
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
@@ -624,6 +632,7 @@ const exitLanded = (state: State, attached: Attached): void => {
   state.mounted = false
   state.changes.notify()
   leaveOf(state, attached.subject)
+  attached.exiting(false)
   tell(state, "exitComplete", attached.told)
   undoRefsOf(attached)
 }
@@ -635,10 +644,13 @@ const showTurned = (state: State, on: boolean): void => {
   const attached = state.attached
   if (on) {
     const wasOff = !state.mounted
+    const wasLeaving = state.exiting
     state.exiting = false
     state.mounted = true
     state.changes.notify()
     if (Predicate.isUndefined(attached)) return
+    // Turned round as it left: its leave is over, landed or not.
+    if (wasLeaving) attached.exiting(false)
     if (wasOff) {
       const enter = state.environment.enter
       if (Predicate.isNotUndefined(enter)) enter(attached.subject)
@@ -655,6 +667,7 @@ const showTurned = (state: State, on: boolean): void => {
   state.exiting = true
   state.changes.notify()
   tell(state, "exitStart", attached.told)
+  attached.exiting(true)
   // A leave with nowhere to go, its exit where it's shown already, lands at once: nothing will settle it. One
   // still on its way there lands as that change settles.
   const moved = retargetTo(attached, state.environment.reactivity.untrack(() => targetOf(state)))
@@ -1132,6 +1145,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     unregisterAnimatable,
     release,
     stopSetup: UndefinedOr.match(setup.stop, { onUndefined: () => constVoid, onDefined: identity }),
+    exiting: UndefinedOr.match(setup.exiting, { onUndefined: () => constVoid, onDefined: identity }),
     unhold,
     gestures: new Map(),
     undoRefs: undefined,
