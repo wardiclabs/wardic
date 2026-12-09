@@ -16,7 +16,7 @@
 // What the rune reaches for, each marked REACH below, is the spike's result:
 //
 // 1. The group's controller (`group.controller`, marked internal): the only way an item joins a group.
-// 2. Its ward's lifecycle (`sensedOf`, not exported), for each drag sample inside the pointer's own
+// 2. Its ward's lifecycle (`sensedOf`, not exported), or core's ward's (`coreSensedOf`, #1124's Q12), for each drag sample inside the pointer's own
 //    dispatch. The public way was tried first and reorders too: a drag sensor on its ward
 //    (`createDrag(ward)`), read in an effect. But the group applies a reorder with a `flush()`, which
 //    Solid refuses from inside an effect's callback and reports (FLUSH_IN_EFFECT_CALLBACK).
@@ -48,6 +48,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createRune, makeWard, type Row } from "../src/hooks/index.ts"
 import { sensedOf } from "../src/ward.tsx"
+import { coreSensedOf } from "../src/hooks/core-sensed.ts"
 
 // The page's Features given up front, `drag` and `layout` among them: both there as each row mounts
 // (see above for what happens when they aren't).
@@ -111,9 +112,11 @@ const reorderable =
       // REACH 1: the group's controller.
       const driver = group.controller.item(value, () => Option.fromUndefinedOr(onShow))
       onCleanup(driver.dispose)
-      // REACH 2: its ward's lifecycle, for each sample as the drag makes it.
+      // REACH 2: its ward's lifecycle, for each sample as the drag makes it: core's ward's samples where it runs on it.
       const sensed = sensedOf(ward)
       if (sensed !== undefined) onCleanup(sensed.lifecycle.listenSamples(driver.onSample))
+      const onCore = coreSensedOf(ward)
+      if (onCore !== undefined) onCleanup(onCore.listenSamples(driver.onSample))
       const axis = untrack(group.axis)
       return {
         layout: true,

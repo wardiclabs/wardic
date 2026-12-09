@@ -76,6 +76,8 @@
 // - SO40 (a limit, step 5's edge): a list's row never on the page whose item leaves lands no exit, and its ward
 //   ends with the list's owner. `wardWith` keeps it among the list's rows as leaving and tells its `exitStart`;
 //   core's ward has it gone from the list at once and tells nothing.
+// - SO41 (Q12 (a)): a list's row with a function rune among its runes is core's ward's: a row's function's, and a
+//   `createReorder`'s row (`list.item`).
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -84,7 +86,7 @@ import { type Accessor, createSignal, flush, For, Show, untrack } from "solid-js
 import { afterEach, describe, expect, it } from "vitest"
 import type * as Drag from "@wardic/core/Drag"
 import { createDrag, createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
-import { createConfigScope, createGrip, createLayoutGroup, createPresence, createRune, createWard, createWards, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
+import { createConfigScope, createGrip, createLayoutGroup, createPresence, createReorder, createRune, createWard, createWards, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
 import { isCoreHookWard } from "../src/hooks/core-ward.ts"
 import { w } from "../src/w.tsx"
 import "./browser-commands.ts"
@@ -1594,6 +1596,24 @@ describe("a ward made of function runes, and the keys they give it", () => {
     }
     const { unmount } = mount(() => <Pieces />)
     expect(wards.map(isCoreHookWard)).toEqual([true, true])
+    unmount()
+  })
+
+  it("SO41: a list's row with a function rune among its runes is core's ward's, a row's function and a createReorder's row among them", () => {
+    let rows: ReadonlyArray<HookWard> = []
+    const Pieces = (): JSX.Element => {
+      const fromItsBody = createWards(() => ["a"], createRune(() => ({ animate: { opacity: 1 } })))
+      const ofItsRow = createWards(
+        () => ["b"],
+        (row) => createRune(() => ({ props: { "data-id": row.item } })),
+      )
+      const list = createReorder({ each: () => ["c"], onReorder: () => undefined })
+      const reordered = createWards(() => ["c"], (row) => list.item(row.item))
+      rows = [...untrack(fromItsBody), ...untrack(ofItsRow), ...untrack(reordered)]
+      return <section />
+    }
+    const { unmount } = mount(() => <Pieces />)
+    expect(rows.map(isCoreHookWard)).toEqual([true, true, true])
     unmount()
   })
 })

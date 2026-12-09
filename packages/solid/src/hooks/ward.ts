@@ -3024,14 +3024,13 @@ const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
 
 /**
  * Whether a ward no presence may take, made of `runes`, runs on core's ward: a list's row, whose `show` is its
- * list's (Q4's step 4), with no function rune among its runes and following no ward, so far.
+ * list's (Q4's step 4), its function runes' among them, following no ward, so far.
  */
 // #1124's PR 4, step 4: a row that follows a ward with an `exit` it names takes none of its leader's names on
-// core's ward (ADR-0007 *Amendment (#618)*), where `wardWith` ran that exit itself (HP24); a function rune may
-// read `wardWith`'s own (HS-R1's `sensedOf`). Each waits on the owner's word.
+// core's ward (ADR-0007 *Amendment (#618)*), where `wardWith` ran that exit itself (HP24): it waits on Q11. A
+// function rune's row is core's since Q12 (a), HS-R1's reach listening through `coreSensedOf` as well.
 const rowOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
   if (!Arr.some(runes, givesShow)) return false
-  if (Arr.some(runes, isFunctionRune)) return false
   return Bool.not(Arr.some(runes, givesFollow))
 }
 
