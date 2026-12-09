@@ -73,9 +73,9 @@
 //   turn it round, and it's read again once it's shown.
 // - SO39: a list's row that pops is pinned where it was before the change that took it out, a taller row coming
 //   in above it.
-// - SO40 (a limit, step 5's edge): a list's row never on the page whose item leaves lands no exit, and its ward
-//   ends with the list's owner. `wardWith` keeps it among the list's rows as leaving and tells its `exitStart`;
-//   core's ward has it gone from the list at once and tells nothing.
+// - SO40 (Q13 (b)): a list's row never on the page whose item leaves leaves at once, as a ward with nothing to move:
+//   gone from the list, its `exitStart` and then its `exitComplete` heard, its `next("exitComplete")` landed, and its
+//   ward ended with its root before the list's owner ends. (`wardWith` kept it among the list's rows as leaving.)
 // - SO41 (Q12 (a)): a list's row with a function rune among its runes is core's ward's: a row's function's, and a
 //   `createReorder`'s row (`list.item`).
 //
@@ -1442,9 +1442,8 @@ describe("a list's rows", () => {
     unmount()
   })
 
-  // A limit, the same on both engines: `wardWith` keeps the row among the list's as leaving, and tells its
-  // `exitStart`; core's ward has it gone from the list at once, and tells nothing.
-  it("SO40: a list's row never on the page whose item leaves lands no exit, and its ward ends with the list's owner", async () => {
+  // Core's ward's alone (#1124's Q13 (b)): `wardWith` kept the row among the list's as leaving.
+  it("SO40: a list's row never on the page whose item leaves leaves at once: its exits heard in order, its next landed, its ward ended before the list's owner", async () => {
     const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
     const heard: Array<string> = []
     let rows!: Accessor<ReadonlyArray<HookWard & { readonly item: string }>>
@@ -1463,18 +1462,25 @@ describe("a list's rows", () => {
     )
     setItems(["b"])
     flush()
-    for (let i = 0; i < 6; i++) await raf()
+    for (let i = 0; i < 3; i++) await raf()
     expect(
       untrack(rows).map((row) => row.item),
-      "b still the list's",
-    ).toContain("b")
-    expect(
-      heard.filter((name) => name !== "exitStart"),
-      "no exit landed, and its ward is there still",
-    ).toEqual([])
-    unmount()
+      "a gone from the list, b still its",
+    ).toEqual(["b"])
+    expect(heard, "its leave begun and landed at once, in order").toEqual(["exitStart", "exitComplete", "next: landed"])
+    // Its ward ended with its root, the list's owner still there: a wait asked of it now is refused at once.
+    let after = "pending"
+    a.next("exitStart").then(
+      () => {
+        after = "landed"
+      },
+      () => {
+        after = "ended"
+      },
+    )
     await raf()
-    expect(heard.filter((name) => name !== "exitStart")).toEqual(["next: ended"])
+    expect(after, "its ward ended before the list's owner").toBe("ended")
+    unmount()
   })
 })
 

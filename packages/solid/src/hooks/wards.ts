@@ -59,7 +59,7 @@ import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
-import { coreElementOf, coreExitsWhen, isCoreHookWard } from "./core-ward.ts"
+import { coreAttached, coreElementOf, coreExitsWhen, coreLeftAtOnce, isCoreHookWard } from "./core-ward.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -439,6 +439,17 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     entry.fate.gone = true
     if (kept.get(entry.key) === entry) kept.delete(entry.key)
     goneAtOnceCount += 1
+    // One core's ward runs that's on no element, its item gone before it was on the page (#1124's Q13 (b)): its
+    // leave begins and lands at once, as a ward's with nothing to move, and its ward ends with its root, out of
+    // the read that took its item out.
+    if (isCoreHookWard(entry.ward)) {
+      if (!coreAttached(entry.ward)) {
+        queueMicrotask(() => {
+          coreLeftAtOnce(entry.ward)
+          entry.dispose()
+        })
+      }
+    }
   }
 
   /** Whether `entry` is on its way out: its item out of the list, or back in it with a row of its own. */

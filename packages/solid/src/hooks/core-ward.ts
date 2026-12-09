@@ -350,6 +350,21 @@ export const coreExits = (ward: object): boolean => {
   return placeOf(ward).exits()
 }
 
+/**
+ * `ward`, a hooks ward core's ward runs that's on no element, leaves at once as its list lets it go: its
+ * `exitStart`, then its `exitComplete`, told together, as a ward's with nothing to move. Its ward ends with its row.
+ */
+// #1124's PR 4, Q13 (b): a `createWards` row whose item left before it was ever on the page.
+export const coreLeftAtOnce = (ward: object): void => {
+  if (!isCoreHookWard(ward)) return
+  const held = heldOf(ward)
+  if (held.gone) return
+  const events = held.events
+  if (Predicate.isUndefined(events)) return
+  events.tell("exitStart", constUndefined)
+  events.tell("exitComplete", constUndefined)
+}
+
 /** Says the next element `ward`, a hooks ward core's ward runs, is handed enters afresh, from its `initial`. */
 export const coreFresh = (ward: object): void => {
   if (!isCoreHookWard(ward)) return
