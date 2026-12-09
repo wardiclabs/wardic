@@ -183,8 +183,11 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly reactivity: Reactivity.Reactivity
   /** Each Subject's setup at its attach. */
   readonly setup: (subject: object, at: SetupAt) => SubjectSetup
-  /** A gesture's watcher, tracked: none where it takes no such gesture, or while its code hasn't arrived. */
-  readonly gesture?: ((word: Word) => Reactivity.Accessor<Watcher | undefined>) | undefined
+  /**
+   * A gesture's watcher for a ward its binding gave `given`, tracked: none where it takes no such gesture,
+   * or while its code hasn't arrived.
+   */
+  readonly gesture?: ((word: Word, given: unknown) => Reactivity.Accessor<Watcher | undefined>) | undefined
   /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
   /** Its callback words: each called as its event is told, one that throws reported and the ward going on. */
@@ -1021,7 +1024,7 @@ const watchWord = (state: State, attached: Attached, word: Word): void => {
   const gesture = state.environment.gesture
   if (Predicate.isUndefined(gesture)) return
   if (attached.gestures.has(word)) return
-  const code = gesture(word)
+  const code = gesture(word, state.given)
   let stopWatcher: () => void = constVoid
   const run = (watcher: Watcher | undefined): void => {
     stopWatcher()

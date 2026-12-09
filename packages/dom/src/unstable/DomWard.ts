@@ -123,7 +123,15 @@ export interface Given {
   readonly onInput?: ((element: HTMLElement, input: InputSource.InputSource["Service"], watch: InputWatch, fork: (effect: Effect.Effect<void>) => void) => void) | undefined
   /** Whether its keys are its own, a keyboard reorder's, read as its press starts: its press hears no Enter or Space. */
   readonly keysTaken?: (() => boolean) | undefined
+  /**
+   * Its own Features, read before the provider's and before any the page's wards bring for themselves: a
+   * binding's that hands a ward the Features it was made with, given at once.
+   */
+  readonly features?: Feature.FeatureSection | undefined
 }
+
+/** What a ward's tree gave it, as its setup and its gestures read it: nothing, where it gave nothing. */
+const asGiven = (given: unknown): Given => UndefinedOr.match(given as Given | undefined, { onUndefined: (): Given => ({}), onDefined: identity })
 
 /** How a watch of an element's input runs: in a Scope of the element's own, closed as it goes, a run of throws told to `onDefect`. */
 export type InputWatch = (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>) => void
@@ -210,10 +218,17 @@ const VISIBLE_FOCUS_WITHIN: Recognizer.FocusOptions = { visible: true, within: t
 // Module state (#460, Q7): a page's loads, held weakly by its provider's registry.
 const ASKED = new WeakMap<Feature.FeatureRegistry, Map<Loaded, Feature.Own>>()
 
-/** `word`'s Feature on `page`: the provider's, else the ward's own, its load started the first time it's asked for. */
-const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity): Context.Context<never> => {
-  const given = page.features.services()
-  if (GestureFeatures.hasService(given, keyOf(word))) return given
+/**
+ * `word`'s Feature for a ward on `page`: its own Features' where its binding gave it some, else the
+ * provider's, else one the page's wards brought, its load started the first time one asks for it.
+ */
+const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): Context.Context<never> => {
+  const its = UndefinedOr.map(given.features, (section) => section.services())
+  if (Predicate.isNotUndefined(its)) {
+    if (GestureFeatures.hasService(its, keyOf(word))) return its
+  }
+  const provided = page.features.services()
+  if (GestureFeatures.hasService(provided, keyOf(word))) return provided
   const asked = UndefinedOr.match(ASKED.get(page.registry), {
     onDefined: identity,
     onUndefined: () => {
@@ -413,15 +428,15 @@ const WATCHERS = new WeakMap<object, Ward.Watcher>()
 /** `word`'s watcher on `page`, tracked: none while its Feature isn't there. */
 const gestureOf =
   (page: Page, reactivity: Reactivity.Reactivity) =>
-  (word: Ward.Word): Reactivity.Accessor<Ward.Watcher | undefined> => {
+  (word: Ward.Word, given: unknown): Reactivity.Accessor<Ward.Watcher | undefined> => {
     if (!isGesture(word)) return constUndefined
     return () => {
-      const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity), keyOf(word)) as object | undefined
+      const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), keyOf(word)) as object | undefined
       if (Predicate.isUndefined(service)) return undefined
       return UndefinedOr.match(WATCHERS.get(service), {
         onDefined: identity,
         onUndefined: () => {
-          const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity), InputSource.InputSource))
+          const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), InputSource.InputSource))
           WATCHERS.set(service, made)
           return made
         },
@@ -470,7 +485,7 @@ const setupOf =
   (subject: object, at: Ward.SetupAt): Ward.SubjectSetup => {
     const element = subject as HTMLElement
     const view = (): PageConfig => at.config() as PageConfig
-    const given = UndefinedOr.match(at.given, { onUndefined: (): Given => ({}), onDefined: (made) => made as Given })
+    const given = asGiven(at.given)
     GIVEN.set(element, given)
     // Its Live values in `style` (#130, ADR-0043): routed keys the spine follows through the gate.
     const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(page.runtime), reactivity, ownValues: page.ownValues })
@@ -531,8 +546,8 @@ const setupOf =
 const INPUT_FAILED = "wardic.ward: a watch of an element's input failed"
 
 /** The gestures' input, as it comes with the drag's code: the page's, else the drag a ward brought. */
-const inputIn = (page: Page, reactivity: Reactivity.Reactivity) => (): InputSource.InputSource["Service"] | undefined =>
-  GestureFeatures.serviceIn(servicesOf(page, "drag", reactivity), InputSource.InputSource)
+const inputIn = (page: Page, reactivity: Reactivity.Reactivity, given: Given) => (): InputSource.InputSource["Service"] | undefined =>
+  GestureFeatures.serviceIn(servicesOf(page, "drag", reactivity, given), InputSource.InputSource)
 
 /**
  * Its binding told its element and its gestures' input, once the input is there, where its binding asked:
@@ -552,7 +567,7 @@ const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLEle
     told = true
     onInput(element, input, (make) => page.runtime.runSync(make(onDefect).pipe(Scope.provide(scope))), (effect) => void page.runtime.runFork(effect))
   }
-  const now = inputIn(page, reactivity)
+  const now = inputIn(page, reactivity, given)
   tell(reactivity.untrack(now))
   // The drag's code on its way: told as it lands.
   const stopWatch = Bool.match(told, { onTrue: () => constVoid, onFalse: () => reactivity.watch(now, tell) })
@@ -571,8 +586,8 @@ export type Commits = InputFeed.InputFeed<void>
 const NO_COMMITS: Commits = () => constVoid
 
 /** The projection system the page has now, the `layout` Feature's: the provider's, else one a ward brought. */
-const projectionOf = (page: Page, reactivity: Reactivity.Reactivity): ProjectionSystem.Shape | undefined =>
-  Keys.projectionIn(servicesOf(page, "layout", reactivity))
+const projectionOf = (page: Page, reactivity: Reactivity.Reactivity, given: Given): ProjectionSystem.Shape | undefined =>
+  Keys.projectionIn(servicesOf(page, "layout", reactivity, given))
 
 /** A rune's `lifted`, a value or an accessor, as an accessor: none where it gives none. */
 const liftedOf = (given: unknown): (() => boolean) | undefined => {
@@ -584,6 +599,7 @@ const liftedOf = (given: unknown): (() => boolean) | undefined => {
 /** An element's layout: its node joined once its spine is made and the `layout` Feature is there, its `layoutDependency` followed. */
 const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits) => {
   const stops: Array<() => void> = []
+  const own = asGiven(at.given)
   // Its config as the projection reads it: its layout callbacks told as the ward's events too.
   const told = new Proxy(
     {},
@@ -599,9 +615,9 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     if (Predicate.isNotUndefined(state.node)) return
     if (Predicate.isUndefined(state.spine)) return
     if (!Feature.wantsLayoutNode(view())) return
-    const projection = projectionOf(page, reactivity)
+    const projection = projectionOf(page, reactivity, own)
     if (Predicate.isUndefined(projection)) return
-    const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity))
+    const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity, own))
     const snapshot = state.spine.host().snapshot
     const given = givenOf(state.element)
     // A keyboard lift, a Reorder item's (ADR-0037): its node raised while it's held, as a drag raises it.
@@ -640,7 +656,7 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
   // `layout` code that arrives late: the node joined as it lands.
   const landed = (): boolean => {
     if (!Feature.wantsLayoutNode(view())) return false
-    return Predicate.isNotUndefined(projectionOf(page, reactivity))
+    return Predicate.isNotUndefined(projectionOf(page, reactivity, own))
   }
   stops.push(reactivity.watch(landed, () => join()))
   // A change of its `layoutDependency` asks for its node's measure, or, with none, the whole layout's (Motion's).
@@ -650,7 +666,7 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
       () => {
         UndefinedOr.match(state.node, {
           onDefined: (node) => node.notify(),
-          onUndefined: () => UndefinedOr.map(projectionOf(page, reactivity), (projection) => projection.notify()),
+          onUndefined: () => UndefinedOr.map(projectionOf(page, reactivity, own), (projection) => projection.notify()),
         })
       },
     ),

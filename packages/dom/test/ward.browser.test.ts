@@ -724,6 +724,18 @@ describe("D18: focus", () => {
   })
 })
 
+describe("D19: a ward's own Features", () => {
+  it("are read before the page's and before any it would bring: a hover it was given works at once, with nothing loaded", () => {
+    const h = harness()
+    const element = box()
+    const own = h.page.registry.section([hover])
+    const ward = DomWard.makeUnsafe({ whileHover: { x: 20 } }, h.context, { given: { features: own } })
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    expect(ward.hovering()).toBe(true)
+  })
+})
+
 describe("D17: a keyboard lift", () => {
   it("has a lifted item's `whileDrag` on while a key holds it, with no drag, and off once it's let go", async () => {
     const h = harness([drag, layout, press])
