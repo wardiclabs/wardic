@@ -311,6 +311,29 @@ describe("G9: a presence that waits", () => {
   })
 })
 
+describe("G10: the context a ward inherits", () => {
+  it("reaches each setup: its leader's where it follows one, and none where it inherits nothing", () => {
+    const { reactivity } = testReactivity()
+    const own = ObjectWard.make(WardicObject.make(), { reactivity })
+    const handed: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = {
+      ...own,
+      setup: (subject, at) => {
+        handed.push(at.parent)
+        return own.setup(subject, at)
+      },
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const leader = Ward.makeUnsafe({ variants: { open: { x: 10 } }, animate: "open", transition: LINEAR }, context)
+    const follower = Ward.makeUnsafe({ variants: { open: { y: 5 } } }, context, { follow: leader })
+    const alone = Ward.makeUnsafe({ animate: { x: 1 } }, context)
+    Ward.attachUnsafe(follower, { x: 0, y: 0 })
+    Ward.attachUnsafe(alone, { x: 0, y: 0 })
+    expect(handed).toEqual([Ward.provided(leader), undefined])
+    expect(Ward.provided(leader)?.transition()).toEqual(LINEAR)
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

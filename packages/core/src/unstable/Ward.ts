@@ -108,6 +108,8 @@ export interface SetupAt {
   readonly feed: Feed
   /** What the binding gave the ward of the Environment's own, unread. */
   readonly given: unknown
+  /** The context the ward inherits names and its default transition from: none where it inherits nothing. */
+  readonly parent: VariantTree.WardicVariantContextValue | undefined
   /** The ward's gate id: what its own writes go through, a drag's. */
   readonly id: string
   /** Its presence's record told a frame written past its spine, a drag's: nothing with no presence. */
@@ -1044,7 +1046,14 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   const release = claim(state, ward, subject)
   // Its presence's record, once made: what a write past its spine tells.
   const recordFrame = { current: constVoid as (values: Values.Values) => void }
-  const setup = environment.setup(subject, { config: () => state.view, feed: state.feed, given: state.given, id: state.id, recordFrame: (values) => recordFrame.current(values) })
+  const setup = environment.setup(subject, {
+    config: () => state.view,
+    feed: state.feed,
+    given: state.given,
+    parent: state.parent,
+    id: state.id,
+    recordFrame: (values) => recordFrame.current(values),
+  })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
   // Where it starts, written before its first frame is drawn, where its Environment writes nothing of its own.

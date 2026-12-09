@@ -33,7 +33,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D4, D8), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D13), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -404,5 +404,101 @@ describe("D7: under a presence", () => {
     starts[0]?.()
     await frames(10)
     expect(drawn(element, "x")).toBeCloseTo(40)
+  })
+})
+
+/** A box placed at `left`, out of the flow: a layout node's box the test sets. */
+const placed = (left: number): HTMLElement => {
+  const element = box()
+  element.style.position = "absolute"
+  element.style.top = "0px"
+  element.style.left = `${left}px`
+  return element
+}
+
+/** Where an element is drawn on the page, its layout's flight and its own transform with it. */
+const drawnLeft = (element: HTMLElement): number => element.getBoundingClientRect().left
+
+/** A binding's commits, told by the test. */
+const committing = () => {
+  const commits = new Set<(value: void) => void>()
+  const options: DomWard.LayerOptions = {
+    commits: (emit) => {
+      commits.add(emit)
+      return () => {
+        commits.delete(emit)
+      }
+    },
+  }
+  return { options, commit: () => commits.forEach((emit) => emit()) }
+}
+
+describe("D11: a layout node's place among the wards", () => {
+  it("a layout animation with no transition of its own takes the one of the ward it follows", async () => {
+    const { options, commit } = committing()
+    const { context, frames } = harness([layout], options)
+    const leader = DomWard.makeUnsafe({ variants: { open: {} }, animate: "open", transition: { type: "tween", duration: 0.05, ease: "linear" } }, context)
+    const element = placed(0)
+    const ward = DomWard.makeUnsafe({ variants: { open: {} }, layout: true }, context, { follow: leader })
+    const told: Array<string> = []
+    Ward.on(ward, "layoutStart", () => told.push("start"))
+    Ward.on(ward, "layoutComplete", () => told.push("complete"))
+    Ward.attachUnsafe(leader, box())
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    element.style.left = "120px"
+    commit()
+    // The leader's 0.05 s, where the default layout transition would take 0.45 s.
+    await frames(8)
+    expect(told).toEqual(["start", "complete"])
+  })
+})
+
+describe("D12: a node raised while it's dragged", () => {
+  it("a ward its binding raises paints over the rest while it's dragged, and one it doesn't stays as it is", async () => {
+    const { context, frames } = harness([drag, layout])
+    const dragOver = async (raised: boolean): Promise<string> => {
+      const element = placed(0)
+      const ward = DomWard.makeUnsafe({ layout: true, drag: "x", dragMomentum: false }, context, { given: { raiseWhileDragged: raised } })
+      Ward.attachUnsafe(ward, element)
+      await frames(2)
+      const at = element.getBoundingClientRect()
+      const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 9, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+      element.dispatchEvent(new PointerEvent("pointerdown", down))
+      for (const step of [10, 20, 30]) {
+        window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+        await frames(1)
+      }
+      const zIndex = element.style.zIndex
+      window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
+      await frames(2)
+      return zIndex
+    }
+    expect(await dragOver(true)).toBe("2")
+    expect(await dragOver(false)).toBe("")
+  })
+})
+
+describe("D13: a layout group", () => {
+  it("a `layoutId` is its group's: a twin in the same group flies from the other's box, and one in another doesn't", async () => {
+    const { context, frames } = harness([layout])
+    const twin = async (group: string): Promise<number> => {
+      const first = placed(0)
+      const ward = DomWard.makeUnsafe({ layoutId: "photo", transition: { type: "tween", duration: 1, ease: "linear" } }, context, { given: { layoutGroup: "cards" } })
+      Ward.attachUnsafe(ward, first)
+      await frames(2)
+      const second = placed(300)
+      const other = DomWard.makeUnsafe({ layoutId: "photo", transition: { type: "tween", duration: 1, ease: "linear" } }, context, { given: { layoutGroup: group } })
+      Ward.attachUnsafe(other, second)
+      await frames(3)
+      const left = drawnLeft(second)
+      Ward.endUnsafe(other)
+      Ward.endUnsafe(ward)
+      first.remove()
+      second.remove()
+      return left
+    }
+    expect(await twin("cards")).toBeLessThan(250)
+    expect(await twin("lists")).toBeCloseTo(300)
   })
 })

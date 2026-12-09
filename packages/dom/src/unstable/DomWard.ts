@@ -94,10 +94,12 @@ export interface Page extends Imperative.AnimateEnv {
 export interface Given {
   /** Where a drag's and a pan's points are: its nearest config's `transformPagePoint`, read at each down. */
   readonly transformPagePoint?: (() => WardConfig.WardicTransformPoint | undefined) | undefined
-  /** The layout group it's in. */
+  /** The layout group it's in: the namespace its `layoutId` goes in. */
   readonly layoutGroup?: string | undefined
   /** The style its binding renders it with, whose hooks switch it from its Starting style to the user's at its first commit. */
   readonly elementStyle?: ElementStyle.ElementStyle | undefined
+  /** Whether its layout node paints over the rest while it's dragged, and until it lands: a Reorder item's. */
+  readonly raiseWhileDragged?: boolean | undefined
 }
 
 /** What a pointer's events on an element carry of the page's own: where it was in the viewport, and the platform's event. */
@@ -494,17 +496,19 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     if (Predicate.isUndefined(projection)) return
     const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity))
     const snapshot = state.spine.host().snapshot
+    const given = givenOf(state.element)
     state.node = projection.register(
       nodes.registrationOf(
         nodes.optionsOf({
           id: state.id,
           element: state.element,
           config: () => told,
-          parent: undefined,
+          // Its layout animation's transition, where it gives none: the ward's it inherits from.
+          parent: at.parent,
           snapshot,
           dragTransition: DragTransition.dragTransitionOf(view().dragElastic, view().dragTransition),
-          raiseWhileDragged: false,
-          layoutGroup: givenOf(state.element).layoutGroup,
+          raiseWhileDragged: given.raiseWhileDragged === true,
+          layoutGroup: given.layoutGroup,
           reducedMotion: page.reducedMotion,
           skipAnimations: page.skipAnimations,
           heldTransform: ElementSetup.heldTransformFor(snapshot, view().transformTemplate, () => view().transformTemplate),
