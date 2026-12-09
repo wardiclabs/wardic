@@ -585,6 +585,9 @@ interface Element$ {
   whenNode: (() => void) | undefined
 }
 
+/** The keys that give an element a layout node, as `Feature.wantsLayoutNode` reads them. */
+const LAYOUT_KEYS: ReadonlyArray<string> = ["layout", "layoutId", "layoutScroll", "layoutRoot"]
+
 /** A projection node, as the page's layout code registers one. */
 type LayoutNode = ReturnType<ProjectionSystem.Shape["register"]>
 
@@ -839,21 +842,29 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     if (!Feature.wantsLayoutNode(view())) return false
     return Predicate.isNotUndefined(projectionOf(page, reactivity, own))
   }
-  stops.push(at.reactivity.watch(landed, () => join()))
+  // What its runes give, or may give once a slot fills: a part's keys are its own as it's made (PR 4's Q20), so
+  // an element whose runes give no layout key never has a node, and one with no `layoutDependency` never
+  // changes it. Neither watches it (the speed pass, F3).
+  const gives = (key: string): boolean => at.fillsLater || key in view()
+  if (Arr.some(LAYOUT_KEYS, gives)) {
+    stops.push(at.reactivity.watch(landed, () => join()))
+    // The binding's commits: the layout measured after each.
+    stops.push(commits(() => UndefinedOr.map(state.node, (node) => node.notify()), constVoid))
+  }
   // A change of its `layoutDependency` asks for its node's measure, or, with none, the whole layout's (Motion's).
-  stops.push(
-    at.reactivity.watch(
-      () => view().layoutDependency,
-      () => {
-        UndefinedOr.match(state.node, {
-          onDefined: (node) => node.notify(),
-          onUndefined: () => UndefinedOr.map(projectionOf(page, reactivity, own), (projection) => projection.notify()),
-        })
-      },
-    ),
-  )
-  // The binding's commits: the layout measured after each.
-  stops.push(commits(() => UndefinedOr.map(state.node, (node) => node.notify()), constVoid))
+  if (gives("layoutDependency")) {
+    stops.push(
+      at.reactivity.watch(
+        () => view().layoutDependency,
+        () => {
+          UndefinedOr.match(state.node, {
+            onDefined: (node) => node.notify(),
+            onUndefined: () => UndefinedOr.map(projectionOf(page, reactivity, own), (projection) => projection.notify()),
+          })
+        },
+      ),
+    )
+  }
   return {
     join,
     stop: () => {
@@ -1015,6 +1026,9 @@ const CALLBACK_ASKS: ReadonlyArray<readonly [string, Ward.Word]> = [
   ["onViewportLeave", "inView"],
 ]
 
+/** The keys {@link wantsOf} reads, each with the word it may ask for. */
+const WANTS_KEYS: ReadonlyArray<readonly [string, Ward.Word]> = [...CALLBACK_ASKS, ["drag", "drag"]]
+
 /** The gestures a page ward's own words ask for, its callbacks and its `drag`: none until a key is there. */
 // 3b's Q22.
 const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
@@ -1152,6 +1166,7 @@ const environmentWith = (page: Page, options: Options, driving: Driving): Ward.E
     setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
     gesture: gestureOf(page, options.reactivity),
     wants: wantsOf,
+    wantsKeys: WANTS_KEYS,
     targeted: targetedOf(page, options.reactivity),
     // Off, a binding's that hears gestures through its wards' events alone (Solid 2's, #1124's PR 4 Q1).
     callbacks: Bool.match(options.callbacks === false, { onTrue: constUndefined, onFalse: () => CALLBACKS }),

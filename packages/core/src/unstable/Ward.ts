@@ -56,7 +56,7 @@ import * as VariantTarget from "./VariantTarget.ts"
 import type * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
 import { dual } from "../internal/dual.ts"
-import { EVENT_WORD, turned, activeOf, gestureStatesOf, activeRead, watchWord, ask, askedOf } from "../internal/wardGestures.ts"
+import { EVENT_WORD, CORE_ASKS, turned, activeOf, gestureStatesOf, activeRead, startWord, watchCodes, ask, askedOf } from "../internal/wardGestures.ts"
 import { stopWaiting, nextLeave, ownExitLanded, holdOf, turnsRound } from "../internal/wardLeave.ts"
 import { STATE, type Listeners, type Tracked, type Attached, NO_FOCUS, type State, stateOf, tell, callbacksOf, across } from "../internal/wardState.ts"
 
@@ -137,6 +137,12 @@ export interface SetupAt {
    * an Environment that brings a gesture's code late waits for, its own words aside.
    */
   readonly asked: ReadonlySet<Word>
+  /**
+   * Whether a slot or a behaviour among its runes fills later, giving keys not known yet. A part's keys are
+   * its own as it's made, each value read live: a key none gives (`key in config()` false) comes with a fill
+   * alone.
+   */
+  readonly fillsLater: boolean
 }
 
 /**
@@ -211,6 +217,12 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly gesture?: ((word: Word, given: unknown) => Reactivity.Accessor<Watcher | undefined>) | undefined
   /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
+  /**
+   * The keys its `wants` reads, each with the word it may ask for. A ward whose runes give none of them, or
+   * give them with their words asked already, and fill no slot later, asks for nothing more as its runes
+   * change, and watches none of them. Every ward watches its asks where `wants` is given and these aren't.
+   */
+  readonly wantsKeys?: ReadonlyArray<readonly [string, Word]> | undefined
   /**
    * Told each target its wards run, as resolved, with what each ward's binding gave it: for an Environment
    * that brings a value's code the first time a target shows such a value.
@@ -466,6 +478,34 @@ const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focu
 const isSlot = (part: object): boolean => {
   if (Predicate.isNotUndefined(Rune.behaviourOf(part))) return false
   return Rec.isEmptyRecord(part as Readonly<Record<string, unknown>>)
+}
+
+/** A part whose place a rune fills later: a slot, or a behaviour, as it returns. */
+const fillsLater = (part: object): boolean => {
+  if (Predicate.isNotUndefined(Rune.behaviourOf(part))) return true
+  return Rec.isEmptyRecord(part as Readonly<Record<string, unknown>>)
+}
+
+/** Whether `ask`'s key may ask for its word later: a rune gives it, its value read live, and its word isn't asked yet. */
+const unasked = (state: State, ask: readonly [string, Word]): boolean => {
+  if (state.wanted.has(ask[1])) return false
+  return givesKey(state, ask[0])
+}
+
+/**
+ * Whether its runes may ask for a word later than its make: a slot or a behaviour fills, or a key that asks
+ * is given with its word not asked yet, its value read live (an accessor's, a getter's, a store's). A part's
+ * keys are its own as it's made (PR 4's Q20): a key no part gives never asks.
+ */
+// #1124's PR 4, the speed pass (F3, Q19): its asks' watch, made only where it can ask for anything. Per ward
+// at make: statements.
+const asksLater = (state: State): boolean => {
+  if (state.fillsLater) return true
+  if (Arr.some(CORE_ASKS, (ask) => unasked(state, ask))) return true
+  if (Predicate.isUndefined(state.environment.wants)) return false
+  const keys = state.environment.wantsKeys
+  if (Predicate.isUndefined(keys)) return true
+  return Arr.some(keys, (ask) => unasked(state, ask))
 }
 
 /** Its `animate` while it's shown: its controls' last change's entry under Animation controls, else its runes'. */
@@ -964,6 +1004,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     change: NO_CHANGE[0],
     setChange: NO_CHANGE[1],
     parts,
+    fillsLater: Arr.some(parts, fillsLater),
     fills: new Map(),
     current: parts,
     changes: reactivity.trigger(),
@@ -1018,16 +1059,18 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   state.joining = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: provided })
   state.joined = reactivity.untrack(() => VariantNode.join(state.view, state.joining))
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
-  // A word its runes ask for later, a slot filled or a callback given, is watched from then on.
-  state.stops.push(
-    reactivity.watch(
-      () => {
-        state.changes.track()
-        return Arr.join(askedOf(state), ",")
-      },
-      () => Arr.forEach(askedOf(state), (word) => ask(state, word)),
-    ),
-  )
+  // A word its runes ask for later, a slot filled or a callback given, is watched from then on: where one can be.
+  if (asksLater(state)) {
+    state.stops.push(
+      reactivity.watch(
+        () => {
+          state.changes.track()
+          return Arr.join(askedOf(state), ",")
+        },
+        () => Arr.forEach(askedOf(state), (word) => ask(state, word)),
+      ),
+    )
+  }
   // Its `show`: off at the start is off with no leave.
   const on = reactivity.untrack(() => shownNow(state))
   state.shown = on
@@ -1082,7 +1125,8 @@ const detachFrom = (state: State): void => {
 
 /** A Subject's gestures, spine, setup, watch and registrations ended: what moving and detaching both do. */
 const tearDown = (state: State, attached: Attached): void => {
-  Iter.forEach(attached.gestures.values(), (stop) => stop())
+  attached.stopCodes()
+  Iter.forEach(attached.gestures.values(), (watching) => watching.stop())
   attached.gestures.clear()
   attached.stopWatch()
   attached.unregisterAnimatable()
@@ -1203,6 +1247,7 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
     recordFrame: (values) => recordFrame.current(values),
     hold: () => holdOf(state, exitLanded),
     asked: state.wanted,
+    fillsLater: state.fillsLater,
   })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
@@ -1298,6 +1343,7 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
     targeted: UndefinedOr.match(environment.targeted, { onUndefined: () => constVoid, onDefined: (told) => (values: Values.Values) => told(values, state.given) }),
     turnable: UndefinedOr.match(setup.turnable, { onUndefined: () => constTrue, onDefined: identity }),
     gestures: new Map(),
+    stopCodes: constVoid,
     undoRefs: undefined,
     last: undefined,
   }
@@ -1331,7 +1377,8 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
     stopTarget()
     stopGate()
   }
-  Iter.forEach(state.wanted, (word) => watchWord(state, attached, word))
+  Iter.forEach(state.wanted, (word) => startWord(state, attached, word))
+  watchCodes(state, attached)
   return { attached, last }
 }
 

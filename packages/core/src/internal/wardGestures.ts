@@ -5,11 +5,12 @@
 // #1124's 3b review (Q42): out of `unstable/Ward.ts`, which reads as the data type and its duals.
 import { constVoid } from "effect/Function"
 import * as Arr from "effect/Array"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import type * as Spine from "../unstable/Spine.ts"
 import type * as VariantTree from "../unstable/VariantTree.ts"
 import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, Any } from "../unstable/Ward.ts"
-import { type Attached, type FocusStates, NO_FOCUS, type State, stateOf, tell, across } from "./wardState.ts"
+import { type Attached, type FocusStates, NO_FOCUS, type State, type WordWatch, stateOf, tell, across } from "./wardState.ts"
 
 /** Each gesture event's word: what a listener of it asks for. */
 // A copy of `@wardic/solid`'s lifecycle.ts `GESTURE_OF`, whose use by the hooks is deleted with PR 4's switch
@@ -141,25 +142,53 @@ export const activeOf = (state: State): Spine.Active => {
   return { ...active, dragged: true }
 }
 
-/** `word`'s watcher on its Subject, started as its code arrives and restarted as it changes, until its stop. */
-export const watchWord = (state: State, attached: Attached, word: Word): void => {
+/** `watching`'s word on its Subject run by `watcher`, the one it ran stopped: none where its code isn't there. */
+const runWatcher = (state: State, attached: Attached, watching: WordWatch, watcher: Watcher | undefined): void => {
+  watching.stop()
+  watching.stop = constVoid
+  watching.watcher = watcher
+  if (Predicate.isUndefined(watcher)) return
+  watching.stop = watcher(attached.subject, state.feed, () => state.view)
+}
+
+/**
+ * `word`'s watcher on its Subject, started as its code is now: whether it's a word watched now, false where
+ * its Environment takes no gesture or it's watched already. {@link watchCodes} restarts it as its code changes.
+ */
+export const startWord = (state: State, attached: Attached, word: Word): boolean => {
   const gesture = state.environment.gesture
-  if (Predicate.isUndefined(gesture)) return
-  if (attached.gestures.has(word)) return
-  const code = gesture(word, state.given)
-  let stopWatcher: () => void = constVoid
-  const run = (watcher: Watcher | undefined): void => {
-    stopWatcher()
-    stopWatcher = constVoid
-    if (Predicate.isUndefined(watcher)) return
-    stopWatcher = watcher(attached.subject, state.feed, () => state.view)
-  }
-  run(state.reactivity.untrack(code))
-  const stopWatch = state.reactivity.watch(code, run)
-  attached.gestures.set(word, () => {
-    stopWatch()
-    stopWatcher()
-  })
+  if (Predicate.isUndefined(gesture)) return false
+  if (attached.gestures.has(word)) return false
+  const watching: WordWatch = { code: gesture(word, state.given), watcher: undefined, stop: constVoid }
+  attached.gestures.set(word, watching)
+  runWatcher(state, attached, watching, state.reactivity.untrack(watching.code))
+  return true
+}
+
+/**
+ * The one watch of its gestures' code on its Subject, made again with each word it watches: a word whose code
+ * arrived or changed is started again on it, the others left running. None while it watches no word.
+ */
+// #1124's PR 4, the speed pass (F3, Q19): one watch a ward, where each word had its own. Its accessor's value is
+// a count, a new one each run, so each run tells its change; which code changed is what the change looks for.
+export const watchCodes = (state: State, attached: Attached): void => {
+  attached.stopCodes()
+  attached.stopCodes = constVoid
+  if (attached.gestures.size === 0) return
+  let runs = 0
+  attached.stopCodes = state.reactivity.watch(
+    () => {
+      Iter.forEach(attached.gestures.values(), (watching) => watching.code())
+      runs += 1
+      return runs
+    },
+    () =>
+      Iter.forEach(attached.gestures.values(), (watching) => {
+        const now = state.reactivity.untrack(watching.code)
+        if (now === watching.watcher) return
+        runWatcher(state, attached, watching, now)
+      }),
+  )
 }
 
 /** `word` wanted from now on: watched at once where the ward has a Subject. */
@@ -168,7 +197,7 @@ export const ask = (state: State, word: Word): void => {
   state.wanted.add(word)
   const attached = state.attached
   if (Predicate.isUndefined(attached)) return
-  watchWord(state, attached, word)
+  if (startWord(state, attached, word)) watchCodes(state, attached)
 }
 
 /** The gestures its runes ask for as it's made: core's `while` keys, and the Environment's own words. */

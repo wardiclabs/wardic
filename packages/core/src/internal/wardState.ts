@@ -23,7 +23,7 @@ import * as Rune from "../unstable/Rune.ts"
 import * as Spine from "../unstable/Spine.ts"
 import type * as VariantNode from "../unstable/VariantNode.ts"
 import type * as VariantTree from "../unstable/VariantTree.ts"
-import type { Word, Feed, Callback, EnvironmentShape, SubjectEvent, Any } from "../unstable/Ward.ts"
+import type { Word, Feed, Callback, EnvironmentShape, SubjectEvent, Any, Watcher } from "../unstable/Ward.ts"
 
 /** Where a ward keeps what it works with: not enumerable. */
 export const STATE: unique symbol = Symbol.for("@wardic/core/Ward/state")
@@ -35,6 +35,14 @@ export type Listeners = Set<(event: unknown) => void>
 export interface Tracked {
   readonly trigger: Reactivity.Trigger
   readonly stop: () => void
+}
+
+/** A gesture a ward watches on its Subject: its Environment's code for it, tracked, and its watcher running now. */
+export interface WordWatch {
+  readonly code: Reactivity.Accessor<Watcher | undefined>
+  watcher: Watcher | undefined
+  /** Its watcher's stop: nothing while none runs. */
+  stop: () => void
 }
 
 /** A Subject the ward is on: its spine, what its events carry, and what undoes what the attach did. */
@@ -62,8 +70,10 @@ export interface Attached {
   readonly targeted: (values: Values.Values) => void
   /** Whether a leave of it can still turn round: its setup's, always where it gives none. */
   readonly turnable: () => boolean
-  /** Each gesture it watches: its watcher's stop, with the watch on its code. */
-  readonly gestures: Map<Word, () => void>
+  /** Each gesture it watches: its code, and its watcher running now. */
+  readonly gestures: Map<Word, WordWatch>
+  /** Its one watch of its gestures' code: made again with each word it watches. */
+  stopCodes: () => void
   /** Its `ref`s' undoing, while they've run: none while it's off show. */
   undoRefs: (() => void) | undefined
   /** The last target it was sent toward. */
@@ -94,6 +104,8 @@ export interface State {
   /** What its binding gave it of its Environment's own. */
   readonly given: unknown
   readonly parts: ReadonlyArray<object>
+  /** Whether a slot or a behaviour among its parts fills later. */
+  readonly fillsLater: boolean
   readonly fills: Map<object, object>
   /** Its parts, each slot as what filled it: the runes its config is read across. */
   current: ReadonlyArray<object>

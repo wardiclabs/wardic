@@ -45,7 +45,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D24), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D33), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1139,4 +1139,91 @@ describe("D32: a layer that drives no ward from code", () => {
       expect(drawn(element, "x")).toBeCloseTo(10)
     }),
   )
+})
+
+/** A pointer's press on `element`, and its release: a tap. */
+const tapOn = (element: HTMLElement): void => {
+  const at = element.getBoundingClientRect()
+  const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 4, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+  element.dispatchEvent(new PointerEvent("pointerdown", down))
+  element.dispatchEvent(new PointerEvent("pointerup", { ...down, buttons: 0 }))
+}
+
+// #1124's PR 4, the speed pass (F3, Q19): a ward watches its asks, its layout and its gestures' code only where
+// they can change. A part's keys are its own as it's made (Q20); what's still watched is what these hold.
+describe("D33: what a ward watches of its runes", () => {
+  it("a `while` key given before its gesture is asked for is followed: an accessor that comes to give a target asks for it then", async () => {
+    const { context, frames } = harness([hover])
+    const element = box()
+    let lifts = false
+    const lift = (): { readonly x: number } | undefined => {
+      if (lifts) return { x: 20 }
+      return undefined
+    }
+    const ward = DomWard.makeUnsafe({ initial: { x: 0 }, whileHover: lift, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    await frames(10)
+    expect(drawn(element, "x"), "no hover asked for while its key gives nothing").toBeCloseTo(0)
+    pointerOut(element)
+    lifts = true
+    await frames(1)
+    pointerOver(element)
+    await frames(10)
+    expect(drawn(element, "x"), "asked for as its key gives a target").toBeCloseTo(20)
+  })
+
+  it("a slot filled after the attach with a `layout` key joins a node, measured at the binding's commits", async () => {
+    const commits = new Set<(value: void) => void>()
+    const { context, frames } = harness([layout], {
+      commits: (emit) => {
+        commits.add(emit)
+        return () => {
+          commits.delete(emit)
+        }
+      },
+    })
+    const element = box()
+    const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+    const ward = DomWard.makeUnsafe(Rune.joinAll([{ transition: LINEAR }, slot]), context)
+    const told: Array<string> = []
+    Ward.on(ward, "layoutStart", () => told.push("start"))
+    Ward.on(ward, "layoutComplete", () => told.push("complete"))
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    Ward.fill(ward, slot, { layout: true })
+    await frames(2)
+    element.style.marginLeft = "120px"
+    for (const emit of commits) emit()
+    for (let i = 0; i < 30; i++) {
+      await frames(1)
+      if (told.includes("complete")) break
+    }
+    expect(told).toEqual(["start", "complete"])
+  })
+
+  it("gestures whose Features land after the attach each start as theirs lands: a ward's own, and one a listener asked for after it", async () => {
+    const { context, frames } = harness()
+    const hovers = box()
+    const hoverWard = DomWard.makeUnsafe({ initial: { x: 0 }, whileHover: { x: 20 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(hoverWard, hovers)
+    // A ward that asks for no gesture as it's attached: its press is asked for by a listener after.
+    const presses = box()
+    const pressWard = DomWard.makeUnsafe({ initial: { x: 0 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(pressWard, presses)
+    const taps: Array<string> = []
+    Ward.on(pressWard, "tap", () => taps.push("tap"))
+    // Each Feature's chunk arrives a task or two later, each on its own.
+    let hovered = false
+    for (let i = 0; i < 50; i++) {
+      pointerOut(hovers)
+      pointerOver(hovers)
+      if (hoverWard.hovering()) hovered = true
+      tapOn(presses)
+      if (hovered && taps.length > 0) break
+      await frames(1)
+    }
+    expect(hovered, "its hover started as its Feature landed").toBe(true)
+    expect(taps.length, "the press a listener asked for started as its Feature landed").toBeGreaterThan(0)
+  })
 })
