@@ -17,10 +17,14 @@ With Solid 2's hooks largely done, the owner moved the layer into core from the 
 - `effect@4.2.1`, the first release with Effect UI's `Renderer.onFlush` and `HtmlHead.style` (ADR-0076, *Amendment (#1124)*).
 - One measurement: an Effect run for each ward's start.
 - For PR 3's grill (the same day, P1 to P13), after solid-next's ADR-0077 made a scene's ward first: how the page's and the scene's wards live before, between and after their Subjects (`ward.tsx`'s `wardWith`, the hooks' `ward.ts`, `scene.ts`'s attach, `stage-ward.tsx`'s `wardOn`), what `@wardic/object` runs in Node, and how core keeps development's code out of a build today (`Spine`'s `diagnostics`).
+- For 3b's build grill (2026-12-09, cited here as 3b's Q1 to Q38):
+  - Solid 2's page ward as it stands: `wardWith`, `wardMakerOf`, the hooks' Lifecycle and `variant-node.ts`;
+  - dom's per-element pieces: `ElementSetup`, `LiveStyle`, `GestureFeatures`, `DragTrack`, the layout member, `PresenceController` and `AppearAnimations`;
+  - Foldkit's element setup, the one page ward with no framework.
 
-## Decisions (grilled 2026-12-08, #1124)
+## Decisions (grilled 2026-12-08 and 2026-12-09, #1124)
 
-The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records the rest, and PR 3's grill (P1 to P13), written into the decisions it changed.
+The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records the rest, PR 3's grill (P1 to P13) and 3b's build grill (3b's Q1 to Q38), each written into the decisions it changed.
 
 ### The model
 
@@ -158,8 +162,8 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 9. **A ward is made from a rune, then attached to its Subject: Effects, with the same code run at once beneath them** (Q14, P1, P4, P5).
 
    ```ts
-   Ward.make(rune, { parent, id }): Effect<Ward, never, Scope | Ward.Environment | R>
-   Ward.makeUnsafe(rune, context, { parent, id }): Ward              // ended by Ward.endUnsafe(ward)
+   Ward.make(rune, options?): Effect<Ward, never, Scope | Ward.Environment | R>   // options: decision 13's MakeOptions
+   Ward.makeUnsafe(rune, context, options?): Ward                                 // ended by Ward.endUnsafe(ward)
    Ward.attach(ward, subject, { fresh }?): Effect<void, never, Scope>   // detached as its Scope closes
    Ward.attachUnsafe(ward, subject, { fresh }?): () => void              // the detach handed back
    ```
@@ -183,43 +187,71 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
    - **Solid** calls the unsafe forms with the Context its runtime resolves once, and ends the ward with `Ward.endUnsafe` from its owner's cleanup.
    - **The unsafe form takes no Scope** (3a's build): Effect 4 adds a finalizer to a Scope only through an Effect, an Effect run for every ward that the two forms exist to keep off Solid's mount. Its binding ends it, as `Scope.makeUnsafe`'s caller closes its own. Only a ward with behaviours makes a Scope, for them.
    - **Effect UI** calls `make` and `attach` in its mount's Effect, already a fiber, so with no `runSync` of its own.
-   - **A server makes no ward** (P7). A binding rendering there writes its Environment's `starting(rune, …)` (decision 13) into its markup, and no behaviour, `ref` or feed exists there; on hydration it makes the ward and attaches it to the element it adopts, which starts from the look in the markup.
+   - **A server makes no ward** (P7). A binding rendering there writes the look its Environment's module gives, pure (`DomWard.starting`, decision 13), into its markup, and no behaviour, `ref` or feed exists there; on hydration it makes the ward and attaches it to the element it adopts, which starts from the look in the markup.
 
-10. **The Ward is a Pipeable data type: its reads are members, tracked through the binding's Reactivity, and what does something is a module dual** (Q15, P5, P10).
+10. **The Ward is a Pipeable data type: its reads are members, tracked through the binding's Reactivity, and what does something is a module dual** (Q15, P5, P10; amended by 3b's Q7, Q28 and Q36).
 
     ```ts
     ward.shown(); ward.exiting(); ward.mounted(); ward.animating(); ward.read("x"); ward.atom("x")   // always
-    ward.hovering(); ward.pressing(); ward.focusing(); ward.viewing(); ward.dragging()               // by its Environment
+    ward.hovering(); ward.pressing(); ward.focusing({ within: true }); ward.viewing(); ward.dragging()   // by its Environment
     ward.pipe(Ward.on("exitComplete", f))
     ```
 
     - **The data type:** `TypeId` `"~@wardic/core/Ward"`, a prototype holding the reads and `pipe`, no `Equal` or `Hash`, `Ward.isWard` (pipeable.md rule 2).
     - **Before the attach** (P5), `read(key)` gives the key's rest value: its `initial`, else what the Environment gives at rest (the page, its `style`), else the key's identity. `atom(key)` is a Live value made at once and fed once a Subject is drawn.
+      - 3b built the `initial` and the identity. The Environment's rest value is one of PR 4's first seams (3b's Q36): an optional `restOf(key, config)` on the Environment, which `DomWard` answers from `style`.
 
     - **How a read is tracked:** on its first read it makes a `Reactivity.trigger()`; each read calls `track()`, and a change calls `notify()`.
       - On Solid, `ward.hovering()` is a tracked read with no memo around it.
       - On Effect UI, the binding's Reactivity re-checks after each patch, and the Model still gets Messages (ADR-0076 decision 8).
-    - **A ward has only the reads its Environment takes,** by type: a scene's ward has no `focusing` or `viewing`.
+    - **A ward is typed by what its Environment takes** (3b's Q7): `Ward<Takes>`, where `Takes` is the Environment's gesture words, its pointer events' own fields and its own words' events (decision 11).
+      - A ward has only the reads and events its Environment takes: a scene's has no `focusing` or `viewing`, and `@wardic/object`'s none.
+      - An Environment's own `make` types the ward it hands out through `Ward.typed` (`DomWard.make` gives a `DomWard`). Every ward is a `Ward.Any`, which the module's duals take.
+      - Why: one ward at run time for every Environment, its reads on one prototype, with the type alone narrowing them. No Environment builds a ward of its own.
+    - **A read asks for its gesture** (3b's Q28 for `focusing()`, the rest for parity with the hooks before PR 4). `hovering()`, `pressing()`, `focusing()` and `viewing()` ask for their gesture at their first read, before an attach too, so a read alone starts its watcher, as the hooks' reads do. `dragging()` asks for nothing: a ward drags by its own `drag` key, so no read loads drag's code.
+    - **Focus is three states** (3b's Q28), folded from the moves its Environment tells (`focusMove`, decision 11) as `Recognizer.focus` folds them: on the Subject, on it or inside it, and shown.
+      - `focusing()` counts a focus on it. `{ within: true }` counts one inside it too, a move between two places inside staying on. `{ visible: true }` counts only one the Environment shows, a keyboard's.
+      - An Environment that tells no moves has its focus events' start and end say where the focus is.
+      - Why: the hooks' `focusing(options?)` reads all three, and only the Environment sees which focus is shown.
+    - **A press a drag took over is over** at the release, with neither a tap nor a cancel (`Ward.PRESS_TAKEN_OVER`, decision 11), as `wardWith`'s press layer has it. The hooks' `pressing()`, false from a drag's start, stays the binding's read over core's.
     - **Reads are calls on the ward,** as the hooks hand them out. What does something is a module dual (decisions 11 and 12).
     - Amends ADR-0075 decision 5: the reads come tracked, and the events are still wrapped by each binding.
 
-11. **Events: one Input feed, three forms** (Q16).
+11. **Events: one Input feed, three forms** (Q16; amended by 3b's Q5, Q6, Q11, Q26, Q28 and Q33).
 
     ```ts
     Ward.on(ward, "exitComplete", f): () => void                       // dual; called in the dispatch; a binding's form
     Ward.listen(ward, "hoverStart", f): Effect<void, never, Scope>     // a behaviour's, until its Scope closes
-    Ward.events(ward, "tap"): Stream<TapInfo>                          // through InputFeed.toStream
+    Ward.events(ward, "tap"): Stream<Ward.PressEvent>                  // through InputFeed.toStream
     ```
 
     - **Each event is one core `InputFeed`** (ADR-0075 decision 5): no fiber, and nothing allocated per event.
-    - **The names are the hooks':**
-      - `hover`, `hoverStart`, `hoverEnd`, `pressStart`, `tap`, `tapCancel`;
-      - drag's and pan's, `focusStart`, `focusEnd`;
-      - `viewportEnter`, `viewportLeave`, `layoutStart`, `layoutComplete`;
-      - `settled`, `error`, `exitStart`, `exitComplete`, `ready`.
+    - **Core's names are the hooks'** (3b's Q5). Every ward tells `settled`, `error`, `exitStart` and `exitComplete`, and each gesture word its own:
+      - hover: `hoverStart`, `hover`, `hoverEnd`;
+      - press: `pressStart`, `tap`, `tapCancel`;
+      - pan: `panSessionStart`, `panStart`, `pan`, `panEnd`;
+      - drag: `dragStart`, `drag`, `dragEnd`, `directionLock`, `dragTransitionEnd`;
+      - focus: `focusStart`, `focusEnd`, `focusMove`;
+      - inView: `viewportEnter`, `viewportLeave`.
 
-      Only those the Environment takes exist, by type.
-    - **Their payloads name no Environment's types.** `subject` replaces `element`, a pointer comes as `within` (a fraction of the Subject), and anything more is the Environment's own field.
+      Only those the Environment takes exist, by type (decision 10). A listener asks for its word as a `while` key does: `Ward.on(ward, "tap", f)` watches the press.
+    - **An Environment's own words have events of their own** (3b's Q5, Q33), typed by its `Takes` and told through each Subject's setup's `Feed` (decision 13). The page's are:
+      - `layoutStart` and `layoutComplete`, `layout` being the page's word and none of core's;
+      - `ready`, told once every Feature the ward's own runes use is on the page, as the hooks' `when("ready")` waits for. `DomWard` tells it through its feed from PR 4's first commit.
+
+      Amended at 3b's Q33: `ready` was listed with core's, but only an Environment that loads code late has anything to wait for.
+    - **`settled` says what landed** (3b's Q26): `{ subject, definition, target, gestures }`.
+      - `definition` is the change as Motion names it: the name its `animate` changed to, else the name of a gesture that came on, else its values.
+      - `target` is the values it landed on, and `gestures` the gestures on, by core's words.
+      - It's made only where something hears it, so a ward nobody listens to makes nothing at a landing. A landing for a change a later one took over tells none.
+      - Why: the hooks' `settled()` hands it out, and their Lifecycle made the same.
+    - **`focusMove`** (3b's Q28) is a raw move of the focus: `{ type, fromTarget, visible, staysWithin }`, a focus or a blur, on the Subject or inside it, shown or not, and for a blur whether the focus stays inside. Core folds it into its focus states (decision 10).
+    - **Their payloads name no Environment's types** (3b's Q6).
+      - Every event carries its `subject`, in place of `element`.
+      - A pointer's carries `within`, where it was on the Subject as a fraction of it; a press's its `input`, a pointer or a key; drag's and pan's their `offset`, `delta` and `velocity`, and at their end `endedBy`; a focus's `focusedWithin` and `focused`.
+      - Anything more is the Environment's own field, typed by its `Takes`: the page's `point`, in the viewport, and the platform's `event`.
+    - **A press a drag took over** is told as `Ward.PRESS_TAKEN_OVER`: it turns the press off and reaches no listener (decision 10).
+    - **An Environment's callback words are listeners core calls** (3b's Q11): `onHoverStart`, `onTap` and the rest on the page, each read from the ward's runes as its event is told (decision 13's `callbacks`). One that throws is reported, and the ward goes on.
     - **Each binding's wrapper is built on `Ward.on`:** Solid's `on`, `when`, `next` and `each`, and Effect UI's Messages.
 
 12. **Driving a ward: `Ward.animate`, an Effect** (Q17).
@@ -227,30 +259,84 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
     - Effect UI's `Ward.Animate` Command wraps it (ADR-0076 decision 18).
     - The hooks don't drive a ward from outside today, and that doesn't change.
 
-13. **`Ward.Environment`: one contract every Environment provides** (Q18, P3, P6, P8). It's a `Context.Service` grown from the Stage's `StageWardEnvironment`, which already extends core's `Imperative.AnimateEnv`, and each binding makes it once, from its Environment's constructor and its own pieces.
+13. **`Ward.Environment`: one contract every Environment provides** (Q18, P3, P6, P8; as 3a and 3b built it, 3b's Q4 to Q9, Q11 to Q15 and Q21 to Q31). It's a `Context.Service` grown from the Stage's `StageWardEnvironment`, which already extends core's `Imperative.AnimateEnv`, and each binding makes it once, from its Environment's constructor and its own pieces.
 
-    | Member | What it gives | The DOM's today | The Stage's today |
+    | Member | What it gives | The page's (`DomWard`) | `@wardic/object`'s (`ObjectWard`) |
     |---|---|---|---|
-    | `AnimateEnv`'s fields | runtime, gate, reducedMotion, skip, positionalKeys, defaultTransition, and the own, measured and variable values | the provider's context and `valueReadsOf` | object's `stageEnvironment` |
-    | `words` | the declaration: a runtime list, and a type `Ward.Environment<Words>` carries, which a rune's fit (decision 3), the reads and the events follow | `WARD_KEYS`, `PageKeys` | `STAGE_KEYS`, `StageKeys` |
-    | `input`, `gesture(word)` | the Recognizers' feeds; a gesture's code may arrive late | dom's Features, through `GestureFeatures.serviceIn` | `env.input` and core's Recognizers |
-    | `startLinksOf(subject)`, `leave(subject)`, `enter(subject)` (3a); its live routes and own words with 3b | per Subject: its start links, its live routes, its own words (`style`, `props`, `layout`, `pop`, `drag`), and its leave: what "off show" and "on show" again mean for it (P6) | `ElementSetup.startLinksOf`, `LiveStyle`, projection, `display: none` and `pop` | `baseHeld(startLinksOf)`, and the attach's hiding, `parent` and `dispose` (ADR-0077, decision 4) |
-    | `starting(rune, tag)` | pure and safe on a server: the look a Subject starts with, before any Subject exists, which a binding writes as it renders | `Style.starting`, `drawnAtRest`, Appear, noscript | none |
+    | `AnimateEnv`'s fields | runtime, gate, reducedMotion, skip, positionalKeys, defaultTransition, and the own, measured and variable values | `DomWard.Page`, filled from the binding's provider | the runtime's `stageEnvironment` |
+    | `words` | the declaration's runtime list, by which runes join (decision 4); its type side is the declaration's keys (decision 3) and the Environment's `Takes` (decision 10) | `DomWords` | object's |
+    | `reactivity`, `diagnostics` | the binding's own pieces (below) | the binding's | the binding's |
+    | `setup(subject, at)` | each Subject's own, at its attach (below) | its Live style, start links, gate entry with `onUpdate` and the Appear handoff, layout node, drag's track and `pop` | its held Own values |
+    | `gesture(word, given)`, `wants(config)` | each gesture's watcher, tracked, none until its code arrives; the gestures its own words ask for | hover, press, focus, in view, pan and drag, over dom's Features | none |
+    | `callbacks`, `targeted(values, given)` | its callback words, as data; each target its wards run, as it's resolved | Motion's `on…` callbacks; `colors`, brought by a wide-gamut colour | none |
+    | `animate`, `leave`, `enter` | a Subject animated from code, which `Ward.animate` plays through; what "off show" and "on show again" mean for it (P6) | dom's animation from code; `display: none`, and back | the runtime's; what its maker gives |
 
-    - **3a's build** (2026-12-08): the per-Subject member is three, each a function of the Subject (`startLinksOf`, `leave`, `enter`), as a binding gives them, where one `attach(subject, ward)` would hand a ward's insides to the Environment. With them `animate(subject, values, transition)`, the Environment's animation from code, which `Ward.animate` plays through; `reactivity`; and `diagnostics`, given in development alone. `Spine.heldOnce` is the Stage's `baseHeld`, now core's, which `ObjectWard` and the Stage's ward share.
+    - **3a's build** (2026-12-08): the per-Subject members are functions of the Subject, as a binding gives them, where one `attach(subject, ward)` would hand a ward's insides to the Environment: 3a's `startLinksOf`, which 3b's `setup` replaced, and `leave` and `enter`. `Spine.heldOnce` is the Stage's `baseHeld`, now core's, which `ObjectWard` and the Stage's ward share.
+    - **Each Subject's setup is one record** (3b's Q4, grown through Q14, Q25 and Q27). `setup(subject, at)` is handed a `SetupAt`:
+      - `config`, the ward's, read across its runes; `feed`, which tells the events of the Environment's own words; `given`, what the binding gave the ward, unread;
+      - `parent`, the context the ward inherits names and its default transition from (its variant node's), which a layout node's transition reads;
+      - `id`, its gate id, and `recordFrame`, which tells its presence's record a frame written past the spine, a drag's;
+      - `hold`, a hold on the leave under way (below).
+
+      It returns a `SubjectSetup`:
+      - `links`, where each key starts, and `entry` and `registered`, its gate entry and values, where it writes its start itself;
+      - `spine`, the spine's options that are the Environment's own (`Spine.SubjectExtras`: `tag`, `styleNow`, `live`, `builtFeatures`, `projected`, `dragAxis`, `drag`, `handoff`), laid over the spine's by their descriptors, so a getter is read where it's used, and core reads none of them;
+      - `started(spine, now)`, told the spine before its first Retarget, for its `follow`;
+      - `exiting(on)`, told as the ward's leave starts, and as it's over or turns round: where the page pins a `pop` (P6: what "off show" means is the Environment's);
+      - `lifted`, a tracked accessor ORed into the drag entry's `dragged`, never `dragging`, so its translate keys stay the ward's, and into what its followers are handed: a keyboard reorder's lift holds `whileDrag` on (3b's Q25);
+      - `turnable`, read as `show` comes back on while it leaves: a leave past its turning runs on to its end, and the ward comes back on show then (the page's `layoutId` twins already home, 3b's Q27);
+      - `stop`, at the detach.
+
+      Why one record: each new need is a field that's nothing where it isn't given, not another member for core to call in order (3b's Q4). An Environment gives what it has: object's gives `links` alone.
+    - **Gestures: core's state, the Environment's watchers** (3b's Q5). Core owns each gesture's state, the Override stack's entries it turns, its reads and its events. An Environment gives `gesture(word, given)`, a tracked accessor of a `Watcher`, `(subject, feed, config) => stop`: none while its code hasn't arrived.
+      - The ward watches the accessor, starts the watcher on its Subject as it lands, and stops it at a move or a detach, the gesture's state reset with it.
+      - **The words watched** are those core's `while` keys ask for, those the Environment's `wants(config)` says its own words do (the page's `drag`, its callbacks), and those a listener or a read asks for (decisions 10 and 11). They're re-read as the runes change, so a gesture is asked for only once its key is there.
+      - A watcher folds its Environment's input and tells each event through the `Feed`, with its whole payload (decision 11).
+      - Drag is a watcher too (3b's Q15): the page's is dom's track, its constraints, controls and momentum the page's, while `dragging()`, drag's events and its Override stack entry are core's.
+      - Why: a gesture's state, its reads and the Override stack mean the same in every Environment. The input, and its recognizers' options (constraints, `transformPagePoint`, a Reorder item's keys), are each Environment's own.
     - **The binding gives its own pieces once, as services, and each Environment's layer reads them** (P8, amended by L1 on 2026-12-08). The binding's reactivity is `Reactivity.Reactivity`, a service it provides; its checks are `WardDiagnostics.WardDiagnostics`, a reference that's none unless a development build provides `WardDiagnostics.layer()`, so a production build ships none. Each Environment's layer (`ObjectWard.layer(runtime)`, 3b's `DomWard.layer`) reads them as it builds, into the one `Ward.Environment` a ward reads: a make still reads one service. A binding with two Environments, Solid's page and its scene, builds each one's layer into its own context, a ward being one Environment's, with the same pieces provided (`Layer.provide(binding)`): one reactivity and one set of checks across them. `ObjectWard.make(runtime, { reactivity, diagnostics })` stays for a binding that builds by hand. P8 had rejected a second service beside the Environment (`Ward.Binding`) as two things to provide for one setup; these are provided once for every Environment, not once each. Not done: the app-wide settings `Imperative.AnimateEnv` carries (`defaultTransition`, `positionalKeys`, `reducedMotion`) already come from each runtime's own services, and stay there.
-    - **Each ward is given** (P8) its variant parent from the component tree, unless the Environment has one, a scene graph; its id, the same on a server and a client (Solid's `createUniqueId`, Effect UI's instance path); and its Scope.
-    - **`show` is core's, leaving the Environment's** (P6). Core's ward holds `show`'s state (`shown()`, `exiting()`, `mounted()`), `exitStart` and `exitComplete`, the exit laid over the target it was shown at (`VariantTarget.exitOver`, `exit` defaulting to `initial`), and its `ref`s undone once the exit lands. What "off show" means for a Subject is the Environment's leave: the DOM's `display: none` or `pop`'s pin, nothing on `@wardic/object`, a scene's hiding or leaving its graph.
-    - **Development checks are an input, never a flag** (P3). Core reads no `DEV` or `NODE_ENV`, as `Spine.makeSubjectSpine`'s `diagnostics` already has it. The ward's checks live in `@wardic/core/unstable/WardDiagnostics` (a second ward on a Subject; a read before the attach is no misuse, P5) and pass the spine its diagnostics in turn. They come through `Ward.Environment`, given in development or not at all, as each binding's build says: Solid's `DEV`, Effect UI's own. A production build ships none of it. Rejected: a `development` export condition on core (two builds of core, and Bun's `bun build` picks `development` by default), and `process.env.NODE_ENV` (not every bundler replaces it). `Rune.withApi`'s refusals stay in every build, having no Environment (decision 7).
+    - **What the binding gives each ward: `MakeOptions`** (P8; 3b's Q8, Q12 and Q24). Its Scope is its make's, and the rest are fields:
+      - `id`, its gate id, the same on a server and a client (Solid's `createUniqueId`, Effect UI's instance path);
+      - `follow`, the ward it follows, else `parent`, its variant parent from the binding's tree, unless the Environment has one, a scene graph;
+      - `presence`, the presence it's under, from the binding's tree. Core builds the ward's record from its own exit and Snapshot at the attach, registers it, and seeds the spine from a leaver it takes over from; a presence that holds its first render at `animate` (`initial={false}`) starts it there. A presence's mode, its tree and its components stay the binding's and dom's `PresenceController` (3b's Q12);
+      - `reducedMotion` and `skipAnimations`, its tree's, read at each Retarget over its Environment's;
+      - `given`, its Environment's own per ward, handed to its setup, its watchers and `targeted` unread. The page's is `DomWard.Given`: `transformPagePoint`, its layout group, its element style, its own Features, and a Reorder item's drag and layout pieces.
+
+      PR 4 adds a ward's own `reactivity` (decision 16).
     - **Code that arrives late:** a ward whose gesture, drag or layout code hasn't loaded starts without it and takes it once it lands, as the hooks' `features.pending` does. A page's first frame never waits.
-    - **The spine's DOM-tinted options go behind `attach`,** where core never reads them: `tag`, `styleNow`, `live`, `projected`, `handoff` and `builtFeatures`. `dragAxis` becomes the `drag` word's own, so a scene's has `z`.
-    - **Who provides it:** dom gives `DomWard.layer`, `@wardic/object` gives `ObjectWard.layer` for its plain Subjects.
+      - Where the provider gives none, the page brings a Feature from inside the ward the first time one needs it (3b's Q22: dom's own table of loads, one load a page).
+      - A ward's own Features (`DomWard.Given.features`, a `makeWard`'s) are read first, so a ward handed them loads none and its gestures start at once (3b's Q29).
+      - `targeted(values, given)` does the same for a value (3b's Q30): told each resolved target just before its spine Retargets, the page brings `colors` the first time a target shows a wide-gamut colour.
+    - **Callbacks are data** (3b's Q11): `callbacks` lists each callback word as `{ key, event, args }`. Core reads the key from the ward's runes as its event is told and calls it with `args(event)`, so a callback a slot or a behaviour gives later is heard, and a replaced one is the one called. The page's are Motion's, called with what Motion's are, and declared `given` in `DomWords`, so none is read as an accessor.
+      - Why data: core calls them where it tells the event, in one place for every Environment, and an Environment needs no listener of its own per ward.
+    - **A ward's place in variant orchestration is core's** (3b's Q8): `@wardic/core/unstable/VariantNode`, Solid's `variant-node.ts` moved over the binding's Reactivity. It holds the names a leader hands its followers, their stagger, `beforeChildren` and `afterChildren`, a Controls change's override, and a follower leaving with its leader.
+      - A ward makes its node at make. Its spine's `canStart`, `extraDelay` and `onFrame` are the node's, and `Ward.provided(ward)` is what a binding gives its tree below the ward.
+      - Animation controls given as `animate` are read once from the joined runes (3b's Q31). Each change goes to the node, whose followers take its transition, and to the target's resolution, while the ward has a Subject.
+      - The node's values are memos, so `Reactivity` gains two optional members, `memo` and `signal`. Solid 2 gives them as its node made its own (`createMemo` client-only, `createSignal` with `ownedWrite`). A binding with neither gets core's `Reactivity.memoOf` and `signalOf`, worked out at each read and made of a trigger: right, only uncached, for a binding with no graph to give.
+      - Why core's: a ward's leader is part of its start, and every binding's wards follow one another as the page's do.
+    - **`show` is core's, leaving the Environment's** (P6). Core's ward holds `show`'s state (`shown()`, `exiting()`, `mounted()`), `exitStart` and `exitComplete`, the exit laid over the target it was shown at (`VariantTarget.exitOver`, `exit` defaulting to `initial`), and its `ref`s undone once the exit lands. What "off show" means for a Subject is the Environment's leave: the DOM's `display: none` or `pop`'s pin, nothing on `@wardic/object`, a scene's hiding or leaving its graph.
+    - **A leave holds** (3b's Q27). It's over once its own exit has landed, every hold on it is let go, and its followers' leaves have landed. Only then is its Subject off show, its `exitComplete` told and its `ref`s undone.
+      - `Ward.hold(ward)` takes a hold on the leave under way and hands back its release, as the hooks' `ward.hold()` does. An Environment holds through its setup (`SetupAt.hold`), for what's its own to wait for: the page's `layoutId` twins flying home. A turn round lets every hold go, so a release from an earlier leave does nothing.
+      - A leader's leave waits for its followers' through its node, its own landing counted two frames on: a follower says it's moving the frame after it's told to leave, so one with nothing of its own to move would go before any moved.
+      - A `wait` presence's hold, read at the attach, holds the ward's first Retarget until the presence lets it start.
+    - **`layout` is the page's word, not core's** (3b's commit 2; `wardic/layer-words` keeps the layer's modules to core's words). Its node is the page's setup's: joined once the spine is made and the `layout` Feature is there, its transition inherited through `SetupAt.parent`, measured again at each commit its binding tells (`DomWard.layer(page, { commits })`, an Input feed, 3b's Q14) and at each `layoutDependency` change. Its events are the page's (decision 11).
+      - Why: a layout is measured boxes, so far the page's alone.
+    - **The page's layer** (3b's Q23): `DomWard.layer(page, { commits })`, a `Layer<Ward.Environment, never, Reactivity.Reactivity>` over a `DomWard.Page`. The page is `Imperative.AnimateEnv`, the provider's Features (`FeatureSection`) and their registry, which each page binding fills from the provider it already has.
+      - dom makes no runtime for it: each binding's provider already builds one, and stays the one place that does.
+      - `DomWard.environment(page, options)` is the same by hand. `DomWard.make` and `makeUnsafe` are core's, typed `DomWard` (decision 10).
+      - `props` stay the binding's renderer's (3b's Q13): `DomWard` draws only the values its ward animates, and `ref`s are core's.
+      - Each element's setup follows Foldkit's element setup, on dom's `ElementSetup` and `LiveStyle`. The element style a binding renders, which switches an element from its Starting style to the user's, moved from `@wardic/solid` to `@wardic/dom/unstable/ElementStyle`: the binding hands it to each ward (`given.elementStyle`), and the setup lays its hooks on the element's writes.
+    - **`starting` is off the Environment** (3b's Q9). It runs on a server, where no Environment is built, so it's the Environment's module's own pure function. `DomWard.starting(rune, tag, options)` gives `{ style, appear }`: the look an element starts with, behind the page's `noscript` switch, and its entry in the render's Appear animations, read under its leader's context and its presence.
+    - **Development checks are an input, never a flag** (P3). Core reads no `DEV` or `NODE_ENV`, as `Spine.makeSubjectSpine`'s `diagnostics` already has it. The ward's checks live in `@wardic/core/unstable/WardDiagnostics` (a second ward on a Subject; a read before the attach is no misuse, P5) and pass the spine its diagnostics in turn. They come through `Ward.Environment`, given in development or not at all, as each binding's build says: Solid's `DEV`, Effect UI's own. A production build ships none of it. Rejected: a `development` export condition on core (two builds of core, and Bun's `bun build` picks `development` by default), and `process.env.NODE_ENV` (not every bundler replaces it). `Rune.withApi`'s refusals stay in every build, having no Environment (decision 7).
+      - Solid 2 gives them under its `DEV`, each report a warning on Solid's channel. A second ward on one element warns on the page, where a scene's attach throws (3b's Q21).
+    - **The spine's DOM-tinted options are the setup's** (`spine`, above), where core never reads them. A scene's drag, with `z`, is its setup's too, with #1125.
+    - **Who provides it:** dom gives `DomWard.layer`, and `@wardic/object` gives `ObjectWard.layer` for its plain Subjects. The Stage's comes with #1125.
     - **The name:** the glossary's Environment is the whole set of services, and `Ward.Environment` is the part of it a ward takes.
 
 ### Where, and in what order
 
 14. **Modules in `unstable/`, re-exported by each binding** (Q12).
-    - **The modules:** `@wardic/core/unstable/Rune`, `@wardic/core/unstable/Ward` and `@wardic/core/unstable/WardDiagnostics`, the DOM's `@wardic/dom/unstable/DomWords` and `DomWard`, and `@wardic/object/ObjectWard`, with no semver promise while Solid's hooks are a prerelease and Effect UI is 0.x. Their changesets are patches, so the fixed group's roadmap minors stay as they are.
+    - **The modules:** `@wardic/core/unstable/Rune`, `@wardic/core/unstable/Ward`, `@wardic/core/unstable/WardDiagnostics` and `@wardic/core/unstable/VariantNode`, the DOM's `@wardic/dom/unstable/DomWords`, `DomWard` and `ElementStyle`, and `@wardic/object/ObjectWard`, with no semver promise while Solid's hooks are a prerelease and Effect UI is 0.x. Their changesets are patches, so the fixed group's roadmap minors stay as they are.
     - **Apps never import core:** `import { Rune } from "@wardic/solid/hooks"`, or from `"@wardic/effect-ui"`. It's the same module, so a rune made through one is the other's.
     - **They move to stable** `@wardic/core/Rune` and `@wardic/core/Ward` when solid-next merges to main, which is its own milestone. A design system that targets both bindings imports core's then.
     - **Effect UI imports core's as `CoreWard`** beside its own `Ward`, its headless component (pipeable.md rule 5).
@@ -259,6 +345,8 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 15. **This session builds the layer, on solid-next, and Solid's page wards move onto it** (Q1, Q21).
     - **Where:** on solid-next, since that's where the ward to move and core's newest Frame effects are.
     - **The page's wards move onto core in the same series,** so the layer has two users from day one.
+      - Which (3b's Q10 (b)): the hooks', made by `createWard` and `createWards`. The 2.x forms (`ward()`, `w.div`, the components' Reorder) keep `wardWith`, frozen, and no public name changes. Solid 1 (`src/v1`) keeps its own engine either way.
+      - Why: Solid 2's work is its hooks, and the 2.x forms are kept as they are, not moved.
     - **The Stage's ward follows in #1125:** `wardOn`, three's raycast input, a drag with `z` outside the spine, the attach's joining and leaving (ADR-0077, decision 4), and three's colour split (`@wardic/solid/three`'s host) as the Environment's `prepare(rune)`.
     - **Core is tested over `@wardic/object`'s plain Subjects from the start,** as ADR-0075 decision 4 asks.
     - **Rejected:**
@@ -266,7 +354,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - Effect UI's binding building its own, which ADR-0075 rejected.
     - Amends ADR-0075 decision 7.
 
-16. **The PRs and their seams** (Q22, Q23), each on solid-next under #1124:
+16. **The PRs and their seams** (Q22, Q23; amended by 3b's Q3, Q10, Q19 and Q38), each on solid-next under #1124:
     1. **Docs:** this ADR, ADR-0075's and ADR-0076's amendments, CONTEXT.md and pipeable.md.
     2. **`unstable/Rune`:**
        - the merge rules, moved out of `hooks/rune.ts`;
@@ -279,12 +367,29 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
        - the monoid laws, by `Arbitrary.checkEffect` (effect 4.1.4, no new dependency);
        - the join's rules, one case each;
        - the types: a rune's fit per Environment, `R` through the join, `withApi`'s refusals, and each dual's two forms.
-    3. **`unstable/Ward` in two** (P2), with no Solid change:
+    3. **`unstable/Ward` in two** (P2), with no change to how Solid behaves:
        - **3a, the ward over `@wardic/object`, in Node** (P12): `unstable/Ward` (`make`, `attach`, `fill`, the reads, the events, `show` and exits, `ref`s, `animate`), `unstable/WardDiagnostics`, `Rune.behaviour` and its slots, `ObjectWard` with object's declaration, ADR-0055's amendment, and `wardic/layer-words` over the new modules. Seams (P13), red first, over object's plain Subjects with a test clock and a test Reactivity: W1 before the attach; W2 attach, move and detach, the Snapshot carried or `fresh`; W3 one ward a Subject, reported when diagnostics are given; W4 the join by object's words and tracked reads; W5 slots, `Ward.fill` and behaviours; W6 `show`; W7 the events' three forms; W8 `animate`; W9 every case through both forms; and the types.
-       - **3b, the page and gestures:** `DomWard`, the gestures through `input` and `gesture(word)`, code that arrives late, `follow` and `followers`, `starting`, and the same cases through `DomWard` in a browser. It has a build grill of its own once 3a lands.
-    4. **Solid's page `createWard` on `Ward.makeUnsafe` and `Ward.attachUnsafe`.** `wardWith`'s pulls from Solid's context become `DomWard`.
+       - **3b, the page's Environment** (3b's grill, 2026-12-09, Q1 to Q38), closed at its green point, `1a9ed098` (Q38):
+         - **Core's pieces an Environment gives a ward** (decision 13): the setup, the gestures' watchers and their late code, callbacks as data, `targeted`, `MakeOptions`, the holds, `lifted` and `turnable`. With them `settled`'s payload, `focusMove`, the reads typed by `Takes` and asking for their gestures, and a press a drag took over (decisions 10 and 11).
+         - **`@wardic/core/unstable/VariantNode`,** with `Reactivity`'s `memo` and `signal`, and Animation controls as `animate`.
+         - **`@wardic/dom/unstable/DomWard`:** its page and layer, each element's setup, the gestures, drag, layout, `pop`, a Reorder item's joining, `colors` and `starting`, with `ElementStyle` moved to dom.
+         - **Solid, unchanged in what it does:** `reactivityIn` gives `memo` and `signal`, both bindings read `ElementStyle` from dom, and each runtime resolves the context its wards will run on (`ward-context.ts`), which nothing calls yet.
 
-       Gates: every hooks suite unchanged and green (node, browser, server, hydration, three's Solid tests), `bun run size`, and `bench:solid` against `origin/solid-next` on a quiet host.
+         Seams, red first and mutation-checked (3b's Q2, Q17): 3a's W1 to W10 as one suite (`packages/core/test/ward-cases.ts`), run by object in Node and by `DomWard` in Chromium; G1 to G22, core's ward over object's Subjects; V1 to V4, the variant node; D1 to D21, `DomWard` in the browser, D9 and D10 in Node; WC1 and WC2, Solid's ward context.
+       - **Q3, and its reversal at Q38.** At 3b's Q3 the owner chose (c): Solid's hooks move in 3b as well, one large PR. The move's first step stopped on the seams the hooks rely on and core's ward lacked (3b's Q25 to Q32), each built as a commit of its own. At Q38 the owner closed 3b at that green point, with the move PR 4 again, stacked on it.
+       - **Foldkit gets no more updates** (3b's Q3). Its element setup was `DomWard`'s pattern, and it stays as it is.
+    4. **The switch: Solid's hooks onto core's ward and `DomWard`** (3b's Q10 (b), Q17 to Q20 and Q32 to Q37), stacked on 3b.
+       - **First, the seams Q33 to Q36 named:**
+         - `ready`, the page's event, told by `DomWard` through its feed (Q33, decision 11);
+         - `given.live`, the binding's Live style, so `DomWard`'s setup makes none of its own where the binding has one (Q34);
+         - `MakeOptions.reactivity`, a ward's own Reactivity, under an owner of its own, so what it made ends with it (Q35);
+         - an optional `EnvironmentShape.restOf(key, config)`, a read's rest value before the attach, the page's from `style` (Q36, decision 10).
+       - **Then the move:** the hooks' `createWard` and `createWards` (with `show`, `pop`, a presence, a list's rows, the reads, `on`, `when`, `next` and `each`, and the server's `DomWard.starting`) made with `DomWard.makeUnsafe` and attached with `Ward.attachUnsafe`. The hooks' glue goes: `auto.ts`, their use of the Lifecycle, the drag glue and the popping copy.
+         - A presence showing two elements at once runs one core ward per element, of the same rune, the leaving one kept until its exit lands and the handle following the entering one (Q37), inside Solid's binding.
+         - `WARDIC_WARD_ON_TWO_SUBJECTS` stays the hooks' own check, made before the attach (Q20).
+       - **Hooks wards and the 2.x names** (Q32): the 2.x `wardRef` and `groupRef`, and `ward(config, { parent })`, refuse a hooks ward, with no stand-in. Those words are left from before the hooks, and on their way out.
+       - **Gates** (Q19): every hooks suite unchanged and green (node, browser, server, hydration, three's Solid tests, the stage and dom-browser projects), the build and `pack:check`; `bun run size` against `origin/solid-next`, its budgets raised only on the owner's word; `bench:solid` against `origin/solid-next` on a quiet host, each hooks gate passing or brought to the owner with its numbers, and `--runes` reported. A hooks test that would have to change stops the move for the owner.
+       - **Found, for it to settle:** core's reads are members called on their ward, where the hooks hand one out alone (`const alone = ward.hovering; alone()`).
 
     PRs 2 and 3 are written red first. PR 4 is a move: the suites are its net, and a few are mutation-checked against the new wiring.
 
@@ -296,13 +401,13 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
   - layout through `Renderer.onFlush`;
   - Appear through `HtmlHead.style`;
   - `Ward.animate` in core.
-- **When PR 2's lint lands,** ADR-0036 gets its amendment. **When 3a's feeds land,** ADR-0055 gets its amendment, as ADR-0075's consequences said.
+- **When PR 2's lint lands,** ADR-0036 gets its amendment. **ADR-0055, *Amendment (#1124)*:** a ward's events are Input feeds, as ADR-0075's consequences said: 3a's, and with 3b its gestures', told through the `Feed` an Environment's watchers and setups are handed.
 - **pipeable.md:** a data type a caller may also write as a literal (decision 2).
 - **CONTEXT.md:**
   - **Rune** is a description a Ward runs;
   - **Ward** is one run of a Rune on a Subject;
   - **Behaviour** fills its place in the join when it returns;
-  - **Ward environment** is new.
+  - **Ward environment** is new, and with 3b names each Subject's setup, the gestures' watchers and the page's layer.
 - **The diagnostic codes `WARDIC_RUNE_*` keep their names,** raised from core.
 - **Runes stay frozen** as they are on the hooks: the rune itself, and in development the data inside it.
 - **ADR-0077, wards first in a scene** (solid-next, the same day), makes a scene's ward with no Subject and gives it one at `stage.attach`, as a page's gets its own when its spread mounts. Core's `Ward` takes that shape (PR 3's grill, decision 9): made from a rune, then attached. A scene rune's `ref` is handed its Stage after its Subject, so a `ref` joined in core passes every argument on.
