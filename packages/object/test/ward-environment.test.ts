@@ -884,6 +884,62 @@ describe("G28: a read at rest", () => {
   })
 })
 
+describe("G29: what fills a ward's slots before its first need", () => {
+  const slotOf = () => Object.freeze({ [Symbol.for("binding.rune")]: true })
+
+  it("a slot filled after the make and before the attach, naming variants, leads the ward's followers", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const leader = make(Rune.joinAll([{ transition: LINEAR }, slot]))
+    Ward.fill(leader, slot, { variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open" })
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const [led, following] = [box("a"), box("b")]
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(10)
+    expect([led.x, following.y]).toEqual([10, 5])
+    expect(Ward.provided(leader)?.variant()).toBe("open")
+  })
+
+  it("Animation controls a slot is filled with before the attach drive the ward", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const controls = AnimationControls.createAnimationControls()
+    const ward = make(Rune.joinAll([{ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", transition: LINEAR }, slot]))
+    Ward.fill(ward, slot, { animate: controls })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    expect(one.x).toBe(0)
+    void controls.start("open")
+    await frames(12)
+    expect(one.x).toBe(10)
+  })
+
+  it("an `initial` a slot is filled with before the attach is where it starts", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const ward = make(Rune.joinAll([{ animate: { x: 20 }, transition: LINEAR }, slot]))
+    Ward.fill(ward, slot, { initial: { x: 20 } })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(1)
+    expect(one.x).toBe(20)
+  })
+
+  it("past its first need, a read among them, a slot filled names no start: the limit stays", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const ward = make(Rune.joinAll([{ animate: { x: 20 }, transition: LINEAR }, slot]))
+    expect(ward.read("x")).toBe(0)
+    Ward.fill(ward, slot, { initial: { x: 20 } })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(1)
+    expect(one.x).toBeLessThan(20)
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

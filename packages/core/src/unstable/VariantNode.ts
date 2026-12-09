@@ -67,6 +67,34 @@ export interface Options {
   readonly failures?: Spine.VariantFailures | undefined
   /** Whether its ward is leaving: its followers leave with it. */
   readonly leaving?: (() => boolean) | undefined
+  /**
+   * Its place with the leader it joins, where its ward took it before its node was made ({@link join}):
+   * its node joins with it, and registers no other.
+   */
+  readonly joined?: Joined | undefined
+}
+
+/** A follower's place with the leader it joins: the leader's context, and its registration there. */
+export interface Joined {
+  readonly context: VariantTree.WardicVariantContextValue
+  readonly registration: VariantTree.WardicChildRegistration
+}
+
+/** Whether a node of `config` takes part in orchestration: it has variants, or names its own. */
+const orchestrates = (config: VariantTree.VariantConfig): boolean => {
+  if (Predicate.isNotUndefined(config.variants)) return true
+  return VariantTree.namesOwnVariants(config)
+}
+
+/**
+ * The place a ward of `config` takes with the leader it joins under `parent`, taken now: none where it
+ * joins none. A ward that works its node out later takes it as it's made, so its leader counts it from its
+ * first Retarget, as a node made then would have.
+ */
+// #1124's PR 4, Q2: a leader's followers are counted at their first slot read (ADR-0007's snapshot).
+export const join = (config: VariantTree.VariantConfig, parent: VariantTree.WardicVariantContextValue | undefined): Joined | undefined => {
+  if (!orchestrates(config)) return undefined
+  return UndefinedOr.map(VariantTree.inheritedContext(config, parent), (context) => ({ context, registration: context.register() }))
 }
 
 /** The orchestration a ward with variants of its own runs for its followers. */
@@ -355,12 +383,19 @@ const bindOf = (own: OwnOrchestration | undefined): ((states: Reactivity.Accesso
  */
 export const make = (reactivity: Reactivity.Reactivity, options: Options): VariantNode => {
   const config = options.at
-  if (Bool.and(Predicate.isUndefined(config.variants), Bool.not(VariantTree.namesOwnVariants(config)))) return plainNode(config, options.parent)
+  if (!orchestrates(config)) {
+    // A place taken earlier that its config no longer joins with is given up.
+    UndefinedOr.map(options.joined, ({ registration }) => registration.dispose())
+    return plainNode(config, options.parent)
+  }
   const inherited = VariantTree.inheritedContext(config, options.parent)
   // The Controls change in effect: its own controls', else the one its leader is in.
   const change = VariantTree.controlsChangeOf(options.controls, inherited)
-  // A follower registers with the leader it joins, for its stagger slot and its `when`.
-  const joined = UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() }))
+  // A follower registers with the leader it joins, for its stagger slot and its `when`: as its ward was made, where it took its place then.
+  const joined = UndefinedOr.match(options.joined, {
+    onDefined: (taken): Joined | undefined => taken,
+    onUndefined: () => UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() })),
+  })
   const own = Bool.match(VariantTree.hasOwnVariants(config), {
     onFalse: constUndefined,
     onTrue: () => ownOrchestration(reactivity, options, inherited, change),

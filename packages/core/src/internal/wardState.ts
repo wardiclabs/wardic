@@ -77,14 +77,14 @@ export interface State {
   readonly id: string
   /** The context it inherits names and its default transition from: its node's. */
   parent: VariantTree.WardicVariantContextValue | undefined
-  /** Its place in variant orchestration. */
+  /** Its place in variant orchestration: a plain node until its first need. */
   node: VariantNode.VariantNode
   readonly presence: PresenceRecord.PresenceContextValue | undefined
   /** Whether reduced motion applies, and whether its animations are skipped: its own, else its Environment's. */
   readonly reducedMotion: () => boolean
   /**
-   * Its Animation controls, read once from its joined `animate` as it's made, once its behaviours have had
-   * their first say: none where it has none.
+   * Its Animation controls, read once from its joined `animate` at its first need, what filled its slots by
+   * then read with it: none where it has none.
    */
   controls: Config.WardicAnimationControls | undefined
   /** The change its controls made last, its `animate` entry: tracked, none before the first. */
@@ -101,6 +101,7 @@ export interface State {
   readonly changes: Reactivity.Trigger
   readonly failures: ReturnType<typeof Spine.variantFailuresOf>
   readonly reuse: ReturnType<typeof Spine.makeReuse>
+  /** Its start and its Snapshot from there, worked out at its first need: read only past it. */
   begun: Spine.Start
   snapshot: Spine.Snapshot
   shown: boolean
@@ -145,6 +146,14 @@ export interface State {
   /** What its behaviours run on: the context it was made with, so their services and reporters are its. */
   run: ((effect: Effect.Effect<unknown>) => Fiber.Fiber<unknown>) | undefined
   ended: boolean
+  /** The context it joins, as it was made: the ward it follows', else its tree's. */
+  joining: VariantTree.WardicVariantContextValue | undefined
+  /** Its place with the leader it joins, taken as it was made, until its node takes it at its first need. */
+  joined: VariantNode.Joined | undefined
+  /** Whether its presence holds its first render at `animate`, read as it's made: where its start begins. */
+  blocked: boolean
+  /** Whether its controls, its node and its start have been worked out: at their first need, once. */
+  settled: boolean
 }
 
 export const stateOf = (ward: Any): State => (ward as unknown as { readonly [STATE]: State })[STATE]

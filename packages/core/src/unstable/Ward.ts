@@ -424,8 +424,15 @@ export interface AttachOptions {
 /** Whether `u` is a ward. */
 export const isWard = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId)
 
-/** What a ward hands the wards that follow it, for a binding to give its tree: none where it leads none. */
-export const provided = (ward: Any): VariantTree.WardicVariantContextValue | undefined => stateOf(ward).node.provided
+/**
+ * What a ward hands the wards that follow it, for a binding to give its tree: none where it leads none.
+ * Its first call is the ward's first need of its variant node, worked out then.
+ */
+export const provided = (ward: Any): VariantTree.WardicVariantContextValue | undefined => {
+  const state = stateOf(ward)
+  settle(state)
+  return state.node.provided
+}
 
 /** `ward` typed with the Environment it's of, `T`: what an Environment's own `make` hands out. */
 export const typed = <T extends Takes>(ward: Any): Ward<T> => ward as unknown as Ward<T>
@@ -783,6 +790,8 @@ const Proto = {
   },
   read(this: Any, key: string): unknown {
     const state = stateOf(this)
+    // Its first read is a first need of its start.
+    settle(state)
     trackedRead(state, key).trigger.track()
     const drawn = state.registry().get(state.environment.gate.valueOf(state.id, key))
     if (Predicate.isNotUndefined(drawn)) return drawn
@@ -841,6 +850,50 @@ const runBehaviours = (ward: Any, state: State, context: Context.Context<never>)
   })
 
 /**
+ * Its Animation controls, its variant node and its start, worked out once, at their first need: its first
+ * read, its first attach, or the first ward to follow it. What filled its slots before then, a behaviour
+ * that returned or `fill`, is part of them; what fills one after isn't.
+ */
+// #1124's PR 4, Q2 (ADR-0078's Limits): Solid's function runes fill their slots after the make and before
+// the attach. Past the first need, a node made again would leave a follower made since, a Subject's spine
+// and its start on the one they took.
+const settle = (state: State): void => {
+  if (state.settled) return
+  state.settled = true
+  state.reactivity.untrack(() => settleNow(state))
+}
+
+const settleNow = (state: State): void => {
+  const reactivity = state.reactivity
+  // Its Animation controls (#433), read once: each change they make is its `animate` entry.
+  const controls = AnimationControls.controlsOf(across(state, "animate"))
+  if (Predicate.isNotUndefined(controls)) {
+    const [change, setChange] = Reactivity.signalOf(reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
+    state.controls = controls
+    state.change = change
+    state.setChange = setChange
+  }
+  // Its place among the wards it leads and follows, joined with the place it took as it was made.
+  const joined = state.joined
+  state.joined = undefined
+  state.node = VariantNode.make(reactivity, {
+    config: () => state.view,
+    at: state.view,
+    parent: state.joining,
+    controls: UndefinedOr.map(controls, () => state.change),
+    failures: state.failures,
+    leaving: () => state.exiting,
+    joined,
+  })
+  state.parent = state.node.inherited
+  // What it hands its followers for its gestures follows its own: bound before any follower reads it.
+  const bindGestures = state.node.bindGestures
+  if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
+  state.begun = startOf(state, state.blocked)
+  state.snapshot = Spine.snapshotOf(state.begun)
+}
+
+/**
  * A ward of `rune`, made at once, with no Subject yet: `context` gives its Environment, and what its
  * behaviours need. Ended by {@link endUnsafe}, where its binding ends it. A binding's hot path's form of
  * {@link make}.
@@ -896,44 +949,27 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     behaviours: undefined,
     run: undefined,
     ended: false,
+    joining: undefined,
+    joined: undefined,
+    blocked: false,
+    settled: false,
   } as unknown as State
-  // What reads the state itself, made once it's there; its controls, its node and its start once its
-  // behaviours have had their first say, since each reads the runes they fill.
+  // What reads the state itself, made once it's there. Its controls, its node and its start wait for their
+  // first need (`settle`), since each reads the runes its behaviours and its binding fill.
   state.view = viewOf(state)
   state.hooks = hooksOf(state)
   state.feed = { tell: (name, event) => turned(state, name, event) }
   const ward = Object.create(Proto) as Ward
   Object.defineProperty(ward, STATE, { value: state })
   runBehaviours(ward, state, context as Context.Context<never>)
-  // A limit (ADR-0078): a slot filled later, by a behaviour that waits or by `Ward.fill` after this, that
-  // names variants or gives Animation controls isn't orchestrated by them. Its node and its controls are
-  // made once, here, as its start is: a node made again would leave a follower made since, a Subject's
-  // spine and its start on the one they took.
-  // Its Animation controls (#433), read once: each change they make is its `animate` entry.
-  const controls = AnimationControls.controlsOf(reactivity.untrack(() => across(state, "animate")))
-  if (Predicate.isNotUndefined(controls)) {
-    const [change, setChange] = Reactivity.signalOf(reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
-    state.controls = controls
-    state.change = change
-    state.setChange = setChange
-  }
-  // Its place among the wards it leads and follows: the ward it follows', else its tree's.
-  const parent = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: (leader) => stateOf(leader).node.provided })
-  state.node = VariantNode.make(reactivity, {
-    config: () => state.view,
-    at: state.view,
-    parent,
-    controls: UndefinedOr.map(controls, () => state.change),
-    failures: state.failures,
-    leaving: () => state.exiting,
-  })
-  state.parent = state.node.inherited
-  // What it hands its followers for its gestures follows its own: bound before any follower reads it.
-  const bindGestures = state.node.bindGestures
-  if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
-  // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts there.
-  state.begun = startOf(state, reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence)))
-  state.snapshot = Spine.snapshotOf(state.begun)
+  // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts
+  // there: read now, in the render it's made in, for its start whenever that's worked out.
+  state.blocked = reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence))
+  // Its place among the wards it leads and follows: the ward it follows', which is that ward's first need,
+  // else its tree's. A follower takes its place with its leader now, so its leader counts it from its first
+  // Retarget, as it would a ward whose node was made now.
+  state.joining = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: provided })
+  state.joined = reactivity.untrack(() => VariantNode.join(state.view, state.joining))
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on.
   state.stops.push(
@@ -962,6 +998,8 @@ export const endUnsafe = (ward: Any): void => {
   Arr.forEach(state.stops, (stop) => stop())
   Iter.forEach(state.reads.values(), (read) => read.stop())
   state.node.dispose()
+  // A place it took with its leader as it was made, its node never worked out.
+  UndefinedOr.map(state.joined, ({ registration }) => registration.dispose())
   const scope = state.behaviours
   const run = state.run
   if (Predicate.isUndefined(scope)) return
@@ -1063,6 +1101,8 @@ const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, s
  */
 export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions = {}): (() => void) => {
   const state = stateOf(ward)
+  // Its first attach is a first need of its controls, its node and its start.
+  settle(state)
   const environment = state.environment
   const last = state.attached
   if (Predicate.isNotUndefined(last)) tearDown(state, last)
