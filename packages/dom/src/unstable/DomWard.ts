@@ -340,10 +340,16 @@ const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => Inp
           element,
           {
             on: (event: Recognizer.PressEvent) => {
+              const info = GestureInfo.pressInfoOf(event, element)
+              const at = { ...pointerOf(element, info.point, event.event.raw), input: info.input }
+              // A press a drag or a pan took over: over, and neither a tap nor a cancel.
+              if (event.phase === "dragged") {
+                feed.tell(Ward.PRESS_TAKEN_OVER, at)
+                return
+              }
               const name = PRESS_EVENTS[event.phase]
               if (Predicate.isUndefined(name)) return
-              const info = GestureInfo.pressInfoOf(event, element)
-              feed.tell(name, { ...pointerOf(element, info.point, event.event.raw), input: info.input })
+              feed.tell(name, at)
             },
             onDefect,
           },

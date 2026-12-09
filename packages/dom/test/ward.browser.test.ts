@@ -796,3 +796,29 @@ describe("D16: a drag held for its layout node", () => {
     await h.frames(2)
   })
 })
+
+describe("D21: a drag takes a press over", () => {
+  it("its press, held through the drag, is over once it's let go: `pressing` false, its `whileTap` off, and neither a tap nor a cancel told", async () => {
+    const { context, frames } = harness([drag, press])
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false, whileTap: { opacity: 0.5 }, transition: LINEAR }, context)
+    const told: Array<string> = []
+    Ward.on(ward, "tap", () => told.push("tap"))
+    Ward.on(ward, "tapCancel", () => told.push("tapCancel"))
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 9, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30, 40]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    expect([ward.pressing(), ward.dragging()]).toEqual([true, true])
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 40, buttons: 0 }))
+    await frames(10)
+    expect([ward.pressing(), ward.dragging()]).toEqual([false, false])
+    expect(Number(element.style.opacity)).toBeCloseTo(1)
+    expect(told).toEqual([])
+  })
+})

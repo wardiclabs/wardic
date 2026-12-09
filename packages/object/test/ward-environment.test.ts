@@ -626,6 +626,54 @@ describe("G19: each target told", () => {
   })
 })
 
+describe("G20: a read asks for its gesture", () => {
+  it("a ward whose runes use no gesture starts one at the first read of it: its hover, its press and its view, not its drag", () => {
+    const { make, box, log } = environment({ loaded: ["hover", "press", "inView", "drag"] })
+    const ward = make({ animate: { x: 1 } })
+    Ward.attachUnsafe(ward, box("a"))
+    expect(log).toEqual([])
+    expect([ward.hovering(), ward.pressing(), ward.viewing()]).toEqual([false, false, false])
+    expect(log).toEqual(["hover on a", "press on a", "inView on a"])
+    // A ward drags by its own `drag`, which asks for it: a read of it brings nothing.
+    expect(ward.dragging()).toBe(false)
+    expect(log).toEqual(["hover on a", "press on a", "inView on a"])
+  })
+
+  it("a read before the attach asks too, its watcher started with the Subject", () => {
+    const { make, box, log } = environment({ loaded: ["hover"] })
+    const ward = make({ animate: { x: 1 } })
+    expect(ward.hovering()).toBe(false)
+    expect(log).toEqual([])
+    Ward.attachUnsafe(ward, box("a"))
+    expect(log).toEqual(["hover on a"])
+  })
+})
+
+describe("G21: a drag takes a press over", () => {
+  it("its press, held through the drag, is over as its Environment tells the takeover at the release: no tap, no cancel, its `whileTap` off", async () => {
+    const { make, box, feed, frames } = environment({ loaded: ["press", "drag"] })
+    const one = Object.assign(box("a"), { opacity: 1, scale: 1 })
+    const ward = make({ initial: { opacity: 1, scale: 1 }, whileTap: { opacity: 0.5 }, whileDrag: { scale: 2 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "tap", () => heard.push("tap"))
+    Ward.on(ward, "tapCancel", () => heard.push("tapCancel"))
+    Ward.attachUnsafe(ward, one)
+    const moved = { ...pointer(one), offset: { x: 0, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } }
+    feed("press", "a").tell("pressStart", { ...pointer(one), input: "pointer" })
+    feed("drag", "a").tell("dragStart", moved)
+    await frames(10)
+    expect([ward.pressing(), ward.dragging()]).toEqual([true, true])
+    expect([one.opacity, one.scale]).toEqual([expect.closeTo(0.5), expect.closeTo(2)])
+    // Let go: the drag ends, and the press's recognizer says a drag took it over.
+    feed("drag", "a").tell("dragEnd", { ...moved, endedBy: "release" })
+    feed("press", "a").tell(Ward.PRESS_TAKEN_OVER, { ...pointer(one), input: "pointer" })
+    expect([ward.pressing(), ward.dragging()]).toEqual([false, false])
+    expect(heard).toEqual([])
+    await frames(10)
+    expect([one.opacity, one.scale]).toEqual([expect.closeTo(1), expect.closeTo(1)])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

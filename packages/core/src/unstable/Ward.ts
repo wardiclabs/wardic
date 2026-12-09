@@ -94,7 +94,8 @@ export interface Base {
 
 /**
  * What an Environment tells its ward through: each event of a gesture, or of a word of its own, by its
- * name, as it happens. A gesture's event turns the ward's state where it turns one.
+ * name, as it happens. A gesture's event turns the ward's state where it turns one; so does a press a drag
+ * or a pan took over ({@link PRESS_TAKEN_OVER}), which tells no listener.
  */
 export interface Feed {
   readonly tell: (name: string, event: object) => void
@@ -347,6 +348,12 @@ const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
   ["whileDrag", "drag"],
 ]
 
+/**
+ * What an Environment tells as a drag or a pan takes a press over: the press is over, and it's neither a
+ * tap nor a cancel, so no listener hears it.
+ */
+export const PRESS_TAKEN_OVER = "pressTakenOver"
+
 /** How each gesture event turns the Override stack's entries. */
 const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
   hoverStart: (active) => ({ ...active, hovered: true }),
@@ -354,6 +361,7 @@ const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Sp
   pressStart: (active) => ({ ...active, pressed: true }),
   tap: (active) => ({ ...active, pressed: false }),
   tapCancel: (active) => ({ ...active, pressed: false }),
+  [PRESS_TAKEN_OVER]: (active) => ({ ...active, pressed: false }),
   focusStart: (active, event) => ({ ...active, focusedWithin: true, focused: (event as FocusEvent).focused === (event as FocusEvent).subject }),
   focusEnd: (active) => ({ ...active, focusedWithin: false, focused: false }),
   viewportEnter: (active) => ({ ...active, inView: true }),
@@ -1088,9 +1096,10 @@ const gestureStatesOf = (state: State): VariantTree.GestureStates => {
   return { inView: active.inView, focusedWithin: active.focusedWithin, focused: active.focused, hovered: active.hovered, pressed: active.pressed, dragged: active.dragged }
 }
 
-/** A read of its gestures' state, tracked. */
-const activeRead = (ward: Any, on: (active: Spine.Active) => boolean): boolean => {
+/** A read of its gestures' state, tracked: its first asks for `word`'s gesture, where it names one. */
+const activeRead = (ward: Any, word: Word | undefined, on: (active: Spine.Active) => boolean): boolean => {
   const state = stateOf(ward)
+  if (Predicate.isNotUndefined(word)) ask(state, word)
   state.changes.track()
   return on(state.active)
 }
@@ -1126,10 +1135,10 @@ const Proto = {
     return state.animating
   },
   hovering(this: Any): boolean {
-    return activeRead(this, (active) => active.hovered)
+    return activeRead(this, "hover", (active) => active.hovered)
   },
   pressing(this: Any): boolean {
-    return activeRead(this, (active) => active.pressed)
+    return activeRead(this, "press", (active) => active.pressed)
   },
   focusing(this: Any, options?: FocusingOptions): boolean {
     const state = stateOf(this)
@@ -1143,10 +1152,11 @@ const Proto = {
     return Bool.and(has, focus.visible)
   },
   viewing(this: Any): boolean {
-    return activeRead(this, (active) => active.inView)
+    return activeRead(this, "inView", (active) => active.inView)
   },
+  // A ward drags by its own `drag`, which asks for it: a read of it brings no code.
   dragging(this: Any): boolean {
-    return activeRead(this, (active) => active.dragging)
+    return activeRead(this, undefined, (active) => active.dragging)
   },
   read(this: Any, key: string): unknown {
     const state = stateOf(this)
