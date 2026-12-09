@@ -63,7 +63,7 @@ export const make = (runtime: WardicObject.WardicObject, options: Options): Ward
     variableValues: stage.variableValues,
     words,
     reactivity: options.reactivity,
-    startLinksOf: (subject) => Spine.heldOnce(stage.startLinksOf(subject), stage.ownValues),
+    setup: (subject) => ({ links: Spine.heldOnce(stage.startLinksOf(subject), stage.ownValues) }),
     animate: (subject, values, transition) => runtime.animate(subject, values, transition),
     leave: options.leave,
     enter: options.enter,

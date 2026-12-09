@@ -1,0 +1,253 @@
+import * as ObjectWard from "@wardic/object/ObjectWard"
+import * as WardicObject from "@wardic/object/WardicObject"
+import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as Ward from "@wardic/core/unstable/Ward"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import * as Context from "effect/Context"
+import { constVoid } from "effect/Function"
+import { testReactivity } from "../../core/test/ward-cases.ts"
+
+/**
+ * What core's ward takes from its Environment beyond 3a's (#1124's 3b; 3b's grill Q4, Q5, Q7, Q12): a
+ * setup for each Subject, gestures through watchers whose code may arrive late, and a presence's record.
+ * Over object's runtime, with an Environment that gives watchers the test drives.
+ */
+
+interface Box {
+  x: number
+  y: number
+}
+
+const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
+const FRAME = 1000 / 60
+
+/** A task: what the runtime's scheduler starts a run in. */
+const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+/** What this Environment's pointer events carry of its own. */
+interface Extra {
+  readonly from: string
+}
+
+/** The words it takes, its own fields, and no events of its own. */
+interface Takes {
+  readonly words: "hover" | "press" | "focus" | "inView" | "drag"
+  readonly extra: Extra
+  readonly events: object
+}
+
+/** An Environment over object's runtime whose watchers the test drives, and whose code arrives as the test says. */
+const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word> } = {}) => {
+  const wardic = WardicObject.make()
+  const { reactivity, recheck } = testReactivity()
+  const base = ObjectWard.make(wardic, { reactivity })
+  const loaded = new Set<Ward.Word>(options.loaded)
+  const log: Array<string> = []
+  const names = new WeakMap<object, string>()
+  const feeds = new Map<string, Ward.Feed>()
+  const nameOf = (subject: object): string => {
+    const name = names.get(subject)
+    if (name === undefined) return "?"
+    return name
+  }
+  const watcherOf =
+    (word: Ward.Word): Ward.Watcher =>
+    (subject, feed) => {
+      log.push(`${word} on ${nameOf(subject)}`)
+      feeds.set(`${word} ${nameOf(subject)}`, feed)
+      return () => {
+        log.push(`${word} off ${nameOf(subject)}`)
+      }
+    }
+  // One watcher a word once its code has arrived, as an Environment's Feature is one value.
+  const watchers = new Map<Ward.Word, Ward.Watcher>()
+  const shape: Ward.EnvironmentShape = {
+    ...base,
+    gesture: (word) => () => {
+      if (!loaded.has(word)) return undefined
+      const known = watchers.get(word)
+      if (known !== undefined) return known
+      const made = watcherOf(word)
+      watchers.set(word, made)
+      return made
+    },
+  }
+  const context = Context.make(Ward.Environment, shape)
+  let time = 0
+  const frames = async (n: number): Promise<void> => {
+    recheck()
+    await later()
+    for (let i = 0; i < n; i++) {
+      time += FRAME
+      wardic.frame(time)
+      recheck()
+    }
+    await later()
+  }
+  const box = (name: string): Box => {
+    const made = { x: 0, y: 0 }
+    names.set(made, name)
+    return made
+  }
+  /** The watcher of `word` on the Subject named `name`: what tells its events. */
+  const feed = (word: Ward.Word, name: string): Ward.Feed => {
+    const found = feeds.get(`${word} ${name}`)
+    if (found === undefined) throw new Error(`no ${word} watcher on ${name}`)
+    return found
+  }
+  const make = (rune: object, makeOptions?: Ward.MakeOptions): Ward.Ward<Takes> => Ward.typed<Takes>(Ward.makeUnsafe(rune, context, makeOptions))
+  return { context, frames, box, feed, log, loaded, make }
+}
+
+const pointer = (subject: object) => ({ subject, within: { x: 0.5, y: 0.5 }, from: "test" })
+
+describe("G1: a gesture its runes use", () => {
+  it("starts its watcher at the attach, and its events turn the ward's reads and its target", async () => {
+    const { make, box, feed, frames, log } = environment({ loaded: ["hover"] })
+    const one = box("a")
+    const ward = make({ initial: { x: 0 }, whileHover: { x: 10 }, transition: LINEAR })
+    const heard: Array<unknown> = []
+    Ward.on(ward, "hoverStart", (event) => heard.push(event))
+    Ward.attachUnsafe(ward, one)
+    expect(log).toEqual(["hover on a"])
+    feed("hover", "a").tell("hoverStart", pointer(one))
+    expect(ward.hovering()).toBe(true)
+    expect(heard).toEqual([pointer(one)])
+    await frames(10)
+    expect(one.x).toBeCloseTo(10)
+    feed("hover", "a").tell("hoverEnd", pointer(one))
+    expect(ward.hovering()).toBe(false)
+    await frames(10)
+    expect(one.x).toBeCloseTo(0)
+  })
+
+  it("each gesture's events turn its read", () => {
+    const { make, box, feed } = environment({ loaded: ["press", "focus", "inView", "drag"] })
+    const one = box("a")
+    const ward = make({ whilePress: { x: 1 }, whileFocus: { x: 2 }, whileInView: { x: 3 }, whileDrag: { x: 4 } })
+    Ward.attachUnsafe(ward, one)
+    const drag = { ...pointer(one), offset: { x: 0, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } }
+    feed("press", "a").tell("pressStart", { ...pointer(one), input: "pointer" })
+    feed("focus", "a").tell("focusStart", { subject: one, focusedWithin: false, focused: one })
+    feed("inView", "a").tell("viewportEnter", { subject: one })
+    feed("drag", "a").tell("dragStart", drag)
+    expect([ward.pressing(), ward.focusing(), ward.viewing(), ward.dragging()]).toEqual([true, true, true, true])
+    feed("press", "a").tell("tap", { ...pointer(one), input: "pointer" })
+    feed("focus", "a").tell("focusEnd", { subject: one, focusedWithin: false, focused: one })
+    feed("inView", "a").tell("viewportLeave", { subject: one })
+    feed("drag", "a").tell("dragEnd", { ...drag, endedBy: "release" })
+    expect([ward.pressing(), ward.focusing(), ward.viewing(), ward.dragging()]).toEqual([false, false, false, false])
+  })
+})
+
+describe("G2: code that arrives late", () => {
+  it("the ward starts without it, its first frame drawn, and takes it once it lands", async () => {
+    const { make, box, frames, log, loaded } = environment()
+    const one = box("a")
+    const ward = make({ initial: { x: 0, y: 0 }, animate: { y: 5 }, whileHover: { x: 10 }, transition: LINEAR })
+    Ward.attachUnsafe(ward, one)
+    await frames(10)
+    expect(one.y).toBeCloseTo(5)
+    expect(log).toEqual([])
+    loaded.add("hover")
+    await frames(1)
+    expect(log).toEqual(["hover on a"])
+  })
+})
+
+describe("G3: a listener asks for its gesture", () => {
+  it("a ward whose runes use no gesture starts one as a listener asks for it, its events the Environment's", () => {
+    const { make, box, feed, log } = environment({ loaded: ["press"] })
+    const one = box("a")
+    const ward = make({ animate: { x: 1 } })
+    Ward.attachUnsafe(ward, one)
+    expect(log).toEqual([])
+    const taps: Array<Ward.Events<Takes>["tap"]> = []
+    Ward.on(ward, "tap", (event) => taps.push(event))
+    expect(log).toEqual(["press on a"])
+    feed("press", "a").tell("tap", { ...pointer(one), input: "keyboard" })
+    expect(taps).toEqual([{ ...pointer(one), input: "keyboard" }])
+  })
+})
+
+describe("G4: a move, and a detach", () => {
+  it("a move stops its watchers on the last Subject and starts them on the next; a detach stops them", () => {
+    const { make, box, log } = environment({ loaded: ["hover"] })
+    const ward = make({ whileHover: { x: 1 } })
+    Ward.attachUnsafe(ward, box("a"))
+    const detach = Ward.attachUnsafe(ward, box("b"))
+    detach()
+    expect(log).toEqual(["hover on a", "hover off a", "hover on b", "hover off b"])
+  })
+})
+
+describe("G5: the Environment's setup of each Subject", () => {
+  it("is made at the attach, told the Subject's spine once it's made, and stopped at the detach", () => {
+    const log: Array<string> = []
+    const { reactivity } = testReactivity()
+    const own = ObjectWard.make(WardicObject.make(), { reactivity })
+    const shape: Ward.EnvironmentShape = {
+      ...own,
+      setup: (subject, config, feed) => {
+        log.push(`setup ${String(config().animate !== undefined)}`)
+        const made = own.setup(subject, config, feed)
+        return {
+          ...made,
+          started: () => log.push("started"),
+          stop: () => log.push("stop"),
+        }
+      },
+    }
+    const ward = Ward.makeUnsafe({ animate: { x: 1 } }, Context.make(Ward.Environment, shape))
+    const detach = Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    expect(log).toEqual(["setup true", "started"])
+    detach()
+    expect(log).toEqual(["setup true", "started", "stop"])
+  })
+})
+
+describe("G6: under a presence", () => {
+  it("its record is registered at the attach, its exit the ward's, and a leaver's place seeds it", async () => {
+    const { make, box, frames } = environment()
+    const records: Array<PresenceRecord.PresenceRecord> = []
+    const made: Array<object> = []
+    const presence: PresenceRecord.PresenceContextValue = {
+      register: (record) => {
+        records.push(record)
+        return constVoid
+      },
+      made: (subject) => made.push(subject),
+      takeOverOf: () => ({ values: { x: 40 }, velocities: {} }),
+    }
+    const one = box("a")
+    const ward = make({ initial: { x: 0 }, animate: { x: 10 }, exit: { x: -5 }, transition: LINEAR }, { presence })
+    Ward.attachUnsafe(ward, one)
+    expect(records.map((record) => record.subject)).toEqual([one])
+    expect(made).toEqual([one])
+    expect(records[0]?.exitOf(undefined, undefined).values).toMatchObject({ x: -5 })
+    await frames(1)
+    expect(one.x).toBeGreaterThan(10)
+  })
+})
+
+describe("types", () => {
+  it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
+    const { make, context } = environment()
+    const typed = make({ animate: { x: 1 } })
+    const plain = Ward.makeUnsafe({ animate: { x: 1 } }, context)
+    expectTypeOf(typed.hovering()).toEqualTypeOf<boolean>()
+    // @ts-expect-error: an Environment that takes no hover gives no hovering
+    plain.hovering()
+    // @ts-expect-error: nor its events
+    Ward.on(plain, "hoverStart", () => undefined)
+    Ward.on(typed, "hoverStart", (event) => {
+      expectTypeOf(event.within).toEqualTypeOf<Ward.Within>()
+      expectTypeOf(event.from).toEqualTypeOf<string>()
+    })
+    Ward.on(typed, "focusStart", (event) => {
+      expectTypeOf(event.focusedWithin).toEqualTypeOf<boolean>()
+    })
+    // @ts-expect-error: pan isn't among its words
+    Ward.on(typed, "panStart", () => undefined)
+  })
+})

@@ -4,19 +4,22 @@
  *
  * - **Made** (`make`, or `makeUnsafe` with the same code run at once): the rune's parts joined, its
  *   start, its `show`, its reads' values at rest, and its behaviours, each run once for the ward.
- * - **Attached** (`attach`, `attachUnsafe`): its Subject's spine, which draws it, and each rune's
- *   `ref`. Attaching another moves the ward, its motion carried on unless the attach says `fresh`.
- * - **Read** through members (`ward.shown()`, `ward.read("x")`), tracked by the binding's
- *   reactivity; **heard** through its events (`on`, `listen`, `events`); **driven** with `animate`.
+ * - **Attached** (`attach`, `attachUnsafe`): its Subject's setup and spine, which draws it, its
+ *   gestures and each rune's `ref`. Attaching another moves the ward, its motion carried on unless the
+ *   attach says `fresh`.
+ * - **Read** through members (`ward.shown()`, `ward.read("x")`, and the gestures its Environment takes,
+ *   `ward.hovering()`), tracked by the binding's reactivity; **heard** through its events (`on`, `listen`,
+ *   `events`); **driven** with `animate`.
  *
  * Unstable, for Wardic's own packages: public, with no semver promise. Each binding gives its own ward
  * over it.
  *
  * @module
  */
-// ADR-0078 decisions 1, 6, 9 to 13 (#1124's 3a; PR 3's grill P1 to P10). The Stage's ward (`@wardic/solid`'s
-// `stage-ward.tsx`) is its pattern: a ward on core's spine over `Imperative.AnimateEnv`, its framework's parts
-// (signals, an owner, a lifecycle) here the binding's Reactivity, a Scope or an end, and Input feeds.
+// ADR-0078 decisions 1, 6, 9 to 13 (#1124's 3a; PR 3's grill P1 to P10; 3b's grill Q4 to Q7, Q12). The Stage's
+// ward (`@wardic/solid`'s `stage-ward.tsx`) is its pattern: a ward on core's spine over `Imperative.AnimateEnv`,
+// its framework's parts (signals, an owner, a lifecycle) here the binding's Reactivity, a Scope or an end, and
+// Input feeds.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -40,7 +43,9 @@ import type * as Values from "../Values.ts"
 import { dual } from "../internal/dual.ts"
 import type * as Config from "./Config.ts"
 import * as Diagnostic from "./Diagnostic.ts"
+import type * as FlushGate from "./FlushGate.ts"
 import * as Imperative from "./Imperative.ts"
+import * as PresenceRecord from "./PresenceRecord.ts"
 import type * as Reactivity from "./Reactivity.ts"
 import * as Report from "./Report.ts"
 import * as Rune from "./Rune.ts"
@@ -49,21 +54,88 @@ import * as VariantTarget from "./VariantTarget.ts"
 import type * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
 
-// --- Its Environment -------------------------------------------------------------
+// --- What it takes of its Environment ------------------------------------------------------
+
+/** A word that asks for a gesture, whose code an Environment may bring later: each Environment takes some. */
+export type Word = "hover" | "press" | "focus" | "inView" | "pan" | "drag"
+
+/** Where a pointer was on its Subject: a fraction of the Subject on each axis, from `0` to `1`. */
+export interface Within {
+  readonly x: number
+  readonly y: number
+}
+
+/** A drag's measure on each axis. */
+export interface Point {
+  readonly x: number
+  readonly y: number
+}
+
+/**
+ * What an Environment takes: the words a ward of it answers, what its pointer events carry of its own, and
+ * the events of its own words.
+ */
+export interface Takes {
+  readonly words: Word
+  readonly extra: object
+  readonly events: object
+}
+
+/** An Environment that takes no gesture: what a ward is typed with where its Environment says nothing more. */
+export interface Base {
+  readonly words: never
+  readonly extra: object
+  readonly events: object
+}
+
+/**
+ * What an Environment tells its ward through: each event of a gesture, or of a word of its own, by its
+ * name, as it happens. A gesture's event turns the ward's state where it turns one.
+ */
+export interface Feed {
+  readonly tell: (name: string, event: object) => void
+}
+
+/** A gesture's watcher on a Subject, its Environment's: it tells the gesture's events through `feed` until its stop. */
+export type Watcher = (subject: object, feed: Feed, config: () => Config.SpineConfig) => () => void
+
+/**
+ * A Subject's setup, its Environment's, made at its attach: where its keys start, what its frames are
+ * written through, what its spine takes of the Environment's own, and what's done once the spine is made
+ * and at the detach.
+ */
+export interface SubjectSetup {
+  /** Where each of its keys starts: its Base-value links. */
+  readonly links: Spine.StartLinks
+  /** What its frames are written through: the Subject alone, where none is given. */
+  readonly entry?: FlushGate.FlushSink | undefined
+  /** The values it's registered with, where the Environment writes its start itself. */
+  readonly registered?: Readonly<Record<string, unknown>> | undefined
+  /** What its spine takes of the Environment's own, passed through unread: a getter is read where it's used. */
+  readonly spine?: Spine.SubjectExtras | undefined
+  /** Told its spine once it's made, before its first Retarget. */
+  readonly started?: ((spine: Spine.SubjectSpine) => void) | undefined
+  /** Its undoing, at the detach. */
+  readonly stop?: (() => void) | undefined
+}
 
 /**
  * What a ward runs on, for its Environment's Subjects: what an animation runs on, the words its runes join
- * by, where a Subject's keys start, how it animates one from code, what "off show" means for one, and the
- * binding's own reactivity and, in development, its checks. Each binding makes it once, from its
- * Environment's constructor.
+ * by, each Subject's setup, its gestures' watchers, how it animates a Subject from code, what "off show"
+ * means for one, and the binding's own reactivity and, in development, its checks. Each Environment's
+ * layer makes it once.
  */
 export interface EnvironmentShape extends Imperative.AnimateEnv {
   /** The words its runes join by: core's, and its Environment's own. */
   readonly words: Rune.Words
   /** The binding's reactivity: what a ward's reads are tracked by, and its changing keys watched through. */
   readonly reactivity: Reactivity.Reactivity
-  /** Where each key of a Subject starts: its Environment's Base-value links. */
-  readonly startLinksOf: (subject: object) => Spine.StartLinks
+  /** Each Subject's setup at its attach: `feed` tells the events of its own words. */
+  readonly setup: (subject: object, config: () => Config.SpineConfig, feed: Feed) => SubjectSetup
+  /** A gesture's watcher, tracked: none where it takes no such gesture, or while its code hasn't arrived. */
+  readonly gesture?: ((word: Word) => Reactivity.Accessor<Watcher | undefined>) | undefined
+  /** Its own words that ask for a gesture: core's `while` keys ask for theirs. */
+  readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
   /** A Subject animated from code, through its ward's spine while it has one. */
   readonly animate: (subject: object, values: Values.Values, transition?: Config.WardicTransition) => Imperative.WardicPlaybackControls
   /** What "off show" means for a Subject: none, where a Subject off show is still drawn. */
@@ -84,8 +156,26 @@ export interface SubjectEvent {
   readonly subject: object
 }
 
-/** What a ward tells, each as an Input feed: an event's name, and what it carries. */
-export interface Events {
+/** A pointer's event on a Subject: where it was on it, and its Environment's own fields `X`. */
+export type PointerEvent<X extends object = object> = SubjectEvent & { readonly within: Within } & X
+
+/** A press's event: a pointer's, and whether a pointer or a key made it. */
+export type PressEvent<X extends object = object> = PointerEvent<X> & { readonly input: "pointer" | "keyboard" }
+
+/** A drag's or a pan's event: a pointer's, and the drag's `offset` from its start, its last `delta` and its `velocity`. */
+export type DragEvent<X extends object = object> = PointerEvent<X> & { readonly offset: Point; readonly delta: Point; readonly velocity: Point }
+
+/** A drag's or a pan's end, and how it ended: let go, taken away, or its release never came. */
+export type DragEndEvent<X extends object = object> = DragEvent<X> & { readonly endedBy: "release" | "cancel" | "lost" }
+
+/** A focus's start or end: whether it's a focus inside the Subject as well as on it, and what has the focus. */
+export interface FocusEvent extends SubjectEvent {
+  readonly focusedWithin: boolean
+  readonly focused: object
+}
+
+/** What every ward tells. */
+export interface CoreEvents {
   /** A change of its target landed: every key it moved is at rest. */
   readonly settled: SubjectEvent
   /** It started to leave, as its `show` turned off. */
@@ -96,8 +186,82 @@ export interface Events {
   readonly error: { readonly subject: object | undefined; readonly failure: unknown }
 }
 
+/** What each word's gesture tells, its pointer events carrying its Environment's own fields `X`. */
+export interface WordEvents<X extends object> {
+  readonly hover: { readonly hoverStart: PointerEvent<X>; readonly hover: PointerEvent<X>; readonly hoverEnd: PointerEvent<X> }
+  readonly press: { readonly pressStart: PressEvent<X>; readonly tap: PressEvent<X>; readonly tapCancel: PressEvent<X> }
+  readonly pan: { readonly panSessionStart: PointerEvent<X>; readonly panStart: DragEvent<X>; readonly pan: DragEvent<X>; readonly panEnd: DragEndEvent<X> }
+  readonly drag: {
+    readonly dragStart: DragEvent<X>
+    readonly drag: DragEvent<X>
+    readonly dragEnd: DragEndEvent<X>
+    readonly directionLock: SubjectEvent & { readonly axis: "x" | "y" }
+    readonly dragTransitionEnd: SubjectEvent
+  }
+  readonly focus: { readonly focusStart: FocusEvent; readonly focusEnd: FocusEvent }
+  readonly inView: { readonly viewportEnter: SubjectEvent; readonly viewportLeave: SubjectEvent }
+}
+
+/** A union's members as one intersection: `unknown` for none. */
+type Intersected<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void ? I : never
+
+/** What a ward of an Environment that takes `T` tells, each as an Input feed: an event's name, and what it carries. */
+export type Events<T extends Takes = Base> = CoreEvents & Intersected<WordEvents<T["extra"]>[T["words"]]> & T["events"]
+
 /** The name of one of a ward's events. */
-export type EventName = keyof Events
+export type EventName<T extends Takes = Base> = keyof Events<T>
+
+/** Every event any ward may tell: what a listener named before its ward is checked against. */
+export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
+
+/** Each gesture event's word: what a listener of it asks for. */
+const EVENT_WORD: Readonly<Record<string, Word>> = {
+  hoverStart: "hover",
+  hover: "hover",
+  hoverEnd: "hover",
+  pressStart: "press",
+  tap: "press",
+  tapCancel: "press",
+  panSessionStart: "pan",
+  panStart: "pan",
+  pan: "pan",
+  panEnd: "pan",
+  dragStart: "drag",
+  drag: "drag",
+  dragEnd: "drag",
+  directionLock: "drag",
+  dragTransitionEnd: "drag",
+  focusStart: "focus",
+  focusEnd: "focus",
+  viewportEnter: "inView",
+  viewportLeave: "inView",
+}
+
+/** Core's own keys that ask for a gesture: a `while` key wants its gesture's state. */
+const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
+  ["whileHover", "hover"],
+  ["whilePress", "press"],
+  ["whileTap", "press"],
+  ["whileFocus", "focus"],
+  ["whileFocusWithin", "focus"],
+  ["whileInView", "inView"],
+  ["whileDrag", "drag"],
+]
+
+/** How each gesture event turns the Override stack's entries. */
+const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
+  hoverStart: (active) => ({ ...active, hovered: true }),
+  hoverEnd: (active) => ({ ...active, hovered: false }),
+  pressStart: (active) => ({ ...active, pressed: true }),
+  tap: (active) => ({ ...active, pressed: false }),
+  tapCancel: (active) => ({ ...active, pressed: false }),
+  focusStart: (active, event) => ({ ...active, focusedWithin: true, focused: (event as FocusEvent).focused === (event as FocusEvent).subject }),
+  focusEnd: (active) => ({ ...active, focusedWithin: false, focused: false }),
+  viewportEnter: (active) => ({ ...active, inView: true }),
+  viewportLeave: (active) => ({ ...active, inView: false }),
+  dragStart: (active) => ({ ...active, dragged: true, dragging: true }),
+  dragEnd: (active) => ({ ...active, dragged: false, dragging: false }),
+}
 
 // --- The data type -----------------------------------------------------------------
 
@@ -106,11 +270,14 @@ const TypeId = "~@wardic/core/Ward"
 /** Where a ward keeps what it works with: not enumerable. */
 const STATE: unique symbol = Symbol.for("@wardic/core/Ward/state")
 
+/** The Environment a ward's type says it's of: a type's alone, never there at run time. */
+declare const TakesId: unique symbol
+
 /**
- * One run of a rune: what moves its Subject, given one by an attach. Its reads are members, tracked by the
+ * Any ward: what every ward has, whatever its Environment takes. Its reads are members, tracked by the
  * binding's reactivity; what does something to it is the module's (`attach`, `on`, `animate`).
  */
-export interface Ward extends Pipeable, Inspectable.Inspectable {
+export interface Any extends Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: typeof TypeId
   /** Whether its `show` has it shown: true with none. */
   readonly shown: () => boolean
@@ -129,12 +296,35 @@ export interface Ward extends Pipeable, Inspectable.Inspectable {
   readonly atom: (key: string) => Atom.Atom<unknown>
 }
 
+/** Each gesture's read. */
+interface Reads {
+  /** Whether a pointer is over its Subject. */
+  readonly hover: { readonly hovering: () => boolean }
+  /** Whether its Subject is pressed. */
+  readonly press: { readonly pressing: () => boolean }
+  /** Whether its focus look is on: a focus on its Subject, or inside it where it asks. */
+  readonly focus: { readonly focusing: () => boolean }
+  /** Whether its Subject is in view. */
+  readonly inView: { readonly viewing: () => boolean }
+  /** Whether its Subject is dragged. */
+  readonly drag: { readonly dragging: () => boolean }
+  readonly pan: object
+}
+
+/**
+ * One run of a rune: what moves its Subject, given one by an attach, with the reads of the gestures its
+ * Environment takes (`T`). An Environment's own `make` gives a ward of its type.
+ */
+export type Ward<T extends Takes = Base> = Any & Intersected<Reads[T["words"]]> & { readonly [TakesId]?: T }
+
 /** What a ward's maker gives it: what only the binding knows of it. */
 export interface MakeOptions {
   /** Its variant parent: the leader whose names it takes, from the binding's tree. */
   readonly parent?: VariantTree.WardicVariantContextValue | undefined
   /** Its gate id, the same on a server and a client: a count where none is given. */
   readonly id?: string | undefined
+  /** The presence it's under, from the binding's tree: what holds its Subject while it leaves. */
+  readonly presence?: PresenceRecord.PresenceContextValue | undefined
 }
 
 /** What an attach says. */
@@ -144,15 +334,18 @@ export interface AttachOptions {
 }
 
 /** Whether `u` is a ward. */
-export const isWard = (u: unknown): u is Ward => Predicate.hasProperty(u, TypeId)
+export const isWard = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId)
+
+/** `ward` typed with the Environment it's of, `T`: what an Environment's own `make` hands out. */
+export const typed = <T extends Takes>(ward: Any): Ward<T> => ward as unknown as Ward<T>
 
 // --- What a ward works with --------------------------------------------------------------
 
-// No gesture yet: the gestures come with the page's ward (#1124's 3b).
+/** No gesture on. */
 const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
 /** One event's listeners, each called inside the ward's own dispatch. */
-type Listeners<A> = Set<(event: A) => void>
+type Listeners = Set<(event: unknown) => void>
 
 /** A read made trackable: its notice, and its stop. */
 interface Tracked {
@@ -171,6 +364,10 @@ interface Attached {
   readonly unregister: () => void
   readonly unregisterAnimatable: () => void
   readonly release: () => void
+  /** Its setup's undoing. */
+  readonly stopSetup: () => void
+  /** Each gesture it watches: its watcher's stop, with the watch on its code. */
+  readonly gestures: Map<Word, () => void>
   /** Its `ref`s' undoing, while they've run: none while it's off show. */
   undoRefs: (() => void) | undefined
   /** The last target it was sent toward. */
@@ -181,6 +378,7 @@ interface State {
   readonly environment: EnvironmentShape
   readonly id: string
   readonly parent: VariantTree.WardicVariantContextValue | undefined
+  readonly presence: PresenceRecord.PresenceContextValue | undefined
   readonly parts: ReadonlyArray<object>
   readonly fills: Map<object, object>
   /** Its parts, each slot as what filled it: the runes its config is read across. */
@@ -195,10 +393,16 @@ interface State {
   exiting: boolean
   mounted: boolean
   animating: boolean
+  /** Which of the Override stack's entries are on: its gestures' state. */
+  active: Spine.Active
+  /** The gestures it watches once it has a Subject: those its runes ask for, and those its listeners have. */
+  readonly wanted: Set<Word>
+  /** What its Environment tells it through. */
+  feed: Feed
   /** Where its leave goes: its exit laid over where it was shown, while it's off show. */
   exitTarget: unknown
   attached: Attached | undefined
-  readonly listeners: { readonly [E in EventName]: Listeners<Events[E]> }
+  readonly listeners: Map<string, Listeners>
   readonly reads: Map<string, Tracked>
   /** Its runtime's Atom registry: what its reads read the gate's outputs from. */
   readonly registry: ReturnType<typeof Spine.registryOf>
@@ -211,11 +415,23 @@ interface State {
   ended: boolean
 }
 
-const stateOf = (ward: Ward): State => (ward as unknown as { readonly [STATE]: State })[STATE]
+const stateOf = (ward: Any): State => (ward as unknown as { readonly [STATE]: State })[STATE]
 
 /** Tell `event` to every listener of `name`. */
-const tell = <E extends EventName>(state: State, name: E, event: Events[E]): void => {
-  Iter.forEach(state.listeners[name], (listener) => listener(event))
+const tell = (state: State, name: string, event: unknown): void => {
+  const listeners = state.listeners.get(name)
+  if (Predicate.isUndefined(listeners)) return
+  Iter.forEach(listeners, (listener) => listener(event))
+}
+
+/** A gesture's event, told by its watcher: the Override stack turned where it turns it, then told. */
+const turned = (state: State, name: string, event: object): void => {
+  const turn = TURNS[name]
+  if (Predicate.isNotUndefined(turn)) {
+    state.active = turn(state.active, event)
+    state.changes.notify()
+  }
+  tell(state, name, event)
 }
 
 /** `key` across the ward's runes, joined by its Environment's words. */
@@ -269,10 +485,10 @@ const beginFresh = (state: State): void => {
   state.snapshot.drawnAt = {}
 }
 
-/** Its target: its config resolved, followed where the binding tracks. */
+/** Its target: its config resolved, its gestures' entries on, followed where the binding tracks. */
 const targetOf = (state: State): Spine.Resolution => {
   state.changes.track()
-  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, NOTHING_ACTIVE, state.snapshot, undefined))
+  return Spine.keptOf(state.failures, Spine.resolutionOf(state.view, state.parent, state.begun.initialLink, state.active, state.snapshot, undefined))
 }
 
 /** Retarget toward `resolution` where it's a new target: whether it was. */
@@ -398,6 +614,49 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
 // Module state (#460, Q7): an id counter.
 let wardIds = 0
 
+// --- Its gestures ------------------------------------------------------------------
+
+/** `word`'s watcher on its Subject, started as its code arrives and restarted as it changes, until its stop. */
+const watchWord = (state: State, attached: Attached, word: Word): void => {
+  const gesture = state.environment.gesture
+  if (Predicate.isUndefined(gesture)) return
+  if (attached.gestures.has(word)) return
+  const code = gesture(word)
+  let stopWatcher: () => void = constVoid
+  const run = (watcher: Watcher | undefined): void => {
+    stopWatcher()
+    stopWatcher = constVoid
+    if (Predicate.isUndefined(watcher)) return
+    stopWatcher = watcher(attached.subject, state.feed, () => state.view)
+  }
+  run(state.environment.reactivity.untrack(code))
+  const stopWatch = state.environment.reactivity.watch(code, run)
+  attached.gestures.set(word, () => {
+    stopWatch()
+    stopWatcher()
+  })
+}
+
+/** `word` wanted from now on: watched at once where the ward has a Subject. */
+const ask = (state: State, word: Word): void => {
+  if (state.wanted.has(word)) return
+  state.wanted.add(word)
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return
+  watchWord(state, attached, word)
+}
+
+/** The gestures its runes ask for as it's made: core's `while` keys, and the Environment's own words. */
+const askedOf = (state: State): ReadonlyArray<Word> => {
+  const core = Arr.flatMap(CORE_ASKS, ([key, word]): ReadonlyArray<Word> => {
+    if (Predicate.isUndefined(across(state, key))) return []
+    return [word]
+  })
+  const wants = state.environment.wants
+  if (Predicate.isUndefined(wants)) return core
+  return Arr.appendAll(core, wants(state.view))
+}
+
 // --- The prototype --------------------------------------------------------------
 
 /** A read of `key`, made trackable at its first: noticed as its Atom's value changes. */
@@ -411,37 +670,59 @@ const trackedRead = (state: State, key: string): Tracked => {
   return made
 }
 
+/** A read of its gestures' state, tracked. */
+const activeRead = (ward: Any, on: (active: Spine.Active) => boolean): boolean => {
+  const state = stateOf(ward)
+  state.changes.track()
+  return on(state.active)
+}
+
 const Proto = {
   [TypeId]: TypeId,
   ...Inspectable.BaseProto,
-  toJSON(this: Ward) {
+  toJSON(this: Any) {
     const state = stateOf(this)
     return { _id: "Ward", id: state.id, attached: Predicate.isNotUndefined(state.attached), shown: state.shown, exiting: state.exiting }
   },
   pipe() {
     return pipeArguments(this, arguments)
   },
-  shown(this: Ward): boolean {
+  shown(this: Any): boolean {
     const state = stateOf(this)
     state.changes.track()
     return state.shown
   },
-  exiting(this: Ward): boolean {
+  exiting(this: Any): boolean {
     const state = stateOf(this)
     state.changes.track()
     return state.exiting
   },
-  mounted(this: Ward): boolean {
+  mounted(this: Any): boolean {
     const state = stateOf(this)
     state.changes.track()
     return state.mounted
   },
-  animating(this: Ward): boolean {
+  animating(this: Any): boolean {
     const state = stateOf(this)
     state.changes.track()
     return state.animating
   },
-  read(this: Ward, key: string): unknown {
+  hovering(this: Any): boolean {
+    return activeRead(this, (active) => active.hovered)
+  },
+  pressing(this: Any): boolean {
+    return activeRead(this, (active) => active.pressed)
+  },
+  focusing(this: Any): boolean {
+    return activeRead(this, (active) => active.focusedWithin)
+  },
+  viewing(this: Any): boolean {
+    return activeRead(this, (active) => active.inView)
+  },
+  dragging(this: Any): boolean {
+    return activeRead(this, (active) => active.dragging)
+  },
+  read(this: Any, key: string): unknown {
     const state = stateOf(this)
     trackedRead(state, key).trigger.track()
     const drawn = state.registry().get(state.environment.gate.valueOf(state.id, key))
@@ -451,7 +732,7 @@ const Proto = {
     if (Predicate.isNotUndefined(last)) return last
     return Option.getOrUndefined(BaseValue.transformIdentity(key))
   },
-  atom(this: Ward, key: string): Atom.Atom<unknown> {
+  atom(this: Any, key: string): Atom.Atom<unknown> {
     const state = stateOf(this)
     return state.environment.gate.valueOf(state.id, key)
   },
@@ -474,7 +755,7 @@ const behaviourFailed = Effect.fnUntraced(function* (state: State, cause: Cause.
 })
 
 /** Each behaviour among its parts run once, in its Scope, its rune filling its place as it returns. */
-const runBehaviours = (ward: Ward, state: State, context: Context.Context<never>): void =>
+const runBehaviours = (ward: Any, state: State, context: Context.Context<never>): void =>
   Arr.forEach(state.parts, (part) => {
     const behaviour = Rune.behaviourOf(part)
     if (Predicate.isUndefined(behaviour)) return
@@ -482,7 +763,7 @@ const runBehaviours = (ward: Ward, state: State, context: Context.Context<never>
     if (Predicate.isUndefined(state.run)) state.run = Effect.runForkWith(context)
     const run = state.run
     const fiber = run(
-      behaviour(ward).pipe(
+      behaviour(ward as Ward).pipe(
         Effect.tap((rune) => Effect.sync(() => fillIn(state, part, rune))),
         Effect.catchCause((cause) => behaviourFailed(state, cause)),
         Scope.provide(state.behaviours),
@@ -508,6 +789,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     environment,
     id: UndefinedOr.match(options.id, { onUndefined: () => `wardic-ward-${wardIds++}`, onDefined: identity }),
     parent: options.parent,
+    presence: options.presence,
     parts,
     fills: new Map(),
     current: parts,
@@ -518,9 +800,11 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     exiting: false,
     mounted: true,
     animating: false,
+    active: NOTHING_ACTIVE,
+    wanted: new Set(),
     exitTarget: undefined,
     attached: undefined,
-    listeners: { settled: new Set(), exitStart: new Set(), exitComplete: new Set(), error: new Set() },
+    listeners: new Map(),
     reads: new Map(),
     registry: Spine.registryOf(environment.runtime),
     stops: [],
@@ -532,11 +816,13 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   // say, since a start reads the runes they fill.
   state.view = viewOf(state)
   state.hooks = hooksOf(state)
+  state.feed = { tell: (name, event) => turned(state, name, event) }
   const ward = Object.create(Proto) as Ward
   Object.defineProperty(ward, STATE, { value: state })
   runBehaviours(ward, state, context as Context.Context<never>)
   state.begun = startOf(state)
   state.snapshot = Spine.snapshotOf(state.begun)
+  Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
   // Its `show`: off at the start is off with no leave.
   const on = environment.reactivity.untrack(() => shownNow(state))
   state.shown = on
@@ -546,7 +832,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
 }
 
 /** End a ward {@link makeUnsafe} made: off its Subject, its watches and its behaviours ended. */
-export const endUnsafe = (ward: Ward): void => {
+export const endUnsafe = (ward: Any): void => {
   const state = stateOf(ward)
   if (state.ended) return
   state.ended = true
@@ -582,77 +868,124 @@ const detachFrom = (state: State): void => {
   const attached = state.attached
   if (Predicate.isUndefined(attached)) return
   state.attached = undefined
-  tearDown(attached)
+  tearDown(state, attached)
   undoRefsOf(attached)
 }
 
-/** A Subject's spine, watch and registrations ended: what moving and detaching both do. */
-const tearDown = (attached: Attached): void => {
+/** A Subject's gestures, spine, setup, watch and registrations ended: what moving and detaching both do. */
+const tearDown = (state: State, attached: Attached): void => {
+  Iter.forEach(attached.gestures.values(), (stop) => stop())
+  attached.gestures.clear()
   attached.stopWatch()
   attached.unregisterAnimatable()
   attached.spine.dispose()
+  attached.stopSetup()
   attached.unregister()
   attached.release()
+  // A gesture on that Subject is over with it: no end will be told.
+  if (state.active === NOTHING_ACTIVE) return
+  state.active = NOTHING_ACTIVE
+  state.changes.notify()
 }
 
 /** Its claim on `subject`, where its Environment checks one ward a Subject: its release. */
-const claim = (state: State, ward: Ward, subject: object): (() => void) => {
+const claim = (state: State, ward: Any, subject: object): (() => void) => {
   const diagnostics = state.environment.diagnostics
   if (Predicate.isUndefined(diagnostics)) return constVoid
   return diagnostics.claim(subject, ward, (code, message) => state.environment.runtime.runFork(Diagnostic.report(code, message)))
 }
 
+/** The spine's options, with what its Environment's setup gives of its own laid over them: a getter stays one. */
+const withExtras = (options: Spine.SubjectSpineOptions, extras: Spine.SubjectExtras | undefined): Spine.SubjectSpineOptions => {
+  if (Predicate.isUndefined(extras)) return options
+  return Object.defineProperties(options, Object.getOwnPropertyDescriptors(extras))
+}
+
+/** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
+const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, subject: object, links: Spine.StartLinks): PresenceRecord.PresenceRecord => {
+  const environment = state.environment
+  const tree = Spine.presenceTreeOf(state.view)
+  const record = Spine.presenceRecordOf(
+    subject,
+    state.begun,
+    (custom, inherited) => Spine.exitTargetOf(Spine.exitConfigOf(state.view, state.parent), custom, state.snapshot, inherited),
+    links,
+    tree,
+    state.snapshot,
+    environment.reducedMotion,
+    environment.skipAnimations,
+    UndefinedOr.map(environment.diagnostics, (d) => d.spine),
+  )
+  presence.register(record)
+  PresenceRecord.presenceMade(presence, subject, undefined, tree.twin)
+  return record
+}
+
 /**
- * `ward` on `subject`, at once: its spine made, its `ref`s run while it's on show. A ward already on a
- * Subject moves: its last Subject's spine ends, and its `ref`s are undone once the new one's have run. Its
- * motion carries on from where it is, unless `fresh` says start afresh. Hands back its detach.
+ * `ward` on `subject`, at once: its Environment's setup and its spine made, its gestures watched, its
+ * `ref`s run while it's on show. A ward already on a Subject moves: its last Subject's spine ends, and its
+ * `ref`s are undone once the new one's have run. Its motion carries on from where it is, unless `fresh`
+ * says start afresh. Hands back its detach.
  */
-export const attachUnsafe = (ward: Ward, subject: object, options: AttachOptions = {}): (() => void) => {
+export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions = {}): (() => void) => {
   const state = stateOf(ward)
   const environment = state.environment
   const last = state.attached
-  if (Predicate.isNotUndefined(last)) tearDown(last)
+  if (Predicate.isNotUndefined(last)) tearDown(state, last)
   state.attached = undefined
   if (options.fresh === true) beginFresh(state)
   const release = claim(state, ward, subject)
-  const unregister = environment.gate.register(state.id, { target: subject })
-  // Where it starts, written before its first frame is drawn.
+  const setup = environment.setup(subject, () => state.view, state.feed)
+  const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
+  const unregister = environment.gate.register(state.id, entry, setup.registered)
+  // Where it starts, written before its first frame is drawn, where its Environment writes nothing of its own.
   if (Predicate.isUndefined(last)) {
-    if (!Rec.isEmptyRecord(state.begun.initialValues)) environment.gate.write(state.id, state.begun.initialValues)
+    if (Predicate.isUndefined(setup.registered)) {
+      if (!Rec.isEmptyRecord(state.begun.initialValues)) environment.gate.write(state.id, state.begun.initialValues)
+    }
   }
-  const spine = Spine.makeSubjectSpine({
-    runtime: environment.runtime,
-    gate: environment.gate,
-    id: state.id,
-    subject,
-    // eslint-disable-next-line wardic/layer-words -- the spine's own option, a Subject's tag for a Handoff's check, which no ward here has
-    tag: undefined,
-    config: () => state.view,
-    parent: state.parent,
-    canStart: undefined,
-    extraDelay: undefined,
-    onFrame: undefined,
-    reducedMotion: environment.reducedMotion,
-    leaving: () => state.exiting,
-    skipAnimations: environment.skipAnimations,
-    positionalKeys: environment.positionalKeys,
-    defaultTransition: environment.defaultTransition,
-    ownValues: environment.ownValues,
-    measuredPairs: environment.measuredPairs,
-    variableValues: environment.variableValues,
-    start: state.begun,
-    snapshot: state.snapshot,
-    reuse: state.reuse,
-    links: environment.startLinksOf(subject),
-    styleNow: undefined,
-    live: undefined,
-    presence: undefined,
-    projected: false,
-    dragAxis: undefined,
-    handoff: undefined,
-    animation: state.hooks,
-    diagnostics: UndefinedOr.map(environment.diagnostics, (d) => d.spine),
-  })
+  const record = UndefinedOr.map(state.presence, (presence) => recordOf(state, presence, subject, setup.links))
+  const spine = Spine.makeSubjectSpine(
+    withExtras(
+      {
+        runtime: environment.runtime,
+        gate: environment.gate,
+        id: state.id,
+        subject,
+        // eslint-disable-next-line wardic/layer-words -- the spine's own option, a Subject's tag for a Handoff's check, which its Environment's setup may give
+        tag: undefined,
+        config: () => state.view,
+        parent: state.parent,
+        canStart: undefined,
+        extraDelay: undefined,
+        onFrame: undefined,
+        reducedMotion: environment.reducedMotion,
+        leaving: () => state.exiting,
+        skipAnimations: environment.skipAnimations,
+        positionalKeys: environment.positionalKeys,
+        defaultTransition: environment.defaultTransition,
+        ownValues: environment.ownValues,
+        measuredPairs: environment.measuredPairs,
+        variableValues: environment.variableValues,
+        start: state.begun,
+        snapshot: state.snapshot,
+        reuse: state.reuse,
+        links: setup.links,
+        styleNow: undefined,
+        live: undefined,
+        presence: record,
+        projected: false,
+        dragAxis: undefined,
+        handoff: undefined,
+        animation: state.hooks,
+        diagnostics: UndefinedOr.map(environment.diagnostics, (d) => d.spine),
+      },
+      setup.spine,
+    ),
+  )
+  // Where a leaver it takes over from was drawn (#286), before its first Retarget.
+  const seed = PresenceRecord.presenceSeedOf(state.presence, subject)
+  if (Predicate.isNotUndefined(seed)) spine.seed(seed)
   // An animation of its Subject from code goes through its spine while it's on it.
   const unregisterAnimatable = Imperative.registerAnimatable(subject, spine)
   const attached: Attached = {
@@ -663,10 +996,14 @@ export const attachUnsafe = (ward: Ward, subject: object, options: AttachOptions
     unregister,
     unregisterAnimatable,
     release,
+    stopSetup: UndefinedOr.match(setup.stop, { onUndefined: () => constVoid, onDefined: identity }),
+    gestures: new Map(),
     undoRefs: undefined,
     last: undefined,
   }
   state.attached = attached
+  const started = setup.started
+  if (Predicate.isNotUndefined(started)) started(spine)
   // A Subject attached off show is off show at once.
   if (!state.mounted) leaveOf(state, subject)
   retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
@@ -676,6 +1013,7 @@ export const attachUnsafe = (ward: Ward, subject: object, options: AttachOptions
       retargetTo(attached, resolution)
     },
   )
+  Iter.forEach(state.wanted, (word) => watchWord(state, attached, word))
   if (state.mounted) attached.undoRefs = runRefs(state, subject)
   // A moved ward's last Subject: its `ref`s undone once the new one's have run.
   if (Predicate.isNotUndefined(last)) undoRefsOf(last)
@@ -692,9 +1030,9 @@ export const attachUnsafe = (ward: Ward, subject: object, options: AttachOptions
  * yield* Ward.attach(ward, subject)
  */
 export const attach: {
-  (subject: object, options?: AttachOptions): (self: Ward) => Effect.Effect<void, never, Scope.Scope>
-  (self: Ward, subject: object, options?: AttachOptions): Effect.Effect<void, never, Scope.Scope>
-} = /*#__PURE__*/ dual(isWard, (self: Ward, subject: object, options?: AttachOptions): Effect.Effect<void, never, Scope.Scope> =>
+  (subject: object, options?: AttachOptions): (self: Any) => Effect.Effect<void, never, Scope.Scope>
+  (self: Any, subject: object, options?: AttachOptions): Effect.Effect<void, never, Scope.Scope>
+} = /*#__PURE__*/ dual(isWard, (self: Any, subject: object, options?: AttachOptions): Effect.Effect<void, never, Scope.Scope> =>
   Effect.asVoid(
     Effect.acquireRelease(
       Effect.sync(() => attachUnsafe(self, subject, options)),
@@ -711,40 +1049,56 @@ export const attach: {
  * part that's no slot, a behaviour among them, is left as it is.
  */
 export const fill: {
-  (part: object, rune: object): (self: Ward) => void
-  (self: Ward, part: object, rune: object): void
-} = /*#__PURE__*/ dual(3, (self: Ward, part: object, rune: object): void => {
+  (part: object, rune: object): (self: Any) => void
+  (self: Any, part: object, rune: object): void
+} = /*#__PURE__*/ dual(3, (self: Any, part: object, rune: object): void => {
   if (!isSlot(part)) return
   fillIn(stateOf(self), part, rune)
 })
 
 // --- Its events --------------------------------------------------------------------
 
+/** `f` told each `name` from now on: the gesture it's of watched from now on. Hands back its stop. */
+const onUnsafe = (self: Any, name: string, f: (event: never) => void): (() => void) => {
+  const state = stateOf(self)
+  const known = state.listeners.get(name)
+  const listeners: Listeners = UndefinedOr.match(known, {
+    onUndefined: () => {
+      const made: Listeners = new Set()
+      state.listeners.set(name, made)
+      return made
+    },
+    onDefined: identity,
+  })
+  const listener = f as (event: unknown) => void
+  listeners.add(listener)
+  const word = EVENT_WORD[name]
+  if (Predicate.isNotUndefined(word)) ask(state, word)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 /**
- * `f` told each `name` from now on, inside its dispatch: the binding's form. Hands back its stop.
+ * `f` told each `name` from now on, inside its dispatch: the binding's form. A gesture's event asks for its
+ * gesture. Hands back its stop.
  *
  * @example
  * const stop = Ward.on(ward, "exitComplete", () => remove())
  */
 export const on: {
-  <E extends EventName>(name: E, f: (event: Events[E]) => void): (self: Ward) => () => void
-  <E extends EventName>(self: Ward, name: E, f: (event: Events[E]) => void): () => void
-} = /*#__PURE__*/ dual(3, <E extends EventName>(self: Ward, name: E, f: (event: Events[E]) => void): (() => void) => {
-  const listeners = stateOf(self).listeners[name]
-  listeners.add(f)
-  return () => {
-    listeners.delete(f)
-  }
-})
+  <E extends keyof AnyEvents>(name: E, f: (event: AnyEvents[E]) => void): <T extends Takes>(self: Ward<T>) => () => void
+  <T extends Takes, E extends EventName<T>>(self: Ward<T>, name: E, f: (event: Events<T>[E]) => void): () => void
+} = /*#__PURE__*/ dual(3, (self: Any, name: string, f: (event: never) => void): (() => void) => onUnsafe(self, name, f))
 
 /** `f` told each `name` for as long as its Scope is open: a behaviour's form. */
 export const listen: {
-  <E extends EventName>(name: E, f: (event: Events[E]) => void): (self: Ward) => Effect.Effect<void, never, Scope.Scope>
-  <E extends EventName>(self: Ward, name: E, f: (event: Events[E]) => void): Effect.Effect<void, never, Scope.Scope>
-} = /*#__PURE__*/ dual(3, <E extends EventName>(self: Ward, name: E, f: (event: Events[E]) => void): Effect.Effect<void, never, Scope.Scope> =>
+  <E extends keyof AnyEvents>(name: E, f: (event: AnyEvents[E]) => void): <T extends Takes>(self: Ward<T>) => Effect.Effect<void, never, Scope.Scope>
+  <T extends Takes, E extends EventName<T>>(self: Ward<T>, name: E, f: (event: Events<T>[E]) => void): Effect.Effect<void, never, Scope.Scope>
+} = /*#__PURE__*/ dual(3, (self: Any, name: string, f: (event: never) => void): Effect.Effect<void, never, Scope.Scope> =>
   Effect.asVoid(
     Effect.acquireRelease(
-      Effect.sync(() => on(self, name, f)),
+      Effect.sync(() => onUnsafe(self, name, f)),
       (stop) => Effect.sync(stop),
     ),
   ),
@@ -752,11 +1106,9 @@ export const listen: {
 
 /** Each `name` as a Stream, for whoever wants one. */
 export const events: {
-  <E extends EventName>(name: E): (self: Ward) => Stream.Stream<Events[E]>
-  <E extends EventName>(self: Ward, name: E): Stream.Stream<Events[E]>
-} = /*#__PURE__*/ dual(2, <E extends EventName>(self: Ward, name: E): Stream.Stream<Events[E]> =>
-  InputFeed.toStream<Events[E]>((emit) => on(self, name, emit)),
-)
+  <E extends keyof AnyEvents>(name: E): <T extends Takes>(self: Ward<T>) => Stream.Stream<AnyEvents[E]>
+  <T extends Takes, E extends EventName<T>>(self: Ward<T>, name: E): Stream.Stream<Events<T>[E]>
+} = /*#__PURE__*/ dual(2, (self: Any, name: string): Stream.Stream<unknown> => InputFeed.toStream<unknown>((emit) => onUnsafe(self, name, emit)))
 
 // --- Driving it --------------------------------------------------------------------
 
@@ -768,11 +1120,11 @@ export const events: {
  * yield* Ward.animate(ward, { x: 100 }, { type: "spring" })
  */
 export const animate: {
-  (values: Values.Values, transition?: Config.WardicTransition): (self: Ward) => Effect.Effect<void>
-  (self: Ward, values: Values.Values, transition?: Config.WardicTransition): Effect.Effect<void>
+  (values: Values.Values, transition?: Config.WardicTransition): (self: Any) => Effect.Effect<void>
+  (self: Any, values: Values.Values, transition?: Config.WardicTransition): Effect.Effect<void>
 } = /*#__PURE__*/ dual(
   isWard,
-  Effect.fnUntraced(function* (self: Ward, values: Values.Values, transition?: Config.WardicTransition): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (self: Any, values: Values.Values, transition?: Config.WardicTransition): Effect.fn.Return<void> {
     const state = stateOf(self)
     const attached = state.attached
     if (Predicate.isUndefined(attached)) return
