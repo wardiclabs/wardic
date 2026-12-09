@@ -81,6 +81,9 @@
 //
 // Followers' own names (Q11 (c)): read as their variants' values before core reads them, as `wardWith` read them.
 //
+// - SO49 (a limit, the same on both engines; ADR-0078's *Limits*): a ward whose function rune gives it a `follow`
+//   joins no leader: it takes none of its leader's names, where one whose written rune gives the same does.
+//
 // - SO42: a `show` ward that follows with an `exit` it names takes its leader's names, and leaves by its exit.
 // - SO43: a `show` ward that follows with an `animate` it names starts at its leader's `initial` name, and goes to its
 //   own.
@@ -190,6 +193,35 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     setOpen(false)
     flush()
     await until(() => opacityOf(at(host, "chevron")) < 0.21 && opacityOf(at(host, "arrow")) < 0.41 && opacityOf(at(host, "badge")) < 0.31, 2000, "and closed again")
+    unmount()
+  })
+
+  it("SO49: a ward whose function rune gives it a follow joins no leader, where one whose written rune gives it does", async () => {
+    const [open, setOpen] = createSignal(false)
+    const VARIANTS = { variants: { closed: { opacity: 0.2 }, open: { opacity: 1 } }, transition: { type: "tween", duration: 0.05 } } as const
+    const Parts = (): JSX.Element => {
+      const leader = createWard({ initial: "closed", animate: () => nameOf(open()) })
+      const written = createWard({ follow: leader }, VARIANTS)
+      const fromRune = createWard(
+        createRune(() => ({ follow: leader })),
+        { initial: { opacity: 0.5 } },
+        VARIANTS,
+      )
+      return (
+        <section>
+          <div data-part="leader" {...leader} />
+          <div data-part="written" {...written} />
+          <div data-part="rune" {...fromRune} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Parts />)
+    await until(() => near(at(host, "written"), 0.2), 2000, "the written follower at its leader's closed")
+    setOpen(true)
+    flush()
+    await until(() => near(at(host, "written"), 1), 2000, "the written follower at its leader's open")
+    await wait(150)
+    expect(opacityOf(at(host, "rune")), "the function rune's follower at its own initial still").toBeCloseTo(0.5, 2)
     unmount()
   })
 
