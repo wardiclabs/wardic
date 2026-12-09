@@ -741,6 +741,26 @@ describe("G30: a ward with no entrance", () => {
   })
 })
 
+describe("G35: an entrance its maker gives at its first need", () => {
+  it("`enter` is read as its start is worked out: one given false after the make, from what filled its slots, starts at its `animate`", async () => {
+    const { make, box, frames } = environment()
+    const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+    const rune = Rune.joinAll([{ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, slot])
+    let enter: boolean | undefined
+    const ward = make(rune, {
+      get enter() {
+        return enter
+      },
+    })
+    Ward.fill(ward, slot, { enter: false })
+    enter = false
+    const first = box("a")
+    Ward.attachUnsafe(ward, first)
+    await frames(1)
+    expect(first.x).toBe(10)
+  })
+})
+
 describe("G31: a presence told a ward's `key`", () => {
   it("its attach tells its presence the `key` its runes give, read as it's attached, and whether it's a twin", () => {
     const { make, box } = environment()

@@ -159,6 +159,8 @@ export interface State {
   joined: VariantNode.Joined | undefined
   /** Whether its presence holds its first render at `animate`, read as it's made: where its start begins. */
   blocked: boolean
+  /** What its maker gave it, whose `enter` is read at its first need: a binding may give it once its slots are filled. */
+  readonly entry: { readonly enter?: boolean | undefined }
   /** Whether its controls, its node and its start have been worked out: at their first need, once. */
   settled: boolean
 }

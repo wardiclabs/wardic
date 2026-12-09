@@ -2960,9 +2960,9 @@ const followersLeaveWith = (leader: object, shown: Accessor<boolean>, hold: () =
   })
 }
 
-/** Whether core's ward runs a ward of `rune`: one written as a config, of keys it takes so far. */
+/** Whether core's ward runs a ward of `rune`: a function rune (Q4's step 3), or one written as a config of keys it takes so far. */
 const runsOnCoreRune = (rune: AnyRune): boolean => {
-  if (isFunctionRune(rune)) return false
+  if (isFunctionRune(rune)) return true
   return Arr.every(Object.keys(rune), (key) => ON_CORE.has(key))
 }
 
@@ -2974,8 +2974,9 @@ const givesFollow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune a
 
 /**
  * Whether core's ward runs a ward of `runes`, as it's made: in a browser, not while the page hydrates, and
- * every rune written as a config of keys it takes so far. One with a `show` of its own (Q4's step 1); and one
- * with none, which a presence may take (step 2), made under no boundary and following no ward, so far.
+ * every rune a function rune (step 3) or written as a config of keys it takes so far. One whose written runes
+ * give it a `show` of its own (Q4's step 1); and one with none, which a presence may take (step 2), made under
+ * no boundary and following no ward, so far.
  */
 const runsOnCore = (runes: ReadonlyArray<AnyRune>): boolean => {
   if (isServer) return false
@@ -3022,38 +3023,64 @@ const coreDragOf = (site: ReturnType<typeof makeSite>, axisAt: Accessor<unknown>
 }
 
 /**
- * A ward core's ward runs (Q4's step 1), made of `runes`: given its Subject, the one element that is, found
- * as it's made and routed by its own tag (Q23); its runes' `props` carried on it, its spread and its `with`
- * (`props.ts`), and set on a given Subject by the hooks themselves; in the layout group a rune gives it, where
- * one does (`group`); and, where it drags, with grips (Q14), its site kept for `createGrip(ward)`.
+ * A ward core's ward runs (Q4's steps 1 and 3), made of `runes`: each function rune an empty slot in its place,
+ * called with the ward as soon as it's made and filling its slot (`finish`), with `ward.drag` its own. Then,
+ * of its runes filled: given its Subject, the one element that is, found as it's made and routed by its own tag
+ * (Q23); its runes' `props` carried on it, its spread and its `with` (`props.ts`), and set on a given Subject by
+ * the hooks themselves; in the layout group a rune gives it, where one does (`group`); and, where it drags, with
+ * grips (Q14), its site kept for `createGrip(ward)`.
  */
 const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWardOptions["group"]): HookWard => {
-  const configs = runes as ReadonlyArray<RuneConfig>
-  const subject = lastGiven(configs, "subject")
-  const onto = UndefinedOr.map(subject, subjectElementOf)
-  // Its `drag` given as an accessor, read at each gesture's start (Q6), and its grips' site where it drags.
-  const axisAt = dragAccessorOf(configs)
-  const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => lastDragOf(configs), onDefined: identity })
-  let site: ReturnType<typeof makeSite> | undefined
-  if (drags(axisAt, dragRead)) {
-    site = makeSite()
-    withGrips(site, dragAxisOf(dragRead))
-  }
   const runtime = useWardicRuntime()
+  // Each function rune's slot, in its place: filled with its config once the ward is made.
+  const parts = Arr.map(runes, (rune): object => Bool.match(isFunctionRune(rune), { onTrue: () => ({}), onFalse: () => rune }))
+  // Its runes as configs, a function rune's once it has run; where it's given one, its Subject; and its grips' site.
+  let configs = runes as ReadonlyArray<RuneConfig>
+  let onto: WardElement | undefined
+  let site: ReturnType<typeof makeSite> | undefined
+  const finish: CoreWardOptions["finish"] = (ward, fill) => {
+    // What its function runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
+    // stop, by a rune after its own that reads theirs, so an app's own `tabindex` wins and its ids come first.
+    const behaviour = functionRunesOn(ward, runes, parts, fill, (filled) => {
+      configs = filled
+    })
+    if (Predicate.isNotUndefined(behaviour)) {
+      const keys = keysRuneOf(behaviour, configs)
+      if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
+      // At its first settle (Q19), so a listener its runes add later is counted too.
+      if (DEV) {
+        const given = configs
+        onSettledClientOnly(() => warnIfUndragged(behaviour, Arr.some(given, (config) => "drag" in config)))
+      }
+    }
+    onto = UndefinedOr.map(lastGiven(configs, "subject"), subjectElementOf)
+    // Its `drag` given as an accessor, read at each gesture's start (Q6), and its grips' site where it drags.
+    const axisAt = dragAccessorOf(configs)
+    const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => lastDragOf(configs), onDefined: identity })
+    site = behaviour
+    if (drags(axisAt, dragRead)) {
+      if (Predicate.isUndefined(site)) site = makeSite()
+      withGrips(site, dragAxisOf(dragRead))
+    }
+    return {
+      tag: tagOn(onto, configs),
+      drag: UndefinedOr.map(site, (made) => coreDragOf(made, axisAt, runtime)),
+      takeable: Bool.not(Arr.some(configs, givesShow)),
+    }
+  }
   const options: CoreWardOptions = {
     features: ownFeaturesOf(begin),
     handed: handedOnCore,
     styled: styledOnCore,
     leaving: leavingOnCore(useBuiltProjection()),
     exitChecked: mixedExitCheck,
-    tag: tagOn(onto, configs),
     group,
-    drag: UndefinedOr.map(site, (made) => coreDragOf(made, axisAt, runtime)),
-    // With no `show` of its own, a presence may take it.
+    // With no `show` of its own as its runes are written, a presence may take it.
     takeable: Bool.not(Arr.some(runes, givesShow)),
+    finish,
   }
   // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
-  const ward = wardFor(configs, () => coreWardOf(runes, options) as Ward)
+  const ward = wardFor(configs, () => coreWardOf(parts, options) as Ward)
   // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
   if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
   const given = propKeysOf(runePropsOf(configs))
@@ -3061,6 +3088,33 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
   withCarrying(carrying(ward, propKeys), propKeys)
   if (Predicate.isNotUndefined(onto)) putOn(ward, onto, propKeys)
   return checked(ward) as HookWard
+}
+
+/**
+ * Each of `runes` that's a function rune called with `ward`, through a ward of its own that gives it `ward.drag`
+ * and hands every other member as `ward`'s, its config fixed as a written rune's is and filling its slot among
+ * `parts`; `told` the runes as configs. The site its runes heard `ward.drag` through, where one read it.
+ */
+// #1124's PR 4, step 3: `wardWith`'s holder and stand-in (the ward split's Q6, Q12) are core's ward itself here.
+const functionRunesOn = (
+  ward: HookWard,
+  runes: ReadonlyArray<AnyRune>,
+  parts: ReadonlyArray<object>,
+  fill: (slot: object, rune: object) => void,
+  told: (configs: ReadonlyArray<RuneConfig>) => void,
+): ReturnType<typeof makeSite> | undefined => {
+  if (!Arr.some(runes, isFunctionRune)) return undefined
+  const handle = runeWardOf(() => ward)
+  told(
+    Arr.map(runes, (rune, at) => {
+      if (!isFunctionRune(rune)) return rune
+      // Its config fixed once it's made, as a rune written as one is.
+      const config = fixedRunes([functionOf(rune)(handle)])[0] as RuneConfig
+      fill(parts[at] as object, config)
+      return config
+    }),
+  )
+  return siteIfAny(handle)
 }
 
 /** A `makeWard`'s Features, which its wards read first: none for `createWard`'s, whose ward brings its own. */

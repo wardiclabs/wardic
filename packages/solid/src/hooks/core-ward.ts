@@ -93,18 +93,30 @@ export interface CoreWardOptions {
   readonly leaving: (ward: object, shown: Accessor<boolean>, hold: () => () => void, element: HTMLElement | undefined, by: TakenState | undefined) => Leaving
   /** Told, in development, its own `exit` and its `animate` as it starts to leave: for the hooks' word on an exit that can't be laid over it. */
   readonly exitChecked?: ((exit: unknown, animate: unknown) => void) | undefined
-  /** Its Subject's tag, where it's known as it's made: an SVG element's attribute keys start as attributes. */
-  readonly tag?: string | undefined
   /** The Layout group a rune puts it in, its id joined to the one around it: the group around it where none does. */
   readonly group?: { readonly id: string | undefined } | undefined
-  /** What its drag's grips give it, a ward's that drags: what its element hears of its drag, and its base style. */
-  readonly drag?: CoreDrag | undefined
   /**
-   * Whether a presence may take it, a ward with no `show` of its own: `createPresence`, or a leaving row or
-   * value it's inside. Its `show` is then that presence's word, read through a part of its runes it carries
-   * from the start, which gives none until then.
+   * Whether a presence may take it, as its runes are written: none gives it a `show` of its own. A presence
+   * that takes it gives it `createPresence`'s word, or a leaving row's or value's it's inside, read through a
+   * part of its runes it carries from the start, which gives none until then.
    */
   readonly takeable?: boolean | undefined
+  /**
+   * Called once, with the ward, as soon as it's made: its function runes called with it, each filling its slot
+   * among its runes through `fill`, and what's read of its runes then handed back. Everything it reads of its
+   * runes from then on, its start and its Starting style among them, reads them filled.
+   */
+  readonly finish: (ward: HookWard, fill: (slot: object, rune: object) => void) => CoreWardFinished
+}
+
+/** What a hooks ward's runes say once its function runes have filled their slots. */
+export interface CoreWardFinished {
+  /** Its Subject's tag, where it's known as it's made: an SVG element's attribute keys start as attributes. */
+  readonly tag?: string | undefined
+  /** What its drag's grips give it, a ward's that drags: what its element hears of its drag, and its base style. */
+  readonly drag?: CoreDrag | undefined
+  /** Whether a presence may still take it: none of its runes, its function runes' among them, gives it a `show`. */
+  readonly takeable: boolean
 }
 
 /**
@@ -127,8 +139,8 @@ interface Take {
   /** The part of its runes, last, whose `show` is its presence's word: none until it's given. */
   readonly part: object
   readonly drive: (word: Accessor<boolean>) => void
-  /** Whether its runes give it an `animate` or an `exit`: somewhere to leave by. */
-  readonly leaves: boolean
+  /** Whether its runes give it an `animate` or an `exit`: somewhere to leave by, once its function runes have run. */
+  leaves: boolean
   /** The presence that took it, where one has. */
   by: TakenState | undefined
   /** Whether its reads of whether it's shown and mounted are that presence's: `createPresence`'s are. */
@@ -176,8 +188,8 @@ interface Held {
   reads: Map<string, unknown> | undefined
   settled: Accessor<WardSettled | Failure | undefined> | undefined
   tapped: Accessor<WardPressInfo | undefined> | undefined
-  /** How a presence takes it, a ward with no `show` of its own: none for one with a `show`. */
-  readonly take: Take | undefined
+  /** How a presence takes it, a ward with no `show` of its own: none for one with a `show`, its function runes' among them. */
+  take: Take | undefined
   /** Whether the next element it's handed enters afresh, from its `initial`: its presence said so, or its value went. */
   freshNext: boolean
   /** Whether it's on an element now. */
@@ -623,16 +635,16 @@ interface StartingConfig extends WardConfig.WardConfig {
   readonly enter?: boolean | undefined
 }
 
-/** Its runes as one config, each key read across them as core reads it. */
-const configOf = (parts: ReadonlyArray<object>): StartingConfig =>
+/** Its runes as one config, each key read across them as core reads it: `parts` as they are now, each slot as what filled it. */
+const configOf = (parts: () => ReadonlyArray<object>): StartingConfig =>
   new Proxy(
     {},
     {
       get: (_target, key) => {
         if (!Predicate.isString(key)) return undefined
-        return CoreRune.acrossConfig(DomWords.words, parts, key)
+        return CoreRune.acrossConfig(DomWords.words, parts(), key)
       },
-      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(CoreRune.acrossConfig(DomWords.words, parts, key)),
+      has: (_target, key) => Predicate.isString(key) && Predicate.isNotUndefined(CoreRune.acrossConfig(DomWords.words, parts(), key)),
     },
   ) as StartingConfig
 
@@ -686,16 +698,17 @@ const givesLeave: (rune: object) => boolean = /*#__PURE__*/ Predicate.or(
 )
 
 /**
- * How a presence takes a ward of `runes`, made under `owner`: a part whose `show` is the presence's word,
- * followed, and none until it's given. Given in a component's body, as `createPresence` is called.
+ * How a presence takes a ward made under `owner`: a part whose `show` is the presence's word, followed, and
+ * none until it's given. Given in a component's body, as `createPresence` is called. Whether it has somewhere
+ * to leave by is read once its function runes have run.
  */
-const takeFor = (owner: Owner | null, runes: ReadonlyArray<object>): Take => {
+const takeFor = (owner: Owner | null): Take => {
   const [word, setWord] = runWithOwner(owner, () => createSignal<Accessor<boolean> | undefined>(undefined, { ownedWrite: true }))
   const part = Object.defineProperty({}, "show", { enumerable: true, get: word })
   return {
     part,
     drive: (given) => void setWord(() => given),
-    leaves: Arr.some(runes, givesLeave),
+    leaves: false,
     by: undefined,
     reads: false,
   }
@@ -721,9 +734,13 @@ const ownSettings = (around: WardicConfigValue.WardicConfigValue | undefined, pa
 }
 
 /**
- * A hooks ward of `runes`, run by core's ward: made in its component's body, as `createWard` is. Its Subject
- * is the element its spread is on, from the first that's on the page.
+ * A hooks ward of `runes`, run by core's ward: made in its component's body, as `createWard` is. A function
+ * rune among them is an empty slot, filled as `options.finish` calls it with the ward. Its Subject is the
+ * element its spread is on, from the first that's on the page.
  */
+// #1124's PR 4, Q4's step 3 (ADR-0078 decision 9, the Limits' fills before the first need): the ward, its
+// state and its handle are made first, so a function rune is called with the real ward; what's read of its
+// runes, its settings, its start, its Starting style and its drag among them, is read once they're filled.
 export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOptions): HookWard => {
   const { context } = useWardContext()
   const runtime = useWardicRuntime()
@@ -737,54 +754,35 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const owner = firstCallOwnerHere()
   const reactivity = reactivityIn(owner)
   // One a presence may take carries its `show` from the start, in a part of its own: none until it's taken.
-  const take = Bool.match(options.takeable === true, { onTrue: () => takeFor(owner, runes), onFalse: constUndefined })
+  let take = Bool.match(options.takeable === true, { onTrue: () => takeFor(owner), onFalse: constUndefined })
   const rune = CoreRune.joinAll(withTake(withConfigTransition(runes, around), take))
-  const parts = CoreRune.partsOf(rune)
-  const config = configOf(parts)
-  // Its own settings, where its runes give any, over the config around it (the scopes round's Q10).
-  const wardicConfig = ownSettings(around, parts, config)
-  const reducedMotion = useWardicReducedMotion(wardicConfig)
-  const skipAnimations = useWardicSkipAnimations(wardicConfig)
+  // Its parts as its config reads them: each slot as what filled it, once its function runes have run.
+  let parts = CoreRune.partsOf(rune)
+  const config = configOf(() => parts)
   // What its making reads of its runes: a key still loading reads as none, and holds its element's render.
   const pending = new Set<string>()
   const made = atMaking(config, pending)
-  // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's.
+  // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's. Joined as it's
+  // made, so its leader counts it from its first Retarget: a function rune's `follow` joins it to none, as a
+  // `wardWith` ward's function runes' don't.
   const leader = made.follow
   const follow = coreOf(leader)
   const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
 
-  // Where it starts, as core works it out: what its Starting style draws. At its `animate` with no entrance
-  // (`enter: false`, Q8), or under a presence that holds its first render there.
-  const enter = made.enter
-  const blocked = Bool.or(enter === false, PresenceRecord.presenceBlocksInitial(presence))
-  // What it inherits names from, as its node will: its leader's or its tree's for a Variant child, else nothing.
-  const inherited = untrack(() => VariantTree.inheritedContext(made, parent))
-  const start = untrack(() => Spine.startOf(made as Config.SpineConfig, inherited, blocked, untrack))
-  const template = made.transformTemplate
-  // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
-  const tag = options.tag
-  const seedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, project(ElementSetup.drawnAtRest(values, false, template)))
-  const startingOf = (values: Values.Values): Renderer.Patch => seedOf(values).style
-  const seed = seedOf(start.initialValues)
-  // A drag element's defaults, under the user's style, where it drags: its `drag` read once, as `wardWith` reads it.
-  const drag = options.drag
-  const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(made, { dragAxis: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
-  const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(made as Config.SpineConfig, inherited, false, untrack).initialValues)
-
-  // `.with()`'s props, the latest call's: its style over the runes', key by key. `.with()` runs in the
-  // spread's computation, which reads `style`: a signal it wrote there would run the spread, and `.with`, again.
-  let given: WardWithProps = {}
-  const userStyle = (): object | string | undefined => styleOver(config.style, given.style as object | string | undefined)
+  // Read once its function runes have filled their slots: its own settings, whether it enters, and what its
+  // drag and its element's style are given. None is read before.
+  let wardicConfig = around
+  let reducedMotion: () => boolean = constFalse
+  let skipAnimations: () => boolean = constFalse
+  let enter: boolean | undefined
+  const given: { -readonly [K in keyof DomWard.Given]: DomWard.Given[K] } = {
+    layoutGroup,
+    features: options.features,
+    // Its presence's word, where one took it: a value that leaves tells the layout nothing where it says so.
+    affectsLayout: () => UndefinedOr.match(byOf(take), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
+  }
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
-  const elementStyle = createElementStyle({
-    userStyle,
-    starting: seed.style,
-    startingWith: (routed: Values.Values): Renderer.Patch => startingOf({ ...routed, ...start.initialValues }),
-    live,
-    defaults: dragDefaults,
-    base: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.base }),
-    reactivity,
-  })
+  given.live = live
 
   // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells.
   const samples = new Set<(sample: Drag.Sample) => void>()
@@ -793,22 +791,15 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       follow,
       parent,
       presence: presence as Ward.MakeOptions["presence"],
-      enter,
-      reducedMotion,
-      skipAnimations,
+      // Read at its first need, once its function runes have run (Q8, step 3).
+      get enter() {
+        return enter
+      },
+      reducedMotion: () => reducedMotion(),
+      skipAnimations: () => skipAnimations(),
       id,
       reactivity,
-      given: {
-        ...UndefinedOr.match(drag, { onUndefined: () => NO_DRAG, onDefined: (on) => on.given }),
-        onDragSample: samplesTo(drag, samples),
-        transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
-        layoutGroup,
-        elementStyle,
-        live,
-        features: options.features,
-        // Its presence's word, where one took it: a value that leaves tells the layout nothing where it says so.
-        affectsLayout: () => UndefinedOr.match(byOf(take), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
-      } satisfies DomWard.Given,
+      given,
     }),
   )
 
@@ -816,7 +807,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const [element, setElement] = runWithOwner(owner, () => createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true }))
   // Its presence told each element it's handed as its ref is called, with its `key` and whether it's a twin, as
   // `wardWith`'s is: a presence matches a child back under its key with its leaver as it renders, before the attach.
-  const handedTo = untrack(() => Spine.madeWith(presence as Ward.MakeOptions["presence"], setElement, made as Config.SpineConfig))
+  let handedTo: (element: HTMLElement) => void = constVoid
   let refdLast: HTMLElement | undefined
   let refdBefore: HTMLElement | undefined
   let fresh: HTMLElement | undefined
@@ -824,6 +815,13 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // The element its last leave started from.
   let leftFrom: HTMLElement | undefined
   let detach: () => void = constVoid
+
+  // `.with()`'s props, the latest call's: its style over the runes', key by key. `.with()` runs in the
+  // spread's computation, which reads `style`: a signal it wrote there would run the spread, and `.with`, again.
+  let withGiven: WardWithProps = {}
+  const userStyle = (): object | string | undefined => styleOver(config.style, withGiven.style as object | string | undefined)
+  // Its attribute keys, an SVG element's by its tag: made once its function runes have run.
+  let attributes: PropertyDescriptorMap = {}
 
   // What a component given it reads (a hooks ward's word: never driven), and what a ward that follows it takes.
   const share = Object.defineProperty({ internal: { handed: options.handed }, carries: true, chosen: false, parent, layoutGroup }, "provided", {
@@ -844,7 +842,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       }) as JSX.Element,
     read: (key) => keptRead(held, `read:${key}`, () => (): unknown => core.read(key)),
     with: (own) => {
-      given = own
+      withGiven = own
       return spreadPropsOf({ ref: { value: withRef(own.ref, self), enumerable: true }, style: styleKey, ...attributes })
     },
     share,
@@ -943,94 +941,6 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     }),
   )
 
-  // The keys still loading as it was made, read where its element's style is, so the boundary it's under holds
-  // it until they land, as `wardWith`'s style holds: its spread, and with it its ref and its attach, wait for
-  // them. After that a refetch keeps the last value, and holds nothing.
-  const holding: () => void = Bool.match(pending.size === 0, {
-    onTrue: () => constVoid,
-    onFalse: () => {
-      const loaded = runWithOwner(owner, () =>
-        createMemo((): true => {
-          Iter.forEach(pending, (key) => void (config as Readonly<Record<string, unknown>>)[key])
-          return true
-        }, CLIENT_ONLY),
-      )
-      return () => void loaded()
-    },
-  })
-
-  // Attached once its element is on the page, as `wardWith` mounts: a ref is called before.
-  runWithOwner(owner, () =>
-    createEffect(
-      element,
-      (el) => {
-        if (Predicate.isUndefined(el)) return
-        if (el === attachedTo) return
-        // Another element it was spread on, or the one it's on, still on the page: one element at a time.
-        if (Bool.or(stillOn(refdBefore, el), stillOn(attachedTo, el))) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement("ward(config)"))
-        refdBefore = undefined
-        // The element it was on, taken off the page since, let go first: its `ref`s undone before the next
-        // one's run, as `wardWith`'s mount lets its last element go.
-        const last = attachedTo
-        if (Predicate.isNotUndefined(last)) {
-          if (Bool.not(last.isConnected)) {
-            const off = detach
-            detach = constVoid
-            attachedTo = undefined
-            off()
-          }
-        }
-        // One that came after the last left the page enters fresh, its Starting style back on until its first
-        // commit, and so does one its presence said would.
-        const enters = Bool.or(el === fresh, held.freshNext)
-        held.freshNext = false
-        Bool.match(enters, { onTrue: () => elementStyle.restart(untrack(freshStarting)), onFalse: elementStyle.notFresh })
-        attachedTo = el
-        // Not untracked: core reads what's its own untracked, and its runes' `ref`s are their authors' to say.
-        detach = Ward.attachUnsafe(core as Ward.Any, el, { fresh: enters })
-      },
-      CLIENT_ONLY_SYNC,
-    ),
-  )
-
-  runWithOwner(owner, () =>
-    onCleanup(() => {
-      held.gone = true
-      leave.drop()
-      forgetLeave()
-      Arr.forEach(held.stops.splice(0), (stop) => stop())
-      UndefinedOr.map(held.events, (events) => events.dispose())
-      detach()
-      Ward.endUnsafe(core as Ward.Any)
-    }),
-  )
-
-  // Each computation that read its style: one per element it's on, so a first read is an element being made.
-  const styleReaders = new WeakSet<Owner>()
-  const comesFresh = (): boolean => {
-    if (held.freshNext) return true
-    const last = refdLast
-    if (Predicate.isUndefined(last)) return false
-    if (attachedTo !== last) return fresh === last
-    return Bool.not(last.isConnected)
-  }
-  const renderedStyle = (): JSX.CSSProperties => {
-    holding()
-    const user = userStyle()
-    const reader = getOwner()
-    if (Predicate.isNull(reader)) return elementStyle.style(user) as JSX.CSSProperties
-    if (styleReaders.has(reader)) return elementStyle.style(user) as JSX.CSSProperties
-    const style = Bool.match(comesFresh(), {
-      onTrue: () => elementStyle.entering(user, untrack(freshStarting)),
-      onFalse: () => elementStyle.style(user),
-    })
-    styleReaders.add(reader)
-    if (DEV) options.styled(self)
-    return style as JSX.CSSProperties
-  }
-  const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
-  const attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
-
   let spread: WardProps | undefined
   const self = ((value?: unknown): WardProps | undefined => {
     if (isElement(value)) {
@@ -1063,9 +973,148 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     [HELD]: { value: held },
     [CORE_SENSED]: { value: sensed },
     ref: { value: self, enumerable: true },
-    style: styleKey,
-    ...attributes,
   })
+
+  // Its function runes, called with it now, each filling its slot in its place: what's read of its runes from
+  // here reads them filled.
+  const finished = options.finish(self, (slot, filled) => {
+    Ward.fill(core as Ward.Any, slot, filled)
+    parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
+  })
+  // One whose function runes give it a `show` of its own is one no presence takes.
+  if (Bool.not(finished.takeable)) take = undefined
+  held.take = take
+  UndefinedOr.map(take, (taking) => {
+    taking.leaves = Arr.some(parts, givesLeave)
+  })
+  // Its own settings, where its runes give any, over the config around it (the scopes round's Q10).
+  wardicConfig = ownSettings(around, parts, config)
+  reducedMotion = useWardicReducedMotion(wardicConfig)
+  skipAnimations = useWardicSkipAnimations(wardicConfig)
+
+  // Where it starts, as core works it out: what its Starting style draws. At its `animate` with no entrance
+  // (`enter: false`, Q8), or under a presence that holds its first render there.
+  enter = made.enter
+  const blocked = Bool.or(enter === false, PresenceRecord.presenceBlocksInitial(presence))
+  // What it inherits names from, as its node will: its leader's or its tree's for a Variant child, else nothing.
+  const inherited = untrack(() => VariantTree.inheritedContext(made, parent))
+  const start = untrack(() => Spine.startOf(made as Config.SpineConfig, inherited, blocked, untrack))
+  const template = made.transformTemplate
+  // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
+  const tag = finished.tag
+  const seedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, project(ElementSetup.drawnAtRest(values, false, template)))
+  const startingOf = (values: Values.Values): Renderer.Patch => seedOf(values).style
+  const seed = seedOf(start.initialValues)
+  // A drag element's defaults, under the user's style, where it drags: its `drag` read once, as `wardWith` reads it.
+  const drag = finished.drag
+  const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(made, { dragAxis: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
+  const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(made as Config.SpineConfig, inherited, false, untrack).initialValues)
+  const madeStyle = createElementStyle({
+    userStyle,
+    starting: seed.style,
+    startingWith: (routed: Values.Values): Renderer.Patch => startingOf({ ...routed, ...start.initialValues }),
+    live,
+    defaults: dragDefaults,
+    base: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.base }),
+    reactivity,
+  })
+  Object.assign(given, UndefinedOr.match(drag, { onUndefined: () => NO_DRAG, onDefined: (on) => on.given }), {
+    onDragSample: samplesTo(drag, samples),
+    transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
+    elementStyle: madeStyle,
+  })
+  handedTo = untrack(() => Spine.madeWith(presence as Ward.MakeOptions["presence"], setElement, made as Config.SpineConfig))
+
+  // The keys still loading as it was made, read where its element's style is, so the boundary it's under holds
+  // it until they land, as `wardWith`'s style holds: its spread, and with it its ref and its attach, wait for
+  // them. After that a refetch keeps the last value, and holds nothing.
+  const holding: () => void = Bool.match(pending.size === 0, {
+    onTrue: () => constVoid,
+    onFalse: () => {
+      const loaded = runWithOwner(owner, () =>
+        createMemo((): true => {
+          Iter.forEach(pending, (key) => void (config as Readonly<Record<string, unknown>>)[key])
+          return true
+        }, CLIENT_ONLY),
+      )
+      return () => void loaded()
+    },
+  })
+  // Each computation that read its style: one per element it's on, so a first read is an element being made.
+  const styleReaders = new WeakSet<Owner>()
+  const comesFresh = (): boolean => {
+    if (held.freshNext) return true
+    const last = refdLast
+    if (Predicate.isUndefined(last)) return false
+    if (attachedTo !== last) return fresh === last
+    return Bool.not(last.isConnected)
+  }
+  const renderedStyle = (): JSX.CSSProperties => {
+    holding()
+    const user = userStyle()
+    const reader = getOwner()
+    if (Predicate.isNull(reader)) return madeStyle.style(user) as JSX.CSSProperties
+    if (styleReaders.has(reader)) return madeStyle.style(user) as JSX.CSSProperties
+    const style = Bool.match(comesFresh(), {
+      onTrue: () => madeStyle.entering(user, untrack(freshStarting)),
+      onFalse: () => madeStyle.style(user),
+    })
+    styleReaders.add(reader)
+    if (DEV) options.styled(self)
+    return style as JSX.CSSProperties
+  }
+  const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
+
+
+  // Attached once its element is on the page, as `wardWith` mounts: a ref is called before.
+  runWithOwner(owner, () =>
+    createEffect(
+      element,
+      (el) => {
+        if (Predicate.isUndefined(el)) return
+        if (el === attachedTo) return
+        // Another element it was spread on, or the one it's on, still on the page: one element at a time.
+        if (Bool.or(stillOn(refdBefore, el), stillOn(attachedTo, el))) throw misuse("WARDIC_WARD_ON_TWO_SUBJECTS", secondElement("ward(config)"))
+        refdBefore = undefined
+        // The element it was on, taken off the page since, let go first: its `ref`s undone before the next
+        // one's run, as `wardWith`'s mount lets its last element go.
+        const last = attachedTo
+        if (Predicate.isNotUndefined(last)) {
+          if (Bool.not(last.isConnected)) {
+            const off = detach
+            detach = constVoid
+            attachedTo = undefined
+            off()
+          }
+        }
+        // One that came after the last left the page enters fresh, its Starting style back on until its first
+        // commit, and so does one its presence said would.
+        const enters = Bool.or(el === fresh, held.freshNext)
+        held.freshNext = false
+        Bool.match(enters, { onTrue: () => madeStyle.restart(untrack(freshStarting)), onFalse: madeStyle.notFresh })
+        attachedTo = el
+        // Not untracked: core reads what's its own untracked, and its runes' `ref`s are their authors' to say.
+        detach = Ward.attachUnsafe(core as Ward.Any, el, { fresh: enters })
+      },
+      CLIENT_ONLY_SYNC,
+    ),
+  )
+
+  runWithOwner(owner, () =>
+    onCleanup(() => {
+      held.gone = true
+      leave.drop()
+      forgetLeave()
+      Arr.forEach(held.stops.splice(0), (stop) => stop())
+      UndefinedOr.map(held.events, (events) => events.dispose())
+      detach()
+      Ward.endUnsafe(core as Ward.Any)
+    }),
+  )
+
+  // Its attribute keys, an SVG element's by its tag, on it and its spread from here.
+  attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
+  Object.defineProperties(self, { style: styleKey, ...attributes })
   return self
 }
 

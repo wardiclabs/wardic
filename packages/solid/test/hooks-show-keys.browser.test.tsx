@@ -52,6 +52,23 @@
 // - SO27: a sensor given a `show` ward reads its gestures on the element it's on: `createHover`, `createPress` and
 //   `createFocus`.
 // - SO28: `createDrag` given a `show` ward that drags reads its drag's samples as it's dragged.
+//
+// Function runes (Q4's step 3): the ward made first, each `createRune(fn)` called with it and filling its slot.
+//
+// - SO29: a ward whose function rune gives `enter: false` starts at its `animate`, with no entrance.
+// - SO30: a ward whose function rune gives a `show` that's off as it's made starts off, with nothing to leave,
+//   then enters and leaves by it, its leave told once.
+// - SO31: the settings a function rune gives (`skipAnimations`, `reducedMotion`) land a move at once, and its own
+//   `skipAnimations: false` beats a config scope's around it.
+// - SO32: a ward whose function rune gives a `drag` is `draggable="false"` with its axis's `touch-action` from its
+//   first render, follows the pointer with its `whileDrag` on, and its `ward.drag` hears its samples.
+// - SO33: a ward whose function rune gives `tag: "circle"` starts with its attribute keys as attributes.
+// - SO34: a ward whose function rune gives its Subject moves that element, its `props` set on it and put back.
+// - SO35: a ward whose function rune gives it a `show`, inside a presence's leaving value, comes and goes by that
+//   `show`: the value's leave doesn't take it.
+// - SO36: a `createWard` made of function runes is core's ward's, with a `show` of its own or none.
+// - SO37: a ward whose function rune gives its `exit`, inside a leaving row with no exit of its own, runs it, and
+//   the row stays until it has landed.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -60,7 +77,7 @@ import { type Accessor, createSignal, flush, For, Show, untrack } from "solid-js
 import { afterEach, describe, expect, it } from "vitest"
 import type * as Drag from "@wardic/core/Drag"
 import { createDrag, createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
-import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
+import { createConfigScope, createGrip, createLayoutGroup, createPresence, createRune, createWard, createWards, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
 import { isCoreHookWard } from "../src/hooks/core-ward.ts"
 import { w } from "../src/w.tsx"
 import "./browser-commands.ts"
@@ -1196,6 +1213,263 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     )
     await mouse.up(add(from, 40, 0))
     await settle()
+    unmount()
+  })
+})
+
+describe("a ward made of function runes, and the keys they give it", () => {
+  it("SO29: a ward whose function rune gives enter false starts at its animate, with no entrance", async () => {
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard(
+        { show: () => true, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.3, ease: "linear" } },
+        createRune(() => ({ enter: false })),
+      )
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(opacityOf(piece), "at its animate from its first render").toBe(1)
+    let entered = false
+    for (let i = 0; i < 6; i++) {
+      await raf()
+      if (opacityOf(piece) < 0.99) entered = true
+    }
+    expect(entered, "with no entrance").toBe(false)
+    unmount()
+  })
+
+  it("SO30: a ward whose function rune gives a show that's off as it's made starts off with nothing to leave, and enters and leaves by it", async () => {
+    const [open, setOpen] = createSignal(false)
+    const heard: Array<string> = []
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard(
+        { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3, ease: "linear" } },
+        createRune((own) => {
+          own.on("exitStart", () => void heard.push("exitStart"))
+          return { show: open }
+        }),
+      )
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    for (let i = 0; i < 4; i++) await raf()
+    expect([ward.shown(), ward.mounted()], "off from its make").toEqual([false, false])
+    expect(heard, "nothing left").toEqual([])
+    setOpen(true)
+    flush()
+    let entered = false
+    await until(
+      () => {
+        const now = opacityOf(piece)
+        if (now > 0.05 && now < 0.95) entered = true
+        return now > 0.99
+      },
+      2000,
+      "shown",
+    )
+    expect(entered, "it entered from its initial").toBe(true)
+    setOpen(false)
+    flush()
+    await until(() => !ward.mounted(), 2000, "its exit landed")
+    expect(heard, "its leave told once").toEqual(["exitStart"])
+    unmount()
+  })
+
+  it("SO31: a ward's settings a function rune gives land a move at once over its slow tween, and its own skipAnimations false beats a scope's", async () => {
+    const skipping = createConfigScope({ skipAnimations: true })
+    expect(await movedBy((to, shown) => createWard(createRune(() => ({ skipAnimations: true })), { show: shown, animate: () => ({ x: to() }), transition: SLOW })), "skipped").toBeCloseTo(100, 0)
+    expect(await movedBy((to, shown) => createWard(createRune(() => ({ reducedMotion: "always" as const })), { show: shown, animate: () => ({ x: to() }), transition: SLOW })), "reduced").toBeCloseTo(100, 0)
+    expect(
+      await movedBy(
+        (to, shown) => createWard(createRune(() => ({ skipAnimations: false })), { show: shown, animate: () => ({ x: to() }), transition: SLOW }),
+        (piece) => skipping.within(piece),
+      ),
+      "its own `skipAnimations: false`",
+    ).toBeLessThan(30)
+  })
+
+  it("SO32: a ward whose function rune gives a drag is draggable false with its axis's touch-action, follows the pointer with its whileDrag on, and tells ward.drag its samples", async () => {
+    const offsets: Array<number> = []
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard(
+        createRune((own) => {
+          own.drag.onSample((sample) => void offsets.push(sample.offset.x))
+          return { drag: "x" as const, dragElastic: 0, dragMomentum: false, whileDrag: { opacity: 0.5 }, transition: { type: "tween" as const, duration: 0.05 } }
+        }),
+      )
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(piece.getAttribute("draggable"), "draggable false, as a drag needs, from its first render").toBe("false")
+    expect(piece.style.touchAction, "no browser panning along its axis").toBe("pan-y")
+    expect(piece.style.userSelect, "and no text selection").toBe("none")
+    await ward.next("ready")
+    const home = piece.getBoundingClientRect().left
+    const from = centreOf(piece)
+    await mouse.move(from)
+    await mouse.down(from)
+    await glide(from, add(from, 40, 0), 6)
+    await until(() => Number(getComputedStyle(piece).opacity) < 0.55, 2000, "its whileDrag on while it's held")
+    await mouse.up(add(from, 40, 0))
+    await settle()
+    expect(piece.getBoundingClientRect().left - home, "followed the pointer").toBeGreaterThan(35)
+    expect(Math.max(...offsets), "its samples told to ward.drag").toBeGreaterThan(30)
+    unmount()
+  })
+
+  it("SO33: a ward whose function rune gives tag circle starts with its attribute keys as attributes, none in its style", async () => {
+    const Dot = (): JSX.Element => {
+      const dot = createWard(createRune(() => ({ tag: "circle" as const, initial: { cx: 10, r: 5 }, animate: { cx: 40 }, transition: { type: "tween" as const, duration: 0.2 } })))
+      return (
+        <svg width="100" height="100">
+          <circle {...dot} />
+        </svg>
+      )
+    }
+    const { host, unmount } = mount(() => <Dot />)
+    const dot = host.querySelector("circle")!
+    expect([dot.getAttribute("cx"), dot.getAttribute("r")], "attributes on its first render").toEqual(["10", "5"])
+    expect(dot.style.getPropertyValue("cx"), "not in its style").toBe("")
+    await until(() => dot.getAttribute("cx") === "40", 2000, "animated as an attribute")
+    unmount()
+  })
+
+  it("SO34: a ward whose function rune gives its Subject moves that element, its props set on it", async () => {
+    let page!: HTMLElement
+    const Layout = (): JSX.Element => {
+      page = (
+        <article data-page role="note">
+          a page
+        </article>
+      ) as HTMLElement
+      createWard(
+        createRune(() => ({ subject: page })),
+        { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.1 } },
+        { props: { role: "main" } },
+      )
+      return <section>{page}</section>
+    }
+    const { unmount } = mount(() => <Layout />)
+    expect(page.getAttribute("role"), "its props set on the element it was given").toBe("main")
+    await until(() => opacityOf(page) >= 0.99, 2000, "moved")
+    unmount()
+    expect(page.getAttribute("role"), "what it had before is back").toBe("note")
+  })
+
+  it("SO35: a ward whose function rune gives it a show, inside a presence's leaving value, comes and goes by that show: the value doesn't take it", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Badge = (): JSX.Element => {
+      const badge = createWard({ exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } }, createRune(() => ({ show: () => true })))
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const Tabs = (): JSX.Element => {
+      const panel = createWard({ exit: { x: 10 }, transition: { type: "tween", duration: 0.3 } })
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                <Badge />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-tab="a"] [data-badge]') !== null, 2000, "a's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-tab="a"] [data-badge]')!
+    setTab(undefined)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        if (badge.isConnected && Number(getComputedStyle(badge).opacity) < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "a off the page",
+    )
+    expect(faded, "the badge stayed shown as the value left").toBe(false)
+    unmount()
+  })
+
+  it("SO37: a ward whose function rune gives its exit, inside a leaving row with no exit of its own, runs it, and the row stays until it has landed", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const Badge = (): JSX.Element => {
+      const badge = createWard(createRune(() => ({ exit: { opacity: 0 }, transition: { type: "tween" as const, duration: 0.4, ease: "linear" as const } })))
+      return (
+        <span data-badge {...badge}>
+          !
+        </span>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Badge />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-row="b"] [data-badge]') !== null, 2000, "b's badge on the page")
+    const badge = host.querySelector<HTMLElement>('[data-row="b"] [data-badge]')!
+    setList(["a"])
+    flush()
+    let faded = false
+    await until(
+      () => {
+        const opacity = Number(getComputedStyle(badge).opacity)
+        if (badge.isConnected && opacity > 0.05 && opacity < 0.95) faded = true
+        return !badge.isConnected
+      },
+      3000,
+      "b off the page",
+    )
+    expect(faded, "the badge ran its own exit, its row staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  it("SO36: a createWard made of function runes is core's ward's, with a show of its own or none", () => {
+    let wards: ReadonlyArray<HookWard> = []
+    const Pieces = (): JSX.Element => {
+      wards = [createWard({ animate: { opacity: 1 } }, createRune(() => ({}))), createWard({ show: () => true }, createRune(() => ({ animate: { opacity: 1 } })))]
+      return <section />
+    }
+    const { unmount } = mount(() => <Pieces />)
+    expect(wards.map(isCoreHookWard)).toEqual([true, true])
     unmount()
   })
 })
