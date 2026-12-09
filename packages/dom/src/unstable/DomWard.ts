@@ -42,6 +42,7 @@ import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
 import type * as Imperative from "@wardic/core/unstable/Imperative"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
+import * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as CoreReport from "@wardic/core/unstable/Report"
 import * as Rune from "@wardic/core/unstable/Rune"
@@ -1070,6 +1071,8 @@ export const make = <A extends object>(rune: A, options?: Ward.MakeOptions): Eff
 export interface StartingOptions {
   /** The context it takes names from: its leader's, from the binding's tree. */
   readonly parent?: VariantTree.WardicVariantContextValue | undefined
+  /** The presence it's under, from the binding's tree: one holding its first render's elements at their `animate` starts it there. */
+  readonly presence?: PresenceRecord.PresenceContextValue | undefined
   /** The page's `noscript`: its starting look behind the page's switch. */
   readonly noscript?: Style.Noscript | undefined
   /** The server render's Appear animations: its entry among them, none without. */
@@ -1110,14 +1113,15 @@ export const starting = (rune: object, tag: string | undefined, options: Startin
       },
     },
   ) as PageConfig
-  const begun = Spine.startOf(config, options.parent, false, untracked)
+  const blocked = PresenceRecord.presenceBlocksInitial(options.presence)
+  const begun = Spine.startOf(config, options.parent, blocked, untracked)
   const layoutNode = Spine.isLayoutNode(config)
   const seed = Style.starting(tag, ElementSetup.drawnAtRest(begun.initialValues, layoutNode, config.transformTemplate))
   const routed = LiveStyle.split(config.style, DomValues.ownValues).routed
   const style = Style.forNoscript(ElementSetup.serverStartingStyle(tag, seed.style, begun.initialValues, routed, layoutNode, untracked, config.transformTemplate), options.noscript)
   // Its Appear animation (#48, ADR-0044): its slot in the render's, and the group its followers join when it leads one.
   const node = VariantTree.serverVariantNode(config, options.parent)
-  const quiet = VariantTree.startsQuiet(config, node.inherited, false, untracked)
+  const quiet = VariantTree.startsQuiet(config, node.inherited, blocked, untracked)
   const appear = ElementSetup.appearEntryOf(options.appear, config, tag, begun.initialValues, node, quiet, options.reducedMotion, options.skipAnimations, options.slot)
   return { style, appear }
 }

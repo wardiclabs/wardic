@@ -674,6 +674,34 @@ describe("G21: a drag takes a press over", () => {
   })
 })
 
+describe("G22: under a presence that holds its first render at `animate`", () => {
+  it("a ward made then starts where its `animate` is, with nothing to animate; one made after starts from its `initial`", async () => {
+    const { make, box, frames } = environment()
+    let blocks = true
+    const presence: PresenceRecord.PresenceContextValue = { register: () => constVoid, blocksInitial: () => blocks }
+    const rune = { initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }
+    const first = box("a")
+    Ward.attachUnsafe(make(rune, { presence }), first)
+    blocks = false
+    const later = box("b")
+    Ward.attachUnsafe(make(rune, { presence }), later)
+    await frames(1)
+    expect(first.x).toBe(10)
+    expect(later.x).toBeLessThan(10)
+  })
+
+  it("a fresh attach starts from its `initial`, as an element after the first render's does", async () => {
+    const { make, box, frames } = environment()
+    const presence: PresenceRecord.PresenceContextValue = { register: () => constVoid, blocksInitial: () => true }
+    const ward = make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { presence })
+    Ward.attachUnsafe(ward, box("a"))
+    const next = box("b")
+    Ward.attachUnsafe(ward, next, { fresh: true })
+    await frames(1)
+    expect(next.x).toBeLessThan(10)
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

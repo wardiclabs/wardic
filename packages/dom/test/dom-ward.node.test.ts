@@ -1,6 +1,8 @@
+import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import type * as Ward from "@wardic/core/unstable/Ward"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { constFalse, constTrue, constVoid } from "effect/Function"
 
 /**
  * `DomWard`'s own, with no page (#1124's 3b, Q9, Q7): where an element starts, written by a server
@@ -26,6 +28,14 @@ describe("D9: starting", () => {
   it("starts at `animate` with `initial: false`, and at nothing with neither", () => {
     expect(String(DomWard.starting({ initial: false, animate: { opacity: 0.5 } }, "div").style["opacity"])).toBe("0.5")
     expect(DomWard.starting({}, "div").style).toEqual({})
+  })
+
+  it("starts at `animate` under a presence that holds its first render there, and from `initial` under one that doesn't", () => {
+    const rune = { initial: { opacity: 0 }, animate: { opacity: 1 } }
+    const held: PresenceRecord.PresenceContextValue = { register: () => constVoid, blocksInitial: constTrue }
+    const open: PresenceRecord.PresenceContextValue = { register: () => constVoid, blocksInitial: constFalse }
+    expect(String(DomWard.starting(rune, "div", { presence: held }).style["opacity"])).toBe("1")
+    expect(String(DomWard.starting(rune, "div", { presence: open }).style["opacity"])).toBe("0")
   })
 })
 

@@ -729,16 +729,19 @@ const viewOf = (state: State): Config.SpineConfig =>
 const currentOf = (state: State): ReadonlyArray<object> =>
   Arr.map(state.parts, (part) => UndefinedOr.match(state.fills.get(part), { onUndefined: () => part, onDefined: identity }))
 
-/** Its start now, read untracked, a variant that throws in it reported once. */
-const startOf = (state: State): Spine.Start => {
-  const begun = Spine.startOf(state.view, state.parent, false, state.environment.reactivity.untrack)
+/**
+ * Its start now, read untracked, a variant that throws in it reported once: at its `animate` where
+ * `blocked`, its presence holding the first render's Subjects there.
+ */
+const startOf = (state: State, blocked: boolean): Spine.Start => {
+  const begun = Spine.startOf(state.view, state.parent, blocked, state.environment.reactivity.untrack)
   Spine.reportStart(state.failures, begun)
   return begun
 }
 
-/** Its start now, and its Snapshot from there: what a `fresh` attach begins at. */
+/** Its start now, and its Snapshot from there: what a `fresh` attach begins at, from its `initial` as one after the first render's. */
 const beginFresh = (state: State): void => {
-  const begun = startOf(state)
+  const begun = startOf(state, false)
   state.begun = begun
   state.snapshot.values = { ...begun.initialValues }
   state.snapshot.velocities = {}
@@ -1289,7 +1292,8 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   const ward = Object.create(Proto) as Ward
   Object.defineProperty(ward, STATE, { value: state })
   runBehaviours(ward, state, context as Context.Context<never>)
-  state.begun = startOf(state)
+  // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts there.
+  state.begun = startOf(state, environment.reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence)))
   state.snapshot = Spine.snapshotOf(state.begun)
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on.
