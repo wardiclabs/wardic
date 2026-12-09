@@ -428,6 +428,15 @@ const joinedAll = (runes: Iterable<object>): Rune<object, unknown> => joinedOf(A
 export const joinAll = <const Runes extends ReadonlyArray<object>>(runes: Runes): Rune<JoinedAll<Runes>, RequirementsOf<Runes[number]>> =>
   joinedAll(runes) as Rune<JoinedAll<Runes>, RequirementsOf<Runes[number]>>
 
+/**
+ * `runes` as one a ward is made of, and nothing else: their parts, flattened, in order, with none of their keys
+ * a field of its own. A ward reads each key across them as {@link joinAll}'s would; nothing else reads it. A
+ * binding's form, which hands a ward its runes as they're given with no getter made for each key.
+ */
+// #1124's PR 4, the speed pass (F2): the hooks' ward. A joined rune's getters, one a key on a frozen object,
+// were made for each ward and never read.
+export const partsOnly = (runes: ReadonlyArray<object>): object => ({ [PARTS]: Arr.flatMap(runes, partsOf) })
+
 /** The join as Effect's `Reducer`: {@link join}, starting from {@link empty}. A rune of the keys it's given. */
 // `ReducerModule`: the module's own name is this export's, as `Ordering.Reducer`'s is effect's.
 export const Reducer: ReducerModule.Reducer<object> = /*#__PURE__*/ ReducerModule.make<object>((self, that) => join(self, that), empty, joinedAll)

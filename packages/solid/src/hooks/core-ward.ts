@@ -921,7 +921,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const customKept = Bool.match(mayGiveCustom(runes), { onTrue: customKeptOf, onFalse: constUndefined })
   // A follower's own names read as their values (Q11 (c)): read through its config, made just below.
   const read = readPartsOf(runes, () => config)
-  const rune = CoreRune.joinAll(withCustomKept(withTake(withConfigTransition(read.runes, around), take), customKept))
+  // Its parts alone: core's ward reads its keys across them, and nothing reads them on the joined rune (the speed pass).
+  const rune = CoreRune.partsOnly(withCustomKept(withTake(withConfigTransition(read.runes, around), take), customKept))
   // Its parts as its config reads them: each slot as what filled it, once its function runes have run.
   let parts = CoreRune.partsOf(rune)
   const config = configOf(() => parts)
