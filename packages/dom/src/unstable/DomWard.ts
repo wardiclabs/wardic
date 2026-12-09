@@ -20,6 +20,10 @@
  * - **Off show,** an element is `display: none`, and on show again as it was.
  * - **`pop`:** an element that leaves pops out of the flow where its `pop` says, pinned where it was until
  *   its leave is over, landed or turned round; the page's layout is told as it pops, comes back and goes.
+ * - **A Reorder item** is joined to its group by what its binding gives it ({@link Given}): its drag's axis
+ *   and samples, its layout node, its keys and presses, and which presses drag it; its rune's `lifted`
+ *   raises its node while a key holds it. An element that wants a layout node drags through it once it's
+ *   joined.
  * - **A server makes no ward:** {@link starting} is the look an element starts with, which a binding
  *   writes as it renders.
  *
@@ -32,7 +36,7 @@
 // framework, over the provider a binding builds.
 import type * as Drag from "@wardic/core/Drag"
 import type * as InputFeed from "@wardic/core/InputFeed"
-import type * as InputSource from "@wardic/core/InputSource"
+import * as InputSource from "@wardic/core/InputSource"
 import type * as Values from "@wardic/core/Values"
 import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
@@ -52,7 +56,7 @@ import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -103,7 +107,26 @@ export interface Given {
   readonly elementStyle?: ElementStyle.ElementStyle | undefined
   /** Whether its layout node paints over the rest while it's dragged, and until it lands: a Reorder item's. */
   readonly raiseWhileDragged?: boolean | undefined
+  /** Its drag's axis, read at each drag's start: a Reorder item's, its group's. */
+  readonly dragAxis?: (() => boolean | "x" | "y") | undefined
+  /** Which presses start its drag, asked of each down, over its `dragListener`: a press on one of its grips, while it has any. */
+  readonly dragListen?: ((down: InputSource.PointerLikeEvent) => boolean) | undefined
+  /** Told each sample of its drag, its node's write done, before its events: a Reorder item's group. */
+  readonly onDragSample?: ((sample: Drag.Sample) => void) | undefined
+  /** Told its layout node once it's registered: a Reorder item's group. What it hands back is called as the node goes. */
+  readonly onLayoutHandle?: ((handle: ProjectionSystem.NodeHandle) => () => void) | undefined
+  /**
+   * Told its element and its gestures' input once the input is there, with how to watch it and how to fork a
+   * response: a Reorder item's keys, blurs and presses. The input comes with the drag's code, brought from
+   * inside the ward where the page gives none.
+   */
+  readonly onInput?: ((element: HTMLElement, input: InputSource.InputSource["Service"], watch: InputWatch, fork: (effect: Effect.Effect<void>) => void) => void) | undefined
+  /** Whether its keys are its own, a keyboard reorder's, read as its press starts: its press hears no Enter or Space. */
+  readonly keysTaken?: (() => boolean) | undefined
 }
+
+/** How a watch of an element's input runs: in a Scope of the element's own, closed as it goes, a run of throws told to `onDefect`. */
+export type InputWatch = (make: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>) => void
 
 /** What a pointer's events on an element carry of the page's own: where it was in the viewport, and the platform's event. */
 export interface Extra {
@@ -134,6 +157,8 @@ interface PageConfig extends WardConfig.WardConfig {
   readonly pop?: unknown
   /** Where its binding measured it before the change that took it away. */
   readonly popBox?: unknown
+  /** Whether a keyboard lift holds it: a Reorder item's. */
+  readonly lifted?: unknown
 }
 
 /** What each element's tree gave its ward of the page's own, kept from its setup for its gestures. */
@@ -142,6 +167,9 @@ const GIVEN = new WeakMap<object, Given>()
 
 /** What `element`'s ward was given: nothing where its binding gave nothing. */
 const givenOf = (element: object): Given => UndefinedOr.match(GIVEN.get(element), { onUndefined: (): Given => ({}), onDefined: identity })
+
+/** Whether `element`'s keys are its own, as its press starts: a keyboard reorder's Enter and Space. */
+const keysTakenOf = (element: object): boolean => UndefinedOr.match(givenOf(element).keysTaken, { onUndefined: constFalse, onDefined: (taken) => taken() })
 
 // --- Its gestures --------------------------------------------------------------
 
@@ -288,7 +316,7 @@ const watcherOf = (page: Page, word: Gesture, service: unknown): Ward.Watcher =>
             },
             onDefect,
           },
-          false,
+          keysTakenOf(element),
           propagates,
         ),
       )
@@ -403,6 +431,8 @@ interface Element$ {
   spine: Spine.SubjectSpine | undefined
   /** Its layout node, once joined. */
   node: LayoutNode | undefined
+  /** Its drag, held back until its node is joined, so its track drives the node: none while nothing waits. */
+  whenNode: (() => void) | undefined
 }
 
 /** A projection node, as the page's layout code registers one. */
@@ -439,7 +469,7 @@ const setupOf =
     const template = view().transformTemplate
     // What its spine reads of its drag where it uses it: seeded from its config, so the spine's drag hook registers at make.
     const held: Held = { drag: undefined, projected: false, dragAxis: DragDefaults.dragAxisOf(view()) }
-    const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, spine: undefined, node: undefined }
+    const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, spine: undefined, node: undefined, whenNode: undefined }
     ELEMENTS.set(element, state)
     const extras: Spine.SubjectExtras = Object.defineProperties(
       { tag: element.tagName.toLowerCase(), styleNow, live, builtFeatures: page.registry.built, handoff },
@@ -451,6 +481,7 @@ const setupOf =
     )
     const layout = layoutOf(page, reactivity, state, view, at, commits)
     const popping = poppingOf(page, reactivity, element, view)
+    const stopInput = inputOf(page, reactivity, element, given)
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
@@ -464,6 +495,7 @@ const setupOf =
       exiting: popping.exiting,
       stop: () => {
         popping.stop()
+        stopInput()
         stopStyle()
         layout.stop()
         ELEMENTS.delete(element)
@@ -471,6 +503,43 @@ const setupOf =
       },
     }
   }
+
+// --- Its input -------------------------------------------------------------------
+
+/** A watch of an element's input that failed, a Reorder item's keys. */
+const INPUT_FAILED = "wardic.ward: a watch of an element's input failed"
+
+/** The gestures' input, as it comes with the drag's code: the page's, else the drag a ward brought. */
+const inputIn = (page: Page, reactivity: Reactivity.Reactivity) => (): InputSource.InputSource["Service"] | undefined =>
+  GestureFeatures.serviceIn(servicesOf(page, "drag", reactivity), InputSource.InputSource)
+
+/**
+ * Its binding told its element and its gestures' input, once the input is there, where its binding asked:
+ * a Reorder item's keys, blurs and presses. Its watches run in a Scope of the element's own, closed at its stop.
+ */
+const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, given: Given): (() => void) => {
+  const onInput = given.onInput
+  if (Predicate.isUndefined(onInput)) return constVoid
+  const scope = OwnerScope.open(page.runtime)
+  const onDefect = (cause: Cause.Cause<unknown>): void => {
+    page.runtime.runFork(CoreReport.failure(INPUT_FAILED, cause))
+  }
+  let told = false
+  const tell = (input: InputSource.InputSource["Service"] | undefined): void => {
+    if (told) return
+    if (Predicate.isUndefined(input)) return
+    told = true
+    onInput(element, input, (make) => page.runtime.runSync(make(onDefect).pipe(Scope.provide(scope))), (effect) => void page.runtime.runFork(effect))
+  }
+  const now = inputIn(page, reactivity)
+  tell(reactivity.untrack(now))
+  // The drag's code on its way: told as it lands.
+  const stopWatch = Bool.match(told, { onTrue: () => constVoid, onFalse: () => reactivity.watch(now, tell) })
+  return () => {
+    stopWatch()
+    OwnerScope.close(page.runtime, scope, END_FAILED)
+  }
+}
 
 // --- Its layout ------------------------------------------------------------------
 
@@ -483,6 +552,13 @@ const NO_COMMITS: Commits = () => constVoid
 /** The projection system the page has now, the `layout` Feature's: the provider's, else one a ward brought. */
 const projectionOf = (page: Page, reactivity: Reactivity.Reactivity): ProjectionSystem.Shape | undefined =>
   Keys.projectionIn(servicesOf(page, "layout", reactivity))
+
+/** A rune's `lifted`, a value or an accessor, as an accessor: none where it gives none. */
+const liftedOf = (given: unknown): (() => boolean) | undefined => {
+  if (Predicate.isFunction(given)) return given as () => boolean
+  if (given === true) return constTrue
+  return undefined
+}
 
 /** An element's layout: its node joined once its spine is made and the `layout` Feature is there, its `layoutDependency` followed. */
 const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits) => {
@@ -507,7 +583,9 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity))
     const snapshot = state.spine.host().snapshot
     const given = givenOf(state.element)
-    state.node = projection.register(
+    // A keyboard lift, a Reorder item's (ADR-0037): its node raised while it's held, as a drag raises it.
+    const lifted = liftedOf(reactivity.untrack(() => view().lifted))
+    const node = projection.register(
       nodes.registrationOf(
         nodes.optionsOf({
           id: state.id,
@@ -517,7 +595,7 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
           parent: at.parent,
           snapshot,
           dragTransition: DragTransition.dragTransitionOf(view().dragElastic, view().dragTransition),
-          raiseWhileDragged: given.raiseWhileDragged === true,
+          raiseWhileDragged: Bool.or(given.raiseWhileDragged === true, Predicate.isNotUndefined(lifted)),
           layoutGroup: given.layoutGroup,
           reducedMotion: page.reducedMotion,
           skipAnimations: page.skipAnimations,
@@ -525,7 +603,18 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
         }),
       ),
     )
+    state.node = node
     stops.push(UndefinedOr.match(Keys.projectionIn(page.registry.built()), { onUndefined: () => constVoid, onDefined: (built) => built.registerValues(state.element, () => snapshot.values) }))
+    // What its binding joins to its node: a Reorder item's group, which reads its box and its drag's offset.
+    UndefinedOr.map(given.onLayoutHandle, (onHandle) => stops.push(onHandle(node)))
+    UndefinedOr.map(lifted, (isLifted) => {
+      if (reactivity.untrack(isLifted)) node.setLifted(true)
+      stops.push(reactivity.watch(isLifted, (on) => node.setLifted(on)))
+    })
+    // Its drag, held back for its node: its track drives the node from its start.
+    const waiting = state.whenNode
+    state.whenNode = undefined
+    if (Predicate.isNotUndefined(waiting)) waiting()
   }
   // `layout` code that arrives late: the node joined as it lands.
   const landed = (): boolean => {
@@ -562,25 +651,54 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
 /** A drag's track's end that failed. */
 const DRAG_END_FAILED = "wardic.drag: the track's end failed"
 
+/** A track's config, with the presses its binding says start its drag where it says: over its `dragListener`. */
+const listenedOf = (config: DragTrack.DragTrackConfig, listen: Given["dragListen"]): DragTrack.DragTrackConfig =>
+  UndefinedOr.match(listen, { onUndefined: () => config, onDefined: (asked) => ({ ...config, listen: asked }) })
+
+/** Whether an element's drag waits for its layout node: it wants one, and has none yet. */
+const waitsForNode = (state: Element$, config: PageConfig): boolean => {
+  if (Predicate.isNotUndefined(state.node)) return false
+  return Feature.wantsLayoutNode(config)
+}
+
 /**
  * `element`'s drag: dom's track, started as its watcher starts, driving its layout node where it has one,
- * its samples told as the ward's drag events, and its hold on `x`/`y` and the track to its spine.
+ * its samples told as the ward's drag events, and its hold on `x`/`y` and the track to its spine. One that
+ * wants a layout node holds its drag back until the node is joined, so its track drives the node: its
+ * `layout` code may land after its drag's, and a track made before the node would never move it.
  */
 const dragOf = (page: Page, service: Keys.DragGesture["Service"], element: Element, feed: Ward.Feed, config: () => object, onDefect: InputFeed.OnDefect): (() => void) => {
   const state = ELEMENTS.get(element)
   if (Predicate.isUndefined(state)) return constVoid
+  if (!waitsForNode(state, config() as PageConfig)) return trackOf(page, service, state, feed, config, onDefect)
+  let stop: () => void = constVoid
+  state.whenNode = () => {
+    stop = trackOf(page, service, state, feed, config, onDefect)
+  }
+  return () => {
+    state.whenNode = undefined
+    stop()
+  }
+}
+
+/** `state`'s element's drag track, started now. */
+const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Element$, feed: Ward.Feed, config: () => object, onDefect: InputFeed.OnDefect): (() => void) => {
   const spine = state.spine
   if (Predicate.isUndefined(spine)) return constVoid
   const c = config() as PageConfig
   const axis = DragDefaults.dragAxisOf(c)
   if (Predicate.isUndefined(axis)) return constVoid
   const html = state.element
+  const given = givenOf(html)
   UndefinedOr.map(DragDefaults.dragDefaultsOf(c), (defaults) => DragDefaults.applyDragDefaults(html, defaults))
   const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(html).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
   const constraints = service.constraintsOf(c.dragConstraints, html, () => (config() as PageConfig).onMeasureDragConstraints, pagePoint)
   const projection = state.node
   const owner = OwnerScope.open(page.runtime)
+  const told = UndefinedOr.match(given.onDragSample, { onUndefined: () => constVoid, onDefined: identity })
   const sampled = (sample: Drag.Sample): void => {
+    // Its binding's first, every sample: a Reorder item's group ends its hold at a cancelled drag's end too.
+    told(sample)
     // A drag its controls cancelled ends untold, as Motion's `cancel` tells no `onDragEnd`.
     if (sample.endedBy === "controls") return
     const info = GestureInfo.dragInfoOf(sample)
@@ -608,10 +726,11 @@ const dragOf = (page: Page, service: Keys.DragGesture["Service"], element: Eleme
     // A drag's start turns its `style`'s will-change value on (#443).
     setDragging: ElementSetup.draggingWithWillChange(state.live, constVoid, html),
     claim: ElementSetup.claimForDrag(html),
-    config: DragTrack.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)),
+    config: listenedOf(DragTrack.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)), given.dragListen),
     // A drag on a layout node feeds the projection (ADR-0016): it follows the pointer and FLIPs to its slot on release.
     projection,
-    axisAt: undefined,
+    // A Reorder item's axis, its group's, read at each drag's start.
+    axisAt: given.dragAxis,
     onSample: sampled,
     onReleaseEnd: () => feed.tell("dragTransitionEnd", { subject: html }),
     skipAnimations: page.skipAnimations,

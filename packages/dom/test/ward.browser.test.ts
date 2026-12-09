@@ -1,6 +1,7 @@
 import * as Clock from "@wardic/core/Clock"
 import * as DefaultTransition from "@wardic/core/DefaultTransition"
 import * as FrameLoop from "@wardic/core/FrameLoop"
+import * as InputSource from "@wardic/core/InputSource"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
@@ -15,25 +16,30 @@ import * as DomPositionalKeys from "@wardic/dom/DomPositionalKeys"
 import * as DomProbe from "@wardic/dom/DomProbe"
 import * as DomRenderer from "@wardic/dom/DomRenderer"
 import * as FlushGate from "@wardic/dom/FlushGate"
+import * as ReorderController from "@wardic/dom/ReorderController"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import { drag } from "@wardic/dom/unstable/features/Drag"
 import { hover } from "@wardic/dom/unstable/features/Hover"
+import * as Keys from "@wardic/dom/unstable/features/Keys"
 import { layout } from "@wardic/dom/unstable/features/Layout"
 import { press } from "@wardic/dom/unstable/features/Press"
+import * as ReorderInput from "@wardic/dom/unstable/ReorderInput"
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { constFalse } from "effect/Function"
+import { constFalse, constVoid } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Scope from "effect/Scope"
 import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D14), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D16), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -157,7 +163,7 @@ const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard
     }
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
-  return { context, frames, recheck }
+  return { context, frames, recheck, page }
 }
 
 /** A pointer coming over `element`'s middle, and leaving it. */
@@ -582,5 +588,142 @@ describe("D14: `pop`", () => {
     // Its layout moved it up a row at once; its projection draws it on its way there, a third of the way.
     expect(drawnTop(last)).toBeGreaterThan(to + 5)
     expect(drawnTop(last)).toBeLessThan(from - 3)
+  })
+})
+
+/**
+ * A pointer that presses `element` and drags it down by `dy` and right by half that, a frame a step, and
+ * lets go: where it was drawn across, from its place, as the drag went on.
+ */
+const dragDown = async (element: HTMLElement, dy: number, frames: (n: number) => Promise<void>): Promise<number> => {
+  const at = element.getBoundingClientRect()
+  const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 11, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+  element.dispatchEvent(new PointerEvent("pointerdown", down))
+  let across = 0
+  for (let step = 10; step <= dy; step += 10) {
+    window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step / 2, clientY: down.clientY + step }))
+    await frames(1)
+    across = Math.max(across, Math.abs(drawn(element, "x")))
+  }
+  window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + dy / 2, clientY: down.clientY + dy, buttons: 0 }))
+  await frames(2)
+  return across
+}
+
+/**
+ * A Reorder group of `a`, `b` and `c` on the page, its items core's wards on `li`s, each joined to its
+ * item's driver through what its ward is given, as a binding joins one: the group's axis, its samples, its
+ * node, its keys, and its lift through the rune's own `lifted`.
+ */
+const reorderList = (h: ReturnType<typeof harness>) => {
+  const list = document.createElement("ul")
+  list.style.cssText = "position:relative;margin:0;padding:0;list-style:none"
+  document.body.append(list)
+  const state = { items: ["a", "b", "c"], orders: [] as Array<ReadonlyArray<string>> }
+  const controller = h.page.runtime.runSync(
+    ReorderController.make<string>({
+      values: () => state.items,
+      onReorder: (next) => {
+        state.items = next
+        state.orders.push(next)
+      },
+      axis: () => Option.some("y" as const),
+    }).pipe(Effect.provide(h.page.registry.built() as Context.Context<ReorderController.Services>), Scope.provide(Scope.makeUnsafe())),
+  )
+  controller.attach(list)
+  const lifted = new Map<string, boolean>()
+  const rows = state.items.map((value) => {
+    const row = document.createElement("li")
+    row.style.cssText = "height:40px;width:100px"
+    row.tabIndex = 0
+    list.append(row)
+    const driver = controller.item(value, () => Option.some(row), (on) => {
+      lifted.set(value, on)
+      h.recheck()
+    })
+    const given: DomWard.Given = {
+      dragAxis: () => ReorderController.itemDragAxis(driver.dragAxis()),
+      onDragSample: driver.onSample,
+      // Its lift raised by its rune's own `lifted`, as the hooks' item has it: the group's own call does nothing more.
+      onLayoutHandle: (handle) => driver.register({ layoutBox: handle.layoutBox, dragOffset: handle.dragOffset, layoutVersion: handle.layoutVersion, setLifted: constVoid }),
+      onInput: (element, input, watch, fork) =>
+        watch((onDefect) => Effect.provideService(ReorderInput.watchItemInput(element, driver, fork, onDefect), InputSource.InputSource, input)),
+      keysTaken: () => true,
+    }
+    // A free drag in its rune: its group's axis holds it to a column.
+    const ward = DomWard.makeUnsafe({ layout: true, drag: true, dragMomentum: false, whileTap: { scale: 0.9 }, lifted: () => lifted.get(value) === true }, h.context, { given })
+    Ward.attachUnsafe(ward, row)
+    return { row, ward }
+  })
+  return { rows: rows.map((made) => made.row), wards: rows.map((made) => made.ward), state }
+}
+
+describe("D15: a Reorder item", () => {
+  it("a ward joined to its group's driver through what it's given reorders by a drag, along the group's axis", async () => {
+    const h = harness([drag, layout])
+    const { rows, state } = reorderList(h)
+    await h.frames(2)
+    const across = await dragDown(rows[1], 60, h.frames)
+    expect(state.orders[0]).toEqual(["a", "c", "b"])
+    expect(across, "held to its group's column").toBeLessThan(1)
+  })
+
+  it("its keys are its group's: a key lifts it, raised over the rest while it's held, its press hearing none, and an arrow moves it a place", async () => {
+    const h = harness([drag, layout, press])
+    const { rows, wards, state } = reorderList(h)
+    await h.frames(2)
+    const [first] = rows
+    first.focus()
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }))
+    await h.frames(1)
+    expect(first.style.zIndex).toBe("2")
+    expect(wards[0]?.pressing(), "its press hears no Space: the reorder's").toBe(false)
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true }))
+    await h.frames(2)
+    expect(state.orders[0]).toEqual(["b", "a", "c"])
+  })
+
+  it("a press its binding says isn't its drag's starts none: a grip's, elsewhere", async () => {
+    const { context, frames } = harness([drag])
+    const element = placed(0)
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false }, context, { given: { dragListen: () => false } })
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 15, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    expect(ward.dragging()).toBe(false)
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
+    await frames(1)
+  })
+})
+
+describe("D16: a drag held for its layout node", () => {
+  it("an element whose `layout` code lands after its drag's is dragged through its node once it has one", async () => {
+    const h = harness([drag])
+    const element = placed(0)
+    const ward = DomWard.makeUnsafe({ layout: true, drag: "x", dragMomentum: false }, h.context, { given: { raiseWhileDragged: true } })
+    Ward.attachUnsafe(ward, element)
+    // The `layout` code the ward brought for itself, a task or two later.
+    for (let i = 0; i < 50; i++) {
+      if (Predicate.isNotUndefined(Keys.projectionIn(h.page.registry.built()))) break
+      await h.frames(1)
+    }
+    await h.frames(2)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 13, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await h.frames(1)
+    }
+    // Raised: the projection's own, so its drag drives its node.
+    expect(element.style.zIndex).toBe("2")
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
+    await h.frames(2)
   })
 })
