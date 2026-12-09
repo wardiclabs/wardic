@@ -1020,3 +1020,17 @@ describe("D27: a read at rest", () => {
     expect([ward.read("opacity"), ward.read("x"), ward.read("y"), ward.read("scale")]).toEqual([0.4, 4, 12, 1])
   })
 })
+
+describe("D28: callbacks off", () => {
+  it("a layer built with no callbacks calls none of a rune's, and its events are still told", () => {
+    const { context } = harness([hover], { callbacks: false })
+    const element = box()
+    const told: Array<string> = []
+    const ward = DomWard.makeUnsafe({ onHoverStart: () => told.push("onHoverStart"), onHoverEnd: () => told.push("onHoverEnd") }, context)
+    Ward.on(ward, "hoverStart", () => told.push("hoverStart"))
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    pointerOut(element)
+    expect(told).toEqual(["hoverStart"])
+  })
+})

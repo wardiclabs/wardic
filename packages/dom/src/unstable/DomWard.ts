@@ -975,10 +975,16 @@ const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
 
 // --- The Environment -----------------------------------------------------------
 
-/** What the page's binding says of its own: when its renders commit. */
+/** What the page's binding says of its own: when its renders commit, and whether its wards call a rune's callbacks. */
 export interface LayerOptions {
   /** Told after each render that may have moved the page's layout: what a layout node measures again at. */
   readonly commits?: Commits | undefined
+  /**
+   * Whether a rune's callbacks (`onHoverStart`, `onTap`, `onLayoutAnimationComplete`…) are called as their
+   * events are told, as Motion's are: true where not said. A binding whose wards hear gestures through their
+   * events alone says false, and its wards call none; each event is still told to its listeners.
+   */
+  readonly callbacks?: boolean | undefined
 }
 
 /** What a binding that builds the Environment by hand gives it. */
@@ -1072,7 +1078,8 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
     gesture: gestureOf(page, options.reactivity),
     wants: wantsOf,
     targeted: targetedOf(page, options.reactivity),
-    callbacks: CALLBACKS,
+    // Off, a binding's that hears gestures through its wards' events alone (Solid 2's, #1124's PR 4 Q1).
+    callbacks: Bool.match(options.callbacks === false, { onTrue: constUndefined, onFalse: () => CALLBACKS }),
     animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
     restOf: restOfIn(page, options.reactivity),
     leave,
@@ -1092,7 +1099,7 @@ export const layer = (page: Page, options: LayerOptions = {}): Layer.Layer<Ward.
     Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity
       const diagnostics = yield* WardDiagnostics.WardDiagnostics
-      return environment(page, { reactivity, diagnostics, commits: options.commits })
+      return environment(page, { reactivity, diagnostics, commits: options.commits, callbacks: options.callbacks })
     }),
   )
 
