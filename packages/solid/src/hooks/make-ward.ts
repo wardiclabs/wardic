@@ -35,11 +35,13 @@ import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageConfigSettings, type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
-import { auto, elementWardOf, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
+import { auto, type Begun, elementWardOf, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
 import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf, popBoxNow } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
-export type Elements = (kind: WardInternals, createWard: HookWardOf) => W
+// #1124's PR 4, Q14: handed the `makeWard`'s Begun, not a `createWard`, so its wards' maker (`elementWardOf`, which
+// `wardWith` runs, Q10 (b)) is `elements`' alone: a `makeWard` given none ships none of `wardWith`.
+export type Elements = (kind: WardInternals, begin: () => Begun) => W
 
 /**
  * Today's elements, for a `makeWard` that returns `w` as well: `makeWard({ features, elements })`.
@@ -47,7 +49,7 @@ export type Elements = (kind: WardInternals, createWard: HookWardOf) => W
  * Its `w.<tag>` is the hooks' utility (the gap grill's Q27), each element's ward the `makeWard`'s own
  * `createWard`; its `w.create` and `w.ward` are today's, of the `makeWard`'s Features.
  */
-export const elements: Elements = (kind, createWard) => withTags(wOf(kind), elementsOf(createWard))
+export const elements: Elements = (kind, begin) => withTags(wOf(kind), elementsOf(elementWardOf(begin)))
 
 /**
  * A page's settings as `makeWard` takes them: a provider's, its `env` the DOM's unless given, and its
@@ -128,8 +130,8 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
     with: (more: Feature.InstanceFeaturesProp) => madeOf([features, more], given),
   }
   if (Predicate.isUndefined(given)) return hooks
-  // Its `w.<tag>` elements' wards stay `wardWith`'s (#1124's Q10 (b)).
-  return { ...hooks, w: given({ instance }, elementWardOf(begin)) }
+  // Its `w.<tag>` elements' wards stay `wardWith`'s (#1124's Q10 (b)), made by `given`.
+  return { ...hooks, w: given({ instance }, begin) }
 }
 
 /** What a layout hook brings when nothing lists a page's Features: `layout`, loaded at its first call. */
