@@ -32,6 +32,17 @@
 // - SO16: a `show` ward's layout measures call its `onBeforeLayoutMeasure`, then its `onLayoutMeasure` with its box.
 // - SO17: a `show` ward with `enter: false` starts at its `animate` with no entrance, leaves to its `initial`, and
 //   enters from it as it's shown again; one whose element the page takes away and draws again enters it afresh.
+// - SO18: a `show` ward with `layoutScroll`: a `show` ward inside it measured again after a scroll stays where it's
+//   scrolled to. The page reads every other scroll as well, so this shows the key taken, not what it changes.
+// - SO19: a `show` ward with `layout` and `layoutRoot` takes its new place at once: no flight of its own.
+// - SO20: a `show` ward with `layoutAnchor: false` is measured against the page: on a slower transition than its
+//   parent's, it falls behind it.
+// - SO21: a `show` ward with `layoutCrossfade: false`, beside a live twin, flies from its twin's box at full
+//   opacity, its twin hidden throughout.
+// - SO22: a `show` ward with `appear: false` drawn in the browser enters from its `initial`, as one without it does:
+//   the key is a server's.
+// - SO23: a `show` ward with `propagate: { tap: false }` keeps a press on it from the `show` ward around it, whose
+//   `whileTap` stays off; one without it lets the press reach that ward.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -80,6 +91,10 @@ const STATE = { true: "open", false: "closed" } as const
 const nameOf = (on: boolean): "open" | "closed" => STATE[String(on) as "true" | "false"]
 
 const at = (host: HTMLElement, name: string): HTMLElement => host.querySelector(`[data-part="${name}"]`) as HTMLElement
+
+/** Where `el` is drawn, from the page's left and top. */
+const leftOf = (el: Element): number => el.getBoundingClientRect().left
+const topOf = (el: Element): number => el.getBoundingClientRect().top
 
 /** Whether `el`'s drawn opacity is `to`, near enough. */
 const near = (el: HTMLElement, to: number): boolean => Math.abs(opacityOf(el) - to) < 0.01
@@ -769,5 +784,220 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     await until(() => opacityOf(again) > 0.99, 2000, "shown again")
     expect(first, "drawn again at its initial").toBeLessThan(0.05)
     unmount()
+  })
+
+  it("SO18: a show ward with layoutScroll: a show ward inside it measured again after a scroll stays where it's scrolled to", async () => {
+    const [dep, setDep] = createSignal(0)
+    const shown = (): boolean => true
+    const Scroller = (): JSX.Element => {
+      const scroller = createWard({ show: shown, layoutScroll: true })
+      const item = createWard({ show: shown, layout: true, layoutDependency: dep })
+      return (
+        <div data-part="scroller" {...scroller.with({ style: { position: "absolute", top: "0", left: "0", width: "120px", height: "80px", overflow: "auto" } })}>
+          <div style={{ position: "relative", height: "400px" }}>
+            <div data-part="item" {...item.with({ style: { position: "absolute", top: "150px", left: "10px", width: "50px", height: "30px" } })} />
+          </div>
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => <Scroller />)
+    const scroller = at(host, "scroller")
+    const item = at(host, "item")
+    await settle()
+    const before = topOf(item)
+    scroller.scrollTop = 50
+    await raf()
+    const scrolled = topOf(item)
+    expect(before - scrolled, "scrolled").toBeCloseTo(50, 0)
+    setDep(1)
+    flush()
+    let jumpedBack = false
+    for (let i = 0; i < 12; i++) {
+      await raf()
+      if (Math.abs(topOf(item) - before) < 10) jumpedBack = true
+    }
+    expect(jumpedBack, "no flight back to where it was before the scroll").toBe(false)
+    expect(Math.abs(topOf(item) - scrolled), "where it's scrolled to").toBeLessThan(2)
+    unmount()
+  })
+
+  it("SO19: a show ward with layout and layoutRoot takes its new place at once: no flight of its own", async () => {
+    const [moved, setMoved] = createSignal(false)
+    const shown = (): boolean => true
+    const Root = (): JSX.Element => {
+      const root = createWard({ show: shown, layout: true, layoutRoot: true, layoutDependency: moved })
+      return (
+        <div style={{ position: "relative", width: "600px", height: "200px" }}>
+          <div data-part="root" class={{ "so-root": true, "so-moved": moved() }} {...root} />
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{".so-root{position:absolute;top:0;left:0;width:100px;height:100px}.so-root.so-moved{left:200px}"}</style>
+        <Root />
+      </section>
+    ))
+    const root = at(host, "root")
+    await settle()
+    const base = leftOf(root)
+    setMoved(true)
+    flush()
+    let flew = false
+    for (let i = 0; i < 12; i++) {
+      await raf()
+      if (Math.abs(leftOf(root) - base) < 190) flew = true
+    }
+    expect(flew, "no flight from where it was").toBe(false)
+    expect(Math.abs(leftOf(root) - base - 200), "at its new place").toBeLessThan(2)
+    unmount()
+  })
+
+  it("SO20: a show ward with layoutAnchor false is measured against the page: on a slower transition than its parent's, it falls behind it", async () => {
+    const [moved, setMoved] = createSignal(false)
+    const shown = (): boolean => true
+    const Pair = (): JSX.Element => {
+      const parent = createWard({ show: shown, layout: true, layoutDependency: moved, transition: { type: "tween", duration: 0.15 } })
+      const kid = createWard({ show: shown, layout: true, layoutAnchor: false, transition: { type: "spring", stiffness: 20, damping: 10 } })
+      return (
+        <div style={{ position: "relative", width: "600px", height: "200px" }}>
+          <div data-part="parent" class={{ "so-root": true, "so-moved": moved() }} {...parent}>
+            <div data-part="kid" {...kid.with({ style: { position: "absolute", top: "10px", left: "10px", width: "20px", height: "20px" } })} />
+          </div>
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{".so-root{position:absolute;top:0;left:0;width:100px;height:100px}.so-root.so-moved{left:200px}"}</style>
+        <Pair />
+      </section>
+    ))
+    const parent = at(host, "parent")
+    const kid = at(host, "kid")
+    await settle()
+    setMoved(true)
+    flush()
+    const offsets: Array<number> = []
+    for (let i = 0; i < 20; i++) {
+      await raf()
+      offsets.push(leftOf(kid) - leftOf(parent))
+    }
+    expect(Math.max(...offsets.map((o) => Math.abs(o - 10))), "off its parent's offset mid-flight, px").toBeGreaterThan(20)
+    unmount()
+  })
+
+  it("SO21: a show ward with layoutCrossfade false, beside a live twin, flies from its twin's box at full opacity, its twin hidden throughout", async () => {
+    const [open, setOpen] = createSignal(false)
+    const shown = (): boolean => true
+    const FLY = { type: "tween", duration: 0.5 } as const
+    const Twins = (): JSX.Element => {
+      const a = createWard({ show: shown, layoutId: "so-lc", transition: FLY })
+      /** The other twin: made as it's drawn, as a view's insides are. */
+      const B = (): JSX.Element => {
+        const b = createWard({ show: shown, layoutId: "so-lc", layoutCrossfade: false, transition: FLY })
+        return <div data-part="b" class="so-ind so-b" {...b} />
+      }
+      return (
+        <div data-part="root" style={{ position: "relative" }}>
+          <div data-part="a" class="so-ind so-a" {...a} />
+          <Show when={open()}>
+            <B />
+          </Show>
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{".so-ind{position:absolute;top:0;width:100px;height:40px}.so-a{left:20px}.so-b{left:300px}"}</style>
+        <Twins />
+      </section>
+    ))
+    const base = leftOf(at(host, "root"))
+    const a = at(host, "a")
+    await settle()
+    setOpen(true)
+    flush()
+    await raf()
+    const b = at(host, "b")
+    expect(leftOf(b) - base, "from its twin's box").toBeLessThan(200)
+    /** An element's own opacity: 1 where it has none. */
+    const op = (el: HTMLElement): number => Number(el.style.opacity || "1")
+    const seen: Array<{ readonly a: number; readonly b: number; readonly left: number }> = []
+    await until(
+      () => {
+        seen.push({ a: op(a), b: op(b), left: leftOf(b) - base })
+        return Math.abs(leftOf(b) - base - 300) < 1
+      },
+      3000,
+      "it landed",
+    )
+    expect(seen.some((f) => f.left > 60 && f.left < 260), "it flew").toBe(true)
+    expect(Math.min(...seen.map((f) => f.b)), "at full opacity throughout").toBeGreaterThan(0.99)
+    expect(Math.max(...seen.map((f) => f.a)), "its twin hidden throughout").toBeLessThan(0.01)
+    unmount()
+  })
+
+  it("SO22: a show ward with appear false drawn in the browser enters from its initial, as one without it does", async () => {
+    const shown = (): boolean => true
+    const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.3, ease: "linear" } } as const
+    const Pair = (): JSX.Element => {
+      const quiet = createWard({ show: shown, appear: false }, FADE)
+      const plain = createWard({ show: shown }, FADE)
+      return (
+        <section>
+          <div data-part="quiet" {...quiet} />
+          <div data-part="plain" {...plain} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Pair />)
+    const quiet = at(host, "quiet")
+    const plain = at(host, "plain")
+    expect([opacityOf(quiet), opacityOf(plain)], "each at its initial on its first render").toEqual([0, 0])
+    let between = false
+    await until(
+      () => {
+        const now = opacityOf(quiet)
+        if (now > 0.05 && now < 0.95) between = true
+        return now > 0.99 && opacityOf(plain) > 0.99
+      },
+      2000,
+      "both entered",
+    )
+    expect(between, "it entered").toBe(true)
+    unmount()
+  })
+
+  it("SO23: a show ward with propagate tap false keeps a press on it from the show ward around it; one without lets it reach that ward", async () => {
+    const shown = (): boolean => true
+    const PRESS = { whileTap: { opacity: 0.5 }, transition: { type: "tween", duration: 0.05 } } as const
+    /** The outer ward's opacity while a press on the inner one is held, with the inner one's `propagate`. */
+    const heldWith = async (propagate: { readonly tap: boolean } | undefined): Promise<number> => {
+      const Pair = (): JSX.Element => {
+        const outer = createWard({ show: shown }, PRESS)
+        const inner = createWard({ show: shown, ...UndefinedOr.match(propagate, { onUndefined: () => ({}), onDefined: (given) => ({ propagate: given }) }) }, PRESS)
+        return (
+          <div data-part="outer" {...outer.with({ style: { position: "absolute", top: "200px", left: "100px", width: "260px", height: "180px", padding: "40px", "box-sizing": "border-box", background: "#ccc" } })}>
+            <div data-part="inner" {...inner.with({ style: { width: "80px", height: "60px", background: "teal" } })} />
+          </div>
+        )
+      }
+      const { host, unmount } = mount(() => <Pair />)
+      await settle()
+      const from = centreOf(at(host, "inner"))
+      await mouse.move(from)
+      await mouse.down(from)
+      await wait(150)
+      const seen = Number(getComputedStyle(at(host, "outer")).opacity)
+      const inner = Number(getComputedStyle(at(host, "inner")).opacity)
+      await mouse.up(from)
+      await wait(80)
+      unmount()
+      expect(inner, "the inner ward's whileTap on").toBeLessThan(0.6)
+      return seen
+    }
+    expect(await heldWith(undefined), "the press reaches the outer ward").toBeLessThan(0.6)
+    expect(await heldWith({ tap: false }), "kept from it").toBe(1)
   })
 })
