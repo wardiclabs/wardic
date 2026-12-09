@@ -329,14 +329,16 @@ const GATE = 1.01
 // scope's rune carries (the scene apps reach no config scope). #1124's 3b (the owner's word at its size check, Q39),
 // each by what it grew over 3a (ecb0d17a), to the nearest 0.1 KB: `s2-slim` by 0.2, the scene apps by 0.1: the DOM's
 // words' gesture and layout callbacks, joined as given, and Solid 2's reactivity's `memo` and `signal`, which core's
-// variant node takes.
+// variant node takes. 3b's review fixes (the owner's word, Q43), each to the next 0.1 KB above its size: `s2-slim` by
+// 0.3, the scene apps by 0.5, 0.4 and 0.4: Solid 2's variant node run on core's, and a leader's `followers` read by
+// core, Solid's copies gone (core +4.6, solid -3.8 KB minified).
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
-  "s2-slim": 145.0,
+  "s2-slim": 145.3,
   "f-slim": 206.1,
-  "t2-attach": 260.6,
-  "t2-features": 267.1,
-  "t2-attach-features": 265.6,
+  "t2-attach": 261.1,
+  "t2-features": 267.5,
+  "t2-attach-features": 266.0,
 }
 
 /**
@@ -391,18 +393,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * whose refusals hold in every build, which a config scope's rune carries. #1124's 3b (the owner's word at its size
  * check, Q39), each by what it grew over 3a (ecb0d17a), to the nearest 0.1 KB, rounded up where it had no room left:
  * 0.1 for eight of the nine, `s2-drag` having room: the DOM's words' gesture and layout callbacks, joined as given, and Solid 2's reactivity's `memo`
- * and `signal`, which core's variant node takes.
+ * and `signal`, which core's variant node takes. 3b's review fixes (the owner's word, Q43), each to the next 0.1 KB
+ * above its size: 0.3 to 0.4 for all nine: Solid 2's variant node run on core's, and a leader's `followers` read by
+ * core, Solid's copies gone (core +4.6, solid -3.8 KB minified).
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 149.5,
-  "s2-layout": 168.1,
-  "s2-hover": 150.0,
-  "s2-drag": 156.6,
-  "s2-dom-animation": 151.7,
-  "s2-dom-max": 186.1,
-  "s2-scroll": 153.5,
-  "s2-reorder": 193.2,
-  "s2-routes": 157.8,
+  "s2-colors": 149.8,
+  "s2-layout": 168.5,
+  "s2-hover": 150.3,
+  "s2-drag": 156.9,
+  "s2-dom-animation": 152.0,
+  "s2-dom-max": 186.4,
+  "s2-scroll": 153.9,
+  "s2-reorder": 193.6,
+  "s2-routes": 158.2,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
