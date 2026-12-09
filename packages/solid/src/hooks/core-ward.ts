@@ -50,7 +50,7 @@ import { CLIENT_ONLY, CLIENT_ONLY_SYNC, firstCallOwnerHere, reactivityIn } from 
 import { useLayoutGroupId } from "../layout.tsx"
 import { useVariantContext, WardicVariantContext } from "../variant-node.ts"
 import { eachOf, type Listener, onOf, type Waitable, Waiters, whenOf } from "../waiters.ts"
-import { secondElement, spreadPropsOf, WARD, type WardProps, type WardWithProps } from "../ward.tsx"
+import { secondElement, shareOf, spreadPropsOf, WARD, type WardProps, type WardWithProps } from "../ward.tsx"
 import { useWardContext } from "../ward-context.ts"
 import { useWardicConfig } from "../wardic-config.tsx"
 import type { FocusingOptions } from "./reads.ts"
@@ -419,6 +419,7 @@ const MEMBERS: object = Object.create(Function.prototype, {
 /** What its Starting style reads of its runes: dom's config, and its `style`. */
 interface StartingConfig extends WardConfig.WardConfig {
   readonly style?: object | string | undefined
+  readonly follow?: unknown
 }
 
 /** Its runes as one config, each key read across them as core reads it. */
@@ -463,7 +464,6 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const { context } = useWardContext()
   const runtime = useWardicRuntime()
   const wardicConfig = useWardicConfig()
-  const parent = useVariantContext()
   const presence = usePresenceContext()
   const reducedMotion = useWardicReducedMotion(wardicConfig)
   const skipAnimations = useWardicSkipAnimations(wardicConfig)
@@ -476,6 +476,10 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const reactivity = reactivityIn(owner)
   const rune = CoreRune.joinAll(withConfigTransition(runes, wardicConfig))
   const config = configOf(CoreRune.partsOf(rune))
+  // The ward it follows: core's, else its names from a `wardWith` ward's, else its tree's.
+  const leader = untrack(() => config.follow)
+  const follow = coreOf(leader)
+  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
 
   // Where it starts, as core works it out: what its Starting style draws.
   const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
@@ -503,6 +507,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   const core = runWithOwner(owner, () =>
     DomWard.makeUnsafe(rune, context, {
+      follow,
       parent,
       presence: presence as Ward.MakeOptions["presence"],
       reducedMotion,

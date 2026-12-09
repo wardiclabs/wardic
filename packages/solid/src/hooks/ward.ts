@@ -2624,7 +2624,8 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 
 /**
  * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
- * its gestures' and its `ref`s. A ward with any other goes through `wardWith`, until its step moves it.
+ * its gestures', its `ref`s, the ward it follows and how it pops. A ward with any other goes through
+ * `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2643,6 +2644,8 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "viewport",
   "ref",
   "followers",
+  "follow",
+  "pop",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
