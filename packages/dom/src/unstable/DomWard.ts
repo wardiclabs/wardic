@@ -105,6 +105,11 @@ export interface Given {
   readonly layoutGroup?: string | undefined
   /** The style its binding renders it with, whose hooks switch it from its Starting style to the user's at its first commit. */
   readonly elementStyle?: ElementStyle.ElementStyle | undefined
+  /**
+   * Its Live values in `style`, its binding's, fed as its binding renders its style: what its element follows,
+   * where its setup would make and feed one of its own.
+   */
+  readonly live?: LiveStyle.LiveStyle | undefined
   /** Whether its layout node paints over the rest while it's dragged, and until it lands: a Reorder item's. */
   readonly raiseWhileDragged?: boolean | undefined
   /** Its drag's axis, read at each drag's start: a Reorder item's, its group's. */
@@ -541,6 +546,26 @@ const ELEMENTS = new WeakMap<object, Element$>()
 const elementStyleOf = (given: Given): Omit<FlushGate.Sink, "target"> =>
   UndefinedOr.match(given.elementStyle, { onUndefined: (): Omit<FlushGate.Sink, "target"> => ({}), onDefined: (style) => style.hooks })
 
+/**
+ * An element's Live values in `style` (#130, ADR-0043), the routed keys its spine follows through the gate:
+ * its binding's where it gives them, fed as its binding renders, else its own, fed from its `style` as it
+ * changes.
+ */
+// #1124's PR 4, Q34: the binding's element style needs the one its element follows.
+const liveOf = (page: Page, reactivity: Reactivity.Reactivity, given: Given, view: () => PageConfig): { readonly live: LiveStyle.LiveStyle; readonly stop: () => void } => {
+  const its = given.live
+  if (Predicate.isNotUndefined(its)) return { live: its, stop: constVoid }
+  const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(page.runtime), reactivity, ownValues: page.ownValues })
+  live.css(view().style)
+  const stop = reactivity.watch(
+    () => view().style,
+    (style) => {
+      live.css(style)
+    },
+  )
+  return { live, stop }
+}
+
 /** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
 const setupOf =
   (page: Page, reactivity: Reactivity.Reactivity, commits: Commits) =>
@@ -549,15 +574,7 @@ const setupOf =
     const view = (): PageConfig => at.config() as PageConfig
     const given = asGiven(at.given)
     GIVEN.set(element, given)
-    // Its Live values in `style` (#130, ADR-0043): routed keys the spine follows through the gate.
-    const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(page.runtime), reactivity, ownValues: page.ownValues })
-    live.css(view().style)
-    const stopStyle = reactivity.watch(
-      () => view().style,
-      (style) => {
-        live.css(style)
-      },
-    )
+    const { live, stop: stopStyle } = liveOf(page, reactivity, given, view)
     const styleNow = (): object | string | undefined => view().style
     // Its Appear animation, when it hydrates one the server rendered (ADR-0044 decision 6): taken over by its first Retarget.
     const handoff = Option.getOrUndefined(AppearAnimations.handoffOf(element))

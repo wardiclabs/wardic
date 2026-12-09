@@ -7,6 +7,7 @@ import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as Rune from "@wardic/core/unstable/Rune"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as Spine from "@wardic/core/unstable/Spine"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
@@ -26,6 +27,7 @@ import { focus } from "@wardic/dom/unstable/features/Focus"
 import { hover } from "@wardic/dom/unstable/features/Hover"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
 import { layout } from "@wardic/dom/unstable/features/Layout"
+import * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
 import { press } from "@wardic/dom/unstable/features/Press"
 import * as ReorderInput from "@wardic/dom/unstable/ReorderInput"
 import { describe, expect, it } from "@effect/vitest"
@@ -35,6 +37,7 @@ import { constFalse, constVoid } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Scope from "effect/Scope"
 import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
@@ -960,5 +963,31 @@ describe("D24: `ready`", () => {
     expect(told).toEqual(["ready"])
     await until(frames, () => told.length > 1)
     expect(told).toEqual(["ready", "laid out"])
+  })
+})
+
+describe("D25: its binding's Live style", () => {
+  it("is the one its element follows, fed by its binding alone: the setup makes none of its own, and feeds it nothing", async () => {
+    const h = harness()
+    const element = box()
+    const registry = Spine.registryOf(h.page.runtime)
+    const live = LiveStyle.createLiveStyle({ registry, reactivity: testReactivity().reactivity, ownValues: h.page.ownValues })
+    const x = Atom.make(30)
+    // Its binding's, as its binding renders `style`.
+    live.css({ x })
+    const fed: Array<unknown> = []
+    const css = live.css
+    Object.defineProperty(live, "css", { value: (style: object | string | undefined) => {
+      fed.push(style)
+      return css.call(live, style)
+    } })
+    const ward = DomWard.makeUnsafe({ style: { opacity: 0.5 } }, h.context, { given: { live } })
+    Ward.attachUnsafe(ward, element)
+    await h.frames(2)
+    expect(drawn(element, "x")).toBe(30)
+    registry().set(x, 60)
+    await h.frames(2)
+    expect(drawn(element, "x")).toBe(60)
+    expect(fed, "nothing fed by the ward's setup").toEqual([])
   })
 })
