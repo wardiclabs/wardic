@@ -307,6 +307,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - `reducedMotion` and `skipAnimations`, its tree's, read at each Retarget over its Environment's;
       - `given`, its Environment's own per ward, handed to its setup, its watchers and `targeted` unread. The page's is `DomWard.Given`: `transformPagePoint`, its layout group, its element style, its own Features, and a Reorder item's drag and layout pieces.
 
+      - `enter`, `false` for a ward with no entrance (PR 4's Q8): its first start is at its `animate`, through the path a presence's held first render takes, its `initial` still where it leaves to and enters from as it's shown again. A `fresh` attach starts from its `initial`. The hooks' `enter: false` is it;
       - `reactivity`, its own (PR 4's Q35): what its triggers, memos, signals and watches are made with, its variant node's and its setups' among them (`SetupAt.reactivity`), its Environment's where none is given. A binding gives one under a scope of the ward's own, a Solid owner, so what the ward made ends with it. An Environment's own loads, which outlive a ward, stay on the Environment's.
     - **Code that arrives late:** a ward whose gesture, drag or layout code hasn't loaded starts without it and takes it once it lands, as the hooks' `features.pending` does. A page's first frame never waits.
       - Where the provider gives none, the page brings a Feature from inside the ward the first time one needs it (3b's Q22: dom's own table of loads, one load a page).

@@ -413,6 +413,12 @@ export interface MakeOptions {
    * it made ends with it, as its binding's own scope for it ends. Its Environment's where none is given.
    */
   readonly reactivity?: Reactivity.Reactivity | undefined
+  /**
+   * `false`: it has no entrance. Its first Subject starts where its `animate` is, as one a presence holds at
+   * its first render does, with its `initial` still where it leaves to and enters from as it's shown again.
+   * A `fresh` attach starts from its `initial`.
+   */
+  readonly enter?: boolean | undefined
 }
 
 /** What an attach says. */
@@ -525,6 +531,16 @@ const startOf = (state: State, blocked: boolean): Spine.Start => {
   const begun = Spine.startOf(state.view, state.parent, blocked, state.reactivity.untrack)
   Spine.reportStart(state.failures, begun)
   return begun
+}
+
+/**
+ * Whether its first start is where its `animate` is: it has no entrance, or its presence holds the first
+ * render's Subjects there, read untracked.
+ */
+// #1124's PR 4, Q8: `enter: false` takes the path a presence's blocked first render takes.
+const blockedAtMake = (options: MakeOptions, reactivity: Reactivity.Reactivity): boolean => {
+  if (options.enter === false) return true
+  return reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence))
 }
 
 /** Its start now, and its Snapshot from there: what a `fresh` attach begins at, from its `initial` as one after the first render's. */
@@ -968,9 +984,10 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   const ward = Object.create(Proto) as Ward
   Object.defineProperty(ward, STATE, { value: state })
   runBehaviours(ward, state, context as Context.Context<never>)
-  // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts
-  // there: read now, in the render it's made in, for its start whenever that's worked out.
-  state.blocked = reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence))
+  // With no entrance, or under a presence holding its first render's Subjects at their `animate`
+  // (`initial={false}`), it starts there: read now, in the render it's made in, for its start whenever
+  // that's worked out.
+  state.blocked = blockedAtMake(options, reactivity)
   // Its place among the wards it leads and follows: the ward it follows', which is that ward's first need,
   // else its tree's. A follower takes its place with its leader now, so its leader counts it from its first
   // Retarget, as it would a ward whose node was made now.

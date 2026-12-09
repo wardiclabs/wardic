@@ -450,6 +450,7 @@ const MEMBERS: object = Object.create(Function.prototype, {
 interface StartingConfig extends WardConfig.WardConfig {
   readonly style?: object | string | undefined
   readonly follow?: unknown
+  readonly enter?: boolean | undefined
 }
 
 /** Its runes as one config, each key read across them as core reads it. */
@@ -523,11 +524,13 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const follow = coreOf(leader)
   const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
 
-  // Where it starts, as core works it out: what its Starting style draws.
-  const presenceBlocks = PresenceRecord.presenceBlocksInitial(presence)
+  // Where it starts, as core works it out: what its Starting style draws. At its `animate` with no entrance
+  // (`enter: false`, Q8), or under a presence that holds its first render there.
+  const enter = untrack(() => config.enter)
+  const blocked = Bool.or(enter === false, PresenceRecord.presenceBlocksInitial(presence))
   // What it inherits names from, as its node will: its leader's or its tree's for a Variant child, else nothing.
   const inherited = untrack(() => VariantTree.inheritedContext(config, parent))
-  const start = untrack(() => Spine.startOf(config as Config.SpineConfig, inherited, presenceBlocks, untrack))
+  const start = untrack(() => Spine.startOf(config as Config.SpineConfig, inherited, blocked, untrack))
   const template = untrack(() => config.transformTemplate)
   // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
   const tag = options.tag
@@ -562,6 +565,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       follow,
       parent,
       presence: presence as Ward.MakeOptions["presence"],
+      enter,
       reducedMotion,
       skipAnimations,
       id,

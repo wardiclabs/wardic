@@ -30,6 +30,8 @@
 // - SO14: a `show` ward with `inherit: false` takes none of its leader's names, where one without it does.
 // - SO15: a `show` ward's `lifted` has its `whileDrag` on while it's lifted.
 // - SO16: a `show` ward's layout measures call its `onBeforeLayoutMeasure`, then its `onLayoutMeasure` with its box.
+// - SO17: a `show` ward with `enter: false` starts at its `animate` with no entrance, leaves to its `initial`, and
+//   enters from it as it's shown again; one whose element the page takes away and draws again enters it afresh.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -696,6 +698,76 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     flush()
     await until(() => calls.includes("measured 30"), 2000, "measured as it moved")
     expect(calls.indexOf("before"), "the first before the second").toBeLessThan(calls.indexOf("measured 30"))
+    unmount()
+  })
+
+  it("SO17: a show ward with enter false starts at its animate with no entrance, leaves to its initial, and enters from it as it's shown again", async () => {
+    const [open, setOpen] = createSignal(true)
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard({ show: open, enter: false, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(opacityOf(piece), "at its animate from its first render").toBe(1)
+    let entered = false
+    for (let i = 0; i < 6; i++) {
+      await raf()
+      if (opacityOf(piece) < 0.99) entered = true
+    }
+    expect(entered, "with no entrance").toBe(false)
+    setOpen(false)
+    flush()
+    await until(() => !ward.mounted(), 2000, "its exit landed")
+    expect(near(piece, 0), "at its initial").toBe(true)
+    setOpen(true)
+    flush()
+    await until(
+      () => {
+        const now = opacityOf(piece)
+        if (now > 0.05 && now < 0.95) entered = true
+        return now > 0.99
+      },
+      2000,
+      "shown again",
+    )
+    expect(entered, "it entered from its initial").toBe(true)
+    unmount()
+  })
+
+  it("SO17: a show ward with enter false whose element the page takes away and draws again enters it afresh, from its initial", async () => {
+    const [open, setOpen] = createSignal(true)
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard({ show: open, enter: false, initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      return (
+        <Show when={ward.mounted()}>
+          <div class="so-piece" data-piece {...ward} />
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    expect(opacityOf(host.querySelector<HTMLElement>("[data-piece]")!), "at its animate from its first render").toBe(1)
+    setOpen(false)
+    flush()
+    await until(() => host.querySelector("[data-piece]") === null, 2000, "taken away once its exit landed")
+    setOpen(true)
+    flush()
+    const again = host.querySelector<HTMLElement>("[data-piece]")!
+    const first = opacityOf(again)
+    await until(() => opacityOf(again) > 0.99, 2000, "shown again")
+    expect(first, "drawn again at its initial").toBeLessThan(0.05)
     unmount()
   })
 })

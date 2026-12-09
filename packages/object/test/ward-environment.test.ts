@@ -706,6 +706,41 @@ describe("G22: under a presence that holds its first render at `animate`", () =>
   })
 })
 
+describe("G30: a ward with no entrance", () => {
+  it("made with `enter: false`, its first Subject starts where its `animate` is, with nothing to animate; one made without starts from its `initial`, and so does a fresh attach", async () => {
+    const { make, box, frames } = environment()
+    const rune = { initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }
+    const ward = make(rune, { enter: false })
+    const first = box("a")
+    Ward.attachUnsafe(ward, first)
+    const entering = box("b")
+    Ward.attachUnsafe(make(rune), entering)
+    await frames(1)
+    expect(first.x).toBe(10)
+    expect(entering.x).toBeLessThan(10)
+    const next = box("c")
+    Ward.attachUnsafe(ward, next, { fresh: true })
+    await frames(1)
+    expect(next.x).toBeLessThan(10)
+  })
+
+  it("its `initial` is still where it leaves to, and where it enters from as it's shown again", async () => {
+    const { make, box, frames } = environment()
+    let on = true
+    const subject = box("a")
+    Ward.attachUnsafe(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { enter: false }), subject)
+    await frames(1)
+    expect(subject.x).toBe(10)
+    on = false
+    await frames(10)
+    expect(subject.x).toBe(0)
+    on = true
+    await frames(1)
+    expect(subject.x).toBeGreaterThan(0)
+    expect(subject.x).toBeLessThan(10)
+  })
+})
+
 describe("G23: a callback that throws", () => {
   it("one whose read throws is reported as a callback's throw, and the callbacks after it are still called", async () => {
     const { reactivity } = testReactivity()
