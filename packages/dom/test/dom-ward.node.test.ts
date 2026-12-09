@@ -46,5 +46,6 @@ describe("D10: types", () => {
     expectTypeOf(ward.dragging).toEqualTypeOf<() => boolean>()
     expectTypeOf<Ward.Events<DomWard.Takes>["hoverStart"]["point"]>().toEqualTypeOf<{ readonly x: number; readonly y: number }>()
     expectTypeOf<Ward.Events<DomWard.Takes>["layoutComplete"]>().toEqualTypeOf<Ward.SubjectEvent>()
+    expectTypeOf<Ward.Events<DomWard.Takes>["ready"]>().toEqualTypeOf<Ward.SubjectEvent>()
   })
 })

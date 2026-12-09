@@ -14,7 +14,8 @@
  * - **Each element's setup:** its Live values in `style`, where each key starts, its writes through the
  *   gate with its `onUpdate` and its Appear handoff, and what its spine takes of the page's own.
  * - **Its gestures:** hover, press, focus, in view and pan, each through its Feature, loaded from inside
- *   the ward the first time one needs it where the provider doesn't give it.
+ *   the ward the first time one needs it where the provider doesn't give it. Its `ready` is told once
+ *   every Feature its ward asks for is there.
  * - **A callback in its runes** (`onHoverStart`, `onTap`…) hears its gesture's events, as Motion's are
  *   called; one that throws is reported, and the gesture goes on.
  * - **Off show,** an element is `display: none`, and on show again as it was.
@@ -56,6 +57,7 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -146,11 +148,20 @@ export interface LayoutEvents {
   readonly layoutComplete: Ward.SubjectEvent
 }
 
-/** What the page takes: its gestures, its pointer events' own fields, and its layout's events. */
+/**
+ * The events of the page's own: its layout's, and `ready`, told once every Feature its ward asks for is on
+ * the page, so its gestures, its drag and its layout work from there on. A ward that asks for none is ready
+ * as it's attached, and a load that fails counts. Told once an attach.
+ */
+export interface PageEvents extends LayoutEvents {
+  readonly ready: Ward.SubjectEvent
+}
+
+/** What the page takes: its gestures, its pointer events' own fields, and its own events. */
 export interface Takes {
   readonly words: "hover" | "press" | "focus" | "inView" | "pan" | "drag"
   readonly extra: Extra
-  readonly events: LayoutEvents
+  readonly events: PageEvents
 }
 
 /** A ward of the page. */
@@ -229,6 +240,11 @@ const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity,
   }
   const provided = page.features.services()
   if (GestureFeatures.hasService(provided, keyOf(word))) return provided
+  return broughtOf(page, word, reactivity).services()
+}
+
+/** `word`'s Feature as the page's wards bring it: its load started the first time one asks for it. */
+const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity): Feature.Own => {
   const asked = UndefinedOr.match(ASKED.get(page.registry), {
     onDefined: identity,
     onUndefined: () => {
@@ -238,14 +254,23 @@ const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity,
     },
   })
   const known = asked.get(word)
-  if (Predicate.isNotUndefined(known)) return known.services()
+  if (Predicate.isNotUndefined(known)) return known
   const own = Feature.ownOf(page.registry.build, LOADS[word], (cause) => page.runtime.runFork(CoreReport.failure(LOAD_FAILED, cause)), {
     reactivity,
     server: false,
     onCleanup: page.registry.onEnd,
   })
   asked.set(word, own)
-  return own.services()
+  return own
+}
+
+/**
+ * Whether `word`'s Feature is there for a ward, tracked: given, provided or brought, or its load over. A
+ * load that failed counts, as its gesture stays off.
+ */
+const arrived = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): boolean => {
+  if (GestureFeatures.hasService(servicesOf(page, word, reactivity, given), keyOf(word))) return true
+  return !broughtOf(page, word, reactivity).pending()
 }
 
 /** Each gesture's Feature key. */
@@ -550,6 +575,7 @@ const setupOf =
       },
     )
     const layout = layoutOf(page, reactivity, state, view, at, commits)
+    const ready = readinessOf(page, reactivity, element, at, given, view)
     const popping = poppingOf(page, reactivity, element, view)
     const stopInput = inputOf(page, reactivity, element, given)
     // A keyboard lift, a Reorder item's (ADR-0037): its `whileDrag` on while a key holds it, as a drag has it.
@@ -563,10 +589,12 @@ const setupOf =
         state.spine = spine
         spine.follow(now)
         layout.join()
+        ready.start()
       },
       exiting: popping.exiting,
       lifted,
       stop: () => {
+        ready.stop()
         popping.stop()
         stopInput()
         stopStyle()
@@ -576,6 +604,48 @@ const setupOf =
       },
     }
   }
+
+// --- Its readiness ---------------------------------------------------------------
+
+/**
+ * An element's `ready`, told through its ward's feed once every Feature the ward asks for is there: the
+ * Features its binding gave it landed, each gesture its runes, its reads and its listeners ask for, and its
+ * layout's where it wants a layout node. Told at once where they're there as its spine is made, else as
+ * the last of them lands; once an attach.
+ */
+// #1124's PR 4, Q33 (ADR-0078 decision 11): the hooks' `when("ready")`, the page's own event.
+const readinessOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, at: Ward.SetupAt, given: Given, view: () => PageConfig) => {
+  const missing = (word: Ward.Word): boolean => {
+    if (!isGesture(word)) return false
+    return !arrived(page, word, reactivity, given)
+  }
+  const now = (): boolean => {
+    const own = given.features
+    if (Predicate.isNotUndefined(own)) {
+      if (own.pending()) return false
+    }
+    if (Iter.some(at.asked, missing)) return false
+    if (!Feature.wantsLayoutNode(view())) return true
+    return arrived(page, "layout", reactivity, given)
+  }
+  const tell = (): void => at.feed.tell("ready", { subject: element })
+  let stop: () => void = constVoid
+  return {
+    start: (): void => {
+      if (reactivity.untrack(now)) {
+        tell()
+        return
+      }
+      stop = reactivity.watch(now, (ready) => {
+        if (!ready) return
+        stop()
+        stop = constVoid
+        tell()
+      })
+    },
+    stop: (): void => stop(),
+  }
+}
 
 // --- Its input -------------------------------------------------------------------
 

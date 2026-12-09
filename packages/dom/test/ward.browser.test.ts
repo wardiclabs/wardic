@@ -41,7 +41,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D16), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D24), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -897,5 +897,68 @@ describe("D23: a ward's own skipped animations", () => {
     await frames(3)
     expect(told).toEqual(["transitionEnd"])
     expect(drawn(element, "x")).toBeGreaterThan(90)
+  })
+})
+
+describe("D24: `ready`", () => {
+  /** Frames until `done`, for a Feature's chunk that arrives a task or two later. */
+  const until = async (frames: (n: number) => Promise<void>, done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 50; i++) {
+      if (done()) return
+      await frames(1)
+    }
+  }
+
+  it("is told as a ward that asks for no Feature is attached, and once the Feature one asked for has arrived: once", async () => {
+    const { context, frames } = harness()
+    const [still, dragged] = [box(), box()]
+    const told: Array<string> = []
+    const plain = DomWard.makeUnsafe({ animate: { x: 1 } }, context)
+    const dragging = DomWard.makeUnsafe({ drag: true }, context)
+    Ward.on(plain, "ready", (event) => told.push(`plain ${event.subject === still}`))
+    Ward.on(dragging, "ready", (event) => told.push(`dragged ${event.subject === dragged}`))
+    Ward.attachUnsafe(plain, still)
+    expect(told).toEqual(["plain true"])
+    Ward.attachUnsafe(dragging, dragged)
+    expect(told, "its drag still on its way").toEqual(["plain true"])
+    await until(frames, () => told.length > 1)
+    expect(told).toEqual(["plain true", "dragged true"])
+    await frames(3)
+    expect(told.length, "told once").toBe(2)
+  })
+
+  it("waits for a gesture a listener asked for, and for the Features its binding gave it to arrive", async () => {
+    const h = harness()
+    const [listened, given] = [box(), box()]
+    const told: Array<string> = []
+    const tapped = DomWard.makeUnsafe({}, h.context)
+    Ward.on(tapped, "tap", constVoid)
+    Ward.on(tapped, "ready", () => told.push("listened"))
+    const loading = { held: true }
+    const section: Feature.FeatureSection = { services: () => h.page.registry.build([hover]), pending: () => loading.held, strict: false }
+    const own = DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context, { given: { features: section } })
+    Ward.on(own, "ready", () => told.push("given"))
+    Ward.attachUnsafe(tapped, listened)
+    Ward.attachUnsafe(own, given)
+    expect(told).toEqual([])
+    await until(h.frames, () => told.length > 0)
+    expect(told, "the press it listens for has arrived; the load it was given is still on its way").toEqual(["listened"])
+    loading.held = false
+    await h.frames(1)
+    expect(told).toEqual(["listened", "given"])
+  })
+
+  it("is told at once on a page that gives the Features a ward asks for; a layout waits for its own", async () => {
+    const { context, frames } = harness([drag, hover])
+    const told: Array<string> = []
+    const ward = DomWard.makeUnsafe({ drag: true, whileHover: { x: 1 } }, context)
+    const laidOut = DomWard.makeUnsafe({ layout: true }, context)
+    Ward.on(ward, "ready", () => told.push("ready"))
+    Ward.on(laidOut, "ready", () => told.push("laid out"))
+    Ward.attachUnsafe(ward, box())
+    Ward.attachUnsafe(laidOut, box())
+    expect(told).toEqual(["ready"])
+    await until(frames, () => told.length > 1)
+    expect(told).toEqual(["ready", "laid out"])
   })
 })

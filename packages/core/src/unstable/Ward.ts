@@ -129,6 +129,11 @@ export interface SetupAt {
    * Nothing, taken while it isn't leaving.
    */
   readonly hold: () => () => void
+  /**
+   * The gestures the ward asks for: its runes', its reads' and its listeners', growing as they ask. What
+   * an Environment that brings a gesture's code late waits for, its own words aside.
+   */
+  readonly asked: ReadonlySet<Word>
 }
 
 /**
@@ -1052,6 +1057,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     skipAnimations: state.skipAnimations,
     recordFrame: (values) => recordFrame.current(values),
     hold: () => holdOf(state, exitLanded),
+    asked: state.wanted,
   })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)

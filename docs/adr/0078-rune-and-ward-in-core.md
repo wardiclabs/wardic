@@ -239,7 +239,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       Only those the Environment takes exist, by type (decision 10). A listener asks for its word as a `while` key does: `Ward.on(ward, "tap", f)` watches the press.
     - **An Environment's own words have events of their own** (3b's Q5, Q33), typed by its `Takes` and told through each Subject's setup's `Feed` (decision 13). The page's are:
       - `layoutStart` and `layoutComplete`, `layout` being the page's word and none of core's;
-      - `ready`, told once every Feature the ward's own runes use is on the page, as the hooks' `when("ready")` waits for. `DomWard` tells it through its feed from PR 4's first commit.
+      - `ready`, told once every Feature the ward's own runes use is on the page, as the hooks' `when("ready")` waits for. `DomWard` tells it through its feed (PR 4's Q33), once an attach: as the spine is made where everything is there, else as the last lands. It waits for the gestures the ward asks for, its runes', its reads' and its listeners' (`SetupAt.asked`), its layout's where it wants a layout node, and the Features its binding gave it; a load that fails counts. Keeping it for a listener that comes after is the binding's.
 
       Amended at 3b's Q33: `ready` was listed with core's, but only an Environment that loads code late has anything to wait for.
     - **`settled` says what landed** (3b's Q26): `{ subject, definition, target, gestures }`.
@@ -279,7 +279,8 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - `parent`, the context the ward inherits names and its default transition from (its variant node's), which a layout node's transition reads;
       - `id`, its gate id, and `recordFrame`, which tells its presence's record a frame written past the spine, a drag's;
       - `reducedMotion` and `skipAnimations`, the ward's own, its tree's else its Environment's, read where they're used: the page's layout node and its drag's release read them (3b's review, c3);
-      - `hold`, a hold on the leave under way (below).
+      - `hold`, a hold on the leave under way (below);
+      - `asked`, the gestures the ward asks for, growing as they're asked: what the page's `ready` waits for (PR 4's Q33).
 
       It returns a `SubjectSetup`:
       - `links`, where each key starts, and `entry` and `registered`, its gate entry and values, where it writes its start itself;
