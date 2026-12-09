@@ -48,6 +48,10 @@
  *   cycle fails above 1 KB per element, a leak already on the base included. Solid 2's Reorder items
  *   left 8.7 KB each for two days, reported and unread.
  *
+ * - **Hooks gate** (#1124's PR 4, Q3): on Solid 2, when both sides have its hooks, `page-v2.tsx`'s `?kind=hooks`,
+ *   N hooks wards (`createWard` with nothing set up, the `wardic` page's fade, `whileHover`, `whileTap` and a
+ *   `show`), head against base: its warm tasks, its bytes, and as `?kind=retained-hooks` what it keeps and
+ *   leaves, each gated as the `wardic` page's are. The switch onto core's ward moves these first.
  * - **Layout gate** (#385): the `layout` page, #383's tree of 1,331 `layout` wards, per side and
  *   binding with the others, paired. Per scene (page, list, item, scaled; see `page.tsx`), the
  *   `animateLayout` call (its Measure pass) and its frames' median fail as a task does, and so does
@@ -196,6 +200,8 @@ type Kind =
   | "hook-parts-10-made"
   | "presence"
   | "hook-rows"
+  | "hooks"
+  | "retained-hooks"
   | "wardic"
   | "plain"
   | "live"
@@ -227,6 +233,8 @@ const TASKS = ["mount", "retarget", "restRetarget", "unmount"] as const
 const V2_WARDS = ["packages/solid/src/ward.tsx", "packages/solid/src/unstable/v2/ward.tsx"]
 /** Whether `commit` (the working tree when undefined) has the Solid 2 binding. */
 const hasV2 = (commit: string | undefined): boolean => V2_WARDS.some((path) => commitHas(commit, path))
+/** Whether `commit` (the working tree when undefined) has Solid 2's hooks, `?kind=hooks`'s `createWard` (probe: hooks-first). */
+const hasHooks = (commit: string | undefined): boolean => commitHas(commit, "packages/solid/src/hooks/index.ts")
 
 /** Whether `commit` (the working tree when undefined) has what `since` brought: it is `since`, or after it. */
 const hasSince = (since: string | undefined, commit: string | undefined): boolean => {
@@ -281,6 +289,8 @@ const runSolid1 = Bool.or(headAlone, bindingArg !== "2")
 const wantSolid2 = Bool.and(Bool.not(Bool.some([liveMode, batchMode, batchFramesMode, reorderBatchMode])), Bool.or(Bool.or(v2Mode, hooksMode), bindingArg !== "1"))
 // The Solid 2 page, head against base (#259), when both have the binding; `--v2`'s head alone.
 const runSolid2 = Bool.and(wantSolid2, Bool.and(hasV2(headCommit), Bool.or(headAlone, hasV2(baseCommit))))
+// The hooks' page in the default run (#1124's PR 4, Q3): Solid 2's, head against base, when both have the hooks.
+const runHooks = Bool.and(Bool.and(runSolid2, Bool.not(headAlone)), Bool.and(hasHooks(headCommit), hasHooks(baseCommit)))
 const headScript = await bundle("head", headCommit, headDeps)
 const baseScript = await Bool.match(headAlone, { onTrue: () => Promise.resolve(headScript), onFalse: () => bundle("base", baseCommit, baseDeps) })
 const v2HeadScript = await Bool.match(runSolid2, { onTrue: () => bundle("v2Head", headCommit, headDeps), onFalse: () => Promise.resolve("") })
@@ -309,8 +319,8 @@ const runPage = async (side: Side, kind: Kind, query = ""): Promise<ReadonlyArra
   return out
 }
 
-/** What one `wardic` page, or a feature page, of `side`'s build allocates over its rounds, in bytes per element per round. */
-const allocatedPage = async (side: Side, kind: "wardic" | FeatureKind = "wardic"): Promise<number> => {
+/** What one `wardic` page, the hooks' page or a feature page of `side`'s build allocates over its rounds, in bytes per element per round. */
+const allocatedPage = async (side: Side, kind: "wardic" | "hooks" | FeatureKind = "wardic"): Promise<number> => {
   const { page, errors } = await openPage(side, kind)
   const { bytes } = await sampled(page, () => runRounds(page))
   await page.close()
@@ -355,7 +365,7 @@ interface Retained {
   readonly left: number
 }
 
-const retainedPage = async (side: Side, kind: RetainedKind): Promise<Retained> => {
+const retainedPage = async (side: Side, kind: RetainedKind | "retained-hooks"): Promise<Retained> => {
   const { page, errors } = await openPage(side, kind)
   const cdp = await page.context().newCDPSession(page)
   const call = (name: "mount" | "unmount"): Promise<void> =>
@@ -811,7 +821,7 @@ console.log(
 )
 console.log(
   `bindings: ${Arr.join(
-    Arr.filter([when(runSolid1, "Solid 1"), when(runSolid2, "Solid 2"), when(Bool.and(wantSolid2, Bool.not(runSolid2)), "(Solid 2 skipped: no binding on one side)")], (x) => x.length > 0),
+    Arr.filter([when(runSolid1, "Solid 1"), when(runSolid2, "Solid 2"), when(runHooks, "Solid 2's hooks"), when(Bool.and(runSolid2, Bool.not(runHooks)), "(the hooks' page skipped: no hooks on one side)"), when(Bool.and(wantSolid2, Bool.not(runSolid2)), "(Solid 2 skipped: no binding on one side)")], (x) => x.length > 0),
     ", ",
   )}\n`,
 )
@@ -862,9 +872,14 @@ const emptyFeatures = <A>(): Record<FeatureKind, Record<"base" | "head", Array<A
   tapped: { base: [], head: [] },
 })
 const featureRuns: Record<Binding, Record<FeatureKind, Record<"base" | "head", Array<ReadonlyArray<Round>>>>> = { solid1: emptyFeatures(), solid2: emptyFeatures() }
+// The hooks' page (#1124's PR 4, Q3): its rounds, its bytes and what it keeps, Solid 2's sides.
+const hookRuns: Record<"base" | "head", Array<ReadonlyArray<Round>>> = emptySides()
+const hookAllocated: Record<"base" | "head", Array<number>> = { base: [], head: [] }
+const hookRetained: Record<"base" | "head", Array<Retained>> = { base: [], head: [] }
 for (let r = 0; r < reps; r++) {
   const order = orderOf(r)
   for (const binding of bindings) for (const side of order) runs[binding][side].push(await runPage(SIDES[binding][side], "wardic"))
+  if (runHooks) for (const side of order) hookRuns[side].push(await runPage(SIDES.solid2[side], "hooks"))
   for (const binding of bindings) {
     for (const f of featuresOf(binding)) for (const side of featureOrder(f, order)) featureRuns[binding][f.kind][side].push(await runPage(SIDES[binding][side], f.kind))
   }
@@ -879,6 +894,7 @@ const featureAllocated: Record<Binding, Record<FeatureKind, Record<"base" | "hea
 for (let r = 0; r < allocReps; r++) {
   const order = orderOf(r)
   for (const binding of bindings) for (const side of order) allocated[binding][side].push(await allocatedPage(SIDES[binding][side]))
+  if (runHooks) for (const side of order) hookAllocated[side].push(await allocatedPage(SIDES.solid2[side], "hooks"))
   for (const binding of bindings) {
     for (const f of featuresOf(binding)) for (const side of featureOrder(f, order)) featureAllocated[binding][f.kind][side].push(await allocatedPage(SIDES[binding][side], f.kind))
   }
@@ -895,6 +911,7 @@ for (let r = 0; r < retainedReps; r++) {
   for (const binding of bindings) {
     for (const kind of RETAINED_KINDS) for (const side of order) retained[binding][kind][side].push(await retainedPage(SIDES[binding][side], kind))
   }
+  if (runHooks) for (const side of order) hookRetained[side].push(await retainedPage(SIDES.solid2[side], "retained-hooks"))
   process.stderr.write(`retained ${r + 1}/${retainedReps}\r`)
 }
 await browser.close()
@@ -955,55 +972,85 @@ const featureReport = (binding: Binding): boolean => {
   return fails
 }
 
-let failed = false
-for (const binding of bindings) {
-  const pages = runs[binding]
-  console.log(`== ${TITLES[binding]}\n`)
+/** A page's four tasks, warm (gated) and cold (not), head against base paired per rep: whether a warm one failed. */
+const tasksReport = (pages: Record<"base" | "head", Array<ReadonlyArray<Round>>>): boolean => {
+  let fails = false
   for (const [label, pick, gated] of [["warm", warm, true], ["cold", cold, false]] as const) {
     console.log(`${label} (ms, median across reps; head / base paired per rep: median [p25 – p75])${when(!gated, ", not gated")}`)
     console.log(`  ${"task".padEnd(14)}${"base".padEnd(10)}${"head".padEnd(10)}change`)
     for (const task of TASKS) {
       const ratios = pages.head.map((page, r) => pick(page, task) / pick(pages.base[r]!, task))
-      const fails = gated && quantile(ratios, 0.5) > GATE && quantile(ratios, 0.25) > 1
-      failed ||= fails
+      const failing = gated && quantile(ratios, 0.5) > GATE && quantile(ratios, 0.25) > 1
+      fails ||= failing
       console.log(
         `  ${task.padEnd(14)}${median(pages.base.map((page) => pick(page, task))).toFixed(1).padEnd(10)}` +
           `${median(pages.head.map((page) => pick(page, task))).toFixed(1).padEnd(10)}` +
-          `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]${when(fails, "  FAIL")}`,
+          `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]${when(failing, "  FAIL")}`,
       )
     }
     console.log("")
   }
-  const bytes = allocated[binding]
+  return fails
+}
+
+/** A page's bytes per element per round, head against base paired per rep: whether it failed. */
+const bytesReport = (bytes: Record<"base" | "head", Array<number>>): boolean => {
   const allocRatios = bytes.head.map((b, r) => b / bytes.base[r]!)
   const allocFails = quantile(allocRatios, 0.5) > GATE && quantile(allocRatios, 0.25) > 1
-  failed ||= allocFails
   console.log("allocated (KB per element per round, tasks and frames; head / base paired per rep: median [p25 – p75])")
   console.log(`  ${"".padEnd(14)}${"base".padEnd(10)}${"head".padEnd(10)}change`)
   console.log(
     `  ${"bytes".padEnd(14)}${(median(bytes.base) / 1024).toFixed(1).padEnd(10)}${(median(bytes.head) / 1024).toFixed(1).padEnd(10)}` +
       `${percent(quantile(allocRatios, 0.5))} [${percent(quantile(allocRatios, 0.25))} – ${percent(quantile(allocRatios, 0.75))}]${when(allocFails, "  FAIL")}\n`,
   )
+  return allocFails
+}
+
+/** What a retained page keeps per element, head against base paired per rep, as a row labelled `label`: whether it failed. */
+const keptRow = (label: string, held: Record<"base" | "head", Array<Retained>>): boolean => {
+  const keptRatios = held.head.map((h, r) => h.kept / held.base[r]!.kept)
+  const keptFails = quantile(keptRatios, 0.5) > GATE && quantile(keptRatios, 0.25) > 1
+  console.log(
+    `  ${label.padEnd(14)}${(median(held.base.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}${(median(held.head.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}` +
+      `${percent(quantile(keptRatios, 0.5))} [${percent(quantile(keptRatios, 0.25))} – ${percent(quantile(keptRatios, 0.75))}]${when(keptFails, "  FAIL")}`,
+  )
+  return keptFails
+}
+
+/** What a retained page's unmount leaves per element, as a row labelled `label`: whether the head's passed the ceiling. */
+const leftRow = (label: string, held: Record<"base" | "head", Array<Retained>>): boolean => {
+  const left = median(held.head.map((h) => h.left))
+  const leftFails = left > LEFT_CEILING
+  console.log(`  ${label.padEnd(14)}${(median(held.base.map((h) => h.left)) / 1024).toFixed(2).padEnd(10)}${(left / 1024).toFixed(2)}${when(leftFails, "  FAIL")}`)
+  return leftFails
+}
+
+/**
+ * The hooks' page (#1124's PR 4, Q3), Solid 2's: its tasks, its bytes and what it keeps and leaves, gated as
+ * the `wardic` page's are. Whether one failed.
+ */
+const hooksReport = (): boolean => {
+  console.log(`\nhooks (${n} createWard elements: a fade, whileHover, whileTap and a show; ?kind=hooks)\n`)
+  const tasksFail = tasksReport(hookRuns)
+  const bytesFail = bytesReport(hookAllocated)
   console.log("retained (KB per element at rest; head / base paired per rep: median [p25 – p75])")
   console.log(`  ${"".padEnd(14)}${"base".padEnd(10)}${"head".padEnd(10)}change`)
-  for (const [kind, label] of RETAINED_ROWS) {
-    const held = retained[binding][kind]
-    const keptRatios = held.head.map((h, r) => h.kept / held.base[r]!.kept)
-    const keptFails = quantile(keptRatios, 0.5) > GATE && quantile(keptRatios, 0.25) > 1
-    failed ||= keptFails
-    console.log(
-      `  ${label.padEnd(14)}${(median(held.base.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}${(median(held.head.map((h) => h.kept)) / 1024).toFixed(2).padEnd(10)}` +
-        `${percent(quantile(keptRatios, 0.5))} [${percent(quantile(keptRatios, 0.25))} – ${percent(quantile(keptRatios, 0.75))}]${when(keptFails, "  FAIL")}`,
-    )
-  }
+  const keptFails = keptRow("hooks ward", hookRetained)
   console.log(`\nleft after the unmount (KB per element, median across reps), gated: the head at most ${(LEFT_CEILING / 1024).toFixed(0)} KB`)
-  for (const [kind, label] of RETAINED_ROWS) {
-    const held = retained[binding][kind]
-    const left = median(held.head.map((h) => h.left))
-    const leftFails = left > LEFT_CEILING
-    failed ||= leftFails
-    console.log(`  ${label.padEnd(14)}${(median(held.base.map((h) => h.left)) / 1024).toFixed(2).padEnd(10)}${(left / 1024).toFixed(2)}${when(leftFails, "  FAIL")}`)
-  }
+  const leftFails = leftRow("hooks ward", hookRetained)
+  return Bool.some([tasksFail, bytesFail, keptFails, leftFails])
+}
+
+let failed = false
+for (const binding of bindings) {
+  console.log(`== ${TITLES[binding]}\n`)
+  failed = Bool.or(tasksReport(runs[binding]), failed)
+  failed = Bool.or(bytesReport(allocated[binding]), failed)
+  console.log("retained (KB per element at rest; head / base paired per rep: median [p25 – p75])")
+  console.log(`  ${"".padEnd(14)}${"base".padEnd(10)}${"head".padEnd(10)}change`)
+  for (const [kind, label] of RETAINED_ROWS) failed = Bool.or(keptRow(label, retained[binding][kind]), failed)
+  console.log(`\nleft after the unmount (KB per element, median across reps), gated: the head at most ${(LEFT_CEILING / 1024).toFixed(0)} KB`)
+  for (const [kind, label] of RETAINED_ROWS) failed = Bool.or(leftRow(label, retained[binding][kind]), failed)
   // The projection engine's page (#385): each scene's Measure pass and frames, warm, and the bytes per frame.
   const layout = layoutRuns[binding]
   const sceneWarm = (page: ReadonlyArray<LayoutRound>, scene: Scene, task: (typeof SCENE_TASKS)[number] | "frames"): number =>
@@ -1035,6 +1082,7 @@ for (const binding of bindings) {
   )
   // Not `||=`: the feature pages report whether or not a table above failed.
   failed = Bool.or(featureReport(binding), failed)
+  if (Bool.and(binding === "solid2", runHooks)) failed = Bool.or(hooksReport(), failed)
   console.log("")
 }
 

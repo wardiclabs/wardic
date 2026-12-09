@@ -10,6 +10,10 @@
  * `--reorder` (probe: hooks-first, the Reorder round): `?kind=reorder-group` is `page.tsx`'s Reorder group,
  * on this binding, timed head against base.
  *
+ * `?kind=hooks` (#1124's PR 4, Q3), in the default run: N hooks wards (`createWard`, nothing set up), each
+ * with the `wardic` page's fade, `whileHover`, `whileTap` and a `show`, timed, sampled and, as
+ * `?kind=retained-hooks`, read for what they keep, head against base.
+ *
  * `--features` (#460 Q3): `page.tsx`'s feature pages on this binding (`?kind=keyframes`, `auto`,
  * `transition-end`), and two of its own:
  * - `?kind=ward`: the `wardic` page's elements as wards, each spread on a `div`;
@@ -23,7 +27,7 @@ import { type AnimateLayout, colors, domAnimation, Reorder, useAnimateLayout, us
 import { AnimatePresence } from "@wardic/solid/presence"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
-import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"
+import { createRune, createWard, elements, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createContext, createSignal, flush, For, isPending, Show } from "solid-js"
@@ -544,6 +548,39 @@ const HookRows = () => {
   const list = hooks.createWards(rows, FADE)
   return <For each={list()}>{(row) => <div class="b" {...row()} />}</For>
 }
+// `?kind=hooks` (#1124's PR 4, Q3): the hooks' own-show wards, the first the switch onto core's ward moves,
+// gated head against base in the default run. Each a `createWard` with nothing set up, as an app's is: the
+// `wardic` page's fade, a hover and a press (their Features brought by the wards), and a `show` that stays on,
+// its element under `<Show when={card.mounted()}>`. Nothing hovers or presses them: their recognizers start.
+const [visible] = createSignal(true)
+const GESTURES = { whileHover: { opacity: 0.9 }, whileTap: { opacity: 0.8 } } as const
+const HooksBox = () => {
+  const card = createWard(boxConfig(), GESTURES, { show: visible })
+  return (
+    <Show when={card.mounted()}>
+      <div class="b" {...card()} />
+    </Show>
+  )
+}
+const Hooks = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HooksBox />}</For>
+  </Show>
+)
+/** `?kind=retained-hooks`: the same wards fading in to rest, for the retained gate's heap readings. */
+const RetainedHooksBox = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, GESTURES, { show: visible })
+  return (
+    <Show when={card.mounted()}>
+      <div class="b" {...card()} />
+    </Show>
+  )
+}
+const RetainedHooks = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <RetainedHooksBox />}</For>
+  </Show>
+)
 const pages = {
   "instance-ward": InstanceWards,
   "hook-ward": HookWards,
@@ -563,6 +600,8 @@ const pages = {
   "hook-parts-10-made": HookParts10Made,
   presence: Presence,
   "hook-rows": HookRows,
+  hooks: Hooks,
+  "retained-hooks": RetainedHooks,
   wardic: Wardic,
   keyframes: Keyframes,
   auto: Auto,
