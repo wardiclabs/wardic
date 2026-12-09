@@ -55,7 +55,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { coreWardOf, isCoreHookWard } from "./core-ward.ts"
+import { coreElementOf, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -913,8 +913,10 @@ const followsOf = (leader: object, follower: Follower): void => {
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
 const hasLayoutId = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
-/** The element `ward` is on now, read once and not followed. */
+/** The element `ward` is on now, read once and not followed: core's ward's own, for one that runs on it. */
 const elementOf = (ward: Ward): HTMLElement | undefined => {
+  const onCore = coreElementOf(ward)
+  if (Predicate.isNotUndefined(onCore)) return untrack(onCore)
   const sensed = sensedOf(ward)
   if (Predicate.isUndefined(sensed)) return undefined
   return untrack(() => sensed.element())
@@ -2624,8 +2626,8 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 
 /**
  * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
- * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, and its
- * own settings. A ward with any other goes through `wardWith`, until its step moves it.
+ * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, its own
+ * settings, and its layout. A ward with any other goes through `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2652,6 +2654,9 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "reducedMotion",
   "skipAnimations",
   "transformPagePoint",
+  "layout",
+  "layoutId",
+  "layoutDependency",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
@@ -2675,6 +2680,83 @@ const mixedExitCheck = (exit: unknown, animate: unknown): void => {
   if (Option.isSome(VariantTarget.exitOver(exit as VariantTarget.Leave, animate as VariantTarget.Shown))) return
   report("WARDIC_EXIT_FORM_MIXED", EXIT_FORM_MIXED)
 }
+
+/**
+ * The `layoutId` twins inside `el`, the element a ward core's ward runs leaves from, handed to their other twins
+ * as it starts to leave, as a `show` ward's are (`poppedOf`'s `handBack`): each twin's ward ended, its element
+ * kept, and the projection bringing them home as leaving Followers of their Leads. `hold` keeps its leave on
+ * until every handover has ended, and while a twin that comes later takes what it still holds. Nothing where
+ * the page has built no layout, and nothing handed for a leave it's shown again from before it's asked.
+ */
+// #1124's PR 4: `poppedOf`'s, for core's wards, whose leave `Ward.hold` holds; it goes with `poppedOf`.
+const handedBack = (system: ReturnType<ReturnType<typeof useBuiltProjection>>, el: HTMLElement, shown: Accessor<boolean>, hold: () => () => void): Leaving => {
+  if (Predicate.isUndefined(system)) return HANDED_NOTHING
+  let live = true
+  let drop: (() => void) | undefined
+  let kept: (() => void) | undefined
+  Arr.forEach(Arr.filter(Arr.fromIterable(TWINS), within(el)), (twin) => twin.end())
+  // Held until it's asked: a twin that may come later in this update is asked about at the task's end (#482).
+  const asking = hold()
+  // Its leave still under way: not let go of, and not shown again.
+  const stillLeaving = (): boolean => {
+    if (!live) return false
+    return !untrack(shown)
+  }
+  const handOver = (): void => {
+    let done = false
+    let release: (() => void) | undefined
+    const handed = system.handBackWithin(
+      el,
+      () => {
+        done = true
+        UndefinedOr.map(release, (free) => free())
+      },
+      true,
+    )
+    if (Bool.and(Option.isSome(handed), !done)) {
+      release = hold()
+      drop = Option.getOrUndefined(handed)
+    }
+    // What it still holds with no other to take it stays a later twin's to take while it's on the page
+    // (ADR-0010 *Amendment (#402)*), and one that does holds it for that handover.
+    kept = system.keepLeaving(el, () => {
+      if (!live) return constVoid
+      return hold()
+    })
+  }
+  const ask = (): void => {
+    if (stillLeaving()) handOver()
+    asking()
+  }
+  Bool.match(system.awaitsTwin(el), { onTrue: () => queueMicrotask(ask), onFalse: ask })
+  return {
+    forget: () => {
+      live = false
+      const end = kept
+      kept = undefined
+      if (Predicate.isNotUndefined(end)) end()
+    },
+    drop: () => {
+      const end = drop
+      drop = undefined
+      if (Predicate.isNotUndefined(end)) end()
+    },
+  }
+}
+
+/**
+ * What leaves with a ward core's ward runs as it starts to leave, from `el`: its followers with an exit of their
+ * own ({@link followersLeaveWith}) and the twins inside it ({@link handedBack}), the page's layout read from
+ * `projection`.
+ */
+const leavingOnCore =
+  (projection: ReturnType<typeof useBuiltProjection>) =>
+  (leader: object, shown: Accessor<boolean>, hold: () => () => void, el: HTMLElement | undefined): Leaving => {
+    followersLeaveWith(leader, shown, hold)
+    if (Predicate.isUndefined(el)) return HANDED_NOTHING
+    // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
+    return untrack(() => handedBack(projection(), el, shown, hold))
+  }
 
 // Module state (#460, Q7): the followers each leader core's ward runs has taken, each once, held weakly by the leader.
 const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
@@ -2748,14 +2830,16 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>): HookWard => 
   const configs = runes as ReadonlyArray<RuneConfig>
   const subject = lastGiven(configs, "subject")
   const onto = UndefinedOr.map(subject, subjectElementOf)
-  const ward = coreWardOf(runes, {
+  const options: CoreWardOptions = {
     features: ownFeaturesOf(begin),
     handed: handedOnCore,
     styled: styledOnCore,
-    leaving: followersLeaveWith,
+    leaving: leavingOnCore(useBuiltProjection()),
     exitChecked: mixedExitCheck,
     tag: tagOn(onto, configs),
-  }) as Ward
+  }
+  // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
+  const ward = wardFor(configs, () => coreWardOf(runes, options) as Ward)
   const given = propKeysOf(runePropsOf(configs))
   const propKeys = addedTo(ward, given)
   withCarrying(carrying(ward, propKeys), propKeys)

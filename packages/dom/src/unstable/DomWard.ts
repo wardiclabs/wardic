@@ -1044,12 +1044,18 @@ const leave = (subject: object): void => {
   element.style.display = "none"
 }
 
-/** An element on show again, as it was. */
-const enter = (subject: object): void => {
-  const element = subject as HTMLElement
-  element.style.display = UndefinedOr.match(DISPLAYS.get(element), { onUndefined: () => "", onDefined: identity })
-  DISPLAYS.delete(element)
-}
+/**
+ * An element on show again, as it was, and the page's layout told: a `layout` element beside it moves out of
+ * its way by animation, as one moves into its space as it goes (`ward-pop.ts`).
+ */
+const enterOn =
+  (page: Page) =>
+  (subject: object): void => {
+    const element = subject as HTMLElement
+    element.style.display = UndefinedOr.match(DISPLAYS.get(element), { onUndefined: () => "", onDefined: identity })
+    DISPLAYS.delete(element)
+    UndefinedOr.map(Keys.projectionIn(page.registry.built()), (projection) => projection.notify())
+  }
 
 /** No Animation scope's watch: a ward's animation from code is its own. */
 const UNWATCHED: Imperative.AnimationWatch = { started: () => undefined, ended: () => undefined }
@@ -1083,7 +1089,7 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
     animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
     restOf: restOfIn(page, options.reactivity),
     leave,
-    enter,
+    enter: enterOn(page),
     diagnostics: options.diagnostics,
   }
 }

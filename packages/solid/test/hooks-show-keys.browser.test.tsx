@@ -16,6 +16,10 @@
 //   at once over its own slow tween, and its own `skipAnimations: false` beats a scope's around it.
 // - SO7: a `show` leader's followers take the name it leaves by, one with a `show` of its own and one with
 //   none, and fade by it while it's on the page.
+// - SO8: a `show` ward that lays out slides into the space a `show` ward above it leaves, out of its way as it
+//   comes back, and down as the one above it grows by its `layoutDependency`.
+// - SO9: a `show` view hands the `layoutId` twins inside it home as it starts to leave, one with a `show` of
+//   its own and one with none, each flying home while the view is still on the page.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import { createSignal, flush, Show, untrack } from "solid-js"
@@ -289,5 +293,142 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
       await movedBy((to, shown) => createWard({ show: shown, animate: () => ({ x: to() }), transition: SLOW, skipAnimations: false }), (piece) => skipping.within(piece)),
       "its own `skipAnimations: false`",
     ).toBeLessThan(30)
+  })
+
+  it("SO8: a show ward that lays out slides into the space a show ward above it leaves, and out of its way as it comes back, by its layoutDependency too", async () => {
+    const [open, setOpen] = createSignal(true)
+    const [tall, setTall] = createSignal(false)
+    const shown = (): boolean => true
+    const Column = (): JSX.Element => {
+      const card = createWard({ show: open, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.1 } })
+      const grows = createWard({ show: shown, layout: true, layoutDependency: tall, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      const below = createWard({ show: shown, layout: true, transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      return (
+        <section>
+          <div data-part="card" {...card}>
+            <div style={{ height: "40px" }} />
+          </div>
+          <div data-part="grows" {...grows}>
+            <div style={{ height: "20px" }} />
+            <Show when={tall()}>
+              <div style={{ height: "40px" }} />
+            </Show>
+          </div>
+          <div data-part="below" {...below}>
+            <div style={{ height: "20px" }} />
+          </div>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Column />)
+    const below = at(host, "below")
+    await settle()
+    /** Whether `el`, on its way `by` pixels down from where it is (up, for a negative `by`), was seen between the two before it got there. */
+    const slidBy = async (el: HTMLElement, by: number): Promise<boolean> => {
+      const from = el.getBoundingClientRect().top
+      const to = from + by
+      let between = false
+      await until(
+        () => {
+          const top = el.getBoundingClientRect().top
+          if (top > Math.min(from, to) + 3 && top < Math.max(from, to) - 3) between = true
+          return Math.abs(top - to) < 0.5
+        },
+        3000,
+        "it reached its new place",
+      )
+      return between
+    }
+    const up = slidBy(below, -40)
+    setOpen(false)
+    flush()
+    expect(await up, "it slid up into the space the card left").toBe(true)
+    const down = slidBy(below, 40)
+    setOpen(true)
+    flush()
+    expect(await down, "and down out of its way as it came back").toBe(true)
+    await settle()
+    const pushed = slidBy(below, 40)
+    setTall(true)
+    flush()
+    expect(await pushed, "pushed down by the one above it growing, as its layoutDependency says").toBe(true)
+    unmount()
+  })
+
+  it("SO9: a show view hands the twins inside it home as it starts to leave: one with a show of its own, and one with none, each flying home before the view goes", async () => {
+    const [open, setOpen] = createSignal(false)
+    const shown = (): boolean => true
+    const View = (): JSX.Element => {
+      const frame = createWard({ show: open, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.1 } })
+      const plainCard = createWard({ layoutId: "so-plain" })
+      const ownCard = createWard({ layoutId: "so-own", show: shown })
+      /** The view's two twins: made each time it's shown, as a view's insides are. */
+      const Insides = (): JSX.Element => {
+        const plainBig = createWard({ layoutId: "so-plain" })
+        const ownBig = createWard({ layoutId: "so-own", show: shown })
+        return (
+          <>
+            <div class="so-big so-plain-big" data-part="plain-big" {...plainBig} />
+            <div class="so-big so-own-big" data-part="own-big" {...ownBig} />
+          </>
+        )
+      }
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>
+            {
+              ".so-home{position:absolute;top:300px;width:60px;height:60px}.so-plain-home{left:20px}.so-own-home{left:100px}.so-big{position:absolute;top:20px;width:120px;height:120px}.so-plain-big{left:260px}.so-own-big{left:420px}"
+            }
+          </style>
+          <div class="so-home so-plain-home" data-part="plain-home" {...plainCard} />
+          <div class="so-home so-own-home" data-part="own-home" {...ownCard} />
+          <Show when={frame.mounted()}>
+            <div data-part="view" {...frame}>
+              <Insides />
+            </div>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const plainHome = left(at(host, "plain-home"))
+    const ownHome = left(at(host, "own-home"))
+    setOpen(true)
+    flush()
+    await until(() => at(host, "view") !== null, 2000, "the view on the page")
+    // Each twin flies out from its card's place to its own, and settles there.
+    let last = Number.NaN
+    await until(
+      () => {
+        const now = left(at(host, "plain-big")) + left(at(host, "own-big"))
+        const still = Math.abs(now - last) < 0.5 && left(at(host, "own-big")) > 400
+        last = now
+        return still
+      },
+      4000,
+      "both twins at their own places",
+    )
+    const view = at(host, "view")
+    setOpen(false)
+    flush()
+    let plainFlew = false
+    let ownFlew = false
+    await until(
+      () => {
+        const plain = left(at(host, "plain-home")) - plainHome
+        const own = left(at(host, "own-home")) - ownHome
+        if (view.isConnected && plain > 20 && plain < 220) plainFlew = true
+        if (view.isConnected && own > 20 && own < 300) ownFlew = true
+        return !view.isConnected
+      },
+      5000,
+      "the view gone",
+    )
+    expect(plainFlew, "the plain card's twin on its way home while the view was still on the page").toBe(true)
+    expect(ownFlew, "and the one with a show of its own").toBe(true)
+    expect(Math.abs(left(at(host, "plain-home")) - plainHome), "home, or all but, as the view went").toBeLessThan(4)
+    expect(Math.abs(left(at(host, "own-home")) - ownHome), "both of them").toBeLessThan(4)
+    unmount()
   })
 })

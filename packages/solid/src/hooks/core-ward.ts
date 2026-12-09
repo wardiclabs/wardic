@@ -60,6 +60,17 @@ import type { ExitEvents, HookWard } from "./ward.ts"
 /** What a hooks ward's `next`, `each`, `when` and `on` hear: a ward's events, its exits and its `ready`. */
 type HookEvents = WardEvents & ExitEvents & { readonly ready: undefined }
 
+/** What a ward keeps of a leave for what it handed on as that started: its twins' handovers, and what the page keeps of them. */
+export interface Leaving {
+  /** What the page keeps of it let go: as it's shown again, as it's gone, and as its ward ends. */
+  readonly forget: () => void
+  /** Its handovers dropped at once: as its ward ends with any still running. */
+  readonly drop: () => void
+}
+
+/** A leave that handed nothing on. */
+export const HANDED_NOTHING: Leaving = { forget: constVoid, drop: constVoid }
+
 /** What a hooks ward is made with besides its runes: its own Features, a `makeWard`'s, and how it tells its element. */
 export interface CoreWardOptions {
   /** Its own Features, read before the page's: a `makeWard`'s, given at once. None for `createWard`'s, whose ward brings its own. */
@@ -69,10 +80,11 @@ export interface CoreWardOptions {
   /** Told, in development, that an element's props read its `style`. */
   readonly styled: (ward: object) => void
   /**
-   * Told as it starts to leave, with whether it's shown and how to hold its leave: what leaves with it, its
-   * followers with an exit of their own, each holding it until theirs has landed.
+   * Told as it starts to leave, with whether it's shown, how to hold its leave and the element it leaves
+   * from: what leaves with it, its followers with an exit of their own and the twins inside it, each holding
+   * it until it has landed. What it keeps of that leave is handed back.
    */
-  readonly leaving: (ward: object, shown: Accessor<boolean>, hold: () => () => void) => void
+  readonly leaving: (ward: object, shown: Accessor<boolean>, hold: () => () => void, element: HTMLElement | undefined) => Leaving
   /** Told, in development, its own `exit` and its `animate` as it starts to leave: for the hooks' word on an exit that can't be laid over it. */
   readonly exitChecked?: ((exit: unknown, animate: unknown) => void) | undefined
   /** Its Subject's tag, where it's known as it's made: an SVG element's attribute keys start as attributes. */
@@ -598,18 +610,40 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     }),
   )
 
-  // What leaves with it, as it starts to leave: its followers with an exit of their own (the gap grill's Q12).
+  // What leaves with it, as it starts to leave: its followers with an exit of their own (the gap grill's Q12),
+  // and the twins inside it, handed home. What it keeps of the last leave is let go as it's shown again, as
+  // it's gone and as it ends; whether it's shown again is watched from its first leave that handed any on.
+  let leave: Leaving = HANDED_NOTHING
+  let turnsWatched = false
+  const forgetLeave = (): void => leave.forget()
+  const watchTurns = (): void => {
+    if (Bool.or(turnsWatched, held.gone)) return
+    turnsWatched = true
+    runWithOwner(owner, () =>
+      createEffect(
+        () => core.shown(),
+        (on) => {
+          if (on) forgetLeave()
+        },
+        CLIENT_ONLY,
+      ),
+    )
+  }
   held.stops.push(
     onCore(core, "exitStart", () => {
       const checked = options.exitChecked
       if (Predicate.isNotUndefined(checked)) untrack(() => checked(config.exit, config.animate))
-      options.leaving(self, () => core.shown(), () => Ward.hold(core as Ward.Any))
+      forgetLeave()
+      leave = options.leaving(self, () => core.shown(), () => Ward.hold(core as Ward.Any), attachedTo)
+      // Out of the effect phase its leave starts in, where Solid makes nothing.
+      if (leave !== HANDED_NOTHING) queueMicrotask(watchTurns)
     }),
   )
   // Its leave landed: an element the page has taken away since is left, so it runs nothing more on it. Shown
   // again, it's on the next element it's handed, afresh. One hidden where it is stays its Subject.
   held.stops.push(
     onCore(core, "exitComplete", () => {
+      forgetLeave()
       queueMicrotask(() => {
         const el = attachedTo
         if (Predicate.isUndefined(el)) return
@@ -644,6 +678,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   runWithOwner(owner, () =>
     onCleanup(() => {
       held.gone = true
+      leave.drop()
+      forgetLeave()
       Arr.forEach(held.stops.splice(0), (stop) => stop())
       UndefinedOr.map(held.events, (events) => events.dispose())
       detach()
