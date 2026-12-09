@@ -1,0 +1,283 @@
+import * as Clock from "@wardic/core/Clock"
+import * as DefaultTransition from "@wardic/core/DefaultTransition"
+import * as FrameLoop from "@wardic/core/FrameLoop"
+import * as ReducedMotion from "@wardic/core/ReducedMotion"
+import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
+import * as Reactivity from "@wardic/core/unstable/Reactivity"
+import * as Ward from "@wardic/core/unstable/Ward"
+import * as WardicServices from "@wardic/core/unstable/WardicServices"
+import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
+import * as DomDefaultTransition from "@wardic/dom/DomDefaultTransition"
+import * as DomInterpolators from "@wardic/dom/DomInterpolators"
+import * as DomPositionalKeys from "@wardic/dom/DomPositionalKeys"
+import * as DomProbe from "@wardic/dom/DomProbe"
+import * as DomRenderer from "@wardic/dom/DomRenderer"
+import * as FlushGate from "@wardic/dom/FlushGate"
+import * as DomWard from "@wardic/dom/unstable/DomWard"
+import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
+import * as Feature from "@wardic/dom/unstable/Feature"
+import { hover } from "@wardic/dom/unstable/features/Hover"
+import { press } from "@wardic/dom/unstable/features/Press"
+import { describe, expect, it } from "@effect/vitest"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import { constFalse } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as Scope from "effect/Scope"
+import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
+
+/**
+ * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
+ * (D1 to D4, D8), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ */
+
+const FRAME = 1000 / 60
+const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
+
+/** Refresh frames the test pumps. */
+const pumped = () => {
+  let queue: Array<(time: number) => void> = []
+  let now = 0
+  const source: RefreshFrameSource.Shape = {
+    requestFrame: (callback: (time: number) => void) => {
+      queue.push(callback)
+      return callback
+    },
+    cancelFrame: (handle: unknown) => {
+      queue = queue.filter((callback) => callback !== handle)
+    },
+    now: () => now,
+  } as unknown as RefreshFrameSource.Shape
+  const frame = (time: number): void => {
+    now = time
+    const due = queue
+    queue = []
+    for (const callback of due) callback(time)
+  }
+  return { source, frame }
+}
+
+/** The DOM's Environment on pumped frames: `DomLive`'s pieces, its Clock the test's. */
+const envOf = (source: RefreshFrameSource.Shape) =>
+  FrameLoop.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Clock.layer.pipe(Layer.provideMerge(RefreshFrameSource.layer(source))),
+        DomRenderer.layer,
+        DomProbe.layer,
+        DomInterpolators.layer,
+        DomPositionalKeys.layer,
+        DomDefaultTransition.layer,
+        DomAnnouncer.layer,
+      ),
+    ),
+    Layer.provideMerge(AtomRegistry.layer),
+  )
+
+/**
+ * A page as a binding's provider holds one (Foldkit's `services.ts`): its runtime, gate and Feature
+ * registry, and the Features it gives, none unless `features` names some. A test's, not public API.
+ */
+const pageOf = (features: ReadonlyArray<Feature.Feature> = []) => {
+  const frames = pumped()
+  const scope = Scope.makeUnsafe()
+  const memoMap = Layer.makeMemoMapUnsafe()
+  const layer = Layer.merge(FlushGate.layer({ batch: (apply) => apply() }), Layer.succeed(Feature.ProjectionOptions)({ reducedMotion: constFalse })).pipe(
+    Layer.provideMerge(envOf(frames.source)),
+  )
+  const context = Effect.runSync(Layer.buildWithMemoMap(layer, memoMap, scope))
+  const runner = Effect.runSync(Effect.provideContext(WardicServices.makeRunner<Feature.ProviderServices>(), Context.add(context, Scope.Scope, scope)))
+  const runtime: Feature.FeatureRuntime = { ...runner, memoMap }
+  const registry = Feature.clientRegistry(runtime, () => Promise.resolve())
+  const page: DomWard.Page = {
+    runtime,
+    gate: Context.get(context, FlushGate.FlushGate),
+    reducedMotion: constFalse,
+    skipAnimations: constFalse,
+    positionalKeys: Context.get(context, ReducedMotion.PositionalKeys),
+    defaultTransition: Context.get(context, DefaultTransition.DefaultTransition),
+    ...ElementSetup.valueReadsOf({ ownValues: undefined, measuredPairs: undefined, variableValues: undefined }),
+    features: registry.section(features),
+    registry,
+  }
+  let time = 0
+  return {
+    page,
+    step: () => {
+      time += FRAME
+      frames.frame(time)
+    },
+  }
+}
+
+/** A box on the page. */
+const box = (): HTMLElement => {
+  const element = document.createElement("div")
+  element.style.width = "100px"
+  element.style.height = "100px"
+  document.body.append(element)
+  return element
+}
+
+/** An element's drawn translate on `key`'s axis: as written on it, so one off show (`display: none`) still reads. */
+const drawn = (element: HTMLElement, key: "x" | "y"): number => {
+  const transform = element.style.transform
+  if (transform === "") return 0
+  if (transform === "none") return 0
+  const matrix = new DOMMatrix(transform)
+  if (key === "x") return matrix.m41
+  return matrix.m42
+}
+
+wardCases<HTMLElement>({
+  runtime: () => {
+    const { page, step } = pageOf()
+    return { layer: DomWard.layer(page), step, offShow: (element) => element.style.display === "none" }
+  },
+  subject: () => box(),
+  valueOf: drawn,
+})
+
+/** A page, `DomWard`'s Environment on it, and frames the test pumps. */
+const harness = (features: ReadonlyArray<Feature.Feature> = []) => {
+  const { page, step } = pageOf(features)
+  const { reactivity, recheck } = testReactivity()
+  const context = Effect.runSync(Layer.build(DomWard.layer(page).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
+  const frames = async (n: number): Promise<void> => {
+    recheck()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    for (let i = 0; i < n; i++) {
+      step()
+      recheck()
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  return { context, frames, recheck }
+}
+
+/** A pointer coming over `element`'s middle, and leaving it. */
+const pointerOver = (element: HTMLElement): void => {
+  const box = element.getBoundingClientRect()
+  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 4, pointerId: 1, pointerType: "mouse", bubbles: true }
+  element.dispatchEvent(new PointerEvent("pointerover", at))
+  element.dispatchEvent(new PointerEvent("pointerenter", { ...at, bubbles: false }))
+  element.dispatchEvent(new PointerEvent("pointermove", at))
+}
+const pointerOut = (element: HTMLElement): void => {
+  const at = { clientX: -10, clientY: -10, pointerId: 1, pointerType: "mouse", bubbles: true }
+  element.dispatchEvent(new PointerEvent("pointerout", at))
+  element.dispatchEvent(new PointerEvent("pointerleave", { ...at, bubbles: false }))
+}
+
+describe("D1: an element's setup", () => {
+  it("a key starts from the element's own style", async () => {
+    const { context, frames } = harness()
+    const element = box()
+    element.style.opacity = "0.5"
+    const ward = DomWard.makeUnsafe({ animate: { opacity: 1 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    const midway = Number(getComputedStyle(element).opacity)
+    expect(midway).toBeGreaterThan(0.5)
+    expect(midway).toBeLessThan(1)
+  })
+})
+
+describe("D2: the leave", () => {
+  it("off show an element is `display: none`, and comes back with its own", async () => {
+    const { context, frames } = harness()
+    let on = true
+    const element = box()
+    element.style.display = "flex"
+    const ward = DomWard.makeUnsafe({ show: () => on }, context)
+    Ward.attachUnsafe(ward, element)
+    on = false
+    await frames(1)
+    expect(element.style.display).toBe("none")
+    on = true
+    await frames(1)
+    expect(element.style.display).toBe("flex")
+  })
+})
+
+describe("D3: gestures through dom's Features", () => {
+  it("a hover turns its read and its target, its events carrying the Subject, where it was on it, and the page's own", async () => {
+    const { context, frames } = harness([hover])
+    const element = box()
+    const ward = DomWard.makeUnsafe({ initial: { x: 0 }, whileHover: { x: 20 }, transition: LINEAR }, context)
+    const heard: Array<Ward.Events<DomWard.Takes>["hoverStart"]> = []
+    Ward.on(ward, "hoverStart", (event) => heard.push(event))
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    expect(ward.hovering()).toBe(true)
+    expect(heard[0]?.subject).toBe(element)
+    expect(heard[0]?.within.x).toBeCloseTo(0.5)
+    expect(heard[0]?.within.y).toBeCloseTo(0.25)
+    expect(heard[0]?.event).toBeInstanceOf(PointerEvent)
+    await frames(10)
+    expect(drawn(element, "x")).toBeCloseTo(20)
+    pointerOut(element)
+    expect(ward.hovering()).toBe(false)
+  })
+
+  it("a press tells its tap, and whether a pointer made it", () => {
+    const { context } = harness([press])
+    const element = box()
+    const ward = DomWard.makeUnsafe({ whilePress: { scale: 0.9 } }, context)
+    const taps: Array<Ward.Events<DomWard.Takes>["tap"]> = []
+    Ward.on(ward, "tap", (event) => taps.push(event))
+    Ward.attachUnsafe(ward, element)
+    const box_ = element.getBoundingClientRect()
+    const at = { clientX: box_.left + 10, clientY: box_.top + 10, pointerId: 3, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", at))
+    expect(ward.pressing()).toBe(true)
+    element.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0 }))
+    expect(ward.pressing()).toBe(false)
+    expect(taps.map((tap) => tap.input)).toEqual(["pointer"])
+  })
+})
+
+describe("D4: a Feature brought from inside the ward", () => {
+  it("a ward on a page that gives no hover loads it, its first frames drawn meanwhile, and hovers once it lands", async () => {
+    const { context, frames } = harness()
+    const element = box()
+    const ward = DomWard.makeUnsafe({ initial: { y: 0 }, animate: { y: 5 }, whileHover: { x: 20 }, transition: LINEAR }, context)
+    Ward.attachUnsafe(ward, element)
+    await frames(10)
+    expect(drawn(element, "y")).toBeCloseTo(5)
+    // The Feature's chunk arrives a task or two later.
+    for (let i = 0; i < 50; i++) {
+      pointerOut(element)
+      pointerOver(element)
+      if (ward.hovering()) break
+      await frames(1)
+    }
+    expect(ward.hovering()).toBe(true)
+  })
+})
+
+describe("D8: a rune's callbacks", () => {
+  it("each hears its gesture as Motion's is called, and one that throws leaves the gesture going", () => {
+    const { context } = harness([hover])
+    const element = box()
+    const told: Array<unknown> = []
+    const ward = DomWard.makeUnsafe(
+      {
+        onHoverStart: (event: unknown, info: { readonly point: { readonly x: number } }) => told.push(["start", event instanceof PointerEvent, typeof info.point.x]),
+        onHoverEnd: () => {
+          throw new Error("an app's callback")
+        },
+      },
+      context,
+    )
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    pointerOut(element)
+    pointerOver(element)
+    expect(told).toEqual([
+      ["start", true, "number"],
+      ["start", true, "number"],
+    ])
+  })
+})

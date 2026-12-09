@@ -114,8 +114,8 @@ export interface SubjectSetup {
   readonly registered?: Readonly<Record<string, unknown>> | undefined
   /** What its spine takes of the Environment's own, passed through unread: a getter is read where it's used. */
   readonly spine?: Spine.SubjectExtras | undefined
-  /** Told its spine once it's made, before its first Retarget. */
-  readonly started?: ((spine: Spine.SubjectSpine) => void) | undefined
+  /** Told its spine once it's made, before its first Retarget, and what the ward resolves now: for a spine's `follow`. */
+  readonly started?: ((spine: Spine.SubjectSpine, now: Spine.FollowNow) => void) | undefined
   /** Its undoing, at the detach. */
   readonly stop?: (() => void) | undefined
 }
@@ -131,8 +131,11 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly words: Rune.Words
   /** The binding's reactivity: what a ward's reads are tracked by, and its changing keys watched through. */
   readonly reactivity: Reactivity.Reactivity
-  /** Each Subject's setup at its attach: `feed` tells the events of its own words. */
-  readonly setup: (subject: object, config: () => Config.SpineConfig, feed: Feed) => SubjectSetup
+  /**
+   * Each Subject's setup at its attach: `feed` tells the events of its own words, and `given` is what its
+   * binding gave the ward of the Environment's own, passed through unread.
+   */
+  readonly setup: (subject: object, config: () => Config.SpineConfig, feed: Feed, given: unknown) => SubjectSetup
   /** A gesture's watcher, tracked: none where it takes no such gesture, or while its code hasn't arrived. */
   readonly gesture?: ((word: Word) => Reactivity.Accessor<Watcher | undefined>) | undefined
   /** Its own words that ask for a gesture: core's `while` keys ask for theirs. */
@@ -328,6 +331,12 @@ export interface MakeOptions {
   readonly id?: string | undefined
   /** The presence it's under, from the binding's tree: what holds its Subject while it leaves. */
   readonly presence?: PresenceRecord.PresenceContextValue | undefined
+  /** Whether reduced motion applies to it, read at each Retarget: its tree's, where it differs from its Environment's. */
+  readonly reducedMotion?: (() => boolean) | undefined
+  /** Whether its animations are skipped, read at each Retarget: its tree's, where it differs from its Environment's. */
+  readonly skipAnimations?: (() => boolean) | undefined
+  /** What its binding gives it of its Environment's own, from its tree: handed to each Subject's setup unread. */
+  readonly given?: unknown
 }
 
 /** What an attach says. */
@@ -388,6 +397,11 @@ interface State {
   /** Its place in variant orchestration. */
   node: VariantNode.VariantNode
   readonly presence: PresenceRecord.PresenceContextValue | undefined
+  /** Whether reduced motion applies, and whether its animations are skipped: its own, else its Environment's. */
+  readonly reducedMotion: () => boolean
+  readonly skipAnimations: () => boolean
+  /** What its binding gave it of its Environment's own. */
+  readonly given: unknown
   readonly parts: ReadonlyArray<object>
   readonly fills: Map<object, object>
   /** Its parts, each slot as what filled it: the runes its config is read across. */
@@ -806,6 +820,9 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     id: UndefinedOr.match(options.id, { onUndefined: () => `wardic-ward-${wardIds++}`, onDefined: identity }),
     parent: undefined,
     presence: options.presence,
+    reducedMotion: UndefinedOr.match(options.reducedMotion, { onUndefined: () => environment.reducedMotion, onDefined: identity }),
+    skipAnimations: UndefinedOr.match(options.skipAnimations, { onUndefined: () => environment.skipAnimations, onDefined: identity }),
+    given: options.given,
     parts,
     fills: new Map(),
     current: parts,
@@ -936,8 +953,8 @@ const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, s
     links,
     tree,
     state.snapshot,
-    environment.reducedMotion,
-    environment.skipAnimations,
+    state.reducedMotion,
+    state.skipAnimations,
     UndefinedOr.map(environment.diagnostics, (d) => d.spine),
   )
   presence.register(record)
@@ -959,7 +976,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   state.attached = undefined
   if (options.fresh === true) beginFresh(state)
   const release = claim(state, ward, subject)
-  const setup = environment.setup(subject, () => state.view, state.feed)
+  const setup = environment.setup(subject, () => state.view, state.feed, state.given)
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
   // Where it starts, written before its first frame is drawn, where its Environment writes nothing of its own.
@@ -984,9 +1001,9 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
         extraDelay: state.node.extraDelay,
         onFrame: state.node.onFrame,
         byName: state.node.names,
-        reducedMotion: environment.reducedMotion,
+        reducedMotion: state.reducedMotion,
         leaving: () => state.exiting,
-        skipAnimations: environment.skipAnimations,
+        skipAnimations: state.skipAnimations,
         positionalKeys: environment.positionalKeys,
         defaultTransition: environment.defaultTransition,
         ownValues: environment.ownValues,
@@ -1028,7 +1045,12 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   }
   state.attached = attached
   const started = setup.started
-  if (Predicate.isNotUndefined(started)) started(spine)
+  if (Predicate.isNotUndefined(started)) {
+    started(spine, {
+      resolved: () => UndefinedOr.match(attached.last, { onUndefined: () => Spine.NO_VALUES, onDefined: (resolution) => resolution.resolved }),
+      dragging: () => state.active.dragging,
+    })
+  }
   // A Subject attached off show is off show at once.
   if (!state.mounted) leaveOf(state, subject)
   retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))

@@ -1,0 +1,38 @@
+import type * as Ward from "@wardic/core/unstable/Ward"
+import * as DomWard from "@wardic/dom/unstable/DomWard"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+
+/**
+ * `DomWard`'s own, with no page (#1124's 3b, Q9, Q7): where an element starts, written by a server
+ * render before any element exists, and the types of a page's wards.
+ */
+
+describe("D9: starting", () => {
+  it("is the look an element starts with: its `initial`, drawn as the page draws it", () => {
+    const style = DomWard.starting({ initial: { x: 10, opacity: 0 }, animate: { x: 0, opacity: 1 } }, "div")
+    expect(JSON.stringify(style)).toContain("translateX(10px)")
+    expect(String(style["opacity"])).toBe("0")
+  })
+
+  it("is behind the page's switch where the page's `noscript` is `\"css\"`", () => {
+    const plain = DomWard.starting({ initial: { opacity: 0 } }, "div")
+    const switched = DomWard.starting({ initial: { opacity: 0 } }, "div", { noscript: "css" })
+    expect(JSON.stringify(switched)).not.toBe(JSON.stringify(plain))
+    expect(JSON.stringify(switched)).toContain("--wardic-js")
+  })
+
+  it("starts at `animate` with `initial: false`, and at nothing with neither", () => {
+    expect(String(DomWard.starting({ initial: false, animate: { opacity: 0.5 } }, "div")["opacity"])).toBe("0.5")
+    expect(DomWard.starting({}, "div")).toEqual({})
+  })
+})
+
+describe("D10: types", () => {
+  it("a page's ward has the page's reads and events", () => {
+    const ward = {} as DomWard.DomWard
+    expectTypeOf(ward.hovering).toEqualTypeOf<() => boolean>()
+    expectTypeOf(ward.dragging).toEqualTypeOf<() => boolean>()
+    expectTypeOf<Ward.Events<DomWard.Takes>["hoverStart"]["point"]>().toEqualTypeOf<{ readonly x: number; readonly y: number }>()
+    expectTypeOf<Ward.Events<DomWard.Takes>["layoutComplete"]>().toEqualTypeOf<Ward.SubjectEvent>()
+  })
+})

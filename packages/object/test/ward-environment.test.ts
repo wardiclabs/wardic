@@ -188,9 +188,9 @@ describe("G5: the Environment's setup of each Subject", () => {
     const own = ObjectWard.make(WardicObject.make(), { reactivity })
     const shape: Ward.EnvironmentShape = {
       ...own,
-      setup: (subject, config, feed) => {
+      setup: (subject, config, feed, given) => {
         log.push(`setup ${String(config().animate !== undefined)}`)
-        const made = own.setup(subject, config, feed)
+        const made = own.setup(subject, config, feed, given)
         return {
           ...made,
           started: () => log.push("started"),
@@ -247,6 +247,42 @@ describe("G7: following", () => {
     expect([led.x, following.y]).toEqual([0, 0])
     // What each hands its own followers: the leader its name, the follower, with variants of its own, the name it takes.
     expect([Ward.provided(leader)?.variant(), Ward.provided(follower)?.variant()]).toEqual(["closed", "closed"])
+  })
+})
+
+describe("G8: what a ward's tree gives it", () => {
+  it("its reduced motion overrides its Environment's, and what it's given of the Environment's own reaches each setup unread", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const own = ObjectWard.make(wardic, { reactivity })
+    const handed: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = {
+      ...own,
+      reducedMotion: () => false,
+      setup: (subject, config, feed, given) => {
+        handed.push(given)
+        return own.setup(subject, config, feed, given)
+      },
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const given = { layoutGroup: "cards" }
+    const reduced = Ward.makeUnsafe({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, context, { reducedMotion: () => true, given })
+    const moving = Ward.makeUnsafe({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, context)
+    const still = { x: 0, y: 0 }
+    const moved = { x: 0, y: 0 }
+    Ward.attachUnsafe(reduced, still)
+    Ward.attachUnsafe(moving, moved)
+    expect(handed).toEqual([given, undefined])
+    let time = 0
+    recheck()
+    await later()
+    time += FRAME
+    wardic.frame(time)
+    recheck()
+    await later()
+    // Reduced motion snaps a positional key: one frame in, it's at its target, where the other has only begun.
+    expect(still.x).toBe(10)
+    expect(moved.x).toBeLessThan(10)
   })
 })
 
