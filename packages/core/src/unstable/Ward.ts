@@ -20,6 +20,8 @@
 // ward (`@wardic/solid`'s `stage-ward.tsx`) is its pattern: a ward on core's spine over `Imperative.AnimateEnv`,
 // its framework's parts (signals, an owner, a lifecycle) here the binding's Reactivity, a Scope or an end, and
 // Input feeds.
+import { type Pipeable, pipeArguments } from "effect/Pipeable"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
@@ -27,11 +29,9 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
-import { type Pipeable, pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import type * as Atom from "effect/reactivity/Atom"
 import * as Rec from "effect/Record"
@@ -39,10 +39,8 @@ import * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as BaseValue from "../BaseValue.ts"
-import * as RefreshFrameSource from "../RefreshFrameSource.ts"
 import * as InputFeed from "../InputFeed.ts"
 import type * as Values from "../Values.ts"
-import { dual } from "../internal/dual.ts"
 import * as AnimationControls from "./AnimationControls.ts"
 import type * as Config from "./Config.ts"
 import * as Diagnostic from "./Diagnostic.ts"
@@ -57,6 +55,10 @@ import * as VariantNode from "./VariantNode.ts"
 import * as VariantTarget from "./VariantTarget.ts"
 import type * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
+import { dual } from "../internal/dual.ts"
+import { EVENT_WORD, turned, activeOf, gestureStatesOf, activeRead, watchWord, ask, askedOf } from "../internal/wardGestures.ts"
+import { stopWaiting, nextLeave, ownExitLanded, holdOf, turnsRound } from "../internal/wardLeave.ts"
+import { STATE, type Listeners, type Tracked, type Attached, NO_FOCUS, type State, stateOf, tell, callbacksOf, across } from "../internal/wardState.ts"
 
 // --- What it takes of its Environment ------------------------------------------------------
 
@@ -317,71 +319,12 @@ export type EventName<T extends Takes = Base> = keyof Events<T>
 /** Every event any ward may tell: what a listener named before its ward is checked against. */
 export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
 
-/** Each gesture event's word: what a listener of it asks for. */
-// A copy of `@wardic/solid`'s lifecycle.ts `GESTURE_OF`, whose use by the hooks is deleted with PR 4's switch
-// (#1124); the 2.x wards keep it.
-const EVENT_WORD: Readonly<Record<string, Word>> = {
-  hoverStart: "hover",
-  hover: "hover",
-  hoverEnd: "hover",
-  pressStart: "press",
-  tap: "press",
-  tapCancel: "press",
-  panSessionStart: "pan",
-  panStart: "pan",
-  pan: "pan",
-  panEnd: "pan",
-  dragStart: "drag",
-  drag: "drag",
-  dragEnd: "drag",
-  directionLock: "drag",
-  dragTransitionEnd: "drag",
-  focusStart: "focus",
-  focusEnd: "focus",
-  focusMove: "focus",
-  viewportEnter: "inView",
-  viewportLeave: "inView",
-}
-
-/** Core's own keys that ask for a gesture: a `while` key wants its gesture's state. */
-const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
-  ["whileHover", "hover"],
-  ["whilePress", "press"],
-  ["whileTap", "press"],
-  ["whileFocus", "focus"],
-  ["whileFocusWithin", "focus"],
-  ["whileInView", "inView"],
-  ["whileDrag", "drag"],
-]
-
-/**
- * What an Environment tells as a drag or a pan takes a press over: the press is over, and it's neither a
- * tap nor a cancel, so no listener hears it.
- */
-export const PRESS_TAKEN_OVER = "pressTakenOver"
-
-/** How each gesture event turns the Override stack's entries. */
-const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
-  hoverStart: (active) => ({ ...active, hovered: true }),
-  hoverEnd: (active) => ({ ...active, hovered: false }),
-  pressStart: (active) => ({ ...active, pressed: true }),
-  tap: (active) => ({ ...active, pressed: false }),
-  tapCancel: (active) => ({ ...active, pressed: false }),
-  [PRESS_TAKEN_OVER]: (active) => ({ ...active, pressed: false }),
-  focusStart: (active, event) => ({ ...active, focusedWithin: true, focused: (event as FocusEvent).focused === (event as FocusEvent).subject }),
-  focusEnd: (active) => ({ ...active, focusedWithin: false, focused: false }),
-  viewportEnter: (active) => ({ ...active, inView: true }),
-  viewportLeave: (active) => ({ ...active, inView: false }),
-  dragStart: (active) => ({ ...active, dragged: true, dragging: true }),
-  dragEnd: (active) => ({ ...active, dragged: false, dragging: false }),
-}
+// What an Environment tells as a drag or a pan takes a press over: its gestures' module's.
+export { PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
 
 // --- The data type -----------------------------------------------------------------
 
 const TypeId = "~@wardic/core/Ward"
-
-/** Where a ward keeps what it works with: not enumerable. */
-const STATE: unique symbol = Symbol.for("@wardic/core/Ward/state")
 
 /** The Environment a ward's type says it's of: a type's alone, never there at run time. */
 declare const TakesId: unique symbol
@@ -475,222 +418,6 @@ const NO_CHANGE: readonly [Reactivity.Accessor<AnimationControls.ControlsChange 
 /** No gesture on. */
 const NOTHING_ACTIVE: Spine.Active = { inView: false, focusedWithin: false, focused: false, hovered: false, pressed: false, dragged: false, dragging: false }
 
-/** One event's listeners, each called inside the ward's own dispatch. */
-type Listeners = Set<(event: unknown) => void>
-
-/** A read made trackable: its notice, and its stop. */
-interface Tracked {
-  readonly trigger: Reactivity.Trigger
-  readonly stop: () => void
-}
-
-/** A Subject the ward is on: its spine, what its events carry, and what undoes what the attach did. */
-interface Attached {
-  readonly subject: object
-  /** What its events about the Subject carry: made once an attach, so telling one makes nothing. */
-  readonly told: SubjectEvent
-  readonly spine: Spine.SubjectSpine
-  /** Its target's watch: set once the first Retarget is made. */
-  stopWatch: () => void
-  readonly unregister: () => void
-  readonly unregisterAnimatable: () => void
-  readonly release: () => void
-  /** Its setup's undoing. */
-  readonly stopSetup: () => void
-  /** Its setup told its leave's start and its end. */
-  readonly exiting: (on: boolean) => void
-  /** Its presence's hold let go: a `wait` presence's, until the leaver it waits for has gone. */
-  readonly unhold: () => void
-  /** Its Animation controls' reach of it ended: none without them. */
-  readonly unsubscribe: () => void
-  /** Whether a lift holds it, tracked: its setup's, none where its setup gives none. */
-  readonly lifted: Reactivity.Accessor<boolean> | undefined
-  /** Told each target it runs: its Environment's `targeted`, with what its binding gave it; nothing without one. */
-  readonly targeted: (values: Values.Values) => void
-  /** Whether a leave of it can still turn round: its setup's, always where it gives none. */
-  readonly turnable: () => boolean
-  /** Each gesture it watches: its watcher's stop, with the watch on its code. */
-  readonly gestures: Map<Word, () => void>
-  /** Its `ref`s' undoing, while they've run: none while it's off show. */
-  undoRefs: (() => void) | undefined
-  /** The last target it was sent toward. */
-  last: Spine.Resolution | undefined
-}
-
-interface State {
-  readonly environment: EnvironmentShape
-  readonly id: string
-  /** The context it inherits names and its default transition from: its node's. */
-  parent: VariantTree.WardicVariantContextValue | undefined
-  /** Its place in variant orchestration. */
-  node: VariantNode.VariantNode
-  readonly presence: PresenceRecord.PresenceContextValue | undefined
-  /** Whether reduced motion applies, and whether its animations are skipped: its own, else its Environment's. */
-  readonly reducedMotion: () => boolean
-  /**
-   * Its Animation controls, read once from its joined `animate` as it's made, once its behaviours have had
-   * their first say: none where it has none.
-   */
-  controls: Config.WardicAnimationControls | undefined
-  /** The change its controls made last, its `animate` entry: tracked, none before the first. */
-  change: Reactivity.Accessor<AnimationControls.ControlsChange | undefined>
-  setChange: (change: AnimationControls.ControlsChange) => void
-  readonly skipAnimations: () => boolean
-  /** What its binding gave it of its Environment's own. */
-  readonly given: unknown
-  readonly parts: ReadonlyArray<object>
-  readonly fills: Map<object, object>
-  /** Its parts, each slot as what filled it: the runes its config is read across. */
-  current: ReadonlyArray<object>
-  view: Config.SpineConfig
-  readonly changes: Reactivity.Trigger
-  readonly failures: ReturnType<typeof Spine.variantFailuresOf>
-  readonly reuse: ReturnType<typeof Spine.makeReuse>
-  begun: Spine.Start
-  snapshot: Spine.Snapshot
-  shown: boolean
-  exiting: boolean
-  /** Its leaves so far, turned round or not: a hold is the leave's it's taken in. */
-  leave: number
-  /** Its holds on the leave under way: that leave is over once none is left. */
-  holds: number
-  /** Whether its own exit has landed in the leave under way: a leader's counted two frames on. */
-  ownLanded: boolean
-  /** Whether it comes back on show as the leave under way is over: shown again past its turning. */
-  comesBack: boolean
-  /** Its wait for its followers' leaves, while one is on: its stop. */
-  waiting: (() => void) | undefined
-  mounted: boolean
-  animating: boolean
-  /** The change on its way: a landing told for any other is one a later change took over. */
-  flying: Spine.Resolution | undefined
-  /** Its focus: on its Subject, on it or inside it, and whether the focus there is shown. */
-  focus: FocusStates
-  /** Whether its Environment tells its focus's moves: else its focus look's start and end say where its focus is. */
-  focusRaw: boolean
-  /** Which of the Override stack's entries are on: its gestures' state. */
-  active: Spine.Active
-  /** The gestures it watches once it has a Subject: those its runes ask for, and those its listeners have. */
-  readonly wanted: Set<Word>
-  /** What its Environment tells it through. */
-  feed: Feed
-  /** Where its leave goes: its exit laid over where it was shown, while it's off show. */
-  exitTarget: unknown
-  attached: Attached | undefined
-  readonly listeners: Map<string, Listeners>
-  /** Its Environment's callback words, by the event each hears. */
-  readonly callbacks: ReadonlyMap<string, ReadonlyArray<Callback>>
-  readonly reads: Map<string, Tracked>
-  /** Its runtime's Atom registry: what its reads read the gate's outputs from. */
-  readonly registry: ReturnType<typeof Spine.registryOf>
-  hooks: Spine.AnimationHooks
-  readonly stops: Array<() => void>
-  /** Its behaviours' Scope, where it has any. */
-  behaviours: Scope.Closeable | undefined
-  /** What its behaviours run on: the context it was made with, so their services and reporters are its. */
-  run: ((effect: Effect.Effect<unknown>) => Fiber.Fiber<unknown>) | undefined
-  ended: boolean
-}
-
-const stateOf = (ward: Any): State => (ward as unknown as { readonly [STATE]: State })[STATE]
-
-/** Tell `event` to every listener of `name`, then to the callbacks its runes give for it. */
-const tell = (state: State, name: string, event: unknown): void => {
-  const listeners = state.listeners.get(name)
-  if (Predicate.isNotUndefined(listeners)) Iter.forEach(listeners, (listener) => listener(event))
-  const callbacks = state.callbacks.get(name)
-  if (Predicate.isUndefined(callbacks)) return
-  Arr.forEach(callbacks, (callback) => called(state, callback, event))
-}
-
-/** `callback` as its runes give it now, called for `event`: one that throws is reported, and the ward goes on. */
-const called = (state: State, callback: Callback, event: unknown): void => {
-  // Its read too: a getter's, or an accessor's where its words read one, may throw as well as its call.
-  try {
-    const given = across(state, callback.key)
-    if (!Predicate.isFunction(given)) return
-    given(...callback.args(event as never))
-  } catch (defect) {
-    state.environment.runtime.runFork(Report.callbackFailed(`wardic.ward: ${callback.key} failed`, Cause.die(defect)))
-  }
-}
-
-/** Its Environment's callback words, by the event each hears: made once a ward. */
-const callbacksOf = (environment: EnvironmentShape): ReadonlyMap<string, ReadonlyArray<Callback>> => {
-  const byEvent = new Map<string, Array<Callback>>()
-  Arr.forEach(UndefinedOr.match(environment.callbacks, { onUndefined: (): ReadonlyArray<Callback> => [], onDefined: identity }), (callback) => {
-    const known = byEvent.get(callback.event)
-    if (Predicate.isNotUndefined(known)) {
-      known.push(callback)
-      return
-    }
-    byEvent.set(callback.event, [callback])
-  })
-  return byEvent
-}
-
-/** A gesture's event, told by its watcher: the Override stack turned where it turns it, its focus moved, then told. */
-const turned = (state: State, name: string, event: object): void => {
-  const turn = TURNS[name]
-  if (Predicate.isNotUndefined(turn)) {
-    state.active = turn(state.active, event)
-    state.changes.notify()
-  }
-  focusMoved(state, name, event)
-  tell(state, name, event)
-}
-
-/** Where a ward's focus is. */
-interface FocusStates {
-  readonly on: boolean
-  readonly within: boolean
-  readonly visible: boolean
-}
-
-/** No focus on it or inside it. */
-const NO_FOCUS: FocusStates = { on: false, within: false, visible: false }
-
-/**
- * Its focus after `event`, a move its Environment told: on it, its own focus's and blur's (one inside it
- * changes nothing); on it or inside it, any focus's, and a blur's that leaves it; and shown, as the focus
- * there is, a blur that leaves it taking it off. `Recognizer.focus`'s folds, `visible` and `within`, kept apart.
- */
-const focusAfter = (states: FocusStates, event: FocusMoveEvent): FocusStates => {
-  const on = onAfter(states, event)
-  if (event.type === "focus") return { on, within: true, visible: event.visible }
-  if (event.staysWithin) return { ...states, on }
-  return { on, within: false, visible: false }
-}
-
-/** Whether its focus is on it after `event`: its own focus's and blur's say, and one inside it changes nothing. */
-const onAfter = (states: FocusStates, event: FocusMoveEvent): boolean => {
-  if (!event.fromTarget) return states.on
-  return event.type === "focus"
-}
-
-/** Its focus, as `name` moves it: a move its Environment tells, else, where it tells none, its focus look's start and end. */
-const focusMoved = (state: State, name: string, event: object): void => {
-  if (name === "focusMove") {
-    state.focusRaw = true
-    state.focus = focusAfter(state.focus, event as FocusMoveEvent)
-    state.changes.notify()
-    return
-  }
-  if (state.focusRaw) return
-  if (name === "focusStart") {
-    const focus = event as FocusEvent
-    state.focus = { on: focus.focused === focus.subject, within: true, visible: true }
-    state.changes.notify()
-    return
-  }
-  if (name !== "focusEnd") return
-  state.focus = NO_FOCUS
-  state.changes.notify()
-}
-
-/** `key` across the ward's runes, joined by its Environment's words. */
-const across = (state: State, key: string): unknown => Rune.across(state.environment.words, state.current, key)
-
 /** A part core reads no keys of, and no behaviour: a slot a binding fills. */
 const isSlot = (part: object): boolean => {
   if (Predicate.isNotUndefined(Rune.behaviourOf(part))) return false
@@ -780,21 +507,6 @@ const beginFresh = (state: State): void => {
   state.snapshot.drawnAt = {}
 }
 
-/**
- * Its gestures' entries, the Override stack its target resolves by: with its Subject's lift, where its setup
- * holds one, on as a drag's `whileDrag` is, its translate keys still its own. Tracked where its lift is.
- */
-const activeOf = (state: State): Spine.Active => {
-  const active = state.active
-  if (active.dragged) return active
-  const attached = state.attached
-  if (Predicate.isUndefined(attached)) return active
-  const lifted = attached.lifted
-  if (Predicate.isUndefined(lifted)) return active
-  if (!lifted()) return active
-  return { ...active, dragged: true }
-}
-
 /** Its target: its config resolved, its gestures' entries on, followed where the binding tracks. */
 const targetOf = (state: State): Spine.Resolution => {
   state.changes.track()
@@ -877,105 +589,6 @@ const exitLanded = (state: State, attached: Attached): void => {
   showTurned(state, true)
 }
 
-/** Whether it leads followers: a ward with an orchestration of its own, whose followers' leaves its own waits for. */
-const leads = (state: State): boolean => Predicate.isNotUndefined(state.node.handsDown)
-
-/** Whether its followers have all landed: true for a ward that leads none. */
-const followersLanded = (state: State): boolean => {
-  if (!leads(state)) return true
-  return UndefinedOr.match(state.node.provided, { onUndefined: constTrue, onDefined: (own) => own.allChildrenSettled() })
-}
-
-/** Its wait for its followers' leaves, ended. */
-const stopWaiting = (state: State): void => {
-  const waiting = state.waiting
-  state.waiting = undefined
-  if (Predicate.isNotUndefined(waiting)) waiting()
-}
-
-/** A new leave, or a turn round: what held the last one lets go, and its own exit hasn't landed in this one. */
-const nextLeave = (state: State): void => {
-  state.leave += 1
-  state.holds = 0
-  state.ownLanded = false
-  stopWaiting(state)
-}
-
-/**
- * Its leave over, where it is: its own exit landed, every hold let go, and its followers' leaves landed,
- * waited for as they land.
- */
-const leaveOver = (state: State, attached: Attached): void => {
-  if (!state.exiting) return
-  if (!state.ownLanded) return
-  if (state.holds > 0) return
-  if (followersLanded(state)) {
-    stopWaiting(state)
-    exitLanded(state, attached)
-    return
-  }
-  if (Predicate.isNotUndefined(state.waiting)) return
-  state.waiting = state.environment.reactivity.watch(
-    () => followersLanded(state),
-    (landed) => {
-      if (!landed) return
-      stopWaiting(state)
-      leaveOver(state, attached)
-    },
-  )
-}
-
-/**
- * Its own exit landed, or failed: its leave is over once its holds and its followers let it go. A leader's
- * counts two frames on, as its followers say they're moving as their spines are stepped, the frame after
- * they're told to leave: one with nothing of its own to move would go before any of them moved.
- */
-const ownExitLanded = (state: State, attached: Attached): void => {
-  if (state.ownLanded) return
-  if (!leads(state)) {
-    state.ownLanded = true
-    leaveOver(state, attached)
-    return
-  }
-  const leave = state.leave
-  // Called detached, as the spine calls it: the Environment's frames.
-  const { requestFrame } = state.environment.runtime.runSync(RefreshFrameSource.RefreshFrameSource)
-  requestFrame(() =>
-    requestFrame(() => {
-      if (state.leave !== leave) return
-      if (state.attached !== attached) return
-      state.ownLanded = true
-      leaveOver(state, attached)
-    }),
-  )
-}
-
-/** A hold on its leave under way, its release handed back: nothing, where it isn't leaving. */
-const holdOf = (state: State): (() => void) => {
-  if (!state.exiting) return constVoid
-  const leave = state.leave
-  state.holds += 1
-  let released = false
-  return () => {
-    if (released) return
-    released = true
-    // A hold of a leave since turned round: that leave let it go.
-    if (state.leave !== leave) return
-    state.holds -= 1
-    const attached = state.attached
-    if (Predicate.isUndefined(attached)) return
-    leaveOver(state, attached)
-  }
-}
-
-/** Whether a leave of it would turn round now: not where its Subject's setup says it's past its turning. */
-const turnsRound = (state: State): boolean => {
-  if (!state.exiting) return true
-  const attached = state.attached
-  if (Predicate.isUndefined(attached)) return true
-  return attached.turnable()
-}
-
 /** Its `show` turned. */
 const showTurned = (state: State, on: boolean): void => {
   if (!on) state.comesBack = false
@@ -1022,7 +635,7 @@ const showTurned = (state: State, on: boolean): void => {
   const moved = retargetTo(attached, state.environment.reactivity.untrack(() => targetOf(state)))
   if (moved) return
   if (state.animating) return
-  ownExitLanded(state, attached)
+  ownExitLanded(state, attached, exitLanded)
 }
 
 /** Whether anything hears `name`: a listener, or a callback its Environment calls for it. */
@@ -1062,7 +675,7 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     const attached = state.attached
     if (Predicate.isUndefined(attached)) return
     if (heard(state, "settled")) tell(state, "settled", landingOf(attached.subject, resolution, previous))
-    if (state.exiting) ownExitLanded(state, attached)
+    if (state.exiting) ownExitLanded(state, attached, exitLanded)
   },
   failed: (resolution, failure) => {
     if (resolution !== state.flying) return
@@ -1073,56 +686,13 @@ const hooksOf = (state: State): Spine.AnimationHooks => ({
     tell(state, "error", { subject: UndefinedOr.map(attached, (a) => a.subject), failure })
     // A leave that can't land is over all the same: its Subject goes off show (ADR-0074).
     if (Predicate.isUndefined(attached)) return
-    if (state.exiting) ownExitLanded(state, attached)
+    if (state.exiting) ownExitLanded(state, attached, exitLanded)
   },
 })
 
 /** The wards' gate ids, counted, where a binding gives none. */
 // Module state (#460, Q7): an id counter.
 let wardIds = 0
-
-// --- Its gestures ------------------------------------------------------------------
-
-/** `word`'s watcher on its Subject, started as its code arrives and restarted as it changes, until its stop. */
-const watchWord = (state: State, attached: Attached, word: Word): void => {
-  const gesture = state.environment.gesture
-  if (Predicate.isUndefined(gesture)) return
-  if (attached.gestures.has(word)) return
-  const code = gesture(word, state.given)
-  let stopWatcher: () => void = constVoid
-  const run = (watcher: Watcher | undefined): void => {
-    stopWatcher()
-    stopWatcher = constVoid
-    if (Predicate.isUndefined(watcher)) return
-    stopWatcher = watcher(attached.subject, state.feed, () => state.view)
-  }
-  run(state.environment.reactivity.untrack(code))
-  const stopWatch = state.environment.reactivity.watch(code, run)
-  attached.gestures.set(word, () => {
-    stopWatch()
-    stopWatcher()
-  })
-}
-
-/** `word` wanted from now on: watched at once where the ward has a Subject. */
-const ask = (state: State, word: Word): void => {
-  if (state.wanted.has(word)) return
-  state.wanted.add(word)
-  const attached = state.attached
-  if (Predicate.isUndefined(attached)) return
-  watchWord(state, attached, word)
-}
-
-/** The gestures its runes ask for as it's made: core's `while` keys, and the Environment's own words. */
-const askedOf = (state: State): ReadonlyArray<Word> => {
-  const core = Arr.flatMap(CORE_ASKS, ([key, word]): ReadonlyArray<Word> => {
-    if (Predicate.isUndefined(across(state, key))) return []
-    return [word]
-  })
-  const wants = state.environment.wants
-  if (Predicate.isUndefined(wants)) return core
-  return Arr.appendAll(core, wants(state.view))
-}
 
 // --- The prototype --------------------------------------------------------------
 
@@ -1135,21 +705,6 @@ const trackedRead = (state: State, key: string): Tracked => {
   const made: Tracked = { trigger, stop }
   state.reads.set(key, made)
   return made
-}
-
-/** Its gestures' states, tracked: what its node hands its followers. */
-const gestureStatesOf = (state: State): VariantTree.GestureStates => {
-  state.changes.track()
-  const active = activeOf(state)
-  return { inView: active.inView, focusedWithin: active.focusedWithin, focused: active.focused, hovered: active.hovered, pressed: active.pressed, dragged: active.dragged }
-}
-
-/** A read of its gestures' state, tracked: its first asks for `word`'s gesture, where it names one. */
-const activeRead = (ward: Any, word: Word | undefined, on: (active: Spine.Active) => boolean): boolean => {
-  const state = stateOf(ward)
-  if (Predicate.isNotUndefined(word)) ask(state, word)
-  state.changes.track()
-  return on(state.active)
 }
 
 const Proto = {
@@ -1496,7 +1051,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     reducedMotion: state.reducedMotion,
     skipAnimations: state.skipAnimations,
     recordFrame: (values) => recordFrame.current(values),
-    hold: () => holdOf(state),
+    hold: () => holdOf(state, exitLanded),
   })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
@@ -1667,7 +1222,7 @@ export const attach: {
  *   saveDraft().then(release)
  * })
  */
-export const hold = (ward: Any): (() => void) => holdOf(stateOf(ward))
+export const hold = (ward: Any): (() => void) => holdOf(stateOf(ward), exitLanded)
 
 // --- Filling its slots -------------------------------------------------------------
 

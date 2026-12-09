@@ -1,0 +1,191 @@
+/**
+ * A ward's gestures: the words its runes, its reads and its listeners ask for, their watchers on its
+ * Subject, and how each event they tell turns its Override stack's entries and its focus.
+ */
+// #1124's 3b review (Q42): out of `unstable/Ward.ts`, which reads as the data type and its duals.
+import { constVoid } from "effect/Function"
+import * as Arr from "effect/Array"
+import * as Predicate from "effect/Predicate"
+import type * as Spine from "../unstable/Spine.ts"
+import type * as VariantTree from "../unstable/VariantTree.ts"
+import type { Word, Watcher, FocusEvent, FocusMoveEvent, Any } from "../unstable/Ward.ts"
+import { type Attached, type FocusStates, NO_FOCUS, type State, stateOf, tell, across } from "./wardState.ts"
+
+/** Each gesture event's word: what a listener of it asks for. */
+// A copy of `@wardic/solid`'s lifecycle.ts `GESTURE_OF`, whose use by the hooks is deleted with PR 4's switch
+// (#1124); the 2.x wards keep it.
+export const EVENT_WORD: Readonly<Record<string, Word>> = {
+  hoverStart: "hover",
+  hover: "hover",
+  hoverEnd: "hover",
+  pressStart: "press",
+  tap: "press",
+  tapCancel: "press",
+  panSessionStart: "pan",
+  panStart: "pan",
+  pan: "pan",
+  panEnd: "pan",
+  dragStart: "drag",
+  drag: "drag",
+  dragEnd: "drag",
+  directionLock: "drag",
+  dragTransitionEnd: "drag",
+  focusStart: "focus",
+  focusEnd: "focus",
+  focusMove: "focus",
+  viewportEnter: "inView",
+  viewportLeave: "inView",
+}
+
+/** Core's own keys that ask for a gesture: a `while` key wants its gesture's state. */
+export const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
+  ["whileHover", "hover"],
+  ["whilePress", "press"],
+  ["whileTap", "press"],
+  ["whileFocus", "focus"],
+  ["whileFocusWithin", "focus"],
+  ["whileInView", "inView"],
+  ["whileDrag", "drag"],
+]
+
+/**
+ * What an Environment tells as a drag or a pan takes a press over: the press is over, and it's neither a
+ * tap nor a cancel, so no listener hears it.
+ */
+export const PRESS_TAKEN_OVER = "pressTakenOver"
+
+/** How each gesture event turns the Override stack's entries. */
+export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
+  hoverStart: (active) => ({ ...active, hovered: true }),
+  hoverEnd: (active) => ({ ...active, hovered: false }),
+  pressStart: (active) => ({ ...active, pressed: true }),
+  tap: (active) => ({ ...active, pressed: false }),
+  tapCancel: (active) => ({ ...active, pressed: false }),
+  [PRESS_TAKEN_OVER]: (active) => ({ ...active, pressed: false }),
+  focusStart: (active, event) => ({ ...active, focusedWithin: true, focused: (event as FocusEvent).focused === (event as FocusEvent).subject }),
+  focusEnd: (active) => ({ ...active, focusedWithin: false, focused: false }),
+  viewportEnter: (active) => ({ ...active, inView: true }),
+  viewportLeave: (active) => ({ ...active, inView: false }),
+  dragStart: (active) => ({ ...active, dragged: true, dragging: true }),
+  dragEnd: (active) => ({ ...active, dragged: false, dragging: false }),
+}
+
+/** A gesture's event, told by its watcher: the Override stack turned where it turns it, its focus moved, then told. */
+export const turned = (state: State, name: string, event: object): void => {
+  const turn = TURNS[name]
+  if (Predicate.isNotUndefined(turn)) {
+    state.active = turn(state.active, event)
+    state.changes.notify()
+  }
+  focusMoved(state, name, event)
+  tell(state, name, event)
+}
+
+/**
+ * Its focus after `event`, a move its Environment told: on it, its own focus's and blur's (one inside it
+ * changes nothing); on it or inside it, any focus's, and a blur's that leaves it; and shown, as the focus
+ * there is, a blur that leaves it taking it off. `Recognizer.focus`'s folds, `visible` and `within`, kept apart.
+ */
+export const focusAfter = (states: FocusStates, event: FocusMoveEvent): FocusStates => {
+  const on = onAfter(states, event)
+  if (event.type === "focus") return { on, within: true, visible: event.visible }
+  if (event.staysWithin) return { ...states, on }
+  return { on, within: false, visible: false }
+}
+
+/** Whether its focus is on it after `event`: its own focus's and blur's say, and one inside it changes nothing. */
+export const onAfter = (states: FocusStates, event: FocusMoveEvent): boolean => {
+  if (!event.fromTarget) return states.on
+  return event.type === "focus"
+}
+
+/** Its focus, as `name` moves it: a move its Environment tells, else, where it tells none, its focus look's start and end. */
+export const focusMoved = (state: State, name: string, event: object): void => {
+  if (name === "focusMove") {
+    state.focusRaw = true
+    state.focus = focusAfter(state.focus, event as FocusMoveEvent)
+    state.changes.notify()
+    return
+  }
+  if (state.focusRaw) return
+  if (name === "focusStart") {
+    const focus = event as FocusEvent
+    state.focus = { on: focus.focused === focus.subject, within: true, visible: true }
+    state.changes.notify()
+    return
+  }
+  if (name !== "focusEnd") return
+  state.focus = NO_FOCUS
+  state.changes.notify()
+}
+
+/**
+ * Its gestures' entries, the Override stack its target resolves by: with its Subject's lift, where its setup
+ * holds one, on as a drag's `whileDrag` is, its translate keys still its own. Tracked where its lift is.
+ */
+export const activeOf = (state: State): Spine.Active => {
+  const active = state.active
+  if (active.dragged) return active
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return active
+  const lifted = attached.lifted
+  if (Predicate.isUndefined(lifted)) return active
+  if (!lifted()) return active
+  return { ...active, dragged: true }
+}
+
+/** `word`'s watcher on its Subject, started as its code arrives and restarted as it changes, until its stop. */
+export const watchWord = (state: State, attached: Attached, word: Word): void => {
+  const gesture = state.environment.gesture
+  if (Predicate.isUndefined(gesture)) return
+  if (attached.gestures.has(word)) return
+  const code = gesture(word, state.given)
+  let stopWatcher: () => void = constVoid
+  const run = (watcher: Watcher | undefined): void => {
+    stopWatcher()
+    stopWatcher = constVoid
+    if (Predicate.isUndefined(watcher)) return
+    stopWatcher = watcher(attached.subject, state.feed, () => state.view)
+  }
+  run(state.environment.reactivity.untrack(code))
+  const stopWatch = state.environment.reactivity.watch(code, run)
+  attached.gestures.set(word, () => {
+    stopWatch()
+    stopWatcher()
+  })
+}
+
+/** `word` wanted from now on: watched at once where the ward has a Subject. */
+export const ask = (state: State, word: Word): void => {
+  if (state.wanted.has(word)) return
+  state.wanted.add(word)
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return
+  watchWord(state, attached, word)
+}
+
+/** The gestures its runes ask for as it's made: core's `while` keys, and the Environment's own words. */
+export const askedOf = (state: State): ReadonlyArray<Word> => {
+  const core = Arr.flatMap(CORE_ASKS, ([key, word]): ReadonlyArray<Word> => {
+    if (Predicate.isUndefined(across(state, key))) return []
+    return [word]
+  })
+  const wants = state.environment.wants
+  if (Predicate.isUndefined(wants)) return core
+  return Arr.appendAll(core, wants(state.view))
+}
+
+/** Its gestures' states, tracked: what its node hands its followers. */
+export const gestureStatesOf = (state: State): VariantTree.GestureStates => {
+  state.changes.track()
+  const active = activeOf(state)
+  return { inView: active.inView, focusedWithin: active.focusedWithin, focused: active.focused, hovered: active.hovered, pressed: active.pressed, dragged: active.dragged }
+}
+
+/** A read of its gestures' state, tracked: its first asks for `word`'s gesture, where it names one. */
+export const activeRead = (ward: Any, word: Word | undefined, on: (active: Spine.Active) => boolean): boolean => {
+  const state = stateOf(ward)
+  if (Predicate.isNotUndefined(word)) ask(state, word)
+  state.changes.track()
+  return on(state.active)
+}

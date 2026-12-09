@@ -42,13 +42,10 @@ import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
 import type * as Imperative from "@wardic/core/unstable/Imperative"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
-import * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as CoreReport from "@wardic/core/unstable/Report"
 import * as Rune from "@wardic/core/unstable/Rune"
 import * as Spine from "@wardic/core/unstable/Spine"
-import * as VariantTree from "@wardic/core/unstable/VariantTree"
-import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
@@ -66,9 +63,7 @@ import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as FlushGate from "../FlushGate.ts"
 import type * as ProjectionSystem from "../ProjectionSystem.ts"
-import * as Style from "../Style.ts"
 import * as AppearAnimations from "./AppearAnimations.ts"
-import * as DomValues from "./DomValues.ts"
 import * as DomWords from "./DomWords.ts"
 import * as DragDefaults from "./DragDefaults.ts"
 import * as DragTrack from "./DragTrack.ts"
@@ -81,11 +76,11 @@ import * as GestureInfo from "./GestureInfo.ts"
 import * as DomImperative from "./Imperative.ts"
 import * as LiveStyle from "./LiveStyle.ts"
 import * as OwnerScope from "./OwnerScope.ts"
-import * as PresenceController from "./PresenceController.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Keys from "./features/Keys.ts"
 import { isWideGamut } from "../internal/unread-color.ts"
+import { poppingOf } from "../internal/ward-pop.ts"
 
 // --- What it runs on -----------------------------------------------------------
 
@@ -829,112 +824,6 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
   }
 }
 
-// --- Its pop ---------------------------------------------------------------------
-
-/** An element popped by its top left. */
-const TOP_LEFT: PresenceController.PopAnchors = { x: "left", y: "top" }
-
-/** Each `pop` that pins its element, by the corner it names. */
-const ANCHORS: ReadonlyMap<unknown, PresenceController.PopAnchors> = new Map<unknown, PresenceController.PopAnchors>([
-  [true, TOP_LEFT],
-  ["top-left", TOP_LEFT],
-  ["top-right", { x: "right", y: "top" }],
-  ["bottom-left", { x: "left", y: "bottom" }],
-  ["bottom-right", { x: "right", y: "bottom" }],
-])
-
-/**
- * The edges a `pop` pins a leaving element by: its top left for `true`, or the corner it names. None for
- * anything else: an element that leaves in the flow.
- */
-export const popAnchorsOf = (pop: unknown): PresenceController.PopAnchors | undefined => ANCHORS.get(pop)
-
-/** What a pin sets on a popped element, taken off again as it comes back or has gone. */
-const PINNED = ["position", "width", "height", "top", "bottom", "left", "right", "pointer-events"] as const
-
-/** A popped element back in the flow: every property its pin set, removed. */
-const unpin = (element: HTMLElement): void => Arr.forEach(PINNED, (property) => void element.style.removeProperty(property))
-
-/** An element to pop: where it is, its anchors, and what pins it once it's measured. */
-interface Pop {
-  readonly element: HTMLElement
-  readonly anchors: PresenceController.PopAnchors
-  readonly pinAt: (box: PresenceController.PopBox | undefined) => void
-}
-
-/** The elements that started to leave in this task, popped together at its end. */
-// Module state (#460, Q7): one task's leavers, emptied as they're popped.
-const leavingNow: Array<Pop> = []
-
-/**
- * Every element that started to leave in this task: each measured where it is, then each pinned. One at a
- * time, a pin would take its element out of the flow before the next was measured, which would then read
- * as having moved into its place: several leaving together would all end where the first was.
- */
-const popAll = (): void => {
-  const pops = leavingNow.splice(0)
-  const boxes = Arr.map(pops, (pop) => PresenceController.popBoxOf(pop.element, pop.anchors, undefined))
-  Arr.forEach(pops, (pop, at) => pop.pinAt(boxes[at]))
-}
-
-/** `pop`, with whatever else starts to leave in this task: at its end, before the page is drawn. */
-const popTogether = (pop: Pop): void => {
-  if (Arr.isArrayEmpty(leavingNow)) queueMicrotask(popAll)
-  leavingNow.push(pop)
-}
-
-/** A box its binding measured before the change that took the element away: a list's, for a row it took out. */
-type PopBoxOf = () => PresenceController.PopBox | undefined
-
-/**
- * An element's place in the page's layout as it leaves: out of the flow where its `pop` says, pinned where
- * it was until its leave is over, landed or turned round. The page's layout is told as it pops, comes back
- * and goes, so a `layout` element beside it moves into or out of its space by animation.
- */
-// The hooks' `popping` and `poppedOf` (`@wardic/solid`'s hooks/ward.ts), told by core as the ward's
-// `exiting` turns (#1124's 3b, 4c-2; 3a's Q6: the Environment's leave says what off show means). Their copy
-// there is deleted with PR 4's switch (#1124).
-const poppingOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, view: () => PageConfig) => {
-  // Which leave it's in: a measure taken for a leave that's over pins nothing.
-  let leave = 0
-  let pinned = false
-  // The layout code the page has built: none is brought for this.
-  const told = (): void => {
-    UndefinedOr.map(Keys.projectionIn(page.registry.built()), (projection) => projection.notify())
-  }
-  const back = (): void => {
-    if (!pinned) return
-    pinned = false
-    unpin(element)
-  }
-  const popOut = (anchors: PresenceController.PopAnchors): void => {
-    const now = leave
-    const pinAt = (box: PresenceController.PopBox | undefined): void => {
-      if (Predicate.isUndefined(box)) return
-      if (now !== leave) return
-      PresenceController.pin(box)
-      pinned = true
-      told()
-    }
-    // Where it was before the change, where its binding measured it then; else where it is, measured with
-    // every other element leaving in this task, before any of them is pinned.
-    const ahead = UndefinedOr.map(reactivity.untrack(() => view().popBox) as PopBoxOf | undefined, (measured) => measured())
-    UndefinedOr.match(ahead, { onDefined: pinAt, onUndefined: () => popTogether({ element, anchors, pinAt }) })
-  }
-  return {
-    exiting: (on: boolean): void => {
-      leave += 1
-      if (on) UndefinedOr.map(popAnchorsOf(reactivity.untrack(() => view().pop)), popOut)
-      if (!on) back()
-      told()
-    },
-    stop: (): void => {
-      leave += 1
-      back()
-    },
-  }
-}
-
 // --- Its callbacks ---------------------------------------------------------------
 
 /** Each callback a rune may give: the event it hears, and what it's called with, as Motion's are. */
@@ -1114,63 +1003,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<W
 export const make = <A extends object>(rune: A, options?: Ward.MakeOptions): Effect.Effect<DomWard, never, Scope.Scope | Ward.Environment | Rune.RequirementsOf<A>> =>
   Effect.map(Ward.make(rune, options), (ward) => Ward.typed<Takes>(ward))
 
-// --- Where it starts, on a server ------------------------------------------------
+// --- Its pop and its start on a server, each in a module of its own --------------
 
-/** What an element's starting look is read under. */
-export interface StartingOptions {
-  /** The context it takes names from: its leader's, from the binding's tree. */
-  readonly parent?: VariantTree.WardicVariantContextValue | undefined
-  /** The presence it's under, from the binding's tree: one holding its first render's elements at their `animate` starts it there. */
-  readonly presence?: PresenceRecord.PresenceContextValue | undefined
-  /** The page's `noscript`: its starting look behind the page's switch. */
-  readonly noscript?: Style.Noscript | undefined
-  /** The server render's Appear animations: its entry among them, none without. */
-  readonly appear?: AppearAnimations.ServerAppear | undefined
-  /** Its nearest config's reduced motion and skipped animations, for its Appear entry. */
-  readonly reducedMotion?: ReducedMotion.Config | undefined
-  readonly skipAnimations?: boolean | undefined
-  /** Its Appear slot's name, where the binding names them by its place. */
-  readonly slot?: string | undefined
-}
-
-/** An element's start on a server: its Starting style, and its entry in the render's Appear animations. */
-export interface Starting {
-  readonly style: Readonly<Record<string, unknown>>
-  readonly appear: ElementSetup.ServerAppearOf
-}
-
-/** A plain read: a server has nothing to track. */
-const untracked = <A>(fn: () => A): A => fn()
-
-/**
- * The look an element of `tag` starts with, from `rune`: pure and safe on a server, before any element
- * exists, which a binding writes as it renders, with its entry in the render's Appear animations. Its user
- * `style`, its Appear slot's style and its drag's defaults are the binding's to lay over it.
- *
- * @example
- * const { style, appear } = DomWard.starting(fadesIn, "div", { noscript, appear: serverAppear })
- */
-// Q9: what Solid's server ward composed (`Style.starting`, `drawnAtRest`, `serverStartingStyle`, `forNoscript`).
-export const starting = (rune: object, tag: string | undefined, options: StartingOptions = {}): Starting => {
-  const parts = Rune.partsOf(rune)
-  const config = new Proxy(
-    {},
-    {
-      get: (_target, key) => {
-        if (!Predicate.isString(key)) return undefined
-        return Rune.acrossConfig(DomWords.words, parts, key)
-      },
-    },
-  ) as PageConfig
-  const blocked = PresenceRecord.presenceBlocksInitial(options.presence)
-  const begun = Spine.startOf(config, options.parent, blocked, untracked)
-  const layoutNode = Spine.isLayoutNode(config)
-  const seed = Style.starting(tag, ElementSetup.drawnAtRest(begun.initialValues, layoutNode, config.transformTemplate))
-  const routed = LiveStyle.split(config.style, DomValues.ownValues).routed
-  const style = Style.forNoscript(ElementSetup.serverStartingStyle(tag, seed.style, begun.initialValues, routed, layoutNode, untracked, config.transformTemplate), options.noscript)
-  // Its Appear animation (#48, ADR-0044): its slot in the render's, and the group its followers join when it leads one.
-  const node = VariantTree.serverVariantNode(config, options.parent)
-  const quiet = VariantTree.startsQuiet(config, node.inherited, blocked, untracked)
-  const appear = ElementSetup.appearEntryOf(options.appear, config, tag, begun.initialValues, node, quiet, options.reducedMotion, options.skipAnimations, options.slot)
-  return { style, appear }
-}
+export { popAnchorsOf } from "../internal/ward-pop.ts"
+export { type Starting, starting, type StartingOptions } from "../internal/ward-starting.ts"
