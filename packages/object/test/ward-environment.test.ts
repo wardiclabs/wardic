@@ -844,4 +844,20 @@ describe("types", () => {
     // @ts-expect-error: pan isn't among its words
     Ward.on(typed, "panStart", () => undefined)
   })
+
+  it("a behaviour is handed a ward typed by what its Environment takes, and reads what it gives", () => {
+    Rune.behaviour<Takes>((ward) => {
+      expectTypeOf(ward.hovering()).toEqualTypeOf<boolean>()
+      return Effect.succeed(Rune.empty)
+    })
+    Rune.behaviour((ward: Ward.Ward<Takes>) => {
+      expectTypeOf(ward.pressing()).toEqualTypeOf<boolean>()
+      return Effect.succeed(Rune.empty)
+    })
+    Rune.behaviour((ward) => {
+      // @ts-expect-error: a behaviour that names no Environment reads no gesture
+      ward.hovering()
+      return Effect.succeed(Rune.empty)
+    })
+  })
 })

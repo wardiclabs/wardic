@@ -555,6 +555,9 @@ const BEHAVIOUR: unique symbol = Symbol.for("@wardic/core/Rune/behaviour")
  * a later rune still wins a key. One that returns at once is in the ward's first frame; one that waits,
  * later, its keys starting from `initial` meanwhile. Its `R` is the ward's to be given. None runs on a server.
  *
+ * Its ward is typed by what its Environment takes (`T`): one that names it, or types its ward, reads the
+ * gestures that Environment gives.
+ *
  * @example
  * const fromTheme = Rune.behaviour(Effect.fnUntraced(function* (ward) {
  *   const theme = yield* Theme
@@ -563,7 +566,7 @@ const BEHAVIOUR: unique symbol = Symbol.for("@wardic/core/Rune/behaviour")
  * }))
  */
 // ADR-0075 decision 6, ADR-0078 decision 6.
-export const behaviour = <R = never>(f: (ward: Ward.Ward) => Effect.Effect<object, never, Scope.Scope | R>): Rune<object, Exclude<R, Scope.Scope>> =>
+export const behaviour = <T extends Ward.Takes = Ward.Base, R = never>(f: (ward: Ward.Ward<T>) => Effect.Effect<object, never, Scope.Scope | R>): Rune<object, Exclude<R, Scope.Scope>> =>
   madeOf({ [BEHAVIOUR]: { value: f } }) as Rune<object, Exclude<R, Scope.Scope>>
 
 /** A behaviour rune's function, where `part` is one ({@link behaviour}): what a ward runs as it's made. */
