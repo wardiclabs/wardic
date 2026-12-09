@@ -43,12 +43,14 @@
 //   the key is a server's.
 // - SO23: a `show` ward with `propagate: { tap: false }` keeps a press on it from the `show` ward around it, whose
 //   `whileTap` stays off; one without it lets the press reach that ward.
+// - SO24: a `show` ward given a `key`, a `<Presence>`'s child back under that key while its leaver is mid-exit, takes
+//   over from where the leaver was drawn: one node at once, then at its `animate`.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { createSignal, flush, Show, untrack } from "solid-js"
+import { createSignal, flush, For, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard } from "../src/hooks/index.ts"
+import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard, Presence } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { opacityOf, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -999,5 +1001,55 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     }
     expect(await heldWith(undefined), "the press reaches the outer ward").toBeLessThan(0.6)
     expect(await heldWith({ tap: false }), "kept from it").toBe(1)
+  })
+
+  it("SO24: a show ward given a key, a Presence's child back under that key mid-exit, takes over from where the leaver was drawn", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["a", "b"])
+    const shown = (): boolean => true
+    const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4 } } as const
+    /** A child that leaves by its exit, which its presence runs. */
+    const Leaver = (props: { readonly id: string }): JSX.Element => {
+      const ward = createWard({ key: untrack(() => props.id) }, FADE)
+      return <li data-item={props.id} {...ward} />
+    }
+    /** A child with a `show` of its own: one back under its key. */
+    const Back = (props: { readonly id: string }): JSX.Element => {
+      const ward = createWard({ key: untrack(() => props.id), show: shown }, FADE)
+      return <li data-item={props.id} {...ward} />
+    }
+    // The first two made leave; one made after comes back.
+    let made = 0
+    const Item = (props: { readonly id: string }): JSX.Element => {
+      made += 1
+      const back = made > 2
+      return (
+        <Show when={back} fallback={<Leaver id={props.id} />}>
+          <Back id={props.id} />
+        </Show>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <ul>
+        <Presence>
+          <For each={items()}>{(id) => <Item id={id} />}</For>
+        </Presence>
+      </ul>
+    ))
+    const all = (id: string): Array<HTMLElement> => Array.from(host.querySelectorAll<HTMLElement>(`[data-item="${id}"]`))
+    await until(() => all("b").length === 1 && opacityOf(all("b")[0]!) >= 0.99, 2000, "b in")
+    const b = all("b")[0]!
+    setItems(["a"])
+    flush()
+    await until(() => opacityOf(b) > 0.3 && opacityOf(b) < 0.7, 2000, "b mid-exit")
+    const was = opacityOf(b)
+    setItems(["a", "b"])
+    flush()
+    await new Promise<void>((resolve) => queueMicrotask(resolve))
+    expect(b.isConnected, "the leaver went at once").toBe(false)
+    expect(all("b").length, "one node").toBe(1)
+    const again = all("b")[0]!
+    expect(opacityOf(again), "drawn where the leaver was").toBeCloseTo(was, 1)
+    await until(() => opacityOf(again) >= 0.99, 2000, "at its animate")
+    unmount()
   })
 })

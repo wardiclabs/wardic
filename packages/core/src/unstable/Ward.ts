@@ -1123,7 +1123,9 @@ const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, s
     UndefinedOr.map(environment.diagnostics, (d) => d.spine),
   )
   presence.register(record)
-  PresenceRecord.presenceMade(presence, subject, undefined, tree.twin)
+  // Its `key`, read as it's attached, as a Subject's ref tells it (`Spine.madeWith`): what a child back under
+  // that key takes over from.
+  PresenceRecord.presenceMade(presence, subject, state.reactivity.untrack(() => state.view.key), tree.twin)
   return record
 }
 

@@ -2629,8 +2629,8 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
  * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, its own
  * settings, its layout, its scroll, its root, its anchor, its crossfade and its measures, its drag and its lift,
  * whether it inherits, its `onUpdate` and `transformTemplate`, whether it enters, whether it appears from a server's
- * paint, and whether its press reaches the wards around it. A ward with any other goes through `wardWith`, until its
- * step moves it.
+ * paint, whether its press reaches the wards around it, and its presence's `key`. A ward with any other goes through
+ * `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2683,6 +2683,7 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "layoutCrossfade",
   "appear",
   "propagate",
+  "key",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */

@@ -583,6 +583,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   // Its element: the last its ref was handed, and the one it's attached to.
   const [element, setElement] = runWithOwner(owner, () => createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true }))
+  // Its presence told each element it's handed as its ref is called, with its `key` and whether it's a twin, as
+  // `wardWith`'s is: a presence matches a child back under its key with its leaver as it renders, before the attach.
+  const handedTo = untrack(() => Spine.madeWith(presence as Ward.MakeOptions["presence"], setElement, config as Config.SpineConfig))
   let refdLast: HTMLElement | undefined
   let refdBefore: HTMLElement | undefined
   let fresh: HTMLElement | undefined
@@ -749,7 +752,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
         }
       }
       refdLast = value
-      setElement(value)
+      handedTo(value)
       return undefined
     }
     if (Predicate.isUndefined(spread)) spread = spreadPropsOf({ ref: { value: self, enumerable: true }, style: styleKey, ...attributes })

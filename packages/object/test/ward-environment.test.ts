@@ -741,6 +741,25 @@ describe("G30: a ward with no entrance", () => {
   })
 })
 
+describe("G31: a presence told a ward's `key`", () => {
+  it("its attach tells its presence the `key` its runes give, read as it's attached, and whether it's a twin", () => {
+    const { make, box } = environment()
+    const told: Array<readonly [unknown, boolean]> = []
+    const presence: PresenceRecord.PresenceContextValue = {
+      register: () => constVoid,
+      made: (_subject, key, twin) => told.push([key, twin]),
+    }
+    Ward.attachUnsafe(make({ key: "a", animate: { x: 10 } }, { presence }), box("a"))
+    Ward.attachUnsafe(make({ animate: { x: 10 } }, { presence }), box("b"))
+    Ward.attachUnsafe(make({ key: 2, layoutId: "twin" }, { presence }), box("c"))
+    expect(told).toEqual([
+      ["a", false],
+      [undefined, false],
+      [2, true],
+    ])
+  })
+})
+
 describe("G23: a callback that throws", () => {
   it("one whose read throws is reported as a callback's throw, and the callbacks after it are still called", async () => {
     const { reactivity } = testReactivity()
