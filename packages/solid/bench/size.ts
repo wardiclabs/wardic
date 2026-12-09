@@ -326,14 +326,17 @@ const GATE = 1.01
 // where it had no room left: `s2-slim` by 0.9, `t2-attach`, `t2-features` and `t2-attach-features` by 0.5, 0.5 and
 // 0.5 (0.4, 0.5 and 0.4 to one place): core's `Rune`, whose rules the hooks'
 // join reads, with the DOM's words beside them, and `Rune.withApi`, whose refusals hold in every build, which a config
-// scope's rune carries (the scene apps reach no config scope).
+// scope's rune carries (the scene apps reach no config scope). #1124's 3b (the owner's word at its size check, Q39),
+// each by what it grew over 3a (ecb0d17a), to the nearest 0.1 KB: `s2-slim` by 0.2, the scene apps by 0.1: the DOM's
+// words' gesture and layout callbacks, joined as given, and Solid 2's reactivity's `memo` and `signal`, which core's
+// variant node takes.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
-  "s2-slim": 144.8,
+  "s2-slim": 145.0,
   "f-slim": 206.1,
-  "t2-attach": 260.5,
-  "t2-features": 267.0,
-  "t2-attach-features": 265.5,
+  "t2-attach": 260.6,
+  "t2-features": 267.1,
+  "t2-attach-features": 265.6,
 }
 
 /**
@@ -385,18 +388,21 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * behind the page's switch. #1124's PR 2 (the owner's word at its size check), each by what it grew over
  * `origin/solid-next` (cacad0cb), to the nearest 0.1 KB, rounded up where it had no room left: 0.8 to 1.0 for all
  * nine, `s2-scroll` by 0.9: core's runes, whose rules the hooks' join reads, the DOM's words, and `Rune.withApi`,
- * whose refusals hold in every build, which a config scope's rune carries.
+ * whose refusals hold in every build, which a config scope's rune carries. #1124's 3b (the owner's word at its size
+ * check, Q39), each by what it grew over 3a (ecb0d17a), to the nearest 0.1 KB, rounded up where it had no room left:
+ * 0.1 for eight of the nine, `s2-drag` having room: the DOM's words' gesture and layout callbacks, joined as given, and Solid 2's reactivity's `memo`
+ * and `signal`, which core's variant node takes.
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 149.4,
-  "s2-layout": 168.0,
-  "s2-hover": 149.9,
+  "s2-colors": 149.5,
+  "s2-layout": 168.1,
+  "s2-hover": 150.0,
   "s2-drag": 156.6,
-  "s2-dom-animation": 151.6,
-  "s2-dom-max": 186.0,
-  "s2-scroll": 153.4,
-  "s2-reorder": 193.1,
-  "s2-routes": 157.7,
+  "s2-dom-animation": 151.7,
+  "s2-dom-max": 186.1,
+  "s2-scroll": 153.5,
+  "s2-reorder": 193.2,
+  "s2-routes": 157.8,
 }
 
 /** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
