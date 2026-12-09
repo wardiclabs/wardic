@@ -1396,19 +1396,31 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
   }
   // A Subject attached off show is off show at once.
   if (!state.mounted) leaveOf(state, subject)
-  retargetTo(attached, state.reactivity.untrack(() => targetOf(state)))
+  // Its first target is its watch's first read, where its binding reads it as the watch is made, as Solid's does:
+  // worked out once for its watch and its first Retarget. Else it's read now.
+  // #1124's PR 4, the second speed pass: it was worked out twice.
+  let taking = true
+  let firstTarget: Spine.Resolution | undefined
+  const stopTarget = state.reactivity.watch(
+    () => {
+      const resolution = targetOf(state)
+      if (taking) firstTarget = resolution
+      return resolution
+    },
+    (resolution) => {
+      retargetTo(attached, resolution)
+    },
+  )
+  taking = false
+  const target = UndefinedOr.match(firstTarget, { onUndefined: () => state.reactivity.untrack(() => targetOf(state)), onDefined: identity })
+  firstTarget = undefined
+  retargetTo(attached, target)
   // Held, its Retarget waits: told again as its presence lets it start.
   waiting.start = () => {
     if (state.attached !== attached) return
     attached.last = undefined
     retargetTo(attached, state.reactivity.untrack(() => targetOf(state)))
   }
-  const stopTarget = state.reactivity.watch(
-    () => targetOf(state),
-    (resolution) => {
-      retargetTo(attached, resolution)
-    },
-  )
   const stopGate = gateWatchOf(state, () => waiting.start())
   attached.stopWatch = () => {
     stopTarget()

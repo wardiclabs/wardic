@@ -110,10 +110,10 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
   const { subject, valueOf } = under
 
   /** A runtime, the ward's Environment on it from its layer, frames the test pumps, and `form`'s make and attach. */
-  const harness = (form: Form, checks?: WardDiagnostics.Options) => {
+  const harness = (form: Form, checks?: WardDiagnostics.Options, given: (reactivity: Reactivity.Reactivity) => Reactivity.Reactivity = (reactivity) => reactivity) => {
     const runtime = under.runtime()
     const { reactivity, recheck, notices } = testReactivity()
-    const context = Effect.runSync(Layer.build(runtime.layer.pipe(Layer.provide(bindingOf(reactivity, checks)))).pipe(Scope.provide(Scope.makeUnsafe())))
+    const context = Effect.runSync(Layer.build(runtime.layer.pipe(Layer.provide(bindingOf(given(reactivity), checks)))).pipe(Scope.provide(Scope.makeUnsafe())))
     const frames = async (n: number): Promise<void> => {
       recheck()
       await later()
@@ -227,6 +227,26 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         attach(ward, again, { fresh: true })
         await frames(10)
         expect(valueOf(again, "x")).toBeCloseTo(10)
+      })
+
+      it("on a binding whose watch first reads what it watches after it's made, the attach works its first target out itself", async () => {
+        // Each watch's first read held back to the first recheck: a binding that reads late.
+        const late = (reactivity: Reactivity.Reactivity): Reactivity.Reactivity => ({
+          ...reactivity,
+          watch: <A>(accessor: Reactivity.Accessor<A>, onChange: (value: A) => void) => {
+            let read = false
+            return reactivity.watch(() => {
+              if (read) return accessor()
+              read = true
+              return undefined as A
+            }, onChange)
+          },
+        })
+        const { make, attach, frames } = harness(form, undefined, late)
+        const one = subject()
+        attach(make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), one)
+        await frames(10)
+        expect(valueOf(one, "x")).toBeCloseTo(10)
       })
     })
 
