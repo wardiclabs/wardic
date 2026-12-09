@@ -991,3 +991,23 @@ describe("D25: its binding's Live style", () => {
     expect(fed, "nothing fed by the ward's setup").toEqual([])
   })
 })
+
+describe("D26: a ward's own reactivity", () => {
+  it("is what its element's setup watches with: its `ready` heard as that rechecks, not as the page's does", async () => {
+    const h = harness()
+    const own = testReactivity()
+    const told: Array<string> = []
+    const ward = DomWard.makeUnsafe({ drag: true }, h.context, { reactivity: own.reactivity })
+    Ward.on(ward, "ready", () => told.push("ready"))
+    Ward.attachUnsafe(ward, box())
+    // Its drag's code lands, the page's frames rechecking the page's reactivity alone.
+    for (let i = 0; i < 50; i++) {
+      if (GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture)) break
+      await h.frames(1)
+    }
+    await h.frames(2)
+    expect(told).toEqual([])
+    own.recheck()
+    expect(told).toEqual(["ready"])
+  })
+})

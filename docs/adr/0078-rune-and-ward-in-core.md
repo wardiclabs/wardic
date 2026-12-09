@@ -275,7 +275,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 
     - **3a's build** (2026-12-08): the per-Subject members are functions of the Subject, as a binding gives them, where one `attach(subject, ward)` would hand a ward's insides to the Environment: 3a's `startLinksOf`, which 3b's `setup` replaced, and `leave` and `enter`. `Spine.heldOnce` is the Stage's `baseHeld`, now core's, which `ObjectWard` and the Stage's ward share.
     - **Each Subject's setup is one record** (3b's Q4, grown through Q14, Q25 and Q27). `setup(subject, at)` is handed a `SetupAt`:
-      - `config`, the ward's, read across its runes; `feed`, which tells the events of the Environment's own words; `given`, what the binding gave the ward, unread;
+      - `config`, the ward's, read across its runes; `feed`, which tells the events of the Environment's own words; `given`, what the binding gave the ward, unread; `reactivity`, the ward's, which the setup's own watches of it are made with (PR 4's Q35);
       - `parent`, the context the ward inherits names and its default transition from (its variant node's), which a layout node's transition reads;
       - `id`, its gate id, and `recordFrame`, which tells its presence's record a frame written past the spine, a drag's;
       - `reducedMotion` and `skipAnimations`, the ward's own, its tree's else its Environment's, read where they're used: the page's layout node and its drag's release read them (3b's review, c3);
@@ -306,7 +306,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - `reducedMotion` and `skipAnimations`, its tree's, read at each Retarget over its Environment's;
       - `given`, its Environment's own per ward, handed to its setup, its watchers and `targeted` unread. The page's is `DomWard.Given`: `transformPagePoint`, its layout group, its element style, its own Features, and a Reorder item's drag and layout pieces.
 
-      PR 4 adds a ward's own `reactivity` (decision 16).
+      - `reactivity`, its own (PR 4's Q35): what its triggers, memos, signals and watches are made with, its variant node's and its setups' among them (`SetupAt.reactivity`), its Environment's where none is given. A binding gives one under a scope of the ward's own, a Solid owner, so what the ward made ends with it. An Environment's own loads, which outlive a ward, stay on the Environment's.
     - **Code that arrives late:** a ward whose gesture, drag or layout code hasn't loaded starts without it and takes it once it lands, as the hooks' `features.pending` does. A page's first frame never waits.
       - Where the provider gives none, the page brings a Feature from inside the ward the first time one needs it (3b's Q22: dom's own table of loads, one load a page).
       - A ward's own Features (`DomWard.Given.features`, a `makeWard`'s) are read first, so a ward handed them loads none and its gestures start at once (3b's Q29).

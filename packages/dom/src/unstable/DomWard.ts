@@ -574,7 +574,7 @@ const setupOf =
     const view = (): PageConfig => at.config() as PageConfig
     const given = asGiven(at.given)
     GIVEN.set(element, given)
-    const { live, stop: stopStyle } = liveOf(page, reactivity, given, view)
+    const { live, stop: stopStyle } = liveOf(page, at.reactivity, given, view)
     const styleNow = (): object | string | undefined => view().style
     // Its Appear animation, when it hydrates one the server rendered (ADR-0044 decision 6): taken over by its first Retarget.
     const handoff = Option.getOrUndefined(AppearAnimations.handoffOf(element))
@@ -593,10 +593,10 @@ const setupOf =
     )
     const layout = layoutOf(page, reactivity, state, view, at, commits)
     const ready = readinessOf(page, reactivity, element, at, given, view)
-    const popping = poppingOf(page, reactivity, element, view)
-    const stopInput = inputOf(page, reactivity, element, given)
+    const popping = poppingOf(page, at.reactivity, element, view)
+    const stopInput = inputOf(page, reactivity, element, given, at.reactivity)
     // A keyboard lift, a Reorder item's (ADR-0037): its `whileDrag` on while a key holds it, as a drag has it.
-    const lifted = liftedOf(reactivity.untrack(() => view().lifted))
+    const lifted = liftedOf(at.reactivity.untrack(() => view().lifted))
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
@@ -649,11 +649,11 @@ const readinessOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTM
   let stop: () => void = constVoid
   return {
     start: (): void => {
-      if (reactivity.untrack(now)) {
+      if (at.reactivity.untrack(now)) {
         tell()
         return
       }
-      stop = reactivity.watch(now, (ready) => {
+      stop = at.reactivity.watch(now, (ready) => {
         if (!ready) return
         stop()
         stop = constVoid
@@ -675,9 +675,10 @@ const inputIn = (page: Page, reactivity: Reactivity.Reactivity, given: Given) =>
 
 /**
  * Its binding told its element and its gestures' input, once the input is there, where its binding asked:
- * a Reorder item's keys, blurs and presses. Its watches run in a Scope of the element's own, closed at its stop.
+ * a Reorder item's keys, blurs and presses. Its watches run in a Scope of the element's own, closed at its stop, and the
+ * input waited for through `watching`, its ward's reactivity.
  */
-const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, given: Given): (() => void) => {
+const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, given: Given, watching: Reactivity.Reactivity): (() => void) => {
   const onInput = given.onInput
   if (Predicate.isUndefined(onInput)) return constVoid
   const scope = OwnerScope.open(page.runtime)
@@ -692,9 +693,9 @@ const inputOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLEle
     onInput(element, input, (make) => page.runtime.runSync(make(onDefect).pipe(Scope.provide(scope))), (effect) => void page.runtime.runFork(effect))
   }
   const now = inputIn(page, reactivity, given)
-  tell(reactivity.untrack(now))
+  tell(watching.untrack(now))
   // The drag's code on its way: told as it lands.
-  const stopWatch = Bool.match(told, { onTrue: () => constVoid, onFalse: () => reactivity.watch(now, tell) })
+  const stopWatch = Bool.match(told, { onTrue: () => constVoid, onFalse: () => watching.watch(now, tell) })
   return () => {
     stopWatch()
     OwnerScope.close(page.runtime, scope, END_FAILED)
@@ -746,7 +747,7 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     const snapshot = state.spine.host().snapshot
     const given = givenOf(state.element)
     // A keyboard lift, a Reorder item's (ADR-0037): its node raised while it's held, as a drag raises it.
-    const lifted = liftedOf(reactivity.untrack(() => view().lifted))
+    const lifted = liftedOf(at.reactivity.untrack(() => view().lifted))
     const node = projection.register(
       nodes.registrationOf(
         nodes.optionsOf({
@@ -771,8 +772,8 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     // What its binding joins to its node: a Reorder item's group, which reads its box and its drag's offset.
     UndefinedOr.map(given.onLayoutHandle, (onHandle) => stops.push(onHandle(node)))
     UndefinedOr.map(lifted, (isLifted) => {
-      if (reactivity.untrack(isLifted)) node.setLifted(true)
-      stops.push(reactivity.watch(isLifted, (on) => node.setLifted(on)))
+      if (at.reactivity.untrack(isLifted)) node.setLifted(true)
+      stops.push(at.reactivity.watch(isLifted, (on) => node.setLifted(on)))
     })
     // Its drag, held back for its node: its track drives the node from its start.
     const waiting = state.whenNode
@@ -784,10 +785,10 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     if (!Feature.wantsLayoutNode(view())) return false
     return Predicate.isNotUndefined(projectionOf(page, reactivity, own))
   }
-  stops.push(reactivity.watch(landed, () => join()))
+  stops.push(at.reactivity.watch(landed, () => join()))
   // A change of its `layoutDependency` asks for its node's measure, or, with none, the whole layout's (Motion's).
   stops.push(
-    reactivity.watch(
+    at.reactivity.watch(
       () => view().layoutDependency,
       () => {
         UndefinedOr.match(state.node, {

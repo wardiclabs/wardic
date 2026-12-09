@@ -114,6 +114,8 @@ export interface SetupAt {
   readonly feed: Feed
   /** What the binding gave the ward of the Environment's own, unread. */
   readonly given: unknown
+  /** The ward's reactivity: what the setup's own watches of the ward are made with, so they end with it. */
+  readonly reactivity: Reactivity.Reactivity
   /** The context the ward inherits names and its default transition from: none where it inherits nothing. */
   readonly parent: VariantTree.WardicVariantContextValue | undefined
   /** The ward's gate id: what its own writes go through, a drag's. */
@@ -191,7 +193,10 @@ export interface Callback {
 export interface EnvironmentShape extends Imperative.AnimateEnv {
   /** The words its runes join by: core's, and its Environment's own. */
   readonly words: Rune.Words
-  /** The binding's reactivity: what a ward's reads are tracked by, and its changing keys watched through. */
+  /**
+   * The binding's reactivity: what a ward's reads are tracked by, and its changing keys watched through,
+   * where its maker gives it none of its own.
+   */
   readonly reactivity: Reactivity.Reactivity
   /** Each Subject's setup at its attach. */
   readonly setup: (subject: object, at: SetupAt) => SubjectSetup
@@ -398,6 +403,11 @@ export interface MakeOptions {
   readonly skipAnimations?: (() => boolean) | undefined
   /** What its binding gives it of its Environment's own, from its tree: handed to each Subject's setup unread. */
   readonly given?: unknown
+  /**
+   * Its own reactivity: what its memos, its signals and its watches are made with, its setups' too, so what
+   * it made ends with it, as its binding's own scope for it ends. Its Environment's where none is given.
+   */
+  readonly reactivity?: Reactivity.Reactivity | undefined
 }
 
 /** What an attach says. */
@@ -498,7 +508,7 @@ const currentOf = (state: State): ReadonlyArray<object> =>
  * `blocked`, its presence holding the first render's Subjects there.
  */
 const startOf = (state: State, blocked: boolean): Spine.Start => {
-  const begun = Spine.startOf(state.view, state.parent, blocked, state.environment.reactivity.untrack)
+  const begun = Spine.startOf(state.view, state.parent, blocked, state.reactivity.untrack)
   Spine.reportStart(state.failures, begun)
   return begun
 }
@@ -538,7 +548,7 @@ const retargetTo = (attached: Attached, resolution: Spine.Resolution): boolean =
 const gateWatchOf = (state: State, start: () => void): (() => void) => {
   const canStart = state.node.canStart
   if (canStart === constTrue) return constVoid
-  return state.environment.reactivity.watch(canStart, (open) => {
+  return state.reactivity.watch(canStart, (open) => {
     if (open) start()
   })
 }
@@ -637,7 +647,7 @@ const showTurned = (state: State, on: boolean): void => {
   attached.exiting(true)
   // A leave with nowhere to go, its exit where it's shown already, lands at once: nothing will settle it. One
   // still on its way there lands as that change settles.
-  const moved = retargetTo(attached, state.environment.reactivity.untrack(() => targetOf(state)))
+  const moved = retargetTo(attached, state.reactivity.untrack(() => targetOf(state)))
   if (moved) return
   if (state.animating) return
   ownExitLanded(state, attached, exitLanded)
@@ -705,7 +715,7 @@ let wardIds = 0
 const trackedRead = (state: State, key: string): Tracked => {
   const known = state.reads.get(key)
   if (Predicate.isNotUndefined(known)) return known
-  const trigger = state.environment.reactivity.trigger()
+  const trigger = state.reactivity.trigger()
   const stop = state.registry().subscribe(state.environment.gate.valueOf(state.id, key), () => trigger.notify())
   const made: Tracked = { trigger, stop }
   state.reads.set(key, made)
@@ -829,9 +839,12 @@ const runBehaviours = (ward: Any, state: State, context: Context.Context<never>)
 // closes its own.
 export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<Environment | Rune.RequirementsOf<A>>, options: MakeOptions = {}): Ward => {
   const environment = Context.get(context as Context.Context<Environment>, Environment)
+  // Its own, where its binding gives one, so what it makes ends with it (#1124's PR 4, Q35).
+  const reactivity = UndefinedOr.match(options.reactivity, { onUndefined: () => environment.reactivity, onDefined: identity })
   const parts = Rune.partsOf(rune)
   const state = {
     environment,
+    reactivity,
     id: UndefinedOr.match(options.id, { onUndefined: () => `wardic-ward-${wardIds++}`, onDefined: identity }),
     parent: undefined,
     presence: options.presence,
@@ -845,7 +858,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     parts,
     fills: new Map(),
     current: parts,
-    changes: environment.reactivity.trigger(),
+    changes: reactivity.trigger(),
     failures: Spine.variantFailuresOf(environment.runtime),
     reuse: Spine.makeReuse(),
     shown: true,
@@ -886,16 +899,16 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   // made once, here, as its start is: a node made again would leave a follower made since, a Subject's
   // spine and its start on the one they took.
   // Its Animation controls (#433), read once: each change they make is its `animate` entry.
-  const controls = AnimationControls.controlsOf(environment.reactivity.untrack(() => across(state, "animate")))
+  const controls = AnimationControls.controlsOf(reactivity.untrack(() => across(state, "animate")))
   if (Predicate.isNotUndefined(controls)) {
-    const [change, setChange] = Reactivity.signalOf(environment.reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
+    const [change, setChange] = Reactivity.signalOf(reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
     state.controls = controls
     state.change = change
     state.setChange = setChange
   }
   // Its place among the wards it leads and follows: the ward it follows', else its tree's.
   const parent = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: (leader) => stateOf(leader).node.provided })
-  state.node = VariantNode.make(environment.reactivity, {
+  state.node = VariantNode.make(reactivity, {
     config: () => state.view,
     at: state.view,
     parent,
@@ -908,12 +921,12 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   const bindGestures = state.node.bindGestures
   if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
   // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts there.
-  state.begun = startOf(state, environment.reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence)))
+  state.begun = startOf(state, reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence)))
   state.snapshot = Spine.snapshotOf(state.begun)
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on.
   state.stops.push(
-    environment.reactivity.watch(
+    reactivity.watch(
       () => {
         state.changes.track()
         return Arr.join(askedOf(state), ",")
@@ -922,10 +935,10 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     ),
   )
   // Its `show`: off at the start is off with no leave.
-  const on = environment.reactivity.untrack(() => shownNow(state))
+  const on = reactivity.untrack(() => shownNow(state))
   state.shown = on
   state.mounted = on
-  state.stops.push(environment.reactivity.watch(() => shownNow(state), (now) => showTurned(state, now)))
+  state.stops.push(reactivity.watch(() => shownNow(state), (now) => showTurned(state, now)))
   return ward
 }
 
@@ -1051,6 +1064,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     config: () => state.view,
     feed: state.feed,
     given: state.given,
+    reactivity: state.reactivity,
     parent: state.parent,
     id: state.id,
     reducedMotion: state.reducedMotion,
@@ -1134,7 +1148,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     onDefined: (controls) =>
       AnimationControls.subscribe(
         controls,
-        AnimationControls.controlledSubject(state.setChange, { custom: () => environment.reactivity.untrack(() => state.view.custom), snapshot: state.snapshot }, spine.stop),
+        AnimationControls.controlledSubject(state.setChange, { custom: () => state.reactivity.untrack(() => state.view.custom), snapshot: state.snapshot }, spine.stop),
       ),
   })
   const attached: Attached = {
@@ -1168,14 +1182,14 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   }
   // A Subject attached off show is off show at once.
   if (!state.mounted) leaveOf(state, subject)
-  retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
+  retargetTo(attached, state.reactivity.untrack(() => targetOf(state)))
   // Held, its Retarget waits: told again as its presence lets it start.
   waiting.start = () => {
     if (state.attached !== attached) return
     attached.last = undefined
-    retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
+    retargetTo(attached, state.reactivity.untrack(() => targetOf(state)))
   }
-  const stopTarget = environment.reactivity.watch(
+  const stopTarget = state.reactivity.watch(
     () => targetOf(state),
     (resolution) => {
       retargetTo(attached, resolution)

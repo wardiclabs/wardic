@@ -2,6 +2,7 @@ import * as ObjectWard from "@wardic/object/ObjectWard"
 import * as WardicObject from "@wardic/object/WardicObject"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as Rune from "@wardic/core/unstable/Rune"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
@@ -821,6 +822,52 @@ describe("G26: a leader's `followers`", () => {
     expect(following.y).toBe(0)
     await frames(20)
     expect([led.x, following.y]).toEqual([10, 5])
+  })
+})
+
+describe("G27: a ward's own reactivity", () => {
+  it("its watches are its own reactivity's: its `show` heard as that rechecks, not as its Environment's does, and its setup is handed it", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const base = ObjectWard.make(wardic, { reactivity })
+    const handed: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      setup: (subject, at) => {
+        handed.push(at.reactivity)
+        return base.setup(subject, at)
+      },
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const own = testReactivity()
+    let on = true
+    const rune = { show: () => on, initial: { x: 0 }, animate: { x: 10 }, exit: { x: -5 }, transition: LINEAR }
+    const ward = Ward.makeUnsafe(rune, context, { reactivity: own.reactivity })
+    const plain = Ward.makeUnsafe({ animate: { x: 1 } }, context)
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    Ward.attachUnsafe(plain, { x: 0, y: 0 })
+    expect(handed).toEqual([own.reactivity, reactivity])
+    on = false
+    recheck()
+    expect(ward.exiting(), "its Environment's recheck").toBe(false)
+    own.recheck()
+    expect(ward.exiting(), "its own").toBe(true)
+  })
+
+  it("its variant node's memos are its own reactivity's", () => {
+    const context = Context.make(Ward.Environment, ObjectWard.make(WardicObject.make(), { reactivity: testReactivity().reactivity }))
+    const own = testReactivity()
+    let memos = 0
+    const counting: Reactivity.Reactivity = {
+      ...own.reactivity,
+      memo: (compute, options) => {
+        memos += 1
+        return Reactivity.memoOf(own.reactivity)(compute, options)
+      },
+    }
+    const leader = Ward.makeUnsafe({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open" }, context, { reactivity: counting })
+    Ward.attachUnsafe(leader, { x: 0, y: 0 })
+    expect(memos).toBeGreaterThan(0)
   })
 })
 

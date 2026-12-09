@@ -147,8 +147,8 @@ export const watchWord = (state: State, attached: Attached, word: Word): void =>
     if (Predicate.isUndefined(watcher)) return
     stopWatcher = watcher(attached.subject, state.feed, () => state.view)
   }
-  run(state.environment.reactivity.untrack(code))
-  const stopWatch = state.environment.reactivity.watch(code, run)
+  run(state.reactivity.untrack(code))
+  const stopWatch = state.reactivity.watch(code, run)
   attached.gestures.set(word, () => {
     stopWatch()
     stopWatcher()

@@ -72,6 +72,8 @@ export interface Attached {
 
 export interface State {
   readonly environment: EnvironmentShape
+  /** What its memos, signals, triggers and watches are made with: its own, else its Environment's. */
+  readonly reactivity: Reactivity.Reactivity
   readonly id: string
   /** The context it inherits names and its default transition from: its node's. */
   parent: VariantTree.WardicVariantContextValue | undefined

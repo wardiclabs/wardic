@@ -50,7 +50,7 @@ export const leaveOver = (state: State, attached: Attached, landed: Landed): voi
     return
   }
   if (Predicate.isNotUndefined(state.waiting)) return
-  state.waiting = state.environment.reactivity.watch(
+  state.waiting = state.reactivity.watch(
     () => followersLanded(state),
     (all) => {
       if (!all) return
