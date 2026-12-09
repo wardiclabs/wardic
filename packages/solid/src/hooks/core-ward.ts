@@ -40,7 +40,7 @@ import type * as Drag from "@wardic/core/Drag"
 import * as Arr from "effect/Array"
 import * as Iter from "effect/Iterable"
 import * as Bool from "effect/Boolean"
-import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as Atom from "effect/reactivity/Atom"
@@ -71,10 +71,12 @@ export interface Leaving {
   readonly forget: () => void
   /** Its handovers dropped at once: as its ward ends with any still running. */
   readonly drop: () => void
+  /** What it handed on holds it no more: the handovers run on, and a twin that comes later isn't its to wait for. */
+  readonly letGo: () => void
 }
 
 /** A leave that handed nothing on. */
-export const HANDED_NOTHING: Leaving = { forget: constVoid, drop: constVoid }
+export const HANDED_NOTHING: Leaving = { forget: constVoid, drop: constVoid, letGo: constVoid }
 
 /** What a hooks ward is made with besides its runes: its own Features, a `makeWard`'s, and how it tells its element. */
 export interface CoreWardOptions {
@@ -91,6 +93,8 @@ export interface CoreWardOptions {
    * landed. What it keeps of that leave is handed back.
    */
   readonly leaving: (ward: object, shown: Accessor<boolean>, hold: () => () => void, element: HTMLElement | undefined, by: TakenState | undefined) => Leaving
+  /** Told as it goes on the page shown, where what took it says its mount pushes what's beside it: a list's row that comes after its first. */
+  readonly moved?: (() => void) | undefined
   /** Told, in development, its own `exit` and its `animate` as it starts to leave: for the hooks' word on an exit that can't be laid over it. */
   readonly exitChecked?: ((exit: unknown, animate: unknown) => void) | undefined
   /** The Layout group a rune puts it in, its id joined to the one around it: the group around it where none does. */
@@ -132,6 +136,8 @@ export interface TakenState {
   readonly affectsLayout: boolean
   /** Whether its leave can't turn round: it ended the twins it handed home, and comes back on a new element. */
   committed: boolean
+  /** Whether its mount pushes what's beside it, told to the page's layout as it goes on the page: a list's row that comes after its first. */
+  readonly mountMoves?: boolean | undefined
 }
 
 /** How a presence takes a ward with no `show` of its own: its word given to the part of its runes that carries it. */
@@ -190,6 +196,10 @@ interface Held {
   tapped: Accessor<WardPressInfo | undefined> | undefined
   /** How a presence takes it, a ward with no `show` of its own: none for one with a `show`, its function runes' among them. */
   take: Take | undefined
+  /** The list whose row it is, which its `show` is: what's told of its leave is told to it, as to a presence that took it. */
+  row: TakenState | undefined
+  /** What it was handed on its last leave: let go of as one at its list's word. */
+  readonly letGo: () => void
   /** Whether the next element it's handed enters afresh, from its `initial`: its presence said so, or its value went. */
   freshNext: boolean
   /** Whether it's on an element now. */
@@ -252,6 +262,26 @@ export const coreTakenBy = (ward: object): TakenState | undefined => {
 const byOf = (take: Take | undefined): TakenState | undefined => {
   if (Predicate.isUndefined(take)) return undefined
   return take.by
+}
+
+/** What `held`'s leave is told to: the presence that took it, else the list whose row it is; none for any other. */
+const takerOf = (held: Held): TakenState | undefined => UndefinedOr.match(byOf(held.take), { onUndefined: () => held.row, onDefined: identity })
+
+/**
+ * Makes `ward`, a hooks ward core's ward runs, a list's row: what's told of its leave is told to `row`, as to a
+ * presence that took it, its `gone` as its leave lands. False for any other ward.
+ */
+// #1124's PR 4, Q4's step 4: `createWards`' rows, whose `show` is their list's.
+export const coreRow = (ward: object, row: TakenState): boolean => {
+  if (!isCoreHookWard(ward)) return false
+  heldOf(ward).row = row
+  return true
+}
+
+/** `ward`, a hooks ward core's ward runs, leaves by its own exit alone from here on: what it handed on, and what it took to leave with it, hold it no more. */
+export const coreLetGo = (ward: object): void => {
+  if (!isCoreHookWard(ward)) return
+  heldOf(ward).letGo()
 }
 
 /**
@@ -718,6 +748,36 @@ const takeFor = (owner: Owner | null): Take => {
 const withTake = (runes: ReadonlyArray<object>, take: Take | undefined): ReadonlyArray<object> =>
   UndefinedOr.match(take, { onUndefined: () => runes, onDefined: (made) => [...runes, made.part] })
 
+/**
+ * What gives a leaving ward the `custom` it started to leave with, as a part after its runes: nothing while
+ * it's shown, so its runes' own is read, and from its leave's start until it's shown again the one read then.
+ * An exit resolves once, as it leaves (ADR-0048): one that changes after doesn't turn it round.
+ */
+interface CustomKept {
+  readonly part: object
+  /** Whether its ward is shown: its own word, read once it's made. */
+  shown: () => boolean
+  /** The `custom` its leave started with. */
+  leftWith: unknown
+}
+
+/** A {@link CustomKept}, its part read as its ward reads `custom`: an accessor of the kept one while it leaves. */
+const customKeptOf = (): CustomKept => {
+  const kept: CustomKept = { part: {}, shown: constTrue, leftWith: undefined }
+  Object.defineProperty(kept.part, "custom", {
+    enumerable: true,
+    get: () => Bool.match(kept.shown(), { onTrue: constUndefined, onFalse: () => (): unknown => kept.leftWith }),
+  })
+  return kept
+}
+
+/** Whether a ward's runes may give it a `custom`: one gives it, or a function rune's empty slot may once it's filled. */
+const mayGiveCustom = (runes: ReadonlyArray<object>): boolean => Arr.some(runes, (rune) => Bool.or("custom" in rune, Arr.isArrayEmpty(Object.keys(rune))))
+
+/** `runes` with a kept `custom`'s part last, where it has one. */
+const withCustomKept = (runes: ReadonlyArray<object>, kept: CustomKept | undefined): ReadonlyArray<object> =>
+  UndefinedOr.match(kept, { onUndefined: () => runes, onDefined: (made) => [...runes, made.part] })
+
 /** The Config transition of its nearest `WardicConfig`, as the first of its runes: its own when none of theirs gives one. */
 const withConfigTransition = (runes: ReadonlyArray<object>, config: WardicConfigValue.WardicConfigValue | undefined): ReadonlyArray<object> => {
   if (Predicate.isUndefined(config)) return runes
@@ -755,7 +815,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const reactivity = reactivityIn(owner)
   // One a presence may take carries its `show` from the start, in a part of its own: none until it's taken.
   let take = Bool.match(options.takeable === true, { onTrue: () => takeFor(owner), onFalse: constUndefined })
-  const rune = CoreRune.joinAll(withTake(withConfigTransition(runes, around), take))
+  // The `custom` its leave starts with, kept while it leaves, where its runes may give one (`wardWith`'s `customAtLeave`, HP25).
+  const customKept = Bool.match(mayGiveCustom(runes), { onTrue: customKeptOf, onFalse: constUndefined })
+  const rune = CoreRune.joinAll(withCustomKept(withTake(withConfigTransition(runes, around), take), customKept))
   // Its parts as its config reads them: each slot as what filled it, once its function runes have run.
   let parts = CoreRune.partsOf(rune)
   const config = configOf(() => parts)
@@ -778,8 +840,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const given: { -readonly [K in keyof DomWard.Given]: DomWard.Given[K] } = {
     layoutGroup,
     features: options.features,
-    // Its presence's word, where one took it: a value that leaves tells the layout nothing where it says so.
-    affectsLayout: () => UndefinedOr.match(byOf(take), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
+    // Its presence's word, where one took it, or its list's: a value or a row that leaves tells the layout nothing where it says so.
+    affectsLayout: () => UndefinedOr.match(takerOf(held), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
   }
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
   given.live = live
@@ -802,6 +864,10 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       given,
     }),
   )
+
+  UndefinedOr.map(customKept, (kept) => {
+    kept.shown = () => core.shown()
+  })
 
   // Its element: the last its ref was handed, and the one it's attached to.
   const [element, setElement] = runWithOwner(owner, () => createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true }))
@@ -858,6 +924,11 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     settled: undefined,
     tapped: undefined,
     take,
+    row: undefined,
+    letGo: () => {
+      leave.letGo()
+      Arr.forEach(leaveHolds.splice(0), (release) => release())
+    },
     freshNext: false,
     attached: () => Predicate.isNotUndefined(attachedTo),
     exits: () => {
@@ -884,6 +955,13 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // and the twins inside it, handed home. What it keeps of the last leave is let go as it's shown again, as
   // it's gone and as it ends; whether it's shown again is watched from its first leave that handed any on.
   let leave: Leaving = HANDED_NOTHING
+  // The holds taken on its leave under way, for what it handed on and took with it: let go of together where its list says.
+  const leaveHolds: Array<() => void> = []
+  const holdLeave = (): (() => void) => {
+    const release = Ward.hold(core as Ward.Any)
+    leaveHolds.push(release)
+    return release
+  }
   let turnsWatched = false
   const forgetLeave = (): void => leave.forget()
   const watchTurns = (): void => {
@@ -905,7 +983,12 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       if (Predicate.isNotUndefined(checked)) untrack(() => checked(config.exit, config.animate))
       forgetLeave()
       leftFrom = attachedTo
-      leave = options.leaving(self, () => core.shown(), () => Ward.hold(core as Ward.Any), attachedTo, byOf(take))
+      leaveHolds.length = 0
+      // Its `custom` as its leave starts, its runes' own: what its exit resolves with until it's shown again.
+      UndefinedOr.map(customKept, (kept) => {
+        kept.leftWith = untrack(() => CoreRune.acrossConfig(DomWords.words, Arr.filter(parts, (part) => part !== kept.part), "custom"))
+      })
+      leave = options.leaving(self, () => core.shown(), holdLeave, attachedTo, takerOf(held))
       // Out of the effect phase its leave starts in, where Solid makes nothing.
       if (leave !== HANDED_NOTHING) queueMicrotask(watchTurns)
     }),
@@ -917,7 +1000,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   held.stops.push(
     onCore(core, "exitComplete", () => {
       forgetLeave()
-      const by = byOf(take)
+      const by = takerOf(held)
       if (Predicate.isNotUndefined(by)) {
         // Its value's element, the one it left from: one it's on since, the next value's, stays.
         if (Bool.and(readsBy(held) === by, attachedTo === leftFrom)) {
@@ -1066,6 +1149,17 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
 
 
+  // The first element it was attached to: its mount.
+  let mountedOn: HTMLElement | undefined
+  const mountTold = (): void => {
+    const moved = options.moved
+    if (Predicate.isUndefined(moved)) return
+    const by = takerOf(held)
+    if (Predicate.isUndefined(by)) return
+    if (Bool.not(Bool.and(by.mountMoves === true, by.affectsLayout))) return
+    if (untrack(() => core.shown())) moved()
+  }
+
   // Attached once its element is on the page, as `wardWith` mounts: a ref is called before.
   runWithOwner(owner, () =>
     createEffect(
@@ -1092,9 +1186,14 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
         const enters = Bool.or(el === fresh, held.freshNext)
         held.freshNext = false
         Bool.match(enters, { onTrue: () => madeStyle.restart(untrack(freshStarting)), onFalse: madeStyle.notFresh })
+        const first = Predicate.isUndefined(mountedOn)
+        mountedOn = el
         attachedTo = el
         // Not untracked: core reads what's its own untracked, and its runes' `ref`s are their authors' to say.
         detach = Ward.attachUnsafe(core as Ward.Any, el, { fresh: enters })
+        // Its first element on the page, shown: a list's row that comes after its first pushes what's after it,
+        // which nothing else tells the page's layout, where its list lets it.
+        if (first) mountTold()
       },
       CLIENT_ONLY_SYNC,
     ),

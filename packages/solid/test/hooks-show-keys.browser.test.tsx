@@ -69,6 +69,10 @@
 // - SO36: a `createWard` made of function runes is core's ward's, with a `show` of its own or none.
 // - SO37: a ward whose function rune gives its `exit`, inside a leaving row with no exit of its own, runs it, and
 //   the row stays until it has landed.
+// - SO38: a `show` ward leaves by the `custom` it started to leave with: one that changes as it leaves doesn't
+//   turn it round, and it's read again once it's shown.
+// - SO39: a list's row that pops is pinned where it was before the change that took it out, a taller row coming
+//   in above it.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -1213,6 +1217,88 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     )
     await mouse.up(add(from, 40, 0))
     await settle()
+    unmount()
+  })
+})
+
+describe("a ward with a show of its own, as it leaves", () => {
+  it("SO38: a show ward leaves by the custom it started to leave with: one that changes as it leaves doesn't turn it round", async () => {
+    const [shown, setShown] = createSignal(true)
+    const [way, setWay] = createSignal(1)
+    let made: HookWard | undefined
+    const { host, unmount } = mount(() => {
+      const piece = createWard({
+        show: shown,
+        variants: { on: { x: 0, opacity: 1 }, off: (direction: number) => ({ x: direction * -80, opacity: 0 }) },
+        initial: "off",
+        animate: "on",
+        exit: "off",
+        custom: way,
+        transition: { type: "tween", duration: 0.4, ease: "linear" },
+      })
+      made = piece
+      return <div data-part="piece" {...piece} />
+    })
+    const piece = at(host, "piece")
+    await until(() => near(piece, 1), 2000, "the piece in")
+    // It leaves to the left, by the `custom` it had as it started to.
+    setShown(false)
+    flush()
+    await until(() => xOf(piece) < -15, 2000, "on its way out to the left")
+    setWay(-1)
+    flush()
+    let furthestRight = xOf(piece)
+    await until(
+      () => {
+        if (untrack(() => made!.mounted())) furthestRight = Math.max(furthestRight, xOf(piece))
+        return !untrack(() => made!.mounted())
+      },
+      3000,
+      "the piece gone",
+    )
+    expect(furthestRight, "never back toward the right").toBeLessThan(-14)
+    // Shown again, it reads its `custom` as it is: its next leave goes to the right.
+    setShown(true)
+    flush()
+    await until(() => near(piece, 1), 2000, "the piece back")
+    setShown(false)
+    flush()
+    await until(() => xOf(piece) > 15, 2000, "on its way out to the right")
+    unmount()
+  })
+})
+
+describe("a list's rows", () => {
+  it("SO39: a list's row that pops is pinned where it was before the change that took it out, a taller row coming in above it", async () => {
+    const [items, setItems] = createSignal<ReadonlyArray<string>>(["x", "a"])
+    const HEIGHT: Readonly<Record<string, number>> = { x: 20, a: 30, c: 60 }
+    const { host, unmount } = mount(() => {
+      const rows = createWards(items, { exit: { opacity: 0 }, transition: { type: "tween", duration: 0.6, ease: "linear" }, pop: true })
+      return (
+        <section data-part="list" style={{ position: "relative" }}>
+          <For each={rows()}>
+            {(row) => (
+              <div data-part={row.item} {...row}>
+                <div style={{ height: `${HEIGHT[row.item]}px` }} />
+              </div>
+            )}
+          </For>
+        </section>
+      )
+    })
+    await raf()
+    await raf()
+    const list = at(host, "list")
+    const a = at(host, "a")
+    const topIn = (el: HTMLElement): number => topOf(el) - topOf(list)
+    expect(topIn(a), "a below x").toBeCloseTo(20, 0)
+    // x stays, c comes in first, and a leaves: c, a and x, a popped where it was.
+    setItems(["c", "x"])
+    flush()
+    await raf()
+    expect(a.isConnected, "a leaving").toBe(true)
+    expect(getComputedStyle(a).position, "a out of the flow").toBe("absolute")
+    expect(Math.abs(topIn(a) - 20), "a where it was, not below c").toBeLessThan(2)
     unmount()
   })
 })

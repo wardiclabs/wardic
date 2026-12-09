@@ -51,7 +51,7 @@ import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, latest, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
 import { lifecycleOf, sensedOf } from "../ward.tsx"
 import { serverWhen, type Waitable, whenOf } from "../waiters.ts"
@@ -59,7 +59,7 @@ import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
-import { coreExitsWhen, isCoreHookWard } from "./core-ward.ts"
+import { coreElementOf, coreExitsWhen, isCoreHookWard } from "./core-ward.ts"
 import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
@@ -364,7 +364,9 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           return true
         }
         const given = runes.map((rune) => runeFor(rune, row))
-        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
+        // Its item in the list as it is in flight (`latest`): a ward core's ward runs reads its `show` untracked
+        // as it's made, in the flush that brought the item, where the list's settled answer is still the last (#1124).
+        const made = makerOf(first)({ show: () => shownFor(latest(present).has(key)) }, ...given, listRune(inFirstList, popped))
         ward = made
         // A row that comes later pushes what's after it; the first are laid out with the page.
         const affects = keeping.affectsLayout !== false
@@ -373,6 +375,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         // Whether a function rune is among its runes: what it made of its own is under this root, and
         // hears its row's end only if the root outlasts the flush that end is told in (below).
         const listens = Arr.some(given, isFunctionRune)
+        const core = isCoreHookWard(made)
         committed = () => leaveCommitted(made)
         release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
@@ -394,9 +397,10 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
           // function rune is among its runes, the root ends once this flush is done, not in it: what
           // the rune made of its own, an effect over `ward.mounted()`, is under this root too, and ended
-          // here it never ran for the end it was made to hear.
+          // here it never ran for the end it was made to hear. One core's ward runs is told it's gone as its
+          // `exitComplete` is told, which every listener of its own hears first (#1124).
           exitsNow(made)
-          Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
+          Bool.match(Bool.or(listens, core), { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
           if (!already) drop(1)
         }
         // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
@@ -544,7 +548,7 @@ const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknow
 
 /** Where `ward`'s element is now, pinned by `anchors`, as a list on the page measures a row that pops: nowhere for one on none. */
 export const popBoxNow: PopMeasure = (ward, anchors) => {
-  const el = untrack(() => UndefinedOr.map(sensedOf(ward), (sensed) => sensed.element()))
+  const el = untrack(() => UndefinedOr.match(sensedOf(ward), { onDefined: (sensed) => sensed.element(), onUndefined: () => UndefinedOr.map(coreElementOf(ward), (element) => element()) }))
   if (Predicate.isUndefined(el)) return undefined
   return popBoxOf(el, anchors, undefined)
 }
