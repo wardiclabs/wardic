@@ -78,6 +78,14 @@
 //   core's ward has it gone from the list at once and tells nothing.
 // - SO41 (Q12 (a)): a list's row with a function rune among its runes is core's ward's: a row's function's, and a
 //   `createReorder`'s row (`list.item`).
+//
+// Followers' own names (Q11 (c)): read as their variants' values before core reads them, as `wardWith` read them.
+//
+// - SO42: a `show` ward that follows with an `exit` it names takes its leader's names, and leaves by its exit.
+// - SO43: a `show` ward that follows with an `animate` it names starts at its leader's `initial` name, and goes to its
+//   own.
+// - SO44: a `show` ward that follows with a gesture it names takes its leader's names all the same.
+// - SO45: a list's row that follows a ward is core's ward's, one with an `exit` it names among them.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -168,6 +176,86 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     setOpen(false)
     flush()
     await until(() => opacityOf(at(host, "chevron")) < 0.21 && opacityOf(at(host, "arrow")) < 0.41 && opacityOf(at(host, "badge")) < 0.31, 2000, "and closed again")
+    unmount()
+  })
+
+  it("SO42: a show ward that follows with an exit it names takes its leader's names, and leaves by its exit", async () => {
+    const [open, setOpen] = createSignal(false)
+    const [shown, setShown] = createSignal(true)
+    let chevron!: HookWard
+    const Parts = (): JSX.Element => {
+      const panel = createWard({ show: () => true, initial: false, animate: () => nameOf(open()) })
+      chevron = createWard({ follow: panel, show: shown, variants: { open: { opacity: 1 }, closed: { opacity: 0.2 }, gone: { opacity: 0 } }, exit: "gone", transition: { type: "tween", duration: 0.3, ease: "linear" } })
+      return (
+        <section>
+          <div data-part="panel" {...panel} />
+          <div data-part="chevron" {...chevron} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Parts />)
+    const part = at(host, "chevron")
+    await until(() => near(part, 0.2), 1000, "at its leader's first name, closed")
+    setOpen(true)
+    flush()
+    await until(() => opacityOf(part) > 0.99, 2000, "following its leader open")
+    setShown(false)
+    flush()
+    let faded = false
+    await until(
+      () => {
+        if (opacityOf(part) > 0.05 && opacityOf(part) < 0.95) faded = true
+        return !untrack(() => chevron.mounted())
+      },
+      2000,
+      "gone by its exit",
+    )
+    expect(faded, "fading to its exit's values on the way").toBe(true)
+    unmount()
+  })
+
+  it("SO43: a show ward that follows with an animate it names starts at its leader's initial name, and goes to its own", async () => {
+    const Parts = (): JSX.Element => {
+      const panel = createWard({ show: () => true, initial: "closed", animate: "open" })
+      const badge = createWard({
+        follow: panel,
+        show: () => true,
+        variants: { closed: { opacity: 0 }, open: { opacity: 1 }, lit: { opacity: 0.6 } },
+        animate: "lit",
+        transition: { type: "tween", duration: 0.3, ease: "linear" },
+      })
+      return (
+        <section>
+          <div data-part="panel" {...panel} />
+          <div data-part="badge" {...badge} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Parts />)
+    const badge = at(host, "badge")
+    expect(opacityOf(badge), "at its leader's initial name, closed, from its first render").toBeLessThan(0.05)
+    await until(() => near(badge, 0.6), 2000, "at its own name, lit")
+    unmount()
+  })
+
+  it("SO44: a show ward that follows with a gesture it names takes its leader's names all the same", async () => {
+    const [open, setOpen] = createSignal(false)
+    const Parts = (): JSX.Element => {
+      const panel = createWard({ show: () => true, initial: false, animate: () => nameOf(open()) })
+      const tab = createWard({ follow: panel, show: () => true, variants: { open: { opacity: 1 }, closed: { opacity: 0.3 }, pressed: { scale: 0.9 } }, whileTap: "pressed" })
+      return (
+        <section>
+          <div data-part="panel" {...panel} />
+          <div data-part="tab" {...tab} />
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Parts />)
+    const tab = at(host, "tab")
+    await until(() => near(tab, 0.3), 1000, "at its leader's first name, closed")
+    setOpen(true)
+    flush()
+    await until(() => opacityOf(tab) > 0.99, 2000, "following its leader open")
     unmount()
   })
 
@@ -1614,6 +1702,20 @@ describe("a ward made of function runes, and the keys they give it", () => {
     }
     const { unmount } = mount(() => <Pieces />)
     expect(rows.map(isCoreHookWard)).toEqual([true, true, true])
+    unmount()
+  })
+
+  it("SO45: a list's row that follows a ward is core's ward's, one with an exit it names among them", () => {
+    let rows: ReadonlyArray<HookWard> = []
+    const Pieces = (): JSX.Element => {
+      const frame = createWard({ initial: "closed", animate: "open" })
+      const named = createWards(() => ["a"], { follow: frame, variants: { closed: { opacity: 0 }, open: { opacity: 1 } }, exit: "closed" })
+      const plain = createWards(() => ["b"], { follow: frame, variants: { closed: { opacity: 0 }, open: { opacity: 1 } } })
+      rows = [...untrack(named), ...untrack(plain)]
+      return <section {...frame} />
+    }
+    const { unmount } = mount(() => <Pieces />)
+    expect(rows.map(isCoreHookWard)).toEqual([true, true])
     unmount()
   })
 })

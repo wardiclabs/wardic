@@ -849,7 +849,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   let take = Bool.match(options.takeable === true, { onTrue: () => takeFor(owner), onFalse: constUndefined })
   // The `custom` its leave starts with, kept while it leaves, where its runes may give one (`wardWith`'s `customAtLeave`, HP25).
   const customKept = Bool.match(mayGiveCustom(runes), { onTrue: customKeptOf, onFalse: constUndefined })
-  const rune = CoreRune.joinAll(withCustomKept(withTake(withConfigTransition(runes, around), take), customKept))
+  // A follower's own names read as their values (Q11 (c)): read through its config, made just below.
+  const read = readPartsOf(runes, () => config)
+  const rune = CoreRune.joinAll(withCustomKept(withTake(withConfigTransition(read.runes, around), take), customKept))
   // Its parts as its config reads them: each slot as what filled it, once its function runes have run.
   let parts = CoreRune.partsOf(rune)
   const config = configOf(() => parts)
@@ -1086,7 +1088,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   // Its function runes, called with it now, each filling its slot in its place: what's read of its runes from
   // here reads them filled.
-  const finished = options.finish(self, (slot, filled) => {
+  const finished = options.finish(self, (given, filling) => {
+    const slot = read.slotOf(given)
+    const filled = read.asRead(filling)
     Ward.fill(core as Ward.Any, slot, filled)
     parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
   })
@@ -1262,6 +1266,95 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   return self
 }
 
+/** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
+const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"]
+
+/** The target keys a follower's own names are resolved at before core reads them: its gestures' are kept. */
+const NAMED_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit"])
+
+/** A name, or a list of names. */
+const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Bool.or(Predicate.isString(value), Array.isArray(value))
+
+/** A variant as its target: a function of `custom` called with it. */
+const variantWith = (variant: unknown, custom: unknown): unknown => {
+  if (Predicate.isFunction(variant)) return (variant as (custom: unknown) => unknown)(custom)
+  return variant
+}
+
+/** Names as their variants' targets: each name's variant, a function's called with `custom`, merged in order. */
+const namedTargetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
+  if (!isPlain(variants)) return undefined
+  return Arr.reduce(Arr.ensure(labels), undefined as unknown, (target, name) => CoreRune.merges.join(target, variantWith(variants[name], custom)))
+}
+
+/** Whether a rune names a ward to follow, as it's written. */
+const followsIn = (rune: object): boolean => Predicate.isNotUndefined((rune as { readonly follow?: unknown }).follow)
+
+/** `part`'s `key` as a follower's ward reads it: a name at `initial`, `animate` or `exit` read as its values in `config`'s variants. */
+const followerRead = (part: object, key: string, config: () => StartingConfig): unknown => {
+  const raw = (part as Readonly<Record<string, unknown>>)[key]
+  if (!NAMED_KEYS.has(key)) return raw
+  let value = raw
+  if (Predicate.isFunction(raw)) value = (raw as () => unknown)()
+  if (!isLabels(value)) return raw
+  const read = config()
+  return namedTargetOf(value, read.variants, read.custom)
+}
+
+/**
+ * A follower's rune as core reads it, as the hooks have it (`rune.ts`): its `initial`, `animate` and `exit`,
+ * where they name its states, read as those states' values, so it stays a Variant child and follows its leader
+ * for every key it doesn't set itself (ADR-0007's rule is core's as it is). Any other key as the rune has it.
+ */
+// #1124's PR 4, Q11 (c): `wardWith` resolved them (`joined`'s `target`), and a row that follows with an `exit` it
+// names took its leader's names there (HP24).
+const followerViewOf = (part: object, config: () => StartingConfig): object =>
+  Object.defineProperties(
+    {},
+    Rec.fromIterableWith(Object.keys(part), (key): [string, PropertyDescriptor] => [key, { enumerable: true, get: () => followerRead(part, key, config) }]),
+  )
+
+/**
+ * What a follower that names a gesture's state of its own is besides its runes: a Variant child by its own word
+ * (`variantChild`, the gap grill's Q26), keeping that name, so it joins its leader all the same.
+ */
+const variantChildPartOf = (config: () => StartingConfig): object =>
+  Object.defineProperty({}, "variantChild", {
+    enumerable: true,
+    get: () => {
+      const read = config()
+      if (!Arr.some(GESTURE_KEYS, (key) => isLabels((read as Readonly<Record<string, unknown>>)[key]))) return undefined
+      return true
+    },
+  })
+
+/**
+ * A ward's runes as core reads them: a follower's ({@link followerViewOf}) where one of its written runes names a
+ * ward to follow, with its gesture's names its own ({@link variantChildPartOf}); as they are for any other. `asRead`
+ * gives a function rune's config as its slot is filled, and `slotOf` the part core holds for a slot.
+ */
+interface ReadParts {
+  readonly runes: ReadonlyArray<object>
+  readonly asRead: (filled: object) => object
+  readonly slotOf: (slot: object) => object
+}
+
+const readPartsOf = (runes: ReadonlyArray<object>, config: () => StartingConfig): ReadParts => {
+  if (!Arr.some(runes, followsIn)) return { runes, asRead: identity, slotOf: identity }
+  const slots = new Map<object, object>()
+  const asRead = (part: object): object => followerViewOf(part, config)
+  const read = Arr.map(runes, (part) => {
+    const view = asRead(part)
+    slots.set(part, view)
+    return view
+  })
+  return {
+    runes: [...read, variantChildPartOf(config)],
+    asRead,
+    slotOf: (slot) => UndefinedOr.match(slots.get(slot), { onUndefined: () => slot, onDefined: identity }),
+  }
+}
+
 // --- On a server ----------------------------------------------------------------
 
 /** How a presence takes a ward on a server: its word never given there, so its runes' `show` is its own, and it's shown. */
@@ -1346,7 +1439,9 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
   // The one id a browser's ward takes, so every key after it is the server's.
   createUniqueId()
   let take = Bool.match(options.takeable === true, { onTrue: serverTake, onFalse: constUndefined })
-  let parts = withTake(withConfigTransition(runes, around), take)
+  // A follower's own names read as their values (Q11 (c)), as in a browser.
+  const read = readPartsOf(runes, () => config)
+  let parts = withTake(withConfigTransition(read.runes, around), take)
   const config = configOf(() => parts)
   const leader = untrack(() => config.follow)
   const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided })
@@ -1429,7 +1524,9 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
   })
 
   // Its function runes, called with it now, each filling its slot: what's read of its runes from here reads them filled.
-  const finished = options.finish(self, (slot, filled) => {
+  const finished = options.finish(self, (given, filling) => {
+    const slot = read.slotOf(given)
+    const filled = read.asRead(filling)
     parts = Arr.map(parts, (part) => Bool.match(part === slot, { onTrue: () => filled, onFalse: () => part }))
   })
   if (Bool.not(finished.takeable)) take = undefined
