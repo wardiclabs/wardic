@@ -188,9 +188,9 @@ describe("G5: the Environment's setup of each Subject", () => {
     const own = ObjectWard.make(WardicObject.make(), { reactivity })
     const shape: Ward.EnvironmentShape = {
       ...own,
-      setup: (subject, config, feed, given) => {
-        log.push(`setup ${String(config().animate !== undefined)}`)
-        const made = own.setup(subject, config, feed, given)
+      setup: (subject, at) => {
+        log.push(`setup ${String(at.config().animate !== undefined)}`)
+        const made = own.setup(subject, at)
         return {
           ...made,
           started: () => log.push("started"),
@@ -259,9 +259,9 @@ describe("G8: what a ward's tree gives it", () => {
     const shape: Ward.EnvironmentShape = {
       ...own,
       reducedMotion: () => false,
-      setup: (subject, config, feed, given) => {
-        handed.push(given)
-        return own.setup(subject, config, feed, given)
+      setup: (subject, at) => {
+        handed.push(at.given)
+        return own.setup(subject, at)
       },
     }
     const context = Context.make(Ward.Environment, shape)
@@ -283,6 +283,31 @@ describe("G8: what a ward's tree gives it", () => {
     // Reduced motion snaps a positional key: one frame in, it's at its target, where the other has only begun.
     expect(still.x).toBe(10)
     expect(moved.x).toBeLessThan(10)
+  })
+})
+
+describe("G9: a presence that waits", () => {
+  it("holds an entering Subject's first Retarget until the presence lets it start, and lets go at the detach", async () => {
+    const { make, box, frames } = environment()
+    const starts: Array<() => void> = []
+    const released: Array<string> = []
+    const presence: PresenceRecord.PresenceContextValue = {
+      register: () => constVoid,
+      hold: (_subject, start) => {
+        starts.push(start)
+        return () => released.push("released")
+      },
+    }
+    const one = box("a")
+    const ward = make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { presence })
+    const detach = Ward.attachUnsafe(ward, one)
+    await frames(10)
+    expect(one.x).toBe(0)
+    starts[0]?.()
+    await frames(10)
+    expect(one.x).toBeCloseTo(10)
+    detach()
+    expect(released).toEqual(["released"])
   })
 })
 

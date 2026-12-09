@@ -26,7 +26,7 @@ import * as DomValues from "@wardic/dom/unstable/DomValues"
 import { createMemo, createRoot, createSignal } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { AtomRegistry } from "effect/reactivity"
-import { createElementStyle } from "../../src/element-style.ts"
+import { createElementStyle } from "@wardic/dom/unstable/ElementStyle"
 import * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
 import { reactivity } from "../../src/v1/solid-reactivity.ts"
 

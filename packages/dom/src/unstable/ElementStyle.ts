@@ -24,14 +24,14 @@
  */
 import type * as Renderer from "@wardic/core/Renderer"
 import type * as Values from "@wardic/core/Values"
-import type * as FlushGate from "@wardic/dom/FlushGate"
-import * as Style from "@wardic/dom/Style"
+import type * as FlushGate from "../FlushGate.ts"
+import * as Style from "../Style.ts"
 import * as Bool from "effect/Boolean"
 import * as Equivalence from "effect/Equivalence"
 import { constUndefined } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import type * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
+import type * as LiveStyle from "./LiveStyle.ts"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 
 /** What {@link createElementStyle} reads. */

@@ -4,6 +4,8 @@ import * as FrameLoop from "@wardic/core/FrameLoop"
 import * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
+import * as Rune from "@wardic/core/unstable/Rune"
+import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as DomAnnouncer from "@wardic/dom/DomAnnouncer"
@@ -16,7 +18,9 @@ import * as FlushGate from "@wardic/dom/FlushGate"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
+import { drag } from "@wardic/dom/unstable/features/Drag"
 import { hover } from "@wardic/dom/unstable/features/Hover"
+import { layout } from "@wardic/dom/unstable/features/Layout"
 import { press } from "@wardic/dom/unstable/features/Press"
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
@@ -140,10 +144,10 @@ wardCases<HTMLElement>({
 })
 
 /** A page, `DomWard`'s Environment on it, and frames the test pumps. */
-const harness = (features: ReadonlyArray<Feature.Feature> = []) => {
+const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard.LayerOptions = {}) => {
   const { page, step } = pageOf(features)
   const { reactivity, recheck } = testReactivity()
-  const context = Effect.runSync(Layer.build(DomWard.layer(page).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
+  const context = Effect.runSync(Layer.build(DomWard.layer(page, options).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
   const frames = async (n: number): Promise<void> => {
     recheck()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -279,5 +283,126 @@ describe("D8: a rune's callbacks", () => {
       ["start", true, "number"],
       ["start", true, "number"],
     ])
+  })
+
+  it("a callback in a slot filled after the attach is heard, its gesture asked for only then, and the one called is the one given now", async () => {
+    const { context, frames } = harness([hover])
+    const element = box()
+    const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+    const told: Array<string> = []
+    const ward = DomWard.makeUnsafe(Rune.joinAll([{ animate: { x: 1 } }, slot]), context)
+    Ward.attachUnsafe(ward, element)
+    pointerOver(element)
+    expect(ward.hovering()).toBe(false)
+    pointerOut(element)
+    Ward.fill(ward, slot, { onHoverStart: () => told.push("first") })
+    await frames(1)
+    pointerOver(element)
+    pointerOut(element)
+    Ward.fill(ward, slot, { onHoverStart: () => told.push("second") })
+    pointerOver(element)
+    expect(told).toEqual(["first", "second"])
+  })
+})
+
+describe("D5: drag", () => {
+  it("dom's track moves the element on its axis, its read and events turned, and it stays where it's let go", async () => {
+    const { context, frames } = harness([drag])
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false }, context)
+    const told: Array<string> = []
+    Ward.on(ward, "dragStart", () => told.push("start"))
+    Ward.on(ward, "dragEnd", (event) => told.push(`end ${event.endedBy}`))
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 7, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30, 40, 50]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    expect(ward.dragging()).toBe(true)
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 50, buttons: 0 }))
+    await frames(10)
+    expect(ward.dragging()).toBe(false)
+    expect(drawn(element, "x")).toBeGreaterThan(30)
+    expect(drawn(element, "y")).toBe(0)
+    expect(told).toEqual(["start", "end release"])
+  })
+})
+
+describe("D6: layout", () => {
+  it("a commit the binding tells measures the element again, its layout animation told as it starts and lands", async () => {
+    const commits = new Set<(value: void) => void>()
+    const { context, frames } = harness([layout], {
+      commits: (emit) => {
+        commits.add(emit)
+        return () => {
+          commits.delete(emit)
+        }
+      },
+    })
+    const element = box()
+    const ward = DomWard.makeUnsafe({ layout: true, transition: LINEAR }, context)
+    const told: Array<string> = []
+    Ward.on(ward, "layoutStart", () => told.push("start"))
+    Ward.on(ward, "layoutComplete", () => told.push("complete"))
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    element.style.marginLeft = "120px"
+    for (const emit of commits) emit()
+    for (let i = 0; i < 30; i++) {
+      await frames(1)
+      if (told.includes("complete")) break
+    }
+    expect(told).toEqual(["start", "complete"])
+  })
+
+  it("a change of its `layoutDependency` measures it again, with no commit told", async () => {
+    const { context, frames, recheck } = harness([layout])
+    const element = box()
+    let dependency = 0
+    const ward = DomWard.makeUnsafe({ layout: true, layoutDependency: () => dependency, transition: LINEAR }, context)
+    const told: Array<string> = []
+    Ward.on(ward, "layoutStart", () => told.push("start"))
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    element.style.marginLeft = "80px"
+    dependency = 1
+    recheck()
+    for (let i = 0; i < 30; i++) {
+      await frames(1)
+      if (told.includes("start")) break
+    }
+    expect(told).toEqual(["start"])
+  })
+})
+
+describe("D7: under a presence", () => {
+  it("a `wait` presence holds an entering element where it starts until the leaver has gone, and its record is the element's", async () => {
+    const { context, frames } = harness()
+    const element = box()
+    const starts: Array<() => void> = []
+    const records: Array<PresenceRecord.PresenceRecord> = []
+    const presence: PresenceRecord.PresenceContextValue = {
+      register: (record) => {
+        records.push(record)
+        return () => undefined
+      },
+      hold: (_subject, start) => {
+        starts.push(start)
+        return () => undefined
+      },
+    }
+    const ward = DomWard.makeUnsafe({ initial: { x: 0 }, animate: { x: 40 }, exit: { x: -40 }, transition: LINEAR }, context, { presence })
+    Ward.attachUnsafe(ward, element)
+    await frames(10)
+    expect(drawn(element, "x")).toBe(0)
+    expect(records.map((record) => record.subject)).toEqual([element])
+    expect(records[0]?.exitOf(undefined, undefined).values).toMatchObject({ x: -40 })
+    starts[0]?.()
+    await frames(10)
+    expect(drawn(element, "x")).toBeCloseTo(40)
   })
 })

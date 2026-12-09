@@ -9,21 +9,23 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 
 describe("D9: starting", () => {
   it("is the look an element starts with: its `initial`, drawn as the page draws it", () => {
-    const style = DomWard.starting({ initial: { x: 10, opacity: 0 }, animate: { x: 0, opacity: 1 } }, "div")
+    const { style, appear } = DomWard.starting({ initial: { x: 10, opacity: 0 }, animate: { x: 0, opacity: 1 } }, "div")
     expect(JSON.stringify(style)).toContain("translateX(10px)")
     expect(String(style["opacity"])).toBe("0")
+    // No Appear animations in this render: no entry, and no style of its own.
+    expect(appear.style).toBeUndefined()
   })
 
   it("is behind the page's switch where the page's `noscript` is `\"css\"`", () => {
-    const plain = DomWard.starting({ initial: { opacity: 0 } }, "div")
-    const switched = DomWard.starting({ initial: { opacity: 0 } }, "div", { noscript: "css" })
+    const plain = DomWard.starting({ initial: { opacity: 0 } }, "div").style
+    const switched = DomWard.starting({ initial: { opacity: 0 } }, "div", { noscript: "css" }).style
     expect(JSON.stringify(switched)).not.toBe(JSON.stringify(plain))
     expect(JSON.stringify(switched)).toContain("--wardic-js")
   })
 
   it("starts at `animate` with `initial: false`, and at nothing with neither", () => {
-    expect(String(DomWard.starting({ initial: false, animate: { opacity: 0.5 } }, "div")["opacity"])).toBe("0.5")
-    expect(DomWard.starting({}, "div")).toEqual({})
+    expect(String(DomWard.starting({ initial: false, animate: { opacity: 0.5 } }, "div").style["opacity"])).toBe("0.5")
+    expect(DomWard.starting({}, "div").style).toEqual({})
   })
 })
 

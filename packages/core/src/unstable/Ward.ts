@@ -100,6 +100,20 @@ export interface Feed {
 /** A gesture's watcher on a Subject, its Environment's: it tells the gesture's events through `feed` until its stop. */
 export type Watcher = (subject: object, feed: Feed, config: () => Config.SpineConfig) => () => void
 
+/** What a Subject's setup is handed of its ward: what the Environment's own code needs of it. */
+export interface SetupAt {
+  /** The ward's config, read across its runes. */
+  readonly config: () => Config.SpineConfig
+  /** What tells the ward the events of the Environment's own words. */
+  readonly feed: Feed
+  /** What the binding gave the ward of the Environment's own, unread. */
+  readonly given: unknown
+  /** The ward's gate id: what its own writes go through, a drag's. */
+  readonly id: string
+  /** Its presence's record told a frame written past its spine, a drag's: nothing with no presence. */
+  readonly recordFrame: (values: Values.Values) => void
+}
+
 /**
  * A Subject's setup, its Environment's, made at its attach: where its keys start, what its frames are
  * written through, what its spine takes of the Environment's own, and what's done once the spine is made
@@ -121,6 +135,16 @@ export interface SubjectSetup {
 }
 
 /**
+ * A callback word of an Environment's: its key in a rune, the event it hears, and what it's called with.
+ * A ward reads it from its runes as its event is told, so a callback added or replaced later is the one called.
+ */
+export interface Callback {
+  readonly key: string
+  readonly event: string
+  readonly args: (event: never) => ReadonlyArray<unknown>
+}
+
+/**
  * What a ward runs on, for its Environment's Subjects: what an animation runs on, the words its runes join
  * by, each Subject's setup, its gestures' watchers, how it animates a Subject from code, what "off show"
  * means for one, and the binding's own reactivity and, in development, its checks. Each Environment's
@@ -131,15 +155,14 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly words: Rune.Words
   /** The binding's reactivity: what a ward's reads are tracked by, and its changing keys watched through. */
   readonly reactivity: Reactivity.Reactivity
-  /**
-   * Each Subject's setup at its attach: `feed` tells the events of its own words, and `given` is what its
-   * binding gave the ward of the Environment's own, passed through unread.
-   */
-  readonly setup: (subject: object, config: () => Config.SpineConfig, feed: Feed, given: unknown) => SubjectSetup
+  /** Each Subject's setup at its attach. */
+  readonly setup: (subject: object, at: SetupAt) => SubjectSetup
   /** A gesture's watcher, tracked: none where it takes no such gesture, or while its code hasn't arrived. */
   readonly gesture?: ((word: Word) => Reactivity.Accessor<Watcher | undefined>) | undefined
-  /** Its own words that ask for a gesture: core's `while` keys ask for theirs. */
+  /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
+  /** Its callback words: each called as its event is told, one that throws reported and the ward going on. */
+  readonly callbacks?: ReadonlyArray<Callback> | undefined
   /** A Subject animated from code, through its ward's spine while it has one. */
   readonly animate: (subject: object, values: Values.Values, transition?: Config.WardicTransition) => Imperative.WardicPlaybackControls
   /** What "off show" means for a Subject: none, where a Subject off show is still drawn. */
@@ -381,6 +404,8 @@ interface Attached {
   readonly release: () => void
   /** Its setup's undoing. */
   readonly stopSetup: () => void
+  /** Its presence's hold let go: a `wait` presence's, until the leaver it waits for has gone. */
+  readonly unhold: () => void
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
   readonly gestures: Map<Word, () => void>
   /** Its `ref`s' undoing, while they've run: none while it's off show. */
@@ -426,6 +451,8 @@ interface State {
   exitTarget: unknown
   attached: Attached | undefined
   readonly listeners: Map<string, Listeners>
+  /** Its Environment's callback words, by the event each hears. */
+  readonly callbacks: ReadonlyMap<string, ReadonlyArray<Callback>>
   readonly reads: Map<string, Tracked>
   /** Its runtime's Atom registry: what its reads read the gate's outputs from. */
   readonly registry: ReturnType<typeof Spine.registryOf>
@@ -440,11 +467,38 @@ interface State {
 
 const stateOf = (ward: Any): State => (ward as unknown as { readonly [STATE]: State })[STATE]
 
-/** Tell `event` to every listener of `name`. */
+/** Tell `event` to every listener of `name`, then to the callbacks its runes give for it. */
 const tell = (state: State, name: string, event: unknown): void => {
   const listeners = state.listeners.get(name)
-  if (Predicate.isUndefined(listeners)) return
-  Iter.forEach(listeners, (listener) => listener(event))
+  if (Predicate.isNotUndefined(listeners)) Iter.forEach(listeners, (listener) => listener(event))
+  const callbacks = state.callbacks.get(name)
+  if (Predicate.isUndefined(callbacks)) return
+  Arr.forEach(callbacks, (callback) => called(state, callback, event))
+}
+
+/** `callback` as its runes give it now, called for `event`: one that throws is reported, and the ward goes on. */
+const called = (state: State, callback: Callback, event: unknown): void => {
+  const given = across(state, callback.key)
+  if (!Predicate.isFunction(given)) return
+  try {
+    given(...callback.args(event as never))
+  } catch (defect) {
+    state.environment.runtime.runFork(Report.callbackFailed(`wardic.ward: ${callback.key} failed`, Cause.die(defect)))
+  }
+}
+
+/** Its Environment's callback words, by the event each hears: made once a ward. */
+const callbacksOf = (environment: EnvironmentShape): ReadonlyMap<string, ReadonlyArray<Callback>> => {
+  const byEvent = new Map<string, Array<Callback>>()
+  Arr.forEach(UndefinedOr.match(environment.callbacks, { onUndefined: (): ReadonlyArray<Callback> => [], onDefined: identity }), (callback) => {
+    const known = byEvent.get(callback.event)
+    if (Predicate.isNotUndefined(known)) {
+      known.push(callback)
+      return
+    }
+    byEvent.set(callback.event, [callback])
+  })
+  return byEvent
 }
 
 /** A gesture's event, told by its watcher: the Override stack turned where it turns it, then told. */
@@ -838,6 +892,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     exitTarget: undefined,
     attached: undefined,
     listeners: new Map(),
+    callbacks: callbacksOf(environment),
     reads: new Map(),
     registry: Spine.registryOf(environment.runtime),
     stops: [],
@@ -863,6 +918,16 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   state.begun = startOf(state)
   state.snapshot = Spine.snapshotOf(state.begun)
   Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
+  // A word its runes ask for later, a slot filled or a callback given, is watched from then on.
+  state.stops.push(
+    environment.reactivity.watch(
+      () => {
+        state.changes.track()
+        return Arr.join(askedOf(state), ",")
+      },
+      () => Arr.forEach(askedOf(state), (word) => ask(state, word)),
+    ),
+  )
   // Its `show`: off at the start is off with no leave.
   const on = environment.reactivity.untrack(() => shownNow(state))
   state.shown = on
@@ -921,6 +986,7 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.unregisterAnimatable()
   attached.spine.dispose()
   attached.stopSetup()
+  attached.unhold()
   attached.unregister()
   attached.release()
   // A gesture on that Subject is over with it: no end will be told.
@@ -976,7 +1042,9 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   state.attached = undefined
   if (options.fresh === true) beginFresh(state)
   const release = claim(state, ward, subject)
-  const setup = environment.setup(subject, () => state.view, state.feed, state.given)
+  // Its presence's record, once made: what a write past its spine tells.
+  const recordFrame = { current: constVoid as (values: Values.Values) => void }
+  const setup = environment.setup(subject, { config: () => state.view, feed: state.feed, given: state.given, id: state.id, recordFrame: (values) => recordFrame.current(values) })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
   // Where it starts, written before its first frame is drawn, where its Environment writes nothing of its own.
@@ -986,6 +1054,22 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     }
   }
   const record = UndefinedOr.map(state.presence, (presence) => recordOf(state, presence, subject, setup.links))
+  recordFrame.current = Spine.recordFrameOf(record)
+  // A `wait` presence holds an entering Subject until the leaver before it has gone: its first Retarget waits.
+  const waiting = { held: false, start: constVoid as () => void }
+  const unhold = UndefinedOr.match(
+    PresenceRecord.presenceHold(state.presence, subject, () => {
+      waiting.held = false
+      waiting.start()
+    }),
+    { onUndefined: () => constVoid, onDefined: identity },
+  )
+  waiting.held = unhold !== constVoid
+  const canStart = state.node.canStart
+  const mayStart = (): boolean => {
+    if (waiting.held) return false
+    return canStart()
+  }
   const spine = Spine.makeSubjectSpine(
     withExtras(
       {
@@ -997,7 +1081,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
         tag: undefined,
         config: () => state.view,
         parent: state.parent,
-        canStart: state.node.canStart,
+        canStart: mayStart,
         extraDelay: state.node.extraDelay,
         onFrame: state.node.onFrame,
         byName: state.node.names,
@@ -1039,6 +1123,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     unregisterAnimatable,
     release,
     stopSetup: UndefinedOr.match(setup.stop, { onUndefined: () => constVoid, onDefined: identity }),
+    unhold,
     gestures: new Map(),
     undoRefs: undefined,
     last: undefined,
@@ -1054,6 +1139,12 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
   // A Subject attached off show is off show at once.
   if (!state.mounted) leaveOf(state, subject)
   retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
+  // Held, its Retarget waits: told again as its presence lets it start.
+  waiting.start = () => {
+    if (state.attached !== attached) return
+    attached.last = undefined
+    retargetTo(attached, environment.reactivity.untrack(() => targetOf(state)))
+  }
   attached.stopWatch = environment.reactivity.watch(
     () => targetOf(state),
     (resolution) => {

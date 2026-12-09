@@ -28,7 +28,10 @@
 // #1124's 3b (3b's grill Q1, Q4 to Q6, Q9, Q11, Q13, Q22 to Q24; ADR-0078 decision 13). Foldkit's element
 // setup (`packages/foldkit/src/internal/element.ts`, `gestures.ts`) is its pattern: a page's ward with no
 // framework, over the provider a binding builds.
+import type * as Drag from "@wardic/core/Drag"
+import type * as InputFeed from "@wardic/core/InputFeed"
 import type * as InputSource from "@wardic/core/InputSource"
+import type * as Values from "@wardic/core/Values"
 import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
 import type * as Imperative from "@wardic/core/unstable/Imperative"
@@ -37,7 +40,8 @@ import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as CoreReport from "@wardic/core/unstable/Report"
 import * as Rune from "@wardic/core/unstable/Rune"
 import * as Spine from "@wardic/core/unstable/Spine"
-import type * as VariantTree from "@wardic/core/unstable/VariantTree"
+import * as VariantTree from "@wardic/core/unstable/VariantTree"
+import type * as ReducedMotion from "@wardic/core/ReducedMotion"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
@@ -46,17 +50,22 @@ import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { constUndefined, identity } from "effect/Function"
+import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
+import type * as FlushGate from "../FlushGate.ts"
+import type * as ProjectionSystem from "../ProjectionSystem.ts"
 import * as Style from "../Style.ts"
 import * as AppearAnimations from "./AppearAnimations.ts"
 import * as DomValues from "./DomValues.ts"
 import * as DomWords from "./DomWords.ts"
 import * as DragDefaults from "./DragDefaults.ts"
+import * as DragTrack from "./DragTrack.ts"
+import * as DragTransition from "./DragTransition.ts"
+import type * as ElementStyle from "./ElementStyle.ts"
 import * as ElementSetup from "./ElementSetup.ts"
 import * as Feature from "./Feature.ts"
 import * as GestureFeatures from "./GestureFeatures.ts"
@@ -87,6 +96,8 @@ export interface Given {
   readonly transformPagePoint?: (() => WardConfig.WardicTransformPoint | undefined) | undefined
   /** The layout group it's in. */
   readonly layoutGroup?: string | undefined
+  /** The style its binding renders it with, whose hooks switch it from its Starting style to the user's at its first commit. */
+  readonly elementStyle?: ElementStyle.ElementStyle | undefined
 }
 
 /** What a pointer's events on an element carry of the page's own: where it was in the viewport, and the platform's event. */
@@ -126,16 +137,21 @@ const givenOf = (element: object): Given => UndefinedOr.match(GIVEN.get(element)
 // --- Its gestures --------------------------------------------------------------
 
 /** Each Feature a ward may bring for itself: a bundler gives each a chunk of its own, fetched when its load first runs. */
-const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan", Feature.FeatureLoad>> = {
+const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout", Feature.FeatureLoad>> = {
   hover: () => import("./features/Hover.ts").then((m) => m.hover),
   press: () => import("./features/Press.ts").then((m) => m.press),
   focus: () => import("./features/Focus.ts").then((m) => m.focus),
   inView: () => import("./features/InView.ts").then((m) => m.inView),
   pan: () => import("./features/Pan.ts").then((m) => m.pan),
+  drag: () => import("./features/Drag.ts").then((m) => m.drag),
+  layout: () => import("./features/Layout.ts").then((m) => m.layout),
 }
 
+/** A Feature a ward may bring for itself. */
+type Loaded = keyof typeof LOADS
+
 /** A gesture word whose Feature a ward watches through. */
-type Gesture = keyof typeof LOADS
+type Gesture = Exclude<Loaded, "layout">
 
 /** Whether `word` is one a ward watches through its Feature. */
 const isGesture = (word: Ward.Word): word is Gesture => Predicate.hasProperty(LOADS, word)
@@ -155,16 +171,16 @@ const VISIBLE_FOCUS_WITHIN: Recognizer.FocusOptions = { visible: true, within: t
 
 /** Each page's Features its wards asked for, each one's own, loaded once. */
 // Module state (#460, Q7): a page's loads, held weakly by its provider's registry.
-const ASKED = new WeakMap<Feature.FeatureRegistry, Map<Gesture, Feature.Own>>()
+const ASKED = new WeakMap<Feature.FeatureRegistry, Map<Loaded, Feature.Own>>()
 
 /** `word`'s Feature on `page`: the provider's, else the ward's own, its load started the first time it's asked for. */
-const servicesOf = (page: Page, word: Gesture, reactivity: Reactivity.Reactivity): Context.Context<never> => {
+const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity): Context.Context<never> => {
   const given = page.features.services()
   if (GestureFeatures.hasService(given, keyOf(word))) return given
   const asked = UndefinedOr.match(ASKED.get(page.registry), {
     onDefined: identity,
     onUndefined: () => {
-      const made = new Map<Gesture, Feature.Own>()
+      const made = new Map<Loaded, Feature.Own>()
       ASKED.set(page.registry, made)
       return made
     },
@@ -181,13 +197,15 @@ const servicesOf = (page: Page, word: Gesture, reactivity: Reactivity.Reactivity
 }
 
 /** Each gesture's Feature key. */
-const keyOf = (word: Gesture): Context.Key<unknown, unknown> => KEYS[word] as Context.Key<unknown, unknown>
+const keyOf = (word: Loaded): Context.Key<unknown, unknown> => KEYS[word] as Context.Key<unknown, unknown>
 const KEYS = {
   hover: Keys.HoverGesture,
   press: Keys.PressGesture,
   focus: Keys.FocusGesture,
   inView: Keys.InViewGesture,
   pan: Keys.PanGesture,
+  drag: Keys.DragGesture,
+  layout: Keys.ProjectionNodes,
 } as const
 
 /** Where `point` is on `element`: a fraction of its box on each axis. */
@@ -301,6 +319,7 @@ const watcherOf = (page: Page, word: Gesture, service: unknown): Ward.Watcher =>
         }),
       )
     }
+    if (word === "drag") return dragOf(page, service as Keys.DragGesture["Service"], element, feed, config, onDefect)
     const pan = service as Keys.PanGesture["Service"]
     // Its tree's `transformPagePoint` (Q24), read at each down.
     const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(element).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
@@ -357,13 +376,45 @@ const gestureOf =
 
 // --- Each element's setup ------------------------------------------------------
 
-/** An element's setup at its attach: its Live values, its start, its writes, and what its spine takes of the page's own. */
+/** What its spine reads of its drag, where it's used: written as its track starts. */
+interface Held {
+  drag: Spine.SpineDrag | undefined
+  projected: boolean
+  dragAxis: boolean | "x" | "y" | undefined
+}
+
+/** What an element's setup keeps of it for its drag and its layout. */
+interface Element$ {
+  readonly element: HTMLElement
+  readonly id: string
+  readonly live: LiveStyle.LiveStyle
+  readonly held: Held
+  readonly recordFrame: (values: Values.Values) => void
+  /** Its spine, once made: whose Snapshot its drag reads and writes `x`/`y` through. */
+  spine: Spine.SubjectSpine | undefined
+  /** Its layout node, once joined. */
+  node: LayoutNode | undefined
+}
+
+/** A projection node, as the page's layout code registers one. */
+type LayoutNode = ReturnType<ProjectionSystem.Shape["register"]>
+
+/** Each element's, from its setup to its stop. */
+// Module state (#460, Q7): held weakly by each element.
+const ELEMENTS = new WeakMap<object, Element$>()
+
+/** The element-style hooks its binding gave it, laid on its writes: none where its binding renders no Starting style. */
+const elementStyleOf = (given: Given): Omit<FlushGate.Sink, "target"> =>
+  UndefinedOr.match(given.elementStyle, { onUndefined: (): Omit<FlushGate.Sink, "target"> => ({}), onDefined: (style) => style.hooks })
+
+/** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
 const setupOf =
-  (page: Page, reactivity: Reactivity.Reactivity) =>
-  (subject: object, config: () => object, _feed: Ward.Feed, given: unknown): Ward.SubjectSetup => {
+  (page: Page, reactivity: Reactivity.Reactivity, commits: Commits) =>
+  (subject: object, at: Ward.SetupAt): Ward.SubjectSetup => {
     const element = subject as HTMLElement
-    const view = (): PageConfig => config() as PageConfig
-    if (Predicate.isNotUndefined(given)) GIVEN.set(element, given as Given)
+    const view = (): PageConfig => at.config() as PageConfig
+    const given = UndefinedOr.match(at.given, { onUndefined: (): Given => ({}), onDefined: (made) => made as Given })
+    GIVEN.set(element, given)
     // Its Live values in `style` (#130, ADR-0043): routed keys the spine follows through the gate.
     const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(page.runtime), reactivity, ownValues: page.ownValues })
     live.css(view().style)
@@ -377,70 +428,249 @@ const setupOf =
     // Its Appear animation, when it hydrates one the server rendered (ADR-0044 decision 6): taken over by its first Retarget.
     const handoff = Option.getOrUndefined(AppearAnimations.handoffOf(element))
     const template = view().transformTemplate
+    // What its spine reads of its drag where it uses it: seeded from its config, so the spine's drag hook registers at make.
+    const held: Held = { drag: undefined, projected: false, dragAxis: DragDefaults.dragAxisOf(view()) }
+    const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, spine: undefined, node: undefined }
+    ELEMENTS.set(element, state)
+    const extras: Spine.SubjectExtras = Object.defineProperties(
+      { tag: element.tagName.toLowerCase(), styleNow, live, builtFeatures: page.registry.built, handoff },
+      {
+        drag: { enumerable: true, get: () => held.drag },
+        projected: { enumerable: true, get: () => held.projected },
+        dragAxis: { enumerable: true, get: () => held.dragAxis },
+      },
+    )
+    const layout = layoutOf(page, reactivity, state, view, at, commits)
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
-      entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element }, view().onUpdate, config), handoff, element),
+      entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
       registered: ElementSetup.registeredValuesOf(template),
-      spine: {
-        tag: element.tagName.toLowerCase(),
-        styleNow,
-        live,
-        builtFeatures: page.registry.built,
-        handoff,
-        dragAxis: DragDefaults.dragAxisOf(view()),
+      spine: extras,
+      started: (spine, now) => {
+        state.spine = spine
+        spine.follow(now)
+        layout.join()
       },
-      started: (spine, now) => spine.follow(now),
       stop: () => {
         stopStyle()
+        layout.stop()
+        ELEMENTS.delete(element)
         GIVEN.delete(element)
       },
     }
   }
 
+// --- Its layout ------------------------------------------------------------------
+
+/** The binding's commits: told after each render that may have moved the page's layout (Q14). */
+export type Commits = InputFeed.InputFeed<void>
+
+/** No commits told: a binding whose layout moves only where an element's `layoutDependency` says. */
+const NO_COMMITS: Commits = () => constVoid
+
+/** The projection system the page has now, the `layout` Feature's: the provider's, else one a ward brought. */
+const projectionOf = (page: Page, reactivity: Reactivity.Reactivity): ProjectionSystem.Shape | undefined =>
+  Keys.projectionIn(servicesOf(page, "layout", reactivity))
+
+/** An element's layout: its node joined once its spine is made and the `layout` Feature is there, its `layoutDependency` followed. */
+const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits) => {
+  const stops: Array<() => void> = []
+  // Its config as the projection reads it: its layout callbacks told as the ward's events too.
+  const told = new Proxy(
+    {},
+    {
+      get: (_target, key) => {
+        if (key === "onLayoutAnimationStart") return () => at.feed.tell("layoutStart", { subject: state.element })
+        if (key === "onLayoutAnimationComplete") return () => at.feed.tell("layoutComplete", { subject: state.element })
+        return Reflect.get(view(), key)
+      },
+    },
+  ) as WardConfig.WardConfig
+  const join = (): void => {
+    if (Predicate.isNotUndefined(state.node)) return
+    if (Predicate.isUndefined(state.spine)) return
+    if (!Feature.wantsLayoutNode(view())) return
+    const projection = projectionOf(page, reactivity)
+    if (Predicate.isUndefined(projection)) return
+    const nodes = Keys.projectionNodesIn(servicesOf(page, "layout", reactivity))
+    const snapshot = state.spine.host().snapshot
+    state.node = projection.register(
+      nodes.registrationOf(
+        nodes.optionsOf({
+          id: state.id,
+          element: state.element,
+          config: () => told,
+          parent: undefined,
+          snapshot,
+          dragTransition: DragTransition.dragTransitionOf(view().dragElastic, view().dragTransition),
+          raiseWhileDragged: false,
+          layoutGroup: givenOf(state.element).layoutGroup,
+          reducedMotion: page.reducedMotion,
+          skipAnimations: page.skipAnimations,
+          heldTransform: ElementSetup.heldTransformFor(snapshot, view().transformTemplate, () => view().transformTemplate),
+        }),
+      ),
+    )
+    stops.push(UndefinedOr.match(Keys.projectionIn(page.registry.built()), { onUndefined: () => constVoid, onDefined: (built) => built.registerValues(state.element, () => snapshot.values) }))
+  }
+  // `layout` code that arrives late: the node joined as it lands.
+  const landed = (): boolean => {
+    if (!Feature.wantsLayoutNode(view())) return false
+    return Predicate.isNotUndefined(projectionOf(page, reactivity))
+  }
+  stops.push(reactivity.watch(landed, () => join()))
+  // A change of its `layoutDependency` asks for its node's measure, or, with none, the whole layout's (Motion's).
+  stops.push(
+    reactivity.watch(
+      () => view().layoutDependency,
+      () => {
+        UndefinedOr.match(state.node, {
+          onDefined: (node) => node.notify(),
+          onUndefined: () => UndefinedOr.map(projectionOf(page, reactivity), (projection) => projection.notify()),
+        })
+      },
+    ),
+  )
+  // The binding's commits: the layout measured after each.
+  stops.push(commits(() => UndefinedOr.map(state.node, (node) => node.notify()), constVoid))
+  return {
+    join,
+    stop: () => {
+      Arr.forEach(stops, (stop) => stop())
+      UndefinedOr.map(state.node, (node) => node.dispose())
+      state.node = undefined
+    },
+  }
+}
+
+// --- Its drag --------------------------------------------------------------------
+
+/** A drag's track's end that failed. */
+const DRAG_END_FAILED = "wardic.drag: the track's end failed"
+
+/**
+ * `element`'s drag: dom's track, started as its watcher starts, driving its layout node where it has one,
+ * its samples told as the ward's drag events, and its hold on `x`/`y` and the track to its spine.
+ */
+const dragOf = (page: Page, service: Keys.DragGesture["Service"], element: Element, feed: Ward.Feed, config: () => object, onDefect: InputFeed.OnDefect): (() => void) => {
+  const state = ELEMENTS.get(element)
+  if (Predicate.isUndefined(state)) return constVoid
+  const spine = state.spine
+  if (Predicate.isUndefined(spine)) return constVoid
+  const c = config() as PageConfig
+  const axis = DragDefaults.dragAxisOf(c)
+  if (Predicate.isUndefined(axis)) return constVoid
+  const html = state.element
+  UndefinedOr.map(DragDefaults.dragDefaultsOf(c), (defaults) => DragDefaults.applyDragDefaults(html, defaults))
+  const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(html).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
+  const constraints = service.constraintsOf(c.dragConstraints, html, () => (config() as PageConfig).onMeasureDragConstraints, pagePoint)
+  const projection = state.node
+  const owner = OwnerScope.open(page.runtime)
+  const sampled = (sample: Drag.Sample): void => {
+    // A drag its controls cancelled ends untold, as Motion's `cancel` tells no `onDragEnd`.
+    if (sample.endedBy === "controls") return
+    const info = GestureInfo.dragInfoOf(sample)
+    const at = { ...pointerOf(html, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
+    if (sample.phase === "start") {
+      if ((config() as PageConfig).dragDirectionLock === true) feed.tell("directionLock", { subject: html, axis: sample.axis as "x" | "y" })
+      feed.tell("dragStart", at)
+      feed.tell("drag", at)
+      return
+    }
+    if (sample.phase === "move") {
+      feed.tell("drag", at)
+      return
+    }
+    feed.tell("dragEnd", { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
+  }
+  const track = service.drive({
+    watch: (watched) => page.runtime.runSync(watched(onDefect).pipe(Scope.provide(owner))),
+    fork: (response) => void page.runtime.runFork(response),
+    gate: page.gate,
+    id: state.id,
+    element: html,
+    snapshot: spine.host().snapshot,
+    recordFrame: state.recordFrame,
+    // A drag's start turns its `style`'s will-change value on (#443).
+    setDragging: ElementSetup.draggingWithWillChange(state.live, constVoid, html),
+    claim: ElementSetup.claimForDrag(html),
+    config: DragTrack.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)),
+    // A drag on a layout node feeds the projection (ADR-0016): it follows the pointer and FLIPs to its slot on release.
+    projection,
+    axisAt: undefined,
+    onSample: sampled,
+    onReleaseEnd: () => feed.tell("dragTransitionEnd", { subject: html }),
+    skipAnimations: page.skipAnimations,
+    container: constraints.container,
+    controls: c.dragControls,
+    mapPoint: pagePoint,
+  })
+  state.held.dragAxis = axis
+  state.held.drag = track
+  state.held.projected = Predicate.isNotUndefined(projection)
+  return () => {
+    OwnerScope.close(page.runtime, owner, DRAG_END_FAILED)
+    state.held.drag = undefined
+    state.held.projected = false
+  }
+}
+
 // --- Its callbacks ---------------------------------------------------------------
 
-/** Each callback a rune may give: the event it hears, and what it's called with, as Motion's. */
-const CALLBACKS: ReadonlyArray<readonly [string, keyof Ward.AnyEvents | keyof LayoutEvents, (event: never) => ReadonlyArray<unknown>]> = [
-  ["onHoverStart", "hoverStart", (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }]],
-  ["onHoverEnd", "hoverEnd", (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }]],
-  ["onTapStart", "pressStart", (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }]],
-  ["onTap", "tap", (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }]],
-  ["onTapCancel", "tapCancel", (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }]],
-  ["onPanSessionStart", "panSessionStart", (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }]],
-  ["onPanStart", "panStart", (e: Ward.DragEvent<Extra>) => [e.event, { point: e.point, offset: e.offset, delta: e.delta, velocity: e.velocity }]],
-  ["onPan", "pan", (e: Ward.DragEvent<Extra>) => [e.event, { point: e.point, offset: e.offset, delta: e.delta, velocity: e.velocity }]],
-  ["onPanEnd", "panEnd", (e: Ward.DragEndEvent<Extra>) => [e.event, { point: e.point, offset: e.offset, delta: e.delta, velocity: e.velocity, endedBy: e.endedBy }]],
-  ["onViewportEnter", "viewportEnter", (e: { readonly event?: unknown }) => [e.event]],
-  ["onViewportLeave", "viewportLeave", (e: { readonly event?: unknown }) => [e.event]],
-  ["onLayoutAnimationStart", "layoutStart", () => []],
-  ["onLayoutAnimationComplete", "layoutComplete", () => []],
+/** Each callback a rune may give: the event it hears, and what it's called with, as Motion's are. */
+const CALLBACKS: ReadonlyArray<Ward.Callback> = [
+  { key: "onHoverStart", event: "hoverStart", args: (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }] },
+  { key: "onHoverEnd", event: "hoverEnd", args: (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }] },
+  { key: "onTapStart", event: "pressStart", args: (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }] },
+  { key: "onTap", event: "tap", args: (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }] },
+  { key: "onTapCancel", event: "tapCancel", args: (e: Ward.PressEvent<Extra>) => [e.event, { point: e.point, input: e.input }] },
+  { key: "onPanSessionStart", event: "panSessionStart", args: (e: Ward.PointerEvent<Extra>) => [e.event, { point: e.point }] },
+  { key: "onPanStart", event: "panStart", args: (e: Ward.DragEvent<Extra>) => [e.event, movedOf(e)] },
+  { key: "onPan", event: "pan", args: (e: Ward.DragEvent<Extra>) => [e.event, movedOf(e)] },
+  { key: "onPanEnd", event: "panEnd", args: (e: Ward.DragEndEvent<Extra>) => [e.event, { ...movedOf(e), endedBy: e.endedBy }] },
+  { key: "onDragStart", event: "dragStart", args: (e: Ward.DragEvent<Extra>) => [e.event, movedOf(e)] },
+  { key: "onDrag", event: "drag", args: (e: Ward.DragEvent<Extra>) => [e.event, movedOf(e)] },
+  { key: "onDragEnd", event: "dragEnd", args: (e: Ward.DragEndEvent<Extra>) => [e.event, { ...movedOf(e), endedBy: e.endedBy }] },
+  { key: "onDirectionLock", event: "directionLock", args: (e: { readonly axis: "x" | "y" }) => [e.axis] },
+  { key: "onDragTransitionEnd", event: "dragTransitionEnd", args: () => [] },
+  { key: "onViewportEnter", event: "viewportEnter", args: (e: { readonly event?: unknown }) => [e.event] },
+  { key: "onViewportLeave", event: "viewportLeave", args: (e: { readonly event?: unknown }) => [e.event] },
+  { key: "onLayoutAnimationStart", event: "layoutStart", args: () => [] },
+  { key: "onLayoutAnimationComplete", event: "layoutComplete", args: () => [] },
 ]
 
-/** A callback that threw: reported, the gesture going on. */
-const callbackThrew = (name: string): string => `wardic.gesture: ${name} failed`
+/** A drag's or a pan's info, as Motion's callbacks are handed it. */
+const movedOf = (e: Ward.DragEvent<Extra>) => ({ point: e.point, offset: e.offset, delta: e.delta, velocity: e.velocity })
 
-/** Each callback `rune` gives, as a listener of its ward: called with what Motion's is, a throw reported on `runtime`. */
-const listenFor = (ward: Ward.Any, rune: object, runtime: WardicServices.Runner<WardicServices.WardicServices>): void => {
-  const parts = Rune.partsOf(rune)
-  Arr.forEach(CALLBACKS, ([key, name, args]) => {
-    if (Predicate.isUndefined(Rune.across(DomWords.words, parts, key))) return
-    Ward.on(ward as DomWard, name as keyof Ward.Events<Takes>, (event: unknown) => {
-      // Read where it's called: a rune's accessor or a later rune's callback is the one called now.
-      const callback = Rune.across(DomWords.words, parts, key)
-      if (!Predicate.isFunction(callback)) return
-      try {
-        callback(...args(event as never))
-      } catch (defect) {
-        runtime.runFork(CoreReport.callbackFailed(callbackThrew(key), Cause.die(defect)))
-      }
-    })
-  })
+/** Whether a config's `drag` asks for a drag. */
+const isDragged = (drag: unknown): boolean => {
+  if (drag === true) return true
+  if (drag === "x") return true
+  return drag === "y"
+}
+
+/** The gestures a page ward's own words ask for, its callbacks among them: none until a key is there (Q22). */
+const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
+  const c = config as GestureFeatures.GestureWants & { readonly drag?: unknown; readonly onDragStart?: unknown; readonly onDrag?: unknown; readonly onDragEnd?: unknown }
+  const words: Array<Ward.Word> = []
+  if (GestureFeatures.wantsHover(c)) words.push("hover")
+  if (GestureFeatures.wantsPress(c)) words.push("press")
+  if (GestureFeatures.wantsPan(c)) words.push("pan")
+  if (GestureFeatures.wantsInView(c)) words.push("inView")
+  if (isDragged(c.drag)) words.push("drag")
+  return words
 }
 
 // --- The Environment -----------------------------------------------------------
 
+/** What the page's binding says of its own: when its renders commit. */
+export interface LayerOptions {
+  /** Told after each render that may have moved the page's layout: what a layout node measures again at. */
+  readonly commits?: Commits | undefined
+}
+
 /** What a binding that builds the Environment by hand gives it. */
-export interface Options {
+export interface Options extends LayerOptions {
   /** The binding's reactivity. */
   readonly reactivity: Reactivity.Reactivity
   /** Development's checks: given there alone. */
@@ -484,8 +714,10 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
   variableValues: page.variableValues,
   words: DomWords.words,
   reactivity: options.reactivity,
-  setup: setupOf(page, options.reactivity),
+  setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
   gesture: gestureOf(page, options.reactivity),
+  wants: wantsOf,
+  callbacks: CALLBACKS,
   animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
   leave,
   enter,
@@ -498,36 +730,25 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
  * development build provides them, its checks.
  */
 // #1124's L1 and Q23: the page a binding's provider fills, as object's runtime is `ObjectWard.layer`'s.
-export const layer = (page: Page): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> =>
+export const layer = (page: Page, options: LayerOptions = {}): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> =>
   Layer.effect(
     Ward.Environment,
     Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity
       const diagnostics = yield* WardDiagnostics.WardDiagnostics
-      return environment(page, { reactivity, diagnostics })
+      return environment(page, { reactivity, diagnostics, commits: options.commits })
     }),
   )
 
 // --- Making a ward -------------------------------------------------------------
 
-/**
- * A ward of the page, made at once: core's `Ward.makeUnsafe`, typed with what the page takes, its runes'
- * callbacks listening.
- */
-export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<Ward.Environment | Rune.RequirementsOf<A>>, options?: Ward.MakeOptions): DomWard => {
-  const ward = Ward.typed<Takes>(Ward.makeUnsafe(rune, context, options))
-  listenFor(ward, rune, Context.get(context as Context.Context<Ward.Environment>, Ward.Environment).runtime)
-  return ward
-}
+/** A ward of the page, made at once: core's `Ward.makeUnsafe`, typed with what the page takes. */
+export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<Ward.Environment | Rune.RequirementsOf<A>>, options?: Ward.MakeOptions): DomWard =>
+  Ward.typed<Takes>(Ward.makeUnsafe(rune, context, options))
 
-/** A ward of the page, ended as its Scope closes: core's `Ward.make`, typed, its runes' callbacks listening. */
+/** A ward of the page, ended as its Scope closes: core's `Ward.make`, typed with what the page takes. */
 export const make = <A extends object>(rune: A, options?: Ward.MakeOptions): Effect.Effect<DomWard, never, Scope.Scope | Ward.Environment | Rune.RequirementsOf<A>> =>
-  Effect.flatMap(Ward.make(rune, options), (ward) =>
-    Effect.map(Effect.service(Ward.Environment), (environment) => {
-      listenFor(ward, rune, environment.runtime)
-      return Ward.typed<Takes>(ward)
-    }),
-  )
+  Effect.map(Ward.make(rune, options), (ward) => Ward.typed<Takes>(ward))
 
 // --- Where it starts, on a server ------------------------------------------------
 
@@ -537,6 +758,19 @@ export interface StartingOptions {
   readonly parent?: VariantTree.WardicVariantContextValue | undefined
   /** The page's `noscript`: its starting look behind the page's switch. */
   readonly noscript?: Style.Noscript | undefined
+  /** The server render's Appear animations: its entry among them, none without. */
+  readonly appear?: AppearAnimations.ServerAppear | undefined
+  /** Its nearest config's reduced motion and skipped animations, for its Appear entry. */
+  readonly reducedMotion?: ReducedMotion.Config | undefined
+  readonly skipAnimations?: boolean | undefined
+  /** Its Appear slot's name, where the binding names them by its place. */
+  readonly slot?: string | undefined
+}
+
+/** An element's start on a server: its Starting style, and its entry in the render's Appear animations. */
+export interface Starting {
+  readonly style: Readonly<Record<string, unknown>>
+  readonly appear: ElementSetup.ServerAppearOf
 }
 
 /** A plain read: a server has nothing to track. */
@@ -544,14 +778,14 @@ const untracked = <A>(fn: () => A): A => fn()
 
 /**
  * The look an element of `tag` starts with, from `rune`: pure and safe on a server, before any element
- * exists, which a binding writes as it renders. Its user `style`, its Appear slot and its drag's defaults
- * are the binding's to lay over it.
+ * exists, which a binding writes as it renders, with its entry in the render's Appear animations. Its user
+ * `style`, its Appear slot's style and its drag's defaults are the binding's to lay over it.
  *
  * @example
- * const style = DomWard.starting(fadesIn, "div", { noscript })
+ * const { style, appear } = DomWard.starting(fadesIn, "div", { noscript, appear: serverAppear })
  */
 // Q9: what Solid's server ward composed (`Style.starting`, `drawnAtRest`, `serverStartingStyle`, `forNoscript`).
-export const starting = (rune: object, tag: string | undefined, options: StartingOptions = {}): Readonly<Record<string, unknown>> => {
+export const starting = (rune: object, tag: string | undefined, options: StartingOptions = {}): Starting => {
   const parts = Rune.partsOf(rune)
   const config = new Proxy(
     {},
@@ -566,5 +800,10 @@ export const starting = (rune: object, tag: string | undefined, options: Startin
   const layoutNode = Spine.isLayoutNode(config)
   const seed = Style.starting(tag, ElementSetup.drawnAtRest(begun.initialValues, layoutNode, config.transformTemplate))
   const routed = LiveStyle.split(config.style, DomValues.ownValues).routed
-  return Style.forNoscript(ElementSetup.serverStartingStyle(tag, seed.style, begun.initialValues, routed, layoutNode, untracked, config.transformTemplate), options.noscript)
+  const style = Style.forNoscript(ElementSetup.serverStartingStyle(tag, seed.style, begun.initialValues, routed, layoutNode, untracked, config.transformTemplate), options.noscript)
+  // Its Appear animation (#48, ADR-0044): its slot in the render's, and the group its followers join when it leads one.
+  const node = VariantTree.serverVariantNode(config, options.parent)
+  const quiet = VariantTree.startsQuiet(config, node.inherited, false, untracked)
+  const appear = ElementSetup.appearEntryOf(options.appear, config, tag, begun.initialValues, node, quiet, options.reducedMotion, options.skipAnimations, options.slot)
+  return { style, appear }
 }
