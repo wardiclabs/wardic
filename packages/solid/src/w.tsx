@@ -26,7 +26,7 @@ import type { StageSubject, StageSubjectOf, StageWard, StageWardChecked, StageWa
 import { SLIM, type Ward, type WardCallbackKey, type WardChecked, type WardConfig, type WardFor, type WardInternals, type WardOptions, type WardStyle } from "./ward.tsx"
 import { type HeldWard, wardFrom } from "./ward-first.ts"
 import { type ElementsOf, elementsOf } from "./hooks/elements.tsx"
-import { fixed, type HookWardOf, hookWardOf } from "./hooks/ward.ts"
+import { elementWardOf, fixed, type HookWardOf } from "./hooks/ward.ts"
 
 /** `w.ward(config, options)`: `ward()`'s ward, on a Slim element. */
 interface SlimWard {
@@ -125,7 +125,7 @@ export const withTags = (base: W, tags: ElementsOf): W =>
 // Module state (#460, Q7): one `createWard` for every `w.<tag>`, made once.
 let pagelessWard: HookWardOf | undefined
 const createWardHere = ((...runes: ReadonlyArray<never>) => {
-  if (Predicate.isUndefined(pagelessWard)) pagelessWard = hookWardOf(fixed(SLIM))
+  if (Predicate.isUndefined(pagelessWard)) pagelessWard = elementWardOf(fixed(SLIM))
   return pagelessWard(...runes)
 }) as unknown as HookWardOf
 

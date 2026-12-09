@@ -57,6 +57,7 @@ import { useWardContext } from "../ward-context.ts"
 import { useWardicConfig } from "../wardic-config.tsx"
 import type { FocusingOptions } from "./reads.ts"
 import { givesSettings, settingsOver } from "./settings.ts"
+import { CORE_SENSED, type CoreSensed } from "./core-sensed.ts"
 import type { ExitEvents, HookWard } from "./ward.ts"
 
 /** What a hooks ward's `next`, `each`, `when` and `on` hear: a ward's events, its exits and its `ready`. */
@@ -759,8 +760,14 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     return spread
   }) as HookWard
   Object.setPrototypeOf(self, MEMBERS)
+  // What a sensor or a scroll given it reads: its events, with the hooks' payloads, and its element.
+  const sensed: CoreSensed = {
+    listen: (name, listener) => onCore(core, name, (event) => listener.next(payloadOf(name, event) as never)),
+    element,
+  }
   Object.defineProperties(self, {
     [HELD]: { value: held },
+    [CORE_SENSED]: { value: sensed },
     ref: { value: self, enumerable: true },
     style: styleKey,
     ...attributes,

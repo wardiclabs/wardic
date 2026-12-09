@@ -35,7 +35,7 @@ import { SLIM, type WardInternals } from "../ward.tsx"
 import type { WardicInstance } from "../wardic-instance.ts"
 import { bringing } from "./auto.ts"
 import { type PageConfigSettings, type PageOptions, setupDefaultPage, setupPage } from "./setup.ts"
-import { auto, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
+import { auto, elementWardOf, fixed, type HookWardOf, hookWardOf, rawWardOf } from "./ward.ts"
 import { hookPresence, type HookPresenceOf, type HookWardsOf, hookWardsOf, popBoxNow } from "./wards.ts"
 
 /** What gives a `makeWard` its `w`: {@link elements}, and nothing else. */
@@ -128,7 +128,8 @@ const madeOf = (features: Feature.InstanceFeaturesProp, given: Elements | undefi
     with: (more: Feature.InstanceFeaturesProp) => madeOf([features, more], given),
   }
   if (Predicate.isUndefined(given)) return hooks
-  return { ...hooks, w: given({ instance }, hooks.createWard) }
+  // Its `w.<tag>` elements' wards stay `wardWith`'s (#1124's Q10 (b)).
+  return { ...hooks, w: given({ instance }, elementWardOf(begin)) }
 }
 
 /** What a layout hook brings when nothing lists a page's Features: `layout`, loaded at its first call. */

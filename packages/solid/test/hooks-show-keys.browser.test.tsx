@@ -45,12 +45,22 @@
 //   `whileTap` stays off; one without it lets the press reach that ward.
 // - SO24: a `show` ward given a `key`, a `<Presence>`'s child back under that key while its leaver is mid-exit, takes
 //   over from where the leaver was drawn: one node at once, then at its `animate`.
+// - SO25: a `w.<tag>` element's ward, given a `show` among its runes, stays `wardWith`'s (#1124's Q10 (b)), where a
+//   `createWard` with a `show` is core's ward's.
+// - SO26: `createScroll`'s `target` takes a `show` ward, its progress the ward's element's way through, and follows it
+//   to another element.
+// - SO27: a sensor given a `show` ward reads its gestures on the element it's on: `createHover`, `createPress` and
+//   `createFocus`.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
+import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { createSignal, flush, For, Show, untrack } from "solid-js"
+import { type Accessor, createSignal, flush, For, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard, Presence } from "../src/hooks/index.ts"
+import { createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
+import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
+import { isCoreHookWard } from "../src/hooks/core-ward.ts"
+import { w } from "../src/w.tsx"
 import "./browser-commands.ts"
 import { opacityOf, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -1050,6 +1060,105 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     const again = all("b")[0]!
     expect(opacityOf(again), "drawn where the leaver was").toBeCloseTo(was, 1)
     await until(() => opacityOf(again) >= 0.99, 2000, "at its animate")
+    unmount()
+  })
+
+  it("SO25: a `w.<tag>` element's ward with a `show` stays `wardWith`'s, where a `createWard` with one is core's ward's", async () => {
+    let element: unknown
+    let hook!: HookWard
+    const Element = w.div as unknown as (props: Readonly<Record<string, unknown>>) => JSX.Element
+    const { unmount } = mount(() => {
+      hook = createWard({ show: () => true, animate: { opacity: 1 } })
+      return (
+        <section>
+          <Element runes={[{ show: () => true }]} animate={{ opacity: 1 }} wardRef={(ward: unknown) => (element = ward)} />
+          <div {...hook} />
+        </section>
+      )
+    })
+    await settle()
+    expect(Predicate.isNotUndefined(element), "the element handed its ward").toBe(true)
+    expect(isCoreHookWard(element), "the element's: wardWith's").toBe(false)
+    expect(isCoreHookWard(hook), "the hook's: core's").toBe(true)
+    unmount()
+  })
+
+  it("SO26: createScroll's target takes a `show` ward, and follows it to another element", async () => {
+    const [first, setFirst] = createSignal(true)
+    let progress!: Accessor<number>
+    let box!: HTMLDivElement
+    const { unmount } = mount(() => {
+      const card = createWard({ show: () => true })
+      const { scrollYProgress } = createScroll({ container: () => box, target: card, offset: ["start end", "end start"] })
+      progress = scrollYProgress
+      return (
+        <div ref={box} style={{ height: "200px", overflow: "auto" }}>
+          <div style={{ height: "300px" }} />
+          <Show when={first()}>
+            <p {...card}>first</p>
+          </Show>
+          <div style={{ height: "600px" }} />
+          <Show when={!first()}>
+            <p {...card}>second</p>
+          </Show>
+          <div style={{ height: "300px" }} />
+        </div>
+      )
+    })
+    // Scrolls `el`'s middle to the container's: halfway between entering at its foot and leaving at its head.
+    const centre = async (el: Element): Promise<void> => {
+      const at = el.getBoundingClientRect()
+      const frame = box.getBoundingClientRect()
+      box.scrollTop += at.top + at.height / 2 - (frame.top + frame.height / 2)
+      await wait(150)
+    }
+    await wait(100)
+    await centre(box.querySelector("p")!)
+    expect(progress(), "the first element, halfway through").toBeCloseTo(0.5, 1)
+    setFirst(false)
+    flush()
+    await wait(150)
+    expect(progress(), "the second, still below the container").toBe(0)
+    await centre(box.querySelector("p")!)
+    expect(progress(), "the second, halfway through").toBeCloseTo(0.5, 1)
+    unmount()
+  })
+
+  it("SO27: a sensor given a `show` ward reads its gestures on its element: createHover, createPress and createFocus", async () => {
+    let hovered!: Accessor<boolean>
+    let pressed!: Accessor<boolean>
+    let focused!: Accessor<boolean>
+    // Its gestures' Features given, as a sensor brings none of a ward's own.
+    const sensed = makeWard({ features: [domAnimation] })
+    const Piece = (): JSX.Element => {
+      const ward = sensed.createWard({ show: () => true })
+      hovered = createHover(ward)
+      pressed = createPress(ward)
+      focused = createFocus(ward)
+      return <button class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    await settle()
+    expect([hovered(), pressed(), focused()], "none at rest").toEqual([false, false, false])
+    const at = centreOf(piece)
+    await mouse.move(at)
+    await until(hovered, 2000, "hovered")
+    await mouse.down(at)
+    await until(pressed, 2000, "pressed")
+    await mouse.up(at)
+    await until(() => !pressed(), 2000, "let go")
+    await mouse.move(add(at, 200, 200))
+    await until(() => !hovered(), 2000, "left")
+    piece.focus({ focusVisible: true } as FocusOptions)
+    await until(focused, 2000, "focused")
+    piece.blur()
+    await until(() => !focused(), 2000, "blurred")
     unmount()
   })
 })

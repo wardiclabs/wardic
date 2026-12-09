@@ -43,7 +43,9 @@ import { inViewOptionsOf } from "./gesture-callbacks.ts"
 import { failedOn } from "./kept-transform.ts"
 import type { Listener } from "./waiters.ts"
 import { type StageSubject, WardicStage } from "./stage.ts"
-import { type AnyWard, isWard, type Sensed, sensedOf } from "./ward.tsx"
+import { type AnyWard, isWard, sensedOf } from "./ward.tsx"
+import type { Lifecycle } from "./lifecycle.ts"
+import { coreSensedOf } from "./hooks/core-sensed.ts"
 import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import type { WardicServices } from "./runtime.ts"
 import { fromAtom } from "./bridge.tsx"
@@ -100,12 +102,30 @@ export const stageSensorOf = <A,>(
   return value
 }
 
+/** What a sensor hears of a ward: its events, and its drag's samples. */
+export interface Heard {
+  readonly lifecycle: Pick<Lifecycle, "listen" | "listenSamples">
+}
+
+/** No drag samples: a ward core's ward runs tells its drag through its events alone. */
+const NO_SAMPLES = (): (() => void) => constVoid
+
+/**
+ * What a sensor hears of `ward`: its lifecycle's, a ward `wardWith` runs; its events', one core's ward runs
+ * (#1124's PR 4), whose drag gives no samples yet; none on a server.
+ */
+const heardOf = (ward: AnyWard): Heard | undefined => {
+  const sensed = sensedOf(ward)
+  if (Predicate.isNotUndefined(sensed)) return sensed
+  return UndefinedOr.map(coreSensedOf(ward), (core): Heard => ({ lifecycle: { listen: core.listen, listenSamples: NO_SAMPLES } }))
+}
+
 /** A sensor of a ward: its reading, set by `listen` from the ward's own events (#884's PR 2). */
 // `listen` subscribes to the ward's lifecycle, which starts the gesture's recognizer as `when` would: the
 // ward's own, so nothing listens to its element twice. A server ward has no lifecycle: it rests there.
-export const wardSensorOf = <A,>(ward: AnyWard, initial: A, listen: (sensed: Sensed, set: (next: A) => void) => ReadonlyArray<() => void>): Accessor<A> => {
+export const wardSensorOf = <A,>(ward: AnyWard, initial: A, listen: (sensed: Heard, set: (next: A) => void) => ReadonlyArray<() => void>): Accessor<A> => {
   if (isServer) return () => initial
-  const sensed = sensedOf(ward)
+  const sensed = heardOf(ward)
   if (Predicate.isUndefined(sensed)) return () => initial
   const [value, setValue] = createSignal<A>(initial as Exclude<A, Function>)
   const stops = listen(sensed, (next) => setValue(() => next as Exclude<A, Function>))

@@ -21,7 +21,7 @@ import { flightsOf } from "./flights.ts"
 import { isSceneSubject, isStageWard, RUN_ON_THE_PAGE } from "./stage-on-the-page.ts"
 import type { HookWard } from "./hooks/ward.ts"
 import { sensedOf } from "./ward.tsx"
-import { coreElementOf } from "./hooks/core-ward.ts"
+import { coreSensedOf } from "./hooks/core-sensed.ts"
 
 /**
  * What `animate` animates on Solid 2: an element, a selector looked up inside the scope, a list of
@@ -119,7 +119,7 @@ interface OnElement {
 const onElementOf = (given: unknown): OnElement | undefined =>
   UndefinedOr.match(sensedOf(given), {
     onDefined: (sensed): OnElement | undefined => sensed,
-    onUndefined: () => UndefinedOr.map(coreElementOf(given), (element) => ({ element })),
+    onUndefined: () => UndefinedOr.map(coreSensedOf(given), (core) => ({ element: core.element })),
   })
 
 /**

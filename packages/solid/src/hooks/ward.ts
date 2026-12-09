@@ -2919,8 +2919,11 @@ const ownFeaturesOf = (begin: () => Begun): Feature.FeatureSection | undefined =
   return UndefinedOr.map(begin().kind.instance, (instance) => useElementFeatures({ instance }))
 }
 
-/** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
-const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open)))
+/**
+ * `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take; `onCore` for
+ * one core's ward may run, as it's made: not a `w.<tag>` element's (#1124's Q10 (b)).
+ */
+const wardOf = (begin: () => Begun, open: boolean, onCore: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open, onCore)))
 
 /**
  * `make`, refusing in development a ward made with no owner, outside a component or a root (step 2 of the
@@ -2959,7 +2962,7 @@ const WITHOUT_OWNER =
 
 /** {@link wardOf}'s maker, without development's word on a ward following one that names nothing. */
 const wardMakerOf =
-  (begin: () => Begun, open: boolean): WardMaker =>
+  (begin: () => Begun, open: boolean, core: boolean): WardMaker =>
   (...written) => {
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
@@ -2971,7 +2974,7 @@ const wardMakerOf =
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
     const group = layoutGroupIn(writtenParts)
     // A ward core's ward runs (#1124's PR 4), as it's made: the rest go on through `wardWith` below.
-    if (open) {
+    if (Bool.and(open, core)) {
       if (runsOnCore(runes)) return onCore(begin, runes, group)
     }
     const begun = begin()
@@ -3219,7 +3222,10 @@ const wardMakerOf =
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
-export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false) as HookWardOf
+export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false, true) as HookWardOf
 
 /** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
-export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true) as HookWardOf
+export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, true) as HookWardOf
+
+/** `createWard(...runes)` as a `w.<tag>` element makes its ward: one a presence may take, which `wardWith` runs (#1124's Q10 (b)). */
+export const elementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, false) as HookWardOf
