@@ -53,14 +53,12 @@ import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, latest, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
-import { lifecycleOf, sensedOf } from "../ward.tsx"
-import { serverWhen, type Waitable, whenOf } from "../waiters.ts"
 import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
 import { coreAttached, coreElementOf, coreExitsWhen, coreLeftAtOnce, isCoreHookWard } from "./core-ward.ts"
-import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -559,7 +557,7 @@ const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknow
 
 /** Where `ward`'s element is now, pinned by `anchors`, as a list on the page measures a row that pops: nowhere for one on none. */
 export const popBoxNow: PopMeasure = (ward, anchors) => {
-  const el = untrack(() => UndefinedOr.match(sensedOf(ward), { onDefined: (sensed) => sensed.element(), onUndefined: () => UndefinedOr.map(coreElementOf(ward), (element) => element()) }))
+  const el = untrack(() => UndefinedOr.map(coreElementOf(ward), (element) => element()))
   if (Predicate.isUndefined(el)) return undefined
   return popBoxOf(el, anchors, undefined)
 }
@@ -693,8 +691,6 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   state.mounted = () => Predicate.isNotUndefined(on())
   // What's on the page is the value itself: one that takes another's place leaves `mounted` as it was.
   state.onPage = on
-  // Its exits, told by the presence's own word and value: after both are the state's. Core's ward tells its own (#1124).
-  if (!isCoreHookWard(given)) tellingExits(given, state)
   const onThePage = createMemo(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return undefined
@@ -714,16 +710,11 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
 }
 
 /**
- * A presence's `when` of its ward's exits: told to that ward's lifecycle as its values leave, read there,
- * since the ward's own `when` takes no exits. Its effect is the presence's, made where the presence is,
- * whose component the leaving value doesn't end. Pending on a server, where nothing leaves.
+ * A presence's `when` of its ward's exits: heard on its ward's own, since the ward's own `when` takes no exits.
+ * Its effect is the presence's, made where the presence is, whose component the leaving value doesn't end.
+ * Pending on a server, where nothing leaves.
  */
 const exitsWhenOf =
   (given: HookWard) =>
-  <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> => {
-    // Core's ward's (#1124), heard on its own events.
-    if (isCoreHookWard(given)) return coreExitsWhen(given)(name) as Accessor<ExitEvents[E]>
-    const lifecycle = lifecycleOf(given)
-    if (Predicate.isUndefined(lifecycle)) return serverWhen<ExitEvents[E]>()
-    return whenOf<ExitEvents, E>(lifecycle as unknown as Waitable<ExitEvents>, name)
-  }
+  <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> =>
+    coreExitsWhen(given)(name) as Accessor<ExitEvents[E]>
