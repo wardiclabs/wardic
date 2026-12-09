@@ -405,6 +405,9 @@ const PLAIN_NODE: VariantNode = Object.freeze({
   dispose: constVoid,
 })
 
+/** The node of a ward that joins nothing and provides nothing: what a ward holds until it makes its own. */
+export const plain: VariantNode = PLAIN_NODE
+
 /**
  * Its spine's per-name orchestration: a name's keys start once its leader's `beforeChildren` and its own
  * `afterChildren` for that name allow; their starts and settles are told to both. None for a ward that

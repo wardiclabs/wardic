@@ -521,11 +521,14 @@ interface State {
   readonly presence: PresenceRecord.PresenceContextValue | undefined
   /** Whether reduced motion applies, and whether its animations are skipped: its own, else its Environment's. */
   readonly reducedMotion: () => boolean
-  /** Its Animation controls, read once from its joined `animate` as it's made: none where it has none. */
-  readonly controls: Config.WardicAnimationControls | undefined
+  /**
+   * Its Animation controls, read once from its joined `animate` as it's made, once its behaviours have had
+   * their first say: none where it has none.
+   */
+  controls: Config.WardicAnimationControls | undefined
   /** The change its controls made last, its `animate` entry: tracked, none before the first. */
-  readonly change: Reactivity.Accessor<AnimationControls.ControlsChange | undefined>
-  readonly setChange: (change: AnimationControls.ControlsChange) => void
+  change: Reactivity.Accessor<AnimationControls.ControlsChange | undefined>
+  setChange: (change: AnimationControls.ControlsChange) => void
   readonly skipAnimations: () => boolean
   /** What its binding gave it of its Environment's own. */
   readonly given: unknown
@@ -1233,6 +1236,10 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     reducedMotion: UndefinedOr.match(options.reducedMotion, { onUndefined: () => environment.reducedMotion, onDefined: identity }),
     skipAnimations: UndefinedOr.match(options.skipAnimations, { onUndefined: () => environment.skipAnimations, onDefined: identity }),
     given: options.given,
+    node: VariantNode.plain,
+    controls: undefined,
+    change: NO_CHANGE[0],
+    setChange: NO_CHANGE[1],
     parts,
     fills: new Map(),
     current: parts,
@@ -1264,25 +1271,33 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     run: undefined,
     ended: false,
   } as unknown as State
-  // What reads the state itself, made once it's there; its start once its behaviours have had their first
-  // say, since a start reads the runes they fill.
-  // Its Animation controls (#433), read once as it's made: each change they make is its `animate` entry.
-  const controls = AnimationControls.controlsOf(environment.reactivity.untrack(() => across(state, "animate")))
-  const [change, setChange] = UndefinedOr.match(controls, {
-    onUndefined: () => NO_CHANGE,
-    onDefined: () => Reactivity.signalOf(environment.reactivity)<AnimationControls.ControlsChange | undefined>(undefined),
-  })
-  Object.assign(state, { controls, change, setChange })
+  // What reads the state itself, made once it's there; its controls, its node and its start once its
+  // behaviours have had their first say, since each reads the runes they fill.
   state.view = viewOf(state)
   state.hooks = hooksOf(state)
   state.feed = { tell: (name, event) => turned(state, name, event) }
+  const ward = Object.create(Proto) as Ward
+  Object.defineProperty(ward, STATE, { value: state })
+  runBehaviours(ward, state, context as Context.Context<never>)
+  // A limit (ADR-0078): a slot filled later, by a behaviour that waits or by `Ward.fill` after this, that
+  // names variants or gives Animation controls isn't orchestrated by them. Its node and its controls are
+  // made once, here, as its start is: a node made again would leave a follower made since, a Subject's
+  // spine and its start on the one they took.
+  // Its Animation controls (#433), read once: each change they make is its `animate` entry.
+  const controls = AnimationControls.controlsOf(environment.reactivity.untrack(() => across(state, "animate")))
+  if (Predicate.isNotUndefined(controls)) {
+    const [change, setChange] = Reactivity.signalOf(environment.reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
+    state.controls = controls
+    state.change = change
+    state.setChange = setChange
+  }
   // Its place among the wards it leads and follows: the ward it follows', else its tree's.
   const parent = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: (leader) => stateOf(leader).node.provided })
   state.node = VariantNode.make(environment.reactivity, {
     config: () => state.view,
     at: state.view,
     parent,
-    controls: UndefinedOr.map(controls, () => change),
+    controls: UndefinedOr.map(controls, () => state.change),
     failures: state.failures,
     leaving: () => state.exiting,
   })
@@ -1290,9 +1305,6 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   // What it hands its followers for its gestures follows its own: bound before any follower reads it.
   const bindGestures = state.node.bindGestures
   if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
-  const ward = Object.create(Proto) as Ward
-  Object.defineProperty(ward, STATE, { value: state })
-  runBehaviours(ward, state, context as Context.Context<never>)
   // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts there.
   state.begun = startOf(state, environment.reactivity.untrack(() => PresenceRecord.presenceBlocksInitial(options.presence)))
   state.snapshot = Spine.snapshotOf(state.begun)

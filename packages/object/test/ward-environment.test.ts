@@ -6,6 +6,7 @@ import * as Rune from "@wardic/core/unstable/Rune"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import { constVoid } from "effect/Function"
 import { testReactivity } from "../../core/test/ward-cases.ts"
 import { saidDuring } from "./reports.ts"
@@ -734,6 +735,36 @@ describe("G23: a callback that throws", () => {
     const said = await saidDuring(() => feeds[0]?.tell("landed", { subject, at: 1 }))
     expect(told).toEqual([1])
     expect(said.filter((line) => line.includes("WARDIC_CALLBACK_THREW")).length).toBe(1)
+  })
+})
+
+describe("G24: what a behaviour gives at once", () => {
+  it("variants and the names it gives as it's made lead the ward's followers, as a rune's would", async () => {
+    const { make, box, frames } = environment()
+    const names = Rune.behaviour(() => Effect.succeed(Rune.make({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open" })))
+    const leader = make(Rune.joinAll([{ transition: LINEAR }, names]))
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const led = box("a")
+    const following = box("b")
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(10)
+    expect([led.x, following.y]).toEqual([10, 5])
+    expect(Ward.provided(leader)?.variant()).toBe("open")
+  })
+
+  it("Animation controls it gives as its `animate` drive the ward", async () => {
+    const { make, box, frames } = environment()
+    const controls = AnimationControls.createAnimationControls()
+    const driven = Rune.behaviour(() => Effect.succeed(Rune.make({ animate: controls })))
+    const ward = make(Rune.joinAll([{ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", transition: LINEAR }, driven]))
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    expect(one.x).toBe(0)
+    void controls.start("open")
+    await frames(12)
+    expect(one.x).toBe(10)
   })
 })
 
