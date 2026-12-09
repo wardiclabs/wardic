@@ -103,6 +103,8 @@
 //   rune among its runes.
 // - SO47: a ward under a `<Presence>` whose function rune gives it a `show` leaves by that `show` alone: its `next`
 //   and its `on` of its exits, taken in the rune's body, hear the leave its `show` starts, its child still there.
+// - SO48: a ward whose function rune gives it a `layoutId`, inside a `show` view, is a twin of its own: handed home
+//   as the view starts to leave, flying home while the view is still on the page, as SO9's written one is.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
 import * as Predicate from "effect/Predicate"
@@ -1845,6 +1847,84 @@ describe("a ward made of function runes, and the keys they give it", () => {
       "b off the page",
     )
     expect(faded, "the badge ran its own exit, its row staying on the page for it").toBe(true)
+    unmount()
+  })
+
+  it("SO48: a ward whose function rune gives it a layoutId, inside a show view, is handed home as the view starts to leave, beside one written with a show of its own", async () => {
+    const [open, setOpen] = createSignal(false)
+    const shown = (): boolean => true
+    const View = (): JSX.Element => {
+      const frame = createWard({ show: open, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.1 } })
+      const plainCard = createWard({ layoutId: "so-plain" })
+      const ownCard = createWard({ layoutId: "so-own", show: shown })
+      /** The view's two twins: made each time it's shown, as a view's insides are. */
+      const Insides = (): JSX.Element => {
+        // Its `layoutId` a function rune's, known once the rune has filled its slot.
+        const plainBig = createWard(createRune(() => ({ layoutId: "so-plain" })))
+        const ownBig = createWard({ layoutId: "so-own", show: shown })
+        return (
+          <>
+            <div class="so-big so-plain-big" data-part="plain-big" {...plainBig} />
+            <div class="so-big so-own-big" data-part="own-big" {...ownBig} />
+          </>
+        )
+      }
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>
+            {
+              ".so-home{position:absolute;top:300px;width:60px;height:60px}.so-plain-home{left:20px}.so-own-home{left:100px}.so-big{position:absolute;top:20px;width:120px;height:120px}.so-plain-big{left:260px}.so-own-big{left:420px}"
+            }
+          </style>
+          <div class="so-home so-plain-home" data-part="plain-home" {...plainCard} />
+          <div class="so-home so-own-home" data-part="own-home" {...ownCard} />
+          <Show when={frame.mounted()}>
+            <div data-part="view" {...frame}>
+              <Insides />
+            </div>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const plainHome = left(at(host, "plain-home"))
+    const ownHome = left(at(host, "own-home"))
+    setOpen(true)
+    flush()
+    await until(() => at(host, "view") !== null, 2000, "the view on the page")
+    // Each twin flies out from its card's place to its own, and settles there.
+    let last = Number.NaN
+    await until(
+      () => {
+        const now = left(at(host, "plain-big")) + left(at(host, "own-big"))
+        const still = Math.abs(now - last) < 0.5 && left(at(host, "own-big")) > 400
+        last = now
+        return still
+      },
+      4000,
+      "both twins at their own places",
+    )
+    const view = at(host, "view")
+    setOpen(false)
+    flush()
+    let plainFlew = false
+    let ownFlew = false
+    await until(
+      () => {
+        const plain = left(at(host, "plain-home")) - plainHome
+        const own = left(at(host, "own-home")) - ownHome
+        if (view.isConnected && plain > 20 && plain < 220) plainFlew = true
+        if (view.isConnected && own > 20 && own < 300) ownFlew = true
+        return !view.isConnected
+      },
+      5000,
+      "the view gone",
+    )
+    expect(plainFlew, "the plain card's twin on its way home while the view was still on the page").toBe(true)
+    expect(ownFlew, "and the one with a show of its own").toBe(true)
+    expect(Math.abs(left(at(host, "plain-home")) - plainHome), "home, or all but, as the view went").toBeLessThan(4)
+    expect(Math.abs(left(at(host, "own-home")) - ownHome), "both of them").toBeLessThan(4)
     unmount()
   })
 

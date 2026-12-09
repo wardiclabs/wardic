@@ -55,7 +55,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { coreAttached, type CoreDrag, coreElementOf, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -1052,6 +1052,14 @@ const twinOf = (make: () => Ward): Ward => {
     dispose = end
     return make()
   })
+  return twinFor(ward, () => dispose())
+}
+
+/**
+ * `ward` kept among the twins, a leaving ward that holds it ending it by `end` while its element stays, and
+ * dropped as the owner it's made under ends, if not sooner. Kept in a browser alone: nothing leaves on a server.
+ */
+const twinFor = (ward: Ward, end: () => void): Ward => {
   // Handed home as a leaving ward starts to leave: not one a leaving row takes as well (Q20).
   TWIN_WARDS.add(ward)
   let ended = false
@@ -1061,7 +1069,7 @@ const twinOf = (make: () => Ward): Ward => {
       if (ended) return
       ended = true
       TWINS.delete(twin)
-      dispose()
+      end()
     },
   }
   if (!isServer) TWINS.add(twin)
@@ -3135,10 +3143,16 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
   }
   // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
   // On a server, its look alone (step 5).
-  const ward = wardFor(configs, () => {
+  const written = configs
+  const ward = wardFor(written, () => {
     if (isServer) return coreServerWardOf(parts, options) as Ward
     return coreWardOf(parts, options) as Ward
   })
+  // One whose `layoutId` a function rune gives is a twin once its runes have filled: its own owner is what a
+  // leaving ward that holds it ends, its element kept, as a written one's root is.
+  if (!hasLayoutId(written)) {
+    if (hasLayoutId(configs)) twinFor(ward, () => coreEnd(ward))
+  }
   // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
   if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
   // The edges it pops by, where it pops: what a list measures its row by as the row starts to leave.

@@ -38,6 +38,15 @@ const ownerOfRoot = (): Owner | null => getOwner()
  * or an effect made under that owner there. Client-only: it takes no hydration id.
  */
 export const firstCallOwnerHere = (): Owner | null => createRoot(ownerOfRoot, CLIENT_ONLY)
+
+/** An owner of {@link firstCallOwnerHere}'s, and what ends it sooner than the owner it's under does. */
+export interface EndableOwner {
+  readonly owner: Owner | null
+  readonly end: () => void
+}
+
+/** {@link firstCallOwnerHere}, with what ends it sooner: a hooks ward's, a `layoutId` twin's, ended by the leaving ward that holds it. */
+export const endableOwnerHere = (): EndableOwner => createRoot((end) => ({ owner: getOwner(), end }), CLIENT_ONLY)
 /** {@link CLIENT_ONLY}, deferred: an effect that skips its first run. */
 export const CLIENT_ONLY_DEFERRED = { transparent: true, defer: true } as const
 

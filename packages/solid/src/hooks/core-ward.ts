@@ -57,7 +57,7 @@ import { misuse, refuseExitWhen } from "../diagnostics.ts"
 import type { WardEvents, WardPressInfo, WardSettled } from "../lifecycle.ts"
 import { usePresenceContext } from "../presence.tsx"
 import { appearStyle, useWardicAppear, useWardicNoscript, useWardicReducedMotion, useWardicRenderer, useWardicRuntime, useWardicSkipAnimations, useWardicValueReads } from "../provider.tsx"
-import { CLIENT_ONLY, CLIENT_ONLY_SYNC, firstCallOwnerHere, reactivityIn } from "../solid-reactivity.ts"
+import { CLIENT_ONLY, CLIENT_ONLY_SYNC, endableOwnerHere, reactivityIn } from "../solid-reactivity.ts"
 import { useLayoutGroupId } from "../layout.tsx"
 import { useVariantContext, WardicVariantContext } from "../variant-node.ts"
 import { eachOf, type Listener, neverLands, NO_EVENTS, NO_ON, onOf, serverWhen, type Waitable, Waiters, whenOf } from "../waiters.ts"
@@ -201,6 +201,8 @@ interface Place {
   readonly exits: () => boolean
   /** Its `when` of its own exits, for the presence that took it: pending on a server, where nothing leaves. */
   readonly exitsWhen: (name: "exitStart" | "exitComplete") => Accessor<unknown>
+  /** Ends it now, its element kept: a `layoutId` twin's, as the leaving ward that holds it hands it home. Nothing on a server. */
+  readonly end: () => void
 }
 
 /** A handle's state in a browser, kept on it under {@link HELD}: what its members read. */
@@ -363,6 +365,12 @@ export const coreLeftAtOnce = (ward: object): void => {
   if (Predicate.isUndefined(events)) return
   events.tell("exitStart", constUndefined)
   events.tell("exitComplete", constUndefined)
+}
+
+/** Ends `ward`, a hooks ward core's ward runs, now, its element kept: a `layoutId` twin's, as the leaving ward that holds it hands it home. */
+export const coreEnd = (ward: object): void => {
+  if (!isCoreHookWard(ward)) return
+  placeOf(ward).end()
 }
 
 /** Says the next element `ward`, a hooks ward core's ward runs, is handed enters afresh, from its `initial`. */
@@ -902,8 +910,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const { project } = useWardicRenderer()
   const layoutGroup = UndefinedOr.match(options.group, { onUndefined: useLayoutGroupId, onDefined: (group) => group.id })
   const id = createUniqueId()
-  // Its own owner (Q35): what it makes lives under it, and ends with it, as its component's owner ends.
-  const owner = firstCallOwnerHere()
+  // Its own owner (Q35): what it makes lives under it, and ends with it, as its component's owner ends, or
+  // sooner, a twin's, as the leaving ward that holds it ends it (`Place.end`).
+  const { owner, end } = endableOwnerHere()
   const reactivity = reactivityIn(owner)
   // One a presence may take carries its `show` from the start, in a part of its own: none until it's taken.
   let take = Bool.match(options.takeable === true, { onTrue: () => takeFor(owner), onFalse: constUndefined })
@@ -1028,6 +1037,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     attached: () => Predicate.isNotUndefined(attachedTo),
     exits: () => exitsBy(config),
     exitsWhen: (name) => whenOf(waitableOf(held), name),
+    end,
   }
 
   // `"ready"`, kept from its first: a wait asked after it is resolved already (HY2).
@@ -1610,6 +1620,7 @@ export const coreServerWardOf = (runes: ReadonlyArray<object>, options: CoreWard
     attached: constFalse,
     exits: () => exitsBy(config),
     exitsWhen: () => serverWhen<unknown>(),
+    end: constVoid,
   }
   // Shown: by the presence that took it, where one gives its reads, else by its runes' `show`, which none gives it.
   const shown = (): boolean => {
