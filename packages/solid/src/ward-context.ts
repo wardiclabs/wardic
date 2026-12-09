@@ -9,6 +9,8 @@
  *   as a `layoutDependency` change is.
  * - **Its reactivity:** Solid 2's (`reactivityIn`), under an owner of the runtime's own, which ends with
  *   its Features.
+ * - **No callbacks:** Solid 2's wards hear their gestures through `on` and `next` alone, so a rune's
+ *   `onHoverStart`, `onTap` and the rest are called by none of them.
  * - **In development** (Solid's `DEV`), a ward's checks, each it finds a warning on the runtime's reporter,
  *   Solid's channel: none throws. A production build ships none.
  *
@@ -128,7 +130,8 @@ const resolved = (value: WardicContextValue, section: Feature.FeatureSection): W
     features: section,
     registry: value.features,
   }
-  const environment = DomWard.layer(page, { commits: commits.feed }).pipe(Layer.provideMerge(bindingOf(reactivity, value.runtime)))
+  // PR 4's Q1 (ADR-0078 decision 13): Solid 2's rule, as `wardWith` has it.
+  const environment = DomWard.layer(page, { commits: commits.feed, callbacks: false }).pipe(Layer.provideMerge(bindingOf(reactivity, value.runtime)))
   // Its layers hold nothing to end: built in a Scope of their own, which nothing closes.
   const context = Effect.runSync(Layer.build(environment).pipe(Scope.provide(Scope.makeUnsafe())))
   return { context, commit: commits.commit }
