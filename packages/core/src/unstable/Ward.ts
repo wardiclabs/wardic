@@ -151,7 +151,10 @@ export interface SubjectSetup {
   readonly entry?: FlushGate.FlushSink | undefined
   /** The values it's registered with, where the Environment writes its start itself. */
   readonly registered?: Readonly<Record<string, unknown>> | undefined
-  /** What its spine takes of the Environment's own, passed through unread: a getter is read where it's used. */
+  /**
+   * What its spine takes of the Environment's own, passed through unread: what changes after the spine is
+   * made is a function, read where it's used.
+   */
   readonly spine?: Spine.SubjectExtras | undefined
   /** Told its spine once it's made, before its first Retarget, and what the ward resolves now: for a spine's `follow`. */
   readonly started?: ((spine: Spine.SubjectSpine, now: Spine.FollowNow) => void) | undefined
@@ -1111,10 +1114,14 @@ const claim = (state: State, ward: Any, subject: object): (() => void) => {
   return diagnostics.claim(subject, ward, (code, message) => state.environment.runtime.runFork(Diagnostic.report(code, message)))
 }
 
-/** The spine's options, with what its Environment's setup gives of its own laid over them: a getter stays one. */
-const withExtras = (options: Spine.SubjectSpineOptions, extras: Spine.SubjectExtras | undefined): Spine.SubjectSpineOptions => {
-  if (Predicate.isUndefined(extras)) return options
-  return Object.defineProperties(options, Object.getOwnPropertyDescriptors(extras))
+/** No spine options of an Environment's own. */
+const NO_EXTRAS: Spine.SubjectExtras = {}
+
+/** What its Environment's setup gives its spine of its own: none where it gives none. Per Subject at attach (#540): statements. */
+const extrasOf = (setup: SubjectSetup): Spine.SubjectExtras => {
+  const extras = setup.spine
+  if (Predicate.isUndefined(extras)) return NO_EXTRAS
+  return extras
 }
 
 /** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
@@ -1222,45 +1229,45 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
     if (waiting.held) return false
     return canStart()
   }
-  const spine = Spine.makeSubjectSpine(
-    withExtras(
-      {
-        runtime: environment.runtime,
-        gate: environment.gate,
-        id: state.id,
-        subject,
-        // eslint-disable-next-line wardic/layer-words -- the spine's own option, a Subject's tag for a Handoff's check, which its Environment's setup may give
-        tag: undefined,
-        config: () => state.view,
-        parent: state.parent,
-        canStart: mayStart,
-        extraDelay: state.node.extraDelay,
-        onFrame: state.node.onFrame,
-        byName: state.node.names,
-        reducedMotion: state.reducedMotion,
-        leaving: () => state.exiting,
-        skipAnimations: state.skipAnimations,
-        positionalKeys: environment.positionalKeys,
-        defaultTransition: environment.defaultTransition,
-        ownValues: environment.ownValues,
-        measuredPairs: environment.measuredPairs,
-        variableValues: environment.variableValues,
-        start: state.begun,
-        snapshot: state.snapshot,
-        reuse: state.reuse,
-        links: setup.links,
-        styleNow: undefined,
-        live: undefined,
-        presence: record,
-        projected: false,
-        dragAxis: undefined,
-        handoff: undefined,
-        animation: state.hooks,
-        diagnostics: UndefinedOr.map(environment.diagnostics, (d) => d.spine),
-      },
-      setup.spine,
-    ),
-  )
+  // One record, what its Environment gives of its own laid in, its drag's reads as functions: with no getter,
+  // its shape is every ward's (#1124's PR 4, the speed pass).
+  const extras = extrasOf(setup)
+  const spine = Spine.makeSubjectSpine({
+    runtime: environment.runtime,
+    gate: environment.gate,
+    id: state.id,
+    subject,
+    // eslint-disable-next-line wardic/layer-words -- the spine's own option, a Subject's tag for a Handoff's check, which its Environment's setup may give
+    tag: extras.tag,
+    config: () => state.view,
+    parent: state.parent,
+    canStart: mayStart,
+    extraDelay: state.node.extraDelay,
+    onFrame: state.node.onFrame,
+    byName: state.node.names,
+    reducedMotion: state.reducedMotion,
+    leaving: () => state.exiting,
+    skipAnimations: state.skipAnimations,
+    positionalKeys: environment.positionalKeys,
+    defaultTransition: environment.defaultTransition,
+    ownValues: environment.ownValues,
+    measuredPairs: environment.measuredPairs,
+    variableValues: environment.variableValues,
+    start: state.begun,
+    snapshot: state.snapshot,
+    reuse: state.reuse,
+    links: setup.links,
+    styleNow: extras.styleNow,
+    live: extras.live,
+    builtFeatures: extras.builtFeatures,
+    presence: record,
+    projected: extras.projected,
+    dragAxis: extras.dragAxis,
+    drag: extras.drag,
+    handoff: extras.handoff,
+    animation: state.hooks,
+    diagnostics: UndefinedOr.map(environment.diagnostics, (d) => d.spine),
+  })
   // Where a leaver it takes over from was drawn (#286), before its first Retarget.
   const seed = PresenceRecord.presenceSeedOf(state.presence, subject)
   if (Predicate.isNotUndefined(seed)) spine.seed(seed)

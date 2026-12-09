@@ -633,14 +633,18 @@ const setupOf =
     const held: Held = { drag: undefined, projected: false, dragAxis: DragDefaults.dragAxisOf(view()) }
     const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, skipAnimations: at.skipAnimations, spine: undefined, node: undefined, whenNode: undefined }
     ELEMENTS.set(element, state)
-    const extras: Spine.SubjectExtras = Object.defineProperties(
-      { tag: element.tagName.toLowerCase(), styleNow, live, builtFeatures: page.registry.built, handoff },
-      {
-        drag: { enumerable: true, get: () => held.drag },
-        projected: { enumerable: true, get: () => held.projected },
-        dragAxis: { enumerable: true, get: () => held.dragAxis },
-      },
-    )
+    // Its drag's reads as functions, read where its spine uses them: a getter would give each element's record
+    // a shape of its own (#1124's PR 4, the speed pass).
+    const extras: Spine.SubjectExtras = {
+      tag: element.tagName.toLowerCase(),
+      styleNow,
+      live,
+      builtFeatures: page.registry.built,
+      handoff,
+      drag: () => held.drag,
+      projected: () => held.projected,
+      dragAxis: () => held.dragAxis,
+    }
     const layout = layoutOf(page, reactivity, state, view, at, commits)
     const ready = readinessOf(page, reactivity, element, at, given, view)
     const popping = poppingOf(page, at.reactivity, element, view, UndefinedOr.match(given.affectsLayout, { onUndefined: () => constTrue, onDefined: identity }))

@@ -431,6 +431,26 @@ interface LateLayout {
 const layoutNodeOf = (atMount: ProjectionSystem.NodeHandle | undefined, later: LateLayout | undefined): ProjectionSystem.NodeHandle | undefined =>
   UndefinedOr.match(atMount, { onDefined: identity, onUndefined: () => UndefinedOr.match(later, { onDefined: (l) => l.handle, onUndefined: constUndefined }) })
 
+/** A track's holder while `drag` is on its way (#551): the track once it starts, and whether it drives the layout node (#582). */
+interface LateDrag {
+  track: DragTrack.DragTrack | undefined
+  projected: boolean
+}
+
+/**
+ * What the spine reads of a track that starts once `drag` arrives (#551), where it uses it: the track, and
+ * whether it drives the layout node (#582), until it starts whether the element has one. A closure here holds
+ * only these, so an element that never drags keeps none of them.
+ */
+const lateDragReads = (
+  held: LateDrag,
+  nodeAtMount: ProjectionSystem.NodeHandle | undefined,
+  nodeLater: LateLayout | undefined,
+): { readonly drag: () => DragTrack.DragTrack | undefined; readonly projected: () => boolean } => ({
+  drag: () => held.track,
+  projected: () => UndefinedOr.match(held.track, { onUndefined: () => Predicate.isNotUndefined(layoutNodeOf(nodeAtMount, nodeLater)), onDefined: () => held.projected }),
+})
+
 /** Its caller's value reads, else its own, with one context read (#672, PR2-Q6). */
 const valueReadsIn = (given: ElementSetup.ElementValueReads | undefined): ElementSetup.ElementValueReads => {
   if (Predicate.isNotUndefined(given)) return given
@@ -713,7 +733,7 @@ export function runSpine(opts: RunSpineOptions): void {
       let dragTrack: DragTrack.DragTrack | undefined
       // Its track's holder while `drag` is on its way (#551): the spine reads the track there, and
       // whether it drives the layout node (#582).
-      let late: { track: DragTrack.DragTrack | undefined; projected: boolean } | undefined
+      let late: LateDrag | undefined
       // Its section's `drag` Feature drives it (#511): without it, `drag` does nothing, and development
       // says so once, unless `drag` is on its way.
       const dragGesture = GestureFeatures.serviceIn(untrack(features.services), Keys.DragGesture)
@@ -776,7 +796,7 @@ export function runSpine(opts: RunSpineOptions): void {
         // recognizer does, under this owner; nothing before it is replayed. A load that brings none
         // gets development's word then.
         if (Predicate.isUndefined(dragGesture) && untrack(features.pending)) {
-          const held: { track: DragTrack.DragTrack | undefined; projected: boolean } = { track: undefined, projected: false }
+          const held: LateDrag = { track: undefined, projected: false }
           late = held
           const owner = getOwner()
           const registry = useFeatureRegistry()
@@ -887,6 +907,15 @@ export function runSpine(opts: RunSpineOptions): void {
       // themselves, as a gesture whose layer resolves nothing new leaves the target as it was.
       if (Predicate.isNotUndefined(bindGestures)) bindGestures(active)
 
+      // A track that starts once `drag` arrives (#551) is read where the spine uses it, and whether it drives
+      // the layout node (#582): an element that has it at mount, or never wants it, has both fixed as it's made.
+      let projected = Spine.fixedRead(Predicate.isNotUndefined(layoutHandle))
+      let dragNow = Spine.fixedRead(dragTrack)
+      if (Predicate.isNotUndefined(late)) {
+        const reads = lateDragReads(late, layoutHandle, lateLayout)
+        projected = reads.projected
+        dragNow = reads.drag
+      }
       // The spine (core's `unstable/Spine`): on each target change, end the running legs and reseed a fresh
       // primitive from the Snapshot (velocity-preserving), into the gate.
       const spineOptions: Spine.SubjectSpineOptions = {
@@ -916,26 +945,13 @@ export function runSpine(opts: RunSpineOptions): void {
         live,
         builtFeatures,
         presence: presenceRec,
-        projected: Predicate.isNotUndefined(layoutHandle),
-        dragAxis: dragCfg,
-        drag: dragTrack,
+        projected,
+        dragAxis: Spine.fixedRead(dragCfg),
+        drag: dragNow,
         handoff,
         // Motion's onAnimationStart / onAnimationComplete (#257).
         animation: Spine.animationCallbacks(runtime, id),
         diagnostics: devSpineDiagnostics(),
-      }
-      // A track that starts once `drag` arrives (#551) is read at each Retarget from then on: only
-      // then is `drag` a getter, so an element that has it at mount, or never wants it, pays nothing.
-      if (Predicate.isNotUndefined(late)) {
-        const held = late
-        Object.defineProperty(spineOptions, "drag", { get: () => held.track })
-        // Whether that track drives the layout node (#582): until it starts, whether the element has one.
-        const nodeAtMount = layoutHandle
-        const nodeLater = lateLayout
-        Object.defineProperty(spineOptions, "projected", {
-          get: () =>
-            UndefinedOr.match(held.track, { onUndefined: () => Predicate.isNotUndefined(layoutNodeOf(nodeAtMount, nodeLater)), onDefined: () => held.projected }),
-        })
       }
       const spine = Spine.makeSubjectSpine(spineOptions)
       onCleanup(spine.dispose)

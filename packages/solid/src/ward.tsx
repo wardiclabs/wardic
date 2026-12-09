@@ -2012,6 +2012,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     // config asks, `drag` before `layout` as often as not, and a node made after the track was left out
     // of it (#582), so a behaviour's `measured()` never saw the drag.
     let dragTrack = Bool.match(holdsForNode(wantsNode, layout), { onTrue: constUndefined, onFalse: () => UndefinedOr.map(dragGesture, driveDrag) })
+    // A `drag` on its way as it mounted (#551): its track starts as the Feature arrives (`startDrag`), and
+    // the spine reads it, and whether it drives the layout node (#582), where it uses them from then on. An
+    // element that has it at mount, or never wants it, has both fixed as it's made.
+    const lateDrag = Predicate.isNotUndefined(dragAxis) && Predicate.isUndefined(dragTrack) && untrack(features.pending)
     const spineOptions: Spine.SubjectSpineOptions = {
       runtime,
       gate,
@@ -2041,23 +2045,19 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       // Every Feature its provider has built: where its spine finds its Timeline values (#240).
       builtFeatures: featureRegistry.built,
       presence: presenceRecord,
-      projected: Predicate.isNotUndefined(layout),
-      dragAxis,
-      drag: dragTrack,
+      // Whether that track drives the layout node (#582): until it starts, whether the element has one.
+      projected: Bool.match(lateDrag, {
+        onTrue: () => () => UndefinedOr.match(dragTrack, { onUndefined: () => Predicate.isNotUndefined(layout), onDefined: () => dragProjected }),
+        onFalse: () => Spine.fixedRead(Predicate.isNotUndefined(layout)),
+      }),
+      dragAxis: Spine.fixedRead(dragAxis),
+      drag: Bool.match(lateDrag, { onTrue: () => () => dragTrack, onFalse: () => Spine.fixedRead(dragTrack) }),
       handoff,
       animation: lifecycle,
       diagnostics: devSpineDiagnostics(),
     }
-    // A `drag` on its way as it mounted (#551): its track starts as the Feature arrives (`startDrag`),
-    // and the spine reads it at each Retarget from then on. Only then is `drag` a getter, so an
-    // element that has it at mount, or never wants it, pays nothing.
     let startDrag: ((gesture: Keys.DragGesture["Service"]) => void) | undefined
-    if (Predicate.isNotUndefined(dragAxis) && Predicate.isUndefined(dragTrack) && untrack(features.pending)) {
-      Object.defineProperty(spineOptions, "drag", { get: () => dragTrack })
-      // Whether that track drives the layout node (#582): until it starts, whether the element has one.
-      Object.defineProperty(spineOptions, "projected", {
-        get: () => UndefinedOr.match(dragTrack, { onUndefined: () => Predicate.isNotUndefined(layout), onDefined: () => dragProjected }),
-      })
+    if (lateDrag) {
       startDrag = (gesture) => {
         if (Predicate.isUndefined(dragTrack)) dragTrack = driveDrag(gesture)
       }

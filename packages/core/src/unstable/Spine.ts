@@ -44,7 +44,7 @@ import * as Effect from "effect/Effect"
 import * as Equivalence from "effect/Equivalence"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { constFalse, constUndefined, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constUndefined, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
@@ -2184,14 +2184,18 @@ export interface SubjectSpineOptions {
   /** Its presence record, under an `<AnimatePresence>`. */
   readonly presence: PresenceRecord.PresenceRecord | undefined
   /**
-   * Whether a projection node owns its translate keys (ADR-0016): its drag drives its layout node. A
-   * getter while its track waits for `drag` (#551, #582), so it's read where it's used.
+   * Whether a projection node owns its translate keys (ADR-0016): its drag drives its layout node. Read
+   * where it's used, as a track that waits for `drag` may drive a node that came with it (#551, #582).
+   * Omitted, none does.
    */
-  readonly projected: boolean
-  /** Its drag axis, `undefined` without a drag (ADR-0004). */
-  readonly dragAxis: boolean | "x" | "y" | undefined
-  /** Its drag track, whose release a Retarget may take `x`/`y` from (#340); omitted, the drag holds them while `dragging`. */
-  readonly drag?: SpineDrag | undefined
+  readonly projected?: (() => boolean) | undefined
+  /** Its drag axis, read where it's used: `undefined` without a drag (ADR-0004). Omitted, it has none. */
+  readonly dragAxis?: (() => boolean | "x" | "y" | undefined) | undefined
+  /**
+   * Its drag track, read where it's used, whose release a Retarget may take `x`/`y` from (#340). Omitted,
+   * or none yet, the drag holds them while `dragging`.
+   */
+  readonly drag?: (() => SpineDrag | undefined) | undefined
   /** Its Appear animation, while hydrating (#48, ADR-0044 decision 6). */
   readonly handoff: AppearHandoff.Handoff | undefined
   /** Told each Retarget's start and settle (#257); omitted, nothing is told. */
@@ -2213,7 +2217,8 @@ export interface SubjectSpineOptions {
 
 /**
  * What a Subject's spine takes of its Environment's own, which core's ward passes through unread: each
- * Environment's setup gives it. A getter is read where it's used.
+ * Environment's setup gives it. What changes after the spine is made, its drag's, is a function, read
+ * where it's used.
  */
 // #1124's 3b (3b's grill Q4): the options ADR-0078 decision 13 puts behind the attach.
 export type SubjectExtras = Partial<Pick<SubjectSpineOptions, "tag" | "styleNow" | "live" | "builtFeatures" | "projected" | "dragAxis" | "drag" | "handoff">>
@@ -2384,6 +2389,24 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
   return read
 }
 
+/** `given`, else `none`: an option's read, or the one its absence means. Per Subject at make (#540): statements. */
+const givenOr = <A>(given: A | undefined, none: A): A => {
+  if (Predicate.isUndefined(given)) return none
+  return given
+}
+
+/**
+ * `value` as one of a spine's reads that never changes (`projected`, `dragAxis`, `drag`), fixed as its
+ * Subject is made: one made once for none, `true` and `false`.
+ */
+// Per Subject at mount (#540): statements.
+export const fixedRead = <A>(value: A): (() => A) => {
+  if (Predicate.isUndefined(value)) return constUndefined as () => A
+  if (value === true) return constTrue as () => A
+  if (value === false) return constFalse as () => A
+  return () => value
+}
+
 /**
  * A mounted Subject's spine: its Retarget, the returns to its Base values, the follower of its
  * Live values, and its legs' lifetime. Every leg is a fiber of its provider's runtime, and joins
@@ -2413,6 +2436,10 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
   const skipAnimations = UndefinedOr.match(options.skipAnimations, { onUndefined: () => constFalse, onDefined: identity })
   // Whether a Retarget is a leave (#1108): its own word, or its variant parent's.
   const leavingNow = VariantTree.leavingWith(leaving, parent)
+  // Its drag's reads, where it drags: none where its Environment gives none (#551, #582).
+  const projected = givenOr(options.projected, constFalse)
+  const dragAxis = givenOr(options.dragAxis, constUndefined)
+  const dragTrack = givenOr(options.drag, constUndefined)
 
   // A routed key a return handed back: written by the follower from now on (#130). Set by
   // `follow`; a return settles a tick after it runs at the earliest.
@@ -2446,11 +2473,11 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
   // target does (ADR-0016), and its own translate returns as any key does (#363).
   const driven = new Map<string, number | string>()
   let returning = new Map<string, BaseValue.BaseSource>()
-  // Read as a drag holds them: `projected` is a getter while the track waits for `drag` (#551), whose
-  // track may drive a layout node that arrived with it (#582).
+  // Read as a drag holds them: a track that waits for `drag` (#551) may drive a layout node that arrived
+  // with it (#582).
   const dragMoves = (): ReadonlyArray<string> => {
-    if (options.projected) return NO_KEYS
-    return UndefinedOr.match(options.dragAxis, { onUndefined: () => NO_KEYS, onDefined: dragMovesOf })
+    if (projected()) return NO_KEYS
+    return UndefinedOr.match(dragAxis(), { onUndefined: () => NO_KEYS, onDefined: dragMovesOf })
   }
 
   // A Retarget's returns have settled (ADR-0022, D4). A key back at its `style` value is
@@ -2821,7 +2848,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     if (!resolution.dragging) return false
     // From a takeover to the hand-back of `dragging` at the end of its task, the drag holds nothing.
     if (tookRelease) return false
-    const drag = options.drag
+    const drag = dragTrack()
     if (Predicate.isUndefined(drag)) return true
     if (!newX && !newY) return true
     tookRelease = drag.takeRelease({ x: newX, y: newY })
@@ -2894,7 +2921,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     return memberHold
   }
   // A draggable Subject's drag tells it as it holds `x`/`y` and hands them back: a member's hold hears.
-  if (Predicate.isNotUndefined(options.dragAxis)) {
+  if (Predicate.isNotUndefined(dragAxis())) {
     DRAG_HOOKS.set(subject, (on) => {
       const member = holdNow()
       if (Predicate.isNotUndefined(member)) member.drag(on)
@@ -3458,8 +3485,8 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     const routes = live
     // Built at the first routed key, at mount or later: a Subject whose `style` routes none builds nothing.
     routes.whenRouted(() => {
-      // Read at each ask: `projected` is a getter while the track waits for `drag` (#551, #582).
-      const dragHolds = (): boolean => Bool.and(Bool.not(options.projected), Predicate.isNotUndefined(options.dragAxis))
+      // Read at each ask: a track that waits for `drag` may drive a layout node that came with it (#551, #582).
+      const dragHolds = (): boolean => Bool.and(Bool.not(projected()), Predicate.isNotUndefined(dragAxis()))
       // Whether something other than the follower moves `key` now.
       const owned = (key: string): boolean =>
         Bool.some([

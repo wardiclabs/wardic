@@ -487,11 +487,16 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
       // its samples; its keyboard lift turns `WhileDrag` on. Joined now, or as a load brings the Features (Q15).
       const item = MutableRef.make(reorderItemOf(provider, element, id, () => config, dispatch, gestures.lift))
       disposeItem = () => UndefinedOr.map(MutableRef.get(item), (joined) => joined.dispose())
-      // Its spine's options, with what its drag writes as its track starts (ADR-0004; #793, PR 2): its
-      // axis, its track and whether it drives a layout node, which the spine reads where it uses them.
-      // The axis is seeded from the config at mount too, as Solid's: the spine registers its drag hook (a
-      // Batch member's hold, #665) at make from it, so a `Drag` a later render adds registers none.
-      const spineOptions: Spine.SubjectSpineOptions & SpineDragOptions = {
+      // What its drag writes as its track starts (ADR-0004; #793, PR 2): its axis, its track and whether it
+      // drives a layout node, which the spine reads where it uses them. The axis is seeded from the config at
+      // mount too, as Solid's: the spine registers its drag hook (a Batch member's hold, #665) at make from
+      // it, so a `Drag` a later render adds registers none.
+      const held: SpineDragOptions = {
+        dragAxis: DragDefaults.dragAxisOf(view, { dragAxis: UndefinedOr.map(MutableRef.get(item), (joined) => joined.dragAxis) }),
+        drag: undefined,
+        projected: false,
+      }
+      const spineOptions: Spine.SubjectSpineOptions = {
         runtime: provider.runtime,
         gate: provider.gate,
         id,
@@ -518,9 +523,9 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
         live,
         builtFeatures: provider.registry.built,
         presence: record,
-        projected: false,
-        dragAxis: DragDefaults.dragAxisOf(view, { dragAxis: UndefinedOr.map(MutableRef.get(item), (joined) => joined.dragAxis) }),
-        drag: undefined,
+        projected: () => held.projected,
+        dragAxis: () => held.dragAxis,
+        drag: () => held.drag,
         handoff,
         // Motion's onAnimationStart / onAnimationComplete (decision 23), as Messages through `dispatch`.
         animation: Spine.animationCallbacks(provider.runtime, id),
@@ -593,7 +598,7 @@ export const mountElement = (provider: Provider, state: State, element: HTMLElem
         snapshot,
         recordFrame,
         live,
-        spine: spineOptions,
+        spine: held,
         layoutNode: () => MutableRef.get(layoutNode),
         // A Reorder item's axis at each gesture's start, and its samples to its group before the callbacks (ADR-0020).
         itemAxis: () => UndefinedOr.map(MutableRef.get(item), (joined) => joined.dragAxis),

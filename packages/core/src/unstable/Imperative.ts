@@ -268,8 +268,6 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
     styleNow: undefined,
     live: undefined,
     presence: undefined,
-    projected: false,
-    dragAxis: undefined,
     handoff: undefined,
   })
   const plain: Plain = { spine, snapshot, id, running: 0, unregister: constVoid }
