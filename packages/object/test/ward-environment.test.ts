@@ -768,6 +768,29 @@ describe("G24: what a behaviour gives at once", () => {
   })
 })
 
+describe("G25: a ward's settings, told to its setup", () => {
+  it("its reduced motion and its skipped animations, its tree's over its Environment's, each read where it's used", () => {
+    const { reactivity } = testReactivity()
+    const wardic = WardicObject.make()
+    const base = ObjectWard.make(wardic, { reactivity })
+    const seen: Array<ReadonlyArray<boolean>> = []
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      setup: (subject, at) => {
+        seen.push([at.reducedMotion(), at.skipAnimations()])
+        return base.setup(subject, at)
+      },
+    }
+    const context = Context.make(Ward.Environment, shape)
+    Ward.attachUnsafe(Ward.makeUnsafe({ animate: { x: 1 } }, context), { x: 0, y: 0 })
+    Ward.attachUnsafe(Ward.makeUnsafe({ animate: { x: 1 } }, context, { reducedMotion: () => true, skipAnimations: () => true }), { x: 0, y: 0 })
+    expect(seen).toEqual([
+      [false, false],
+      [true, true],
+    ])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

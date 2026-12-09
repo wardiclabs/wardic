@@ -856,3 +856,46 @@ describe("D22: a rune's drag callbacks", () => {
     expect(told.at(-1)).toBe("transitionEnd 0")
   })
 })
+
+describe("D23: a ward's own skipped animations", () => {
+  it("its layout node lands a layout change at once, on a page that animates them", async () => {
+    const commits = new Set<(value: void) => void>()
+    const { context, frames } = harness([layout], {
+      commits: (emit) => {
+        commits.add(emit)
+        return () => {
+          commits.delete(emit)
+        }
+      },
+    })
+    const element = box()
+    const ward = DomWard.makeUnsafe({ layout: true, transition: LINEAR }, context, { skipAnimations: () => true })
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    element.style.marginLeft = "120px"
+    for (const emit of commits) emit()
+    await frames(1)
+    expect(drawn(element, "x")).toBe(0)
+  })
+
+  it("its drag's release lands at once where its momentum would take it, its end told", async () => {
+    const { context, frames } = harness([drag])
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x" }, context, { skipAnimations: () => true })
+    const told: Array<string> = []
+    Ward.on(ward, "dragTransitionEnd", () => told.push("transitionEnd"))
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 13, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 30, 60, 90]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 90, buttons: 0 }))
+    await frames(3)
+    expect(told).toEqual(["transitionEnd"])
+    expect(drawn(element, "x")).toBeGreaterThan(90)
+  })
+})

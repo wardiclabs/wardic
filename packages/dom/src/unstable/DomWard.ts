@@ -471,6 +471,8 @@ interface Element$ {
   readonly live: LiveStyle.LiveStyle
   readonly held: Held
   readonly recordFrame: (values: Values.Values) => void
+  /** Whether its ward's animations are skipped: its tree's, else the page's. Its drag's release reads it. */
+  readonly skipAnimations: () => boolean
   /** Its spine, once made: whose Snapshot its drag reads and writes `x`/`y` through. */
   spine: Spine.SubjectSpine | undefined
   /** Its layout node, once joined. */
@@ -513,7 +515,7 @@ const setupOf =
     const template = view().transformTemplate
     // What its spine reads of its drag where it uses it: seeded from its config, so the spine's drag hook registers at make.
     const held: Held = { drag: undefined, projected: false, dragAxis: DragDefaults.dragAxisOf(view()) }
-    const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, spine: undefined, node: undefined, whenNode: undefined }
+    const state: Element$ = { element, id: at.id, live, held, recordFrame: at.recordFrame, skipAnimations: at.skipAnimations, spine: undefined, node: undefined, whenNode: undefined }
     ELEMENTS.set(element, state)
     const extras: Spine.SubjectExtras = Object.defineProperties(
       { tag: element.tagName.toLowerCase(), styleNow, live, builtFeatures: page.registry.built, handoff },
@@ -645,8 +647,9 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
           dragTransition: DragTransition.dragTransitionOf(view().dragElastic, view().dragTransition),
           raiseWhileDragged: Bool.or(given.raiseWhileDragged === true, Predicate.isNotUndefined(lifted)),
           layoutGroup: given.layoutGroup,
-          reducedMotion: page.reducedMotion,
-          skipAnimations: page.skipAnimations,
+          // Its ward's, its tree's where it gives them, else the page's.
+          reducedMotion: at.reducedMotion,
+          skipAnimations: at.skipAnimations,
           heldTransform: ElementSetup.heldTransformFor(snapshot, view().transformTemplate, () => view().transformTemplate),
         }),
       ),
@@ -781,7 +784,7 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
     axisAt: given.dragAxis,
     onSample: sampled,
     onReleaseEnd: () => feed.tell("dragTransitionEnd", { subject: html }),
-    skipAnimations: page.skipAnimations,
+    skipAnimations: state.skipAnimations,
     container: constraints.container,
     controls: c.dragControls,
     mapPoint: pagePoint,

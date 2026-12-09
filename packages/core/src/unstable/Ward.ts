@@ -116,6 +116,10 @@ export interface SetupAt {
   readonly parent: VariantTree.WardicVariantContextValue | undefined
   /** The ward's gate id: what its own writes go through, a drag's. */
   readonly id: string
+  /** Whether reduced motion applies to the ward, read where it's used: its tree's, else its Environment's. */
+  readonly reducedMotion: () => boolean
+  /** Whether the ward's animations are skipped, read where it's used: its tree's, else its Environment's. */
+  readonly skipAnimations: () => boolean
   /** Its presence's record told a frame written past its spine, a drag's: nothing with no presence. */
   readonly recordFrame: (values: Values.Values) => void
   /**
@@ -1451,6 +1455,8 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     given: state.given,
     parent: state.parent,
     id: state.id,
+    reducedMotion: state.reducedMotion,
+    skipAnimations: state.skipAnimations,
     recordFrame: (values) => recordFrame.current(values),
     hold: () => holdOf(state),
   })
