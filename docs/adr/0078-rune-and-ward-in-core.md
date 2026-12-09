@@ -70,7 +70,8 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
    - targets, `transition` and `style` merge key by key;
    - variants merge by name;
    - every `ref` runs, in order;
-   - `props` join name by name.
+   - `props` join name by name;
+   - `followers`, how a leader times its followers, merge key by key, and a ward reads them into `transition`'s `staggerChildren`, `delayChildren`, `staggerDirection` and `when`, and a variant's own into its own (`Rune.acrossConfig`, 3b's review, a1). The hooks read through core's.
 
    ```ts
    Rune.join(self, that)   // dual: fadesIn.pipe(Rune.join(lifts)); lifts wins a key both give
@@ -110,9 +111,10 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
    - **Its form is ADR-0075 decision 6's:** `Rune.behaviour((ward) => Effect<Rune, never, Scope | R>)`, written with `Effect.fnUntraced`.
      - The ward is an argument, so it's typed by its Environment, and `R` stays what the app needs.
      - Rejected: the ward as a service found in `R` (`yield* Ward.Current`), which would carry `Ward.Current` in every behaviour's `R` until the ward starts.
+     - **Its ward is typed by what its Environment takes** (3b's review, a2): `Rune.behaviour<T extends Ward.Takes = Ward.Base, R>`, named (`Rune.behaviour<DomWard.Takes>(…)`) or read off a typed ward, so a behaviour for the page's wards reads `hovering()`.
    - **Each behaviour has a slot** at its place in the runes' order, `Rune.empty` until the behaviour returns. Then its rune joins in place, so a later rune still wins a key, and the ward Retargets as it does when a key changes.
    - **A behaviour runs as its ward is made,** once, before any Subject, and ends with the ward's Scope. `Ward.makeUnsafe` runs it at once, as far as it goes.
-     - One that returns without waiting is in the first frame: a spring and a listener, the usual case.
+     - One that returns without waiting is in the first frame: a spring and a listener, the usual case. Its ward's start, its Animation controls and its variant node are read once it has returned, so they see what it gave (3b's review, c2).
      - One that waits fills its slot later. Meanwhile its keys start from `initial`, or from the key's identity, as on a server, where no behaviour runs (ADR-0075 decision 6).
    - **On Effect UI,** behaviours run from the ward's Subscription (ADR-0076 decision 15), so their slots fill after the first render.
    - **A binding's own runes use the same slots** (P9). A part core reads no keys of, and that isn't a core behaviour, is a slot the binding fills: `Ward.fill(ward, part, rune)` (dual) joins `rune` in the part's place. Solid's function rune (`{ [RUNE]: fn }`) is one: the ward is made first, then each function rune is called with the real ward and fills its slot, still in `createWard`'s body, so before the first frame. Filled later, the ward Retargets.
@@ -276,6 +278,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - `config`, the ward's, read across its runes; `feed`, which tells the events of the Environment's own words; `given`, what the binding gave the ward, unread;
       - `parent`, the context the ward inherits names and its default transition from (its variant node's), which a layout node's transition reads;
       - `id`, its gate id, and `recordFrame`, which tells its presence's record a frame written past the spine, a drag's;
+      - `reducedMotion` and `skipAnimations`, the ward's own, its tree's else its Environment's, read where they're used: the page's layout node and its drag's release read them (3b's review, c3);
       - `hold`, a hold on the leave under way (below).
 
       It returns a `SubjectSetup`:
@@ -307,10 +310,12 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - Where the provider gives none, the page brings a Feature from inside the ward the first time one needs it (3b's Q22: dom's own table of loads, one load a page).
       - A ward's own Features (`DomWard.Given.features`, a `makeWard`'s) are read first, so a ward handed them loads none and its gestures start at once (3b's Q29).
       - `targeted(values, given)` does the same for a value (3b's Q30): told each resolved target just before its spine Retargets, the page brings `colors` the first time a target shows a wide-gamut colour.
-    - **Callbacks are data** (3b's Q11): `callbacks` lists each callback word as `{ key, event, args }`. Core reads the key from the ward's runes as its event is told and calls it with `args(event)`, so a callback a slot or a behaviour gives later is heard, and a replaced one is the one called. The page's are Motion's, called with what Motion's are, and declared `given` in `DomWords`, so none is read as an accessor.
+    - **Callbacks are data** (3b's Q11): `callbacks` lists each callback word as `{ key, event, args }`. Core reads the key from the ward's runes as its event is told and calls it with `args(event)`, so a callback a slot or a behaviour gives later is heard, and a replaced one is the one called. The page's are Motion's, called with what Motion's are, and declared `given` in `DomWords`, so none is read as an accessor: drag's five among them since 3b's review (c1). A read of one that throws, a getter's, is reported as a throwing call is (`WARDIC_CALLBACK_THREW`), and the callbacks after it are called.
       - Why data: core calls them where it tells the event, in one place for every Environment, and an Environment needs no listener of its own per ward.
     - **A ward's place in variant orchestration is core's** (3b's Q8): `@wardic/core/unstable/VariantNode`, Solid's `variant-node.ts` moved over the binding's Reactivity. It holds the names a leader hands its followers, their stagger, `beforeChildren` and `afterChildren`, a Controls change's override, and a follower leaving with its leader.
-      - A ward makes its node at make. Its spine's `canStart`, `extraDelay` and `onFrame` are the node's, and `Ward.provided(ward)` is what a binding gives its tree below the ward.
+      - **Solid 2's elements run it too** (3b's review, Q40): `createVariantNode` makes core's node over Solid's memos and signals, made under the owner current at each call (`reactivityHere`, `reactivityIn`'s pieces), so a plain node makes none. `WardicVariantContext`, `useVariantContext` and `createVariantNode` keep their signatures.
+      - A ward makes its node at make, once its behaviours have had their first say (3b's review, c2). Its spine's `canStart`, `extraDelay` and `onFrame` are the node's, and `Ward.provided(ward)` is what a binding gives its tree below the ward. A `when` gate that opens makes the Retarget it held again, as `wardWith`'s effect does by reading it (3b's review, a1).
+      - Its settle, which its spine reports every frame, is written only as it changes.
       - Animation controls given as `animate` are read once from the joined runes (3b's Q31). Each change goes to the node, whose followers take its transition, and to the target's resolution, while the ward has a Subject.
       - The node's values are memos, so `Reactivity` gains two optional members, `memo` and `signal`. Solid 2 gives them as its node made its own (`createMemo` client-only, `createSignal` with `ownedWrite`). A binding with neither gets core's `Reactivity.memoOf` and `signalOf`, worked out at each read and made of a trigger: right, only uncached, for a binding with no graph to give.
       - Why core's: a ward's leader is part of its start, and every binding's wards follow one another as the page's do.
@@ -338,6 +343,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 14. **Modules in `unstable/`, re-exported by each binding** (Q12).
     - **The modules:** `@wardic/core/unstable/Rune`, `@wardic/core/unstable/Ward`, `@wardic/core/unstable/WardDiagnostics` and `@wardic/core/unstable/VariantNode`, the DOM's `@wardic/dom/unstable/DomWords`, `DomWard` and `ElementStyle`, and `@wardic/object/ObjectWard`, with no semver promise while Solid's hooks are a prerelease and Effect UI is 0.x. Their changesets are patches, so the fixed group's roadmap minors stay as they are.
     - **Apps never import core:** `import { Rune } from "@wardic/solid/hooks"`, or from `"@wardic/effect-ui"`. It's the same module, so a rune made through one is the other's.
+    - **Inside them** (3b's review, Q42): `Ward.ts` reads as the data type and its duals. Its gestures (`internal/wardGestures.ts`) and its leave's holds (`internal/wardLeave.ts`) are core's internal modules, with the state they share (`internal/wardState.ts`). `DomWard`'s server `starting` and its `pop` are dom's (`internal/ward-starting.ts`, `internal/ward-pop.ts`), re-exported from `DomWard`. No name changed.
     - **They move to stable** `@wardic/core/Rune` and `@wardic/core/Ward` when solid-next merges to main, which is its own milestone. A design system that targets both bindings imports core's then.
     - **Effect UI imports core's as `CoreWard`** beside its own `Ward`, its headless component (pipeable.md rule 5).
     - Amends ADR-0075 decision 8, which left `unstable/` open.
@@ -390,6 +396,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
        - **Hooks wards and the 2.x names** (Q32): the 2.x `wardRef` and `groupRef`, and `ward(config, { parent })`, refuse a hooks ward, with no stand-in. Those words are left from before the hooks, and on their way out.
        - **Gates** (Q19): every hooks suite unchanged and green (node, browser, server, hydration, three's Solid tests, the stage and dom-browser projects), the build and `pack:check`; `bun run size` against `origin/solid-next`, its budgets raised only on the owner's word; `bench:solid` against `origin/solid-next` on a quiet host, each hooks gate passing or brought to the owner with its numbers, and `--runes` reported. A hooks test that would have to change stops the move for the owner.
        - **Found, for it to settle:** core's reads are members called on their ward, where the hooks hand one out alone (`const alone = ward.hovering; alone()`).
+       - **Found at 3b's review (Q41), for the owner:** Solid 2 takes no Motion gesture callbacks (`onHoverStart`, `onTap`, `onDragStart`…; its elements' `onDrag*` are the DOM's drag-and-drop events), and hears gestures through `on` and `next`, so no hooks ward calls a rune's `onHoverStart`. On core's ward, `DomWard`'s callback words would call them: the switch keeps Solid 2's rule or adopts Motion's callbacks on the hooks.
 
     PRs 2 and 3 are written red first. PR 4 is a move: the suites are its net, and a few are mutation-checked against the new wiring.
 
@@ -411,6 +418,9 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
 - **The diagnostic codes `WARDIC_RUNE_*` keep their names,** raised from core.
 - **Runes stay frozen** as they are on the hooks: the rune itself, and in development the data inside it.
 - **ADR-0077, wards first in a scene** (solid-next, the same day), makes a scene's ward with no Subject and gives it one at `stage.attach`, as a page's gets its own when its spread mounts. Core's `Ward` takes that shape (PR 3's grill, decision 9): made from a rune, then attached. A scene rune's `ref` is handed its Stage after its Subject, so a `ref` joined in core passes every argument on.
+
+**Limits:**
+- **A slot filled after the make isn't orchestrated by what it names** (3b's review, c2). A ward's Animation controls and its variant node are read once, as its start is, after its behaviours' first say. A behaviour that waits, or `Ward.fill` after the make, that gives `variants` and names, or controls as `animate`, changes its targets but not its node: making the node again would leave a follower made since, a Subject's spine and the start on the ones they took. PR 4's function runes fill their slots after the make, so the switch fills them first or takes the start, the node and the controls again before the first attach.
 
 **Not decided here:**
 - Effect UI's binding-level forms (ADR-0076);
