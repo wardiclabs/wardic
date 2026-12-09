@@ -29,6 +29,7 @@ import * as Style from "@wardic/dom/Style"
 import * as Svg from "@wardic/dom/Svg"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as DomWords from "@wardic/dom/unstable/DomWords"
+import * as DragDefaults from "@wardic/dom/unstable/DragDefaults"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import { createElementStyle } from "@wardic/dom/unstable/ElementStyle"
 import type * as Feature from "@wardic/dom/unstable/Feature"
@@ -89,7 +90,20 @@ export interface CoreWardOptions {
   readonly exitChecked?: ((exit: unknown, animate: unknown) => void) | undefined
   /** Its Subject's tag, where it's known as it's made: an SVG element's attribute keys start as attributes. */
   readonly tag?: string | undefined
+  /** The Layout group a rune puts it in, its id joined to the one around it: the group around it where none does. */
+  readonly group?: { readonly id: string | undefined } | undefined
+  /** What its drag's grips give it, a ward's that drags: what its element hears of its drag, and its base style. */
+  readonly drag?: CoreDrag | undefined
 }
+
+/** What a ward that drags is given of its grips: what `DomWard` hears its drag by, and its style under the user's. */
+export interface CoreDrag {
+  readonly given: Pick<DomWard.Given, "onDragSample" | "onLayoutHandle" | "onInput" | "dragListen" | "dragAxis">
+  readonly base: (() => object | undefined) | undefined
+}
+
+/** No drag's pieces: a ward's that doesn't drag. */
+const NO_DRAG: CoreDrag["given"] = {}
 
 /** A handle's state, kept on it under {@link HELD}: what its members read. */
 interface Held {
@@ -491,7 +505,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const presence = usePresenceContext()
   const valueReads = ElementSetup.valueReadsOf(useWardicValueReads())
   const { project } = useWardicRenderer()
-  const layoutGroup = useLayoutGroupId()
+  const layoutGroup = UndefinedOr.match(options.group, { onUndefined: useLayoutGroupId, onDefined: (group) => group.id })
   const id = createUniqueId()
   // Its own owner (Q35): what it makes lives under it, and ends with it, as its component's owner ends.
   const owner = firstCallOwnerHere()
@@ -517,6 +531,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const seedOf = (values: Values.Values): Svg.SplitPatch => Svg.splitPatchForTag(tag, project(ElementSetup.drawnAtRest(values, false, template)))
   const startingOf = (values: Values.Values): Renderer.Patch => seedOf(values).style
   const seed = seedOf(start.initialValues)
+  // A drag element's defaults, under the user's style, where it drags: its `drag` read once, as `wardWith` reads it.
+  const drag = options.drag
+  const dragDefaults = untrack(() => DragDefaults.dragDefaultsOf(config, { dragAxis: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.given.dragAxis }) }))
   const freshStarting = (): Renderer.Patch => startingOf(Spine.startOf(config as Config.SpineConfig, parent, false, untrack).initialValues)
 
   // `.with()`'s props, the latest call's: its style over the runes', key by key.
@@ -532,7 +549,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     starting: seed.style,
     startingWith: (routed: Values.Values): Renderer.Patch => startingOf({ ...routed, ...start.initialValues }),
     live,
-    defaults: undefined,
+    defaults: dragDefaults,
+    base: UndefinedOr.match(drag, { onUndefined: constUndefined, onDefined: (on) => on.base }),
     reactivity,
   })
 
@@ -546,6 +564,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       id,
       reactivity,
       given: {
+        ...UndefinedOr.match(drag, { onUndefined: () => NO_DRAG, onDefined: (on) => on.given }),
         transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
         layoutGroup,
         elementStyle,
@@ -709,7 +728,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     return style as JSX.CSSProperties
   }
   const styleKey: PropertyDescriptor = { get: renderedStyle, enumerable: true }
-  const attributes = attributeKeysOf(seed.attrs, false)
+  const attributes = attributeKeysOf(seed.attrs, Predicate.isNotUndefined(dragDefaults))
 
   let spread: WardProps | undefined
   const self = ((value?: unknown): WardProps | undefined => {

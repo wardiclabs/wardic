@@ -20,19 +20,28 @@
 //   comes back, and down as the one above it grows by its `layoutDependency`.
 // - SO9: a `show` view hands the `layoutId` twins inside it home as it starts to leave, one with a `show` of
 //   its own and one with none, each flying home while the view is still on the page.
+// - SO10: a `show` ward that drags is `draggable="false"` with its axis's `touch-action` from its first render, follows the pointer
+//   with its `whileDrag` on while it's held, and drags again once it's hidden and shown again.
+// - SO11: a `show` ward's grip (`createGrip`): a press on it drags the ward, one elsewhere on the ward doesn't,
+//   and the grip takes the ward's axis's `touch-action`, the ward none while its grip's in use.
+// - SO12: a `show` ward given a layout group (`createLayoutGroup`) puts the group's id before its `layoutId`.
 import type { JSX } from "@solidjs/web"
 import type { WardicVariantTransition } from "@wardic/core/unstable/Config"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { createSignal, flush, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { createConfigScope, createWard, type HookWard } from "../src/hooks/index.ts"
+import { createConfigScope, createGrip, createLayoutGroup, createWard, type HookLayoutGroup, type HookWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
-import { opacityOf, until } from "./browser-helpers.ts"
+import { opacityOf, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
-import { resetScene, settle, wait } from "./reorder-scene.tsx"
+import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
 
 afterEach(resetScene)
 
 const SLOW: WardicVariantTransition = { type: "tween", duration: 10, ease: "linear" }
+
+// A square at left 60 and top 60, inside the test iframe, and a grip in its top left.
+const PIECE = ".so-piece{position:absolute;left:60px;top:60px;width:80px;height:80px;background:#9cf}.so-grip{display:block;width:30px;height:30px;padding:0;border:0}"
 
 /** The x an element is drawn at, from its transform: 0 with none. */
 const xOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).m41
@@ -430,5 +439,140 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     expect(Math.abs(left(at(host, "plain-home")) - plainHome), "home, or all but, as the view went").toBeLessThan(4)
     expect(Math.abs(left(at(host, "own-home")) - ownHome), "both of them").toBeLessThan(4)
     unmount()
+  })
+
+  it("SO10: a show ward that drags is draggable false with its axis's touch-action, follows the pointer with its whileDrag on, and drags again once it's shown again", async () => {
+    const [open, setOpen] = createSignal(true)
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      ward = createWard({ show: open, drag: "x", dragElastic: 0, dragMomentum: false, whileDrag: { opacity: 0.5 }, transition: { type: "tween", duration: 0.05 } })
+      return <div class="so-piece" data-piece {...ward} />
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(piece.getAttribute("draggable"), "draggable false, as a drag needs, from its first render").toBe("false")
+    expect(piece.style.touchAction, "no browser panning along its axis").toBe("pan-y")
+    expect(piece.style.userSelect, "and no text selection").toBe("none")
+    await ward.next("ready")
+    const home = piece.getBoundingClientRect().left
+    /** Its piece pressed and taken 40 px right, its opacity read while it's held, and let go. */
+    const dragged = async (): Promise<number> => {
+      const from = centreOf(piece)
+      await mouse.move(from)
+      await mouse.down(from)
+      await glide(from, add(from, 40, 0), 6)
+      let held = 1
+      await until(
+        () => {
+          held = Number(getComputedStyle(piece).opacity)
+          return held < 0.55
+        },
+        2000,
+        "its whileDrag on while it's held",
+      )
+      await mouse.up(add(from, 40, 0))
+      await settle()
+      return held
+    }
+    expect(await dragged(), "held at its whileDrag").toBeLessThan(0.55)
+    expect(piece.getBoundingClientRect().left - home, "followed the pointer").toBeGreaterThan(35)
+    await until(() => Number(getComputedStyle(piece).opacity) > 0.99, 2000, "its whileDrag off once let go")
+    setOpen(false)
+    flush()
+    await until(() => !ward.mounted(), 2000, "hidden")
+    setOpen(true)
+    flush()
+    await until(() => piece.style.display !== "none", 2000, "shown again")
+    await settle()
+    await dragged()
+    expect(piece.getBoundingClientRect().left - home, "and dragged again").toBeGreaterThan(75)
+    unmount()
+  })
+
+  it("SO11: a show ward's grip: a press on it drags the ward, a press elsewhere on the ward doesn't, and the grip takes its axis's touch-action", async () => {
+    const shown = (): boolean => true
+    let ward!: HookWard
+    const Piece = (): JSX.Element => {
+      const card = createWard({ show: shown, drag: "x", dragElastic: 0, dragMomentum: false })
+      ward = card
+      const grip = createWard(createGrip(card))
+      return (
+        <div class="so-piece" data-piece {...card}>
+          <button class="so-grip" data-grip {...grip} />
+        </div>
+      )
+    }
+    const { host, unmount } = mount(() => (
+      <section>
+        <style>{PIECE}</style>
+        <Piece />
+      </section>
+    ))
+    const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    const grip = host.querySelector<HTMLElement>("[data-grip]")!
+    await ward.next("ready")
+    await settle()
+    expect(grip.style.touchAction, "the grip pans along nothing of its axis").toBe("pan-y")
+    expect(piece.style.touchAction, "the ward none while its grip's in use").toBe("")
+    const home = piece.getBoundingClientRect().left
+    /** A press at `from`, taken 40 px right, and let go. */
+    const pressedFrom = async (from: { readonly x: number; readonly y: number }): Promise<void> => {
+      await mouse.move(from)
+      await mouse.down(from)
+      await glide(from, add(from, 40, 0), 6)
+      await wait(100)
+      await mouse.up(add(from, 40, 0))
+      await settle()
+    }
+    await pressedFrom(add(centreOf(piece), 20, 20))
+    expect(Math.abs(piece.getBoundingClientRect().left - home), "not by its body").toBeLessThan(1)
+    await pressedFrom(centreOf(grip))
+    expect(piece.getBoundingClientRect().left - home, "by its grip").toBeGreaterThan(35)
+    unmount()
+  })
+
+  it("SO12: a show ward given a layout group puts the group's id before its layoutId", async () => {
+    /** A twin of `id` at `left`, a `show` ward in `group` where it's given one; the one swapped in says so. */
+    const Twin = (props: { readonly id: string; readonly left: number; readonly to?: boolean; readonly group?: HookLayoutGroup }): JSX.Element => {
+      const shown = (): boolean => true
+      const own = { show: shown, layoutId: untrack(() => props.id), style: { width: "100px", height: "40px" } }
+      const card = UndefinedOr.match(
+        untrack(() => props.group),
+        { onUndefined: () => createWard(own), onDefined: (group) => createWard(group, own) },
+      )
+      return (
+        <div style={{ position: "absolute", top: "0", left: `${untrack(() => props.left)}px` }}>
+          <div data-to={String(untrack(() => props.to) === true)} {...card} />
+        </div>
+      )
+    }
+    /** `from` at left 20 swapped for `to` at 300 in one task: where `to` is drawn two frames on, from its container's left. */
+    const swapped = async (from: () => JSX.Element, to: () => JSX.Element): Promise<number> => {
+      const [swap, setSwap] = createSignal(false)
+      const { host, unmount } = mount(() => (
+        <div style={{ position: "relative", "margin-top": "40px", height: "40px" }}>
+          <Show when={swap()} fallback={from()}>
+            {to()}
+          </Show>
+        </div>
+      ))
+      const root = host.firstElementChild as HTMLElement
+      await settle()
+      setSwap(true)
+      flush()
+      await raf()
+      await raf()
+      const left = root.querySelector('[data-to="true"]')!.getBoundingClientRect().left - root.getBoundingClientRect().left
+      unmount()
+      return left
+    }
+    const Grouped = (): JSX.Element => <Twin id="u" left={20} group={createLayoutGroup("g")} />
+    expect(await swapped(() => <Grouped />, () => <Twin id="g-u" left={300} to />), "paired with g-u: flying from its place").toBeLessThan(150)
+    expect(await swapped(() => <Grouped />, () => <Twin id="u" left={300} to />), "not the plain u").toBeCloseTo(300, 0)
   })
 })

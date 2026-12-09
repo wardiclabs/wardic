@@ -55,7 +55,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { coreElementOf, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving } from "./core-ward.ts"
+import { type CoreDrag, coreElementOf, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -2627,7 +2627,7 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
 /**
  * The keys a ward core's ward runs may have so far (#1124's PR 4, Q4's step 1): an own-`show` ward's look,
  * its gestures', its `ref`s, the ward it follows, how it pops, its `props`, its Subject and its tag, its own
- * settings, and its layout. A ward with any other goes through `wardWith`, until its step moves it.
+ * settings, its layout, and its drag. A ward with any other goes through `wardWith`, until its step moves it.
  */
 const ON_CORE: ReadonlySet<string> = new Set([
   "initial",
@@ -2657,6 +2657,16 @@ const ON_CORE: ReadonlySet<string> = new Set([
   "layout",
   "layoutId",
   "layoutDependency",
+  "drag",
+  "whileDrag",
+  "dragConstraints",
+  "dragElastic",
+  "dragMomentum",
+  "dragSnapToOrigin",
+  "dragTransition",
+  "dragPropagation",
+  "dragDirectionLock",
+  "onMeasureDragConstraints",
 ])
 
 /** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
@@ -2821,15 +2831,50 @@ const tagOn = (onto: WardElement | undefined, configs: ReadonlyArray<RuneConfig>
   return lastGiven(configs, "tag")
 }
 
+/** The `drag` the last of `configs` to give one gives, read where it's read: a getter's followed. */
+const lastDragOf =
+  (configs: ReadonlyArray<RuneConfig>) =>
+  (): unknown =>
+    Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.hasProperty(config, "drag")), (config) => (config as { readonly drag?: unknown }).drag))
+
+/**
+ * What a ward core's ward runs that drags is given of its grips (Q14, Q15), from `site`: its samples, its
+ * layout node and its input heard, a press starting its drag from a grip alone while one's in use, its
+ * `touch-action` none then, and its axis read at each gesture's start where a rune gives it as an accessor.
+ */
+const coreDragOf = (site: ReturnType<typeof makeSite>, axisAt: Accessor<unknown> | undefined, runtime: ReturnType<typeof useWardicRuntime>): CoreDrag => {
+  const internal = siteInternalsOf(site)
+  return {
+    given: {
+      onDragSample: internal.onDragSample,
+      onLayoutHandle: internal.onLayoutHandle,
+      onInput: UndefinedOr.map(internal.onInput, (heard): CoreDrag["given"]["onInput"] => (element, input, watch, fork) => heard(element, input, watch, fork, runtime)),
+      dragListen: internal.dragListen,
+      dragAxis: UndefinedOr.map(axisAt, dragAxisAt),
+    },
+    base: internal.baseStyle,
+  }
+}
+
 /**
  * A ward core's ward runs (Q4's step 1), made of `runes`: given its Subject, the one element that is, found
  * as it's made and routed by its own tag (Q23); its runes' `props` carried on it, its spread and its `with`
- * (`props.ts`), and set on a given Subject by the hooks themselves.
+ * (`props.ts`), and set on a given Subject by the hooks themselves; in the layout group a rune gives it, where
+ * one does (`group`); and, where it drags, with grips (Q14), its site kept for `createGrip(ward)`.
  */
-const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>): HookWard => {
+const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWardOptions["group"]): HookWard => {
   const configs = runes as ReadonlyArray<RuneConfig>
   const subject = lastGiven(configs, "subject")
   const onto = UndefinedOr.map(subject, subjectElementOf)
+  // Its `drag` given as an accessor, read at each gesture's start (Q6), and its grips' site where it drags.
+  const axisAt = dragAccessorOf(configs)
+  const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => lastDragOf(configs), onDefined: identity })
+  let site: ReturnType<typeof makeSite> | undefined
+  if (drags(axisAt, dragRead)) {
+    site = makeSite()
+    withGrips(site, dragAxisOf(dragRead))
+  }
+  const runtime = useWardicRuntime()
   const options: CoreWardOptions = {
     features: ownFeaturesOf(begin),
     handed: handedOnCore,
@@ -2837,9 +2882,13 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>): HookWard => 
     leaving: leavingOnCore(useBuiltProjection()),
     exitChecked: mixedExitCheck,
     tag: tagOn(onto, configs),
+    group,
+    drag: UndefinedOr.map(site, (made) => coreDragOf(made, axisAt, runtime)),
   }
   // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
   const ward = wardFor(configs, () => coreWardOf(runes, options) as Ward)
+  // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
+  if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
   const given = propKeysOf(runePropsOf(configs))
   const propKeys = addedTo(ward, given)
   withCarrying(carrying(ward, propKeys), propKeys)
@@ -2905,8 +2954,8 @@ const wardMakerOf =
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
     const group = layoutGroupIn(writtenParts)
     // A ward core's ward runs (#1124's PR 4), as it's made: the rest go on through `wardWith` below.
-    if (Bool.and(open, Predicate.isUndefined(group))) {
-      if (runsOnCore(runes)) return onCore(begin, runes)
+    if (open) {
+      if (runsOnCore(runes)) return onCore(begin, runes, group)
     }
     const begun = begin()
     const kind = begun.kind
