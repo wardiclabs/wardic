@@ -52,6 +52,7 @@ import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
 import * as Arr from "effect/Array"
+import * as Rec from "effect/Record"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -83,6 +84,7 @@ import * as PresenceController from "./PresenceController.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Keys from "./features/Keys.ts"
+import { isWideGamut } from "../internal/unread-color.ts"
 
 // --- What it runs on -----------------------------------------------------------
 
@@ -182,7 +184,7 @@ const keysTakenOf = (element: object): boolean => UndefinedOr.match(givenOf(elem
 // --- Its gestures --------------------------------------------------------------
 
 /** Each Feature a ward may bring for itself: a bundler gives each a chunk of its own, fetched when its load first runs. */
-const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout", Feature.FeatureLoad>> = {
+const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout" | "colors", Feature.FeatureLoad>> = {
   hover: () => import("./features/Hover.ts").then((m) => m.hover),
   press: () => import("./features/Press.ts").then((m) => m.press),
   focus: () => import("./features/Focus.ts").then((m) => m.focus),
@@ -190,13 +192,14 @@ const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "d
   pan: () => import("./features/Pan.ts").then((m) => m.pan),
   drag: () => import("./features/Drag.ts").then((m) => m.drag),
   layout: () => import("./features/Layout.ts").then((m) => m.layout),
+  colors: () => import("./features/Colors.ts").then((m) => m.colors),
 }
 
 /** A Feature a ward may bring for itself. */
 type Loaded = keyof typeof LOADS
 
 /** A gesture word whose Feature a ward watches through. */
-type Gesture = Exclude<Loaded, "layout">
+type Gesture = Exclude<Loaded, "layout" | "colors">
 
 /** Whether `word` is one a ward watches through its Feature. */
 const isGesture = (word: Ward.Word): word is Gesture => Predicate.hasProperty(LOADS, word)
@@ -258,6 +261,7 @@ const KEYS = {
   pan: Keys.PanGesture,
   drag: Keys.DragGesture,
   layout: Keys.ProjectionNodes,
+  colors: Keys.Colors,
 } as const
 
 /** Where `point` is on `element`: a fraction of its box on each axis. */
@@ -952,6 +956,30 @@ export interface Options extends LayerOptions {
   readonly diagnostics?: WardDiagnostics.WardDiagnostics | undefined
 }
 
+/** Whether the `colors` Feature is there for a ward, or on its way: asked for once a page. */
+const hasColors = (page: Page, given: Given): boolean => {
+  const asked = ASKED.get(page.registry)
+  if (Predicate.isNotUndefined(asked)) {
+    if (asked.has("colors")) return true
+  }
+  if (GestureFeatures.hasService(page.features.services(), Keys.Colors)) return true
+  return UndefinedOr.match(given.features, { onUndefined: constFalse, onDefined: (own) => GestureFeatures.hasService(own.services(), Keys.Colors) })
+}
+
+/**
+ * A target that shows a colour only the `colors` Feature reads asks for it, the first time one does: a
+ * colour an accessor gives later among them, which no check of the runes as written sees (the hooks'
+ * `targeted`, #1106).
+ */
+const targetedOf =
+  (page: Page, reactivity: Reactivity.Reactivity) =>
+  (values: Values.Values, given: unknown): void => {
+    const own = asGiven(given)
+    if (hasColors(page, own)) return
+    if (!Rec.some(values as Readonly<Record<string, unknown>>, isWideGamut)) return
+    servicesOf(page, "colors", reactivity, own)
+  }
+
 /** What "on show again" restores: the `display` each element had as it left. */
 // Module state (#460, Q7): held weakly by each element.
 const DISPLAYS = new WeakMap<object, string>()
@@ -986,12 +1014,17 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
   defaultTransition: page.defaultTransition,
   ownValues: page.ownValues,
   measuredPairs: page.measuredPairs,
-  variableValues: page.variableValues,
+  // A Variable value's colour only `colors` reads asks for it, and says it's coming: its leg holds for it (#1106).
+  variableValues: Feature.tellingUnreadColors(page.variableValues, () => {
+    servicesOf(page, "colors", options.reactivity, {})
+    return true
+  }),
   words: DomWords.words,
   reactivity: options.reactivity,
   setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
   gesture: gestureOf(page, options.reactivity),
   wants: wantsOf,
+  targeted: targetedOf(page, options.reactivity),
   callbacks: CALLBACKS,
   animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
   leave,

@@ -608,6 +608,24 @@ describe("G18: focus", () => {
   })
 })
 
+describe("G19: each target told", () => {
+  it("its Environment is told each target its ward runs, as resolved, with what the ward's binding gave it", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const told: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = { ...ObjectWard.make(wardic, { reactivity }), targeted: (values, given) => told.push([values, given]) }
+    let to = 10
+    const ward = Ward.makeUnsafe({ initial: { x: 0 }, animate: () => ({ x: to }), transition: LINEAR }, Context.make(Ward.Environment, shape), { given: "its own" })
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    to = 20
+    recheck()
+    expect(told).toEqual([
+      [{ x: 10 }, "its own"],
+      [{ x: 20 }, "its own"],
+    ])
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()

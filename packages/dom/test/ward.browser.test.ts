@@ -20,6 +20,7 @@ import * as ReorderController from "@wardic/dom/ReorderController"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
+import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import { drag } from "@wardic/dom/unstable/features/Drag"
 import { focus } from "@wardic/dom/unstable/features/Focus"
 import { hover } from "@wardic/dom/unstable/features/Hover"
@@ -733,6 +734,23 @@ describe("D19: a ward's own Features", () => {
     Ward.attachUnsafe(ward, element)
     pointerOver(element)
     expect(ward.hovering()).toBe(true)
+  })
+})
+
+describe("D20: a wide-gamut colour", () => {
+  it("brings the `colors` Feature as its first target shows one, before any frame, on a page that gives none", async () => {
+    const h = harness()
+    const element = box()
+    const ward = DomWard.makeUnsafe({ initial: { color: "rgb(0, 0, 0)" }, animate: { color: "oklch(0.7 0.1 200)" }, transition: LINEAR }, h.context)
+    const has = (): boolean => GestureFeatures.hasService(h.page.registry.built(), Keys.Colors)
+    expect(has()).toBe(false)
+    Ward.attachUnsafe(ward, element)
+    for (let i = 0; i < 50; i++) {
+      if (has()) break
+      // Tasks alone, no frame drawn: its leg never runs, so its target is what asks.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    expect(has()).toBe(true)
   })
 })
 

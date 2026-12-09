@@ -190,6 +190,11 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   readonly gesture?: ((word: Word, given: unknown) => Reactivity.Accessor<Watcher | undefined>) | undefined
   /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
+  /**
+   * Told each target its wards run, as resolved, with what each ward's binding gave it: for an Environment
+   * that brings a value's code the first time a target shows such a value.
+   */
+  readonly targeted?: ((values: Values.Values, given: unknown) => void) | undefined
   /** Its callback words: each called as its event is told, one that throws reported and the ward going on. */
   readonly callbacks?: ReadonlyArray<Callback> | undefined
   /** A Subject animated from code, through its ward's spine while it has one. */
@@ -486,6 +491,8 @@ interface Attached {
   readonly unsubscribe: () => void
   /** Whether a lift holds it, tracked: its setup's, none where its setup gives none. */
   readonly lifted: Reactivity.Accessor<boolean> | undefined
+  /** Told each target it runs: its Environment's `targeted`, with what its binding gave it; nothing without one. */
+  readonly targeted: (values: Values.Values) => void
   /** Whether a leave of it can still turn round: its setup's, always where it gives none. */
   readonly turnable: () => boolean
   /** Each gesture it watches: its watcher's stop, with the watch on its code. */
@@ -758,6 +765,7 @@ const retargetTo = (attached: Attached, resolution: Spine.Resolution): boolean =
     if (Spine.sameResolution(last, resolution)) return false
   }
   attached.last = resolution
+  attached.targeted(resolution.resolved)
   attached.spine.retarget(resolution)
   return true
 }
@@ -1510,6 +1518,7 @@ export const attachUnsafe = (ward: Any, subject: object, options: AttachOptions 
     unhold,
     unsubscribe,
     lifted: setup.lifted,
+    targeted: UndefinedOr.match(environment.targeted, { onUndefined: () => constVoid, onDefined: (told) => (values: Values.Values) => told(values, state.given) }),
     turnable: UndefinedOr.match(setup.turnable, { onUndefined: () => constTrue, onDefined: identity }),
     gestures: new Map(),
     undoRefs: undefined,
