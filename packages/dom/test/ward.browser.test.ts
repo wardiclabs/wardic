@@ -822,3 +822,37 @@ describe("D21: a drag takes a press over", () => {
     expect(told).toEqual([])
   })
 })
+
+describe("D22: a rune's drag callbacks", () => {
+  it("each is called as Motion's is, with its event and its info, from a rune after another", async () => {
+    const { context, frames } = harness([drag])
+    const element = box()
+    const told: Array<string> = []
+    const moved = (name: string) => (event: unknown, info: { readonly offset: { readonly x: number } }) => told.push(`${name} ${event instanceof PointerEvent} ${Math.sign(info.offset.x)}`)
+    const callbacks = {
+      onDragStart: moved("start"),
+      onDrag: moved("drag"),
+      onDragEnd: moved("end"),
+      onDirectionLock: (axis: string) => told.push(`lock ${axis}`),
+      onDragTransitionEnd: (...args: ReadonlyArray<unknown>) => told.push(`transitionEnd ${args.length}`),
+    }
+    const ward = DomWard.makeUnsafe(Rune.joinAll([{ drag: true, dragDirectionLock: true, dragMomentum: false }, callbacks]), context)
+    Ward.attachUnsafe(ward, element)
+    await frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 11, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
+    for (let i = 0; i < 30; i++) {
+      await frames(1)
+      if (told.some((line) => line.startsWith("transitionEnd"))) break
+    }
+    expect(told.slice(0, 3)).toEqual(["lock x", "start true 1", "drag true 1"])
+    expect(told.filter((line) => line.startsWith("end"))).toEqual(["end true 1"])
+    expect(told.at(-1)).toBe("transitionEnd 0")
+  })
+})

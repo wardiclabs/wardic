@@ -2,11 +2,13 @@ import * as ObjectWard from "@wardic/object/ObjectWard"
 import * as WardicObject from "@wardic/object/WardicObject"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as Rune from "@wardic/core/unstable/Rune"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import { constVoid } from "effect/Function"
 import { testReactivity } from "../../core/test/ward-cases.ts"
+import { saidDuring } from "./reports.ts"
 
 /**
  * What core's ward takes from its Environment beyond 3a's (#1124's 3b; 3b's grill Q4, Q5, Q7, Q12): a
@@ -699,6 +701,39 @@ describe("G22: under a presence that holds its first render at `animate`", () =>
     Ward.attachUnsafe(ward, next, { fresh: true })
     await frames(1)
     expect(next.x).toBeLessThan(10)
+  })
+})
+
+describe("G23: a callback that throws", () => {
+  it("one whose read throws is reported as a callback's throw, and the callbacks after it are still called", async () => {
+    const { reactivity } = testReactivity()
+    const wardic = WardicObject.make()
+    const base = ObjectWard.make(wardic, { reactivity })
+    const feeds: Array<Ward.Feed> = []
+    const told: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      words: Rune.declare({ onFirst: Rune.given, onSecond: Rune.given }, Rune.later),
+      setup: (subject, at) => {
+        feeds.push(at.feed)
+        return base.setup(subject, at)
+      },
+      callbacks: [
+        { key: "onFirst", event: "landed", args: () => [] },
+        { key: "onSecond", event: "landed", args: (event: { readonly at: number }) => [event.at] },
+      ],
+    }
+    const rune = {
+      get onFirst(): unknown {
+        throw new Error("an app's getter")
+      },
+      onSecond: (at: number) => told.push(at),
+    }
+    const subject = { x: 0, y: 0 }
+    Ward.attachUnsafe(Ward.makeUnsafe(rune, Context.make(Ward.Environment, shape)), subject)
+    const said = await saidDuring(() => feeds[0]?.tell("landed", { subject, at: 1 }))
+    expect(told).toEqual([1])
+    expect(said.filter((line) => line.includes("WARDIC_CALLBACK_THREW")).length).toBe(1)
   })
 })
 

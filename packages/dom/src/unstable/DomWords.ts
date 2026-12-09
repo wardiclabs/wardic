@@ -7,8 +7,8 @@
  *   and its five fellows) joining in the runes' order: one rune describing its element doesn't take
  *   another's away.
  * - **A callback** (`onUpdate`, `transformTemplate`, the layout measures, `dragConstraints`,
- *   `transformPagePoint`) and the hooks' own `subject`, `lifted` and `popBox` are taken as they're
- *   given, a later rune's winning.
+ *   `transformPagePoint`, and each gesture's and layout animation's, `onHoverStart` to `onDragEnd`) and
+ *   the hooks' own `subject`, `lifted` and `popBox` are taken as they're given, a later rune's winning.
  * - **Any other key** of the page's goes to the later rune, a function given for it an accessor, read
  *   where it's read.
  *
@@ -88,6 +88,11 @@ export const words: Rune.Words = Rune.declare(
     onPanStart: Rune.given,
     onPan: Rune.given,
     onPanEnd: Rune.given,
+    onDragStart: Rune.given,
+    onDrag: Rune.given,
+    onDragEnd: Rune.given,
+    onDirectionLock: Rune.given,
+    onDragTransitionEnd: Rune.given,
     onViewportEnter: Rune.given,
     onViewportLeave: Rune.given,
     onLayoutAnimationStart: Rune.given,

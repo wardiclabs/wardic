@@ -596,9 +596,10 @@ const tell = (state: State, name: string, event: unknown): void => {
 
 /** `callback` as its runes give it now, called for `event`: one that throws is reported, and the ward goes on. */
 const called = (state: State, callback: Callback, event: unknown): void => {
-  const given = across(state, callback.key)
-  if (!Predicate.isFunction(given)) return
+  // Its read too: a getter's, or an accessor's where its words read one, may throw as well as its call.
   try {
+    const given = across(state, callback.key)
+    if (!Predicate.isFunction(given)) return
     given(...callback.args(event as never))
   } catch (defect) {
     state.environment.runtime.runFork(Report.callbackFailed(`wardic.ward: ${callback.key} failed`, Cause.die(defect)))
