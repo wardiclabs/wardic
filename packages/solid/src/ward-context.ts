@@ -130,8 +130,9 @@ const resolved = (value: WardicContextValue, section: Feature.FeatureSection): W
     features: section,
     registry: value.features,
   }
-  // PR 4's Q1 (ADR-0078 decision 13): Solid 2's rule, as `wardWith` has it.
-  const environment = DomWard.layer(page, { commits: commits.feed, callbacks: false }).pipe(Layer.provideMerge(bindingOf(reactivity, value.runtime)))
+  // PR 4's Q1 (ADR-0078 decision 13): Solid 2's rule, as `wardWith` has it. Undriven (Q14): the hooks drive no
+  // ward from outside (decision 12), so an app ships none of the page's animation from code for them.
+  const environment = DomWard.layerUndriven(page, { commits: commits.feed, callbacks: false }).pipe(Layer.provideMerge(bindingOf(reactivity, value.runtime)))
   // Its layers hold nothing to end: built in a Scope of their own, which nothing closes.
   const context = Effect.runSync(Layer.build(environment).pipe(Scope.provide(Scope.makeUnsafe())))
   return { context, commit: commits.commit }

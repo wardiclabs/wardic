@@ -25,6 +25,8 @@
  *   and samples, its layout node, its keys and presses, and which presses drag it; its rune's `lifted`
  *   raises its node while a key holds it, and has its `whileDrag` on. An element that wants a layout node drags through it once it's
  *   joined.
+ * - **From code** (`Ward.animate`), an element animates through dom's Imperative animation. A binding that
+ *   never animates its wards from code builds {@link layerUndriven}, and ships none of it.
  * - **A server makes no ward:** {@link starting} is the look an element starts with, which a binding
  *   writes as it renders.
  *
@@ -41,7 +43,7 @@ import * as InputSource from "@wardic/core/InputSource"
 import type * as Values from "@wardic/core/Values"
 import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
-import type * as Imperative from "@wardic/core/unstable/Imperative"
+import * as Imperative from "@wardic/core/unstable/Imperative"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as CoreReport from "@wardic/core/unstable/Report"
@@ -1108,10 +1110,25 @@ const enterOn =
 /** No Animation scope's watch: a ward's animation from code is its own. */
 const UNWATCHED: Imperative.AnimationWatch = { started: () => undefined, ended: () => undefined }
 
-/** The ward's Environment over `page`, with the binding's own pieces. */
-export const environment = (page: Page, options: Options): Ward.EnvironmentShape => {
-  // An element animated from code, on the page: through its ward's spine while it has one.
+/** How a ward's element is animated from code (`Ward.animate`), on a page. */
+type Driving = (page: Page) => Ward.EnvironmentShape["animate"]
+
+/** An element animated from code, on the page: dom's Imperative animation, through its ward's spine while it has one. */
+const driven: Driving = (page) => {
   const animate = DomImperative.scopedAnimate(page, constUndefined, UNWATCHED)
+  return (subject, values, transition) => animate(subject as Element, values as never, transition as never)
+}
+
+/** Nothing animated from code: `Ward.animate` moves nothing, and lands at once. */
+const UNDRIVEN: Ward.EnvironmentShape["animate"] = () => Imperative.finishedControls()
+
+/** No ward on the page animated from code. */
+const undriven: Driving = () => UNDRIVEN
+
+/** The ward's Environment over `page`, its elements animated from code by `driving`. */
+// #1124's PR 4, Q14: how its elements are animated from code is the layer's to say, so an app whose wards nothing
+// drives from code (Solid 2's hooks, ADR-0078 decision 12) ships none of dom's Imperative animation.
+const environmentWith = (page: Page, options: Options, driving: Driving): Ward.EnvironmentShape => {
   return {
     runtime: page.runtime,
     gate: page.gate,
@@ -1134,7 +1151,7 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
     targeted: targetedOf(page, options.reactivity),
     // Off, a binding's that hears gestures through its wards' events alone (Solid 2's, #1124's PR 4 Q1).
     callbacks: Bool.match(options.callbacks === false, { onTrue: constUndefined, onFalse: () => CALLBACKS }),
-    animate: (subject, values, transition) => animate(subject as Element, values as never, transition as never),
+    animate: driving(page),
     restOf: restOfIn(page, options.reactivity),
     leave,
     enter: enterOn(page),
@@ -1142,20 +1159,35 @@ export const environment = (page: Page, options: Options): Ward.EnvironmentShape
   }
 }
 
-/**
- * The ward's Environment over `page`, as a layer: built from the binding's reactivity and, where a
- * development build provides them, its checks.
- */
-// #1124's L1 and Q23: the page a binding's provider fills, as object's runtime is `ObjectWard.layer`'s.
-export const layer = (page: Page, options: LayerOptions = {}): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> =>
+/** The ward's Environment over `page`, with the binding's own pieces. */
+export const environment = (page: Page, options: Options): Ward.EnvironmentShape => environmentWith(page, options, driven)
+
+/** The ward's Environment over `page` as a layer, its elements animated from code by `driving`. */
+const layerWith = (page: Page, options: LayerOptions, driving: Driving): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> =>
   Layer.effect(
     Ward.Environment,
     Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity
       const diagnostics = yield* WardDiagnostics.WardDiagnostics
-      return environment(page, { reactivity, diagnostics, commits: options.commits, callbacks: options.callbacks })
+      return environmentWith(page, { reactivity, diagnostics, commits: options.commits, callbacks: options.callbacks }, driving)
     }),
   )
+
+/**
+ * The ward's Environment over `page`, as a layer: built from the binding's reactivity and, where a
+ * development build provides them, its checks.
+ */
+// #1124's L1 and Q23: the page a binding's provider fills, as object's runtime is `ObjectWard.layer`'s.
+export const layer = (page: Page, options: LayerOptions = {}): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> => layerWith(page, options, driven)
+
+/**
+ * The ward's Environment over `page`, as {@link layer} builds it, for a binding that never animates its
+ * wards' elements from code: `Ward.animate` moves nothing there, and lands at once. Its app ships none of
+ * the page's animation from code.
+ */
+// #1124's PR 4, Q14: Solid 2's hooks drive no ward from outside (ADR-0078 decision 12).
+export const layerUndriven = (page: Page, options: LayerOptions = {}): Layer.Layer<Ward.Environment, never, Reactivity.Reactivity> =>
+  layerWith(page, options, undriven)
 
 // --- Making a ward -------------------------------------------------------------
 

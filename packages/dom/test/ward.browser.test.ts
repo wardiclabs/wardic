@@ -33,6 +33,7 @@ import * as ReorderInput from "@wardic/dom/unstable/ReorderInput"
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { constFalse, constVoid } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -154,11 +155,11 @@ wardCases<HTMLElement>({
   valueOf: drawn,
 })
 
-/** A page, `DomWard`'s Environment on it, and frames the test pumps. */
-const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard.LayerOptions = {}) => {
+/** A page, `DomWard`'s Environment on it (`layerOf`'s, `DomWard.layer` where not said), and frames the test pumps. */
+const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard.LayerOptions = {}, layerOf: typeof DomWard.layer = DomWard.layer) => {
   const { page, step } = pageOf(features)
   const { reactivity, recheck } = testReactivity()
-  const context = Effect.runSync(Layer.build(DomWard.layer(page, options).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
+  const context = Effect.runSync(Layer.build(layerOf(page, options).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
   const frames = async (n: number): Promise<void> => {
     recheck()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -1121,4 +1122,21 @@ describe("D31: a leave that affects no layout", () => {
     await frames(6)
     expect(drawnTop(last)).toBeCloseTo(to)
   })
+})
+
+describe("D32: a layer that drives no ward from code", () => {
+  it.effect("its runes move its element, and `Ward.animate` moves nothing and lands at once (#1124's PR 4, Q14)", () =>
+    Effect.gen(function* () {
+      const { context, frames } = harness([], {}, DomWard.layerUndriven)
+      const element = box()
+      const ward = DomWard.makeUnsafe({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, context)
+      Ward.attachUnsafe(ward, element)
+      yield* Effect.promise(() => frames(10))
+      expect(drawn(element, "x")).toBeCloseTo(10)
+      const landed = yield* Effect.forkChild(Ward.animate(ward, { x: 30 }, LINEAR), { startImmediately: true })
+      yield* Effect.promise(() => frames(10))
+      yield* Fiber.join(landed)
+      expect(drawn(element, "x")).toBeCloseTo(10)
+    }),
+  )
 })
