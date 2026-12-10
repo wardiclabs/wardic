@@ -345,7 +345,13 @@ const THREE_PER_FRAME = ["packages/three/src/ThreeRenderer.ts", "packages/three/
  * each file follows the full rules by review.
  */
 // A Batch's binding (#665): its per-member loops at creation and at each change, as core's change (ADR-0025, *Amendment (#665)*).
-const MOUNT_PATH_LOOPS = ["packages/dom/src/internal/starting-style.ts", "packages/solid/src/motion-props.ts", "packages/dom/src/unstable/BatchMembers.ts"]
+// #1124's PR 4 (the seventh speed pass, Q46): an owner's Scope's finalizers, called in turn at its close.
+const MOUNT_PATH_LOOPS = [
+  "packages/dom/src/internal/starting-style.ts",
+  "packages/solid/src/motion-props.ts",
+  "packages/dom/src/unstable/BatchMembers.ts",
+  "packages/dom/src/unstable/OwnerScope.ts",
+]
 
 /** Core's mount-path files (#540's rule as {@link MOUNT_PATH_LOOPS}), under core's rules otherwise. */
 // #672: the Starting style's filter moved to core with `unstable/Stops`. #1124's PR 4 (the speed pass, F4): a
