@@ -55,3 +55,19 @@ export const HH4 = (): JSX.Element => (
     <Rising />
   </WardicProvider>
 )
+
+/**
+ * A leader whose followers come in a little after it, an eighth of a second apart, each on a slow tween of its own:
+ * the storefront's banner (/server/before-hydration), long enough for a hydration in the middle of each.
+ */
+export const HH5 = (): JSX.Element => {
+  const banner = createWard({ variants: { hidden: {}, shown: { followers: { stagger: 0.12, delay: 0.1 } } }, initial: "hidden", animate: "shown" })
+  const photo = createWard({ follow: banner }, { variants: { hidden: { opacity: 0, x: 0 }, shown: { opacity: 1, x: 200, transition: { type: "tween", duration: 1.6 } } }, style: BOX })
+  const line = createWard({ follow: banner }, { variants: { hidden: { opacity: 0, x: 0 }, shown: { opacity: 1, x: 200, transition: { type: "tween", duration: 1.6 } } }, style: BOX })
+  return (
+    <section {...banner}>
+      <div data-k="photo" {...photo} />
+      <div data-k="line" {...line} />
+    </section>
+  )
+}

@@ -288,7 +288,7 @@ The grill's Q6 and Q7 are Effect UI's alone and amend ADR-0076. This ADR records
       - `asked`, the gestures the ward asks for, growing as they're asked: what the page's `ready` waits for (PR 4's Q33).
 
       It returns a `SubjectSetup`:
-      - `links`, where each key starts, and `entry` and `registered`, its gate entry and values, where it writes its start itself;
+      - `links`, where each key starts, and `entry` and `registered`, its gate entry and values, where it writes its start itself. The page's are given where a server's Appear animation draws an element's start (PR 4's storefront fix): its ward writes no start at the attach, so the gate's first commit, which takes the animation off, is its first frame's, once that frame has read how far the animation had got (ADR-0044 decision 6), as `wardWith`'s was. The start written there had that commit, a frame callback asked for at the attach, come before the frame loop's first tick where nothing else moved, and a follower hydrated late played its entrance again;
       - `spine`, the spine's options that are the Environment's own (`Spine.SubjectExtras`: `tag`, `styleNow`, `live`, `builtFeatures`, `projected`, `dragAxis`, `drag`, `handoff`), laid into the spine's one record, and core reads none of them. What changes after the spine is made, its drag's `projected`, `dragAxis` and `drag`, is a function, read where it's used: a getter there gave every Subject's options a shape of its own (PR 4's speed pass, F1);
       - `started(spine, now)`, told the spine before its first Retarget, for its `follow`;
       - `exiting(on)`, told as the ward's leave starts, and as it's over or turns round: where the page pins a `pop` (P6: what "off show" means is the Environment's);

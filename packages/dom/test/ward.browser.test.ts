@@ -53,7 +53,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D37), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D38), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1514,5 +1514,31 @@ describe("D37: a gesture's watch on a quiet page, and on one that traces or logs
     expect(hoverRuns(), "quiet: none").toBe(0)
     Effect.runSync(Scope.close(h.page.runtime.scope as Scope.Closeable, Exit.void))
     expect(hoverRuns(), "its Scope closed: its run").toBe(1)
+  })
+})
+
+describe("D38: a server's Appear animation, taken over", () => {
+  it("its first commit, which takes the animation off, draws its first frame from where the animation had got: its ward writes no start of its own as it's attached", async () => {
+    const { context, frames } = harness()
+    // The server's rule and its slot, as a page's head gives them: an entrance 2 s long, taken 1 s in.
+    const head = document.createElement("style")
+    head.textContent = ":root{--wardic-a0:wardic-d38 2s linear both}@keyframes wardic-d38{from{opacity:0}to{opacity:1}}"
+    document.head.append(head)
+    const element = box()
+    element.style.setProperty("animation", "var(--wardic-a0)")
+    element.style.opacity = "0"
+    const [appear] = element.getAnimations()
+    appear!.currentTime = 1000
+    const committed: Array<number> = []
+    const onUpdate = (values: { readonly opacity?: unknown }): void => {
+      committed.push(Number(values.opacity))
+    }
+    const ward = DomWard.makeUnsafe({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { type: "tween", duration: 2, ease: "linear" }, onUpdate }, context, { given: { hydrated: true } })
+    Ward.attachUnsafe(ward, element)
+    await frames(2)
+    expect(element.style.getPropertyValue("animation"), "taken off").toBe("")
+    expect(committed[0], "its first commit, half way: its start never drawn").toBeGreaterThan(0.45)
+    expect(Number(element.style.opacity)).toBeGreaterThan(0.45)
+    head.remove()
   })
 })

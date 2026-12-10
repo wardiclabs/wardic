@@ -12,6 +12,10 @@
 //   its `initial`.
 // - HH4: under a page's `noscript: "css"` (#1111), its starting look is behind the page's switch in the server's
 //   markup; hydrated, it rises from there with no jump back, and once landed keeps nothing of the switch.
+// - HH5: a leader's followers, each coming in after a delay and a stagger, hydrated mid-flight with nothing else
+//   moving, go on from where their entrances had got, and rest at their targets: none plays its entrance again.
+//   (The storefront's /server/before-hydration: on core's ward each follower's start, written at its attach, had
+//   the gate's first commit take its Appear animation off before its first frame read how far it had got.)
 import * as Easing from "@wardic/core/Easing"
 import { flush } from "solid-js"
 import { commands } from "vitest/browser"
@@ -136,5 +140,22 @@ describe("the hooks' wards on a server and hydrated (#1124's PR 4, step 5)", () 
     )
     expect(rose, "rising from its starting look, with no jump back").toBe(true)
     expect(card.getAttribute("style") ?? "", "nothing of the switch once landed").not.toMatch(/--wardic-(js|s-)/)
+  })
+
+  it("HH5: a leader's followers, coming in after a delay, go on from where their entrances had got once hydrated mid-flight: none plays again", async () => {
+    const markup = await served("HH5")
+    expect(markup.get("photo")?.style.animation ?? "", "a follower's Appear slot").toMatch(/--wardic-a\d+/)
+    const r = await runServerRendered(FILE, "HH5", F.HH5, { hydrateAfter: 800, forMs: 2400 })
+    expect([r.claimed.photo, r.claimed.line], "the server's elements").toEqual([true, true])
+    for (const k of ["photo", "line"]) {
+      const before = r.frames.filter((f) => !f.hydrated).map((f) => f.drawn[k]!)
+      const after = r.frames.filter((f) => f.hydrated).map((f) => f.drawn[k]!)
+      const reached = Math.max(...before.map((d) => d.opacity))
+      expect(reached, `${k} on its way as it hydrates`).toBeGreaterThan(0.2)
+      expect(Math.min(...after.map((d) => d.opacity)), `${k} never back toward its start`).toBeGreaterThan(reached - 0.05)
+      expect(after.at(-1)!.css, `${k}'s CSS animation is gone`).toBe(false)
+      expect(after.at(-1)!.opacity).toBeCloseTo(1, 2)
+      expect(after.at(-1)!.x).toBeCloseTo(200, 1)
+    }
   })
 })

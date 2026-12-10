@@ -783,6 +783,26 @@ const handoffFor = (element: HTMLElement, given: Given): Spine.SubjectSpineOptio
   return Option.getOrUndefined(AppearAnimations.handoffOf(element))
 }
 
+/** None: an element's gate entry registered with no values, its start its own. */
+const NO_REGISTERED: Readonly<Record<string, unknown>> = {}
+
+/**
+ * The values `element`'s gate entry is registered with, where its start is its own: its Transform template's,
+ * and, where a server's Appear animation draws its start, none, so its ward writes no start of its own as it's
+ * attached. Its first commit, which takes that animation off, is then its first frame's, once that frame has read
+ * how far the animation had got (ADR-0044 decision 6), as `wardWith`'s was.
+ */
+// #1124's PR 4: the storefront's /server/before-hydration. The start core's ward wrote at the attach had the gate's
+// first commit, a frame callback asked for then, come before the frame loop's first tick where nothing else moved:
+// it took the Appear animation off, and its legs read none of it, so the entrance played again. Per Subject at
+// attach (#540): statements.
+const registeredOf = (template: WardConfig.WardConfig["transformTemplate"], handoff: Spine.SubjectSpineOptions["handoff"]): Readonly<Record<string, unknown>> | undefined => {
+  const values = ElementSetup.registeredValuesOf(template)
+  if (Predicate.isUndefined(handoff)) return values
+  if (Predicate.isUndefined(values)) return NO_REGISTERED
+  return values
+}
+
 /** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
 const setupOf =
   (page: Page, reactivity: Reactivity.Reactivity, commits: Commits) =>
@@ -821,7 +841,7 @@ const setupOf =
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
-      registered: ElementSetup.registeredValuesOf(template),
+      registered: registeredOf(template, handoff),
       spine: extras,
       started: (spine, now) => {
         state.spine = spine
