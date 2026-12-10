@@ -1114,6 +1114,15 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
     }
     feed.tell("dragEnd", { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
   }
+  // Its hold on `x`/`y`, from its start through its release: told as it changes, where the track says so at each
+  // move as well. A drag's end leaves it on, so a new target takes `x`/`y` from the release (#340).
+  // #1124's PR 4: the storefront's notifications.
+  let holding = false
+  const held = (on: boolean): void => {
+    if (on === holding) return
+    holding = on
+    feed.tell(Ward.DRAG_HELD, { subject: html, on })
+  }
   const track = service.drive({
     watch: (watched) => page.runtime.runSync(watched(onDefect).pipe(Scope.provide(owner))),
     fork: (response) => void page.runtime.runFork(response),
@@ -1123,7 +1132,7 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
     snapshot: spine.host().snapshot,
     recordFrame: state.recordFrame,
     // A drag's start turns its `style`'s will-change value on (#443).
-    setDragging: ElementSetup.draggingWithWillChange(state.live, constVoid, html),
+    setDragging: ElementSetup.draggingWithWillChange(state.live, held, html),
     claim: ElementSetup.claimForDrag(html),
     config: listenedOf(DragTrackConfig.trackConfigOf(c, axis, constraints.constraints, DragTransition.dragTransitionOf(c.dragElastic, c.dragTransition)), given.dragListen),
     // A drag on a layout node feeds the projection (ADR-0016): it follows the pointer and FLIPs to its slot on release.

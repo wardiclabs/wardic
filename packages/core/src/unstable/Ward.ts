@@ -96,9 +96,10 @@ export interface Base {
 
 /**
  * What an Environment tells its ward through: each event of a gesture, or of a word of its own, by its
- * name, as it happens. A gesture's event turns the ward's state where it turns one; so does a press a drag
- * or a pan took over ({@link PRESS_TAKEN_OVER}), and its own focus beside a focus within it
- * ({@link OWN_FOCUS}), which tell no listener.
+ * name, as it happens. A gesture's event turns the ward's state where it turns one; so do a press a drag
+ * or a pan took over ({@link PRESS_TAKEN_OVER}), its own focus beside a focus within it
+ * ({@link OWN_FOCUS}), and its drag's hold on its translate keys through its release ({@link DRAG_HELD}),
+ * which tell no listener.
  */
 export interface Feed {
   readonly tell: (name: string, event: object) => void
@@ -284,6 +285,11 @@ export interface OwnFocusEvent extends SubjectEvent {
   readonly on: boolean
 }
 
+/** Its drag's hold on its Subject's translate keys, taken or handed back. */
+export interface DragHeldEvent extends SubjectEvent {
+  readonly on: boolean
+}
+
 /** Which gestures were on, by their words. */
 export interface Gestures {
   readonly hover: boolean
@@ -361,9 +367,9 @@ export type EventName<T extends Takes = Base> = keyof Events<T>
 /** Every event any ward may tell: what a listener named before its ward is checked against. */
 export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
 
-// What an Environment tells as a drag or a pan takes a press over, and as its Subject's own focus turns
-// beside a focus within it: its gestures' module's.
-export { OWN_FOCUS, PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
+// What an Environment tells as a drag or a pan takes a press over, as its Subject's own focus turns beside a
+// focus within it, and as its drag takes its translate keys and hands them back: its gestures' module's.
+export { DRAG_HELD, OWN_FOCUS, PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
 
 // --- The data type -----------------------------------------------------------------
 
@@ -409,7 +415,7 @@ interface Reads {
   readonly focus: { readonly focusing: (options?: FocusingOptions) => boolean }
   /** Whether its Subject is in view. */
   readonly inView: { readonly viewing: () => boolean }
-  /** Whether its Subject is dragged. */
+  /** Whether its Subject is dragged: from its drag's start to its end, not through the release after it. */
   readonly drag: { readonly dragging: () => boolean }
   readonly pan: object
 }
@@ -862,9 +868,10 @@ const Proto = {
   viewing(this: Any): boolean {
     return activeRead(this, "inView", (active) => active.inView)
   },
-  // A ward drags by its own `drag`, which asks for it: a read of it brings no code.
+  // A ward drags by its own `drag`, which asks for it: a read of it brings no code. Its drag from its start to its
+  // end, as `whileDrag` follows it: a release that holds its translate keys on is no drag (#1124's PR 4).
   dragging(this: Any): boolean {
-    return activeRead(this, undefined, (active) => active.dragging)
+    return activeRead(this, undefined, (active) => active.dragged)
   },
   read(this: Any, key: string): unknown {
     const state = stateOf(this)
@@ -1052,6 +1059,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     flying: undefined,
     focus: NO_FOCUS,
     focusRaw: false,
+    holdTold: false,
     active: NOTHING_ACTIVE,
     wanted: new Set(),
     exitTarget: undefined,
@@ -1183,8 +1191,9 @@ const tearDown = (state: State, attached: Attached): void => {
   attached.release()
   // Its lift was its Subject's: what its node hands its followers is read again without it.
   if (Predicate.isNotUndefined(attached.lifted)) state.changes.notify()
-  // Its focus was that Subject's: told again by the next.
+  // Its focus and its drag's hold were that Subject's: told again by the next.
   state.focusRaw = false
+  state.holdTold = false
   if (state.focus !== NO_FOCUS) {
     state.focus = NO_FOCUS
     state.changes.notify()

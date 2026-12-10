@@ -4,6 +4,7 @@ import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as Rune from "@wardic/core/unstable/Rune"
+import type * as Spine from "@wardic/core/unstable/Spine"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Context from "effect/Context"
@@ -41,8 +42,20 @@ interface Takes {
   readonly events: object
 }
 
-/** An Environment over object's runtime whose watchers the test drives, and whose code arrives as the test says. */
-const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word> } = {}) => {
+/** `setup` handing each Subject's spine `drag`, where one is given: its release a Retarget may take `x` and `y` from. */
+const draggedBy = (setup: Ward.EnvironmentShape["setup"], drag: Spine.SpineDrag | undefined): Ward.EnvironmentShape["setup"] => {
+  if (drag === undefined) return setup
+  return (subject, at) => {
+    const made = setup(subject, at)
+    return { ...made, spine: { ...made.spine, drag: () => drag } }
+  }
+}
+
+/**
+ * An Environment over object's runtime whose watchers the test drives, and whose code arrives as the test says: a
+ * drag given, each Subject's spine is handed it.
+ */
+const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word>; readonly drag?: Spine.SpineDrag } = {}) => {
   const wardic = WardicObject.make()
   const { reactivity, recheck } = testReactivity()
   const base = ObjectWard.make(wardic, { reactivity })
@@ -68,6 +81,7 @@ const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word> } = {
   const watchers = new Map<Ward.Word, Ward.Watcher>()
   const shape: Ward.EnvironmentShape = {
     ...base,
+    setup: draggedBy(base.setup, options.drag),
     gesture: (word) => () => {
       if (!loaded.has(word)) return undefined
       const known = watchers.get(word)
@@ -1132,5 +1146,68 @@ describe("G34: a leader with no entrance", () => {
     await frames(1)
     expect(b.y, "at its leader's `animate` from the first frame").toBe(5)
     expect(d.y, "its leader's `initial`, then on its way").toBeLessThan(5)
+  })
+})
+
+describe("G36: a drag's hold through its release", () => {
+  /** A drag whose release a Retarget takes: each takeover kept. */
+  const releasing = () => {
+    const taken: Array<{ readonly x: boolean; readonly y: boolean }> = []
+    const drag: Spine.SpineDrag = {
+      takeRelease: (retargeted) => {
+        taken.push(retargeted)
+        return true
+      },
+    }
+    return { taken, drag }
+  }
+  const moved = (subject: object) => ({ ...pointer(subject), offset: { x: 50, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } })
+
+  it("its translate keys are its drag's from its start until its Environment hands them back, past its end: a new target for one then takes them from its release", async () => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    let to = 0
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: true })
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(10)
+    expect([ward.dragging(), one.opacity]).toEqual([true, expect.closeTo(0.5)])
+    // Let go: its drag is over, its `whileDrag` with it, and its release holds `x` on.
+    feed("drag", "a").tell("dragEnd", { ...moved(one), endedBy: "release" })
+    expect(ward.dragging(), "its read is its pointer's drag").toBe(false)
+    await frames(10)
+    expect(one.opacity).toBeCloseTo(1)
+    expect(taken, "its `whileDrag` going off gave `x` no new target").toEqual([])
+    // A new target for `x` while its release holds it takes `x` from the release, on its axis alone.
+    to = 100
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(100)
+    // Handed back: a new target is the ward's own, with no release to take it from.
+    feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: false })
+    to = 200
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(200)
+  })
+
+  it("where its Environment tells no hold, its translate keys are the ward's again at its end", async () => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    let to = 0
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(2)
+    feed("drag", "a").tell("dragEnd", { ...moved(one), endedBy: "release" })
+    to = 100
+    await frames(10)
+    expect(taken).toEqual([])
+    expect(one.x).toBeCloseTo(100)
   })
 })

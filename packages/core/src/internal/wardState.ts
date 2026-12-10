@@ -149,6 +149,8 @@ export interface State {
   focus: FocusStates
   /** Whether its Environment tells its focus's moves: else its focus look's start and end say where its focus is. */
   focusRaw: boolean
+  /** Whether its Environment tells its drag's hold on its translate keys: else its drag's start and end are that hold. */
+  holdTold: boolean
   /** Which of the Override stack's entries are on: its gestures' state. */
   active: Spine.Active
   /** The gestures it watches once it has a Subject: those its runes ask for, and those its listeners have. */

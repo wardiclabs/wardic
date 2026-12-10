@@ -9,7 +9,7 @@ import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import type * as Spine from "../unstable/Spine.ts"
 import type * as VariantTree from "../unstable/VariantTree.ts"
-import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, Any } from "../unstable/Ward.ts"
+import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, DragHeldEvent, Any } from "../unstable/Ward.ts"
 import { type Attached, type FocusStates, NO_FOCUS, type State, type WordWatch, stateOf, tell, across } from "./wardState.ts"
 
 /** Each gesture event's word: what a listener of it asks for. */
@@ -61,6 +61,15 @@ export const PRESS_TAKEN_OVER = "pressTakenOver"
  */
 export const OWN_FOCUS = "ownFocus"
 
+/**
+ * What an Environment tells as its drag takes its Subject's translate keys, at its start, and as it hands them
+ * back, once its release is over or a new target has taken them from it: its Override stack's `dragging`, which
+ * a drag's end then leaves on, and no listener told.
+ */
+// #1124's PR 4: the storefront's notifications. A drag's end turned `dragging` off while its release still drew
+// `x`, so a new target took nothing from the release (#340), which drew on under it.
+export const DRAG_HELD = "dragHeld"
+
 /** How each gesture event turns the Override stack's entries. */
 export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
   hoverStart: (active) => ({ ...active, hovered: true }),
@@ -76,11 +85,22 @@ export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object
   viewportLeave: (active) => ({ ...active, inView: false }),
   dragStart: (active) => ({ ...active, dragged: true, dragging: true }),
   dragEnd: (active) => ({ ...active, dragged: false, dragging: false }),
+  [DRAG_HELD]: (active, event) => ({ ...active, dragging: (event as DragHeldEvent).on }),
+}
+
+/** A drag's end where its Environment tells its hold: its `whileDrag` off, its translate keys still its release's. */
+const releasedHeld = (active: Spine.Active): Spine.Active => ({ ...active, dragged: false })
+
+/** How `name` turns the Override stack's entries: once its Environment tells its drag's hold, a drag's end leaves that to it. */
+const turnOf = (state: State, name: string): ((active: Spine.Active, event: object) => Spine.Active) | undefined => {
+  if (name === DRAG_HELD) state.holdTold = true
+  if (name === "dragEnd" && state.holdTold) return releasedHeld
+  return TURNS[name]
 }
 
 /** A gesture's event, told by its watcher: the Override stack turned where it turns it, its focus moved, then told. */
 export const turned = (state: State, name: string, event: object): void => {
-  const turn = TURNS[name]
+  const turn = turnOf(state, name)
   if (Predicate.isNotUndefined(turn)) {
     state.active = turn(state.active, event)
     state.changes.notify()
