@@ -53,7 +53,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D38), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D39), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1540,5 +1540,37 @@ describe("D38: a server's Appear animation, taken over", () => {
     expect(committed[0], "its first commit, half way: its start never drawn").toBeGreaterThan(0.45)
     expect(Number(element.style.opacity)).toBeGreaterThan(0.45)
     head.remove()
+  })
+})
+
+// #1124's PR 4, Q35: whoever renders the Subject writes its start; core's ward writes it only where nothing did. Each
+// ward here moves every key it has: a key already at its target is written at its start by its first Retarget
+// (#448), whoever drew it.
+describe("D39: who writes an element's start", () => {
+  /** A ward that fades in and slides on `element`, given `given`: each commit's opacity, in order. */
+  const commitsOf = (context: Parameters<typeof DomWard.makeUnsafe>[1], element: HTMLElement, given?: DomWard.Given): ReadonlyArray<number> => {
+    const committed: Array<number> = []
+    const onUpdate = (values: { readonly opacity?: unknown }): void => {
+      committed.push(Number(values.opacity))
+    }
+    Ward.attachUnsafe(DomWard.makeUnsafe({ initial: { opacity: 0, x: 0 }, animate: { opacity: 1, x: 50 }, transition: LINEAR, onUpdate }, context, { given }), element)
+    return committed
+  }
+
+  it("a ward on an element nothing rendered has its start written before its first frame: its first commit draws it there", async () => {
+    const { context, frames } = harness()
+    const element = box()
+    const committed = commitsOf(context, element)
+    await frames(3)
+    expect(committed[0], "its first commit, its start").toBe(0)
+    expect(committed.at(-1), "then on its way").toBeGreaterThan(0)
+  })
+
+  it("one whose binding renders its start (`rendersStart`) has none written: its first commit is its first frame's", async () => {
+    const { context, frames } = harness()
+    const element = box()
+    const committed = commitsOf(context, element, { rendersStart: true })
+    await frames(3)
+    expect(committed[0], "its first commit, its first frame's").toBeGreaterThan(0)
   })
 })

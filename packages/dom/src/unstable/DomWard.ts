@@ -146,6 +146,12 @@ export interface Given {
    * animation a server started is looked for on them only then. Looked for on every element where it isn't given.
    */
   readonly hydrated?: boolean | undefined
+  /**
+   * Whether its binding draws its start itself: in the markup a server rendered, or in the style its element is
+   * rendered with until its first commit. Its ward then writes none of its own as it's attached. Where it isn't
+   * given, its ward writes its start, unless a server's Appear animation draws it.
+   */
+  readonly rendersStart?: boolean | undefined
 }
 
 /** What a ward's tree gave it, as its setup and its gestures read it: nothing, where it gave nothing. */
@@ -783,24 +789,26 @@ const handoffFor = (element: HTMLElement, given: Given): Spine.SubjectSpineOptio
   return Option.getOrUndefined(AppearAnimations.handoffOf(element))
 }
 
-/** None: an element's gate entry registered with no values, its start its own. */
+/** None: an element's gate entry registered with no values, its start drawn by what rendered it. */
 const NO_REGISTERED: Readonly<Record<string, unknown>> = {}
 
 /**
- * The values `element`'s gate entry is registered with, where its start is its own: its Transform template's,
- * and, where a server's Appear animation draws its start, none, so its ward writes no start of its own as it's
- * attached. Its first commit, which takes that animation off, is then its first frame's, once that frame has read
- * how far the animation had got (ADR-0044 decision 6), as `wardWith`'s was.
+ * The values `element`'s gate entry is registered with: its Transform template's, where it has one. Where something
+ * drew its start before its ward, its binding (`Given.rendersStart`) or a server whose Appear animation draws it,
+ * values are given with no template too, so its ward writes no start of its own as it's attached, as `wardWith`'s
+ * wrote none. Where nothing did, its ward writes its start.
  */
-// #1124's PR 4: the storefront's /server/before-hydration. The start core's ward wrote at the attach had the gate's
-// first commit, a frame callback asked for then, come before the frame loop's first tick where nothing else moved:
-// it took the Appear animation off, and its legs read none of it, so the entrance played again. Per Subject at
-// attach (#540): statements.
-const registeredOf = (template: WardConfig.WardConfig["transformTemplate"], handoff: Spine.SubjectSpineOptions["handoff"]): Readonly<Record<string, unknown>> | undefined => {
+// #1124's PR 4, Q35: whoever renders the Subject writes its start; core's ward writes it only where nothing did. A
+// hooks ward's spread draws its start, so the write was one more a mount, its commit over its Starting style. Under
+// a server's Appear animation (the storefront's /server/before-hydration) it was worse: that commit, a frame
+// callback asked for at the attach, came before the frame loop's first tick where nothing else moved, took the
+// animation off, and its legs read none of it, so the entrance played again. Per Subject at attach (#540): statements.
+const registeredOf = (template: WardConfig.WardConfig["transformTemplate"], given: Given, handoff: Spine.SubjectSpineOptions["handoff"]): Readonly<Record<string, unknown>> | undefined => {
   const values = ElementSetup.registeredValuesOf(template)
-  if (Predicate.isUndefined(handoff)) return values
-  if (Predicate.isUndefined(values)) return NO_REGISTERED
-  return values
+  if (Predicate.isNotUndefined(values)) return values
+  if (given.rendersStart === true) return NO_REGISTERED
+  if (Predicate.isNotUndefined(handoff)) return NO_REGISTERED
+  return undefined
 }
 
 /** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
@@ -841,7 +849,7 @@ const setupOf =
     return {
       links: ElementSetup.startLinksOf(element, styleNow, live),
       entry: ElementSetup.releasingAppear(Spine.withOnUpdate({ target: element, ...elementStyleOf(given) }, view().onUpdate, at.config), handoff, element),
-      registered: registeredOf(template, handoff),
+      registered: registeredOf(template, given, handoff),
       spine: extras,
       started: (spine, now) => {
         state.spine = spine

@@ -16,12 +16,15 @@
 //   moving, go on from where their entrances had got, and rest at their targets: none plays its entrance again.
 //   (The storefront's /server/before-hydration: on core's ward each follower's start, written at its attach, had
 //   the gate's first commit take its Appear animation off before its first frame read how far it had got.)
+// - HH6: hydrated, a ward's start is the server's markup (Q35: whoever renders the Subject writes its start): one
+//   that enters once hydrated goes from the server's look straight to its first frame. (On core's ward before Q35,
+//   its start, written at its attach, was committed over the server's look a frame before it moved.) HH2's `late`.
 import * as Easing from "@wardic/core/Easing"
 import { flush } from "solid-js"
 import { commands } from "vitest/browser"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { cleanups, drawnOf, followsMachine, machineAt, runServerRendered, tween } from "./appear-hydrate-harness.ts"
-import { raf, until } from "./browser-helpers.ts"
+import { drawnByStyle, raf, styleWrites, until } from "./browser-helpers.ts"
 import * as F from "./hooks-hydrate-fixtures.tsx"
 import { hydrateFixture2 } from "./hydrate.ts"
 import { tagsOf } from "./markup.ts"
@@ -157,5 +160,18 @@ describe("the hooks' wards on a server and hydrated (#1124's PR 4, step 5)", () 
       expect(after.at(-1)!.opacity).toBeCloseTo(1, 2)
       expect(after.at(-1)!.x).toBeCloseTo(200, 1)
     }
+  })
+
+  it("HH6: hydrated, a ward's start is the server's: one that enters once hydrated goes from the server's look straight to its first frame", async () => {
+    const page = await hydrateFixture2("HH2", F.HH2, { file: FILE })
+    expect(page.claimed("late"), "the server's element").toBe(true)
+    const late = page.host.querySelector<HTMLElement>('[data-k="late"]')!
+    expect(drawnByStyle(late.getAttribute("style") ?? ""), "the server drew its start").toEqual({ opacity: 0, x: 0 })
+    const writes = styleWrites(late)
+    await until(() => writes.batches.length > 0, 2000, "its first write")
+    writes.stop()
+    const first = drawnByStyle(writes.batches[0]!.style)
+    expect(first.opacity, "its first write, its first frame's").toBeGreaterThan(0)
+    expect(first.x, "its first write, its first frame's").toBeGreaterThan(0)
   })
 })

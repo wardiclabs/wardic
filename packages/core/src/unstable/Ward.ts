@@ -156,7 +156,11 @@ export interface SubjectSetup {
   readonly links: Spine.StartLinks
   /** What its frames are written through: the Subject alone, where none is given. */
   readonly entry?: FlushGate.FlushSink | undefined
-  /** The values it's registered with, where the Environment writes its start itself. */
+  /**
+   * The values it's registered with, where what rendered it drew its start, its binding or its Environment: its
+   * ward then writes none. Where none are given, its ward writes its start before its first frame.
+   */
+  // #1124's PR 4, Q35: whoever renders the Subject writes its start; the ward writes it only where nothing did.
   readonly registered?: Readonly<Record<string, unknown>> | undefined
   /**
    * What its spine takes of the Environment's own, passed through unread: what changes after the spine is
@@ -1304,7 +1308,7 @@ const attachOn = (state: State, ward: Any, subject: object, options: AttachOptio
   })
   const entry: FlushGate.FlushSink = UndefinedOr.match(setup.entry, { onUndefined: () => ({ target: subject }), onDefined: identity })
   const unregister = environment.gate.register(state.id, entry, setup.registered)
-  // Where it starts, written before its first frame is drawn, where its Environment writes nothing of its own.
+  // Where it starts, written before its first frame is drawn, where nothing that rendered it drew it (Q35).
   if (Predicate.isUndefined(last)) {
     if (Predicate.isUndefined(setup.registered)) {
       if (!Rec.isEmptyRecord(state.begun.initialValues)) environment.gate.write(state.id, state.begun.initialValues)

@@ -6,7 +6,8 @@
  *   whose reactivity it's made with and whose end ends it. Its Subject is the element its spread is on,
  *   attached once that element is on the page, and moved, afresh or not, as `wardWith`'s is.
  * - **Its spread** is a ref and its `style`: the Starting style until the gate's first commit, the user's
- *   from then (`ElementStyle`), its Live values the ones its element follows (`given.live`).
+ *   from then (`ElementStyle`), its Live values the ones its element follows (`given.live`). Its start is
+ *   drawn there, so its ward writes none of its own (`given.rendersStart`).
  * - **Its reads and its events** are core's, handed out as accessors that stand alone, each event's payload
  *   the hooks' own (`element` for core's `subject`), its exits `undefined`, its `ready` kept once told.
  * - **On a server** no ward is made: its look is `DomWard.starting`'s, written into the markup, which the
@@ -993,6 +994,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     features: options.features,
     // Its presence's word, where one took it, or its list's: a value or a row that leaves tells the layout nothing where it says so.
     affectsLayout: () => UndefinedOr.match(takerOf(held), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
+    // Its start is its spread's: the server's markup as the page hydrates, else its Starting style until its first
+    // commit. So its ward writes none of its own as it's attached, as `wardWith`'s wrote none (#1124's PR 4, Q35).
+    rendersStart: true,
   }
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
   given.live = live
