@@ -129,37 +129,39 @@ const NUMERIC = /^\s*-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(px)?\s*$/i
  */
 // A **Measured pair** (#430, `measured-pairs.ts`): its binding keeps the start. The unit interpolator dies
 // on a pair of two units, so it misses, as a numeric target misses `50%`.
-export const valueLike = (raw: unknown, like: number | string): Option.Option<number | string> => valueLikeOf({ raw, like })
-
-// The matchers are built once, at module load, not per call: a start reads every key's (#69).
-/** A plain number, or a number in `px`, as a numeric target takes it. */
-const isNumericString = (raw: unknown): raw is string => Predicate.isString(raw) && NUMERIC.test(raw)
+// #1124's PR 4, the fifth speed pass: read per key at each start, a mount's and every Retarget's, and at a Follow
+// leg's every step, its matchers and their pair were 0.59 ms of the hooks page's mount and 0.46 of each Retarget,
+// sampled. The hot path's statements (ADR-0025, *Amendment (#460)*).
+export const valueLike = (raw: unknown, like: number | string): Option.Option<number | string> => {
+  if (Predicate.isNumber(like)) return numericOf(raw)
+  return stringOf(raw, like)
+}
 
 /** `raw` for a numeric target: a finite number, or a plain-number or `px` string, parsed. */
-const numericLike: (raw: unknown) => Option.Option<number> = Match.type<unknown>().pipe(
-  Match.when(Match.number, (n) => Option.liftPredicate(n, Number.isFinite)),
-  Match.when(isNumericString, (s) => Option.some(Number.parseFloat(s))),
-  Match.orElse(() => Option.none()),
-)
+const numericOf = (raw: unknown): Option.Option<number> => {
+  if (Predicate.isNumber(raw)) {
+    if (Number.isFinite(raw)) return Option.some(raw)
+    return Option.none()
+  }
+  if (isNumericString(raw)) return Option.some(Number.parseFloat(raw))
+  return Option.none()
+}
 
 /** `raw` for a string target `like`: a string as is unless its unit clashes with the target's, or a finite number as a string. */
-const stringLike: (pair: { readonly raw: unknown; readonly like: string }) => Option.Option<string> = Match.type<{
-  readonly raw: unknown
-  readonly like: string
-}>().pipe(
-  Match.when({ raw: Match.string }, ({ raw, like }) => Option.liftPredicate(raw, (given: string) => Bool.not(unitsClash(like, given)))),
-  Match.when({ raw: Match.number }, ({ raw }) => Option.map(Option.liftPredicate(raw, Number.isFinite), String)),
-  Match.orElse(() => Option.none()),
-)
+const stringOf = (raw: unknown, like: string): Option.Option<string> => {
+  if (Predicate.isString(raw)) {
+    if (unitsClash(like, raw)) return Option.none()
+    return Option.some(raw)
+  }
+  if (Predicate.isNumber(raw)) {
+    if (Number.isFinite(raw)) return Option.some(String(raw))
+    return Option.none()
+  }
+  return Option.none()
+}
 
-const valueLikeOf: (pair: { readonly raw: unknown; readonly like: number | string }) => Option.Option<number | string> = Match.type<{
-  readonly raw: unknown
-  readonly like: number | string
-}>().pipe(
-  Match.when({ like: Match.number }, ({ raw }): Option.Option<number | string> => numericLike(raw)),
-  // The rest have a string target.
-  Match.orElse((pair): Option.Option<number | string> => stringLike(pair as { readonly raw: unknown; readonly like: string })),
-)
+/** A plain number, or a number in `px`, as a numeric target takes it. */
+const isNumericString = (raw: unknown): raw is string => Predicate.isString(raw) && NUMERIC.test(raw)
 
 /** Whether `raw` is a length in another unit than `like`'s (both have a unit, and they differ). */
 const unitsClash = (like: string, raw: string): boolean =>
