@@ -32,6 +32,7 @@ import * as InputFeed from "./InputFeed.ts"
 import * as InputSource from "./InputSource.ts"
 import * as PressClaims from "./PressClaims.ts"
 import * as Probe from "./Probe.ts"
+import { feedStart, watchingTogether } from "./internal/feedWatch.ts"
 import { contextFor, switchedOn } from "./internal/guarded.ts"
 import { tracedScoped } from "./internal/tracing.ts"
 import { amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
@@ -619,8 +620,12 @@ export const watchPress: (
         tellPress(was, now, event, out, taken, handlers.on)
         return true
       }
-    yield* InputFeed.watchWith(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking), watching)
-    if (Bool.not(keys)) return
+    // Its feeds watched together, their finishes its Scope's one finalizer, which closes as a hover's does
+    // (#1124's PR 4, the fourth speed pass): each was a finalizer of its own.
+    if (Bool.not(keys)) {
+      yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking))], watching, context)
+      return
+    }
     const keyTaken = (event: InputSource.KeyboardLikeEvent, told: PressEvent): void => {
       marking(event, told)
       takeSpace(event, told)
@@ -629,8 +634,7 @@ export const watchPress: (
     const onKey = () => keyed(step(keyStep(activity, claims, target), keyPressOf, keyTaken)())
     const onFocus = step(focusStep, blurPressOf, constVoid)
     if (Predicate.isUndefined(focusWithin)) {
-      yield* InputFeed.watchWith(input.keyboard(target), onKey, watching)
-      yield* InputFeed.watchWith(input.focus(target), onFocus, watching)
+      yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.keyboard(target), onKey), feedStart(input.focus(target), onFocus)], watching, context)
       return
     }
     // Keys only while focus is within the target (#460), from a focus, or from now when it already is.
@@ -646,7 +650,7 @@ export const watchPress: (
       if (event.type === "blur") closeKeys()
       return goOn
     }
-    yield* InputFeed.watchWith(input.focus(target), () => focuses, watching)
+    yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.focus(target), () => focuses)], watching, context)
     if (focusWithin(target)) openKeys()
   },
   (self) => tracedScoped(self, "wardic.press"),
