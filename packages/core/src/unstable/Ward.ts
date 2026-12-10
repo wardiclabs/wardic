@@ -1503,7 +1503,7 @@ export const fill: {
 
 // --- Its events --------------------------------------------------------------------
 
-/** `f` told each `name` from now on: the gesture it's of watched from now on. Hands back its stop. */
+/** `f` told each `name` from now on: the gesture it's of watched from now on, a drag's aside. Hands back its stop. */
 const onUnsafe = (self: Any, name: string, f: (event: never) => void): (() => void) => {
   const state = stateOf(self)
   const listener = f as Listener
@@ -1545,7 +1545,8 @@ const listenerOff = (state: State, name: string, listener: Listener): void => {
 
 /**
  * `f` told each `name` from now on, inside its dispatch: the binding's form. A gesture's event asks for its
- * gesture. Hands back its stop.
+ * gesture, a drag's aside: a ward drags by its own keys, and a drag's listener hears what they turned on. Hands
+ * back its stop.
  *
  * @example
  * const stop = Ward.on(ward, "exitComplete", () => remove())

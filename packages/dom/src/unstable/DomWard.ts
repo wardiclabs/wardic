@@ -756,9 +756,9 @@ const gestureSettledOf =
 
 /**
  * Development's word on `word`'s missing Feature, for a ward that brings none of its own: a watcher that watches
- * nothing and says so as it starts on its Subject, a drag's only where its config drags (a press's listener asks
- * for its drag too, to hear a drag take it over). Made at each read, so one started before a load of its own
- * Features landed starts again, and says it then. None where no word is given, or for a ward that brings its own.
+ * nothing and says so as it starts on its Subject, a drag's only where its config drags (its `whileDrag` asks for
+ * its drag too). Made at each read, so one started before a load of its own Features landed starts again, and says
+ * it then. None where no word is given, or for a ward that brings its own.
  */
 // #1124's PR 4, Q16 (b): `wardWith` said a drag's where its `drag` gave an axis, each gesture's where its config or a
 // listener wanted it.

@@ -1275,3 +1275,46 @@ describe("G37: a drag its controls cancel", () => {
     expect(one.x).toBeCloseTo(100)
   })
 })
+
+describe("G38: a drag's events ask for nothing", () => {
+  /** Each of a drag's events. */
+  const DRAG_EVENTS = ["dragStart", "drag", "dragEnd", "directionLock", "dragTransitionEnd"] as const
+
+  it("a listener of each starts no drag watcher on a ward whose keys don't drag: a ward drags by its own keys", () => {
+    const { make, box, log } = environment({ loaded: ["press", "drag"] })
+    const ward = make({ animate: { x: 1 } })
+    Ward.attachUnsafe(ward, box("a"))
+    DRAG_EVENTS.forEach((name) => Ward.on(ward, name, constVoid))
+    expect(log, "no watcher").toEqual([])
+    // A press's listeners, and a drag's start to hear a drag take the press over, as `createPress(ward)` listens.
+    Ward.on(ward, "pressStart", constVoid)
+    Ward.on(ward, "dragStart", constVoid)
+    expect(log, "its press's alone").toEqual(["press on a"])
+  })
+
+  it("listened before an attach, they start none with the Subject either", () => {
+    const { make, box, log } = environment({ loaded: ["drag"] })
+    const ward = make({ animate: { x: 1 } })
+    DRAG_EVENTS.forEach((name) => Ward.on(ward, name, constVoid))
+    Ward.attachUnsafe(ward, box("a"))
+    expect(log).toEqual([])
+  })
+
+  it("a ward whose keys drag hears its drag's start and end", async () => {
+    const { make, box, feed, frames, log } = environment({ loaded: ["drag"] })
+    const one = box("a")
+    const ward = make({ animate: { x: 1 }, whileDrag: { x: 2 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "dragStart", () => heard.push("dragStart"))
+    Ward.on(ward, "dragEnd", () => heard.push("dragEnd"))
+    Ward.attachUnsafe(ward, one)
+    expect(log, "its `whileDrag` asks").toEqual(["drag on a"])
+    const moved = { ...pointer(one), offset: { x: 0, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } }
+    feed("drag", "a").tell("dragStart", moved)
+    await frames(2)
+    expect(ward.dragging()).toBe(true)
+    feed("drag", "a").tell("dragEnd", { ...moved, endedBy: "release" })
+    expect(heard).toEqual(["dragStart", "dragEnd"])
+    expect(ward.dragging()).toBe(false)
+  })
+})

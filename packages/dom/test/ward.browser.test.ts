@@ -1974,3 +1974,62 @@ describe("D43: a ward its binding gives no loads", () => {
     expect(GestureFeatures.hasService(h.page.registry.built(), Keys.PressGesture), "no `press` loaded").toBe(false)
   })
 })
+
+describe("D44: a drag's events ask for nothing", () => {
+  /** Each of a drag's events. */
+  const DRAG_EVENTS = ["dragStart", "drag", "dragEnd", "directionLock", "dragTransitionEnd"] as const
+  /** A layer that calls a rune's callbacks, and the hooks', which calls none. */
+  const LAYERS = [
+    { name: "a layer that calls callbacks", options: {}, layerOf: DomWard.layer },
+    { name: "the hooks' layer", options: { callbacks: false }, layerOf: DomWard.layerUndriven },
+  ] as const
+  /** Whether the page's wards brought the Feature of `key`. */
+  const brought = (h: ReturnType<typeof harness>, key: Context.Key<unknown, unknown>): boolean => GestureFeatures.hasService(h.page.registry.built(), key)
+  /** Frames and tasks until `done`, `times` of them at most: for a load a ward started to land. */
+  const landed = async (h: ReturnType<typeof harness>, done: () => boolean, times = 50): Promise<void> => {
+    for (let i = 0; i < times; i++) {
+      if (done()) return
+      await h.frames(1)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  }
+
+  it.each(LAYERS)("on $name, a listener of each brings no `drag` to a ward whose `drag` doesn't drag: its press, which a listener asks for, alone", async ({ options, layerOf }) => {
+    const h = harness([], options, layerOf)
+    const ward = DomWard.makeUnsafe({ animate: { opacity: 1 } }, h.context, BRINGS)
+    DRAG_EVENTS.forEach((name) => Ward.on(ward, name, constVoid))
+    // `createPress(ward)`'s: its press, and a drag's start, to hear a drag take the press over.
+    Ward.on(ward, "pressStart", constVoid)
+    Ward.attachUnsafe(ward, box())
+    await landed(h, () => brought(h, Keys.PressGesture))
+    // Time for a load of `drag`'s, had one started with the press's, to land too.
+    await landed(h, constFalse, 10)
+    expect(brought(h, Keys.PressGesture), "its press brought").toBe(true)
+    expect(brought(h, Keys.DragGesture), "no `drag` brought").toBe(false)
+  })
+
+  it("on the hooks' layer, a ward whose `drag` drags brings it, and hears its drag's start and end", async () => {
+    const h = harness([], { callbacks: false }, DomWard.layerUndriven)
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false }, h.context, BRINGS)
+    const told: Array<string> = []
+    Ward.on(ward, "dragStart", () => told.push("start"))
+    Ward.on(ward, "dragEnd", (event) => told.push(`end ${event.endedBy}`))
+    Ward.attachUnsafe(ward, element)
+    await landed(h, () => brought(h, Keys.DragGesture))
+    expect(brought(h, Keys.DragGesture), "its `drag` brought").toBe(true)
+    await h.frames(1)
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 12, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30, 40]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await h.frames(1)
+    }
+    expect(ward.dragging()).toBe(true)
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 40, buttons: 0 }))
+    await h.frames(10)
+    expect(drawn(element, "x")).toBeGreaterThan(20)
+    expect(told).toEqual(["start", "end release"])
+  })
+})

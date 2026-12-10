@@ -12,9 +12,14 @@ import type * as VariantTree from "../unstable/VariantTree.ts"
 import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, DragHeldEvent, Any } from "../unstable/Ward.ts"
 import { type Attached, type FocusStates, NO_FOCUS, type State, type WordWatch, stateOf, tell, across } from "./wardState.ts"
 
-/** Each gesture event's word: what a listener of it asks for. */
+/**
+ * Each gesture event's word: what a listener of it asks for. A drag's events ask for none: a ward drags by its own
+ * keys, which ask for it, and a listener of its drag hears a drag those turned on.
+ */
 // A copy of `@wardic/solid`'s lifecycle.ts `GESTURE_OF`, whose use by the hooks is deleted with PR 4's switch
-// (#1124); the 2.x wards keep it.
+// (#1124); the 2.x wards keep it. #1124's PR 4, Q49: a drag's events asked for the drag, so `createPress(ward)`,
+// which hears a drag's start to know a drag took its press over, had a ward that never drags fetch drag's code;
+// `wardWith` asked nothing for them, as Motion's drag callbacks turn on no drag.
 export const EVENT_WORD: Readonly<Record<string, Word>> = {
   hoverStart: "hover",
   hover: "hover",
@@ -26,11 +31,6 @@ export const EVENT_WORD: Readonly<Record<string, Word>> = {
   panStart: "pan",
   pan: "pan",
   panEnd: "pan",
-  dragStart: "drag",
-  drag: "drag",
-  dragEnd: "drag",
-  directionLock: "drag",
-  dragTransitionEnd: "drag",
   focusStart: "focus",
   focusEnd: "focus",
   focusMove: "focus",
