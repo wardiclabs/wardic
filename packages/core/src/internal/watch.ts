@@ -5,6 +5,7 @@
 import * as Effect from "effect/Effect"
 import { constFalse } from "effect/Function"
 import * as Queue from "effect/Queue"
+import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
@@ -25,14 +26,15 @@ export const watchFeed = <Ev>(
   makeHandle: () => (event: Ev) => boolean,
   handlers: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd">,
 ): Effect.Effect<void, never, Scope.Scope> =>
-  tracedScoped(
-    Effect.logDebug(`${span}: watch`).pipe(
-      Effect.andThen(InputFeed.watchWith(feed, makeHandle, handlers)),
-      Effect.annotateLogs(attributes),
-    ),
-    span,
-    { attributes },
-  )
+  tracedScoped(annotated(Effect.andThen(Effect.logDebug(`${span}: watch`), InputFeed.watchWith(feed, makeHandle, handlers)), attributes), span, { attributes })
+
+/** `self` with its logs annotated with `attributes`: as it is where there are none, which annotate nothing. */
+// #1124's PR 4, the fourth speed pass: an empty annotation updated the fiber's context going in and coming out, a
+// hover's every watch.
+const annotated = <A, E, R>(self: Effect.Effect<A, E, R>, attributes: Record<string, unknown>): Effect.Effect<A, E, R> => {
+  if (Rec.isEmptyRecord(attributes)) return self
+  return Effect.annotateLogs(self, attributes)
+}
 
 /**
  * A watch as a Stream (#318): each value offered and flushed inside the dispatch (ADR-0032), the

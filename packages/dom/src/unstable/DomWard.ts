@@ -362,7 +362,7 @@ const PAN_EVENTS: Readonly<Record<string, "panStart" | "pan" | "panEnd">> = { st
 /** A watch run in a Scope of the element's own, on the page, with its services (the Probe, for in view): closed at its stop. */
 const run = (page: Page, watch: Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>): (() => void) => {
   const scope = OwnerScope.open(page.runtime)
-  page.runtime.runSync(watch.pipe(Scope.provide(scope)))
+  page.runtime.runSync(Scope.provide(watch, scope))
   return () => OwnerScope.close(page.runtime, scope, END_FAILED)
 }
 

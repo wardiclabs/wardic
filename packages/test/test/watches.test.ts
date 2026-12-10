@@ -35,6 +35,8 @@
 //   its target starts from it, where the source says (`focusNow`): a focus that shows is told at once,
 //   one that doesn't only without `visible`, one inside the target not; with none there, or no
 //   `focusNow`, nothing is told until a focus.
+// - WT19 (#1124's PR 4, the fourth speed pass): a watch's start is logged at Debug, annotated with its
+//   attributes where it has some (a focus's), and with none where it has none (a hover's).
 import * as DragActivity from "@wardic/core/DragActivity"
 import * as InputSource from "@wardic/core/InputSource"
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
@@ -48,6 +50,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
+import * as References from "effect/References"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
@@ -394,4 +397,24 @@ it.effect("WT16: a focus watch begun with the focus already on its target starts
     expect(yield* toldAtStart(saying({ ...shown, fromTarget: false }), {}), "a focus inside it").toEqual([false])
     expect(yield* toldAtStart(saying(undefined), {}), "none there").toEqual([])
     expect(yield* toldAtStart(input.layer, {}), "no focusNow").toEqual([])
+  }))
+
+it.effect("WT19: a watch's start is logged at Debug, annotated with its attributes where it has some, and with none where it has none", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const logged: Array<{ readonly message: string; readonly annotations: Record<string, unknown> }> = []
+    const logger = Logger.make(({ message, fiber }) => {
+      const said = String((message as ReadonlyArray<unknown>)[0])
+      if (said.endsWith(": watch")) logged.push({ message: said, annotations: { ...fiber.getRef(References.CurrentLogAnnotations) } })
+    })
+    yield* Effect.gen(function* () {
+      const hover = yield* opened(Recognizer.watchHover("el", { on: () => undefined }))
+      const focus = yield* opened(Recognizer.watchFocus("el", { visible: true }, { on: () => undefined }))
+      yield* Scope.close(hover, Exit.void)
+      yield* Scope.close(focus, Exit.void)
+    }).pipe(Effect.provide(Layer.mergeAll(input.layer, Logger.layer([logger]), Layer.succeed(References.MinimumLogLevel, "Debug"))))
+    expect(logged).toEqual([
+      { message: "wardic.hover: watch", annotations: {} },
+      { message: "wardic.focus: watch", annotations: { visibleOnly: true, within: false } },
+    ])
   }))
