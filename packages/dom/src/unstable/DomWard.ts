@@ -13,9 +13,11 @@
  * - **Its words** are the DOM's (`DomWords`): `style`, `props`, the callbacks.
  * - **Each element's setup:** its Live values in `style`, where each key starts, its writes through the
  *   gate with its `onUpdate` and its Appear handoff, and what its spine takes of the page's own.
- * - **Its gestures:** hover, press, focus, in view and pan, each through its Feature, loaded from inside
- *   the ward the first time one needs it where the provider doesn't give it. Its `ready` is told once
- *   every Feature its ward asks for is there.
+ * - **Its gestures:** hover, press, focus, in view and pan, each through its Feature: the ward's own, or
+ *   the provider's. A ward its binding gives the Features' loads ({@link LOADS}) brings one neither gives
+ *   from inside the ward, the first time one needs it; any other has only what it's given, and development
+ *   says once a page what it lacks ({@link LayerOptions}' `missing`). Its `ready` is told once every Feature
+ *   its ward asks for is there, or nothing more is coming.
  * - **A callback in its runes** (`onHoverStart`, `onTap`…) hears its gesture's events, as Motion's are
  *   called; one that throws is reported, and the gesture goes on.
  * - **Off show,** an element is `display: none`, and on show again as it was.
@@ -45,6 +47,7 @@ import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
 import * as Spans from "@wardic/core/Spans"
 import * as Imperative from "@wardic/core/unstable/Imperative"
+import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as CoreReport from "@wardic/core/unstable/Report"
@@ -137,6 +140,15 @@ export interface Given {
    */
   readonly features?: Feature.FeatureSection | undefined
   /**
+   * How it brings a Feature it needs that neither its own Features nor the provider's give: each one's load
+   * ({@link LOADS}), started the first time a ward on the page asks for it. Where it isn't given, it brings
+   * none: a key whose Feature it doesn't have does nothing, and development says so ({@link LayerOptions}'
+   * `missing`).
+   */
+  // #1124's PR 4, Q16 (b): a `makeWard`'s wards are given none, as `wardWith`'s brought none, so its app ships
+  // none of the loads; the hooks' `createWard` gives them.
+  readonly loads?: Loads | undefined
+  /**
    * Whether its leave tells the page's layout as it pops and goes, read each time: a presence that took it
    * and says its leaving values affect no layout tells none. Told where none is given.
    */
@@ -214,9 +226,17 @@ const keysTakenOf = (element: object): boolean => UndefinedOr.match(givenOf(elem
 
 // --- Its gestures --------------------------------------------------------------
 
-/** Each Feature a ward may bring for itself: a bundler gives each a chunk of its own, fetched when its load first runs. */
-// Its copy in `@wardic/solid`'s hooks/auto.ts (`LOADS`) is deleted with PR 4's switch (#1124).
-const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout" | "colors", Feature.FeatureLoad>> = {
+/** The load of each Feature a ward may bring for itself. */
+export type Loads = Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "drag" | "layout" | "colors", Feature.FeatureLoad>>
+
+/**
+ * Each Feature a ward may bring for itself, for a binding to give the wards that bring their own
+ * (`Given.loads`): a bundler gives each a chunk of its own, fetched when its load first runs. An app that
+ * gives it to none of its wards ships none of the loads.
+ */
+// Its copy in `@wardic/solid`'s hooks/auto.ts (`LOADS`) is deleted with PR 4's switch (#1124). #1124's PR 4, Q16
+// (b): given to a ward, not read by `DomWard` itself, which kept the loads and Vite's preload helper in every app.
+export const LOADS: Loads = {
   hover: () => import("./features/Hover.ts").then((m) => m.hover),
   press: () => import("./features/Press.ts").then((m) => m.press),
   focus: () => import("./features/Focus.ts").then((m) => m.focus),
@@ -228,13 +248,14 @@ const LOADS: Readonly<Record<"hover" | "press" | "focus" | "inView" | "pan" | "d
 }
 
 /** A Feature a ward may bring for itself. */
-type Loaded = keyof typeof LOADS
+type Loaded = keyof Loads
 
 /** A gesture word whose Feature a ward watches through. */
 type Gesture = Exclude<Loaded, "layout" | "colors">
 
-/** Whether `word` is one a ward watches through its Feature. */
-const isGesture = (word: Ward.Word): word is Gesture => Predicate.hasProperty(LOADS, word)
+/** Whether `word` is one a ward watches through its Feature: one it has a watch for. */
+// #1124's PR 4, Q16 (b): read off the watches, not the loads, which an app none of whose wards brings its own ships none of.
+const isGesture = (word: Ward.Word): word is Gesture => Predicate.hasProperty(WATCHES, word)
 
 /** A load of a Feature a ward asked for that failed: reported once, and the gesture stays off. */
 const LOAD_FAILED = "wardic.features: a load of a Feature a ward asked for failed; its gesture stays off"
@@ -255,7 +276,8 @@ const ASKED = new WeakMap<Feature.FeatureRegistry, Map<Loaded, Feature.Own>>()
 
 /**
  * `word`'s Feature for a ward on `page`: its own Features' where its binding gave it some, else the
- * provider's, else one the page's wards brought, its load started the first time one asks for it.
+ * provider's, else, for a ward given the loads, one the page's wards brought, its load started the first
+ * time one asks for it. A ward given none has the first two alone.
  */
 const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): Context.Context<never> => {
   const own = given.features
@@ -267,11 +289,13 @@ const servicesOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity,
   }
   const provided = page.features.services()
   if (GestureFeatures.hasService(provided, keyOf(word))) return provided
-  return broughtOf(page, word, reactivity).services()
+  const loads = given.loads
+  if (Predicate.isUndefined(loads)) return provided
+  return broughtOf(page, word, reactivity, loads).services()
 }
 
-/** `word`'s Feature as the page's wards bring it: its load started the first time one asks for it. */
-const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity): Feature.Own => {
+/** `word`'s Feature as the page's wards bring it, by `loads`: its load started the first time one asks for it. */
+const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, loads: Loads): Feature.Own => {
   const asked = UndefinedOr.match(ASKED.get(page.registry), {
     onDefined: identity,
     onUndefined: () => {
@@ -282,7 +306,7 @@ const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity):
   })
   const known = asked.get(word)
   if (Predicate.isNotUndefined(known)) return known
-  const own = Feature.ownOf(page.registry.build, LOADS[word], (cause) => page.runtime.runFork(CoreReport.failure(LOAD_FAILED, cause)), {
+  const own = Feature.ownOf(page.registry.build, loads[word], (cause) => page.runtime.runFork(CoreReport.failure(LOAD_FAILED, cause)), {
     reactivity,
     server: false,
     onCleanup: page.registry.onEnd,
@@ -293,12 +317,28 @@ const broughtOf = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity):
 
 /**
  * Whether `word`'s Feature is there for a ward, tracked: given, provided or brought, or its load over. A
- * load that failed counts, as its gesture stays off.
+ * load that failed counts, as its gesture stays off, and so does one a ward that brings none won't have, once
+ * no load that could give it is on its way.
  */
 const arrived = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, given: Given): boolean => {
   if (GestureFeatures.hasService(servicesOf(page, word, reactivity, given), keyOf(word))) return true
   if (ownPending(given)) return false
-  return !broughtOf(page, word, reactivity).pending()
+  const loads = given.loads
+  if (Predicate.isUndefined(loads)) return !page.features.pending()
+  return !broughtOf(page, word, reactivity, loads).pending()
+}
+
+/**
+ * Development's word, through `missing`, on `word`'s Feature, a `colour` among what needs it: told for a ward
+ * that brings none of its own, once no load that could give it is on its way. Nothing where `missing` isn't given.
+ */
+// #1124's PR 4, Q16 (b): `wardWith`'s word on a `makeWard`'s element missing one (#511, ADR-0067 decision 7).
+const sayMissing = (missing: Missing | undefined, page: Page, given: Given, word: Loaded, colour?: MissingColour): void => {
+  if (Predicate.isUndefined(missing)) return
+  if (Predicate.isNotUndefined(given.loads)) return
+  if (ownPending(given)) return
+  if (page.features.pending()) return
+  missing(word, colour)
 }
 
 /** Each page's Features its wards brought whose load is over, landed or failed: by their words, never pending again. */
@@ -708,15 +748,35 @@ const gestureSettledOf =
     if (ownPending(own)) return false
     if (page.features.pending()) return false
     if (GestureFeatures.hasService(servicesOf(page, word, reactivity, own), keyOf(word))) return true
-    return !broughtOf(page, word, reactivity).pending()
+    const loads = own.loads
+    // One that brings none has what it has for good.
+    if (Predicate.isUndefined(loads)) return true
+    return !broughtOf(page, word, reactivity, loads).pending()
   }
 
 /**
- * `word`'s watcher on `page`, tracked: none while its Feature isn't there. Each service's watcher is made once on
- * `page`, and runs its watches on `page`'s runtime: a ward's watch on its code sees the same watcher until another
- * arrives.
+ * Development's word on `word`'s missing Feature, for a ward that brings none of its own: a watcher that watches
+ * nothing and says so as it starts on its Subject, a drag's only where its config drags (a press's listener asks
+ * for its drag too, to hear a drag take it over). Made at each read, so one started before a load of its own
+ * Features landed starts again, and says it then. None where no word is given, or for a ward that brings its own.
  */
-const gestureOf = (page: Page, reactivity: Reactivity.Reactivity) => {
+// #1124's PR 4, Q16 (b): `wardWith` said a drag's where its `drag` gave an axis, each gesture's where its config or a
+// listener wanted it.
+const missingWatcher = (missing: Missing | undefined, page: Page, given: Given, word: Gesture): Ward.Watcher | undefined => {
+  if (Predicate.isUndefined(missing)) return undefined
+  if (Predicate.isNotUndefined(given.loads)) return undefined
+  return (_subject, _feed, config) => {
+    if (word !== "drag" || isDragged((config() as PageConfig).drag)) sayMissing(missing, page, given, word)
+    return constVoid
+  }
+}
+
+/**
+ * `word`'s watcher on `page`, tracked: none while its Feature isn't there, but development's word on it for a ward
+ * that brings none of its own (`missing`). Each service's watcher is made once on `page`, and runs its watches
+ * on `page`'s runtime: a ward's watch on its code sees the same watcher until another arrives.
+ */
+const gestureOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missing | undefined) => {
   // #1124's PR 4, Q37: the page's own, held by the Environment built over it, each watcher held weakly by its
   // Feature's service. A cache at module scope, of every page's and keyed by the service alone, handed a second page
   // the first page's watchers where a Feature's service is one value every page's build gives (in view's): its
@@ -725,13 +785,14 @@ const gestureOf = (page: Page, reactivity: Reactivity.Reactivity) => {
   const watchers = new WeakMap<object, Ward.Watcher>()
   return (word: Ward.Word, given: unknown): Reactivity.Accessor<Ward.Watcher | undefined> => {
     if (!isGesture(word)) return constUndefined
+    const own = asGiven(given)
     return () => {
-      const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), keyOf(word)) as object | undefined
-      if (Predicate.isUndefined(service)) return undefined
+      const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity, own), keyOf(word)) as object | undefined
+      if (Predicate.isUndefined(service)) return missingWatcher(missing, page, own, word)
       return UndefinedOr.match(watchers.get(service), {
         onDefined: identity,
         onUndefined: () => {
-          const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), InputSource.InputSource))
+          const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity, own), InputSource.InputSource))
           watchers.set(service, made)
           return made
         },
@@ -835,7 +896,7 @@ const registeredOf = (template: WardConfig.WardConfig["transformTemplate"], give
 
 /** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
 const setupOf =
-  (page: Page, reactivity: Reactivity.Reactivity, commits: Commits) =>
+  (page: Page, reactivity: Reactivity.Reactivity, commits: Commits, missing: Missing | undefined) =>
   (subject: object, at: Ward.SetupAt): Ward.SubjectSetup => {
     const element = subject as HTMLElement
     const view = (): PageConfig => at.config() as PageConfig
@@ -862,7 +923,7 @@ const setupOf =
       projected: () => held.projected,
       dragAxis: () => held.dragAxis,
     }
-    const layout = layoutOf(page, reactivity, state, view, at, commits)
+    const layout = layoutOf(page, reactivity, state, view, at, commits, missing)
     const ready = readinessOf(page, reactivity, element, at, given, view)
     const popping = poppingOf(page, at.reactivity, element, view, UndefinedOr.match(given.affectsLayout, { onUndefined: () => constTrue, onDefined: identity }))
     const stopInput = inputOf(page, reactivity, element, given, at.reactivity)
@@ -999,7 +1060,7 @@ const liftedOf = (given: unknown): (() => boolean) | undefined => {
 }
 
 /** An element's layout: its node joined once its spine is made and the `layout` Feature is there, its `layoutDependency` followed. */
-const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits) => {
+const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$, view: () => PageConfig, at: Ward.SetupAt, commits: Commits, missing: Missing | undefined) => {
   const stops: Array<() => void> = []
   const own = asGiven(at.given)
   const join = (): void => {
@@ -1057,10 +1118,13 @@ const layoutOf = (page: Page, reactivity: Reactivity.Reactivity, state: Element$
     state.whenNode = undefined
     if (Predicate.isNotUndefined(waiting)) waiting()
   }
-  // `layout` code that arrives late: the node joined as it lands.
+  // `layout` code that arrives late: the node joined as it lands. For a ward that brings none of its own, development's
+  // word where none is coming (#1124's PR 4, Q16 (b)).
   const landed = (): boolean => {
     if (!Feature.wantsLayoutNode(view())) return false
-    return Predicate.isNotUndefined(projectionOf(page, reactivity, own))
+    if (Predicate.isNotUndefined(projectionOf(page, reactivity, own))) return true
+    sayMissing(missing, page, own, "layout")
+    return false
   }
   // What its runes give, or may give once a slot fills: a part's keys are its own as it's made (PR 4's Q20), so
   // an element whose runes give no layout key never has a node, and one with no `layoutDependency` never
@@ -1309,6 +1373,29 @@ export interface LayerOptions {
    * callback asks for no gesture: a ward's `while` keys, its `drag`, its reads and its listeners still do.
    */
   readonly callbacks?: boolean | undefined
+  /**
+   * Development's word on a Feature a ward needs and can't have: one its binding gave it no loads to bring
+   * (`Given.loads`), that neither its own Features nor the provider's give, with no load of theirs on its way.
+   * Told the Feature each time a ward finds it missing: the binding's to say, in its own words, once a page as it
+   * says its others. Where it isn't given, as in a production build, nothing is said, and the key does nothing.
+   */
+  readonly missing?: Missing | undefined
+}
+
+/**
+ * Development's word on a Feature a ward needs and can't have: the Feature (a gesture's, `layout` or `colors`),
+ * and for `colors` the colour that needed it. The binding words it, so an app ships none of the words.
+ */
+export type Missing = (feature: keyof Loads, colour?: MissingColour) => void
+
+/**
+ * A colour that needed `colors`: as a target shows it, or, at an end of a leg, with its key and its value as
+ * written (a `var()` that resolved to it, or the colour itself).
+ */
+export interface MissingColour {
+  readonly colour: string
+  readonly key?: string | undefined
+  readonly written?: string | undefined
 }
 
 /** What a binding that builds the Environment by hand gives it. */
@@ -1331,17 +1418,66 @@ const hasColors = (page: Page, given: Given): boolean => {
 
 /**
  * A target that shows a colour only the `colors` Feature reads asks for it, the first time one does: a
- * colour an accessor gives later among them, which no check of the runes as written sees.
+ * colour an accessor gives later among them, which no check of the runes as written sees. A ward that brings
+ * none of its own asks for nothing, and development says so where the page can't read it (`missing`).
  */
-// The hooks' `targeted` (#1106).
+// The hooks' `targeted` (#1106). #1124's PR 4, Q16 (b): `wardWith`'s word on a colour of a `makeWard`'s element.
 const targetedOf =
-  (page: Page, reactivity: Reactivity.Reactivity) =>
+  (page: Page, reactivity: Reactivity.Reactivity, missing: Missing | undefined) =>
   (values: Values.Values, given: unknown): void => {
     const own = asGiven(given)
     if (hasColors(page, own)) return
     if (!Rec.some(values as Readonly<Record<string, unknown>>, isWideGamut)) return
-    servicesOf(page, "colors", reactivity, own)
+    if (Predicate.isNotUndefined(own.loads)) {
+      servicesOf(page, "colors", reactivity, own)
+      return
+    }
+    if (Predicate.isUndefined(missing)) return
+    const unread = Feature.unreadColorIn(values as Readonly<Record<string, unknown>>)
+    if (Predicate.isUndefined(unread)) return
+    sayMissing(missing, page, own, "colors", { colour: unread })
   }
+
+/** The loads a Subject's ward was given: none where it brings no Feature of its own. Per Subject at its make (#540): statements. */
+const loadsOf = (subject: object): Loads | undefined => {
+  const given = GIVEN.get(subject)
+  if (Predicate.isUndefined(given)) return undefined
+  return given.loads
+}
+
+/**
+ * The page's Variable values, a Subject's telling a colour only the `colors` Feature reads at an end of a leg:
+ * where its ward brings its own, the colour asks for `colors`, and says it's coming, so its leg holds for it; where
+ * it brings none, development says so (`missing`), and the pair is a Discrete pair.
+ */
+// #1106 (a hooks ward's), and #1124's PR 4, Q16 (b): `wardWith`'s `withUnreadColorWord` on a `makeWard`'s element.
+const variableValuesOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missing | undefined): VariableValues.Shape => {
+  // Each table of loads' rules, made at its first Subject: one a binding gives.
+  const bringing = new WeakMap<Loads, VariableValues.Shape>()
+  const bringingBy = (loads: Loads): VariableValues.Shape => {
+    const known = bringing.get(loads)
+    if (Predicate.isNotUndefined(known)) return known
+    const made = Feature.tellingUnreadColors(page.variableValues, () => {
+      broughtOf(page, "colors", reactivity, loads)
+      return true
+    })
+    bringing.set(loads, made)
+    return made
+  }
+  return {
+    ...page.variableValues,
+    values: (subject) => {
+      const loads = loadsOf(subject)
+      if (Predicate.isNotUndefined(loads)) return bringingBy(loads).values(subject)
+      if (Predicate.isUndefined(missing)) return page.variableValues.values(subject)
+      const given = givenOf(subject)
+      return Feature.tellingUnreadColors(page.variableValues, (key, colour, written) => {
+        sayMissing(missing, page, given, "colors", { colour, key, written })
+        return false
+      }).values(subject)
+    },
+  }
+}
 
 /** No `initial`: core's read has given its own already. */
 const NO_INITIAL: Values.Values = {}
@@ -1414,19 +1550,16 @@ const environmentWith = (page: Page, options: Options, driving: Driving): Ward.E
     ownValues: page.ownValues,
     measuredPairs: page.measuredPairs,
     // A Variable value's colour only `colors` reads asks for it, and says it's coming: its leg holds for it (#1106).
-    variableValues: Feature.tellingUnreadColors(page.variableValues, () => {
-      servicesOf(page, "colors", options.reactivity, {})
-      return true
-    }),
+    variableValues: variableValuesOf(page, options.reactivity, options.missing),
     words: DomWords.words,
     reactivity: options.reactivity,
-    setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
-    gesture: gestureOf(page, options.reactivity),
+    setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity }), options.missing),
+    gesture: gestureOf(page, options.reactivity, options.missing),
     gestureSettled: gestureSettledOf(page, options.reactivity),
     // Its callbacks ask for their gestures only where it calls them (#1124's PR 4, Q34): its `drag` alone where not.
     wants: Bool.match(calls, { onTrue: () => wantsOf, onFalse: () => dragWantsOf }),
     wantsKeys: Bool.match(calls, { onTrue: () => WANTS_KEYS, onFalse: () => DRAG_ASKS }),
-    targeted: targetedOf(page, options.reactivity),
+    targeted: targetedOf(page, options.reactivity, options.missing),
     // Off, a binding's that hears gestures through its wards' events alone (Solid 2's, #1124's PR 4 Q1).
     callbacks: Bool.match(calls, { onTrue: () => CALLBACKS, onFalse: constUndefined }),
     animate: driving(page),
@@ -1447,7 +1580,7 @@ const layerWith = (page: Page, options: LayerOptions, driving: Driving): Layer.L
     Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity
       const diagnostics = yield* WardDiagnostics.WardDiagnostics
-      return environmentWith(page, { reactivity, diagnostics, commits: options.commits, callbacks: options.callbacks }, driving)
+      return environmentWith(page, { reactivity, diagnostics, commits: options.commits, callbacks: options.callbacks, missing: options.missing }, driving)
     }),
   )
 

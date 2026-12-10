@@ -91,6 +91,12 @@ export const HANDED_NOTHING: Leaving = { forget: constVoid, drop: constVoid, let
 export interface CoreWardOptions {
   /** Its own Features, read before the page's: a `makeWard`'s, given at once. None for `createWard`'s, whose ward brings its own. */
   readonly features?: Feature.FeatureSection | undefined
+  /**
+   * The loads it brings a Feature it uses by, one the page doesn't give: `createWard`'s. None for a `makeWard`'s,
+   * which has its own Features alone, and says in development what it lacks.
+   */
+  // #1124's PR 4, Q16 (b).
+  readonly loads?: DomWard.Loads | undefined
   /** Told each element it's handed, with the ward: what a leaving row finds inside its own. */
   readonly handed: (element: HTMLElement, ward: object) => void
   /** Told, in development, that an element's props read its `style`. */
@@ -992,6 +998,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   const given: { -readonly [K in keyof DomWard.Given]: DomWard.Given[K] } = {
     layoutGroup,
     features: options.features,
+    loads: options.loads,
     // Its presence's word, where one took it, or its list's: a value or a row that leaves tells the layout nothing where it says so.
     affectsLayout: () => UndefinedOr.match(takerOf(held), { onUndefined: () => true, onDefined: (by) => by.affectsLayout }),
     // Its start is its spread's: the server's markup as the page hydrates, else its Starting style until its first

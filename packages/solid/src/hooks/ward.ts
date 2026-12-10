@@ -38,6 +38,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
 import * as Report from "@wardic/dom/Report"
+import * as DomWard from "@wardic/dom/unstable/DomWard"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
@@ -1582,6 +1583,12 @@ export interface Begun {
    * for one whose binding sets some of them itself and takes its own config's for those.
    */
   readonly make?: ((config: WardConfig, internal: WardInternals, propKeys: PropKeys) => Ward) | undefined
+  /**
+   * The loads a ward of it on core's ward brings a Feature its runes use by, where the page doesn't give it:
+   * {@link auto}'s. Left out, as a `makeWard`'s, it has the Features it's given alone.
+   */
+  // #1124's PR 4, Q16 (b).
+  readonly loads?: DomWard.Loads | undefined
 }
 
 /** The binding's ward of `config`: `begun`'s own maker's, else a plain ward. */
@@ -1949,8 +1956,11 @@ const holdOn =
 // ward the hooks keep nothing of.
 shareMembers(SHARED)
 
-/** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
-export const fixed = (kind: WardInternals): (() => Begun) => {
+/**
+ * A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. With `loads`, a
+ * ward on core's ward brings by them a Feature it uses that the page doesn't give: {@link auto}'s.
+ */
+export const fixed = (kind: WardInternals, loads?: DomWard.Loads): (() => Begun) => {
   const instance = kind.instance
   // A server's ward hears nothing, and one with no Features of its own (a Reorder's row) is left as it is.
   const made = (ward: Ward): Ward => {
@@ -1959,7 +1969,7 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
     return withOwnEvents(ward, constVoid, instance)
   }
   // Once for every ward made with them: whether an element enters afresh is asked of the ward itself.
-  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh, leaving: saidLeaving }, config: constVoid, made }
+  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh, leaving: saidLeaving }, config: constVoid, made, loads }
   return () => begun
 }
 
@@ -1992,10 +2002,11 @@ const saidLeaving = (ward: object): boolean => {
 
 /**
  * The Features of a hooks ward that brings its own (`createWard`'s, `createWards`'): none given, since core's ward
- * asks for each as its config does (`DomWard`).
+ * asks for each as its config does (`DomWard`), by dom's loads.
  */
 // #1124's PR 4, step 6: every hooks ward is core's ward's, which brings its own; `auto.ts`'s asking went with them.
-export const auto: () => Begun = /*#__PURE__*/ fixed(SLIM)
+// Q16 (b): the loads are `auto`'s alone, so an app that makes its wards with a `makeWard` ships none of them.
+export const auto: () => Begun = /*#__PURE__*/ fixed(SLIM, DomWard.LOADS)
 
 /**
  * What a presence takes a ward by (`createPresence(ward, value)`): how it gives the ward its word on
@@ -3022,6 +3033,7 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
   const projection = useBuiltProjection()
   const options: CoreWardOptions = {
     features: ownFeaturesOf(begin),
+    loads: begin().loads,
     handed: handedOnCore,
     styled: styledOnCore,
     leaving: leavingOnCore(projection),

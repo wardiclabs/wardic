@@ -12,7 +12,8 @@
  * - **No callbacks:** Solid 2's wards hear their gestures through `on` and `next` alone, so a rune's
  *   `onHoverStart`, `onTap` and the rest are called by none of them.
  * - **In development** (Solid's `DEV`), a ward's checks, each it finds a warning on the runtime's reporter,
- *   Solid's channel: none throws. A production build ships none.
+ *   Solid's channel: none throws. And its word on a Feature a `makeWard`'s ward uses and wasn't given,
+ *   `WARDIC_FEATURE_MISSING` once a provider, as a `w.*` element's. A production build ships neither.
  *
  * Client-only: a server makes no ward, and writes each element's start (`DomWard.starting`).
  *
@@ -26,17 +27,21 @@ import type * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
-import type * as Feature from "@wardic/dom/unstable/Feature"
+import * as Feature from "@wardic/dom/unstable/Feature"
+import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Iter from "effect/Iterable"
 import * as Layer from "effect/Layer"
+import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { createEffect, createRoot, createSignal, DEV, getOwner, type Owner, runWithOwner } from "solid-js"
 import { fromWardicContext, useFeatureSection } from "./provider.tsx"
 import { reducedMotionWith, type WardicContextValue } from "./runtime.ts"
 import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, reactivityIn, untracked } from "./solid-reactivity.ts"
+import { warnMissing } from "./ward.tsx"
 
 /** A runtime's ward context: what its wards are made with, and how its binding tells a commit. */
 export interface WardContext {
@@ -113,6 +118,31 @@ const bindingOf = (reactivity: Reactivity.Reactivity, runtime: WardicContextValu
   return given
 }
 
+/**
+ * Development's word on a Feature a ward uses that it can't have (a `makeWard`'s, which brings none of its own):
+ * `wardWith`'s, `WARDIC_FEATURE_MISSING` once a provider, in its words. A plain `if`, so a production build drops
+ * it and them.
+ */
+// #1124's PR 4, Q16 (b).
+const missingOf = (registry: Feature.FeatureRegistry): DomWard.Missing | undefined => {
+  if (DEV) return (feature, colour) => warnMissing(registry, feature, missingWhat(feature, colour))
+  return undefined
+}
+
+/**
+ * What needed a missing Feature, in `wardWith`'s words: a colour, as a target shows it or as a leg met it, the
+ * layout props, or the gesture's keys and events.
+ */
+const missingWhat = (feature: Parameters<DomWard.Missing>[0], colour: DomWard.MissingColour | undefined): string => {
+  if (Predicate.isNotUndefined(colour)) {
+    if (Predicate.isUndefined(colour.key)) return `The colour \`${colour.colour}\``
+    return Feature.unreadColorWhat(colour.key, colour.colour, UndefinedOr.match(colour.written, { onUndefined: () => colour.colour, onDefined: identity }))
+  }
+  if (feature === "layout") return Feature.LAYOUT_PROPS
+  if (feature === "colors") return "A colour"
+  return GestureFeatures.GESTURE_WORDS[feature]
+}
+
 /** `value`'s ward context, made. */
 const resolved = (value: WardicContextValue, section: Feature.FeatureSection): WardContext => {
   const owner = ownerOf(value.features)
@@ -132,7 +162,9 @@ const resolved = (value: WardicContextValue, section: Feature.FeatureSection): W
   }
   // PR 4's Q1 (ADR-0078 decision 13): Solid 2's rule, as `wardWith` has it. Undriven (Q14): the hooks drive no
   // ward from outside (decision 12), so an app ships none of the page's animation from code for them.
-  const environment = DomWard.layerUndriven(page, { commits: commits.feed, callbacks: false }).pipe(Layer.provideMerge(bindingOf(reactivity, value.runtime)))
+  const environment = DomWard.layerUndriven(page, { commits: commits.feed, callbacks: false, missing: missingOf(value.features) }).pipe(
+    Layer.provideMerge(bindingOf(reactivity, value.runtime)),
+  )
   // Its layers hold nothing to end: built in a Scope of their own, which nothing closes.
   const context = Effect.runSync(Layer.build(environment).pipe(Scope.provide(Scope.makeUnsafe())))
   return { context, commit: commits.commit }

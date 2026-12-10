@@ -165,8 +165,11 @@ const missingMessage = (feature: string, what: string): string =>
     `which this element's WardicProvider doesn't have. Add it: \`import { ${feature} } from "${ENTRY}"\`, then \`<WardicProvider features={[${feature}]}>\`, or give it to \`makeWard({ features })\`.`,
   )
 
-/** Development's word on a missing Feature, once a provider, as its coded diagnostic (solid-next). */
-const warnMissing = (registry: Feature.FeatureRegistry, feature: string, what: string): void =>
+/**
+ * Development's word on a missing Feature, once a provider, as its coded diagnostic (solid-next). Internal:
+ * what a `makeWard`'s ward on core's ward says too (`ward-context.ts`).
+ */
+export const warnMissing = (registry: Feature.FeatureRegistry, feature: string, what: string): void =>
   registry.warnOnce(feature, missingMessage(feature, what), "WARDIC_FEATURE_MISSING")
 
 /** A ward's config values: the element's motion, and its `style`. */

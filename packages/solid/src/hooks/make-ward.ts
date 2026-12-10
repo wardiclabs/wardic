@@ -63,8 +63,11 @@ export type MakeWardOptions<F> = MakeWardSettings & {
    * The Features every ward, row and element it makes brings, wherever it's made: one, or a list, a
    * load among them (`() => import("./drag.ts").then((m) => m.drag)`). Given at once, they're in the
    * module's own bundle. Always given: the hooks with nothing given are the package's own `createWard`,
-   * each ward bringing what its own config uses, so a `makeWard` never ships that loading.
+   * each ward bringing what its own config uses, so a `makeWard` never ships that loading. A key whose
+   * Feature isn't among them, nor a provider's above, does nothing, and development says so once
+   * (`WARDIC_FEATURE_MISSING`), naming the Feature to add.
    */
+  // #1124's PR 4, Q16 (b): as `wardWith`'s elements had it; core's ward brought it from the switch until then.
   readonly features: F
   /** {@link elements}, for a `w` whose elements bring the same Features. */
   readonly elements?: Elements | undefined
