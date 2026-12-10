@@ -45,7 +45,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D35), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D36), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1320,5 +1320,71 @@ describe("D35: whether a gesture's code is settled", () => {
     pointerOver(element)
     expect(ward.hovering()).toBe(true)
     pointerOut(element)
+  })
+})
+
+describe("D36: callbacks on a layer that calls none", () => {
+  /** Runes of callbacks alone, one for each gesture a callback may ask for. */
+  const callbacksOnly = () => ({ onHoverStart: constVoid, onTap: constVoid, onPanStart: constVoid, onViewportEnter: constVoid })
+  /** The gestures a callback may ask for, by their Features' keys. */
+  const KEYS: ReadonlyArray<Context.Key<unknown, unknown>> = [Keys.HoverGesture, Keys.PressGesture, Keys.PanGesture, Keys.InViewGesture]
+  /** Whether the page's wards brought each of {@link KEYS}' Features, once the loads they started are over. */
+  const brought = async (h: ReturnType<typeof harness>): Promise<ReadonlyArray<boolean>> => {
+    for (let i = 0; i < 50; i++) {
+      await h.frames(1)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (KEYS.every((key) => GestureFeatures.hasService(h.page.registry.built(), key))) break
+    }
+    return KEYS.map((key) => GestureFeatures.hasService(h.page.registry.built(), key))
+  }
+
+  it("a ward whose runes give callbacks alone, on the hooks' layer, asks for no gesture: none of their code is brought", async () => {
+    const h = harness([], { callbacks: false }, DomWard.layerUndriven)
+    Ward.attachUnsafe(DomWard.makeUnsafe(callbacksOnly(), h.context), box())
+    expect(await brought(h)).toEqual([false, false, false, false])
+  })
+
+  it("on a layer that calls them, each asks for its gesture: its code brought", async () => {
+    const h = harness()
+    Ward.attachUnsafe(DomWard.makeUnsafe(callbacksOnly(), h.context), box())
+    expect(await brought(h)).toEqual([true, true, true, true])
+  })
+
+  it("on the hooks' layer, a read and a listener still ask: the press a read asks for, and the hover a listener does", async () => {
+    const h = harness([], { callbacks: false }, DomWard.layerUndriven)
+    const ward = DomWard.makeUnsafe(callbacksOnly(), h.context)
+    Ward.attachUnsafe(ward, box())
+    ward.pressing()
+    Ward.on(ward, "hoverStart", constVoid)
+    expect(await brought(h)).toEqual([true, true, false, false])
+  })
+
+  it("on the hooks' layer, a `drag` still asks for its gesture", async () => {
+    const h = harness([], { callbacks: false }, DomWard.layerUndriven)
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: true, onTap: constVoid }, h.context), box())
+    for (let i = 0; i < 50; i++) {
+      await h.frames(1)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture)) break
+    }
+    expect(GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture), "its drag brought").toBe(true)
+    expect(GestureFeatures.hasService(h.page.registry.built(), Keys.PressGesture), "no press for its `onTap`").toBe(false)
+  })
+
+  it("on the hooks' layer, a `drag` read live asks for its gesture as it turns on", async () => {
+    const h = harness([], { callbacks: false }, DomWard.layerUndriven)
+    let on = false
+    const dragged = (): boolean => on
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: dragged, onTap: constVoid }, h.context), box())
+    await h.frames(2)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture), "none while it's off").toBe(false)
+    on = true
+    for (let i = 0; i < 50; i++) {
+      await h.frames(1)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture)) break
+    }
+    expect(GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture), "brought as it turns on").toBe(true)
   })
 })

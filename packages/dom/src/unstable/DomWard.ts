@@ -1093,8 +1093,11 @@ const CALLBACK_ASKS: ReadonlyArray<readonly [string, Ward.Word]> = [
   ["onViewportLeave", "inView"],
 ]
 
+/** The key a ward's `drag` asks for its gesture by. */
+const DRAG_ASKS: ReadonlyArray<readonly [string, Ward.Word]> = [["drag", "drag"]]
+
 /** The keys {@link wantsOf} reads, each with the word it may ask for. */
-const WANTS_KEYS: ReadonlyArray<readonly [string, Ward.Word]> = [...CALLBACK_ASKS, ["drag", "drag"]]
+const WANTS_KEYS: ReadonlyArray<readonly [string, Ward.Word]> = [...CALLBACK_ASKS, ...DRAG_ASKS]
 
 /** The gestures a page ward's own words ask for, its callbacks and its `drag`: none until a key is there. */
 // 3b's Q22.
@@ -1108,6 +1111,23 @@ const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
   return Arr.append(asked, "drag")
 }
 
+/** A drag's word alone. */
+const DRAGGED: ReadonlyArray<Ward.Word> = ["drag"]
+
+/** No word. */
+const NO_WORDS: ReadonlyArray<Ward.Word> = []
+
+/**
+ * The gestures a page ward's own words ask for where its Environment calls no callbacks: its `drag`'s alone.
+ * A callback there hears nothing, so it asks for nothing.
+ */
+// #1124's PR 4, the fifth speed pass (Q34): Solid 2's hooks call no callback (PR 4's Q1), and each callback key
+// asked for its gesture all the same, its watch started and its code brought.
+const dragWantsOf = (config: object): ReadonlyArray<Ward.Word> => {
+  if (!isDragged((config as Readonly<Record<string, unknown>>).drag)) return NO_WORDS
+  return DRAGGED
+}
+
 // --- The Environment -----------------------------------------------------------
 
 /** What the page's binding says of its own: when its renders commit, and whether its wards call a rune's callbacks. */
@@ -1117,7 +1137,8 @@ export interface LayerOptions {
   /**
    * Whether a rune's callbacks (`onHoverStart`, `onTap`, `onLayoutAnimationComplete`…) are called as their
    * events are told, as Motion's are: true where not said. A binding whose wards hear gestures through their
-   * events alone says false, and its wards call none; each event is still told to its listeners.
+   * events alone says false, and its wards call none; each event is still told to its listeners. There a
+   * callback asks for no gesture: a ward's `while` keys, its `drag`, its reads and its listeners still do.
    */
   readonly callbacks?: boolean | undefined
 }
@@ -1214,6 +1235,7 @@ const undriven: Driving = () => UNDRIVEN
 // #1124's PR 4, Q14: how its elements are animated from code is the layer's to say, so an app whose wards nothing
 // drives from code (Solid 2's hooks, ADR-0078 decision 12) ships none of dom's Imperative animation.
 const environmentWith = (page: Page, options: Options, driving: Driving): Ward.EnvironmentShape => {
+  const calls = options.callbacks !== false
   return {
     runtime: page.runtime,
     gate: page.gate,
@@ -1233,11 +1255,12 @@ const environmentWith = (page: Page, options: Options, driving: Driving): Ward.E
     setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
     gesture: gestureOf(page, options.reactivity),
     gestureSettled: gestureSettledOf(page, options.reactivity),
-    wants: wantsOf,
-    wantsKeys: WANTS_KEYS,
+    // Its callbacks ask for their gestures only where it calls them (#1124's PR 4, Q34): its `drag` alone where not.
+    wants: Bool.match(calls, { onTrue: () => wantsOf, onFalse: () => dragWantsOf }),
+    wantsKeys: Bool.match(calls, { onTrue: () => WANTS_KEYS, onFalse: () => DRAG_ASKS }),
     targeted: targetedOf(page, options.reactivity),
     // Off, a binding's that hears gestures through its wards' events alone (Solid 2's, #1124's PR 4 Q1).
-    callbacks: Bool.match(options.callbacks === false, { onTrue: constUndefined, onFalse: () => CALLBACKS }),
+    callbacks: Bool.match(calls, { onTrue: () => CALLBACKS, onFalse: constUndefined }),
     animate: driving(page),
     restOf: restOfIn(page, options.reactivity),
     leave,
