@@ -695,28 +695,34 @@ const gestureSettledOf =
     return !broughtOf(page, word, reactivity).pending()
   }
 
-/** Each service's watcher, made once: a ward's watch on its code sees the same watcher until another arrives. */
-// Module state (#460, Q7): held weakly by each Feature's service.
-const WATCHERS = new WeakMap<object, Ward.Watcher>()
-
-/** `word`'s watcher on `page`, tracked: none while its Feature isn't there. */
-const gestureOf =
-  (page: Page, reactivity: Reactivity.Reactivity) =>
-  (word: Ward.Word, given: unknown): Reactivity.Accessor<Ward.Watcher | undefined> => {
+/**
+ * `word`'s watcher on `page`, tracked: none while its Feature isn't there. Each service's watcher is made once on
+ * `page`, and runs its watches on `page`'s runtime: a ward's watch on its code sees the same watcher until another
+ * arrives.
+ */
+const gestureOf = (page: Page, reactivity: Reactivity.Reactivity) => {
+  // #1124's PR 4, Q37: the page's own, held by the Environment built over it, each watcher held weakly by its
+  // Feature's service. A cache at module scope, of every page's and keyed by the service alone, handed a second page
+  // the first page's watchers where a Feature's service is one value every page's build gives (in view's): its
+  // watches ran on the first page's runtime, quiet or traced as that one was, reported there, and were over at
+  // their start once that page had ended.
+  const watchers = new WeakMap<object, Ward.Watcher>()
+  return (word: Ward.Word, given: unknown): Reactivity.Accessor<Ward.Watcher | undefined> => {
     if (!isGesture(word)) return constUndefined
     return () => {
       const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), keyOf(word)) as object | undefined
       if (Predicate.isUndefined(service)) return undefined
-      return UndefinedOr.match(WATCHERS.get(service), {
+      return UndefinedOr.match(watchers.get(service), {
         onDefined: identity,
         onUndefined: () => {
           const made = watcherOf(page, word, service, () => GestureFeatures.serviceIn(servicesOf(page, word, reactivity, asGiven(given)), InputSource.InputSource))
-          WATCHERS.set(service, made)
+          watchers.set(service, made)
           return made
         },
       })
     }
   }
+}
 
 // --- Each element's setup ------------------------------------------------------
 

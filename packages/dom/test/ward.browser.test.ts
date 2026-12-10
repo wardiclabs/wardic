@@ -32,7 +32,6 @@ import * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
 import { pan } from "@wardic/dom/unstable/features/Pan"
 import { press } from "@wardic/dom/unstable/features/Press"
 import * as ReorderInput from "@wardic/dom/unstable/ReorderInput"
-import * as Recognizer from "@wardic/core/Recognizer"
 import * as Spans from "@wardic/core/Spans"
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
@@ -1415,22 +1414,24 @@ describe("D36: callbacks on a layer that calls none", () => {
   })
 })
 
+/** A tracer that records each span's name, then opens it as Effect's default does. */
+const recording = (names: Array<string>): Tracer.Tracer =>
+  Tracer.make({
+    span(options) {
+      names.push(options.name)
+      return Tracer.nativeTracer.span(options)
+    },
+  })
+
+/** `layer`'s services, built. */
+const built = (layer: Layer.Layer<never>): Context.Context<never> => Effect.runSync(Layer.build(layer).pipe(Scope.provide(Scope.makeUnsafe())))
+
 describe("D37: a gesture's watch on a quiet page, and on one that traces or logs", () => {
   /** What a page's runtime is given past its Environment, and what it says: the spans it opens, the watches it logs. */
   interface Said {
     readonly names: Array<string>
     readonly logged: Array<string>
   }
-  /** A tracer that records each span's name, then opens it as Effect's default does. */
-  const recording = (names: Array<string>): Tracer.Tracer =>
-    Tracer.make({
-      span(options) {
-        names.push(options.name)
-        return Tracer.nativeTracer.span(options)
-      },
-    })
-  /** `layer`'s services, built. */
-  const built = (layer: Layer.Layer<never>): Context.Context<never> => Effect.runSync(Layer.build(layer).pipe(Scope.provide(Scope.makeUnsafe())))
   /** A logger that keeps each watch's log. */
   const keeping = (said: Said) =>
     Logger.make(({ message }) => {
@@ -1443,10 +1444,7 @@ describe("D37: a gesture's watch on a quiet page, and on one that traces or logs
    */
   const attached = async (given: (said: Said) => Context.Context<never>) => {
     const said: Said = { names: [], logged: [] }
-    // An in view's service of this page's own: the Feature's is one value every page's build gives, and a ward's
-    // watcher is made once a service.
-    const ownInView: Feature.Feature = { ...inView, layer: Layer.succeed(Keys.InViewGesture)({ watch: Recognizer.watchInView, start: Recognizer.startInView }) }
-    const h = harness([hover, press, focus, ownInView, pan], {}, DomWard.layer, given(said))
+    const h = harness([hover, press, focus, inView, pan], {}, DomWard.layer, given(said))
     // A first ward: the page's runtime read once, where a gesture's watch is quiet on it.
     Ward.attachUnsafe(DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context), box())
     const element = box()
@@ -1572,5 +1570,75 @@ describe("D39: who writes an element's start", () => {
     const committed = commitsOf(context, element, { rendersStart: true })
     await frames(3)
     expect(committed[0], "its first commit, its first frame's").toBeGreaterThan(0)
+  })
+})
+
+// #1124's PR 4, Q37: a gesture's watcher is its page's. In view's service is one value every page's build gives, and
+// the watchers were made once a service, so a second page's in-view watch ran on the first page's runtime: its
+// spans, its quiet and its reports were that page's, and it was over at its start once that page had ended.
+describe("D40: in-view watches on two pages", () => {
+  /** What a recognizer's handler that threw is reported as. */
+  const HANDLER_FAILED = "wardic.gesture: a recognizer's handler failed"
+  /** A logger that keeps each log's message. */
+  const keepingAll = (logged: Array<string>) =>
+    Logger.make(({ message }) => {
+      logged.push(String((message as ReadonlyArray<unknown>)[0]))
+    })
+  /** A box fixed at the viewport's top left: in view as it's attached. */
+  const inViewBox = (): HTMLElement => {
+    const element = box()
+    element.style.position = "fixed"
+    element.style.top = "0"
+    element.style.left = "0"
+    return element
+  }
+  /** A ward on `context` that would draw `whileInView`, attached to an element in view: each entry it hears, and the element. */
+  const attachedInView = (context: Parameters<typeof DomWard.makeUnsafe>[1], heard: () => void = constVoid) => {
+    const told: Array<string> = []
+    const ward = DomWard.makeUnsafe({ whileInView: { x: 1 } }, context)
+    Ward.on(ward, "viewportEnter", () => {
+      told.push("entered")
+      heard()
+    })
+    const element = inViewBox()
+    Ward.attachUnsafe(ward, element)
+    return { ward, told, element }
+  }
+  /** Frames pumped on `h` until `told` has an entry, or 50 have gone. */
+  const untilEntered = async (h: ReturnType<typeof harness>, told: ReadonlyArray<string>): Promise<void> => {
+    for (let i = 0; i < 50; i++) {
+      if (told.length > 0) return
+      await h.frames(1)
+    }
+  }
+
+  it("each runs on its own page's runtime, a throw in its handler reported there, and the second's go on once the first page has ended", async () => {
+    const names: Array<string> = []
+    const firstLogged: Array<string> = []
+    const secondLogged: Array<string> = []
+    // The first page quiet, the second traced: a watch run on the second's runtime opens its span there.
+    const first = harness([inView], {}, DomWard.layer, built(Logger.layer([keepingAll(firstLogged)])))
+    const second = harness([inView], {}, DomWard.layer, Context.merge(Context.merge(built(Spans.layer), Context.make(Tracer.Tracer, recording(names))), built(Logger.layer([keepingAll(secondLogged)]))))
+    const onFirst = attachedInView(first.context)
+    const onSecond = attachedInView(second.context, () => {
+      throw new Error("D40: a listener that throws")
+    })
+    await untilEntered(second, onSecond.told)
+    await untilEntered(first, onFirst.told)
+    expect(onFirst.told, "the first page's entry").toEqual(["entered"])
+    expect(onSecond.told, "the second page's entry").toEqual(["entered"])
+    expect(onSecond.ward.viewing(), "its look on").toBe(true)
+    expect(names.filter((name) => name === "wardic.inView"), "its watch run on its own page's runtime, traced there").toEqual(["wardic.inView"])
+    expect(secondLogged, "the throw reported on its own page").toContain(HANDLER_FAILED)
+    expect(firstLogged, "and not on the first").not.toContain(HANDLER_FAILED)
+    // The first page ends: a ward attached on the second after it hears its entry, its watch on its own page's runtime.
+    Effect.runSync(Scope.close(first.page.runtime.scope as Scope.Closeable, Exit.void))
+    const later = attachedInView(second.context)
+    await untilEntered(second, later.told)
+    expect(later.told, "an entry on the second page after the first has ended").toEqual(["entered"])
+    expect(names.filter((name) => name === "wardic.inView"), "its watch run on its own page's runtime").toEqual(["wardic.inView", "wardic.inView"])
+    onFirst.element.remove()
+    onSecond.element.remove()
+    later.element.remove()
   })
 })
