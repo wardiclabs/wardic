@@ -43,6 +43,7 @@ import * as InputSource from "@wardic/core/InputSource"
 import type * as Values from "@wardic/core/Values"
 import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
+import * as Spans from "@wardic/core/Spans"
 import * as Imperative from "@wardic/core/unstable/Imperative"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 import * as Reactivity from "@wardic/core/unstable/Reactivity"
@@ -359,11 +360,65 @@ const PRESS_EVENTS: Readonly<Record<string, "pressStart" | "tap" | "tapCancel">>
 /** Each pan phase's event. */
 const PAN_EVENTS: Readonly<Record<string, "panStart" | "pan" | "panEnd">> = { start: "panStart", move: "pan", end: "panEnd" }
 
-/** A watch run in a Scope of the element's own, on the page, with its services (the Probe, for in view): closed at its stop. */
-const run = (page: Page, watch: Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>): (() => void) => {
+/**
+ * A watch in a Scope of the element's own, on the page, with its services (the Probe, for in view): closed
+ * at its stop. Started by `start` with no Effect run where the page's runtime is quiet, else run on it
+ * (`watch`), its span and its log made as it starts.
+ */
+const run = (
+  page: Page,
+  start: (context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void,
+  watch: () => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>,
+): (() => void) => {
   const scope = OwnerScope.open(page.runtime)
-  page.runtime.runSync(Scope.provide(watch, scope))
+  startIn(page, scope, start, watch)
   return () => OwnerScope.close(page.runtime, scope, END_FAILED)
+}
+
+/**
+ * A watch started in `scope`: by `start`, with no Effect run, where the page's runtime is quiet, else run on
+ * it. A Scope closed already, its runtime's disposed, has its watch run on it, as before.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): each gesture's start was a fiber run on the page's runtime, 2 to 3
+// µs a word of the hooks page's mount past the watch itself. Per Subject at attach (#540): statements.
+const startIn = (
+  page: Page,
+  scope: Scope.Closeable,
+  start: (context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void,
+  watch: () => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>,
+): void => {
+  if (scope.state._tag !== "Closed") {
+    const quiet = quietOf(page)
+    if (Predicate.isNotUndefined(quiet)) {
+      start(quiet, scope)
+      return
+    }
+  }
+  page.runtime.runSync(Scope.provide(watch(), scope))
+}
+
+/** What a page's runtime says of its gestures' watches, read once: its context, where they start quiet on it. */
+interface Quiet {
+  readonly context: Context.Context<WardicServices.WardicServices> | undefined
+}
+
+/** Each page runtime's {@link Quiet}. */
+// Module state (#460, Q7): read once a runtime, held weakly by it. A runtime's context is fixed once it's built.
+const QUIET = new WeakMap<object, Quiet>()
+
+/**
+ * `page`'s runtime's context, where a gesture's watch on it is quiet (`Spans.quietOn`: the app gives no
+ * Wardic spans, and its debug logs are off): none where it isn't. Read once a runtime. Per Subject at attach
+ * (#540): statements.
+ */
+const quietOf = (page: Page): Context.Context<WardicServices.WardicServices> | undefined => {
+  const known = QUIET.get(page.runtime)
+  if (Predicate.isNotUndefined(known)) return known.context
+  const context = page.runtime.runSync(Effect.context<WardicServices.WardicServices>())
+  let quiet: Context.Context<WardicServices.WardicServices> | undefined
+  if (Spans.quietOn(context)) quiet = context
+  QUIET.set(page.runtime, { context: quiet })
+  return quiet
 }
 
 /**
@@ -400,51 +455,70 @@ interface Watching {
 }
 
 /** A hover's watch: its start and its end, and each move over it a `hover`. */
-const watchHover = ({ page, service, element, feed, onDefect }: Watching): (() => void) =>
+const watchHover = ({ page, service, element, feed, onDefect }: Watching): (() => void) => {
+  const hover = service as Keys.HoverGesture["Service"]
+  const handlers: Recognizer.HoverHandlers = {
+    on: (edge: Recognizer.Edge) => {
+      const at = pointerOf(element, GestureInfo.pointInfoOf(edge.event).point, edge.event.raw)
+      if (edge.active) {
+        feed.tell("hoverStart", at)
+        feed.tell("hover", at)
+        return
+      }
+      feed.tell("hoverEnd", at)
+    },
+    onMove: (event: InputSource.PointerLikeEvent) => feed.tell("hover", pointerOf(element, GestureInfo.pointInfoOf(event).point, event.raw)),
+    onDefect,
+  }
+  return hoverRun(page, hover, element, handlers)
+}
+
+/** A hover's watch over `hover`, as {@link run} starts one. */
+// Apart from its handlers, so they keep for the watch's life only what they read (V8 gives a function's closures
+// one context); each gesture's below is too.
+const hoverRun = (page: Page, hover: Keys.HoverGesture["Service"], element: Element, handlers: Recognizer.HoverHandlers): (() => void) =>
   run(
     page,
-    (service as Keys.HoverGesture["Service"]).watch(element, {
-      on: (edge: Recognizer.Edge) => {
-        const at = pointerOf(element, GestureInfo.pointInfoOf(edge.event).point, edge.event.raw)
-        if (edge.active) {
-          feed.tell("hoverStart", at)
-          feed.tell("hover", at)
-          return
-        }
-        feed.tell("hoverEnd", at)
-      },
-      onMove: (event: InputSource.PointerLikeEvent) => feed.tell("hover", pointerOf(element, GestureInfo.pointInfoOf(event).point, event.raw)),
-      onDefect,
-    }),
+    (context, scope) => hover.start(element, handlers, context, scope),
+    () => hover.watch(element, handlers),
   )
 
 /** A press's watch: its start, its tap or its cancel, and a drag's or a pan's takeover. */
 const watchPress = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) => {
+  const press = service as Keys.PressGesture["Service"]
   const propagates = (): boolean => Press.tapPropagates((config() as WardConfig.WardConfig).propagate)
-  return run(
-    page,
-    (service as Keys.PressGesture["Service"]).watch(
-      element,
-      {
-        on: (event: Recognizer.PressEvent) => {
-          const info = GestureInfo.pressInfoOf(event, element)
-          const at = { ...pointerOf(element, info.point, event.event.raw), input: info.input }
-          // A press a drag or a pan took over: over, and neither a tap nor a cancel.
-          if (event.phase === "dragged") {
-            feed.tell(Ward.PRESS_TAKEN_OVER, at)
-            return
-          }
-          const name = PRESS_EVENTS[event.phase]
-          if (Predicate.isUndefined(name)) return
-          feed.tell(name, at)
-        },
-        onDefect,
-      },
-      keysTakenOf(element),
-      propagates,
-    ),
-  )
+  const handlers: InputFeed.Handlers<Recognizer.PressEvent> = {
+    on: (event: Recognizer.PressEvent) => {
+      const info = GestureInfo.pressInfoOf(event, element)
+      const at = { ...pointerOf(element, info.point, event.event.raw), input: info.input }
+      // A press a drag or a pan took over: over, and neither a tap nor a cancel.
+      if (event.phase === "dragged") {
+        feed.tell(Ward.PRESS_TAKEN_OVER, at)
+        return
+      }
+      const name = PRESS_EVENTS[event.phase]
+      if (Predicate.isUndefined(name)) return
+      feed.tell(name, at)
+    },
+    onDefect,
+  }
+  return pressRun(page, press, element, handlers, keysTakenOf(element), propagates)
 }
+
+/** A press's watch over `press`, as {@link run} starts one. */
+const pressRun = (
+  page: Page,
+  press: Keys.PressGesture["Service"],
+  element: Element,
+  handlers: InputFeed.Handlers<Recognizer.PressEvent>,
+  keysTaken: boolean,
+  propagates: () => boolean,
+): (() => void) =>
+  run(
+    page,
+    (context, scope) => press.start(element, handlers, keysTaken, propagates, context, scope),
+    () => press.watch(element, handlers, keysTaken, propagates),
+  )
 
 /**
  * A focus's watch: its look's start and end as the page shows a focus, within it where `whileFocusWithin`
@@ -464,32 +538,29 @@ const watchFocus = ({ page, service, element, feed, config, input, onDefect }: W
   // Its focus's moves, with whether each is shown: what its focus reads read.
   const stopMoves = UndefinedOr.match(input(), { onUndefined: () => constVoid, onDefined: (source) => focusMovesOf(source, element, feed, moved) })
   let told = false
-  const stopLook = run(
-    page,
-    focus.watch(element, options, {
-      on: (has: boolean) => {
-        if (has === told) return
-        told = has
-        if (has) {
-          if (within) last = activeOn(element)
-          feed.tell("focusStart", { subject: element, focusedWithin: within, focused: last })
-          return
-        }
-        feed.tell("focusEnd", { subject: element, focusedWithin: within, focused: last })
-      },
-      onDefect,
-    }),
-  )
+  const look: InputFeed.Handlers<boolean> = {
+    on: (has: boolean) => {
+      if (has === told) return
+      told = has
+      if (has) {
+        if (within) last = activeOn(element)
+        feed.tell("focusStart", { subject: element, focusedWithin: within, focused: last })
+        return
+      }
+      feed.tell("focusEnd", { subject: element, focusedWithin: within, focused: last })
+    },
+    onDefect,
+  }
+  const stopLook = focusRun(page, focus, element, options, look)
   // Its own focus, for `whileFocus`, where its look follows a focus within it: its entry, no listener told.
   const stopOwn = Bool.match(Bool.and(within, Predicate.isNotUndefined(given.whileFocus)), {
-    onTrue: () =>
-      run(
-        page,
-        focus.watch(element, VISIBLE_FOCUS, {
-          on: (on: boolean) => feed.tell(Ward.OWN_FOCUS, { subject: element, on }),
-          onDefect,
-        }),
-      ),
+    onTrue: () => {
+      const own: InputFeed.Handlers<boolean> = {
+        on: (on: boolean) => feed.tell(Ward.OWN_FOCUS, { subject: element, on }),
+        onDefect,
+      }
+      return focusRun(page, focus, element, VISIBLE_FOCUS, own)
+    },
     onFalse: () => constVoid,
   })
   return () => {
@@ -499,52 +570,84 @@ const watchFocus = ({ page, service, element, feed, config, input, onDefect }: W
   }
 }
 
-/** An in-view watch: its entry into the viewport, and its leaving it. */
-const watchInView = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) =>
+/** A focus's watch over `focus`, as {@link run} starts one. */
+const focusRun = (page: Page, focus: Keys.FocusGesture["Service"], element: Element, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>): (() => void) =>
   run(
     page,
-    (service as Keys.InViewGesture["Service"]).watch(element, GestureFeatures.inViewOptionsOf((config() as WardConfig.WardConfig).viewport), {
-      on: (edge: Recognizer.ViewEdge) => {
-        if (edge.active) {
-          feed.tell("viewportEnter", { subject: element, event: edge.raw })
-          return
-        }
-        feed.tell("viewportLeave", { subject: element, event: edge.raw })
-      },
-      onDefect,
-    }),
+    (context, scope) => focus.start(element, options, handlers, context, scope),
+    () => focus.watch(element, options, handlers),
+  )
+
+/** An in-view watch: its entry into the viewport, and its leaving it. */
+const watchInView = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) => {
+  const inView = service as Keys.InViewGesture["Service"]
+  const options = GestureFeatures.inViewOptionsOf((config() as WardConfig.WardConfig).viewport)
+  const handlers: InputFeed.Handlers<Recognizer.ViewEdge> = {
+    on: (edge: Recognizer.ViewEdge) => {
+      if (edge.active) {
+        feed.tell("viewportEnter", { subject: element, event: edge.raw })
+        return
+      }
+      feed.tell("viewportLeave", { subject: element, event: edge.raw })
+    },
+    onDefect,
+  }
+  return inViewRun(page, inView, element, options, handlers)
+}
+
+/** An in-view watch over `inView`, as {@link run} starts one. */
+const inViewRun = (
+  page: Page,
+  inView: Keys.InViewGesture["Service"],
+  element: Element,
+  options: Recognizer.InViewOptions,
+  handlers: InputFeed.Handlers<Recognizer.ViewEdge>,
+): (() => void) =>
+  run(
+    page,
+    (context, scope) => inView.start(element, options, handlers, context, scope),
+    () => inView.watch(element, options, handlers),
   )
 
 /** A pan's watch: its session's start, then its start, each move and its end. */
 const watchPan = ({ page, service, element, feed, onDefect }: Watching): (() => void) => {
+  const pan = service as Keys.PanGesture["Service"]
   // Its tree's `transformPagePoint` (Q24), read at each down.
   const pagePoint = (): WardConfig.WardicTransformPoint | undefined => UndefinedOr.match(givenOf(element).transformPagePoint, { onUndefined: constUndefined, onDefined: (read) => read() })
-  return run(
-    page,
-    (service as Keys.PanGesture["Service"]).watch(
-      element,
-      {
-        on: (sample: DragRecognizer.PanSample) => {
-          if (sample.phase === "session") {
-            feed.tell("panSessionStart", pointerOf(element, GestureInfo.pointOfSample(sample).point, sample.raw))
-            return
-          }
-          const name = PAN_EVENTS[sample.phase]
-          if (Predicate.isUndefined(name)) return
-          const info = GestureInfo.dragInfoOf(sample)
-          const at = { ...pointerOf(element, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
-          if (name === "panEnd") {
-            feed.tell(name, { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
-            return
-          }
-          feed.tell(name, at)
-        },
-        onDefect,
-      },
-      { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) },
-    ),
-  )
+  const handlers: InputFeed.Handlers<DragRecognizer.PanSample> = {
+    on: (sample: DragRecognizer.PanSample) => {
+      if (sample.phase === "session") {
+        feed.tell("panSessionStart", pointerOf(element, GestureInfo.pointOfSample(sample).point, sample.raw))
+        return
+      }
+      const name = PAN_EVENTS[sample.phase]
+      if (Predicate.isUndefined(name)) return
+      const info = GestureInfo.dragInfoOf(sample)
+      const at = { ...pointerOf(element, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
+      if (name === "panEnd") {
+        feed.tell(name, { ...at, endedBy: GestureInfo.dragEndInfoOf(sample).endedBy })
+        return
+      }
+      feed.tell(name, at)
+    },
+    onDefect,
+  }
+  return panRun(page, pan, element, handlers, { mapPoint: WardicConfigValue.pointMapOptionOf(pagePoint) })
 }
+
+/** A pan's watch over `pan`, as {@link run} starts one. */
+const panRun = (
+  page: Page,
+  pan: Keys.PanGesture["Service"],
+  element: Element,
+  handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
+  options: DragRecognizer.PanOptions,
+): (() => void) =>
+  run(
+    page,
+    (context, scope) => pan.start(element, handlers, options, context, scope),
+    () => pan.watch(element, handlers, options),
+  )
 
 /** A drag's watch: dom's track ({@link dragOf}). */
 const watchDrag = ({ page, service, element, feed, config, onDefect }: Watching): (() => void) => dragOf(page, service as Keys.DragGesture["Service"], element, feed, config, onDefect)

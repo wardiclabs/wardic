@@ -25,27 +25,35 @@ import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import { drag } from "@wardic/dom/unstable/features/Drag"
 import { focus } from "@wardic/dom/unstable/features/Focus"
 import { hover } from "@wardic/dom/unstable/features/Hover"
+import { inView } from "@wardic/dom/unstable/features/InView"
 import * as Keys from "@wardic/dom/unstable/features/Keys"
 import { layout } from "@wardic/dom/unstable/features/Layout"
 import * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
+import { pan } from "@wardic/dom/unstable/features/Pan"
 import { press } from "@wardic/dom/unstable/features/Press"
 import * as ReorderInput from "@wardic/dom/unstable/ReorderInput"
+import * as Recognizer from "@wardic/core/Recognizer"
+import * as Spans from "@wardic/core/Spans"
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { constFalse, constVoid } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as References from "effect/References"
 import * as Scope from "effect/Scope"
+import * as Tracer from "effect/Tracer"
 import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D36), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D37), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -93,18 +101,27 @@ const envOf = (source: RefreshFrameSource.Shape) =>
 
 /**
  * A page as a binding's provider holds one (Foldkit's `services.ts`): its runtime, gate and Feature
- * registry, and the Features it gives, none unless `features` names some. A test's, not public API.
+ * registry, and the Features it gives, none unless `features` names some. Its runtime given `extra` too, its
+ * synchronous runs counted. A test's, not public API.
  */
-const pageOf = (features: ReadonlyArray<Feature.Feature> = []) => {
+const pageOf = (features: ReadonlyArray<Feature.Feature> = [], extra: Context.Context<never> = Context.empty()) => {
   const frames = pumped()
   const scope = Scope.makeUnsafe()
   const memoMap = Layer.makeMemoMapUnsafe()
   const layer = Layer.merge(FlushGate.layer({ batch: (apply) => apply() }), Layer.succeed(Feature.ProjectionOptions)({ reducedMotion: constFalse })).pipe(
     Layer.provideMerge(envOf(frames.source)),
   )
-  const context = Effect.runSync(Layer.buildWithMemoMap(layer, memoMap, scope))
+  const context = Context.merge(Effect.runSync(Layer.buildWithMemoMap(layer, memoMap, scope)), extra)
   const runner = Effect.runSync(Effect.provideContext(WardicServices.makeRunner<Feature.ProviderServices>(), Context.add(context, Scope.Scope, scope)))
-  const runtime: Feature.FeatureRuntime = { ...runner, memoMap }
+  let runs = 0
+  const runtime: Feature.FeatureRuntime = {
+    ...runner,
+    memoMap,
+    runSync: <A, E>(effect: Effect.Effect<A, E, Feature.ProviderServices>): A => {
+      runs += 1
+      return runner.runSync(effect)
+    },
+  }
   const registry = Feature.clientRegistry(runtime, () => Promise.resolve())
   const page: DomWard.Page = {
     runtime,
@@ -124,6 +141,7 @@ const pageOf = (features: ReadonlyArray<Feature.Feature> = []) => {
       time += FRAME
       frames.frame(time)
     },
+    runs: () => runs,
   }
 }
 
@@ -155,9 +173,17 @@ wardCases<HTMLElement>({
   valueOf: drawn,
 })
 
-/** A page, `DomWard`'s Environment on it (`layerOf`'s, `DomWard.layer` where not said), and frames the test pumps. */
-const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard.LayerOptions = {}, layerOf: typeof DomWard.layer = DomWard.layer) => {
-  const { page, step } = pageOf(features)
+/**
+ * A page, its runtime given `extra` too, `DomWard`'s Environment on it (`layerOf`'s, `DomWard.layer` where not
+ * said), frames the test pumps, and its runtime's synchronous runs so far.
+ */
+const harness = (
+  features: ReadonlyArray<Feature.Feature> = [],
+  options: DomWard.LayerOptions = {},
+  layerOf: typeof DomWard.layer = DomWard.layer,
+  extra: Context.Context<never> = Context.empty(),
+) => {
+  const { page, step, runs } = pageOf(features, extra)
   const { reactivity, recheck } = testReactivity()
   const context = Effect.runSync(Layer.build(layerOf(page, options).pipe(Layer.provide(Layer.succeed(Reactivity.Reactivity, reactivity)))).pipe(Scope.provide(Scope.makeUnsafe())))
   const frames = async (n: number): Promise<void> => {
@@ -169,7 +195,7 @@ const harness = (features: ReadonlyArray<Feature.Feature> = [], options: DomWard
     }
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
-  return { context, frames, recheck, page }
+  return { context, frames, recheck, page, runs }
 }
 
 /** A pointer coming over `element`'s middle, and leaving it. */
@@ -1386,5 +1412,107 @@ describe("D36: callbacks on a layer that calls none", () => {
       if (GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture)) break
     }
     expect(GestureFeatures.hasService(h.page.registry.built(), Keys.DragGesture), "brought as it turns on").toBe(true)
+  })
+})
+
+describe("D37: a gesture's watch on a quiet page, and on one that traces or logs", () => {
+  /** What a page's runtime is given past its Environment, and what it says: the spans it opens, the watches it logs. */
+  interface Said {
+    readonly names: Array<string>
+    readonly logged: Array<string>
+  }
+  /** A tracer that records each span's name, then opens it as Effect's default does. */
+  const recording = (names: Array<string>): Tracer.Tracer =>
+    Tracer.make({
+      span(options) {
+        names.push(options.name)
+        return Tracer.nativeTracer.span(options)
+      },
+    })
+  /** `layer`'s services, built. */
+  const built = (layer: Layer.Layer<never>): Context.Context<never> => Effect.runSync(Layer.build(layer).pipe(Scope.provide(Scope.makeUnsafe())))
+  /** A logger that keeps each watch's log. */
+  const keeping = (said: Said) =>
+    Logger.make(({ message }) => {
+      const line = String((message as ReadonlyArray<unknown>)[0])
+      if (line.endsWith(": watch")) said.logged.push(line)
+    })
+  /**
+   * The page's runtime's runs, its spans and its watches' logs as a ward with a hover, a press, a focus, an in
+   * view and a pan is attached, past a first ward's, on a page given `given`; and whether each gesture works.
+   */
+  const attached = async (given: (said: Said) => Context.Context<never>) => {
+    const said: Said = { names: [], logged: [] }
+    // An in view's service of this page's own: the Feature's is one value every page's build gives, and a ward's
+    // watcher is made once a service.
+    const ownInView: Feature.Feature = { ...inView, layer: Layer.succeed(Keys.InViewGesture)({ watch: Recognizer.watchInView, start: Recognizer.startInView }) }
+    const h = harness([hover, press, focus, ownInView, pan], {}, DomWard.layer, given(said))
+    // A first ward: the page's runtime read once, where a gesture's watch is quiet on it.
+    Ward.attachUnsafe(DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context), box())
+    const element = box()
+    element.tabIndex = 0
+    const ward = DomWard.makeUnsafe({ whileHover: { x: 1 }, whilePress: { x: 2 }, whileFocus: { x: 3 }, whileInView: { x: 4 } }, h.context)
+    const told: Array<string> = []
+    Ward.on(ward, "tap", () => told.push("tap"))
+    Ward.on(ward, "panStart", () => told.push("panStart"))
+    Ward.on(ward, "viewportEnter", () => told.push("viewportEnter"))
+    said.names.length = 0
+    said.logged.length = 0
+    const before = h.runs()
+    Ward.attachUnsafe(ward, element)
+    const runs = h.runs() - before
+    const names = [...said.names].filter((name) => name.startsWith("wardic.")).sort()
+    const logged = [...said.logged].sort()
+    pointerOver(element)
+    if (ward.hovering()) told.push("hovered")
+    pointerOut(element)
+    tapOn(element)
+    element.focus()
+    if (ward.focusing()) told.push("focused")
+    element.blur()
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 9, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + 20 }))
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 20, buttons: 0 }))
+    for (let i = 0; i < 50; i++) {
+      if (told.includes("viewportEnter")) break
+      await h.frames(1)
+    }
+    return { runs, names, logged, told: [...told].sort() }
+  }
+  const WORKS = ["focused", "hovered", "panStart", "tap", "viewportEnter"]
+
+  it("on a quiet page each starts with no run on the page's runtime, where on one that traces, or logs at Debug, each runs, its span or its log made; each works on all three", async () => {
+    const quiet = await attached(() => Context.empty())
+    const traced = await attached((said) => Context.merge(built(Spans.layer), Context.make(Tracer.Tracer, recording(said.names))))
+    const logged = await attached((said) => Context.merge(built(Logger.layer([keeping(said)])), Context.make(References.MinimumLogLevel, "Debug")))
+    expect(quiet.told, "each works on a quiet page").toEqual(WORKS)
+    expect(traced.told, "each works on a traced one").toEqual(WORKS)
+    expect(logged.told, "each works on one logging at Debug").toEqual(WORKS)
+    expect(quiet.names, "no span on a quiet page").toEqual([])
+    expect(quiet.logged, "no log on a quiet page").toEqual([])
+    expect(traced.names, "each one's span").toEqual(["wardic.focus", "wardic.hover", "wardic.inView", "wardic.pan", "wardic.press"])
+    expect(logged.logged, "each one's log").toEqual(["wardic.focus: watch", "wardic.hover: watch", "wardic.inView: watch", "wardic.pan: watch", "wardic.press: watch"])
+    expect(traced.runs - quiet.runs, "a run each where traced, none where quiet").toBe(5)
+    expect(logged.runs - quiet.runs, "a run each where logging, none where quiet").toBe(5)
+  })
+
+  it("on a quiet page whose runtime's Scope has closed, each watch runs on the runtime, as before", () => {
+    const h = harness([hover], {}, DomWard.layer, Context.empty())
+    /** The runs a hover ward's attach takes past a ward's with none. */
+    const hoverRuns = (): number => {
+      const plain = h.runs()
+      Ward.attachUnsafe(DomWard.makeUnsafe({ animate: { x: 1 } }, h.context), box())
+      const without = h.runs() - plain
+      const before = h.runs()
+      Ward.attachUnsafe(DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context), box())
+      return h.runs() - before - without
+    }
+    // A first ward: the page's runtime read once.
+    Ward.attachUnsafe(DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context), box())
+    expect(hoverRuns(), "quiet: none").toBe(0)
+    Effect.runSync(Scope.close(h.page.runtime.scope as Scope.Closeable, Exit.void))
+    expect(hoverRuns(), "its Scope closed: its run").toBe(1)
   })
 })

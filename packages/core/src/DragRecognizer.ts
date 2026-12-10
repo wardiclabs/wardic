@@ -21,6 +21,7 @@
 // binding authors.
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { constant, constTrue, constVoid, identity, type LazyArg } from "effect/Function"
@@ -38,8 +39,9 @@ import * as InputSource from "./InputSource.ts"
 import type * as Point from "./Point.ts"
 import * as Velocity from "./Velocity.ts"
 
+import { addNow, finishing } from "./internal/feedWatch.ts"
 import { tracedScoped } from "./internal/tracing.ts"
-import { type AmongHandlers, amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
+import { type AmongHandlers, amongFeed, startFeed, streamOf, watchFeed } from "./internal/watch.ts"
 
 /**
  * Movement distance (px) from the down-origin required before a gesture
@@ -931,29 +933,63 @@ export const watchPan: (target: unknown, handlers: InputFeed.Handlers<PanSample>
   Effect.fnUntraced(function* (target: unknown, handlers: InputFeed.Handlers<PanSample>, options: PanOptions = {}) {
     const input = yield* InputSource.InputSource
     const activity = yield* DragActivity.DragActivity
-    // The started pan's count in the Drag activity, held from its "start" to its "end".
-    const held = MutableRef.make(Option.none<() => void>())
-    const release = (): void =>
-      Option.match(MutableRef.getAndSet(held, Option.none()), { onNone: constVoid, onSome: (releaseIt) => releaseIt() })
-    /** A sample's count: taken at its start, before anyone hears it; given back at its end. */
-    const counted = (sample: PanSample): void => {
-      if (sample.phase === "start") {
-        release()
-        MutableRef.set(held, Option.some(activity.count()))
-      }
-      if (sample.phase === "end") release()
-    }
+    const scope = yield* Scope.Scope
+    const pan = panOf(activity, handlers, options.mapPoint)
     // Added first, so it runs last: after the feed has stopped.
-    yield* Effect.addFinalizer(() => Effect.sync(release))
-    yield* watchFeed(
-      "wardic.pan",
-      PAN_ATTRIBUTES,
-      input.pointer(target),
-      () =>
-        mappedHandler(options.mapPoint, panStep, MutableRef.make(initState), (sample) => {
-          counted(sample)
-          handlers.on(sample)
-        }),
-      handlers,
-    )
+    addNow(scope, finishing(pan.release))
+    yield* watchFeed("wardic.pan", PAN_ATTRIBUTES, input.pointer(target), pan.make, handlers)
   })
+
+/**
+ * Watches pans on `target` while `scope` is open, as {@link watchPan} does, started now with no Effect run:
+ * over `input`, its Drag activity read from `context`, the runtime's, which a throw with no `onDefect` is
+ * reported on, and with no span and no log. Where the runtime is quiet (`Spans.quietOn`) it does all
+ * `watchPan` does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): a binding's gesture started with no fiber. Tier 2.
+export const startPan = (
+  target: unknown,
+  handlers: InputFeed.Handlers<PanSample>,
+  options: PanOptions | undefined,
+  input: InputSource.InputSource["Service"],
+  context: Context.Context<never>,
+  scope: Scope.Scope,
+): void => {
+  const pan = panOf(Context.get(context, DragActivity.DragActivity), handlers, mapPointOf(options))
+  // Added first, so it runs last: after the feed has stopped.
+  addNow(scope, finishing(pan.release))
+  startFeed(input.pointer(target), pan.make, handlers, context, scope)
+}
+
+/** `options`' `mapPoint`: none where none is given. Per Subject at attach (#540): statements. */
+const mapPointOf = (options: PanOptions | undefined): PanOptions["mapPoint"] => {
+  if (Predicate.isUndefined(options)) return undefined
+  return options.mapPoint
+}
+
+/**
+ * A pan's watch over `activity`: its handler's make, each sample counted in the Drag activity before
+ * `handlers.on` hears it, and the release of a started pan's count, given back as its Scope closes.
+ */
+// Shared by `watchPan` and `startPan` (#1124's PR 4, the fifth speed pass, Q33). Its release was a finalizer
+// providing the watch's context, which it never reads: now done as it returns.
+const panOf = (activity: DragActivity.Shape, handlers: InputFeed.Handlers<PanSample>, mapPoint: PanOptions["mapPoint"]) => {
+  // The started pan's count in the Drag activity, held from its "start" to its "end".
+  const held = MutableRef.make(Option.none<() => void>())
+  const release = (): void =>
+    Option.match(MutableRef.getAndSet(held, Option.none()), { onNone: constVoid, onSome: (releaseIt) => releaseIt() })
+  /** A sample's count: taken at its start, before anyone hears it; given back at its end. */
+  const counted = (sample: PanSample): void => {
+    if (sample.phase === "start") {
+      release()
+      MutableRef.set(held, Option.some(activity.count()))
+    }
+    if (sample.phase === "end") release()
+  }
+  const make = () =>
+    mappedHandler(mapPoint, panStep, MutableRef.make(initState), (sample) => {
+      counted(sample)
+      handlers.on(sample)
+    })
+  return { release, make }
+}

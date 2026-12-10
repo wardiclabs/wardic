@@ -2,14 +2,17 @@
  * What every recognizer's watch is built on (#318, ADR-0055; #548): a watch's run over an Input feed,
  * and a watch as a Stream. Shared by `Recognizer` and `DragRecognizer`, so neither imports the other.
  */
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { constFalse } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as InputFeed from "../InputFeed.ts"
+import { startWith } from "./feedWatch.ts"
 import { tracedScoped } from "./tracing.ts"
 
 /**
@@ -27,6 +30,26 @@ export const watchFeed = <Ev>(
   handlers: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd">,
 ): Effect.Effect<void, never, Scope.Scope> =>
   tracedScoped(annotated(Effect.andThen(Effect.logDebug(`${span}: watch`), InputFeed.watchWith(feed, makeHandle, handlers)), attributes), span, { attributes })
+
+/**
+ * A watch's start with no Effect run: `feed` watched from now while `scope` is open, as {@link watchFeed}
+ * watches it, with no span and no log, a throw with no `onDefect` reported on `context`, the runtime's. Where
+ * the runtime is quiet (`Spans.quietOn`) it does all `watchFeed`'s run does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33). Per Subject at attach (#540): statements.
+export const startFeed = <Ev>(
+  feed: InputFeed.InputFeed<Ev>,
+  makeHandle: () => (event: Ev) => boolean,
+  handlers: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd" | "onStop">,
+  context: Context.Context<never>,
+  scope: Scope.Scope,
+): void => startWith(feed, makeHandle, handlers, reportingOn(handlers.onDefect, context), scope)
+
+/** The context a watch reports a throw on: none where its `onDefect` takes them, as `InputFeed.watchWith` reads one. */
+export const reportingOn = (onDefect: InputFeed.OnDefect | undefined, context: Context.Context<never>): Context.Context<never> | undefined => {
+  if (Predicate.isNotUndefined(onDefect)) return undefined
+  return context
+}
 
 /** `self` with its logs annotated with `attributes`: as it is where there are none, which annotate nothing. */
 // #1124's PR 4, the fourth speed pass: an empty annotation updated the fiber's context going in and coming out, a

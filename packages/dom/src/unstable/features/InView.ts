@@ -17,5 +17,5 @@ import * as Keys from "./Keys.ts"
 export const inView: Feature.Feature<Keys.InViewGesture, Keys.InViewGesture["Service"], "inView"> = {
   name: "inView",
   key: Keys.InViewGesture,
-  layer: /*#__PURE__*/ Layer.succeed(Keys.InViewGesture)({ watch: Recognizer.watchInView }),
+  layer: /*#__PURE__*/ Layer.succeed(Keys.InViewGesture)({ watch: Recognizer.watchInView, start: Recognizer.startInView }),
 }

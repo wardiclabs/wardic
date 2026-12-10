@@ -12,6 +12,7 @@
 // #746, ADR-0067 *Amendment (#746)*, decision 8: the span code was every app's, a tracer or not (Effect
 // 4.1.4's runtime no longer keeps `Tracer` and `Hex`; opening a span brings them). What opens them is a
 // Reference in `internal/tracing.ts`, as `FrameLoop`'s metrics are given (#518): its default opens none.
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { dual } from "./internal/dual.ts"
@@ -29,6 +30,15 @@ export interface Options {
  * `WardicSpans`.
  */
 export const layer: Layer.Layer<never> = /*#__PURE__*/ Layer.succeed(internal.SpansGiven, internal.opening)
+
+/**
+ * Whether a gesture's watch run on a runtime whose context is `context` is quiet: the app gives no
+ * {@link layer}, so none of Wardic's spans opens there, and the runtime's debug logs are off, so no watch's
+ * log is written. There a recognizer's start (`Recognizer.startHover` and the rest) does all its watch does,
+ * with no Effect run. For a binding, which reads it once a runtime.
+ */
+// #1124's PR 4, the fifth speed pass (Q33). Tier 2.
+export const quietOn: (context: Context.Context<never>) => boolean = internal.quietIn
 
 /**
  * `self` under the span `name`, opened as Wardic's own are: when the app gives {@link layer} and a

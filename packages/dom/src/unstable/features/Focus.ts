@@ -18,5 +18,8 @@ import * as Input from "./Input.ts"
 export const focus: Feature.Feature<Keys.FocusGesture, Keys.FocusGesture["Service"], "focus"> = {
   name: "focus",
   key: Keys.FocusGesture,
-  layer: /*#__PURE__*/ Input.gestureLayer(Keys.FocusGesture, (source) => ({ watch: Input.withInput(source, Recognizer.watchFocus) })),
+  layer: /*#__PURE__*/ Input.gestureLayer(Keys.FocusGesture, (source) => ({
+    watch: Input.withInput(source, Recognizer.watchFocus),
+    start: (target, options, handlers, context, scope) => Recognizer.startFocus(target, options, handlers, source, context, scope),
+  })),
 }

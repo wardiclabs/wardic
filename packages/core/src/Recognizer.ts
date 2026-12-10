@@ -3,7 +3,9 @@
  * each a Stream of whether their gesture is on; `hoverEvents`, `pressEvents` and `inViewEvents` tell each
  * start and end with the event behind it. Each has a watch too, `watchHover`, `watchPress`, `watchFocus`
  * and `watchInView`, which calls you inside each event's dispatch while a Scope is open, with no fiber of
- * its own: a binding's gestures run on these. Drags and pans are `DragRecognizer`'s.
+ * its own: a binding's gestures run on these. Each watch has a start too, `startHover`, `startPress`,
+ * `startFocus` and `startInView`: the same watch started now with no Effect run, where a runtime is quiet
+ * (`Spans.quietOn`). Drags and pans are `DragRecognizer`'s.
  *
  * @example
  * import * as Recognizer from "@wardic/core/Recognizer"
@@ -17,13 +19,14 @@
 // CONTEXT.md's Recognizers. Drag and pan are `DragRecognizer`'s (#548), so an app that doesn't drag
 // ships none of their fold. The watches are #318's (ADR-0055); the Streams are built over them.
 import * as Bool from "effect/Boolean"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { constant, constTrue, constVoid, identity, type LazyArg } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as Iter from "effect/Iterable"
@@ -32,10 +35,10 @@ import * as InputFeed from "./InputFeed.ts"
 import * as InputSource from "./InputSource.ts"
 import * as PressClaims from "./PressClaims.ts"
 import * as Probe from "./Probe.ts"
-import { feedStart, watchingTogether } from "./internal/feedWatch.ts"
+import { feedStart, startTogether } from "./internal/feedWatch.ts"
 import { contextFor, switchedOn } from "./internal/guarded.ts"
 import { tracedScoped } from "./internal/tracing.ts"
-import { amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
+import { amongFeed, reportingOn, startFeed, streamOf, watchFeed } from "./internal/watch.ts"
 import type { AmongHandlers } from "./internal/watch.ts"
 
 /**
@@ -236,13 +239,26 @@ export const watchHover: (target: unknown, handlers: HoverHandlers) => Effect.Ef
   function* (target: unknown, handlers: HoverHandlers) {
     const input = yield* InputSource.InputSource
     const activity = yield* DragActivity.DragActivity
-    const fold = hoverFold(activity)
-    const handle = UndefinedOr.match(handlers.onMove, {
-      onUndefined: () => edgesOf(fold, edgeOf, handlers.on, false),
-      onDefined: (onMove) => hoverHandleOf(fold, handlers.on, onMove),
-    })
-    yield* watchFeed("wardic.hover", {}, input.pointer(target), handle, handlers)
+    yield* watchFeed("wardic.hover", {}, input.pointer(target), hoverHandle(activity, handlers), handlers)
   })
+
+/**
+ * Watches hover on `target` while `scope` is open, as {@link watchHover} does, started now with no Effect
+ * run: over `input`, its Drag activity read from `context`, the runtime's, and with no span and no log. Where
+ * the runtime is quiet (`Spans.quietOn`) it does all `watchHover` does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): a binding's gesture started with no fiber. Tier 2.
+export const startHover = (target: unknown, handlers: HoverHandlers, input: InputSource.InputSource["Service"], context: Context.Context<never>, scope: Scope.Scope): void =>
+  startFeed(input.pointer(target), hoverHandle(Context.get(context, DragActivity.DragActivity), handlers), handlers, context, scope)
+
+/** A hover's handler over `activity`: its starts and ends, and its moves where `handlers.onMove` hears them. */
+const hoverHandle = (activity: DragActivity.Shape, handlers: HoverHandlers): (() => (event: InputSource.PointerLikeEvent) => boolean) => {
+  const fold = hoverFold(activity)
+  return UndefinedOr.match(handlers.onMove, {
+    onUndefined: () => edgesOf(fold, edgeOf, handlers.on, false),
+    onDefined: (onMove) => hoverHandleOf(fold, handlers.on, onMove),
+  })
+}
 
 // In internal/watch.ts, shared with DragRecognizer's watch over many members (#712).
 export type { AmongHandlers } from "./internal/watch.ts"
@@ -586,75 +602,111 @@ export const watchPress: (
     const input = yield* InputSource.InputSource
     const activity = yield* DragActivity.DragActivity
     const claims = yield* PressClaims.PressClaims
-    const keys = keysPressOf(options)
-    const propagates = propagatesOf(options)
-    // A press's start marks what it started from (#439): claimed when it doesn't propagate.
-    const marking = (event: PressClaims.Markable, told: PressEvent): void => {
-      if (told.phase === "start") claims.mark(event, target, Bool.not(propagates()))
-    }
-    const focusWithin = input.focusWithin
     // What its keys' switch reports a throw on with no `onDefect` (#979, row 27): this watch's context.
     const context = yield* contextFor(handlers.onDefect)
-    const state = MutableRef.make(noPress)
-    const feeds = MutableRef.make(feedsWatched(keys, Predicate.isNotUndefined(focusWithin)))
-    // The keys while focus is within the target (#460): made at the first focus, let go with the watches.
-    let keysNow: InputFeed.Switch | undefined
-    const closeKeys = (): void => {
-      if (Predicate.isNotUndefined(keysNow)) keysNow.close()
-    }
-    const watching: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd" | "onStop"> = {
-      onDefect: handlers.onDefect,
-      onEnd: () => {
-        MutableRef.set(feeds, MutableRef.get(feeds) - 1)
-        if (MutableRef.get(feeds) === 0) UndefinedOr.map(handlers.onEnd, (onEnd) => onEnd())
-      },
-      onStop: closeKeys,
-    }
-    const step =
-      <Ev>(next: (s: PressState, e: Ev) => PressState, out: (ended: PressState, e: Ev, active: boolean) => PressEvent, taken: (e: Ev, out: PressEvent) => void) =>
-      () =>
-      (event: Ev): boolean => {
-        const was = MutableRef.get(state)
-        const now = next(was, event)
-        MutableRef.set(state, now)
-        tellPress(was, now, event, out, taken, handlers.on)
-        return true
-      }
-    // Its feeds watched together, their finishes its Scope's one finalizer, which closes as a hover's does
-    // (#1124's PR 4, the fourth speed pass): each was a finalizer of its own.
-    if (Bool.not(keys)) {
-      yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking))], watching, context)
-      return
-    }
-    const keyTaken = (event: InputSource.KeyboardLikeEvent, told: PressEvent): void => {
-      marking(event, told)
-      takeSpace(event, told)
-    }
-    const keyed = whileKeysOn(keysOnOf(options))
-    const onKey = () => keyed(step(keyStep(activity, claims, target), keyPressOf, keyTaken)())
-    const onFocus = step(focusStep, blurPressOf, constVoid)
-    if (Predicate.isUndefined(focusWithin)) {
-      yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.keyboard(target), onKey), feedStart(input.focus(target), onFocus)], watching, context)
-      return
-    }
-    // Keys only while focus is within the target (#460), from a focus, or from now when it already is.
-    const openKeys = (): void => {
-      if (Predicate.isUndefined(keysNow)) keysNow = switchedOn(input.keyboard(target), onKey(), handlers.onDefect, context)
-      keysNow.open()
-    }
-    const blurs = onFocus()
-    const focuses = (event: InputSource.FocusLikeEvent): boolean => {
-      if (event.type === "focus") openKeys()
-      // A blur first ends a Keyboard press it cancels, then lets the keys go.
-      const goOn = blurs(event)
-      if (event.type === "blur") closeKeys()
-      return goOn
-    }
-    yield* watchingTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.focus(target), () => focuses)], watching, context)
-    if (focusWithin(target)) openKeys()
+    const scope = yield* Scope.Scope
+    pressIn(input, activity, claims, target, handlers, options, context, scope)
   },
   (self) => tracedScoped(self, "wardic.press"),
 )
+
+/**
+ * Watches presses on `target` while `scope` is open, as {@link watchPress} does, started now with no Effect
+ * run: over `input`, its Drag activity and Press claims read from `context`, the runtime's, which a throw
+ * with no `onDefect` is reported on, and with no span and no log. Where the runtime is quiet
+ * (`Spans.quietOn`) it does all `watchPress` does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): a binding's gesture started with no fiber. Tier 2.
+export const startPress = (
+  target: unknown,
+  handlers: InputFeed.Handlers<PressEvent>,
+  options: PressOptions | undefined,
+  input: InputSource.InputSource["Service"],
+  context: Context.Context<never>,
+  scope: Scope.Scope,
+): void =>
+  pressIn(input, Context.get(context, DragActivity.DragActivity), Context.get(context, PressClaims.PressClaims), target, handlers, options, reportingOn(handlers.onDefect, context), scope)
+
+/**
+ * A press's watch on `target` while `scope` is open, its services given: its feeds started together, and its
+ * keys opened after them where focus is within it already. A throw with no `onDefect` is reported on `context`.
+ */
+// Shared by `watchPress` and `startPress` (#1124's PR 4, the fifth speed pass, Q33), so both start the same.
+const pressIn = (
+  input: InputSource.InputSource["Service"],
+  activity: DragActivity.Shape,
+  claims: PressClaims.Shape,
+  target: unknown,
+  handlers: InputFeed.Handlers<PressEvent>,
+  options: PressOptions | undefined,
+  context: Context.Context<never> | undefined,
+  scope: Scope.Scope,
+): void => {
+  const keys = keysPressOf(options)
+  const propagates = propagatesOf(options)
+  // A press's start marks what it started from (#439): claimed when it doesn't propagate.
+  const marking = (event: PressClaims.Markable, told: PressEvent): void => {
+    if (told.phase === "start") claims.mark(event, target, Bool.not(propagates()))
+  }
+  const focusWithin = input.focusWithin
+  const state = MutableRef.make(noPress)
+  const feeds = MutableRef.make(feedsWatched(keys, Predicate.isNotUndefined(focusWithin)))
+  // The keys while focus is within the target (#460): made at the first focus, let go with the watches.
+  let keysNow: InputFeed.Switch | undefined
+  const closeKeys = (): void => {
+    if (Predicate.isNotUndefined(keysNow)) keysNow.close()
+  }
+  const watching: Pick<InputFeed.Handlers<never>, "onDefect" | "onEnd" | "onStop"> = {
+    onDefect: handlers.onDefect,
+    onEnd: () => {
+      MutableRef.set(feeds, MutableRef.get(feeds) - 1)
+      if (MutableRef.get(feeds) === 0) UndefinedOr.map(handlers.onEnd, (onEnd) => onEnd())
+    },
+    onStop: closeKeys,
+  }
+  const step =
+    <Ev>(next: (s: PressState, e: Ev) => PressState, out: (ended: PressState, e: Ev, active: boolean) => PressEvent, taken: (e: Ev, out: PressEvent) => void) =>
+    () =>
+    (event: Ev): boolean => {
+      const was = MutableRef.get(state)
+      const now = next(was, event)
+      MutableRef.set(state, now)
+      tellPress(was, now, event, out, taken, handlers.on)
+      return true
+    }
+  // Its feeds watched together, their finishes its Scope's one finalizer, which closes as a hover's does
+  // (#1124's PR 4, the fourth speed pass): each was a finalizer of its own.
+  if (Bool.not(keys)) {
+    startTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking))], watching, context, scope)
+    return
+  }
+  const keyTaken = (event: InputSource.KeyboardLikeEvent, told: PressEvent): void => {
+    marking(event, told)
+    takeSpace(event, told)
+  }
+  const keyed = whileKeysOn(keysOnOf(options))
+  const onKey = () => keyed(step(keyStep(activity, claims, target), keyPressOf, keyTaken)())
+  const onFocus = step(focusStep, blurPressOf, constVoid)
+  if (Predicate.isUndefined(focusWithin)) {
+    startTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.keyboard(target), onKey), feedStart(input.focus(target), onFocus)], watching, context, scope)
+    return
+  }
+  // Keys only while focus is within the target (#460), from a focus, or from now when it already is.
+  const openKeys = (): void => {
+    if (Predicate.isUndefined(keysNow)) keysNow = switchedOn(input.keyboard(target), onKey(), handlers.onDefect, context)
+    keysNow.open()
+  }
+  const blurs = onFocus()
+  const focuses = (event: InputSource.FocusLikeEvent): boolean => {
+    if (event.type === "focus") openKeys()
+    // A blur first ends a Keyboard press it cancels, then lets the keys go.
+    const goOn = blurs(event)
+    if (event.type === "blur") closeKeys()
+    return goOn
+  }
+  startTogether([feedStart(input.pointer(target), step(pointerStep(activity, claims, target), pointerPressOf, marking)), feedStart(input.focus(target), () => focuses)], watching, context, scope)
+  if (focusWithin(target)) openKeys()
+}
 
 /**
  * How many feeds a press watches throughout (#427, #460), each one's end counted for `onEnd`: its
@@ -885,16 +937,34 @@ export const watchFocus = (
 ): Effect.Effect<void, never, Scope.Scope | InputSource.InputSource> => {
   const visibleOnly = options.visible === true
   const within = options.within === true
-  const fold = Bool.match(within, { onTrue: () => withinFocusFold(visibleOnly), onFalse: () => ownFocusFold(visibleOnly) })
   return Effect.flatMap(InputSource.InputSource, (input) =>
     watchFeed(
       "wardic.focus",
       { visibleOnly, within },
       focusFeedOf(input, target),
-      statesOf(fold, handlers.on, false),
+      statesOf(focusFoldOf(visibleOnly, within), handlers.on, false),
       handlers,
     ))
 }
+
+/**
+ * Watches focus on `target` while `scope` is open, as {@link watchFocus} does, started now with no Effect
+ * run: over `input`, a throw with no `onDefect` reported on `context`, the runtime's, and with no span and
+ * no log. Where the runtime is quiet (`Spans.quietOn`) it does all `watchFocus` does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): a binding's gesture started with no fiber. Tier 2.
+export const startFocus = (
+  target: unknown,
+  options: FocusOptions,
+  handlers: InputFeed.Handlers<boolean>,
+  input: InputSource.InputSource["Service"],
+  context: Context.Context<never>,
+  scope: Scope.Scope,
+): void => startFeed(focusFeedOf(input, target), statesOf(focusFoldOf(options.visible === true, options.within === true), handlers.on, false), handlers, context, scope)
+
+/** Focus's fold: on it or inside it with `within`, else its own, a focus that doesn't show counting only without `visibleOnly`. */
+const focusFoldOf = (visibleOnly: boolean, within: boolean): Fold<boolean, InputSource.FocusLikeEvent> =>
+  Bool.match(within, { onTrue: () => withinFocusFold(visibleOnly), onFalse: () => ownFocusFold(visibleOnly) })
 
 /**
  * `target`'s focus feed, begun with the focus already on it or inside it where the source can say
@@ -990,6 +1060,21 @@ export const watchInView = (
       edgesOf(booleanFold(intersecting), viewEdgeOf, handlers.on, options.once === true),
       handlers,
     ))
+
+/**
+ * Watches `target`'s view while `scope` is open, as {@link watchInView} does, started now with no Effect
+ * run: over the Probe `context`, the runtime's, gives, which a throw with no `onDefect` is reported on, and
+ * with no span and no log. Where the runtime is quiet (`Spans.quietOn`) it does all `watchInView` does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33): a binding's gesture started with no fiber. Tier 2.
+export const startInView = (target: unknown, options: InViewOptions, handlers: InputFeed.Handlers<ViewEdge>, context: Context.Context<Probe.Probe>, scope: Scope.Scope): void =>
+  startFeed(
+    Context.get(context, Probe.Probe).observeIntersection(target, intersectionOf(options)),
+    edgesOf(booleanFold(intersecting), viewEdgeOf, handlers.on, options.once === true),
+    handlers,
+    context,
+    scope,
+  )
 
 /** An in-view edge of the intersection that turned it. */
 const viewEdgeOf = (_next: boolean, intersection: Probe.Intersection, active: boolean): ViewEdge => ({ active, raw: intersection.raw })

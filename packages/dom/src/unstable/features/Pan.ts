@@ -17,5 +17,8 @@ import * as Input from "./Input.ts"
 export const pan: Feature.Feature<Keys.PanGesture, Keys.PanGesture["Service"], "pan"> = {
   name: "pan",
   key: Keys.PanGesture,
-  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PanGesture, (source) => ({ watch: Input.withInput(source, DragRecognizer.watchPan) })),
+  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PanGesture, (source) => ({
+    watch: Input.withInput(source, DragRecognizer.watchPan),
+    start: (target, handlers, options, context, scope) => DragRecognizer.startPan(target, handlers, options, source, context, scope),
+  })),
 }

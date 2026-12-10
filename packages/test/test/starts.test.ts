@@ -1,0 +1,230 @@
+// Gesture starts with no Effect run (#1124's PR 4, the fifth speed pass, Q33): each recognizer's `start…` form,
+// which a binding whose runtime is quiet (`Spans.quietOn`) starts its gestures through, against its watch, over
+// the Test Environment's pushable Input feeds.
+//
+// - ST1: each start hears what its watch hears, inside the push: a hover's, a press's, a focus's, an in-view's
+//   and a pan's.
+// - ST2: closing its Scope stops it, a pan's count in the Drag activity given back; started in a Scope closed
+//   already, it hears nothing, and its feed is stopped at once.
+// - ST3: a throw from its handler goes to `onDefect`, and it goes on; with none, the throw is reported on the
+//   context it was given, the runtime's, and nothing goes up the push.
+// - ST4: `Spans.quietOn`: Effect's defaults are quiet, and a tracer with no `Spans.layer` (no span of Wardic's
+//   opens); `Spans.layer`, with a tracer or without, isn't, nor are Debug logs, or every log; logs from Warn up are.
+// - ST5: a start opens no span and writes no log, where its watch, traced and logging at Debug, opens its span
+//   and writes its log.
+import * as DragActivity from "@wardic/core/DragActivity"
+import * as DragRecognizer from "@wardic/core/DragRecognizer"
+import type * as InputFeed from "@wardic/core/InputFeed"
+import * as InputSource from "@wardic/core/InputSource"
+import type * as Probe from "@wardic/core/Probe"
+import * as Recognizer from "@wardic/core/Recognizer"
+import * as Spans from "@wardic/core/Spans"
+import { TestInput, TestProbe } from "@wardic/test"
+import { expect, it } from "@effect/vitest"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as References from "effect/References"
+import * as Scope from "effect/Scope"
+import * as Tracer from "effect/Tracer"
+
+/** A primary mouse's event, pressed except at the release or a leave. */
+const ev = (type: InputSource.PointerLikeEvent["type"], x = 0, t = 0): InputSource.PointerLikeEvent =>
+  InputSource.makePointerLikeEvent({ type, x, y: 0, pressed: type !== "up" && type !== "cancel" && type !== "leave", timeStamp: t, onTarget: true })
+
+/** How a gesture is begun: its watch run in its Scope, or its start, with no Effect run. */
+type Form = "watch" | "start"
+
+/** A gesture begun in `scope` by `form`: `watch` run in it, or `start` called with the running context. */
+const begin = <R>(form: Form, scope: Scope.Scope, watch: Effect.Effect<void, never, Scope.Scope | R>, start: (context: Context.Context<R>) => void) =>
+  Effect.gen(function* () {
+    if (form === "watch") {
+      yield* watch.pipe(Scope.provide(scope))
+      return
+    }
+    start(yield* Effect.context<R>())
+  })
+
+/** A gesture begun by `form` in a Scope of its own: the Scope, to close. */
+const begun = <R>(form: Form, watch: Effect.Effect<void, never, Scope.Scope | R>, start: (context: Context.Context<R>, scope: Scope.Scope) => void) =>
+  Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    yield* begin(form, scope, watch, (context: Context.Context<R>) => start(context, scope))
+    return scope
+  })
+
+/** What a hover, a press, a focus and a pan begun by `form` on "el" hear of the same pushes. */
+const pointerHeard = (form: Form) =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const hover: Recognizer.HoverHandlers = { on: (edge) => heard.push(`hover ${edge.active}`), onMove: (event) => heard.push(`move ${event.x}`) }
+      yield* begun(form, Recognizer.watchHover("el", hover), (context, scope) => Recognizer.startHover("el", hover, source, context, scope))
+      const press = { on: (event: Recognizer.PressEvent) => heard.push(`press ${event.phase}`) }
+      yield* begun(form, Recognizer.watchPress("el", press), (context, scope) => Recognizer.startPress("el", press, undefined, source, context, scope))
+      const focus = { on: (focused: boolean) => heard.push(`focus ${focused}`) }
+      yield* begun(form, Recognizer.watchFocus("el", {}, focus), (context, scope) => Recognizer.startFocus("el", {}, focus, source, context, scope))
+      const pan = { on: (sample: DragRecognizer.PanSample) => heard.push(`pan ${sample.phase}`) }
+      yield* begun(form, DragRecognizer.watchPan("el", pan), (context, scope) => DragRecognizer.startPan("el", pan, undefined, source, context, scope))
+      yield* input.push(ev("enter"))
+      yield* input.push(ev("move", 1, 8))
+      yield* input.push(ev("down", 1, 16))
+      yield* input.pushFocus({ type: "focus", timeStamp: 20 })
+      yield* input.push(ev("move", 30, 32))
+      yield* input.push(ev("up", 30, 48))
+      yield* input.pushFocus({ type: "blur", timeStamp: 50 })
+      yield* input.push(ev("leave", 30, 64))
+    }).pipe(Effect.provide(input.layer))
+    return heard
+  })
+
+/** What an in-view begun by `form` on "el" hears of the same intersections, with `once` and without. */
+const viewHeard = (form: Form) =>
+  Effect.gen(function* () {
+    const probe = yield* TestProbe.pushable()
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      const once = { on: (edge: Recognizer.ViewEdge) => heard.push(`once ${edge.active}`) }
+      yield* begun(form, Recognizer.watchInView("el", { once: true }, once), (context: Context.Context<Probe.Probe>, scope) =>
+        Recognizer.startInView("el", { once: true }, once, context, scope))
+      const every = { on: (edge: Recognizer.ViewEdge) => heard.push(`every ${edge.active}`) }
+      yield* begun(form, Recognizer.watchInView("el", {}, every), (context: Context.Context<Probe.Probe>, scope) => Recognizer.startInView("el", {}, every, context, scope))
+      yield* Effect.forEach([false, true, false, true], probe.pushIntersection, { discard: true })
+    }).pipe(Effect.provide(probe.layer))
+    return heard
+  })
+
+it.effect("ST1: each start hears what its watch hears, inside the push: a hover's, a press's, a focus's, an in-view's and a pan's", () =>
+  Effect.gen(function* () {
+    const watched = yield* pointerHeard("watch")
+    expect(watched, "the watches hear each gesture").toEqual(expect.arrayContaining(["hover true", "press start", "focus true", "pan start", "focus false", "hover false"]))
+    expect(yield* pointerHeard("start")).toEqual(watched)
+    const viewed = yield* viewHeard("watch")
+    expect(viewed).toEqual(["once true", "every true", "every false", "every true"])
+    expect(yield* viewHeard("start")).toEqual(viewed)
+  }))
+
+it.effect("ST2: closing its Scope stops it, a pan's count given back; started in a closed Scope, it hears nothing and its feed stops at once", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const activity = yield* DragActivity.DragActivity
+      const heard: Array<string> = []
+      const hover = { on: (edge: Recognizer.Edge) => heard.push(`hover ${edge.active}`) }
+      const hovering = yield* begun("start", Recognizer.watchHover("el", hover), (context, scope) => Recognizer.startHover("el", hover, source, context, scope))
+      const pan = { on: (sample: DragRecognizer.PanSample) => heard.push(`pan ${sample.phase}`) }
+      const panning = yield* begun("start", DragRecognizer.watchPan("el", pan), (context, scope) => DragRecognizer.startPan("el", pan, undefined, source, context, scope))
+      yield* input.push(ev("enter"))
+      yield* input.push(ev("down", 0, 0))
+      yield* input.push(ev("move", 20, 16))
+      expect(activity.isDragActive(), "a pan under way counts").toBe(true)
+      yield* Scope.close(panning, Exit.void)
+      expect(activity.isDragActive(), "given back at the close").toBe(false)
+      yield* Scope.close(hovering, Exit.void)
+      yield* input.push(ev("leave"))
+      expect(heard, "nothing after the close").toEqual(["hover true", "pan session", "pan start"])
+      const closed = yield* Scope.make()
+      yield* Scope.close(closed, Exit.void)
+      const context = yield* Effect.context<never>()
+      const late: Array<boolean> = []
+      Recognizer.startHover("el", { on: (edge) => late.push(edge.active) }, source, context, closed)
+      yield* input.push(ev("enter"))
+      expect(late, "a closed Scope's start hears nothing").toEqual([])
+      const stops: Array<string> = []
+      const feed: InputFeed.InputFeed<InputSource.PointerLikeEvent> = () => () => void stops.push("stopped")
+      Recognizer.startHover("el", { on: () => undefined }, { ...source, pointer: () => feed }, context, closed)
+      expect(stops, "its feed stopped as it started").toEqual(["stopped"])
+    }).pipe(Effect.provide(input.layer))
+  }))
+
+it.effect("ST3: a throw goes to onDefect and it goes on; with none, it's reported on the context it was given, and nothing goes up the push", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const logged: Array<string> = []
+    const logger = Logger.make(({ message }) => void logged.push(String((message as ReadonlyArray<unknown>)[0])))
+    const defects: Array<Cause.Cause<never>> = []
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const context = yield* Effect.context<never>()
+      const scope = yield* Scope.make()
+      const throwing = {
+        on: (edge: Recognizer.Edge) => {
+          heard.push(`own ${edge.active}`)
+          if (edge.active) throw new Error("its handler threw")
+        },
+        onDefect: (cause: Cause.Cause<never>) => defects.push(cause),
+      }
+      Recognizer.startHover("el", throwing, source, context, scope)
+      const unreported = {
+        on: (edge: Recognizer.Edge) => {
+          heard.push(`none ${edge.active}`)
+          if (edge.active) throw new Error("its handler threw")
+        },
+      }
+      Recognizer.startHover("el", unreported, source, context, scope)
+      const exit = yield* Effect.exit(input.push(ev("enter")))
+      expect(Exit.isSuccess(exit), "nothing up the push").toBe(true)
+      yield* input.push(ev("leave"))
+      yield* Effect.yieldNow
+    }).pipe(Effect.provide(input.layer), Effect.provide(Logger.layer([logger])))
+    expect(heard, "both go on to the next event").toEqual(["own true", "none true", "own false", "none false"])
+    expect(defects.length).toBe(1)
+    expect(Cause.hasDies(defects[0]!), "a die").toBe(true)
+    expect(logged.filter((message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed"), "reported on its context").toHaveLength(1)
+  }))
+
+/** A tracer that records each span's name, then opens it as Effect's default does. */
+const recording = (names: Array<string>): Tracer.Tracer =>
+  Tracer.make({
+    span(options) {
+      names.push(options.name)
+      return Tracer.nativeTracer.span(options)
+    },
+  })
+
+it.effect("ST4: Spans.quietOn: Effect's defaults are quiet, and a tracer with no Spans.layer; Spans.layer isn't, with a tracer or without, nor are Debug logs; logs from Warn up are", () =>
+  Effect.gen(function* () {
+    const quiet = (layer: Layer.Layer<never>) => Effect.map(Effect.context<never>(), Spans.quietOn).pipe(Effect.provide(layer))
+    expect(yield* quiet(Layer.empty), "Effect's defaults").toBe(true)
+    const tracer = Layer.succeed(Tracer.Tracer, recording([]))
+    expect(yield* quiet(tracer), "a tracer, no Spans.layer: no span of Wardic's opens").toBe(true)
+    expect(yield* quiet(Layer.merge(tracer, Spans.layer)), "a tracer and Spans.layer").toBe(false)
+    expect(yield* quiet(Spans.layer), "Spans.layer, no tracer").toBe(false)
+    expect(yield* quiet(Layer.succeed(References.MinimumLogLevel, "Debug")), "Debug logs").toBe(false)
+    expect(yield* quiet(Layer.succeed(References.MinimumLogLevel, "All")), "every log").toBe(false)
+    expect(yield* quiet(Layer.succeed(References.MinimumLogLevel, "Warn")), "logs from Warn up").toBe(true)
+  }))
+
+it.effect("ST5: a start opens no span and writes no log, where its watch, traced and logging at Debug, opens its span and writes its log", () =>
+  Effect.gen(function* () {
+    /** The spans opened and the logs written as a hover and a press are begun by `form`, traced and logging at Debug. */
+    const said = (form: Form) =>
+      Effect.gen(function* () {
+        const input = yield* TestInput.pushable()
+        const names: Array<string> = []
+        const logged: Array<string> = []
+        const logger = Logger.make(({ message }) => {
+          const said = String((message as ReadonlyArray<unknown>)[0])
+          if (said.endsWith(": watch")) logged.push(said)
+        })
+        yield* Effect.gen(function* () {
+          const source = yield* InputSource.InputSource
+          const on = { on: () => undefined }
+          yield* begun(form, Recognizer.watchHover("el", on), (context, scope) => Recognizer.startHover("el", on, source, context, scope))
+          yield* begun(form, Recognizer.watchPress("el", on), (context, scope) => Recognizer.startPress("el", on, undefined, source, context, scope))
+        }).pipe(
+          Effect.provide(Layer.mergeAll(input.layer, Spans.layer, Logger.layer([logger]), Layer.succeed(References.MinimumLogLevel, "Debug"))),
+          Effect.withTracer(recording(names)),
+        )
+        return { names: names.filter((name) => name.startsWith("wardic.")), logged }
+      })
+    expect(yield* said("watch")).toEqual({ names: ["wardic.hover", "wardic.press"], logged: ["wardic.hover: watch", "wardic.press: watch"] })
+    expect(yield* said("start")).toEqual({ names: [], logged: [] })
+  }))

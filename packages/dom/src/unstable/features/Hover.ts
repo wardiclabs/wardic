@@ -17,5 +17,8 @@ import * as Input from "./Input.ts"
 export const hover: Feature.Feature<Keys.HoverGesture, Keys.HoverGesture["Service"], "hover"> = {
   name: "hover",
   key: Keys.HoverGesture,
-  layer: /*#__PURE__*/ Input.gestureLayer(Keys.HoverGesture, (source) => ({ watch: Input.withInput(source, Recognizer.watchHover) })),
+  layer: /*#__PURE__*/ Input.gestureLayer(Keys.HoverGesture, (source) => ({
+    watch: Input.withInput(source, Recognizer.watchHover),
+    start: (target, handlers, context, scope) => Recognizer.startHover(target, handlers, source, context, scope),
+  })),
 }
