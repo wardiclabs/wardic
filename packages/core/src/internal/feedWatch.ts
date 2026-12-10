@@ -18,7 +18,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
-import type { Handlers, InputFeed } from "../InputFeed.ts"
+import type { Handlers, InputFeed, OnDefect } from "../InputFeed.ts"
 import { guarded } from "./guarded.ts"
 
 /** A finalizer a watch adds to its Scope: done as it returns, its Exit what the Scope's close takes of it. */
@@ -106,6 +106,22 @@ export const finishing =
  */
 export const startWith = <A>(feed: InputFeed<A>, make: () => (event: A) => boolean, handlers: FeedHandlers, context: Context.Context<never> | undefined, scope: Scope.Scope): void =>
   addNow(scope, finishing(started(feed, make, handlers, context)))
+
+/**
+ * A watch's start with no Effect run: `feed` watched from now while `scope` is open, as a recognizer's watch
+ * (`watch.ts`'s `watchFeed`) watches it, with no span and no log, a throw with no `onDefect` reported on
+ * `context`, the runtime's. Where the runtime is quiet (`Spans.quietOn`) it does all the watch's run does.
+ */
+// #1124's PR 4, the fifth speed pass (Q33); here from `watch.ts` in the sixth (Q39), so `InputFeed.start` shares it.
+// Per Subject at attach (#540): statements.
+export const startFeed = <A>(feed: InputFeed<A>, makeHandle: () => (event: A) => boolean, handlers: FeedHandlers, context: Context.Context<never>, scope: Scope.Scope): void =>
+  startWith(feed, makeHandle, handlers, reportingOn(handlers.onDefect, context), scope)
+
+/** The context a watch reports a throw on: none where its `onDefect` takes them, as `InputFeed.watchWith` reads one. */
+export const reportingOn = (onDefect: OnDefect | undefined, context: Context.Context<never>): Context.Context<never> | undefined => {
+  if (Predicate.isNotUndefined(onDefect)) return undefined
+  return context
+}
 
 /** A feed to watch with others, started as {@link started} starts it: its finish handed back. */
 export type FeedStart = (handlers: FeedHandlers, context: Context.Context<never> | undefined) => () => void

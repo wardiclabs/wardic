@@ -39,9 +39,9 @@ import * as InputSource from "./InputSource.ts"
 import type * as Point from "./Point.ts"
 import * as Velocity from "./Velocity.ts"
 
-import { addNow, finishing } from "./internal/feedWatch.ts"
+import { addNow, finishing, startFeed } from "./internal/feedWatch.ts"
 import { tracedScoped } from "./internal/tracing.ts"
-import { type AmongHandlers, amongFeed, startFeed, streamOf, watchFeed } from "./internal/watch.ts"
+import { type AmongHandlers, amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
 
 /**
  * Movement distance (px) from the down-origin required before a gesture
@@ -774,96 +774,148 @@ export const watchDrag: {
   (target: unknown, options: DragOptions & { readonly adoptable: true }, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource>
   (target: unknown, options: DragOptions & { readonly adoptable?: false | undefined }, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<WatchedDrag, never, Scope.Scope | InputSource.InputSource>
   (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource>
-} = (
+} = (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource> =>
+  Effect.gen(function* () {
+    const input = yield* InputSource.InputSource
+    const scope = yield* Scope.Scope
+    // The context, to log a Stale gesture's end inside its event.
+    const context = yield* Effect.context<never>()
+    const drag = dragOf(target, options, handlers, Context.get(context, DragActivity.DragActivity), context)
+    // Added first, so it runs last: after the feed has stopped.
+    addNow(scope, finishing(drag.release))
+    yield* watchFeed("wardic.drag", DRAG_ATTRIBUTES, dragFeedOf(input, target, drag.adoptable), drag.make, handlers)
+    return endsOf(drag, scope)
+  })
+
+/**
+ * Watches drags on `target` while `scope` is open, as {@link watchDrag} does, started now with no Effect run:
+ * over `input`, its Drag activity read from `context`, the runtime's, which a throw with no `onDefect` is
+ * reported on and a Stale gesture's end logged on, and with no span and no log of its watch. Where the runtime
+ * is quiet (`Spans.quietOn`) it does all `watchDrag` does.
+ */
+// #1124's PR 4, the sixth speed pass (Q39): a binding's drag track started with no fiber. Tier 2.
+export const startDrag = (
+  target: unknown,
+  options: DragOptions,
+  handlers: InputFeed.Handlers<Drag.Sample>,
+  input: InputSource.InputSource["Service"],
+  context: Context.Context<never>,
+  scope: Scope.Scope,
+): AdoptableDrag => {
+  const drag = dragOf(target, options, handlers, Context.get(context, DragActivity.DragActivity), context)
+  // Added first, so it runs last: after the feed has stopped.
+  addNow(scope, finishing(drag.release))
+  startFeed(dragFeedOf(input, target, drag.adoptable), drag.make, handlers, context, scope)
+  return endsOf(drag, scope)
+}
+
+/** A drag's span's attributes, and its Stale gesture's log's: its threshold and velocity window, which never change. */
+const DRAG_ATTRIBUTES = { threshold: THRESHOLD, velocityWindowMs: VELOCITY_WINDOW_MS }
+
+/** A drag's watch, as {@link dragOf} makes it. */
+interface DragWatch {
+  /** Whether it hears downs handed to its target, and can be ended from outside its pointer (#431). */
+  readonly adoptable: boolean
+  /** Its handler's make, for each subscription. */
+  readonly make: () => (event: InputSource.PointerLikeEvent) => boolean
+  /** Its gesture's claim (or its count) given back, where it holds one: as its Scope closes, after its feed has stopped. */
+  readonly release: () => void
+  /** Its gesture's state, which a pointer event or an end from outside folds. */
+  readonly state: MutableRef.MutableRef<DragState>
+  /** Each sample of a claimed gesture, kept to its axis, to its `on`; nothing of a refused one. */
+  readonly admit: (sample: Drag.Sample) => void
+}
+
+/**
+ * A drag's watch over `activity`: each of its gestures claimed at its start, or refused, and its samples kept to
+ * its axis for `handlers.on`, a Stale gesture's end logged on `context`.
+ */
+// Shared by `watchDrag` and `startDrag` (#1124's PR 4, the sixth speed pass, Q39).
+const dragOf = (
   target: unknown,
   { axis = "xy", claim = true, lock = false, listen = true, adoptable = false, threshold, mapPoint }: DragOptions,
   handlers: InputFeed.Handlers<Drag.Sample>,
-): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource> => {
-  const attributes = { threshold: THRESHOLD, velocityWindowMs: VELOCITY_WINDOW_MS }
+  activity: DragActivity.Shape,
+  context: Context.Context<never>,
+): DragWatch => {
   const axisAt = axisAtOf(axis)
   const fold = dragFoldOf(lock, listen, threshold)
   const on = handlers.on
-  return Effect.gen(function* () {
-    const input = yield* InputSource.InputSource
-    const activity = yield* DragActivity.DragActivity
-    // The context, to log a Stale gesture's end inside its event.
-    const log = Effect.runSyncWith(yield* Effect.context<never>())
-    // This watch's gesture: its release (of its claim, or its count) while it holds one, its axis,
-    // and whether it was refused, from its "start" to its "end".
-    const held = MutableRef.make(Option.none<() => void>())
-    const gestureAxis = MutableRef.make<Drag.Axis>("xy")
-    const refused = MutableRef.make(false)
-    const release = (): void =>
-      Option.match(MutableRef.getAndSet(held, Option.none()), { onNone: constVoid, onSome: (releaseIt) => releaseIt() })
+  // The context, to log a Stale gesture's end inside its event.
+  const log = Effect.runSyncWith(context)
+  // This watch's gesture: its release (of its claim, or its count) while it holds one, its axis,
+  // and whether it was refused, from its "start" to its "end".
+  const held = MutableRef.make(Option.none<() => void>())
+  const gestureAxis = MutableRef.make<Drag.Axis>("xy")
+  const refused = MutableRef.make(false)
+  const release = (): void =>
+    Option.match(MutableRef.getAndSet(held, Option.none()), { onNone: constVoid, onSome: (releaseIt) => releaseIt() })
 
-    /**
-     * A gesture's start: its axis read (a direction-locked one's, its lock, if the drag moves on it),
-     * then its claim taken, or refused. Whether it was taken.
-     */
-    const begin = (sample: Drag.Sample): boolean => {
-      release()
-      const taken = Option.flatMap(Bool.match(lock, { onTrue: () => lockedAxis(axisAt(), sample.offset), onFalse: () => Option.some(axisAt()) }), (gesture) => {
-        MutableRef.set(gestureAxis, gesture)
-        return Bool.match(claim, {
-          onTrue: () => activity.claim(target, gesture),
-          onFalse: () => Option.some(activity.count()),
-        })
+  /**
+   * A gesture's start: its axis read (a direction-locked one's, its lock, if the drag moves on it),
+   * then its claim taken, or refused. Whether it was taken.
+   */
+  const begin = (sample: Drag.Sample): boolean => {
+    release()
+    const taken = Option.flatMap(Bool.match(lock, { onTrue: () => lockedAxis(axisAt(), sample.offset), onFalse: () => Option.some(axisAt()) }), (gesture) => {
+      MutableRef.set(gestureAxis, gesture)
+      return Bool.match(claim, {
+        onTrue: () => activity.claim(target, gesture),
+        onFalse: () => Option.some(activity.count()),
       })
-      MutableRef.set(held, taken)
-      MutableRef.set(refused, Option.isNone(taken))
-      return Option.isSome(taken)
-    }
+    })
+    MutableRef.set(held, taken)
+    MutableRef.set(refused, Option.isNone(taken))
+    return Option.isSome(taken)
+  }
 
-    /** A gesture's end: its claim given back, a Stale one logged. Whether it's told (a refused one's isn't). */
-    const end = (sample: Drag.Sample): boolean => {
-      if (MutableRef.getAndSet(refused, false)) return false
-      release()
-      Option.match(Option.fromUndefinedOr(staleEnds.get(sample)), {
-        onNone: constVoid,
-        onSome: (rule) => log(Effect.logDebug("wardic.drag: stale gesture").pipe(Effect.annotateLogs({ ...attributes, rule }))),
-      })
-      return true
-    }
+  /** A gesture's end: its claim given back, a Stale one logged. Whether it's told (a refused one's isn't). */
+  const end = (sample: Drag.Sample): boolean => {
+    if (MutableRef.getAndSet(refused, false)) return false
+    release()
+    Option.match(Option.fromUndefinedOr(staleEnds.get(sample)), {
+      onNone: constVoid,
+      onSome: (rule) => log(Effect.logDebug("wardic.drag: stale gesture").pipe(Effect.annotateLogs({ ...DRAG_ATTRIBUTES, rule }))),
+    })
+    return true
+  }
 
-    /** Each sample of a claimed gesture, kept to its axis, to `on`; nothing of a refused one. */
-    const admit = (sample: Drag.Sample): void => {
-      const told = Match.value(sample.phase).pipe(
-        Match.when("start", () => begin(sample)),
-        Match.when("move", () => Bool.not(MutableRef.get(refused))),
-        Match.when("end", () => end(sample)),
-        Match.exhaustive,
-      )
-      if (told) on(keepTo(sample, MutableRef.get(gestureAxis)))
-    }
-
-    // The gesture's state, which a pointer event or an end from outside (#431) folds.
-    const state = MutableRef.make(initState)
-
-    // Added first, so it runs last: after the feed has stopped.
-    yield* Effect.addFinalizer(() => Effect.sync(release))
-    // The adoptable feed only for a target given Drag controls (#507): a plain one subscribes no adoption.
-    const feed = Bool.match(adoptable, { onTrue: () => InputSource.adoptablePointerOf(input, target), onFalse: () => input.pointer(target) })
-    yield* watchFeed(
-      "wardic.drag",
-      attributes,
-      feed,
-      () => mappedHandler(mapPoint, fold, state, admit),
-      handlers,
+  /** Each sample of a claimed gesture, kept to its axis, to `on`; nothing of a refused one. */
+  const admit = (sample: Drag.Sample): void => {
+    const told = Match.value(sample.phase).pipe(
+      Match.when("start", () => begin(sample)),
+      Match.when("move", () => Bool.not(MutableRef.get(refused))),
+      Match.when("end", () => end(sample)),
+      Match.exhaustive,
     )
-    // Its ends from outside its pointer (#431) only for a target given Drag controls (#539): no other
-    // is ended so. Closing the Scope stops them first.
-    if (Bool.not(adoptable)) return NO_ENDS
-    const closed = MutableRef.make(false)
-    yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(closed, true)))
-    /** The gesture ended from outside its pointer (#431): its `"end"` told, unless the Scope has closed. */
-    const endFromOutside = (cancelled: boolean) => (): void => {
-      if (MutableRef.get(closed)) return
-      const [next, samples] = endedFromOutside(MutableRef.get(state), cancelled)
-      MutableRef.set(state, next)
-      Arr.forEach(samples, admit)
-    }
-    return { stop: endFromOutside(false), cancel: endFromOutside(true) }
-  })
+    if (told) on(keepTo(sample, MutableRef.get(gestureAxis)))
+  }
+
+  // The gesture's state, which a pointer event or an end from outside (#431) folds.
+  const state = MutableRef.make(initState)
+  return { adoptable, make: () => mappedHandler(mapPoint, fold, state, admit), release, state, admit }
+}
+
+/** A drag's pointer feed: the adoptable one only for a target given Drag controls (#507), as a plain one subscribes no adoption. */
+const dragFeedOf = (input: InputSource.InputSource["Service"], target: unknown, adoptable: boolean): InputFeed.InputFeed<InputSource.PointerLikeEvent> =>
+  Bool.match(adoptable, { onTrue: () => InputSource.adoptablePointerOf(input, target), onFalse: () => input.pointer(target) })
+
+/**
+ * `drag`'s ends from outside its pointer (#431), only for a target given Drag controls (#539): no other is ended
+ * so. Closing the Scope stops them first.
+ */
+const endsOf = (drag: DragWatch, scope: Scope.Scope): AdoptableDrag => {
+  if (Bool.not(drag.adoptable)) return NO_ENDS
+  const closed = MutableRef.make(false)
+  addNow(scope, finishing(() => MutableRef.set(closed, true)))
+  /** The gesture ended from outside its pointer (#431): its `"end"` told, unless the Scope has closed. */
+  const endFromOutside = (cancelled: boolean) => (): void => {
+    if (MutableRef.get(closed)) return
+    const [next, samples] = endedFromOutside(MutableRef.get(drag.state), cancelled)
+    MutableRef.set(drag.state, next)
+    Arr.forEach(samples, drag.admit)
+  }
+  return { stop: endFromOutside(false), cancel: endFromOutside(true) }
 }
 
 /**

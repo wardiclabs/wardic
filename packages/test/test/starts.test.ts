@@ -12,9 +12,10 @@
 //   opens); `Spans.layer`, with a tracer or without, isn't, nor are Debug logs, or every log; logs from Warn up are.
 // - ST5: a start opens no span and writes no log, where its watch, traced and logging at Debug, opens its span
 //   and writes its log.
+import type * as Drag from "@wardic/core/Drag"
 import * as DragActivity from "@wardic/core/DragActivity"
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
-import type * as InputFeed from "@wardic/core/InputFeed"
+import * as InputFeed from "@wardic/core/InputFeed"
 import * as InputSource from "@wardic/core/InputSource"
 import type * as Probe from "@wardic/core/Probe"
 import * as Recognizer from "@wardic/core/Recognizer"
@@ -227,4 +228,155 @@ it.effect("ST5: a start opens no span and writes no log, where its watch, traced
       })
     expect(yield* said("watch")).toEqual({ names: ["wardic.hover", "wardic.press"], logged: ["wardic.hover: watch", "wardic.press: watch"] })
     expect(yield* said("start")).toEqual({ names: [], logged: [] })
+  }))
+
+// A drag track's starts (#1124's PR 4, the sixth speed pass, Q39): `DragRecognizer.startDrag` and `InputFeed.start`,
+// what a binding whose runtime is quiet starts a drag's track through, against `watchDrag` and `InputFeed.watch`.
+//
+// - ST6: each start hears what its watch hears, inside the push: a drag's samples, its claim held from its start to
+//   its end, the plain pointer feed a track's grabs hear, and an adoptable drag, begun by an adopted down and ended
+//   from outside its pointer.
+// - ST7: closing its Scope stops it and gives its claim back, an adoptable drag's ends doing nothing after; started
+//   in a Scope closed already, each hears nothing, and its feed is stopped at once.
+// - ST8: a drag's start opens no span and writes no log, where its watch, traced and logging at Debug, does; a
+//   throw from a plain feed's handler goes to `onDefect`, or with none is reported on the context it was given.
+
+/** What a drag, a plain pointer watch and an adoptable drag begun by `form` hear of the same pushes. */
+const dragHeard = (form: Form) =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const activity = yield* DragActivity.DragActivity
+      const drag = { on: (sample: Drag.Sample) => heard.push(`drag ${sample.phase} ${sample.offset.x} ${activity.isDragActive()}`) }
+      yield* begun(form, DragRecognizer.watchDrag("el", { axis: "x" }, drag), (context, scope) => void DragRecognizer.startDrag("el", { axis: "x" }, drag, source, context, scope))
+      const plain = { on: (event: InputSource.PointerLikeEvent) => heard.push(`pointer ${event.type}`) }
+      yield* begun(form, InputFeed.watch(source.pointer("el"), plain), (context, scope) => InputFeed.start(source.pointer("el"), plain, context, scope))
+      const ends: Array<DragRecognizer.AdoptableDrag> = []
+      const adopted = { on: (sample: Drag.Sample) => heard.push(`adopted ${sample.phase} ${sample.endedBy}`) }
+      const options = { adoptable: true, listen: false, claim: false } as const
+      yield* begun(
+        form,
+        Effect.map(DragRecognizer.watchDrag("other", options, adopted), (made) => void ends.push(made)),
+        (context, scope) => void ends.push(DragRecognizer.startDrag("other", options, adopted, source, context, scope)),
+      )
+      yield* input.push(ev("down", 0, 0))
+      yield* input.push(ev("move", 20, 16))
+      yield* input.push(ev("move", 30, 32))
+      yield* input.push(ev("up", 30, 48))
+      heard.push(`between ${activity.isDragActive()}`)
+      source.adoptPointer("other", ev("down", 0, 64))
+      yield* input.push(ev("move", 20, 80))
+      ends[0]!.cancel()
+      yield* input.push(ev("up", 20, 96))
+      heard.push(`after ${activity.isDragActive()}`)
+    }).pipe(Effect.provide(input.layer))
+    return heard
+  })
+
+it.effect("ST6: a drag's start, and a plain feed's, hear what their watches hear, inside the push: its samples, its claim from its start to its end, an adoptable one ended from outside", () =>
+  Effect.gen(function* () {
+    const watched = yield* dragHeard("watch")
+    expect(watched, "the watches hear each").toEqual(
+      expect.arrayContaining(["drag start 20 true", "drag move 30 true", "drag end 30 false", "pointer up", "between false", "adopted start undefined", "adopted end controls"]),
+    )
+    expect(watched.indexOf("drag start 20 true"), "the samples before the plain feed, as they subscribed").toBeLessThan(watched.indexOf("pointer move"))
+    expect(yield* dragHeard("start")).toEqual(watched)
+  }))
+
+it.effect("ST7: closing its Scope stops it and gives its claim back, an adoptable drag's ends doing nothing after; started in a closed Scope, it hears nothing and its feed stops at once", () =>
+  Effect.gen(function* () {
+    const input = yield* TestInput.pushable()
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const activity = yield* DragActivity.DragActivity
+      const heard: Array<string> = []
+      const drag = { on: (sample: Drag.Sample) => heard.push(`drag ${sample.phase}`) }
+      const dragging = yield* begun("start", DragRecognizer.watchDrag("el", {}, drag), (context, scope) => void DragRecognizer.startDrag("el", {}, drag, source, context, scope))
+      const plain = { on: (event: InputSource.PointerLikeEvent) => heard.push(`pointer ${event.type}`) }
+      const watching = yield* begun("start", InputFeed.watch(source.pointer("el"), plain), (context, scope) => InputFeed.start(source.pointer("el"), plain, context, scope))
+      yield* input.push(ev("down", 0, 0))
+      yield* input.push(ev("move", 20, 16))
+      expect(activity.isDragActive(), "a drag under way holds its claim").toBe(true)
+      yield* Scope.close(dragging, Exit.void)
+      expect(activity.isDragActive(), "given back at the close").toBe(false)
+      yield* Scope.close(watching, Exit.void)
+      yield* input.push(ev("up", 20, 32))
+      // An adoptable drag, over an input of its own, begun by an adopted down and closed mid-gesture.
+      const own = yield* TestInput.pushable()
+      const ownSource = yield* Effect.provide(Effect.service(InputSource.InputSource), own.layer)
+      const scope = yield* Scope.make()
+      const context = yield* Effect.context<never>()
+      const ends = DragRecognizer.startDrag("other", { adoptable: true, listen: false, claim: false }, { on: (sample) => heard.push(`adopted ${sample.phase}`) }, ownSource, context, scope)
+      ownSource.adoptPointer("other", ev("down", 0, 0))
+      yield* own.push(ev("move", 20, 16))
+      yield* Scope.close(scope, Exit.void)
+      ends.cancel()
+      ends.stop()
+      expect(activity.isDragActive(), "its count given back at the close").toBe(false)
+      expect(heard, "nothing after the close").toEqual(["pointer down", "drag start", "pointer move", "adopted start"])
+      const closed = yield* Scope.make()
+      yield* Scope.close(closed, Exit.void)
+      const late: Array<string> = []
+      DragRecognizer.startDrag("el", {}, { on: (sample) => late.push(sample.phase) }, source, context, closed)
+      InputFeed.start(source.pointer("el"), { on: (event) => late.push(event.type) }, context, closed)
+      yield* input.push(ev("down", 0, 48))
+      yield* input.push(ev("move", 20, 64))
+      expect(late, "a closed Scope's starts hear nothing").toEqual([])
+      const stops: Array<string> = []
+      const feed: InputFeed.InputFeed<InputSource.PointerLikeEvent> = () => () => void stops.push("stopped")
+      DragRecognizer.startDrag("el", {}, { on: () => undefined }, { ...source, pointer: () => feed }, context, closed)
+      InputFeed.start(feed, { on: () => undefined }, context, closed)
+      expect(stops, "each feed stopped as it started").toEqual(["stopped", "stopped"])
+    }).pipe(Effect.provide(input.layer))
+  }))
+
+it.effect("ST8: a drag's start opens no span and writes no log where its watch, traced and logging at Debug, does; a plain feed's throw goes to onDefect, else it's reported on its context", () =>
+  Effect.gen(function* () {
+    /** The spans opened and the logs written as a drag is begun by `form`, traced and logging at Debug. */
+    const said = (form: Form) =>
+      Effect.gen(function* () {
+        const input = yield* TestInput.pushable()
+        const names: Array<string> = []
+        const logged: Array<string> = []
+        const logger = Logger.make(({ message }) => {
+          const said = String((message as ReadonlyArray<unknown>)[0])
+          if (said.endsWith(": watch")) logged.push(said)
+        })
+        yield* Effect.gen(function* () {
+          const source = yield* InputSource.InputSource
+          const on = { on: () => undefined }
+          yield* begun(form, DragRecognizer.watchDrag("el", {}, on), (context, scope) => void DragRecognizer.startDrag("el", {}, on, source, context, scope))
+        }).pipe(
+          Effect.provide(Layer.mergeAll(input.layer, Spans.layer, Logger.layer([logger]), Layer.succeed(References.MinimumLogLevel, "Debug"))),
+          Effect.withTracer(recording(names)),
+        )
+        return { names: names.filter((name) => name.startsWith("wardic.")), logged }
+      })
+    expect(yield* said("watch")).toEqual({ names: ["wardic.drag"], logged: ["wardic.drag: watch"] })
+    expect(yield* said("start")).toEqual({ names: [], logged: [] })
+    const input = yield* TestInput.pushable()
+    const logged: Array<string> = []
+    const logger = Logger.make(({ message }) => void logged.push(String((message as ReadonlyArray<unknown>)[0])))
+    const defects: Array<Cause.Cause<never>> = []
+    const heard: Array<string> = []
+    yield* Effect.gen(function* () {
+      const source = yield* InputSource.InputSource
+      const context = yield* Effect.context<never>()
+      const scope = yield* Scope.make()
+      const throwing = (name: string) => (event: InputSource.PointerLikeEvent) => {
+        heard.push(`${name} ${event.type}`)
+        if (event.type === "down") throw new Error("its handler threw")
+      }
+      InputFeed.start(source.pointer("el"), { on: throwing("own"), onDefect: (cause) => defects.push(cause) }, context, scope)
+      InputFeed.start(source.pointer("el"), { on: throwing("none") }, context, scope)
+      const exit = yield* Effect.exit(input.push(ev("down", 0, 0)))
+      expect(Exit.isSuccess(exit), "nothing up the push").toBe(true)
+      yield* input.push(ev("up", 0, 16))
+      yield* Effect.yieldNow
+    }).pipe(Effect.provide(input.layer), Effect.provide(Logger.layer([logger])))
+    expect(heard, "both go on to the next event").toEqual(["own down", "none down", "own up", "none up"])
+    expect(defects.length).toBe(1)
+    expect(logged.filter((message) => message === "[WARDIC_CALLBACK_THREW] wardic.input: a watch's handler failed"), "reported on its context").toHaveLength(1)
   }))

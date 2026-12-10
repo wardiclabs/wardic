@@ -403,6 +403,22 @@ const startIn = (
   page.runtime.runSync(Scope.provide(watch(), scope))
 }
 
+/**
+ * A watch started in `scope` by `start`, with no Effect run, where the page's runtime is quiet and `scope` is
+ * open, as {@link startIn} starts one: whether it was. Where it wasn't, its caller runs it on the runtime.
+ */
+// #1124's PR 4, the sixth speed pass (Q39): a drag's track, whose binding runs it where it wasn't. `startIn` keeps
+// its own statements: routed through this, the hooks page's mount measured +2.0% and +2.7% (9 reps each order,
+// no drag on it; its unminified profile -1.5%), and back to its base's with them. Per Subject at attach (#540):
+// statements.
+const startedQuiet = (page: Page, scope: Scope.Scope, start: (context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void): boolean => {
+  if (scope.state._tag === "Closed") return false
+  const quiet = quietOf(page)
+  if (Predicate.isUndefined(quiet)) return false
+  start(quiet, scope)
+  return true
+}
+
 /** What a page's runtime says of its gestures' watches, read once: its context, where they start quiet on it. */
 interface Quiet {
   readonly context: Context.Context<WardicServices.WardicServices> | undefined
@@ -1159,6 +1175,8 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
   }
   const track = service.drive({
     watch: (watched) => page.runtime.runSync(watched(onDefect).pipe(Scope.provide(owner))),
+    // With no Effect run where the page's runtime is quiet, as a gesture's watch starts (#1124's PR 4, Q39).
+    start: (track) => startedQuiet(page, owner, (context, scope) => track(onDefect, context, scope)),
     fork: (response) => void page.runtime.runFork(response),
     gate: page.gate,
     id: state.id,

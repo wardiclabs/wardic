@@ -19,6 +19,7 @@ import * as DomRenderer from "@wardic/dom/DomRenderer"
 import * as FlushGate from "@wardic/dom/FlushGate"
 import * as ReorderController from "@wardic/dom/ReorderController"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
+import * as DragControls from "@wardic/dom/unstable/DragControls"
 import * as ElementSetup from "@wardic/dom/unstable/ElementSetup"
 import * as Feature from "@wardic/dom/unstable/Feature"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
@@ -1640,5 +1641,179 @@ describe("D40: in-view watches on two pages", () => {
     onFirst.element.remove()
     onSecond.element.remove()
     later.element.remove()
+  })
+})
+
+// #1124's PR 4, the sixth speed pass (Q39): a drag's track starts as a gesture's watch does (D37), with no run on a
+// quiet page's runtime, and runs there, its span or its log made, where the page traces or logs at Debug.
+describe("D41: a drag's track on a quiet page, and on one that traces or logs", () => {
+  /** What a page's runtime says: the spans it opens, the watches it logs. */
+  interface Said {
+    readonly names: Array<string>
+    readonly logged: Array<string>
+  }
+  /** A logger that keeps each watch's log. */
+  const keeping = (said: Said) =>
+    Logger.make(({ message }) => {
+      const line = String((message as ReadonlyArray<unknown>)[0])
+      if (line.endsWith(": watch")) said.logged.push(line)
+    })
+  /** `element` pressed and dragged right by 50 px, a frame a step, and let go. */
+  const dragRight = async (element: HTMLElement, frames: (n: number) => Promise<void>): Promise<void> => {
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 7, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30, 40, 50]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await frames(1)
+    }
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 50, buttons: 0 }))
+    await frames(10)
+  }
+  /**
+   * The page's runtime's runs, its spans and its watches' logs as a ward that drags on `x` is attached, past a first
+   * one's, on a page given `given`; and what its drag tells and where it leaves the element.
+   */
+  const attached = async (given: (said: Said) => Context.Context<never>) => {
+    const said: Said = { names: [], logged: [] }
+    const h = harness([drag], {}, DomWard.layer, given(said))
+    // A first ward: the page's runtime read once, where a drag's track is quiet on it.
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: "x" }, h.context), box())
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false }, h.context)
+    const told: Array<string> = []
+    Ward.on(ward, "dragStart", () => told.push("start"))
+    Ward.on(ward, "dragEnd", (event) => told.push(`end ${event.endedBy}`))
+    said.names.length = 0
+    said.logged.length = 0
+    const before = h.runs()
+    Ward.attachUnsafe(ward, element)
+    const runs = h.runs() - before
+    const names = said.names.filter((name) => name.startsWith("wardic."))
+    const logged = [...said.logged]
+    await h.frames(1)
+    await dragRight(element, h.frames)
+    return { runs, names, logged, told, x: drawn(element, "x"), dragging: ward.dragging() }
+  }
+
+  it("on a quiet page it starts with no run on the page's runtime, where on one that traces, or logs at Debug, it runs, its span or its log made; it drags on all three", async () => {
+    const quiet = await attached(() => Context.empty())
+    const traced = await attached((said) => Context.merge(built(Spans.layer), Context.make(Tracer.Tracer, recording(said.names))))
+    const logged = await attached((said) => Context.merge(built(Logger.layer([keeping(said)])), Context.make(References.MinimumLogLevel, "Debug")))
+    for (const [page, on] of [["quiet", quiet], ["traced", traced], ["logged", logged]] as const) {
+      expect(on.told, `it drags on the ${page} page`).toEqual(["start", "end release"])
+      expect(on.x, `left where it was let go on the ${page} page`).toBeGreaterThan(30)
+      expect(on.dragging, `its drag over on the ${page} page`).toBe(false)
+    }
+    expect(quiet.names, "no span on a quiet page").toEqual([])
+    expect(quiet.logged, "no log on a quiet page").toEqual([])
+    expect(traced.names, "its drag's span").toEqual(["wardic.drag"])
+    expect(logged.logged, "its drag's log").toEqual(["wardic.drag: watch"])
+    expect(traced.runs - quiet.runs, "a run where traced, none where quiet").toBe(1)
+    expect(logged.runs - quiet.runs, "a run where logging, none where quiet").toBe(1)
+  })
+
+  it("on a quiet page a ward given Drag controls starts with no run, is dragged by a press elsewhere, then cancelled; ended, its controls drag it no more", async () => {
+    const h = harness([drag], {}, DomWard.layer, Context.empty())
+    // A first ward: the page's runtime read once.
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: "x" }, h.context), box())
+    const controls = DragControls.createDragControls()
+    const handle = box()
+    handle.addEventListener("pointerdown", (event) => controls.start(event))
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragControls: controls, dragMomentum: false }, h.context)
+    const told: Array<string> = []
+    Ward.on(ward, "dragStart", () => told.push("start"))
+    Ward.on(ward, "dragEnd", (event) => told.push(`end ${event.endedBy}`))
+    const before = h.runs()
+    Ward.attachUnsafe(ward, element)
+    expect(h.runs() - before, "no run at its attach").toBe(0)
+    await h.frames(1)
+    /** A press on the handle, moved right by 30 px a frame a step. */
+    const pressed = async () => {
+      const at = handle.getBoundingClientRect()
+      const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 8, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+      handle.dispatchEvent(new PointerEvent("pointerdown", down))
+      for (const step of [10, 20, 30]) {
+        window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+        await h.frames(1)
+      }
+      return down
+    }
+    const down = await pressed()
+    expect(ward.dragging(), "dragged from the handle").toBe(true)
+    const at = drawn(element, "x")
+    expect(at, "it followed the pointer").toBeGreaterThan(15)
+    controls.cancel()
+    // Cancelled, it follows the pointer no further.
+    window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + 60 }))
+    window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 60, buttons: 0 }))
+    await h.frames(2)
+    expect(drawn(element, "x"), "left where the cancel found it").toBe(at)
+    expect(told, "a cancel tells no end").toEqual(["start"])
+    Ward.endUnsafe(ward)
+    const after = await pressed()
+    window.dispatchEvent(new PointerEvent("pointerup", { ...after, clientX: after.clientX + 30, buttons: 0 }))
+    await h.frames(2)
+    expect(drawn(element, "x"), "ended: its controls drag it no more").toBe(at)
+    // Nor snap it under the pointer: unsubscribed as it ended.
+    const far = handle.getBoundingClientRect()
+    controls.start(new PointerEvent("pointerdown", { clientX: far.left + 300, clientY: far.top + 10, pointerId: 9, pointerType: "mouse", buttons: 1, isPrimary: true }), { snapToCursor: true })
+    await h.frames(2)
+    expect(drawn(element, "x"), "ended: its controls snap it no more").toBe(at)
+    expect(told).toEqual(["start"])
+  })
+
+  it("a grab stops a running release, which tells no end of its own, on a quiet page and on a traced one: its fibers' handle, made at its first run, is the one the grab clears", async () => {
+    /** What a flung ward tells of its release's end, grabbed mid-glide or not, over as many frames as the glide takes. */
+    const flung = async (given: Context.Context<never>, grabbed: boolean): Promise<ReadonlyArray<string>> => {
+      const h = harness([drag], {}, DomWard.layer, given)
+      const element = box()
+      const ward = DomWard.makeUnsafe({ drag: "x" }, h.context)
+      const told: Array<string> = []
+      Ward.on(ward, "dragEnd", () => told.push("end"))
+      Ward.on(ward, "dragTransitionEnd", () => told.push("transition end"))
+      Ward.attachUnsafe(ward, element)
+      await h.frames(1)
+      const at = element.getBoundingClientRect()
+      const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 7, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+      element.dispatchEvent(new PointerEvent("pointerdown", down))
+      for (const step of [20, 40, 60]) window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 60, buttons: 0 }))
+      await h.frames(2)
+      const gliding = drawn(element, "x")
+      await h.frames(1)
+      expect(drawn(element, "x"), "it glides on").toBeGreaterThan(gliding)
+      if (grabbed) {
+        const grab = element.getBoundingClientRect()
+        element.dispatchEvent(new PointerEvent("pointerdown", { ...down, clientX: grab.left + 10, clientY: grab.top + 10 }))
+      }
+      const held = drawn(element, "x")
+      await h.frames(600)
+      if (grabbed) expect(drawn(element, "x"), "stopped where the grab found it").toBe(held)
+      element.remove()
+      return told
+    }
+    expect(await flung(Context.empty(), false), "let glide, its end is told").toEqual(["end", "transition end"])
+    expect(await flung(Context.empty(), true), "quiet").toEqual(["end"])
+    expect(await flung(Context.merge(built(Spans.layer), Context.make(Tracer.Tracer, recording([]))), true), "traced").toEqual(["end"])
+  })
+
+  it("on a quiet page whose runtime's Scope has closed, its track runs on the runtime, as before", () => {
+    const h = harness([drag], {}, DomWard.layer, Context.empty())
+    /** The runs a drag ward's attach takes past a ward's with none. */
+    const dragRuns = (): number => {
+      const plain = h.runs()
+      Ward.attachUnsafe(DomWard.makeUnsafe({ animate: { x: 1 } }, h.context), box())
+      const without = h.runs() - plain
+      const before = h.runs()
+      Ward.attachUnsafe(DomWard.makeUnsafe({ drag: "x" }, h.context), box())
+      return h.runs() - before - without
+    }
+    // A first ward: the page's runtime read once.
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: "x" }, h.context), box())
+    expect(dragRuns(), "quiet: none").toBe(0)
+    Effect.runSync(Scope.close(h.page.runtime.scope as Scope.Closeable, Exit.void))
+    expect(dragRuns(), "its Scope closed: its run").toBe(1)
   })
 })

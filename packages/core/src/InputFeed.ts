@@ -39,7 +39,7 @@ import * as Queue from "effect/Queue"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { finishing, started } from "./internal/feedWatch.ts"
+import { finishing, startFeed, started } from "./internal/feedWatch.ts"
 import { switchedOn } from "./internal/guarded.ts"
 
 /**
@@ -235,5 +235,25 @@ export const watch = <A>(feed: InputFeed<A>, handlers: Handlers<A>): Effect.Effe
       return true
     },
     handlers,
+  )
+}
+
+/**
+ * Watches `feed` while `scope` is open, as {@link watch} does, started now with no Effect run: a throw with no
+ * `onDefect` reported on `context`, the runtime's. For a binding whose runtime is quiet (`Spans.quietOn`), where
+ * it does all `watch` does.
+ */
+// #1124's PR 4, the sixth speed pass (Q39): a drag track's grabs, started with no fiber. Tier 2, for bindings.
+export const start = <A>(feed: InputFeed<A>, handlers: Handlers<A>, context: Context.Context<never>, scope: Scope.Scope): void => {
+  const on = handlers.on
+  startFeed(
+    feed,
+    () => (event) => {
+      on(event)
+      return true
+    },
+    handlers,
+    context,
+    scope,
   )
 }

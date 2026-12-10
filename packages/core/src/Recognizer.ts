@@ -35,10 +35,10 @@ import * as InputFeed from "./InputFeed.ts"
 import * as InputSource from "./InputSource.ts"
 import * as PressClaims from "./PressClaims.ts"
 import * as Probe from "./Probe.ts"
-import { feedStart, startTogether } from "./internal/feedWatch.ts"
+import { feedStart, reportingOn, startFeed, startTogether } from "./internal/feedWatch.ts"
 import { contextFor, switchedOn } from "./internal/guarded.ts"
 import { tracedScoped } from "./internal/tracing.ts"
-import { amongFeed, reportingOn, startFeed, streamOf, watchFeed } from "./internal/watch.ts"
+import { amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
 import type { AmongHandlers } from "./internal/watch.ts"
 
 /**

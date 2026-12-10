@@ -112,8 +112,14 @@ export class PanGesture extends /*#__PURE__*/ Context.Service<
 >()("@wardic/dom/unstable/PanGesture") {}
 
 /** What an element hands the drag Feature: the track's options, its watches and responses run on its provider. */
-export interface DragRun extends Omit<DragTrack.DragTrackOptions, "watch" | "fork"> {
+export interface DragRun extends Omit<DragTrack.DragTrackOptions, "watch" | "start" | "fork"> {
   readonly watch: (track: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>) => void
+  /**
+   * Starts the track with no Effect run where the element's runtime is quiet: `track` handed its context and
+   * the Scope, the Feature adding the gestures' input. Whether it did; else `watch` runs it.
+   */
+  // #1124's PR 4, the sixth speed pass (Q39).
+  readonly start?: ((track: (onDefect: InputFeed.OnDefect, context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void) => boolean) | undefined
   readonly fork: (response: Effect.Effect<void, never, WardicServices.WardicServices>) => void
 }
 
