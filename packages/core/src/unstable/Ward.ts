@@ -215,6 +215,12 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
    * or while its code hasn't arrived.
    */
   readonly gesture?: ((word: Word, given: unknown) => Reactivity.Accessor<Watcher | undefined>) | undefined
+  /**
+   * Whether a gesture's code for a ward its binding gave `given` is settled, read untracked: its watcher now
+   * is the one it keeps, nothing that would change it on its way. A ward watches the code of no word whose
+   * code is settled. Every word's is watched where none is given.
+   */
+  readonly gestureSettled?: ((word: Word, given: unknown) => boolean) | undefined
   /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
   /**

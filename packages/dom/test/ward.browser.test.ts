@@ -45,7 +45,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D34), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D35), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1298,5 +1298,27 @@ describe("D34: a server's Appear animation", () => {
     expect(reads.said.count(), "hydrated: looked for").toBeGreaterThan(0)
     expect(reads.unsaid.count(), "nothing said: looked for").toBeGreaterThan(0)
     expect(reads.fresh.count(), "not hydrated: not looked for").toBe(0)
+  })
+})
+
+describe("D35: whether a gesture's code is settled", () => {
+  it("a ward whose own Features are on their way brings none to tell: the page builds nothing for it, and its hover works once its own lands", async () => {
+    const h = harness()
+    const element = box()
+    let pending = true
+    let services = Context.empty() as Context.Context<never>
+    const own: Feature.FeatureSection = { services: () => services, pending: () => pending, strict: false }
+    const ward = DomWard.makeUnsafe({ whileHover: { x: 20 } }, h.context, { given: { features: own } })
+    Ward.attachUnsafe(ward, element)
+    await h.frames(1)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await h.frames(1)
+    expect(GestureFeatures.hasService(h.page.registry.built(), Keys.HoverGesture), "nothing brought").toBe(false)
+    services = h.page.registry.build([hover])
+    pending = false
+    await h.frames(1)
+    pointerOver(element)
+    expect(ward.hovering()).toBe(true)
+    pointerOut(element)
   })
 })

@@ -568,6 +568,24 @@ const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => Inp
   return (subject, feed, config) => watch({ page, service, element: subject as Element, feed, config, input, onDefect })
 }
 
+/**
+ * Whether `word`'s code for a ward on `page` is settled: none of the Features it comes from, the ward's own, the
+ * page's or one its wards brought, is on its way, so what it has now it keeps. A section given its Features at
+ * once keeps them, and a lazy one keeps what its load gave it.
+ */
+// #1124's PR 4, the fourth speed pass (Q32): no gesture-code watch where nothing can load later. Per Subject at
+// attach (#540): statements.
+const gestureSettledOf =
+  (page: Page, reactivity: Reactivity.Reactivity) =>
+  (word: Ward.Word, given: unknown): boolean => {
+    if (!isGesture(word)) return true
+    const own = asGiven(given)
+    if (ownPending(own)) return false
+    if (page.features.pending()) return false
+    if (GestureFeatures.hasService(servicesOf(page, word, reactivity, own), keyOf(word))) return true
+    return !broughtOf(page, word, reactivity).pending()
+  }
+
 /** Each service's watcher, made once: a ward's watch on its code sees the same watcher until another arrives. */
 // Module state (#460, Q7): held weakly by each Feature's service.
 const WATCHERS = new WeakMap<object, Ward.Watcher>()
@@ -1214,6 +1232,7 @@ const environmentWith = (page: Page, options: Options, driving: Driving): Ward.E
     reactivity: options.reactivity,
     setup: setupOf(page, options.reactivity, UndefinedOr.match(options.commits, { onUndefined: () => NO_COMMITS, onDefined: identity })),
     gesture: gestureOf(page, options.reactivity),
+    gestureSettled: gestureSettledOf(page, options.reactivity),
     wants: wantsOf,
     wantsKeys: WANTS_KEYS,
     targeted: targetedOf(page, options.reactivity),

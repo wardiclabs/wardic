@@ -175,6 +175,7 @@ export const watchCodes = (state: State, attached: Attached): void => {
   attached.stopCodes()
   attached.stopCodes = constVoid
   if (attached.gestures.size === 0) return
+  if (codesSettled(state, attached)) return
   let runs = 0
   attached.stopCodes = state.reactivity.watch(
     () => {
@@ -189,6 +190,18 @@ export const watchCodes = (state: State, attached: Attached): void => {
         runWatcher(state, attached, watching, now)
       }),
   )
+}
+
+/**
+ * Whether the code of every word it watches on its Subject is settled, as its Environment says: none of them
+ * can change, so their watch would never run again. A word asked later makes the watch again, and asks again.
+ */
+// #1124's PR 4, the fourth speed pass (Q32): no gesture-code watch where nothing can load later.
+const codesSettled = (state: State, attached: Attached): boolean => {
+  const settled = state.environment.gestureSettled
+  if (Predicate.isUndefined(settled)) return false
+  const unsettled = (word: Word): boolean => !settled(word, state.given)
+  return !state.reactivity.untrack(() => Iter.some(attached.gestures.keys(), unsettled))
 }
 
 /** `word` wanted from now on: watched at once where the ward has a Subject. */

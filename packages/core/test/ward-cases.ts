@@ -689,6 +689,36 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
       }),
     )
 
+    it.effect("a gesture whose code its Environment says is settled is read once, with no watch of it; one not settled is followed as its code arrives", () =>
+      Effect.gen(function* () {
+        const { reactivity, recheck } = testReactivity()
+        const built = yield* Layer.build(under.runtime().layer.pipe(Layer.provide(bindingOf(reactivity))))
+        const environment = Context.get(built, Ward.Environment)
+        const started: Array<string> = []
+        const watcherOf =
+          (name: string): Ward.Watcher =>
+          () => {
+            started.push(`${name} started`)
+            return () => void started.push(`${name} stopped`)
+          }
+        const code: { now: Ward.Watcher | undefined } = { now: watcherOf("first") }
+        const settled = { now: true }
+        const context = Context.add(built, Ward.Environment, { ...environment, gesture: () => () => code.now, gestureSettled: () => settled.now })
+        Ward.attachUnsafe(Ward.makeUnsafe({ whileHover: { x: 1 } }, context), subject())
+        expect(started).toEqual(["first started"])
+        // A change it said can't come: nothing follows it.
+        code.now = watcherOf("second")
+        recheck()
+        expect(started, "settled: read once").toEqual(["first started"])
+        settled.now = false
+        code.now = undefined
+        Ward.attachUnsafe(Ward.makeUnsafe({ whileHover: { x: 1 } }, context), subject())
+        code.now = watcherOf("third")
+        recheck()
+        expect(started, "not settled: followed as it arrives").toEqual(["first started", "third started"])
+      }),
+    )
+
     it.effect("with no checks given, an Environment has none: a production build's", () =>
       Effect.gen(function* () {
         const { reactivity } = testReactivity()
