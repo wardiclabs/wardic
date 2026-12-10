@@ -19,7 +19,6 @@
 // fiber through a run's layers, against 0.9; the amendment's *Measured*). The binding's Retargets and
 // unmounts end thousands of runs a time, so they supersede. Tier 2 (ADR-0008): for binding authors.
 import * as Arr from "effect/Array"
-import * as Deferred from "effect/Deferred"
 import * as Exit from "effect/Exit"
 import * as Inspectable from "effect/Inspectable"
 import { type Pipeable, pipeArguments } from "effect/Pipeable"
@@ -41,8 +40,12 @@ export const isSuperseded = (u: unknown): u is Superseded => u === Superseded
 export interface Run {
   /** Whether it has left the Frame loop. */
   removed: boolean
-  /** Its fiber's outcome: its settled frame, or `Superseded`. */
-  readonly settled: Deferred.Deferred<Frame.Frame<unknown> | Superseded>
+  /**
+   * Resumes its fiber with how it ended: its settled frame, a failure or an interruption, or `Superseded`.
+   * Called at most once, by whatever takes it off the Frame loop first: the loop, or a token's `end`.
+   */
+  // #1124's PR 4, Q41: where a `Deferred` its fiber awaited was, `settled`.
+  readonly resume: (exit: Exit.Exit<Frame.Frame<unknown> | Superseded>) => void
 }
 
 /** A token for the runs a caller may replace together: each run given it joins it, and `end` ends them all. */
@@ -83,7 +86,7 @@ const SUPERSEDED: Exit.Exit<Superseded> = Exit.succeed(Superseded)
 const endRun = (run: Run): void => {
   if (run.removed) return
   run.removed = true
-  Deferred.doneUnsafe(run.settled, SUPERSEDED)
+  run.resume(SUPERSEDED)
 }
 
 /**

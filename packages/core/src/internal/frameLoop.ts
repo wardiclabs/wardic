@@ -6,14 +6,15 @@
  * Primitive's per-frame cost.
  *
  * - **A run** is `run(machine, sink)`: an entry added, its Frames handed to `sink` from the loop's
- *   next tick (or its Late step, below), and its settled Frame returned. `acquireUseRelease` removes the entry on every
- *   exit (a settle, an interruption, a defect), so interrupting a run removes it at once. A run
- *   given a token (`run(machine, sink, { supersede })`, #200) joins it, and `Supersede.end` takes
- *   it off at once too, completing its fiber with `Superseded`: no interrupt, and no interrupt
- *   cause for every finalizer to combine (ADR-0027, *Amendment (#200)*).
+ *   next tick (or its Late step, below), and its settled Frame returned. Its fiber parks on its entry
+ *   (`Effect.callback`, the entry made as it parks, with the fiber's resume): the loop's end resumes it,
+ *   a settle, a defect or the burst's end, and takes the entry off, and interrupting it takes the
+ *   entry off at once. A run given a token (`run(machine, sink, { supersede })`, #200) joins it, and
+ *   `Supersede.end` takes it off at once too, resuming its fiber with `Superseded`: no interrupt, and
+ *   no interrupt cause for every finalizer to combine (ADR-0027, *Amendment (#200)*).
  * - **A burst** is the loop's one `Clock.ticks` subscription, held in a field of the loop's (#746) and forked
  *   under the Layer's build context (never a caller's scheduler or span, the Clock's own rule,
- *   ADR-0017). The first run starts it; it ends itself at the first tick with nothing left, so
+ *   ADR-0017). The first run starts it, once its entry is on the loop; it ends itself at the first tick with nothing left, so
  *   a Retarget (a removal, then an add, in one call) keeps it, and the Clock goes idle at its
  *   next Refresh frame. The Layer's `Scope` closing interrupts it.
  * - **A tick** steps the entries the tick began with: an entry added during it (from a sink)
@@ -61,7 +62,6 @@ import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -178,8 +178,13 @@ interface Entry {
   readonly step: (dt: number) => Frame.Frame<unknown>
   readonly sink: FrameLoop.Sink<Frame.Frame<unknown>>
   readonly settles: boolean
-  /** Completed by the loop: the settled Frame, the defect, or an interruption; or by its token, `Superseded` (#200). */
-  readonly settled: Deferred.Deferred<Frame.Frame<unknown> | Supersede.Superseded>
+  /**
+   * Resumes its run's fiber with how it ended: by the loop, the settled Frame, the defect, or an interruption; by
+   * its token, `Superseded` (#200). The fiber's own, given as the entry is made, so no entry is on the loop without
+   * it; the loop lets it go as it calls it ({@link RESUMED}).
+   */
+  // #1124's PR 4, Q41: where a `Deferred` the run's fiber awaited was.
+  resume: (exit: Exit.Exit<Frame.Frame<unknown> | Supersede.Superseded>) => void
   removed: boolean
   /**
    * Added in the Late window and not yet stepped (#680): a `run` run's Late step is due; a `runLast` run
@@ -195,6 +200,14 @@ interface Entry {
    */
   owed: number
 }
+
+/**
+ * An ended entry's resume, in place of its fiber's, once the loop has ended its run or its fiber was interrupted:
+ * such a run stays in its token until the token's next `end`, a settled leg's until its Subject's next change, and
+ * its fiber's resume holds the fiber and its wait.
+ */
+// #1124's PR 4, Q41: held, it kept 0.18 KB more an element at rest on the hooks' bench page (`retained-hooks`).
+const RESUMED = (_exit: Exit.Exit<Frame.Frame<unknown> | Supersede.Superseded>): void => undefined
 
 /** How many Late rounds a window runs before the rest wait for the next tick: the Measure pass's cap (#680). */
 const MAX_LATE_ROUNDS = 5
@@ -292,9 +305,6 @@ const checked =
     return sink(frame, dt)
   }
 
-/** A run's wait for its end. Built once (#460). */
-const settledOf = (entry: Entry): Effect.Effect<Frame.Frame<unknown> | Supersede.Superseded> => Deferred.await(entry.settled)
-
 /**
  * A run's defect, named after its run: annotated with a stack frame of the run's span name and no
  * call site, so `Cause.pretty` prints `at <name>` (ADR-0030 decision 3, ADR-0040 decision 3). The
@@ -321,8 +331,13 @@ const joinSupersede = (token: Supersede.Supersede, run: Supersede.Run): void => 
   runs.push(run)
 }
 
-/** A burst's fork: started at once, inline, as `FiberHandle.run` started it (#746). */
-const START_NOW = { startImmediately: true } as const
+/** A traced run's mark as it ends `Superseded` (#200): its span then ends OK, `superseded: true`. */
+const supersededOn =
+  (span: Tracer.Span) =>
+  (value: unknown): Effect.Effect<void> => {
+    if (Supersede.isSuperseded(value)) span.attribute("superseded", true)
+    return Effect.void
+  }
 
 /**
  * Build the Frame loop over the Environment's `Clock`. Needs a `Scope` (the burst's
@@ -425,7 +440,9 @@ export const make = Effect.fnUntraced(
       entry.removed = true
       if (Exit.isSuccess(exit)) settledCount++
       if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) failedCount++
-      Deferred.doneUnsafe(entry.settled, exit)
+      const resume = entry.resume
+      entry.resume = RESUMED
+      resume(exit)
     }
 
     /** The runs ended since the last count, into the counters: once per tick, and as a burst ends. */
@@ -780,23 +797,23 @@ export const make = Effect.fnUntraced(
     )
 
     /**
-     * Start a burst unless one holds the subscription, inline: no scheduler hop before the
-     * subscription. While a burst ends its runs, the new one replaces it as the one `held` (#81). A
-     * closed loop never gets here: it takes no run (`entered`).
+     * Start a burst, inline: no scheduler hop before the subscription. Called as a run's entry is added and
+     * no burst holds the subscription, so the burst's first tick finds it, a Clock that ticks as it's
+     * subscribed to included. While a burst ends its runs, the new one replaces it as the one `held` (#81).
+     * A closed loop never gets here: it takes no run (`entered`).
      */
-    const startBurst: Effect.Effect<unknown> = Effect.suspend(() =>
-      Bool.match(bursting, {
-        onTrue: () => Effect.void,
-        onFalse: () => {
-          bursting = true
-          // The time since the last burst's last frame is no frame's gap (#1048).
-          gapFrom = Number.NaN
-          // Detached and started at once, as `FiberHandle.run` forks: no scheduler hop before the
-          // subscription, and no caller's fiber its parent.
-          return Effect.map(Effect.forkDetach(ticking, START_NOW), hold)
-        },
-      }),
-    )
+    const startBurst = (fiber: Fiber.Fiber<unknown, unknown>): void => {
+      bursting = true
+      // The time since the last burst's last frame is no frame's gap (#1048).
+      gapFrom = Number.NaN
+      // Detached and started at once (`runForkWith` evaluates it in the call), as `FiberHandle.run` forks: no
+      // scheduler hop before the subscription, and no caller's fiber its parent. Its context is the run's fiber's,
+      // the Layer's build context laid over it, as `forkDetach` from that fiber had it: a tracer an app merges
+      // beside its Environment sees the burst's span and its Clock's.
+      // #1124's PR 4, Q41: from the run's callback, where the fiber runs no Effect; under the build context alone, a
+      // tracer merged beside the Environment saw neither span (dom's devtools and projection-coordinator cases).
+      hold(Effect.runForkWith(fiber.context)(ticking))
+    }
 
     /**
      * A run added to `lane`: `run`'s and `runLast`'s one body. Its span is the `ParentSpan` of what
@@ -811,47 +828,22 @@ export const make = Effect.fnUntraced(
           const logged = !LogLevel.isGreaterThan(fiber.getRef(References.MinimumLogLevel), "Debug")
           // The metrics from the first run whose fiber has them (#518); none is read once they're in.
           if (Predicate.isUndefined(metrics)) metrics = fiber.getRef(MetricsGiven)
+          // `CheckFrames` from the caller's fiber, once per run: with it off, the sink as it is.
+          const check = fiber.getRef(CheckFrames)
           // Its span, the app's to give (#746): none without `Spans.layer`, and no closure for it.
           const spans = fiber.getRef(SpansGiven)
-          if (spans === none) return added(lane, late, machine, sink, options, undefined, logged)
-          return spans.run(fiber, machine.span.name, machine.span.attributes, (span) => added(lane, late, machine, sink, options, span, logged))
+          if (spans === none) return added(fiber, lane, late, machine, sink, options, check, undefined, logged)
+          return spans.run(fiber, machine.span.name, machine.span.attributes, (span) => added(fiber, lane, late, machine, sink, options, check, span, logged))
         })) as Run
 
     /**
-     * The run itself: its start log when `logged`, then its entry on `lane` (and in its token, given
-     * one) until it ends. A superseded end marks `span`.
+     * The run itself: its start log when `logged`, then its fiber parked on its entry, on `lane` (and in its
+     * token, given one), until its end resumes it or its interruption takes it off. A superseded end marks `span`.
      */
+    // #1124's PR 4, Q41: one `Effect.callback` a run, traced or not, where an `acquireUseRelease` made its entry and
+    // its fiber awaited a `Deferred` in it, its release taking the entry off on every exit.
     const added = <F extends Frame.Frame<unknown>>(
-      lane: Array<Entry>,
-      late: Array<Entry>,
-      machine: Machine.Machine<F>,
-      sink: FrameLoop.Sink<F>,
-      options: RunOptions | undefined,
-      span: Tracer.Span | undefined,
-      logged: boolean,
-    ): Effect.Effect<F | Supersede.Superseded> => {
-      // Per run, a leg each (#460, compose once): Effect's calls data-first, the steps statements.
-      const run = Effect.acquireUseRelease(
-        // `CheckFrames` from the caller's fiber, once per run: with it off, the sink as it is.
-        Effect.flatMap(Effect.service(CheckFrames), (check) => entered(lane, late, machine, sink, options, check, span)),
-        settledOf as (entry: Entry) => Effect.Effect<F | Supersede.Superseded>,
-        (entry, exit) =>
-          Effect.sync(() => {
-            entry.removed = true
-            if (Predicate.isUndefined(span)) return
-            if (Exit.isSuccess(exit) && Supersede.isSuperseded(exit.value)) span.attribute("superseded", true)
-          }),
-      )
-      // The start log stays (ADR-0040), annotated with the run's attributes, when it would be kept.
-      if (!logged) return run
-      return Effect.annotateLogs(Effect.andThen(Effect.logDebug(`${machine.span.name}: start`), run), machine.span.attributes)
-    }
-
-    /**
-     * A run's entry on `lane` (and in its token, given one), and the burst started for it. Added in the
-     * Late window, it's on `late` too: its Late step is due (#680).
-     */
-    const entered = <F extends Frame.Frame<unknown>>(
+      fiber: Fiber.Fiber<unknown, unknown>,
       lane: Array<Entry>,
       late: Array<Entry>,
       machine: Machine.Machine<F>,
@@ -859,21 +851,55 @@ export const make = Effect.fnUntraced(
       options: RunOptions | undefined,
       check: boolean,
       span: Tracer.Span | undefined,
-    ): Effect.Effect<Entry> => {
-      // A closed Environment takes no runs: nothing would tick them.
-      if (closed) return Effect.interrupt
+      logged: boolean,
+    ): Effect.Effect<F | Supersede.Superseded> => {
+      // Per run, a leg each (#460, compose once): Effect's calls data-first, the steps statements. Its register
+      // takes one parameter: given two, `Effect.callback` makes an `AbortController` for each call.
+      const waited = Effect.callback<Frame.Frame<unknown> | Supersede.Superseded>((resume) => entered(fiber, lane, late, machine, sink, options, check, span, resume))
+      let run = waited
+      if (Predicate.isNotUndefined(span)) run = Effect.tap(waited, supersededOn(span))
+      // The start log stays (ADR-0040), annotated with the run's attributes, when it would be kept.
+      if (!logged) return run as Effect.Effect<F | Supersede.Superseded>
+      return Effect.annotateLogs(Effect.andThen(Effect.logDebug(`${machine.span.name}: start`), run as Effect.Effect<F | Supersede.Superseded>), machine.span.attributes)
+    }
+
+    /**
+     * A run's entry on `lane` (and in its token, given one), made as its fiber parks, `resume` the fiber's:
+     * the entry, its resume and its canceler made in one step, so no entry is on the loop without its
+     * resume. Then the burst, started for it from `fiber`, the run's, where none runs, whose first tick finds
+     * it. Added in the Late window, it's on `late` too: its Late step is due (#680). Its canceler takes it off
+     * the loop as its fiber is interrupted; every other end takes it off as it resumes the fiber.
+     */
+    const entered = <F extends Frame.Frame<unknown>>(
+      fiber: Fiber.Fiber<unknown, unknown>,
+      lane: Array<Entry>,
+      late: Array<Entry>,
+      machine: Machine.Machine<F>,
+      sink: FrameLoop.Sink<F>,
+      options: RunOptions | undefined,
+      check: boolean,
+      span: Tracer.Span | undefined,
+      resume: (exit: Effect.Effect<Frame.Frame<unknown> | Supersede.Superseded>) => void,
+    ): Effect.Effect<void> | undefined => {
+      // A closed Environment takes no runs: nothing would tick them. Refused before anything is made.
+      if (closed) {
+        resume(Effect.interrupt)
+        return undefined
+      }
       let checkedSink: FrameLoop.Sink<F> = sink
       if (check) checkedSink = checked(sink)
       // What it owes of its first frames' lateness (#1026), where late frames are told and it isn't on the
       // frame timeline: its first step owed, made in a window or not.
       let owed = 0
       if (tellsLate && !onFrameTimeline(options)) owed = reader.madeOwing()
+      // Its machine started before the entry is added: one whose `start()` throws is its run's defect, with
+      // nothing on the loop (ADR-0074).
       const entry: Entry = {
         name: machine.span.name,
         step: machine.start(),
         sink: checkedSink as FrameLoop.Sink<Frame.Frame<unknown>>,
         settles: machine.settles,
-        settled: Deferred.makeUnsafe<Frame.Frame<unknown> | Supersede.Superseded>(),
+        resume,
         removed: false,
         late: lateWindowOpen,
         span,
@@ -882,7 +908,12 @@ export const make = Effect.fnUntraced(
       lane.push(entry)
       if (entry.late) late.push(entry)
       if (Predicate.isNotUndefined(options) && Predicate.isNotUndefined(options.supersede)) joinSupersede(options.supersede, entry)
-      return Effect.as(startBurst, entry)
+      // After the entry, so a burst whose Clock ticks as it's subscribed to steps it from that tick.
+      if (!bursting) startBurst(fiber)
+      return Effect.sync(() => {
+        entry.removed = true
+        entry.resume = RESUMED
+      })
     }
 
     const inLateWindow = (): boolean => lateWindowOpen
