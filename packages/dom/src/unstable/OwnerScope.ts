@@ -10,7 +10,9 @@
 // Unstable: ADR-0071, decision 5. #672: solid's `owner-scope.ts`, moved to dom for every DOM binding's
 // elements, hooks and Features, on a Runner (PR5-Q1).
 import * as Report from "../Report.ts"
+import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 
@@ -27,9 +29,19 @@ export const open = (runtime: { readonly scope: Scope.Scope }): Scope.Closeable 
  * Scope the runtime's disposal already closed is left as it is.
  */
 // #618 (decision 5): `runtime.runSync(Scope.close(…))` threw a failed finalizer's cause into Solid's
-// cleanup, which skipped the rest of it.
+// cleanup, which skipped the rest of it. #1124's PR 4, the fourth speed pass: closed at once, its finalizers
+// called as `Scope.close` calls them, and what they hand back run on `runtime`, uninterruptible, as there: a
+// Scope whose one finalizer is done as it returns, a watch's finish, closes with no fiber run.
 export const close = <R>(runtime: WardicServices.Runner<R>, scope: Scope.Closeable, label: string): void => {
   if (scope.state._tag === "Closed") return
-  const exit = runtime.runSyncExit(Scope.close(scope, Exit.void))
+  const closing = Scope.closeUnsafe(scope, Exit.void)
+  if (Predicate.isUndefined(closing)) return
+  const exit = exitOf(runtime, closing)
   if (Exit.isFailure(exit)) runtime.runFork(Report.failure(label, exit.cause))
+}
+
+/** What a Scope's close handed back, run to its Exit on `runtime`, uninterruptible: an Exit as it is. */
+const exitOf = <R>(runtime: WardicServices.Runner<R>, closing: Effect.Effect<void>): Exit.Exit<unknown, unknown> => {
+  if (Exit.isExit(closing)) return closing
+  return runtime.runSyncExit(Effect.uninterruptible(closing))
 }
