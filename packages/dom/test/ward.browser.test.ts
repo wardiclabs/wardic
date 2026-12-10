@@ -45,7 +45,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D33), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D34), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -965,6 +965,43 @@ describe("D24: `ready`", () => {
     await until(frames, () => told.length > 1)
     expect(told).toEqual(["ready", "laid out"])
   })
+
+  it("once a Feature the page's wards brought has landed, a ward attached later is told at once; one asking for another still on its way waits", async () => {
+    const h = harness()
+    const told: Array<string> = []
+    const first = DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context)
+    Ward.on(first, "ready", () => told.push("first"))
+    Ward.attachUnsafe(first, box())
+    await until(h.frames, () => told.length > 0)
+    expect(told, "its hover brought and landed").toEqual(["first"])
+    const later = DomWard.makeUnsafe({ whileHover: { x: 1 } }, h.context)
+    Ward.on(later, "ready", () => told.push("later"))
+    Ward.attachUnsafe(later, box())
+    expect(told, "at once").toEqual(["first", "later"])
+    const pressed = DomWard.makeUnsafe({ whileHover: { x: 1 }, whileTap: { x: 2 } }, h.context)
+    Ward.on(pressed, "ready", () => told.push("pressed"))
+    Ward.attachUnsafe(pressed, box())
+    expect(told, "its press still on its way").toEqual(["first", "later"])
+    await until(h.frames, () => told.length > 2)
+    expect(told).toEqual(["first", "later", "pressed"])
+  })
+
+  it("a Feature one ward was given is its own: one that brings it still waits for its load", async () => {
+    const h = harness()
+    const told: Array<string> = []
+    const bringing = DomWard.makeUnsafe({ whileTap: { x: 1 } }, h.context)
+    Ward.on(bringing, "ready", () => told.push("bringing"))
+    Ward.attachUnsafe(bringing, box())
+    const given = DomWard.makeUnsafe({ whileTap: { x: 1 } }, h.context, { given: { features: h.page.registry.section([press]) } })
+    Ward.on(given, "ready", () => told.push("given"))
+    Ward.attachUnsafe(given, box())
+    const later = DomWard.makeUnsafe({ whileTap: { x: 1 } }, h.context)
+    Ward.on(later, "ready", () => told.push("later"))
+    Ward.attachUnsafe(later, box())
+    expect(told, "the one given it, at once; the others wait for the load").toEqual(["given"])
+    await until(h.frames, () => told.length > 2)
+    expect([...told].sort()).toEqual(["bringing", "given", "later"])
+  })
 })
 
 describe("D25: its binding's Live style", () => {
@@ -1225,5 +1262,41 @@ describe("D33: what a ward watches of its runes", () => {
     }
     expect(hovered, "its hover started as its Feature landed").toBe(true)
     expect(taps.length, "the press a listener asked for started as its Feature landed").toBeGreaterThan(0)
+  })
+})
+
+describe("D34: a server's Appear animation", () => {
+  /** `element`'s inline style, each read of its `animation` counted: what looking for an Appear animation reads. */
+  const animationReads = (element: HTMLElement): { readonly count: () => number } => {
+    const style = element.style
+    let reads = 0
+    const counted = new Proxy(style, {
+      get: (target, key) => {
+        if (key === "getPropertyValue") {
+          return (name: string): string => {
+            if (name === "animation") reads++
+            return target.getPropertyValue(name)
+          }
+        }
+        const value: unknown = Reflect.get(target, key)
+        if (Predicate.isFunction(value)) return value.bind(target)
+        return value
+      },
+      set: (target, key, value) => Reflect.set(target, key, value),
+    })
+    Object.defineProperty(element, "style", { configurable: true, get: () => counted })
+    return { count: () => reads }
+  }
+
+  it("is looked for on an element whose binding says it may be one a server rendered, or says nothing, and not on one it says isn't", () => {
+    const { context } = harness()
+    const [said, unsaid, fresh] = [box(), box(), box()]
+    const reads = { said: animationReads(said), unsaid: animationReads(unsaid), fresh: animationReads(fresh) }
+    Ward.attachUnsafe(DomWard.makeUnsafe({ animate: { x: 1 } }, context, { given: { hydrated: true } }), said)
+    Ward.attachUnsafe(DomWard.makeUnsafe({ animate: { x: 1 } }, context), unsaid)
+    Ward.attachUnsafe(DomWard.makeUnsafe({ animate: { x: 1 } }, context, { given: { hydrated: false } }), fresh)
+    expect(reads.said.count(), "hydrated: looked for").toBeGreaterThan(0)
+    expect(reads.unsaid.count(), "nothing said: looked for").toBeGreaterThan(0)
+    expect(reads.fresh.count(), "not hydrated: not looked for").toBe(0)
   })
 })

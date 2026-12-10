@@ -140,6 +140,11 @@ export interface Given {
    * and says its leaving values affect no layout tells none. Told where none is given.
    */
   readonly affectsLayout?: (() => boolean) | undefined
+  /**
+   * Whether its elements may be ones a server rendered, the page hydrating as its ward was made: an Appear
+   * animation a server started is looked for on them only then. Looked for on every element where it isn't given.
+   */
+  readonly hydrated?: boolean | undefined
 }
 
 /** What a ward's tree gave it, as its setup and its gestures read it: nothing, where it gave nothing. */
@@ -287,6 +292,33 @@ const arrived = (page: Page, word: Loaded, reactivity: Reactivity.Reactivity, gi
   if (GestureFeatures.hasService(servicesOf(page, word, reactivity, given), keyOf(word))) return true
   if (ownPending(given)) return false
   return !broughtOf(page, word, reactivity).pending()
+}
+
+/** Each page's Features its wards brought whose load is over, landed or failed: by their words, never pending again. */
+// Module state (#460, Q7): a page's, held weakly by its provider's registry. #1124's PR 4, the fourth speed pass
+// (Q32): each ward's readiness read the page's and the load's tracked state again for each word it asks for.
+const LANDED = new WeakMap<Feature.FeatureRegistry, Set<Loaded>>()
+
+/** Whether `word`'s Feature, brought by `page`'s wards, is over its load. Per Subject at attach (#540): statements. */
+const landedOn = (page: Page, word: Loaded): boolean => {
+  const landed = LANDED.get(page.registry)
+  if (Predicate.isUndefined(landed)) return false
+  return landed.has(word)
+}
+
+/** `word`'s Feature over its load from now on, where `page`'s wards brought it and its load is over: nothing otherwise. */
+const landedNow = (page: Page, word: Loaded): void => {
+  const asked = ASKED.get(page.registry)
+  if (Predicate.isUndefined(asked)) return
+  const brought = asked.get(word)
+  if (Predicate.isUndefined(brought)) return
+  if (brought.pending()) return
+  const landed = LANDED.get(page.registry)
+  if (Predicate.isNotUndefined(landed)) {
+    landed.add(word)
+    return
+  }
+  LANDED.set(page.registry, new Set([word]))
 }
 
 /** Whether a load of a ward's own section is still on its way, tracked: none where it has no section of its own. */
@@ -619,6 +651,17 @@ const liveOf = (page: Page, reactivity: Reactivity.Reactivity, given: Given, vie
   return { live, stop }
 }
 
+/**
+ * `element`'s Appear animation, where a server started one: looked for only where its element may be one a
+ * server rendered, as its binding gives it.
+ */
+// #1124's PR 4, the fourth speed pass (Q32): `wardWith` looked only while hydrating; each hooks ward's element read
+// its inline style for one. Per Subject at attach (#540): statements.
+const handoffFor = (element: HTMLElement, given: Given): Spine.SubjectSpineOptions["handoff"] => {
+  if (given.hydrated === false) return undefined
+  return Option.getOrUndefined(AppearAnimations.handoffOf(element))
+}
+
 /** An element's setup at its attach: its Live values, its start, its writes, its layout, and what its spine takes of the page's own. */
 const setupOf =
   (page: Page, reactivity: Reactivity.Reactivity, commits: Commits) =>
@@ -630,7 +673,7 @@ const setupOf =
     const { live, stop: stopStyle } = liveOf(page, at.reactivity, given, view)
     const styleNow = (): object | string | undefined => view().style
     // Its Appear animation, when it hydrates one the server rendered (ADR-0044 decision 6): taken over by its first Retarget.
-    const handoff = Option.getOrUndefined(AppearAnimations.handoffOf(element))
+    const handoff = handoffFor(element, given)
     const template = view().transformTemplate
     // What its spine reads of its drag where it uses it: seeded from its config, so the spine's drag hook registers at make.
     const held: Held = { drag: undefined, projected: false, dragAxis: DragDefaults.dragAxisOf(view()) }
@@ -689,9 +732,14 @@ const setupOf =
  */
 // #1124's PR 4, Q33 (ADR-0078 decision 11): the hooks' `when("ready")`, the page's own event.
 const readinessOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, at: Ward.SetupAt, given: Given, view: () => PageConfig) => {
+  // Asked once the Features its binding gave it have landed: a Feature its page's wards brought is there for
+  // good once its load is over (the fourth speed pass, Q32).
   const missing = (word: Ward.Word): boolean => {
     if (!isGesture(word)) return false
-    return !arrived(page, word, reactivity, given)
+    if (landedOn(page, word)) return false
+    if (!arrived(page, word, reactivity, given)) return true
+    landedNow(page, word)
+    return false
   }
   const now = (): boolean => {
     const own = given.features

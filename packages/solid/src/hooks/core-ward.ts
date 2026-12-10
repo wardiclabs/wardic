@@ -1261,6 +1261,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     onDragSample: samplesTo(drag, () => samples),
     transformPagePoint: WardicConfigValue.transformPagePointOf(wardicConfig),
     elementStyle: madeStyle,
+    // An Appear animation a server started is looked for on its elements only while the page hydrates, as `wardWith` looked.
+    hydrated: hydrating,
   })
   handedTo = untrack(() => Spine.madeWith(presence as Ward.MakeOptions["presence"], setElement, made as Config.SpineConfig))
 
