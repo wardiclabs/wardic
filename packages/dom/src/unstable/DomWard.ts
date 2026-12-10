@@ -1148,8 +1148,12 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
   const sampled = (sample: Drag.Sample): void => {
     // Its binding's first, every sample: a Reorder item's group ends its hold at a cancelled drag's end too.
     told(sample)
-    // A drag its controls cancelled ends untold, as Motion's `cancel` tells no `onDragEnd`.
-    if (sample.endedBy === "controls") return
+    // A drag its controls cancelled is over, its `whileDrag` off, with no end told: Motion's `cancel` turns
+    // `whileDrag` off and tells no `onDragEnd` (#1124's PR 4, Q45).
+    if (sample.endedBy === "controls") {
+      feed.tell(Ward.DRAG_CANCELLED, { subject: html })
+      return
+    }
     const info = GestureInfo.dragInfoOf(sample)
     const at = { ...pointerOf(html, info.point, sample.raw), offset: info.offset, delta: info.delta, velocity: info.velocity }
     if (sample.phase === "start") {

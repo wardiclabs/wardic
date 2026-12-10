@@ -70,6 +70,18 @@ export const OWN_FOCUS = "ownFocus"
 // `x`, so a new target took nothing from the release (#340), which drew on under it.
 export const DRAG_HELD = "dragHeld"
 
+/**
+ * What an Environment tells as its drag's controls end it where it is (`Drag.EndedBy`'s `"controls"`): the drag is
+ * over, its `whileDrag` off as a drag's end turns it, and no listener told, as no end is. A pointer's cancel is an
+ * end, told as `dragEnd`.
+ */
+// #1124's PR 4, Q45: a cancelled drag told nothing, as Motion's `cancel` calls no `onDragEnd`, so its `whileDrag` and
+// `dragging()` stayed on until the next drag. Motion's `cancel` turns `whileDrag` off.
+export const DRAG_CANCELLED = "dragCancelled"
+
+/** A drag over, at its end or its cancel: its `whileDrag` off, and its translate keys the ward's again. */
+const dragOver = (active: Spine.Active): Spine.Active => ({ ...active, dragged: false, dragging: false })
+
 /** How each gesture event turns the Override stack's entries. */
 export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object) => Spine.Active>> = {
   hoverStart: (active) => ({ ...active, hovered: true }),
@@ -84,17 +96,22 @@ export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object
   viewportEnter: (active) => ({ ...active, inView: true }),
   viewportLeave: (active) => ({ ...active, inView: false }),
   dragStart: (active) => ({ ...active, dragged: true, dragging: true }),
-  dragEnd: (active) => ({ ...active, dragged: false, dragging: false }),
+  dragEnd: dragOver,
+  [DRAG_CANCELLED]: dragOver,
   [DRAG_HELD]: (active, event) => ({ ...active, dragging: (event as DragHeldEvent).on }),
 }
 
-/** A drag's end where its Environment tells its hold: its `whileDrag` off, its translate keys still its release's. */
+/** A drag's end or its cancel where its Environment tells its hold: its `whileDrag` off, its translate keys left to the hold. */
 const releasedHeld = (active: Spine.Active): Spine.Active => ({ ...active, dragged: false })
 
-/** How `name` turns the Override stack's entries: once its Environment tells its drag's hold, a drag's end leaves that to it. */
+/**
+ * How `name` turns the Override stack's entries: once its Environment tells its drag's hold, a drag's end, or its
+ * cancel, leaves that to it.
+ */
 const turnOf = (state: State, name: string): ((active: Spine.Active, event: object) => Spine.Active) | undefined => {
   if (name === DRAG_HELD) state.holdTold = true
   if (name === "dragEnd" && state.holdTold) return releasedHeld
+  if (name === DRAG_CANCELLED && state.holdTold) return releasedHeld
   return TURNS[name]
 }
 

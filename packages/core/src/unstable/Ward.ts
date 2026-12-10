@@ -98,8 +98,8 @@ export interface Base {
  * What an Environment tells its ward through: each event of a gesture, or of a word of its own, by its
  * name, as it happens. A gesture's event turns the ward's state where it turns one; so do a press a drag
  * or a pan took over ({@link PRESS_TAKEN_OVER}), its own focus beside a focus within it
- * ({@link OWN_FOCUS}), and its drag's hold on its translate keys through its release ({@link DRAG_HELD}),
- * which tell no listener.
+ * ({@link OWN_FOCUS}), its drag's hold on its translate keys through its release ({@link DRAG_HELD}), and a
+ * drag its controls cancelled ({@link DRAG_CANCELLED}), which tell no listener.
  */
 export interface Feed {
   readonly tell: (name: string, event: object) => void
@@ -372,8 +372,9 @@ export type EventName<T extends Takes = Base> = keyof Events<T>
 export type AnyEvents = Events<{ readonly words: Word; readonly extra: object; readonly events: object }>
 
 // What an Environment tells as a drag or a pan takes a press over, as its Subject's own focus turns beside a
-// focus within it, and as its drag takes its translate keys and hands them back: its gestures' module's.
-export { DRAG_HELD, OWN_FOCUS, PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
+// focus within it, as its drag takes its translate keys and hands them back, and as its drag's controls cancel
+// it: its gestures' module's.
+export { DRAG_CANCELLED, DRAG_HELD, OWN_FOCUS, PRESS_TAKEN_OVER } from "../internal/wardGestures.ts"
 
 // --- The data type -----------------------------------------------------------------
 

@@ -1211,3 +1211,67 @@ describe("G36: a drag's hold through its release", () => {
     expect(one.x).toBeCloseTo(100)
   })
 })
+
+// #1124's PR 4, Q45: a drag its controls cancel is over with no end told, as Motion's `cancel` tells no `onDragEnd`
+// and turns `whileDrag` off. Core's ward turned `whileDrag` and `dragging()` off only at a `dragEnd`.
+describe("G37: a drag its controls cancel", () => {
+  const releasing = () => {
+    const taken: Array<{ readonly x: boolean; readonly y: boolean }> = []
+    const drag: Spine.SpineDrag = {
+      takeRelease: (retargeted) => {
+        taken.push(retargeted)
+        return true
+      },
+    }
+    return { taken, drag }
+  }
+  const moved = (subject: object) => ({ ...pointer(subject), offset: { x: 50, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } })
+  /** A ward with `whileDrag`, dragged: what its drag's listeners hear. */
+  const dragged = async (options: { readonly held: boolean }) => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    const to = { x: 0 }
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to.x }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "dragEnd", () => heard.push("dragEnd"))
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    if (options.held) feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: true })
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(10)
+    expect([ward.dragging(), one.opacity]).toEqual([true, expect.closeTo(0.5)])
+    return { taken, ward, one, to, heard, tell: feed("drag", "a").tell, frames }
+  }
+
+  it("told its cancel, its `whileDrag` goes off and `dragging()` is false, no listener told, its translate keys left to the hold its Environment tells", async () => {
+    const { taken, ward, one, to, heard, tell, frames } = await dragged({ held: true })
+    tell(Ward.DRAG_CANCELLED, { subject: one })
+    expect(ward.dragging(), "its drag over").toBe(false)
+    await frames(10)
+    expect(one.opacity, "its `whileDrag` off").toBeCloseTo(1)
+    expect(heard, "no end told").toEqual([])
+    // Still held: a new target for `x` takes it from its drag, as a release's would be.
+    to.x = 100
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    // Handed back: a new target is the ward's own.
+    tell(Ward.DRAG_HELD, { subject: one, on: false })
+    to.x = 200
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(200)
+  })
+
+  it("where its Environment tells no hold, its translate keys are the ward's again at its cancel", async () => {
+    const { taken, ward, one, to, heard, tell, frames } = await dragged({ held: false })
+    tell(Ward.DRAG_CANCELLED, { subject: one })
+    expect(ward.dragging(), "its drag over").toBe(false)
+    to.x = 100
+    await frames(10)
+    expect(one.opacity, "its `whileDrag` off").toBeCloseTo(1)
+    expect(heard, "no end told").toEqual([])
+    expect(taken, "nothing taken from its drag").toEqual([])
+    expect(one.x).toBeCloseTo(100)
+  })
+})

@@ -53,7 +53,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D39), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D42), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -1816,4 +1816,70 @@ describe("D41: a drag's track on a quiet page, and on one that traces or logs", 
     Effect.runSync(Scope.close(h.page.runtime.scope as Scope.Closeable, Exit.void))
     expect(dragRuns(), "its Scope closed: its run").toBe(1)
   })
+})
+
+// #1124's PR 4, Q45: a drag its Drag controls cancel is over. Its end tells no `dragEnd`, as Motion's `cancel` calls no
+// `onDragEnd`, and core's ward turned `whileDrag` and `dragging()` off only at a `dragEnd`, so both stayed on, past
+// the pointer's up too, until its next drag. Motion's `cancel` turns `whileDrag` off.
+describe("D42: a drag its controls cancel", () => {
+  /** A ward that drags on `x` from a handle's press, `whileDrag` at half opacity: what it tells, its reads and its press. */
+  const cancelled = async (features: ReadonlyArray<Feature.Feature>, own: object) => {
+    const h = harness(features)
+    const controls = DragControls.createDragControls()
+    const handle = box()
+    handle.addEventListener("pointerdown", (event) => controls.start(event))
+    const element = box()
+    const told: Array<string> = []
+    const config = { ...own, drag: "x", dragControls: controls, dragMomentum: false, whileDrag: { opacity: 0.5 }, transition: { duration: 0 }, onDragEnd: () => told.push("onDragEnd") }
+    const ward = DomWard.makeUnsafe(config, h.context)
+    Ward.on(ward, "dragStart", () => told.push("start"))
+    Ward.on(ward, "dragEnd", (event) => told.push(`end ${event.endedBy}`))
+    Ward.attachUnsafe(ward, element)
+    await h.frames(1)
+    /** Its drag and its look: `dragging()` and its opacity. */
+    const read = (): ReadonlyArray<unknown> => [ward.dragging(), Number(getComputedStyle(element).opacity)]
+    /** A press on the handle, moved right by 30 px a frame a step: its let-go, to call. */
+    const pressed = async () => {
+      const at = handle.getBoundingClientRect()
+      const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 8, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+      handle.dispatchEvent(new PointerEvent("pointerdown", down))
+      for (const step of [10, 20, 30]) {
+        window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+        await h.frames(1)
+      }
+      return async () => {
+        window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 30, buttons: 0 }))
+        await h.frames(10)
+      }
+    }
+    const done = () => {
+      handle.remove()
+      element.remove()
+    }
+    return { controls, element, told, read, pressed, frames: h.frames, done }
+  }
+
+  // A layout node's drag goes back to its slot as it ends, a cancel too: the track's, and none of this case's.
+  for (const [kind, features, own] of [["a plain element", [drag], {}], ["a layout node", [drag, layout], { layout: true }]] as const) {
+    it(`on ${kind}, its \`whileDrag\` goes off and \`dragging()\` is false, with no end told, and its next drag starts and ends as any does`, async () => {
+      const { controls, element, told, read, pressed, frames, done } = await cancelled(features, own)
+      const up = await pressed()
+      expect(read(), "dragged from its handle, its `whileDrag` on").toEqual([true, 0.5])
+      const at = drawn(element, "x")
+      controls.cancel()
+      await frames(10)
+      expect(read(), "cancelled: its drag over, its `whileDrag` off").toEqual([false, 1])
+      if (!("layout" in own)) expect(drawn(element, "x"), "left where the cancel found it").toBe(at)
+      await up()
+      expect(read(), "and still past the pointer's up").toEqual([false, 1])
+      expect(told, "no end told, to a listener or its callback").toEqual(["start"])
+      // Its next drag: on as it starts, off at its end, which is told.
+      const again = await pressed()
+      expect(read(), "its next drag").toEqual([true, 0.5])
+      await again()
+      expect(read(), "its next drag's end").toEqual([false, 1])
+      expect(told).toEqual(["start", "start", "end release", "onDragEnd"])
+      done()
+    })
+  }
 })
