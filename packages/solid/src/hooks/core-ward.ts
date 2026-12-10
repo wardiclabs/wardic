@@ -66,7 +66,7 @@ import { attributeKeysOf, droppedTransformWarning, secondElement, shareOf, sprea
 import { useWardContext } from "../ward-context.ts"
 import { useWardicConfig } from "../wardic-config.tsx"
 import type { FocusingOptions } from "./reads.ts"
-import { givesSettings, settingsOver } from "./settings.ts"
+import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import { CORE_SENSED, type CoreSensed } from "./core-sensed.ts"
 import type { ExitEvents, HookWard } from "./ward.ts"
 
@@ -911,6 +911,22 @@ const withConfigTransition = (runes: ReadonlyArray<object>, config: WardicConfig
   return [{ transition: config.transition }, ...runes]
 }
 
+/** A rune as it's written that may give a ward its own settings: one that gives one, or a slot a function rune fills later. */
+// #1124's PR 4, the fourth speed pass (Q32).
+const mayGiveSettings: (rune: object) => boolean = /*#__PURE__*/ Predicate.or((rune: object) => Rec.isEmptyRecord(rune as Readonly<Record<string, unknown>>), runeGivesSettings)
+
+/** Whether a ward's settings may be its own: a config around it, or a rune that may give one. */
+const ownsSettingsOf = (around: WardicConfigValue.WardicConfigValue | undefined, runes: ReadonlyArray<object>): boolean => {
+  if (Predicate.isNotUndefined(around)) return true
+  return Arr.some(runes, mayGiveSettings)
+}
+
+/** `read`, where a ward's settings may be its own: none where they're its page's, which core reads itself. */
+const ownRead = (owns: boolean, read: () => boolean): (() => boolean) | undefined => {
+  if (!owns) return undefined
+  return read
+}
+
 /**
  * A ward's settings: its own `reducedMotion`, `skipAnimations` and `transformPagePoint` over `around`'s, where
  * its runes give any, each read as its runes join it; else `around`'s as they are.
@@ -968,6 +984,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   let wardicConfig = around
   let reducedMotion: () => boolean = constFalse
   let skipAnimations: () => boolean = constFalse
+  // Its settings are its page's where nothing gives it its own: no config around it, and none of its runes, nor a
+  // slot a function rune fills later, giving one. Core reads the page's then, with nothing of the hooks' between.
+  const ownsSettings = ownsSettingsOf(around, runes)
   let enter: boolean | undefined
   const given: { -readonly [K in keyof DomWard.Given]: DomWard.Given[K] } = {
     layoutGroup,
@@ -987,8 +1006,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       presence: presence as Ward.MakeOptions["presence"],
       // Read at its first need, once its function runes have run (Q8, step 3).
       enter: () => enter,
-      reducedMotion: () => reducedMotion(),
-      skipAnimations: () => skipAnimations(),
+      reducedMotion: ownRead(ownsSettings, () => reducedMotion()),
+      skipAnimations: ownRead(ownsSettings, () => skipAnimations()),
       id,
       reactivity,
       given,
@@ -1214,9 +1233,11 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     taking.leaves = Arr.some(parts, givesLeave)
   })
   // Its own settings, where its runes give any, over the config around it (the scopes round's Q10).
-  wardicConfig = ownSettings(around, parts, config)
-  reducedMotion = useWardicReducedMotion(wardicConfig)
-  skipAnimations = useWardicSkipAnimations(wardicConfig)
+  if (ownsSettings) {
+    wardicConfig = ownSettings(around, parts, config)
+    reducedMotion = useWardicReducedMotion(wardicConfig)
+    skipAnimations = useWardicSkipAnimations(wardicConfig)
+  }
 
   // Where it starts, as core works it out: what its Starting style draws. At its `animate` with no entrance
   // (`enter: false`, Q8), or under a presence that holds its first render there.
