@@ -83,6 +83,53 @@ const comesIn = createRune({
 const rows = createWards(items, comesIn)
 ```
 
+### WARDIC_EXIT_STILL_LOADING
+
+A ward a `<Presence>` took left with its `exit` still loading, so it left at once, with no exit.
+
+**Why:** A `<Presence>` takes a ward as its component ends, and a value made in that component ends with it, so one still loading never lands; one made above can't be told from it as the ward leaves. So a ward a `<Presence>` takes whose `exit` is still loading leaves at once. A ward with a `show` of its own, or a `createPresence`'s, keeps its component while it leaves, and its leave waits for its exit to land.
+
+**Fix:** Make the value above the component, and let it land before the ward leaves, or show the ward with `createPresence`, which keeps its component while it leaves.
+
+**Before:**
+
+```tsx before
+import { createMemo, Show } from "solid-js"
+import { createWard, Presence } from "@wardic/solid/hooks"
+
+function Card(props) {
+  const side = createMemo(() => sideOf(props.id))
+  const card = createWard({ animate: { x: 0 }, exit: () => ({ x: side() }) })
+  return <div {...card} />
+}
+
+<Presence>
+  <Show when={open()}>
+    <Card id={id()} />
+  </Show>
+</Presence>
+```
+
+**After:**
+
+```tsx solid2
+import { createMemo, Show } from "solid-js"
+import { createWard, Presence } from "@wardic/solid/hooks"
+
+function Card(props) {
+  const card = createWard({ animate: { x: 0 }, exit: () => ({ x: props.side() }) })
+  return <div {...card} />
+}
+
+const side = createMemo(() => sideOf(id()))
+
+<Presence>
+  <Show when={open()}>
+    <Card side={side} />
+  </Show>
+</Presence>
+```
+
 ### WARDIC_EXIT_WHEN
 
 A ward's `when` was asked for one of its exits, which it doesn't take.

@@ -429,10 +429,15 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // #1124's PR 4, Q59, Q60 and Q63: a ward asking by the keys its runes give, and reading what its first need decides on
 // where its attach is tracked, 164 to 213 B gzip; raised by the owner's word (172.79, 172.99 and 173.06 to two places,
 // the budgets set for Q59's first cut, 157 to 207 B, kept).
+// #1124's PR 4, Q65 (b), Q67, Q69 and Q70: a ward's `exit` worked out as it leaves, one given as a function leading its
+// followers from its first need, and a presence's leave reading it where a watch tracks it, 62 to 101 B gzip once
+// trimmed (Q68's wait for a presence's leave, which Q70 dropped, and a variant node's own orchestration made for every
+// node that leads, 230 B minified off each app with one): each set to its size to two places, under the owner's
+// ceilings of 173.0, 173.2 and 173.3 (Q69).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 172.8,
-  "s2-instance": 173.0,
-  "s2-instance-ward": 173.1,
+  "h2-ward-elements": 172.89,
+  "s2-instance": 173.05,
+  "s2-instance-ward": 173.16,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

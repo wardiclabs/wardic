@@ -526,6 +526,13 @@ const nodeReads = (state: State): void => {
   if (VariantTree.hasOwnVariants(view)) VariantTree.handDownOf(view, VariantTree.NO_GESTURE_STATES, VariantTree.NO_HAND_DOWN)
 }
 
+/** Whether a part of it gives its `exit` as a function: read live. */
+// Per read of its view's `exit`: a predicate made once, so a read allocates nothing.
+const givesExitLive = (state: State): boolean => Arr.some(state.current, givesExitAsFunction)
+
+/** Whether `part` gives its `exit` as a function. */
+const givesExitAsFunction = (part: object): boolean => Predicate.isFunction((part as Readonly<Record<string, unknown>>).exit)
+
 /** The context it joins: the ward it follows', which is that ward's first need, else its tree's. */
 // #1124's PR 4, Q63: worked out where it's needed, not as it's made, so a leader's first need isn't read in its
 // follower's component's body.
@@ -589,9 +596,15 @@ const animateOf = (state: State): unknown => {
 /**
  * `key` as its config reads it: its `animate` its leave's while it's off show, and its controls' change's
  * under Animation controls, which mark it controlled, so it names its own variants (Motion's
- * `isControllingVariants`).
+ * `isControllingVariants`). An `exit` given as a function reads none: it's read where the ward leaves, its own leave
+ * ({@link showOf}) and a presence's ({@link presenceExitOf}), not where its choices are worked out.
  */
 const viewKey = (state: State, key: string): unknown => {
+  // #1124's PR 4, Q65 (b): read as its node, its place with its leader, its presence's record and its Environment's
+  // setup worked out whether it names its own variants, an exit still loading halted Solid at its attach.
+  if (key === "exit") {
+    if (givesExitLive(state)) return undefined
+  }
   if (key === "animate") {
     // Off show, leaving or left, it stays where its leave goes: none for one never shown, at its `initial`.
     // Heard as its `show` turns, by whatever reads it: its node hands its followers its leave's names.
@@ -751,7 +764,23 @@ const exitLanded = (state: State, attached: Attached): void => {
   showTurned(state, true)
 }
 
-/** Its `show` turned. */
+/**
+ * Its `show` now, read where its watch tracks it; turned off where it leaves from a Subject, the exit it leaves by is
+ * worked out there too, before its change reads it: one still loading holds the watch, and its leave waits for it to
+ * land. Read nowhere else.
+ */
+// #1124's PR 4, Q65 (b): worked out in the watch's change, untracked, an exit still loading halted Solid
+// (PENDING_ASYNC_UNTRACKED_READ, then REACTIVITY_HALTED), and the element stayed. Per turn of its `show`.
+const showOf = (state: State): boolean => {
+  const on = shownNow(state)
+  if (on) return on
+  if (!state.shown) return on
+  if (Predicate.isUndefined(state.attached)) return on
+  state.exitTarget = exitTargetOf(state)
+  return on
+}
+
+/** Its `show` turned: off, by the exit its watch worked out, where it leaves from a Subject. */
 const showTurned = (state: State, on: boolean): void => {
   if (!on) state.comesBack = false
   if (on === state.shown) return
@@ -786,7 +815,6 @@ const showTurned = (state: State, on: boolean): void => {
     state.showing.notify()
     return
   }
-  state.exitTarget = exitTargetOf(state)
   nextLeave(state)
   state.exiting = true
   state.showing.notify()
@@ -1065,6 +1093,7 @@ const settleNow = (state: State): void => {
     leaving: () => state.exiting,
     joined,
     enters: !state.blocked,
+    namesAsItLeaves: givesExitLive(state),
   })
   state.parent = state.node.inherited
   // What it hands its followers for its gestures follows its own: bound before any follower reads it.
@@ -1175,7 +1204,7 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   const on = reactivity.untrack(() => shownNow(state))
   state.shown = on
   state.mounted = on
-  watchForLife(state, own, () => shownNow(state), (now) => showTurned(state, now))
+  watchForLife(state, own, () => showOf(state), (now) => showTurned(state, now))
   return ward
 }
 
@@ -1271,8 +1300,14 @@ const tearDown = (state: State, attached: Attached): void => {
 const claim = (state: State, ward: Any, subject: object): (() => void) => {
   const diagnostics = state.environment.diagnostics
   if (Predicate.isUndefined(diagnostics)) return constVoid
-  return diagnostics.claim(subject, ward, (code, message) => state.environment.runtime.runFork(Diagnostic.report(code, message)))
+  return diagnostics.claim(subject, ward, reportOf(state))
 }
+
+/** How its Environment's checks tell what they find: on its runtime's reporter. */
+const reportOf =
+  (state: State): WardDiagnostics.Report =>
+  (code, message) =>
+    void state.environment.runtime.runFork(Diagnostic.report(code, message))
 
 /** No spine options of an Environment's own. */
 const NO_EXTRAS: Spine.SubjectExtras = {}
@@ -1287,13 +1322,33 @@ const extrasOf = (setup: SubjectSetup): Spine.SubjectExtras => {
 /** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
 /**
  * What a presence above it leaves it by: its exit config, with no `exit` of its own where it has a `show` of
- * its own, which it leaves by alone. A name its leader hands down is still its to take.
+ * its own, which it leaves by alone, or where its exit is still loading as it leaves. A name its leader hands
+ * down is still its to take.
  */
 // #1124's PR 4: the hooks' `show` wards, which a boundary above runs no exit for (their HP30).
 const presenceExitOf = (state: State): Spine.ExitConfig => {
-  const config = Spine.exitConfigOf(state.view, state.parent)
-  if (Predicate.isUndefined(across(state, "show"))) return config
-  return { ...config, exit: undefined }
+  let exit: unknown = undefined
+  if (Predicate.isUndefined(across(state, "show"))) {
+    if (exitLandedOf(state)) exit = across(state, "exit")
+  }
+  return { ...Spine.exitConfigOf(state.view, state.parent), exit: exit as Spine.ExitConfig["exit"] }
+}
+
+/**
+ * Whether its exit can be read as its presence leaves it: read where a watch made then tracks it, where a part gives
+ * it as a function. One still loading can't be waited for: its component ends as its presence takes it, so a value
+ * made there never lands, and one made above can't be told from it. Development says so.
+ */
+// #1124's PR 4, Q70: read in its presence's effect, a value still loading halted Solid there (Q68's case). Per leave.
+const exitLandedOf = (state: State): boolean => {
+  if (!givesExitLive(state)) return true
+  let read = false
+  state.environment.reactivity.watch(() => {
+    void across(state, "exit")
+    read = true
+  }, constVoid)()
+  if (!read) UndefinedOr.map(state.environment.diagnostics, (d) => d.exitStillLoading(reportOf(state)))
+  return read
 }
 
 const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, subject: object, links: Spine.StartLinks): PresenceRecord.PresenceRecord => {

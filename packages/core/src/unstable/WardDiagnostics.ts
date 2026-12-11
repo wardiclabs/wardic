@@ -33,11 +33,18 @@ export interface WardDiagnostics {
   readonly claim: (subject: object, ward: object, report: Report) => () => void
   /** What each Subject's spine is given: none where the binding gives none. */
   readonly spine?: Spine.SpineDiagnostics | undefined
+  /** Tells, by `report`, that a ward a presence takes left with its `exit` still loading, so with none. */
+  // #1124's PR 4, Q70.
+  readonly exitStillLoading: (report: Report) => void
 }
 
 /** What a second ward on a Subject is told. */
 const HAS_A_WARD =
   "a ward was attached to a Subject that another ward has: two wards drawing one Subject write over each other. Give the Subject one ward, its runes joined, or attach the second once the first is detached."
+
+/** What a ward a presence takes is told as it leaves with its `exit` still loading. */
+const EXIT_STILL_LOADING =
+  "a ward a presence took left with its `exit` still loading, so it left at once, with no exit: its component ends as the presence takes it, so a value made there never lands. Make the value above the component, and let it land before the ward leaves, or show the ward with `createPresence`, which keeps its component while it leaves, and its leave waits for the value."
 
 /** What a binding's checks are made with. */
 export interface Options {
@@ -53,6 +60,7 @@ export const make = (options: Options = {}): WardDiagnostics => {
   const owners = new WeakMap<object, object>()
   return {
     spine: options.spine,
+    exitStillLoading: (report) => report("WARDIC_EXIT_STILL_LOADING", EXIT_STILL_LOADING),
     claim: (subject, ward, fallback) => {
       const report = UndefinedOr.match(options.report, { onUndefined: () => fallback, onDefined: identity })
       const owner = owners.get(subject)

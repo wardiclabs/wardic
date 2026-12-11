@@ -21,7 +21,7 @@
 // signal, which Solid 2's binding gives as `createMemo` and `createSignal` with the options the node had.
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constTrue, constUndefined, constVoid } from "effect/Function"
+import { constTrue, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as AnimationControls from "./AnimationControls.ts"
@@ -77,6 +77,11 @@ export interface Options {
    * `initial` either, so they start where its `animate` names. Yes where it isn't said.
    */
   readonly enters?: boolean | undefined
+  /**
+   * Whether its exit may name one of its followers' variants only as it leaves, given as a function its config
+   * doesn't read until then: it leads them from now, as one that names its own does, and hands them the name then.
+   */
+  readonly namesAsItLeaves?: boolean | undefined
 }
 
 /** A follower's place with the leader it joins: the leader's context, and its registration there. */
@@ -382,12 +387,6 @@ const ownOrchestration = (
   }
 }
 
-/** A node's gesture binding: its own orchestration's, none without one. */
-const bindOf = (own: OwnOrchestration | undefined): ((states: Reactivity.Accessor<VariantTree.GestureStates>) => void) | undefined => {
-  if (Predicate.isUndefined(own)) return undefined
-  return own.bindGestures
-}
-
 /**
  * A ward's place in variant orchestration, from its config (read where it tracks, and as it's made) and
  * the nearest context: its leader's, else the binding's tree's.
@@ -395,9 +394,13 @@ const bindOf = (own: OwnOrchestration | undefined): ((states: Reactivity.Accesso
 export const make = (reactivity: Reactivity.Reactivity, options: Options): VariantNode => {
   const config = options.at
   if (!orchestrates(config)) {
-    // A place taken earlier that its config no longer joins with is given up.
-    UndefinedOr.map(options.joined, ({ registration }) => registration.dispose())
-    return plainNode(config, options.parent)
+    // One whose exit may name a name only as it leaves leads from now, so its followers are there to hand it to.
+    // #1124's PR 4, Q67: its exit given as a function isn't read as it's attached (Q65 (b)).
+    if (options.namesAsItLeaves !== true) {
+      // A place taken earlier that its config no longer joins with is given up.
+      UndefinedOr.map(options.joined, ({ registration }) => registration.dispose())
+      return plainNode(config, options.parent)
+    }
   }
   const inherited = VariantTree.inheritedContext(config, options.parent)
   // The Controls change in effect: its own controls', else the one its leader is in.
@@ -407,20 +410,18 @@ export const make = (reactivity: Reactivity.Reactivity, options: Options): Varia
     onDefined: (taken): Joined | undefined => taken,
     onUndefined: () => UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() })),
   })
-  const own = Bool.match(VariantTree.hasOwnVariants(config), {
-    onFalse: constUndefined,
-    onTrue: () => ownOrchestration(reactivity, options, inherited, change),
-  })
+  // Every node that orchestrates leads: one with variants names its own, as `orchestrates` says.
+  const own = ownOrchestration(reactivity, options, inherited, change)
   // The spine reports on every frame (the per-frame path): both reports are resolved here, once, so a
   // frame makes two plain calls and allocates nothing.
   const reportJoined: (done: boolean) => void = UndefinedOr.match(joined, {
     onUndefined: () => constVoid,
     onDefined: ({ registration }) => registration.setSettled,
   })
-  const reportOwn: (done: boolean) => void = UndefinedOr.match(own, { onUndefined: () => constVoid, onDefined: (o) => o.settled })
+  const reportOwn = own.settled
   const failures = options.failures
   return {
-    provided: UndefinedOr.match(own, { onDefined: (o) => o.context, onUndefined: () => VariantTree.passedThrough(config, options.parent) }),
+    provided: own.context,
     inherited,
     extraDelay: UndefinedOr.map(joined, ({ context, registration }) => (name: string | undefined) => {
       const s = VariantTree.staggerOfName(context, name)
@@ -429,15 +430,15 @@ export const make = (reactivity: Reactivity.Reactivity, options: Options): Varia
     }),
     canStart: () => {
       if (!UndefinedOr.match(inherited, { onUndefined: constTrue, onDefined: (context) => context.childrenMayStart() })) return false
-      return UndefinedOr.match(own, { onUndefined: constTrue, onDefined: (o) => o.canStart() })
+      return own.canStart()
     },
     onFrame: (done) => {
       reportJoined(done)
       reportOwn(done)
     },
-    bindGestures: bindOf(own),
+    bindGestures: own.bindGestures,
     names: namesOf(joined, own),
-    handsDown: UndefinedOr.map(own, (o) => o.context.variant),
+    handsDown: own.context.variant,
     dispose: UndefinedOr.match(joined, { onUndefined: () => constVoid, onDefined: ({ registration }) => registration.dispose }),
   }
 }

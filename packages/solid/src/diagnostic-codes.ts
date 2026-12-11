@@ -88,6 +88,20 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     repair: "Make a scope for each boundary, with `createPresenceScope` where each is drawn.",
   },
   {
+    code: "WARDIC_EXIT_STILL_LOADING",
+    group: "Presence",
+    summary: "A ward a `<Presence>` took left with its `exit` still loading, so it left at once, with no exit.",
+    why: "A `<Presence>` takes a ward as its component ends, and a value made in that component ends with it, so one still loading never lands; one made above can't be told from it as the ward leaves. So a ward a `<Presence>` takes whose `exit` is still loading leaves at once. A ward with a `show` of its own, or a `createPresence`'s, keeps its component while it leaves, and its leave waits for its exit to land.",
+    repair: "Make the value above the component, and let it land before the ward leaves, or show the ward with `createPresence`, which keeps its component while it leaves.",
+    example: {
+      before:
+        'import { createMemo, Show } from "solid-js"\nimport { createWard, Presence } from "@wardic/solid/hooks"\n\nfunction Card(props) {\n  const side = createMemo(() => sideOf(props.id))\n  const card = createWard({ animate: { x: 0 }, exit: () => ({ x: side() }) })\n  return <div {...card} />\n}\n\n<Presence>\n  <Show when={open()}>\n    <Card id={id()} />\n  </Show>\n</Presence>',
+      after:
+        'import { createMemo, Show } from "solid-js"\nimport { createWard, Presence } from "@wardic/solid/hooks"\n\nfunction Card(props) {\n  const card = createWard({ animate: { x: 0 }, exit: () => ({ x: props.side() }) })\n  return <div {...card} />\n}\n\nconst side = createMemo(() => sideOf(id()))\n\n<Presence>\n  <Show when={open()}>\n    <Card side={side} />\n  </Show>\n</Presence>',
+    },
+    notes: ["#1124's PR 4, Q70"],
+  },
+  {
     code: "WARDIC_EXIT_FORM_MIXED",
     group: "Presence",
     summary: "A ward a hook shows has an `exit` and an `animate` in different forms, a variant name and a values map, so its exit can't be laid over its `animate` as it leaves.",
