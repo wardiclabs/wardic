@@ -53,7 +53,7 @@ import { testReactivity, wardCases } from "../../core/test/ward-cases.ts"
 
 /**
  * Core's ward over the page (#1124's 3b, Q2, Q23): the shared cases through `DomWard`, and the page's own
- * (D1 to D8, D11 to D42), on a page built here as a binding's provider builds one, its frames pumped by the test.
+ * (D1 to D8, D11 to D45), on a page built here as a binding's provider builds one, its frames pumped by the test.
  */
 
 const FRAME = 1000 / 60
@@ -2031,5 +2031,129 @@ describe("D44: a drag's events ask for nothing", () => {
     await h.frames(10)
     expect(drawn(element, "x")).toBeGreaterThan(20)
     expect(told).toEqual(["start", "end release"])
+  })
+})
+
+describe("D45: a `whileDrag` with no `drag`", () => {
+  /** A layer that calls a rune's callbacks, and the hooks', which calls none. */
+  const LAYERS = [
+    { name: "a layer that calls callbacks", options: {}, layerOf: DomWard.layer },
+    { name: "the hooks' layer", options: { callbacks: false }, layerOf: DomWard.layerUndriven },
+  ] as const
+  /** dom's loads, each call of drag's counted: the fetch of its chunk in an app. */
+  const counted = () => {
+    let calls = 0
+    const loads: DomWard.Loads = {
+      ...DomWard.LOADS,
+      drag: () => {
+        calls += 1
+        return DomWard.LOADS.drag()
+      },
+    }
+    const options: Ward.MakeOptions = { given: { loads } }
+    return { options, calls: (): number => calls }
+  }
+  /** Whether the page's wards brought the Feature of `key`. */
+  const brought = (h: ReturnType<typeof harness>, key: Context.Key<unknown, unknown>): boolean => GestureFeatures.hasService(h.page.registry.built(), key)
+  /** Frames and tasks until `done`, `times` of them at most: for a load a ward started to land. */
+  const landed = async (h: ReturnType<typeof harness>, done: () => boolean, times = 50): Promise<void> => {
+    for (let i = 0; i < times; i++) {
+      if (done()) return
+      await h.frames(1)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  }
+  /** `element` pressed and moved 40 px right, held there: its release. */
+  const held = async (h: ReturnType<typeof harness>, element: HTMLElement): Promise<() => Promise<void>> => {
+    const at = element.getBoundingClientRect()
+    const down = { clientX: at.left + 10, clientY: at.top + 10, pointerId: 13, pointerType: "mouse", buttons: 1, bubbles: true, isPrimary: true }
+    element.dispatchEvent(new PointerEvent("pointerdown", down))
+    for (const step of [10, 20, 30, 40]) {
+      window.dispatchEvent(new PointerEvent("pointermove", { ...down, clientX: down.clientX + step }))
+      await h.frames(1)
+    }
+    return async () => {
+      window.dispatchEvent(new PointerEvent("pointerup", { ...down, clientX: down.clientX + 40, buttons: 0 }))
+      await h.frames(10)
+    }
+  }
+
+  it.each(LAYERS)("on $name, a ward whose `whileDrag` has no `drag` to show it brings no drag: drag's load never called, and it's ready", async ({ options, layerOf }) => {
+    const h = harness([], options, layerOf)
+    const loads = counted()
+    // A shared look, on a card that doesn't drag.
+    const ward = DomWard.makeUnsafe({ whileHover: { y: -4 }, whileDrag: { scale: 1.05 } }, h.context, loads.options)
+    const ready: Array<string> = []
+    Ward.on(ward, "ready", () => ready.push("ready"))
+    Ward.attachUnsafe(ward, box())
+    await landed(h, () => brought(h, Keys.HoverGesture))
+    // Time for a load of `drag`'s, had one started with the hover's, to land too.
+    await landed(h, constFalse, 10)
+    expect(brought(h, Keys.HoverGesture), "its hover brought").toBe(true)
+    expect(loads.calls(), "drag's load never called").toBe(0)
+    expect(brought(h, Keys.DragGesture), "no `drag` brought").toBe(false)
+    expect(ready, "ready, with no drag to wait for").toEqual(["ready"])
+  })
+
+  it.each(LAYERS)("on $name, a ward whose `drag` drags brings it by its `drag`, and shows its `whileDrag` as it's dragged", async ({ options, layerOf }) => {
+    const h = harness([], options, layerOf)
+    const loads = counted()
+    const element = box()
+    const ward = DomWard.makeUnsafe({ drag: "x", dragMomentum: false, whileDrag: { opacity: 0.5 }, transition: LINEAR }, h.context, loads.options)
+    Ward.attachUnsafe(ward, element)
+    await landed(h, () => brought(h, Keys.DragGesture))
+    expect(loads.calls(), "drag's load called once").toBe(1)
+    await h.frames(1)
+    const release = await held(h, element)
+    expect(ward.dragging(), "dragged").toBe(true)
+    await h.frames(10)
+    expect(Number(element.style.opacity), "its `whileDrag` on").toBeCloseTo(0.5, 2)
+    await release()
+    expect(drawn(element, "x"), "moved").toBeGreaterThan(20)
+    expect(Number(element.style.opacity), "its `whileDrag` off").toBeCloseTo(1, 2)
+  })
+
+  it.each(LAYERS)("on $name, a ward whose `drag`, read live, turns on later brings drag then, by its `drag`, drags and shows its `whileDrag`", async ({ options, layerOf }) => {
+    const h = harness([], options, layerOf)
+    const loads = counted()
+    const element = box()
+    let on = false
+    const dragged = (): false | "x" => {
+      if (on) return "x"
+      return false
+    }
+    const ward = DomWard.makeUnsafe({ drag: dragged, dragMomentum: false, whileDrag: { opacity: 0.5 }, transition: LINEAR }, h.context, loads.options)
+    Ward.attachUnsafe(ward, element)
+    await landed(h, constFalse, 10)
+    expect(loads.calls(), "drag's load not called while it doesn't drag").toBe(0)
+    expect(brought(h, Keys.DragGesture), "no `drag` brought while it doesn't").toBe(false)
+    on = true
+    await landed(h, () => brought(h, Keys.DragGesture))
+    expect(brought(h, Keys.DragGesture), "brought as it turns on").toBe(true)
+    expect(loads.calls(), "drag's load called once").toBe(1)
+    await h.frames(1)
+    const release = await held(h, element)
+    expect(ward.dragging(), "dragged").toBe(true)
+    await h.frames(10)
+    expect(Number(element.style.opacity), "its `whileDrag` on").toBeCloseTo(0.5, 2)
+    await release()
+    expect(drawn(element, "x"), "moved").toBeGreaterThan(20)
+  })
+
+  it("a ward given no loads, on a layer that says what's missing: nothing told of a `whileDrag` with no `drag`, and `drag` told once its `drag` turns on", async () => {
+    const told: Array<string> = []
+    const h = harness([], { missing: (feature) => told.push(feature) })
+    let on = false
+    const dragged = (): false | "x" => {
+      if (on) return "x"
+      return false
+    }
+    Ward.attachUnsafe(DomWard.makeUnsafe({ whileDrag: { scale: 1.05 } }, h.context), box())
+    Ward.attachUnsafe(DomWard.makeUnsafe({ drag: dragged, whileDrag: { scale: 1.05 } }, h.context), box())
+    await landed(h, constFalse, 10)
+    expect(told, "nothing told while neither drags").toEqual([])
+    on = true
+    await landed(h, () => told.length > 0)
+    expect([...new Set(told)], "`drag` told as it turns on").toEqual(["drag"])
   })
 })

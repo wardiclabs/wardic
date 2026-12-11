@@ -18,6 +18,8 @@
  *   from inside the ward, the first time one needs it; any other has only what it's given, and development
  *   says once a page what it lacks ({@link LayerOptions}' `missing`). Its `ready` is told once every Feature
  *   its ward asks for is there, or nothing more is coming.
+ * - **Its drag** comes with its `drag`, and one that turns on later brings it then. A `whileDrag` brings
+ *   none: only a `drag` starts the drag it shows through (or a lift, a Reorder item's).
  * - **A callback in its runes** (`onHoverStart`, `onTap`…) hears its gesture's events, as Motion's are
  *   called; one that throws is reported, and the gesture goes on.
  * - **Off show,** an element is `display: none`, and on show again as it was.
@@ -742,11 +744,13 @@ const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => Inp
 // attach (#540): statements.
 const gestureSettledOf =
   (page: Page, reactivity: Reactivity.Reactivity) =>
-  (word: Ward.Word, given: unknown): boolean => {
+  (word: Ward.Word, given: unknown, config: object): boolean => {
     if (!isGesture(word)) return true
     const own = asGiven(given)
     if (ownPending(own)) return false
     if (page.features.pending()) return false
+    // Not answered while its `drag` doesn't drag, which may turn on (#1124's PR 4, Q55).
+    if (undragged(word, config)) return false
     if (GestureFeatures.hasService(servicesOf(page, word, reactivity, own), keyOf(word))) return true
     const loads = own.loads
     // One that brings none has what it has for good.
@@ -756,25 +760,40 @@ const gestureSettledOf =
 
 /**
  * Development's word on `word`'s missing Feature, for a ward that brings none of its own: a watcher that watches
- * nothing and says so as it starts on its Subject, a drag's only where its config drags (its `whileDrag` asks for
- * its drag too). Made at each read, so one started before a load of its own Features landed starts again, and says
- * it then. None where no word is given, or for a ward that brings its own.
+ * nothing and says so as it starts on its Subject. Made at each read, so one started before a load of its own
+ * Features landed starts again, and says it then. None where no word is given, or for a ward that brings its own.
+ * A drag's is asked for only where its config drags ({@link undragged}).
  */
 // #1124's PR 4, Q16 (b): `wardWith` said a drag's where its `drag` gave an axis, each gesture's where its config or a
 // listener wanted it.
 const missingWatcher = (missing: Missing | undefined, page: Page, given: Given, word: Gesture): Ward.Watcher | undefined => {
   if (Predicate.isUndefined(missing)) return undefined
   if (Predicate.isNotUndefined(given.loads)) return undefined
-  return (_subject, _feed, config) => {
-    if (word !== "drag" || isDragged((config() as PageConfig).drag)) sayMissing(missing, page, given, word)
+  return () => {
+    sayMissing(missing, page, given, word)
     return constVoid
   }
 }
 
 /**
+ * Whether `word` is a drag a ward's config doesn't start: its `drag` doesn't drag. Its `whileDrag` asks for its
+ * drag, which only its `drag` starts, so a drag is answered only where its `drag` drags: one that doesn't brings
+ * none of drag's code, and one that turns on later brings it then.
+ */
+// #1124's PR 4, Q55: a shared look's `whileDrag` (`createRune({ whileHover, whileDrag })`) on cards none of which
+// drags fetched drag's chunk for each, as neither solid-next's hooks nor Motion do. Core keeps the ask: an Environment
+// with no `drag` of its own watches a drag by it (`@wardic/object`'s, G21, G36, G37). Per Subject at attach (#540):
+// statements.
+const undragged = (word: Gesture, config: object): boolean => {
+  if (word !== "drag") return false
+  return !isDragged((config as PageConfig).drag)
+}
+
+/**
  * `word`'s watcher on `page`, tracked: none while its Feature isn't there, but development's word on it for a ward
- * that brings none of its own (`missing`). Each service's watcher is made once on `page`, and runs its watches
- * on `page`'s runtime: a ward's watch on its code sees the same watcher until another arrives.
+ * that brings none of its own (`missing`), and none of a drag while its config doesn't start one. Each service's
+ * watcher is made once on `page`, and runs its watches on `page`'s runtime: a ward's watch on its code sees the same
+ * watcher until another arrives.
  */
 const gestureOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missing | undefined) => {
   // #1124's PR 4, Q37: the page's own, held by the Environment built over it, each watcher held weakly by its
@@ -783,10 +802,12 @@ const gestureOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missi
   // watches ran on the first page's runtime, quiet or traced as that one was, reported there, and were over at
   // their start once that page had ended.
   const watchers = new WeakMap<object, Ward.Watcher>()
-  return (word: Ward.Word, given: unknown): Reactivity.Accessor<Ward.Watcher | undefined> => {
+  return (word: Ward.Word, given: unknown, config: object): Reactivity.Accessor<Ward.Watcher | undefined> => {
     if (!isGesture(word)) return constUndefined
     const own = asGiven(given)
     return () => {
+      // Its `drag` read tracked: the watch on its code starts its drag as it turns on (#1124's PR 4, Q55).
+      if (undragged(word, config)) return undefined
       const service = GestureFeatures.serviceIn(servicesOf(page, word, reactivity, own), keyOf(word)) as object | undefined
       if (Predicate.isUndefined(service)) return missingWatcher(missing, page, own, word)
       return UndefinedOr.match(watchers.get(service), {
@@ -958,9 +979,9 @@ const setupOf =
 
 /**
  * An element's `ready`, told through its ward's feed once every Feature the ward asks for is there: the
- * Features its binding gave it landed, each gesture its runes, its reads and its listeners ask for, and its
- * layout's where it wants a layout node. Told at once where they're there as its spine is made, else as
- * the last of them lands; once an attach.
+ * Features its binding gave it landed, each gesture its runes, its reads and its listeners ask for (a drag only
+ * where its `drag` drags), and its layout's where it wants a layout node. Told at once where they're there as its
+ * spine is made, else as the last of them lands; once an attach.
  */
 // #1124's PR 4, Q33 (ADR-0078 decision 11): the hooks' `when("ready")`, the page's own event.
 const readinessOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTMLElement, at: Ward.SetupAt, given: Given, view: () => PageConfig) => {
@@ -969,6 +990,8 @@ const readinessOf = (page: Page, reactivity: Reactivity.Reactivity, element: HTM
   const missing = (word: Ward.Word): boolean => {
     if (!isGesture(word)) return false
     if (landedOn(page, word)) return false
+    // A drag its config doesn't start isn't asked for (#1124's PR 4, Q55).
+    if (undragged(word, view())) return false
     if (!arrived(page, word, reactivity, given)) return true
     landedNow(page, word)
     return false

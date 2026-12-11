@@ -39,6 +39,8 @@ export const EVENT_WORD: Readonly<Record<string, Word>> = {
 }
 
 /** Core's own keys that ask for a gesture: a `while` key wants its gesture's state. */
+// #1124's PR 4, Q55: `whileDrag`'s ask stays, as `@wardic/object`'s Environment watches a drag by it; the page's
+// answers it only where the ward's `drag` drags (`DomWard`'s `gesture`).
 export const CORE_ASKS: ReadonlyArray<readonly [string, Word]> = [
   ["whileHover", "hover"],
   ["whilePress", "press"],
@@ -196,7 +198,7 @@ export const startWord = (state: State, attached: Attached, word: Word): boolean
   const gesture = state.environment.gesture
   if (Predicate.isUndefined(gesture)) return false
   if (attached.gestures.has(word)) return false
-  const watching: WordWatch = { code: gesture(word, state.given), watcher: undefined, stop: constVoid }
+  const watching: WordWatch = { code: gesture(word, state.given, state.view), watcher: undefined, stop: constVoid }
   attached.gestures.set(word, watching)
   runWatcher(state, attached, watching, state.reactivity.untrack(watching.code))
   return true
@@ -237,7 +239,7 @@ export const watchCodes = (state: State, attached: Attached): void => {
 const codesSettled = (state: State, attached: Attached): boolean => {
   const settled = state.environment.gestureSettled
   if (Predicate.isUndefined(settled)) return false
-  const unsettled = (word: Word): boolean => !settled(word, state.given)
+  const unsettled = (word: Word): boolean => !settled(word, state.given, state.view)
   return !state.reactivity.untrack(() => Iter.some(attached.gestures.keys(), unsettled))
 }
 

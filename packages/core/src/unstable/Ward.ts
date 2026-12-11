@@ -216,16 +216,19 @@ export interface EnvironmentShape extends Imperative.AnimateEnv {
   /** Each Subject's setup at its attach. */
   readonly setup: (subject: object, at: SetupAt) => SubjectSetup
   /**
-   * A gesture's watcher for a ward its binding gave `given`, tracked: none where it takes no such gesture,
-   * or while its code hasn't arrived.
+   * A gesture's watcher for a ward its binding gave `given`, its runes read through `config`, tracked: none
+   * where it takes no such gesture, while its code hasn't arrived, or while `config` gives the gesture
+   * nothing it could start, an Environment's own key that starts it being off.
    */
-  readonly gesture?: ((word: Word, given: unknown) => Reactivity.Accessor<Watcher | undefined>) | undefined
+  // #1124's PR 4, Q55: a `whileDrag` asks for its drag, as an Environment that drags with no key of its own watches
+  // it by (`@wardic/object`'s); the page's drags by its `drag` alone, so it answers that ask only where `drag` drags.
+  readonly gesture?: ((word: Word, given: unknown, config: Config.SpineConfig) => Reactivity.Accessor<Watcher | undefined>) | undefined
   /**
-   * Whether a gesture's code for a ward its binding gave `given` is settled, read untracked: its watcher now
-   * is the one it keeps, nothing that would change it on its way. A ward watches the code of no word whose
-   * code is settled. Every word's is watched where none is given.
+   * Whether a gesture's code for a ward its binding gave `given`, its runes read through `config`, is settled,
+   * read untracked: its watcher now is the one it keeps, nothing that would change it on its way. A ward
+   * watches the code of no word whose code is settled. Every word's is watched where none is given.
    */
-  readonly gestureSettled?: ((word: Word, given: unknown) => boolean) | undefined
+  readonly gestureSettled?: ((word: Word, given: unknown, config: Config.SpineConfig) => boolean) | undefined
   /** Its own words that ask for a gesture, read as its runes change: core's `while` keys ask for theirs. */
   readonly wants?: ((config: Config.SpineConfig) => ReadonlyArray<Word>) | undefined
   /**
