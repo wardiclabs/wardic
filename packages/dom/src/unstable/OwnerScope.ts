@@ -49,53 +49,46 @@ const EMPTY: Scope.State.Empty = { _tag: "Empty" }
 
 /**
  * `scope` closed now: what its close hands back to run, as `Scope.closeUnsafe`'s, an Exit where nothing is
- * left to. Many finalizers, closed in turn, are called here, as `Scope.close` calls them.
+ * left to. A sequential Scope's many finalizers, closed in turn, are called here, as `Scope.close` calls them.
  */
 const closing = (scope: Scope.Closeable, state: Scope.State.Open | Scope.State.Empty): Effect.Effect<void, unknown> | undefined => {
-  if (state._tag === "Empty") return Scope.closeUnsafe(scope, Exit.void)
-  const finalizers = state.finalizers
-  if (Predicate.isUndefined(finalizers)) return Scope.closeUnsafe(scope, Exit.void)
-  if (scope.strategy === "parallel") return Scope.closeUnsafe(scope, Exit.void)
-  // Its finalizers taken, it closes with none: closed, and off its parent, as `Scope.closeUnsafe` closes a Scope,
-  // before the first of them is called.
-  scope.state = EMPTY
-  Scope.closeUnsafe(scope, Exit.void)
-  return calledFrom(Arr.fromIterable(finalizers.values()), finalizers.size - 1, Exit.void, [])
+  if (state._tag === "Open" && scope.strategy === "sequential") {
+    const finalizers = state.finalizers
+    if (Predicate.isNotUndefined(finalizers)) {
+      // Its finalizers taken, it closes with none: closed, and off its parent, as `Scope.closeUnsafe` closes a Scope,
+      // before the first of them is called.
+      scope.state = EMPTY
+      Scope.closeUnsafe(scope, Exit.void)
+      return calledOf(Arr.fromIterable(finalizers.values()), [])
+    }
+  }
+  return Scope.closeUnsafe(scope, Exit.void)
 }
 
 /**
- * `finalizers` from the `from`th down to the first, each called with `exit` as `Scope.close` calls a Scope's in
- * turn, a throw a defect, its Exit kept in `exits`: their failures one, every one called. One that hands back an
- * Effect still to run has it run, then those before it called, once it's done: an Effect, run on the runtime.
+ * `left`'s finalizers, the last first, each called with the close's Exit as `Scope.close` calls a Scope's in turn, a
+ * throw a defect, its Exit kept in `exits`: their failures one, every one called. One that hands back an Effect still
+ * to run has it run, then those before it called, once it's done: an Effect, run on the runtime.
  */
 // #1124's PR 4, the seventh speed pass (Q46): `Scope.close` ran a Scope of many in a fiber, each one's Exit
-// awaited there. Per Subject at unmount (#540): a loop.
-const calledFrom = (
-  finalizers: ReadonlyArray<Finalizer>,
-  from: number,
-  exit: Exit.Exit<unknown, unknown>,
-  exits: Array<Exit.Exit<unknown, unknown>>,
-): Effect.Effect<void, unknown> => {
-  for (let at = from; at >= 0; at--) {
-    const handed = calledWith(finalizers[at], exit)
+// awaited there. Per Subject at unmount (#540): a loop. Q50: popped from the list, the call and its catch in it.
+const calledOf = (left: Array<Finalizer>, exits: Array<Exit.Exit<unknown, unknown>>): Effect.Effect<void, unknown> => {
+  for (let finalizer = left.pop(); Predicate.isNotUndefined(finalizer); finalizer = left.pop()) {
+    let handed: Effect.Effect<void>
+    try {
+      handed = finalizer(Exit.void)
+    } catch (defect) {
+      handed = Exit.die(defect)
+    }
     if (!Exit.isExit(handed)) {
       return Effect.flatMap(Effect.exit(handed), (done) => {
         exits.push(done)
-        return calledFrom(finalizers, at - 1, exit, exits)
+        return calledOf(left, exits)
       })
     }
     exits.push(handed)
   }
   return Exit.asVoidAll(exits)
-}
-
-/** `finalizer` called with `exit`: what it hands back, a throw a defect. */
-const calledWith = (finalizer: Finalizer, exit: Exit.Exit<unknown, unknown>): Effect.Effect<void> => {
-  try {
-    return finalizer(exit)
-  } catch (defect) {
-    return Exit.die(defect)
-  }
 }
 
 /** What a Scope's close handed back, run to its Exit on `runtime`, uninterruptible: an Exit as it is, nothing a success. */
