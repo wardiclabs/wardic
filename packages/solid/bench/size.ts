@@ -434,10 +434,12 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // trimmed (Q68's wait for a presence's leave, which Q70 dropped, and a variant node's own orchestration made for every
 // node that leads, 230 B minified off each app with one): each set to its size to two places, under the owner's
 // ceilings of 173.0, 173.2 and 173.3 (Q69).
+// #1124's PR 4, Q61 and Q69: a hooks ward's `viewport` read where its attach is tracked, 15 to 17 B gzip: each set to
+// its size again, under the same ceilings.
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 172.89,
-  "s2-instance": 173.05,
-  "s2-instance-ward": 173.16,
+  "h2-ward-elements": 172.91,
+  "s2-instance": 173.07,
+  "s2-instance-ward": 173.18,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

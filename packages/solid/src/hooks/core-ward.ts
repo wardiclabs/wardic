@@ -1397,7 +1397,14 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       () => {
         ticked()
         const el = element()
-        if (Predicate.isNotUndefined(el)) Ward.readsAtAttach(core as Ward.Any)
+        if (Predicate.isNotUndefined(el)) {
+          Ward.readsAtAttach(core as Ward.Any)
+          // Its `viewport`, which its in-view watch reads as it starts, in the attach's apply, untracked: read here first,
+          // tracked, so a value still loading holds this computation, never its component, and the watch starts with
+          // what landed. As it's first attached, where the watch first starts.
+          // #1124's PR 4, Q61: read there first, a value still loading halted Solid (REACTIVITY_HALTED).
+          if (Predicate.isUndefined(attachedTo)) void config.viewport
+        }
         return el
       },
       (el) => {
