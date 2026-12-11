@@ -61,7 +61,7 @@ const page = createWard(fade)
 <ul {...page}>…</ul>
 ```
 
-A ward made inside what it takes away hears its own exit after Solid has ended its component: listen with its `on`, `next` or `each`, and take its `hold()` there (a ward's `when` takes no exits). The boundary hears every child's exits, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
+A ward made inside what it takes away hears its own exit after Solid has ended its component: listen with its `on`, `next` or `each`, and take its `hold()` there (a ward's `when` takes no exits). Its `exit` is read as it leaves, so one still loading then can't be waited for: the ward leaves at once, with no exit, and development says so, `WARDIC_EXIT_STILL_LOADING`. Make the value above the component, landed before it leaves, or use `createPresence`, whose ward waits for it: see [Values still loading](/reference/solid/hooks/create-ward#values-still-loading). The boundary hears every child's exits, by its `ref`. `<Presence>` is a utility over `createPresenceScope`, built from the hooks' public names alone, and its props are a scope's options:
 
 | Prop | |
 | --- | --- |

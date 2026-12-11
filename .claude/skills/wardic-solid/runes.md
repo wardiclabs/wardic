@@ -42,6 +42,20 @@ export function createDisclosure() {
 }
 ```
 
+## A key reading a value still loading
+
+A key's accessor may read an async memo (`animate: () => ({ opacity: stock() })`, `stock` a `createMemo` over a fetch), made in the ward's component or above it. The component renders once; what waits is the key's. API: https://next.wardic.dev/reference/solid/hooks/create-ward#values-still-loading
+
+| Key still loading | What waits |
+| --- | --- |
+| `initial`, `animate`, `variants`, `drag` | The nearest `<Loading>`, its fallback showing, until it lands; then the ward starts from it. |
+| A `while…` key, `viewport` | No `<Loading>`: the element shows at once at its start, and the ward takes it over (entrance, gestures, in-view watch) once it lands. |
+| A leader's state name its follower takes | The follower's nearest `<Loading>`. |
+| `exit`, on a `show` or `createPresence` ward | Its leave: turned off, it stays shown until the value lands, then leaves by it. |
+| `exit`, on a ward a `<Presence>` takes | Nothing can: it leaves at once with no exit, `WARDIC_EXIT_STILL_LOADING`. Make the value above the component, landed before it leaves, or use `createPresence`. |
+
+A function `exit` that names a state hands its followers the name as the ward leaves.
+
 ## How runes join
 
 A ward's runes join key by key, a later rune winning:

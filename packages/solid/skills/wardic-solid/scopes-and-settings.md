@@ -9,7 +9,7 @@ Importing `@wardic/solid/hooks` gives the page the DOM's Environment, `DomLive`,
 | Need | Reach for |
 | --- | --- |
 | Settings for the whole page: a default `transition`, `reducedMotion`, `appear`, `nonce`, `strict` | `setupWard({ … })`, once, in a module that loads before anything renders |
-| Features at once, in the page's own bundle, with nothing loaded later | `makeWard({ features, … })`, once, in a module of its own; its `createWard` and `createWards` bring them |
+| Features at once, in the page's own bundle, with nothing loaded later | `makeWard({ features, … })`, once, in a module of its own; its `createWard` and `createWards` bring them, and load no other |
 | Settings for some wards: a default `transition`, `reducedMotion`, `skipAnimations` | `createConfigScope({ … })` |
 | `layoutId`s that two copies of a component keep apart | `createLayoutGroup(id)` |
 | A page of its own inside the page: a test's Environment, an embedded widget | `createWardicScope({ env, features })` |
@@ -27,7 +27,7 @@ export const wardic = makeWard({ features: domAnimation, strict: true })
 export const { createWard, createWards } = wardic
 ```
 
-Components then import `createWard` from that module. `wardic.with(layout)` makes the same hooks with more Features, for a module only some pages import. A page with settings and no Features calls `setupWard` instead.
+Components then import `createWard` from that module. Its wards have those Features and a provider's alone: a key that needs another (`drag`, `layout`, a gesture's) does nothing, nothing is loaded for it, and development warns `WARDIC_FEATURE_MISSING`. `wardic.with(layout)` makes the same hooks with more Features, for a module only some pages import. A page with settings and no Features calls `setupWard` instead.
 
 ## A scope builds what's inside it: `within`
 

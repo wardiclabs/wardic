@@ -52,7 +52,7 @@ for await (const info of card.each("drag")) console.log(info.offset)
 | `focusStart`, `focusEnd` | Its focus look comes on, and goes: a keyboard's focus on the element, or, with `whileFocusWithin`, on it or inside it. A move between two inside tells nothing. Each says `within` and the element `focused`. | None: Wardic's own |
 | `layoutStart`, `layoutComplete` | A layout animation starts moving, and lands. | `onLayoutAnimationStart`, `onLayoutAnimationComplete` |
 
-A gesture's events need its [Feature](/guides/features), as its `while*` prop does.
+A gesture's events need its [Feature](/guides/features), as its `while*` prop does. On the hooks, a listener asks for it, as a read does, but a drag's: `dragStart` and the drag's other events ask for nothing, and hear the drag its `drag` starts.
 
 ## Types
 

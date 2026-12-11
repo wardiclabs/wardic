@@ -195,7 +195,7 @@ function Lesson() {
 
 | 2.x | The hooks |
 | --- | --- |
-| `createWardic(features)`, its `w` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` in a module of its own; `elements` for its `w` |
+| `createWardic(features)`, its `w` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` in a module of its own, whose wards load no other (`WARDIC_FEATURE_MISSING`); `elements` for its `w` |
 | `<LazyWardic features={load}>` | Nothing; or a load among `makeWard`'s `features` |
 | `<WardicProvider env features strict>` | Nothing for the DOM. `setupWard({ env, strict })` for the page; `createWardicScope({ env, features })` for a part of it |
 | `<WardicConfig transition reducedMotion>` | `createConfigScope({ transition, reducedMotion })`: a rune for a ward, `within` for what it builds; `setupWard` for the whole page |

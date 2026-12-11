@@ -49,7 +49,7 @@ export const { createWard, createWards, useAnimateLayout } = wardic.with(layout)
 
 | Option | |
 | --- | --- |
-| `features` | The Features every ward, row and element it makes brings, wherever it's made: one, or a list, a load among them (`() => import("./drag.ts").then((m) => m.drag)`). Given at once, they're in the module's own bundle. |
+| `features` | The Features every ward, row and element it makes brings, wherever it's made: one, or a list, a load among them (`() => import("./drag.ts").then((m) => m.drag)`). Given at once, they're in the module's own bundle. They and a provider's above are all its wards have: what needs another does nothing, nothing is loaded for it, and development warns once, `WARDIC_FEATURE_MISSING`, naming the Feature. See [A Feature left out](/guides/features#a-feature-left-out). |
 | `elements` | [`elements`](#elements), for a `w` whose elements bring the same Features. |
 
 And the page's settings, below. Its Features are asked for, not left out for the hooks' own: a `makeWard` that could be given none would hand back the hooks that load a Feature at its first use, and every app that called one would ship that loading. A page that gives settings and no Features calls `setupWard`.
@@ -100,7 +100,7 @@ export const { createWard, w } = makeWard({ features: domAnimation, elements })
 <w.li whileHover={{ scale: 1.05 }} />
 ```
 
-Today's elements, for a `makeWard` that returns `w` as well. A value to import, not a flag, so a page that renders no `w.*` element ships none of their code. Its `w.<tag>` is the hooks' utility, each element's ward made by the `makeWard`'s own `createWard`; its `w.create` and `w.ward` are today's, of the `makeWard`'s Features. See [`w`](/reference/solid/elements/w) and [Wardic instances](/reference/solid/elements/wardic-instance).
+Today's elements, for a `makeWard` that returns `w` as well. A value to import, not a flag, so a page that renders no `w.*` element ships none of their code. Its `w.<tag>` is the hooks' utility, each element's ward made with the `makeWard`'s Features; its `w.create` and `w.ward` are today's, of the `makeWard`'s Features. See [`w`](/reference/solid/elements/w) and [Wardic instances](/reference/solid/elements/wardic-instance).
 
 ## Types
 

@@ -95,7 +95,7 @@ import { makeWard } from "@wardic/solid/hooks"
 export const wardic = makeWard({ features: domAnimation, strict: true })
 ```
 
-Its `createWard` brings those Features, and `wardic.with(...)` the same with more, a lazy load among them. See [`makeWard`](/reference/solid/hooks/make-ward).
+Its `createWard` brings those Features and loads no other: what needs one it wasn't given does nothing, and development says which. `wardic.with(...)` gives the same with more, a lazy load among them. See [`makeWard`](/reference/solid/hooks/make-ward).
 
 ## Lists, leaving and the rest
 
